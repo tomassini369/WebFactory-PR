@@ -1,11 +1,11 @@
+import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
 import {Heart,Bookmark,Grid3X3,MapPin,Megaphone,Pencil,Store,UserRoundPlus,Check,ArrowUpRight} from 'lucide-react'
 import {businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import './consumer-social.css'
 
-const views=['inicio','me-gusta','favoritos','siguiendo','perfil','publicidad'] as const
 function currentView(){
-  return views.find(view=>'#'+view===window.location.hash)||(new URLSearchParams(window.location.search).has('marketplaceAd')?'publicidad':'inicio')
+  return profileViews.find(view=>'#'+view===window.location.hash)||(new URLSearchParams(window.location.search).has('marketplaceAd')?'publicidad':'inicio')
 }
 export function useConsumerView(){
   const [view,setView]=useState(currentView)
@@ -51,8 +51,8 @@ export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFo
       const item=b.services.find(i=>i.imageUrl)||b.services[0]
       const photo=item?.imageUrl||b.heroUrl||b.logoUrl
       const url=item?catalogItemUrl(b.slug,item.id):'/negocios/'+encodeURIComponent(b.slug)
-      return <article key={b.slug} className="cs-card"><header><a href={'/negocios/'+encodeURIComponent(b.slug)}><strong>{name}</strong></a><p>{[b.categoryLabel,b.municipalities[0]].filter(Boolean).join(' · ')}</p></header>
-        <a href={url} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}<ArrowUpRight size={18}/></span></a>
+      return <article key={b.slug} className="cs-card"><header><a href={businessLink('/negocios/'+encodeURIComponent(b.slug))}><strong>{name}</strong></a><p>{[b.categoryLabel,b.municipalities[0]].filter(Boolean).join(' · ')}</p></header>
+        <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}<ArrowUpRight size={18}/></span></a>
         <footer><button disabled={busy} aria-pressed={following} onClick={()=>onFollow(b.slug,!following)}>{following?<Check size={17}/>:<UserRoundPlus size={17}/>} {following?(es?'Siguiendo':'Following'):(es?'Seguir':'Follow')}</button><button disabled={busy} aria-pressed={saved} onClick={()=>onSave(b.slug,!saved)}><Bookmark size={17} fill={saved?'currentColor':'none'}/>{saved?(es?'Guardado':'Saved'):(es?'Guardar':'Save')}</button></footer>
       </article>
     })}</div></section>
