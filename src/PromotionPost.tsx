@@ -1,7 +1,7 @@
 // Publication layout adapted from FallenDeity/InstagramClone (MIT, see licenses/).
 import {useEffect,useRef,useState} from 'react'
 import useEmblaCarousel from 'embla-carousel-react'
-import {MediaController,MediaControlBar,MediaPlayButton,MediaMuteButton,MediaTimeRange} from 'media-chrome/react'
+import {MediaController,MediaControlBar,MediaPlayButton,MediaMuteButton,MediaSeekBackwardButton,MediaSeekForwardButton,MediaTimeRange} from 'media-chrome/react'
 import {Maximize2,Heart,Bookmark,Share2,ChevronLeft,ChevronRight} from 'lucide-react'
 import './promotion-post.css'
 export type PostMedia={url:string;type:string;coverTime?:number}
@@ -20,7 +20,9 @@ function Clip({src,active}:{src:string;active:boolean}){
   observer.observe(video);document.addEventListener('visibilitychange',update)
   return ()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);video.pause()}
  },[src,active])
- return <MediaController onClickCapture={event=>{const path=event.nativeEvent.composedPath();if(path.some(node=>node instanceof Element&&node.localName==='media-play-button'))manuallyPaused.current=!ref.current?.paused}}><video ref={ref} slot="media" src={src} playsInline muted preload="metadata"/><MediaPlayButton className="mp-play"/><MediaMuteButton className="mp-mute" onClick={()=>requestAnimationFrame(()=>{try{sessionStorage.setItem('wf-promo-sound',ref.current?.muted?'off':'on')}catch{}})}/><MediaControlBar><MediaTimeRange/></MediaControlBar></MediaController>
+ return <MediaController onClickCapture={event=>{const path=event.nativeEvent.composedPath();if(path.some(node=>node instanceof Element&&node.localName==='media-play-button'))manuallyPaused.current=!ref.current?.paused}}><video ref={ref} slot="media" src={src} playsInline muted loop preload="metadata"/><MediaSeekBackwardButton className="mp-seek mp-seek-back" seekOffset={10}/>
+  <MediaPlayButton className="mp-play"/>
+  <MediaSeekForwardButton className="mp-seek mp-seek-forward" seekOffset={10}/><MediaMuteButton className="mp-mute" onClick={()=>requestAnimationFrame(()=>{try{sessionStorage.setItem('wf-promo-sound',ref.current?.muted?'off':'on')}catch{}})}/><MediaControlBar><MediaTimeRange/></MediaControlBar></MediaController>
 }
 export function PostGallery({files,es}:{files:PostMedia[];es:boolean}){
  const [ref,api]=useEmblaCarousel({loop:false}),[slide,setSlide]=useState(0)
