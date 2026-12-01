@@ -4,7 +4,10 @@ import {adKey,offerKey,validOffer} from '../netlify/lib/marketplace-ads.mjs';
 import {readFile} from 'node:fs/promises';
 
 export async function seedMarketplacePreview(env=process.env,store=getDeployStore) {
-  if (env.CONTEXT!=='deploy-preview' || env.REVIEW_ID!=='152' || (env.HEAD||env.BRANCH)!=='feat/marketplace-catalog-journeys') return;
+  const branch=env.HEAD||env.BRANCH;
+  const campaignPreview=env.REVIEW_ID==='152' && branch==='feat/marketplace-catalog-journeys';
+  const layoutPreview=env.REVIEW_ID==='154' && branch==='feat/marketplace-social-layout';
+  if(env.CONTEXT!=='deploy-preview'||!(campaignPreview||layoutPreview))return;
   const draft=JSON.parse(await readFile(new URL('../preview/fixtures/faro-norte/builder-draft.json',import.meta.url),'utf8'));
   const siteId='site-qa-marketplace-152',slug='faro-norte-qa-152';
   const service=draft.catalog.find(item=>item.requiresAppointment);
@@ -32,6 +35,8 @@ export async function seedMarketplacePreview(env=process.env,store=getDeployStor
     siteId,itemId:service.id,title:service.nameEs||service.name,terms:'Reserva de demostración en el preview.',
     price:service.price,start:now,end:now+7*86400000,revision:1
   },{onlyIfNew:true});
+
+  if(layoutPreview)return;
 
   const launchOffer = {
     version: 'preview-152-usd10-30d',
