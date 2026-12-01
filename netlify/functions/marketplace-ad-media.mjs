@@ -1,3 +1,4 @@
+import {isLayoutPreview,pilotId,publicPilotMedia} from '../lib/preview-pilot-feed.mjs';
 import {clientAssetStore,clientCommerceStore,getClientSiteBySlug} from '../lib/client-store.mjs';
 import {errorResponse,requirePlatformAdmin,requireMarketplaceUser,requireSiteAccess} from '../lib/client-auth.mjs';
 import {adId,adKey,adFail} from '../lib/marketplace-ads.mjs';
@@ -9,6 +10,7 @@ export default async req=>{
   if(!['GET','HEAD'].includes(req.method))throw adFail('Method not allowed.',405);
   const params=new URL(req.url).searchParams,id=params.get('id'),index=params.get('index');
   if(!adId(id)||!/^[0-3]$/.test(index||''))throw adFail('Invalid file.',404);
+  if(isLayoutPreview(req)&&id===pilotId&&!params.has('review')&&!params.has('own'))return await publicPilotMedia(req,index);
   const row=await clientCommerceStore().get(adKey(id),{type:'json'}),entry=row?.media?.[index];
   if(!entry)throw adFail('File unavailable.',404);
   if(params.get('review')==='1')await requirePlatformAdmin();

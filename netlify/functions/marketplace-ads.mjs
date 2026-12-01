@@ -1,3 +1,4 @@
+import {isLayoutPreview,publicPilot} from '../lib/preview-pilot-feed.mjs';
 import crypto from 'node:crypto';
 import Stripe from 'stripe';
 import {requirePlatformAdmin,requireMarketplaceUser,requireSiteAccess,assertSameOrigin,errorResponse} from '../lib/client-auth.mjs';
@@ -14,7 +15,14 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
  if(!['GET','POST'].includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});assertSameOrigin(req);
  const input=req.method==='POST'?await readAuthPayload(req):Object.fromEntries(new URL(req.url).searchParams),db=store();
  const offerRow=await db.getWithMetadata(offerKey,{type:'json'}),offer=offerRow?.data;
- if(req.method==='GET'&&input.scope==='public')return authJson({ok:true,ads:await publicAds(db,site,clock(),input.feed==='1')});
+ if(req.method==='GET'&&input.scope==='public'){
+  const ads=await publicAds(db,site,clock(),input.feed==='1');
+  if(input.feed==='1'&&isLayoutPreview(req)){
+   const pilot=await publicPilot();
+   if(pilot&&!ads.some(ad=>ad.id===pilot.id))ads.unshift(pilot);
+  }
+  return authJson({ok:true,ads});
+ }
  const isAdmin=input.scope==='admin',external=input.scope==='advertiser';
  let actor,accountId;
  if(isAdmin)actor=await admin();
