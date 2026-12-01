@@ -1,4 +1,4 @@
-import {isLayoutPreview,publicPilot} from '../lib/preview-pilot-feed.mjs';
+import {isLayoutPreview,pilotConsumer,publicPilot} from '../lib/preview-pilot-feed.mjs';
 import {municipalities,marketplaceCategories} from '../../src/marketplace-model.ts';
 import crypto from 'node:crypto';
 import Stripe from 'stripe';
@@ -39,7 +39,11 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
   accountId=input.siteId;
  }
  const owns=row=>row.siteId===accountId&&(row.kind==='external')===external;
- if(req.method==='GET')return authJson({ok:true,offer:validOffer(offer)?{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms}:null,offerRevision:offer?.revision||0,campaigns:(await adRows(db)).filter(r=>isAdmin||owns(r)).map(row=>view(row,isAdmin))});
+ if(req.method==='GET'){
+  const campaigns=(await adRows(db)).filter(r=>isAdmin||owns(r)).map(row=>view(row,isAdmin));
+  const linkedPromotion=external&&isLayoutPreview(req)&&pilotConsumer(actor)?await publicPilot():null;
+  return authJson({ok:true,linkedPromotion:linkedPromotion&&!campaigns.some(row=>row.id===linkedPromotion.id)?linkedPromotion:null,offer:validOffer(offer)?{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms}:null,offerRevision:offer?.revision||0,campaigns});
+ }
  if(input.action==='set_offer'){
   if(!isAdmin)throw adFail('Platform access required.',403);if(input.approved!==true||input.taxReviewed!==true)throw adFail('Approve price, terms and tax treatment before enabling.');
   const next={enabled:input.enabled===true,approved:true,taxReviewed:true,amount:input.amount,days:input.days,terms:adText(input.terms,30,1000),version:uuid(),approvedBy:actor.id,at:clock(),revision:(offer?.revision||0)+1};if(!validOffer({...next,enabled:true}))throw adFail('Invalid offer.');if(input.revision!==(offer?.revision||0))throw adFail('Offer changed; reload.',409);if(offerRow&&!offerRow.etag)throw adFail('Concurrency unavailable.',503);
