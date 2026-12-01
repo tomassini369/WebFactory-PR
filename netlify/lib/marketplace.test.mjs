@@ -115,3 +115,14 @@ test('consumer photo persists across reads and edits, is private, and can be rem
  assert.equal(publicConsumer(await store.get(key),user).photo,saved);
  assert.equal((await edit(2,{photo:''})).photo,undefined);
 });
+
+test('a consumer can revisit and remove a liked promotion independently of saves',async()=>{
+ const store=memory(),user={id:'liked-feed'},post='p-tenant%2Fservice';
+ await recordConsumerConsent(store,user,consumerConsent({adult:true,acceptedTerms:true,policyVersion:CONSUMER_POLICY_VERSION}));
+ await updateConsumer(store,user,{action:'like_promotion',post,saved:true,revision:0});
+ const profile=publicConsumer(await store.get(consumerKey(user.id)),user);
+ assert.deepEqual(profile.likedPromotions,[post]);
+ assert.deepEqual(profile.savedPromotions,[]);
+ const updated=await updateConsumer(store,user,{action:'like_promotion',post,saved:false,revision:profile.revision});
+ assert.deepEqual(updated.likedPromotions,[]);
+});

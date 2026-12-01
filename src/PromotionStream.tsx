@@ -7,8 +7,10 @@ type SearchFields=Pick<PromotionPostData,'category'|'municipalities'|'keywords'>
 type Offer=SearchFields & {business:string;slug:string;itemId:string;title:string;name:string;price:number;terms:string;end:number;image?:string;book:boolean;buy:boolean}
 type Ad=SearchFields & {id:string;brand?:string;business?:SearchFields & {nameEs?:string;nameEn?:string;slug:string;name:string;heroUrl?:string};title:string;body:string;endsAt:number;cta?:string;destination?:string;promotion?:string;media:PostMedia[]}
 const organicId=(slug:string,item:string)=>'p-'+encodeURIComponent(slug+'/'+item)
-export default function PromotionStream({es,onlySaved=false,filters=emptyMarketplaceFilters}:{filters?:MarketplaceFilters;es:boolean;onlySaved?:boolean}){
- const [posts,setPosts]=useState<PromotionPostData[]|null>(null),[profile,setProfile]=useState<ConsumerProfile|null>(null),[error,setError]=useState(''),[attempt,retry]=useState(0),[focus,setFocus]=useState(()=>onlySaved?'':new URLSearchParams(location.search).get('promo')||'')
+export default function PromotionStream({es,collection,accountProfile,onProfile,filters=emptyMarketplaceFilters}:{filters?:MarketplaceFilters;es:boolean;collection?:"likedPromotions"|"savedPromotions";accountProfile?:ConsumerProfile;onProfile?:(profile:ConsumerProfile)=>void}){
+ const [posts,setPosts]=useState<PromotionPostData[]|null>(null),[localProfile,setProfile]=useState<ConsumerProfile|null>(null),[error,setError]=useState(''),[attempt,retry]=useState(0),[focus,setFocus]=useState(()=>collection?'':new URLSearchParams(location.search).get('promo')||'')
+ const profile=accountProfile||localProfile
+ const onlySaved=collection==='savedPromotions',onlyLiked=collection==='likedPromotions'
  const viewer=useRef<HTMLDialogElement>(null)
  const [expanded,setExpanded]=useState(false)
  function expand(id:string){
@@ -28,7 +30,7 @@ export default function PromotionStream({es,onlySaved=false,filters=emptyMarketp
   requestAnimationFrame(()=>{post?.scrollIntoView({block:'center',behavior:'instant'});post?.querySelector<HTMLButtonElement>('.mp-expand')?.focus({preventScroll:true})})
  }
  const saving=useRef(false)
- useEffect(()=>{let alive=true;marketplaceRequest('profile').then(r=>{if(alive)setProfile(r.profile)}).catch(()=>{});return()=>{alive=false}},[attempt])
+ useEffect(()=>{if(accountProfile)return;let alive=true;marketplaceRequest('profile').then(r=>{if(alive)setProfile(r.profile)}).catch(()=>{});return()=>{alive=false}},[attempt,accountProfile])
  useEffect(()=>{const poll=startVisiblePolling(async signal=>{
   try{
    const [organic,paid]=await Promise.all([marketplaceRequest('promotions',undefined,signal),marketplaceRequest('ads?scope=public&feed=1',undefined,signal)])
@@ -43,16 +45,16 @@ export default function PromotionStream({es,onlySaved=false,filters=emptyMarketp
  },30000,{timeoutMs:15000,wakeIntervalMs:30000});return()=>poll.stop()},[es,attempt])
  async function save(id:string,like=false){
   if(saving.current)return
-  if(!profile||profile.needsAcceptance||profile.restricted){location.assign('/cuenta?promo='+encodeURIComponent(id)+'#favoritos');return}
+  if(!profile||profile.needsAcceptance||profile.restricted){location.assign('/cuenta?promo='+encodeURIComponent(id)+(like?'#me-gusta':'#favoritos'));return}
   saving.current=true
-  try{const r=await marketplaceRequest('profile',{action:like?'like_promotion':'save_promotion',revision:profile.revision,post:id,saved:!profile[like?'likedPromotions':'savedPromotions']?.includes(id)});setProfile(r.profile)}catch{setError(es?'No se pudo actualizar. Recarga e intenta de nuevo.':'Could not update. Reload and try again.')}finally{saving.current=false}
+  try{const r=await marketplaceRequest('profile',{action:like?'like_promotion':'save_promotion',revision:profile.revision,post:id,saved:!profile[like?'likedPromotions':'savedPromotions']?.includes(id)});setProfile(r.profile);onProfile?.(r.profile)}catch{setError(es?'No se pudo actualizar. Recarga e intenta de nuevo.':'Could not update. Reload and try again.')}finally{saving.current=false}
  }
- const visible=posts?.filter(p=>matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(' ')})&&(!p.ends||p.ends>Date.now())&&(expanded||!focus||focus===p.id)&&(!onlySaved||profile?.savedPromotions?.includes(p.id)))
- const pending=onlySaved&&new URLSearchParams(location.search).get('promo')
- return <div className="mp-stream">{onlySaved&&<h3>{es?'Promociones guardadas':'Saved promotions'}</h3>}{pending&&posts?.some(p=>p.id===pending)&&<a href={'/?promo='+encodeURIComponent(pending)+'#promociones'}>{es?'Volver a la promoción para guardarla':'Return to the promotion to save it'}</a>}
+ const visible=posts?.filter(p=>matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(' ')})&&(!p.ends||p.ends>Date.now())&&(expanded||!focus||focus===p.id)&&(!collection||profile?.[collection]?.includes(p.id)))
+ const pending=collection&&new URLSearchParams(location.search).get('promo')
+ return <div className="mp-stream">{onlyLiked&&<h2>{es?'Promociones que te gustan':'Liked promotions'}</h2>}{onlySaved&&<h3>{es?'Promociones guardadas':'Saved promotions'}</h3>}{pending&&posts?.some(p=>p.id===pending)&&<a href={'/?promo='+encodeURIComponent(pending)+'#promociones'}>{es?'Volver a la promoción':'Return to promotion'}</a>}
  {error&&<p role="alert">{error} <button onClick={()=>retry(a=>a+1)}>{es?'Recargar':'Reload'}</button></p>}
  {focus&&<button onClick={()=>{setFocus('');const url=new URL(location.href);url.searchParams.delete('promo');history.replaceState(null,'',url)}}>{es?'Ver todas las promociones':'See all promotions'}</button>}
- {!posts&&!error&&<p role="status">{es?'Cargando promociones…':'Loading promotions…'}</p>}{visible&&!visible.length&&<p role="status">{filters.q||filters.categoria||filters.municipio?(es?'No hay promociones que coincidan con tu búsqueda.':'No promotions match your search.'):focus?(es?'Esta promoción ya no está disponible.':'This promotion is no longer available.'):onlySaved?(es?'Aún no tienes promociones activas guardadas.':'No active saved promotions yet.'):(es?'Aún no hay promociones activas.':'No active promotions yet.')}</p>}
+ {!posts&&!error&&<p role="status">{es?'Cargando promociones…':'Loading promotions…'}</p>}{visible&&!visible.length&&<p role="status">{filters.q||filters.categoria||filters.municipio?(es?'No hay promociones que coincidan con tu búsqueda.':'No promotions match your search.'):focus?(es?'Esta promoción ya no está disponible.':'This promotion is no longer available.'):onlyLiked?(es?'Aún no tienes promociones activas con Me gusta.':'No active liked promotions yet.'):onlySaved?(es?'Aún no tienes promociones activas guardadas.':'No active saved promotions yet.'):(es?'Aún no hay promociones activas.':'No active promotions yet.')}</p>}
  <dialog open ref={viewer} className="mp-reader" aria-label={es?'Publicaciones':'Posts'} onCancel={e=>{if(expanded){e.preventDefault();collapse()}}}>
  {expanded&&<button className="mp-return" type="button" onClick={collapse}>{es?'Volver al feed':'Back to feed'}</button>}
  {visible?.map(post=><PromotionPost key={post.id} post={post} es={es} onExpand={expanded?undefined:()=>expand(post.id)} saved={profile?.savedPromotions?.includes(post.id)} liked={profile?.likedPromotions?.includes(post.id)} onLike={()=>void save(post.id,true)} onSave={()=>void save(post.id)}/>)}</dialog></div>

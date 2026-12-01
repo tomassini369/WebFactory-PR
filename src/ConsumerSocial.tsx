@@ -1,9 +1,9 @@
 import {useEffect,useState} from 'react'
-import {Bookmark,Compass,MapPin,Megaphone,Pencil,Store,UserRoundPlus,Check,ArrowUpRight} from 'lucide-react'
+import {Heart,Bookmark,Compass,MapPin,Megaphone,Pencil,Store,UserRoundPlus,Check,ArrowUpRight} from 'lucide-react'
 import {businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import './consumer-social.css'
 
-const views=['inicio','favoritos','siguiendo','perfil','publicidad'] as const
+const views=['inicio','me-gusta','favoritos','siguiendo','perfil','publicidad'] as const
 function currentView(){
   return views.find(view=>'#'+view===window.location.hash)||(new URLSearchParams(window.location.search).has('marketplaceAd')?'publicidad':'inicio')
 }
@@ -24,6 +24,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
   const links=[
     {key:'inicio',label:es?'Para ti':'For you',Icon:Compass},
     {key:'favoritos',label:es?'Guardados':'Saved',Icon:Bookmark,count:profile.favorites.length},
+    {key:'me-gusta',label:es?'Me gusta':'Likes',Icon:Heart,count:profile.likedPromotions?.length||0},
     {key:'siguiendo',label:es?'Siguiendo':'Following',Icon:Store,count:profile.following.length},
     {key:'publicidad',label:es?'Publicidad':'Advertising',Icon:Megaphone},
   ]
