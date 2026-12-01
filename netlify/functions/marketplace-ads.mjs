@@ -1,4 +1,5 @@
 import {isLayoutPreview,publicPilot} from '../lib/preview-pilot-feed.mjs';
+import {municipalities,marketplaceCategories} from '../../src/marketplace-model.ts';
 import crypto from 'node:crypto';
 import Stripe from 'stripe';
 import {requirePlatformAdmin,requireMarketplaceUser,requireSiteAccess,assertSameOrigin,errorResponse} from '../lib/client-auth.mjs';
@@ -47,7 +48,8 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
  if(input.action==='apply'){
   if(isAdmin)throw adFail('Use the business owner portal.');if(!validOffer(offer)||input.offerVersion!==offer.version||input.accepted!==true)throw adFail('An approved offer and explicit acceptance are required.',409);
   if(!external){const business=await site(input.slug);if(!discoverableSite(business)||business.siteId!==input.siteId)throw adFail('Published business required.',409);}
-  const row={id:uuid(),siteId:accountId,...(external?{kind:"external",brand:adText(input.brand,2,80)}:{slug:input.slug}),title:adText(input.title,5,80),body:adText(input.body,10,350),status:'pending_review',moderation:'pending',createdAt:clock(),createdBy:actor.id,offer:{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms,acceptedAt:clock(),acceptedBy:actor.id}};
+  if(external&&(!municipalities.includes(input.municipality)||!marketplaceCategories.some(c=>c.id===input.category)))throw adFail('Select a valid municipality and business category.');
+  const row={id:uuid(),siteId:accountId,...(external?{kind:"external",municipality:input.municipality,category:input.category,brand:adText(input.brand,2,80)}:{slug:input.slug}),title:adText(input.title,5,80),body:adText(input.body,10,350),status:'pending_review',moderation:'pending',createdAt:clock(),createdBy:actor.id,offer:{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms,acceptedAt:clock(),acceptedBy:actor.id}};
   if(input.destination){
    let target;try{target=new URL(input.destination)}catch{throw adFail('Invalid destination.')}
    if(target.protocol!=='https:'||target.username||target.password||target.port||target.href.length>1500)throw adFail('Use an HTTPS destination.');

@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {uploadPromotionFile} from './promotion-file-upload'
+import {municipalities,marketplaceCategories} from './marketplace-model'
 import Cropper,{type Area} from 'react-easy-crop'
 import {PromotionPost,type PostMedia} from './PromotionPost'
 import {marketplaceRequest,catalogItemUrl,type DirectoryBusiness} from './marketplace-api'
@@ -7,6 +8,7 @@ type Draft={file:File;url:string;slot:number;coverTime?:number;uploaded?:{id:str
 type Offer={slug:string;itemId:string;name:string;title:string}
 type Props={es:boolean;external:boolean;siteId:string;slug:string;busy:boolean;terms:string;price:string;onSubmit:(data:Record<string,unknown>)=>Promise<boolean>}
 export default function PromotionComposer({es,external,siteId,slug,busy,terms,price,onSubmit}:Props){
+ const [municipality,setMunicipality]=useState(''),[category,setCategory]=useState('')
  const [files,setFiles]=useState<Draft[]>([]),[title,setTitle]=useState(''),[body,setBody]=useState(''),[brand,setBrand]=useState(''),[destination,setDestination]=useState(''),[promotion,setPromotion]=useState(''),[offers,setOffers]=useState<Offer[]>([]),[accepted,setAccepted]=useState(false)
  const [cropFile,setCropFile]=useState<Draft|null>(null),[crop,setCrop]=useState({x:0,y:0}),[zoom,setZoom]=useState(1),[area,setArea]=useState<Area|null>(null),[working,setWorking]=useState(false),[progress,setProgress]=useState(0),[error,setError]=useState('')
  const [directory,setDirectory]=useState<DirectoryBusiness>(),[item,setItem]=useState('')
@@ -91,13 +93,14 @@ export default function PromotionComposer({es,external,siteId,slug,busy,terms,pr
     }
     uploaded.push({id,slot:draft.slot,coverTime:draft.coverTime})
    }
-   if(await onSubmit({action:'apply',brand,title,body,destination:promotion||item?'':destination,promotion,itemId:promotion?'':item,files:uploaded,accepted})){
+   if(await onSubmit({action:'apply',municipality,category,brand,title,body,destination:promotion||item?'':destination,promotion,itemId:promotion?'':item,files:uploaded,accepted})){
     files.forEach(f=>release(f.url));setFiles([]);setStatus('');setTitle('');setBody('');setAccepted(false);setDestination('');setPromotion('');setItem('')
    }
   }catch(e){setError(e instanceof Error?e.message:'Error')}finally{upload.current=null;gate.current=false;setWorking(false)}
  }
  const media:PostMedia[]=files.map(f=>({type:f.file.type,url:f.url,coverTime:f.coverTime}))
  return <form onSubmit={submit} className="mp-composer"><fieldset disabled={busy||working&&!upload.current}><legend>{es?'Crear anuncio':'Create advertisement'}</legend>
+ {external&&<><label>{es?'Municipio':'Municipality'}<select required value={municipality} onChange={e=>setMunicipality(e.target.value)}><option value="">—</option>{municipalities.map(t=><option key={t}>{t}</option>)}</select></label><label>{es?'Categoría':'Category'}<select required value={category} onChange={e=>setCategory(e.target.value)}><option value="">—</option>{marketplaceCategories.map(c=><option key={c.id} value={c.id}>{es?c.es:c.en}</option>)}</select></label></>}
  {external&&<label>{es?'Marca':'Brand'}<input value={brand} onChange={e=>setBrand(e.target.value)} minLength={2} maxLength={80} required/></label>}
  <label>{es?'Foto o video':'Photo or video'}<input type="file" accept="image/jpeg,image/png,image/webp,video/*,.mp4,.mov,.m4v,.webm,.mkv,.3gp,.3g2,.ts,.mts,.m2ts,.ogv" disabled={working||!!cropFile||files.length>=4} onChange={e=>{add(e.target.files?.[0]);e.target.value=''}}/></label><small>{es?'Hasta 4 archivos. Fotos de hasta 4 MB. Videos de hasta 32 MB y 60 segundos. WebFactory ajusta el original después de subirlo.':'Up to 4 files. Photos up to 4 MB. Videos up to 32 MB and 60 seconds. WebFactory processes the original after upload.'}</small>
  {cropFile&&<section><div className="mp-crop"><Cropper image={cropFile.url} crop={crop} zoom={zoom} aspect={4/5} onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={(_,pixels)=>setArea(pixels)}/></div><label>Zoom<input type="range" min="1" max="3" step=".05" value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label><button type="button" disabled={working||!area} onClick={()=>void finishCrop()}>{es?'Aplicar encuadre':'Apply crop'}</button><button type="button" onClick={()=>{setFiles(list=>[...list,cropFile]);setCropFile(null)}}>{es?'Usar original':'Use original'}</button><button type="button" onClick={()=>{release(cropFile.url);setCropFile(null)}}>{es?'Cancelar':'Cancel'}</button></section>}
@@ -106,7 +109,7 @@ export default function PromotionComposer({es,external,siteId,slug,busy,terms,pr
  {offers.length>0&&<label>{es?'Impulsar una promoción activa':'Boost an active promotion'}<select value={promotion} onChange={e=>setPromotion(e.target.value)}><option value="">{es?'Anuncio independiente':'Standalone ad'}</option>{offers.map(o=><option value={o.itemId} key={o.itemId}>{o.title}</option>)}</select></label>}
  {!promotion&&directory&&<label>{es?'Destino en el catálogo':'Catalog destination'}<select value={item} onChange={e=>setItem(e.target.value)}><option value="">{es?'Página del negocio o enlace':'Business page or link'}</option>{directory.services.map(i=><option key={i.id} value={i.id}>{(es?i.nameEs:i.nameEn)||i.name}</option>)}</select></label>}
  {!promotion&&!item&&<label>{es?'Enlace de destino HTTPS':'HTTPS destination link'}<input type="url" pattern="https://.+" value={destination} onChange={e=>setDestination(e.target.value)} required={external}/></label>}
- <h3>{es?'Vista previa':'Preview'}</h3><PromotionPost es={es} preview post={{id:'preview',brand:brand||directory?.name||slug,title,body,media,sponsored:true,href:promotion||item?catalogItemUrl(slug,promotion||item):destination||(!external?'/negocios/'+slug:undefined),cta:es?'Ver oferta':'View offer'}}/>
+ <h3>{es?'Vista previa':'Preview'}</h3><PromotionPost es={es} preview post={{id:'preview',municipalities:external?(municipality?[municipality]:[]):directory?.municipalities,brand:brand||directory?.name||slug,title,body,media,sponsored:true,href:promotion||item?catalogItemUrl(slug,promotion||item):destination||(!external?'/negocios/'+slug:undefined),cta:es?'Ver oferta':'View offer'}}/>
  <p>{price}</p><p>{terms}</p><label><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)} required/>{es?'Acepto el precio y las condiciones. Tengo derechos sobre el contenido.':'I accept the price and terms and hold the rights to this content.'}</label>
  <button disabled={working||!accepted||!files.length||!!cropFile}>{es?'Enviar para revisión':'Submit for review'}</button></fieldset>
  {status&&<p role="status">{status}</p>}{working&&<progress aria-label={es?'Progreso':'Progress'} value={progress} max={100}/>} {error&&<p role="alert">{error}</p>}</form>

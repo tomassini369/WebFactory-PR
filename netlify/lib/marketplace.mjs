@@ -2,7 +2,7 @@ import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
 import crypto from 'node:crypto';
 import {publicClientSite} from './client-store.mjs';
 import {siteEntitlement} from './subscription-billing.mjs';
-import {municipalities} from '../../src/marketplace-model.ts';
+import {matchesDiscovery,municipalities} from '../../src/marketplace-model.ts';
 
 const text=(v,n=160)=>typeof v==='string'?v.trim().slice(0,n):'';
 const fold=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -20,11 +20,12 @@ export function directoryEntry(site,query=""){
  if(!discoverableSite(site))return null;
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
- const needle=fold(query).trim();
- const items=needle?searchable.filter(item=>[item.name,item.nameEn,item.nameEs].some(name=>fold(name).includes(needle))):searchable.slice(0,12);
  const locations=b.locations.map(l=>({name:text(l.name),address:text(l.address,350),mapsUrl:safeMap(l.mapsUrl)}));
  const towns=municipalities.filter(town=>locations.some(l=>new RegExp(`(?:^|[^a-z])${fold(town)}(?:$|[^a-z])`).test(fold(l.address))));
- return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category:categoryFor(site),categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(i=>({id:i.id,name:text(i.name),nameEn:text(i.nameEn),nameEs:text(i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?i.price:null,type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
+ const category=categoryFor(site);
+ const businessText=[b.name,b.nameEn,b.nameEs,b.description,b.descriptionEs,b.descriptionEn,b.category].join(' ');
+ const items=query?searchable.filter(item=>matchesDiscovery({q:query,municipio:'',categoria:''},{category,municipalities:towns,text:[businessText,item.name,item.nameEs,item.nameEn].join(' ')})):searchable.slice(0,12);
+ return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category,categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(i=>({id:i.id,name:text(i.name),nameEn:text(i.nameEn),nameEs:text(i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?i.price:null,type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
 }
 function safeMap(value){try{const url=new URL(value);return url.protocol==='https:'&&['maps.google.com','www.google.com','google.com','maps.app.goo.gl','goo.gl'].includes(url.hostname)?url.href:''}catch{return ''}}
 // A bounded directory read uses only the same canonical sites as public storefronts.

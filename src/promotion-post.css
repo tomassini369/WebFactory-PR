@@ -51,3 +51,4 @@ body:has(.mp-reader:modal){overflow:hidden}
 .mp-seek{position:absolute;top:50%;transform:translate(-50%,-50%);z-index:2;min-width:44px;min-height:44px;border-radius:50%;background:#101820cf;color:white}
 .mp-seek-back{left:calc(50% - 58px)}
 .mp-seek-forward{left:calc(50% + 58px)}
+.mp-town{display:flex;align-items:center;gap:4px;font-size:.82rem;overflow-wrap:anywhere}.mp-town svg{flex:none}

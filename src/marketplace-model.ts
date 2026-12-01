@@ -28,3 +28,16 @@ export function marketplaceQuery(filters:MarketplaceFilters):string {
  for(const key of ['q','municipio','categoria'] as const)if(normalized[key])query.set(key,normalized[key])
  return query.size?'?'+query.toString():''
 }
+
+type DiscoveryFields = {category?:string;municipalities?:string[];text?:string}
+export function discoveryTokens(value:string){
+ return (value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z0-9]+/g)||[]).filter(t=>!['en','in','de','del','the','of'].includes(t))
+}
+export function matchesDiscovery(filters:MarketplaceFilters,fields:DiscoveryFields){
+ const towns=fields.municipalities||[]
+ if(filters.categoria && filters.categoria!==fields.category || filters.municipio && !towns.includes(filters.municipio))return false
+ if(!filters.q)return true
+ const category=marketplaceCategories.find(c=>c.id===fields.category)
+ const words=discoveryTokens([fields.text,...towns,category?.es,category?.en].join(' '))
+ return discoveryTokens(filters.q).every(term=>words.some(word=>word.startsWith(term)))
+}

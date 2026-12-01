@@ -6,7 +6,7 @@ import MarketplaceHeader from './MarketplaceHeader'
 import MarketplaceBusinessCard from './MarketplaceBusinessCard'
 import {FeedbackPreferences} from './feedback/FeedbackPreferences'
 import {businessName,marketplaceRequest,type DirectoryBusiness} from './marketplace-api'
-import {emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,municipalities,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
+import {matchesDiscovery,emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,municipalities,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 type Language='es'|'en'
 const categoryIcons=[Scissors,Flower2,UtensilsCrossed,Store,HeartPulse,BriefcaseBusiness,CarFront,PawPrint]
@@ -25,7 +25,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
  }
  const submit=(event:FormEvent)=>{event.preventDefault();apply(draft)}
  const searchIndex=useMemo(()=>entries.map(b=>({business:b,text:fold([b.name,b.nameEn,b.nameEs,b.description,b.descriptionEn,b.descriptionEs,b.categoryLabel,...b.services.map(i=>i.name+' '+i.nameEn+' '+i.nameEs)].join(' '))})),[entries])
- const visible=useMemo(()=>{const query=fold(filters.q);return searchIndex.filter(({business:b,text})=>(!filters.categoria||b.category===filters.categoria)&&(!filters.municipio||b.municipalities.includes(filters.municipio))&&(!query||text.includes(query))).map(row=>row.business)},[searchIndex,filters])
+ const visible=useMemo(()=>searchIndex.filter(({business,text})=>matchesDiscovery(filters,{...business,text})).map(row=>row.business),[searchIndex,filters])
  const publicTowns=useMemo(()=>Array.from(new Set(entries.flatMap(b=>b.municipalities))).filter(town=>municipalities.some(value=>value===town)).sort((a,b)=>a.localeCompare(b,lang)),[entries,lang])
  const filtered=Boolean(filters.q||filters.municipio||filters.categoria),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
  return <div className="mk-root">
@@ -43,7 +43,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
     <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir">{es?'Explorar ahora':'Explore now'}<ArrowRight size={17}/></a></aside></div>
     <section className="mk-categories" aria-labelledby="mk-categories-title"><h2 className="mk-sr-only" id="mk-categories-title">{es?'Explora por categoría':'Explore by category'}</h2><div className="mk-category-list" role="group" aria-label={es?'Categorías':'Categories'}><button type="button" aria-pressed={!filters.categoria} onClick={()=>apply({...draft,categoria:''},false)}><Compass size={19}/>{es?'Todas':'All'}</button>{marketplaceCategories.map((category,index)=>{const Icon=categoryIcons[index];return <button type="button" key={category.id} aria-pressed={filters.categoria===category.id} onClick={()=>apply({...draft,categoria:filters.categoria===category.id?'':category.id},false)}><Icon size={19} aria-hidden="true"/>{category[lang]}</button>})}</div></section>
     </div></section>
-   <div className={'mk-shell mk-main-content'+(filtered?' mk-search-results-first':'')}>   <div className="mk-community-grid"><section id="promociones" className="mk-promotions" aria-labelledby="mk-promotions-title"><div className="mk-section-heading"><div><h2 id="mk-promotions-title">{es?'Promociones':'Promotions'}</h2><p>{es?'Ofertas de los negocios de Puerto Rico.':'Offers from Puerto Rico businesses.'}</p></div><Tag size={24}/></div><PromotionFeed es={es}/></section>
+   <div className={'mk-shell mk-main-content'+(filtered?' mk-search-results-first':'')}>   <div className="mk-community-grid"><section id="promociones" className="mk-promotions" aria-labelledby="mk-promotions-title"><div className="mk-section-heading"><div><h2 id="mk-promotions-title">{es?'Promociones':'Promotions'}</h2><p>{es?'Ofertas de los negocios de Puerto Rico.':'Offers from Puerto Rico businesses.'}</p></div><Tag size={24}/></div><PromotionFeed es={es} filters={filters}/></section>
     <aside className="mk-local-context" aria-labelledby="mk-local-title">
      <MapPin size={24}/><h2 id="mk-local-title">{es?'Explora por municipio':'Explore by municipality'}</h2>
      {!loading&&!error&&publicTowns.length>0&&<ul className="mk-town-links">{publicTowns.map(town=><li key={town}><a href={'/'+marketplaceQuery({...emptyMarketplaceFilters,municipio:town})+'#descubrir'}>{town}</a></li>)}</ul>}

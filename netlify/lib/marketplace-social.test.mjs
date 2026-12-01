@@ -110,10 +110,12 @@ test('external advertiser uses own identity, moderated offer and verified sandbo
    create:async input=>{parameters=input;return {id:'cs_test_external',url:'https://checkout.stripe.com/c/pay/test'}}
   }}})
  });
- const apply={scope:'advertiser',action:'apply',brand:'Faro QA',title:'Fixture ad',body:'External brand campaign.',accepted:true,offerVersion:offer.version,siteId:'tenant-a'};
+ const apply={scope:'advertiser',action:'apply',brand:'Faro QA',municipality:'Arecibo',category:'barberias',title:'Fixture ad',body:'External brand campaign.',accepted:true,offerVersion:offer.version,siteId:'tenant-a'};
  await db.setJSON(offerKey,offer);
  assert.equal((await handler(request(apply))).status,403);
  await profiles.setJSON(consumerKey(actor.id),active);
+ assert.equal((await handler(request({...apply,municipality:"Unknown"}))).status,400);
+ assert.equal((await handler(request({...apply,category:"Unknown"}))).status,400);
  assert.equal((await handler(request(apply))).status,200);
  const row=await db.get(adKey(id));
  assert.notEqual(row.siteId,'tenant-a');
@@ -131,4 +133,13 @@ test('external advertiser uses own identity, moderated offer and verified sandbo
  assert.equal(placement.sponsored,true);
  assert.equal(placement.siteId,undefined);
  assert.equal(placement.createdBy,undefined);
+});
+
+test('promotion discovery combines bilingual category, municipality and offer terms',async()=>{
+ const {matchesDiscovery,emptyMarketplaceFilters}=await import('../../src/marketplace-model.ts');
+ const fields={category:'barberias',municipalities:['Arecibo','Ponce'],text:'Faro · Corte clásico'};
+ for(const q of ['BARBERÍAS en Arecibo','barbershops in Ponce','corte clasico','Faro'])
+  assert.ok(matchesDiscovery({...emptyMarketplaceFilters,q},fields));
+ assert.equal(matchesDiscovery({...emptyMarketplaceFilters,q:'barberías en Caguas'},fields),false);
+ assert.equal(matchesDiscovery({...emptyMarketplaceFilters,municipio:'Arecibo'},{text:'Legacy'}),false);
 });
