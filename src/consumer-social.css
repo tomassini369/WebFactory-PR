@@ -56,3 +56,6 @@
 .cs-follow a{min-width:0;overflow-wrap:anywhere;color:inherit}.cs-follow img{width:44px;height:44px;border-radius:50%;object-fit:cover}.cs-follow small{display:block;color:var(--mk-muted)}
 .cs-follow button{min-height:44px;border:1px solid var(--mk-line);background:var(--mk-raised);border-radius:9px;padding:6px 12px;color:inherit}
 .cs-pane dialog.mp-reader:not([open]){display:none}
+.cs-discovery{margin-bottom:20px}
+.cs-discovery-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+.cs-discovery-options select,.cs-discovery-options button{min-height:44px;background:var(--mk-raised);border:1px solid var(--mk-line);border-radius:10px;padding:6px 12px;color:var(--mk-text)}

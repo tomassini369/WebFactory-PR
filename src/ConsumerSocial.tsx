@@ -37,15 +37,15 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
     <nav className="cs-nav" aria-label={es?'Secciones del perfil':'Profile sections'}>{links.map(({key,label,Icon})=><a key={key} href={'#'+key} aria-current={view===key?'page':undefined}><Icon size={17}/>{label}</a>)}</nav>
   </header>
 }
-export function ConsumerFeed({lang,profile,directory,busy,loading,onFollow,onSave}:Props&{
-  directory:DirectoryBusiness[];busy:boolean;loading:boolean;onFollow:(slug:string,saved:boolean)=>void;onSave:(slug:string,saved:boolean)=>void
+export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFollow,onSave}:Props&{
+  searching:boolean;directory:DirectoryBusiness[];busy:boolean;loading:boolean;onFollow:(slug:string,saved:boolean)=>void;onSave:(slug:string,saved:boolean)=>void
 }){
   const es=lang==='es'
   const rank=(b:DirectoryBusiness)=>profile.following.includes(b.slug)?2:b.municipalities.includes(profile.municipality)?1:0
-  const entries=[...directory].sort((a,b)=>rank(b)-rank(a)).slice(0,6)
-  return <section><div className="cs-heading"><h2>{es?'Para ti':'For you'}</h2><a href="/#descubrir">{es?'Explorar todo':'Explore all'} ↗</a></div>
+  const entries=searching?directory:[...directory].sort((a,b)=>rank(b)-rank(a)).slice(0,6)
+  return <section><div className="cs-heading"><h2>{searching?(es?'Negocios encontrados':'Business results'):(es?'Negocios para ti':'Businesses for you')}</h2>{!searching&&<a href="/#descubrir">{es?'Explorar todo':'Explore all'} ↗</a>}</div>
     {loading&&<p role="status">{es?'Cargando negocios…':'Loading businesses…'}</p>}
-    {!loading&&!entries.length&&<p>{es?'Todavía no hay negocios para mostrar.':'There are no businesses to show yet.'}</p>}
+    {!loading&&!entries.length&&<p>{searching?(es?'Ningún negocio coincide con tu búsqueda.':'No businesses match your search.'):es?'Todavía no hay negocios para mostrar.':'There are no businesses to show yet.'}</p>}
     <div className="cs-feed">{entries.map(b=>{
       const name=businessName(b,lang),following=profile.following.includes(b.slug),saved=profile.favorites.includes(b.slug)
       const item=b.services.find(i=>i.imageUrl)||b.services[0]

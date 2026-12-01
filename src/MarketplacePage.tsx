@@ -1,3 +1,4 @@
+import MarketplaceSearch from './MarketplaceSearch'
 import {PromotionFeed} from './OrganicPromotions'
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react'
 import {ArrowRight,CarFront,ChevronLeft,ChevronRight,Flower2,HeartPulse,MapPin,PawPrint,Search,BriefcaseBusiness,Scissors,Store,Tag,UtensilsCrossed,Home,UserRound,X,Check,Compass} from 'lucide-react'
@@ -5,8 +6,8 @@ import {AdaptiveLogo} from './theme'
 import MarketplaceHeader from './MarketplaceHeader'
 import MarketplaceBusinessCard from './MarketplaceBusinessCard'
 import {FeedbackPreferences} from './feedback/FeedbackPreferences'
-import {businessName,marketplaceRequest,type DirectoryBusiness} from './marketplace-api'
-import {matchesDiscovery,emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,municipalities,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
+import {businessName,matchesBusiness,marketplaceRequest,type DirectoryBusiness} from './marketplace-api'
+import {emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,municipalities,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 type Language='es'|'en'
 const categoryIcons=[Scissors,Flower2,UtensilsCrossed,Store,HeartPulse,BriefcaseBusiness,CarFront,PawPrint]
@@ -24,8 +25,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
   if(scroll)requestAnimationFrame(()=>{results.current?.focus({preventScroll:true});results.current?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})})
  }
  const submit=(event:FormEvent)=>{event.preventDefault();apply(draft)}
- const searchIndex=useMemo(()=>entries.map(b=>({business:b,text:fold([b.name,b.nameEn,b.nameEs,b.description,b.descriptionEn,b.descriptionEs,b.categoryLabel,...b.services.map(i=>i.name+' '+i.nameEn+' '+i.nameEs)].join(' '))})),[entries])
- const visible=useMemo(()=>searchIndex.filter(({business,text})=>matchesDiscovery(filters,{...business,text})).map(row=>row.business),[searchIndex,filters])
+ const visible=useMemo(()=>entries.filter(b=>matchesBusiness(filters,b)),[entries,filters])
  const publicTowns=useMemo(()=>Array.from(new Set(entries.flatMap(b=>b.municipalities))).filter(town=>municipalities.some(value=>value===town)).sort((a,b)=>a.localeCompare(b,lang)),[entries,lang])
  const filtered=Boolean(filters.q||filters.municipio||filters.categoria),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
  return <div className="mk-root">
@@ -35,11 +35,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
    <section className="mk-hero" aria-labelledby="mk-title"><figure className="mk-hero-photo">{!photoFailed&&<img src="/marketplace/old-san-juan-1800.webp" srcSet="/marketplace/old-san-juan-960.webp 960w, /marketplace/old-san-juan-1800.webp 1800w" sizes="100vw" width={1800} height={1349} alt={es?'La Fortaleza y el Paseo de la Princesa en el Viejo San Juan, Puerto Rico':'La Fortaleza and Paseo de la Princesa in Old San Juan, Puerto Rico'} decoding="async" fetchPriority="high" onError={()=>setPhotoFailed(true)}/>}</figure>
     <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1></div>
     {photoFailed&&<p className="mk-photo-error" role="note">{es?'No se pudo cargar la fotografía. Puedes seguir explorando.':'The photograph could not load. You can keep exploring.'}</p>}
-    <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><form className="mk-search" role="search" onSubmit={submit}>
-     <label className="mk-query-field"><span className="mk-sr-only">{es?'¿Qué estás buscando?':'What are you looking for?'}</span><Search aria-hidden="true" size={20}/><input type="search" ref={queryInput} name="q" maxLength={120} autoComplete="off" placeholder={es?'Buscar negocios, servicios o productos…':'Search businesses, services or products…'} value={draft.q} onChange={e=>setDraft({...draft,q:e.target.value})}/></label>
-     <label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio':'Municipality'}</span><MapPin aria-hidden="true" size={18}/><select name="municipio" value={draft.municipio} onChange={e=>setDraft({...draft,municipio:e.target.value})}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label>
-     <button className="mk-search-button" type="submit" aria-label={es?'Buscar':'Search'}><Search size={23} aria-hidden="true"/></button>
-    </form></section></div>
+    <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><MarketplaceSearch es={es} draft={draft} setDraft={setDraft} submit={submit} queryInput={queryInput}/></section></div>
     <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir">{es?'Explorar ahora':'Explore now'}<ArrowRight size={17}/></a></aside></div>
     <section className="mk-categories" aria-labelledby="mk-categories-title"><h2 className="mk-sr-only" id="mk-categories-title">{es?'Explora por categoría':'Explore by category'}</h2><div className="mk-category-list" role="group" aria-label={es?'Categorías':'Categories'}><button type="button" aria-pressed={!filters.categoria} onClick={()=>apply({...draft,categoria:''},false)}><Compass size={19}/>{es?'Todas':'All'}</button>{marketplaceCategories.map((category,index)=>{const Icon=categoryIcons[index];return <button type="button" key={category.id} aria-pressed={filters.categoria===category.id} onClick={()=>apply({...draft,categoria:filters.categoria===category.id?'':category.id},false)}><Icon size={19} aria-hidden="true"/>{category[lang]}</button>})}</div></section>
     </div></section>

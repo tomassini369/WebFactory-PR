@@ -1,3 +1,4 @@
+import {matchesDiscovery,type MarketplaceFilters} from './marketplace-model'
 import {requestJson} from '../shared/http-client.mjs'
 export type DirectoryBusiness={slug:string;name:string;nameEn:string;nameEs:string;category:string;categoryLabel:string;description:string;descriptionEn:string;descriptionEs:string;municipalities:string[];locations:Array<{name:string;address:string;mapsUrl:string}>;heroUrl:string;logoUrl:string;galleryUrls:string[];services:Array<{id:string;name:string;nameEn:string;nameEs:string;price:number|null;type:string;imageUrl:string;requiresAppointment:boolean}>}
 export type ConsumerProfile={likedPromotions?:string[];savedPromotions?:string[];photo?:string;name:string;municipality:string;favorites:string[];following:string[];revision:number;needsAcceptance?:boolean;restricted?:boolean}
@@ -10,4 +11,9 @@ export const businessName=(b:DirectoryBusiness,lang:'es'|'en')=>(lang==='es'?b.n
 
 export function catalogItemUrl(slug: string, itemId: string) {
  return '/sites/' + encodeURIComponent(slug) + '?' + new URLSearchParams({item: itemId})
+}
+
+export function matchesBusiness(filters:MarketplaceFilters,b:DirectoryBusiness){
+ const text=[b.name,b.nameEn,b.nameEs,b.description,b.descriptionEn,b.descriptionEs,b.categoryLabel,...b.services.flatMap(i=>[i.name,i.nameEs,i.nameEn])].join(' ')
+ return matchesDiscovery(filters,{category:b.category,municipalities:b.municipalities,text})
 }
