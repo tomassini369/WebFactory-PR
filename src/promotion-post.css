@@ -47,3 +47,4 @@ body:has(.mp-reader:modal){overflow:hidden}
 .mp-reader:modal .mp-return{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;border-radius:24px;padding:0 16px;z-index:5}
 .mp-reader:modal .mp-carousel-tools{position:absolute;top:10%;width:100%;color:white}
 .mp-reader:modal .mp-mute{bottom:44%}
+.mp-reader:modal .mp-visual{top:50%;bottom:auto;aspect-ratio:9/16;transform:translateY(-50%)}
