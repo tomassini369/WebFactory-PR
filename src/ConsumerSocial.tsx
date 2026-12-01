@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Heart,Bookmark,Compass,MapPin,Megaphone,Pencil,Store,UserRoundPlus,Check,ArrowUpRight} from 'lucide-react'
+import {Heart,Bookmark,Grid3X3,MapPin,Megaphone,Pencil,Store,UserRoundPlus,Check,ArrowUpRight} from 'lucide-react'
 import {businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import './consumer-social.css'
 
@@ -22,19 +22,19 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
   const name=profile.name.trim()||(es?'Mi perfil':'My profile')
   const initials=name.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase()
   const links=[
-    {key:'inicio',label:es?'Para ti':'For you',Icon:Compass},
-    {key:'favoritos',label:es?'Guardados':'Saved',Icon:Bookmark,count:profile.favorites.length},
+    {key:'inicio',label:es?'Para ti':'For you',Icon:Grid3X3},
+    {key:'favoritos',label:es?'Guardados':'Saved',Icon:Bookmark,count:profile.favorites.length+(profile.savedPromotions?.length||0)},
     {key:'me-gusta',label:es?'Me gusta':'Likes',Icon:Heart,count:profile.likedPromotions?.length||0},
     {key:'siguiendo',label:es?'Siguiendo':'Following',Icon:Store,count:profile.following.length},
     {key:'publicidad',label:es?'Publicidad':'Advertising',Icon:Megaphone},
   ]
   return <header className="cs-identity">
-    <div className="cs-cover"/>
+
     <div className="cs-intro"><div className="cs-avatar" aria-hidden="true">{profile.photo?<img src={profile.photo} alt=""/>:initials}</div>
-      <div><h1>{name}</h1>{profile.municipality&&<p><MapPin size={16}/>{profile.municipality}, PR</p>}</div>
+      <div className="cs-summary"><h1>{name}</h1><div className="cs-stats">{links.filter(link=>link.count!==undefined).map(link=><a key={link.key} href={'#'+link.key}><strong>{link.count}</strong>{link.label}</a>)}</div>{profile.municipality&&<p><MapPin size={16}/>{profile.municipality}, PR</p>}</div>
       <a className="cs-edit" href="#perfil" aria-current={view==='perfil'?'page':undefined}><Pencil size={16}/>{es?'Editar perfil':'Edit profile'}</a>
     </div>
-    <nav className="cs-nav" aria-label={es?'Secciones del perfil':'Profile sections'}>{links.map(({key,label,Icon,count})=><a key={key} href={'#'+key} aria-current={view===key?'page':undefined}><Icon size={17}/>{label}{count!==undefined&&<small>{count}</small>}</a>)}</nav>
+    <nav className="cs-nav" aria-label={es?'Secciones del perfil':'Profile sections'}>{links.map(({key,label,Icon})=><a key={key} href={'#'+key} aria-current={view===key?'page':undefined}><Icon size={17}/>{label}</a>)}</nav>
   </header>
 }
 export function ConsumerFeed({lang,profile,directory,busy,loading,onFollow,onSave}:Props&{
