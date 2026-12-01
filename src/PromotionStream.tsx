@@ -21,11 +21,11 @@ export default function PromotionStream({es,onlySaved=false}:{es:boolean;onlySav
    if(!signal.aborted){setPosts([...promoted,...posts.values()]);setError('')}
   }catch{if(!signal.aborted)setError(es?'No se pudieron actualizar las promociones.':'Could not refresh promotions.')}
  },30000,{timeoutMs:15000,wakeIntervalMs:30000});return()=>poll.stop()},[es,attempt])
- async function save(id:string){
+ async function save(id:string,like=false){
   if(saving.current)return
   if(!profile||profile.needsAcceptance||profile.restricted){location.assign('/cuenta?promo='+encodeURIComponent(id)+'#favoritos');return}
   saving.current=true
-  try{const r=await marketplaceRequest('profile',{action:'save_promotion',revision:profile.revision,post:id,saved:!profile.savedPromotions?.includes(id)});setProfile(r.profile)}catch{setError(es?'No se pudo guardar. Recarga e intenta de nuevo.':'Could not save. Reload and try again.')}finally{saving.current=false}
+  try{const r=await marketplaceRequest('profile',{action:like?'like_promotion':'save_promotion',revision:profile.revision,post:id,saved:!profile[like?'likedPromotions':'savedPromotions']?.includes(id)});setProfile(r.profile)}catch{setError(es?'No se pudo actualizar. Recarga e intenta de nuevo.':'Could not update. Reload and try again.')}finally{saving.current=false}
  }
  const visible=posts?.filter(p=>(!p.ends||p.ends>Date.now())&&(!focus||focus===p.id)&&(!onlySaved||profile?.savedPromotions?.includes(p.id)))
  const pending=onlySaved&&new URLSearchParams(location.search).get('promo')
@@ -33,5 +33,5 @@ export default function PromotionStream({es,onlySaved=false}:{es:boolean;onlySav
  {error&&<p role="alert">{error} <button onClick={()=>retry(a=>a+1)}>{es?'Recargar':'Reload'}</button></p>}
  {focus&&<button onClick={()=>{setFocus('');const url=new URL(location.href);url.searchParams.delete('promo');history.replaceState(null,'',url)}}>{es?'Ver todas las promociones':'See all promotions'}</button>}
  {!posts&&!error&&<p role="status">{es?'Cargando promociones…':'Loading promotions…'}</p>}{visible&&!visible.length&&<p>{focus?(es?'Esta promoción ya no está disponible.':'This promotion is no longer available.'):onlySaved?(es?'Aún no tienes promociones activas guardadas.':'No active saved promotions yet.'):(es?'Aún no hay promociones activas.':'No active promotions yet.')}</p>}
- {visible?.map(post=><PromotionPost key={post.id} post={post} es={es} saved={profile?.savedPromotions?.includes(post.id)} onSave={()=>void save(post.id)}/>)}</div>
+ {visible?.map(post=><PromotionPost key={post.id} post={post} es={es} saved={profile?.savedPromotions?.includes(post.id)} liked={profile?.likedPromotions?.includes(post.id)} onLike={()=>void save(post.id,true)} onSave={()=>void save(post.id)}/>)}</div>
 }

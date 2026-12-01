@@ -34,3 +34,17 @@ html[data-wf-theme="light"] .mk-root{--mk-canvas:#f6f9fe;--mk-surface:#fff;--mk-
  list-style: none;
 }
 .mk-town-links a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.mk-main-content{display:flex;flex-direction:column}
+.mk-search-results-first .mk-featured{order:-1}
+.mk-hero{padding-block:24px 14px}
+.mk-hero h1{font-size:clamp(1.5rem,3vw,2.4rem)}
+.mk-hero h1 span{display:inline;margin-inline-start:.23em}
+.mk-community-grid{width:min(100%,980px);margin-inline:auto;grid-template-columns:minmax(0,620px) minmax(210px,1fr);align-items:start}
+@media(max-width:760px){
+ .mk-community-grid{display:block}
+ .mk-community-grid aside{margin-block-start:24px}
+ .mk-hero{padding-block:14px 8px}
+ .mk-hero .mk-support-local{display:none}
+ .mk-community-grid .mk-promotions{padding:0;border:0;background:transparent}
+}

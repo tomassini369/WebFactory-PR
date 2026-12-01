@@ -11,3 +11,14 @@
 .mp-slide img,.mp-slide video{width:100%;max-height:65vh;object-fit:contain;display:block}.mp-slide media-controller{width:100%}
 .mp-carousel-tools{justify-content:center}.mp-carousel-tools button{min-width:44px;min-height:44px}
 .mp-composer{display:grid;gap:14px}.mp-crop{height:250px;position:relative}.mp-composer label{display:grid;gap:6px}.mp-composer input{max-width:100%;min-width:0}
+
+.mp-actions{display:flex;align-items:center;padding:4px 8px}
+.mp-actions button{width:44px;height:44px;display:grid;place-items:center;color:inherit;background:transparent;border:0;cursor:pointer}
+.mp-actions button:last-child{margin-inline-start:auto}
+.mp-actions button:first-child[aria-pressed=true]{color:#e44166}
+.mp-actions+.mp-copy{padding-top:0}
+@media(max-width:600px){
+ .mk-promotions .mp-stream{margin-inline:-16px}
+ .mk-promotions .mp-post{border-inline:0;border-radius:0}
+ .mp-slide img,.mp-slide video{max-height:78svh}
+}

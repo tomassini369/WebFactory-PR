@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react'
 import useEmblaCarousel from 'embla-carousel-react'
 import {MediaController,MediaControlBar,MediaPlayButton,MediaMuteButton,MediaTimeRange} from 'media-chrome/react'
-import {Bookmark,Share2,ChevronLeft,ChevronRight} from 'lucide-react'
+import {Heart,Bookmark,Share2,ChevronLeft,ChevronRight} from 'lucide-react'
 import './promotion-post.css'
 export type PostMedia={url:string;type:string;coverTime?:number}
 export type PromotionPostData={id:string;brand:string;title:string;body:string;media:PostMedia[];href?:string;cta?:string;sponsored?:boolean;ends?:number}
@@ -24,9 +24,17 @@ export function PostGallery({files,es}:{files:PostMedia[];es:boolean}){
  if(!files.length)return null
  return <div className="mp-gallery"><div ref={ref} className="mp-window"><div className="mp-track">{files.map((f,i)=><div key={f.url} className="mp-slide">{f.type.startsWith('video/')?<Clip src={f.coverTime?f.url+'#t='+f.coverTime:f.url} active={i===slide}/>:<img src={f.url} alt={es?'Imagen de la promoción':'Promotion image'} loading="lazy"/>}</div>)}</div></div>{files.length>1&&<div className="mp-carousel-tools"><button type="button" aria-label={es?'Anterior':'Previous'} disabled={!slide} onClick={()=>api?.scrollPrev()}><ChevronLeft/></button><span>{slide+1} / {files.length}</span><button type="button" aria-label={es?'Siguiente':'Next'} disabled={slide===files.length-1} onClick={()=>api?.scrollNext()}><ChevronRight/></button></div>}</div>
 }
-export function PromotionPost({post,es,saved,onSave,preview=false}:{post:PromotionPostData;es:boolean;saved?:boolean;onSave?:()=>void;preview?:boolean}){
+export function PromotionPost({post,es,saved,liked,onLike,onSave,preview=false}:{post:PromotionPostData;es:boolean;saved?:boolean;liked?:boolean;onLike?:()=>void;onSave?:()=>void;preview?:boolean}){
  const [notice,setNotice]=useState('')
+ const lastTap=useRef<{time:number;x:number;y:number}|null>(null)
+ function tapMedia(event:React.PointerEvent<HTMLDivElement>){
+  if(!onLike||liked||!(event.target instanceof Element)||!event.target.matches('img,video'))return
+  const now=performance.now(),previous=lastTap.current
+  if(previous&&now-previous.time<320&&Math.hypot(event.clientX-previous.x,event.clientY-previous.y)<20){
+   lastTap.current=null;onLike()
+  }else lastTap.current={time:now,x:event.clientX,y:event.clientY}
+ }
  const share=async()=>{const url=new URL('/',location.origin);url.searchParams.set('promo',post.id);url.hash='promociones'
   try{if(navigator.share)await navigator.share({title:post.title,url:url.href});else{await navigator.clipboard.writeText(url.href);setNotice(es?'Enlace copiado.':'Link copied.')}}catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setNotice(url.href)}}
- return <article className="mp-post"><header><strong>{post.brand}</strong>{post.sponsored&&<small>{es?'Patrocinado':'Sponsored'}</small>}</header><PostGallery files={post.media} es={es}/><div className="mp-copy"><h3>{post.title}</h3><p>{post.body}</p>{post.ends&&<small>{es?'Hasta el ':'Until '}{new Date(post.ends).toLocaleDateString(es?'es-PR':'en-US',{timeZone:'America/Puerto_Rico'})}</small>}</div><footer>{post.href&&(preview?<span>{post.cta}</span>:<a href={post.href} rel="noopener noreferrer sponsored">{post.cta}</a>)}{!preview&&<><button type="button" aria-pressed={saved} onClick={onSave}><Bookmark size={17} fill={saved?'currentColor':'none'}/>{saved?(es?'Guardada':'Saved'):(es?'Guardar':'Save')}</button><button type="button" onClick={()=>void share()}><Share2 size={17}/>{es?'Compartir':'Share'}</button></>}</footer>{notice&&<p role="status">{notice}</p>}</article>
+ return <article className="mp-post"><header><strong>{post.brand}</strong>{post.sponsored&&<small>{es?'Patrocinado':'Sponsored'}</small>}</header><div onPointerUp={tapMedia} onPointerCancel={()=>{lastTap.current=null}}><PostGallery files={post.media} es={es}/></div>{!preview&&<div className="mp-actions"><button type="button" aria-label={es?'Me gusta':'Like'} aria-pressed={!!liked} onClick={onLike}><Heart fill={liked?'currentColor':'none'}/></button><button type="button" aria-label={es?'Compartir':'Share'} onClick={()=>void share()}><Share2/></button><button type="button" aria-label={es?'Guardar':'Save'} aria-pressed={!!saved} onClick={onSave}><Bookmark fill={saved?'currentColor':'none'}/></button></div>}<div className="mp-copy"><h3>{post.title}</h3><p>{post.body}</p>{post.ends&&<small>{es?'Hasta el ':'Until '}{new Date(post.ends).toLocaleDateString(es?'es-PR':'en-US',{timeZone:'America/Puerto_Rico'})}</small>}</div><footer>{post.href&&(preview?<span>{post.cta}</span>:<a href={post.href} rel="noopener noreferrer sponsored">{post.cta}</a>)}</footer>{notice&&<p role="status">{notice}</p>}</article>
 }
