@@ -46,7 +46,7 @@ body:has(.mp-reader:modal){overflow:hidden}
 .mp-reader:modal .mp-post>footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .mp-reader:modal .mp-return{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;border-radius:24px;padding:0 16px;z-index:5}
 .mp-reader:modal .mp-carousel-tools{position:absolute;top:10%;width:100%;color:white}
-.mp-reader:modal .mp-mute{bottom:44%}
+.mp-reader:modal media-controller:not([mediapaused]) .mp-mute{bottom:44%}
 .mp-reader:modal .mp-visual{top:50%;bottom:auto;aspect-ratio:9/16;transform:translateY(-50%)}
 .mp-seek{position:absolute;top:50%;transform:translate(-50%,-50%);z-index:2;min-width:44px;min-height:44px;border-radius:50%;background:#101820cf;color:white}
 .mp-seek-back{left:calc(50% - 58px)}
