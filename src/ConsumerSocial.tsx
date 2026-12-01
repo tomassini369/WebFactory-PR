@@ -51,9 +51,9 @@ export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFo
       const item=b.services.find(i=>i.imageUrl)||b.services[0]
       const photo=item?.imageUrl||b.heroUrl||b.logoUrl
       const url=item?catalogItemUrl(b.slug,item.id):'/negocios/'+encodeURIComponent(b.slug)
-      return <article key={b.slug} className="cs-card"><header><a href={businessLink('/negocios/'+encodeURIComponent(b.slug))}><strong>{name}</strong></a><p>{[b.categoryLabel,b.municipalities[0]].filter(Boolean).join(' · ')}</p></header>
+      return <article key={b.slug} className="cs-card"><header><a href={businessLink('/negocios/'+encodeURIComponent(b.slug))}><strong>{name}</strong></a></header>
         <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}<ArrowUpRight size={18}/></span></a>
-        <footer><button disabled={busy} aria-pressed={following} onClick={()=>onFollow(b.slug,!following)}>{following?<Check size={17}/>:<UserRoundPlus size={17}/>} {following?(es?'Siguiendo':'Following'):(es?'Seguir':'Follow')}</button><button disabled={busy} aria-pressed={saved} onClick={()=>onSave(b.slug,!saved)}><Bookmark size={17} fill={saved?'currentColor':'none'}/>{saved?(es?'Guardado':'Saved'):(es?'Guardar':'Save')}</button></footer>
+        <footer><button disabled={busy} aria-pressed={following} onClick={()=>onFollow(b.slug,!following)}>{following?<Check size={17}/>:<UserRoundPlus size={17}/>} {following?(es?'Siguiendo':'Following'):(es?'Seguir':'Follow')}</button><button disabled={busy} aria-pressed={saved} onClick={()=>onSave(b.slug,!saved)}><Bookmark size={17} fill={saved?'currentColor':'none'}/>{saved?(es?'Guardado':'Saved'):(es?'Guardar':'Save')}</button></footer><p className="cs-business-caption">{[b.categoryLabel,b.municipalities[0],(es?b.descriptionEs:b.descriptionEn)||b.description].filter(Boolean).join(' · ')}</p>
       </article>
     })}</div></section>
 }

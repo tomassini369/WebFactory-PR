@@ -59,3 +59,5 @@
 .cs-discovery{margin-bottom:20px}
 .cs-discovery-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
 .cs-discovery-options select,.cs-discovery-options button{min-height:44px;background:var(--mk-raised);border:1px solid var(--mk-line);border-radius:10px;padding:6px 12px;color:var(--mk-text)}
+
+.cs-business-caption{padding:0 16px 14px;margin:0;overflow-wrap:anywhere}.cs-card footer button:last-child{margin-inline-start:auto}
