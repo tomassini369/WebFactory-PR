@@ -28,8 +28,11 @@
 .mp-post .mp-slide{aspect-ratio:4/5;position:relative}
 .mp-post .mp-slide>img,.mp-post .mp-slide>media-controller{position:absolute;inset:0;width:100%;height:100%;max-height:none}
 .mp-post .mp-slide video{width:100%;height:100%;max-height:none;object-fit:contain}
-.mp-expand,.mp-return,.mp-play,.mp-mute{position:absolute;z-index:2;border:0;border-radius:50%;background:#101820cf;color:white;min-width:44px;min-height:44px;cursor:pointer}
-.mp-expand{top:10px;right:10px;display:grid;place-items:center}
+.mp-return,.mp-play,.mp-mute{position:absolute;z-index:2;border:0;border-radius:50%;background:#101820cf;color:white;min-width:44px;min-height:44px;cursor:pointer}
+.mp-expand{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;pointer-events:none;outline:0}
+.mp-expand:focus-visible{outline:3px solid var(--mk-accent,#589bff);outline-offset:-3px}
+.mp-visual:has(.mp-expand) .mp-slide{cursor:zoom-in}
+.mp-visual:has(.mp-expand) media-controller:not([mediapaused]) .mp-play:not(:focus-visible){pointer-events:none;opacity:0}
 .mp-play{top:50%;left:50%;transform:translate(-50%,-50%);opacity:0}
 media-controller[mediapaused] .mp-play,.mp-play:focus-visible,media-controller:hover .mp-play{opacity:1}
 .mp-mute{bottom:42px;right:12px}
