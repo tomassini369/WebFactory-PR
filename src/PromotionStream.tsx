@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {catalogItemUrl,marketplaceRequest,type ConsumerProfile} from './marketplace-api'
-import {Clapperboard} from 'lucide-react'
+import {Clapperboard,ChevronLeft} from 'lucide-react'
 import {startVisiblePolling} from './visible-polling'
 import {PromotionPost,type PromotionPostData,type PostMedia} from './PromotionPost'
 import {emptyMarketplaceFilters,matchesDiscovery,type MarketplaceFilters} from './marketplace-model'
@@ -66,6 +66,6 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
    {video&&<Clapperboard aria-hidden="true" size={18}/>}<span>{post.title}</span></button>
  })}</div>}
  <dialog open={accountProfile?undefined:true} ref={viewer} className="mp-reader" data-reading={visible?.some(p=>p.id===caption)||undefined} aria-label={es?'Publicaciones':'Posts'} onCancel={e=>{if(expanded){e.preventDefault();if(caption)setCaption('');else collapse()}}}>
- {expanded&&<button className="mp-return" type="button" onClick={collapse}>{es?'Volver al feed':'Back to feed'}</button>}
+ {expanded&&<button className="mp-return" type="button" onClick={collapse} aria-label={es?'Volver al feed':'Back to feed'}><ChevronLeft aria-hidden="true"/>{es?'Promociones':'Promotions'}</button>}
  {(!accountProfile||expanded)&&visible?.map(post=><PromotionPost key={post.id} post={post} es={es} reading={caption===post.id} onCaption={()=>{if(caption===post.id){setCaption('');return}if(!expanded)expand(post.id);setCaption(post.id)}} onExpand={expanded?undefined:()=>expand(post.id)} saved={profile?.savedPromotions?.includes(post.id)} liked={profile?.likedPromotions?.includes(post.id)} following={!!post.slug&&profile?.following.includes(post.slug)} onFollow={post.slug?()=>void interact(post.slug!,'follow'):undefined} onLike={()=>void interact(post.id,'like_promotion')} onSave={()=>void interact(post.id,'save_promotion')}/>)}</dialog></div>
 }

@@ -75,3 +75,18 @@ body:has(.mp-reader:modal){overflow:hidden}
 .mp-sheet-close span{width:36px;height:4px;border-radius:4px;background:#a9afbb}
 .mp-sheet-brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 @media(hover:none){media-controller:not([mediapaused]) :is(.mp-seek,.mp-play){opacity:0}media-controller:not([mediapaused]) .mp-seek:not(:focus-visible){pointer-events:none}}
+
+.mp-author-follow{display:none}
+.mp-reader:modal .mp-post:not([data-reading]){justify-content:flex-end;box-sizing:border-box;padding-bottom:calc(40px + env(safe-area-inset-bottom));text-shadow:0 1px 4px #000}
+.mp-reader:modal .mp-post:not([data-reading]) .mp-visual{position:absolute;inset:0;z-index:-2}
+.mp-reader:modal .mp-post:not([data-reading])::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#0005,transparent 18%,transparent 52%,#000b)}
+.mp-reader:modal .mp-post:not([data-reading]) :is(.mp-slide img,.mp-slide video){object-fit:cover}
+.mp-reader:modal .mp-post:not([data-reading])>:is(header,.mp-copy,footer){background:transparent;justify-content:flex-start;margin-right:60px;padding:3px 14px}
+.mp-reader:modal .mp-post:not([data-reading])>header small{font-size:.75rem}
+.mp-reader:modal .mp-author-follow{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:white;background:#0005;border:1px solid #fffa;border-radius:8px;font:inherit}
+.mp-reader:modal .mp-action-follow{display:none}
+.mp-reader:modal .mp-post:not([data-reading]) .mp-actions{top:auto;bottom:calc(52px + env(safe-area-inset-bottom));transform:none;padding:0;gap:4px}
+.mp-reader:modal .mp-post:not([data-reading]) media-controller:not([mediapaused]) .mp-mute{top:max(12px,env(safe-area-inset-top));bottom:auto}
+.mp-reader:modal .mp-return{display:flex;align-items:center;gap:4px;padding:0 8px;background:#0005;color:white}
+@media(max-width:600px) and (orientation:portrait){.mp-reader:modal .mp-post{width:100%}}
+.mp-reader:modal .mp-post:not([data-reading]) .mp-slide [data-wide]{object-fit:contain}
