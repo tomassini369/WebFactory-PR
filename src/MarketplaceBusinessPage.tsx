@@ -1,8 +1,8 @@
-import ConsumerReturn from './ConsumerReturn'
+import {useConsumerReturn} from './ConsumerReturn'
 import {businessLink} from './consumer-navigation'
 import MarketplaceReviews from './MarketplaceReviews'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Bookmark,Images,MapPin,Share2,X} from 'lucide-react'
+import {ArrowRight,Bookmark,Images,MapPin,Share2,X} from 'lucide-react'
 import MarketplaceHeader from './MarketplaceHeader'
 import {businessName,catalogItemUrl,type DirectoryBusiness} from './marketplace-api'
 import './marketplace.css'
@@ -10,8 +10,9 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  const es=lang==='es',[business,setBusiness]=useState<DirectoryBusiness|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[message,setMessage]=useState(''),[attempt,setAttempt]=useState(0),[heroFailed,setHeroFailed]=useState(false),gallery=useRef<HTMLDialogElement>(null)
  useEffect(()=>{let active=true;setLoading(true);setError(false);void fetch('/.netlify/functions/marketplace-business?slug='+encodeURIComponent(slug),{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(r=>{if(active)setBusiness(r.business)}).catch(()=>{if(active)setError(true)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[slug,attempt])
  useEffect(()=>{if(business){document.title=businessName(business,lang)+' | WebFactory PR';document.querySelector('link[rel="canonical"]')?.setAttribute('href','https://webfactorypr.com/sites/'+business.slug)}},[business,lang])
+ const returnLink=useConsumerReturn(lang,true)
  const url='/sites/'+slug,images=business?[business.heroUrl,...business.galleryUrls].filter(Boolean):[]
- return <div className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page"><ConsumerReturn lang={lang} always/><a className="mk-breadcrumb" href="/"><ArrowLeft size={18}/> Marketplace {business&&' / '+business.categoryLabel+' / '+businessName(business,lang)}</a>
+ return <div className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page">{returnLink}
  {loading?<p className="mk-account-message" role="status">{es?'Cargando negocio…':'Loading business…'}</p>:error||!business?<section className="mk-empty" role="alert"><h1>{es?'Negocio no disponible':'Business unavailable'}</h1><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></section>:<>
  <section className="mk-profile-hero"><div className="mk-profile-image">{business.heroUrl&&!heroFailed?<img src={business.heroUrl} alt="" onError={()=>setHeroFailed(true)}/>:<div className="mk-image-empty">{es?'Sin fotografía publicada':'No published photo'}</div>}{images.length>0&&<button className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18}/>{es?'Abrir galería':'Open gallery'}</button>}</div><div className="mk-profile-intro"><h1>{businessName(business,lang)}</h1><p>{business.categoryLabel}{business.municipalities.length>0&&' · '+business.municipalities.join(', ')}</p><div className="mk-profile-actions"><a href={'/cuenta?accion=guardar&negocio='+encodeURIComponent(slug)}><Bookmark size={18}/>{es?'Guardar':'Save'}</a><a href={'/cuenta?accion=seguir&negocio='+encodeURIComponent(slug)}>{es?'Seguir negocio':'Follow business'}</a><button onClick={()=>{void navigator.clipboard.writeText(window.location.origin+'/negocios/'+slug).then(()=>setMessage(es?'Enlace copiado.':'Link copied.')).catch(()=>setMessage(es?'No se pudo copiar. Copia el enlace desde tu navegador.':'Could not copy. Copy the link from your browser.'))}}><Share2 size={18}/>{es?'Compartir':'Share'}</button><a href={businessLink(url)}>{es?'Visitar website':'Visit website'}<ArrowRight size={17}/></a></div></div></section>
  <nav className="mk-profile-tabs" aria-label={es?'Secciones del negocio':'Business sections'}><a href="#servicios">{es?'Servicios y productos':'Services and products'}</a><a href="#informacion">{es?'Información':'Information'}</a></nav>

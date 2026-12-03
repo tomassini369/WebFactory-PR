@@ -10,9 +10,10 @@ export function consumerSection(page:URL){
 
 export function businessLink(href:string,page=new URL(window.location.href)){
  const section=consumerSection(page)
- if(!section || !href.startsWith('/'))return href
+ if(!URL.canParse(href,page))return href
  const target=new URL(href,page)
  if(target.origin!==page.origin || !/^\/(negocios|sites)\/[^/]+\/?$/.test(target.pathname))return href
- target.searchParams.set('desdePerfil',section)
+ if(section)target.searchParams.set('desdePerfil',section)
+ else target.searchParams.set('desde','marketplace')
  return target.pathname+target.search+target.hash
 }

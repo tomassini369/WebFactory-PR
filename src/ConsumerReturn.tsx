@@ -1,9 +1,19 @@
-import {ArrowLeft} from 'lucide-react'
+import {useEffect,useState} from 'react'
+import {ChevronLeft} from 'lucide-react'
 import {consumerSection} from './consumer-navigation'
+import {observePortalUser} from './portal-auth'
 import './consumer-return.css'
 
-export default function ConsumerReturn({lang,always=false}:{lang:'es'|'en';always?:boolean}){
- const section=consumerSection(new URL(window.location.href))
- if(!section&&!always)return null
- return <a className="wf-consumer-return" href={'/cuenta#'+(section||'inicio')}><ArrowLeft size={18} aria-hidden="true"/>{lang==='es'?'Volver a mi perfil':'Back to my profile'}</a>
+export function useConsumerReturn(lang:'es'|'en',listing=false,enabled=true){
+ const page=new URL(window.location.href)
+ const section=consumerSection(page)
+ const visible=enabled&&(listing||Boolean(section)||page.searchParams.get('desde')==='marketplace')
+ const [signedIn,setSignedIn]=useState<boolean|null>(null)
+ useEffect(()=>{
+   if(visible)return observePortalUser({onUser:user=>setSignedIn(Boolean(user)),onError:()=>setSignedIn(false)})
+ },[visible])
+ if(!visible||signedIn===null)return null
+ return <a className="wf-consumer-return" href={signedIn?'/cuenta#'+(section||'inicio'):'/'}>
+   <ChevronLeft size={22} aria-hidden="true"/>{signedIn?(lang==='es'?'Mi perfil':'My profile'):'Marketplace'}
+ </a>
 }
