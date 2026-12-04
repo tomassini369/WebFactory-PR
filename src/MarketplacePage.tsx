@@ -1,3 +1,4 @@
+import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
 import MarketplaceActionLabel from './MarketplaceActionLabel'
 import MarketplaceSearch from './MarketplaceSearch'
 import {PromotionFeed} from './OrganicPromotions'
@@ -16,7 +17,7 @@ const fold=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(lang:Language)=>void}){
  const es=lang==='es'
  const [filters,setFilters]=useState(()=>readMarketplaceFilters(window.location.search)),[draft,setDraft]=useState(filters)
- const [entries,setEntries]=useState<DirectoryBusiness[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(false),[truncated,setTruncated]=useState(false),[attempt,setAttempt]=useState(0),[photoFailed,setPhotoFailed]=useState(false)
+ const [entries,setEntries]=useState<DirectoryBusiness[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(false),[truncated,setTruncated]=useState(false),[attempt,setAttempt]=useState(0)
  const results=useRef<HTMLHeadingElement>(null),queryInput=useRef<HTMLInputElement>(null),rail=useRef<HTMLDivElement>(null)
  useEffect(()=>{let active=true;setLoading(true);setError(false);void marketplaceRequest(filters.q?'directory?'+new URLSearchParams({q:filters.q}):'directory').then(r=>{if(active){setEntries(r.entries);setTruncated(r.truncated)}}).catch(()=>{if(active)setError(true)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[attempt,filters.q])
  useEffect(()=>{const restore=()=>{const value=readMarketplaceFilters(window.location.search);setFilters(value);setDraft(value)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
@@ -33,9 +34,8 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
   <a className="mk-skip" href="#marketplace-content">{es?'Ir al contenido':'Skip to content'}</a>
   <MarketplaceHeader lang={lang} setLang={setLang}/>
   <main id="marketplace-content" tabIndex={-1}>
-   <section className="mk-hero" aria-labelledby="mk-title"><figure className="mk-hero-photo">{!photoFailed&&<img src="/marketplace/old-san-juan-1800.webp" srcSet="/marketplace/old-san-juan-960.webp 960w, /marketplace/old-san-juan-1800.webp 1800w" sizes="100vw" width={1800} height={1349} alt={es?'La Fortaleza y el Paseo de la Princesa en el Viejo San Juan, Puerto Rico':'La Fortaleza and Paseo de la Princesa in Old San Juan, Puerto Rico'} decoding="async" fetchPriority="high" onError={()=>setPhotoFailed(true)}/>}</figure>
+   <section className="mk-hero" aria-labelledby="mk-title"><CalleBoricuaBackdrop/>
     <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1></div>
-    {photoFailed&&<p className="mk-photo-error" role="note">{es?'No se pudo cargar la fotografía. Puedes seguir explorando.':'The photograph could not load. You can keep exploring.'}</p>}
     <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><MarketplaceSearch es={es} draft={draft} setDraft={setDraft} submit={submit} queryInput={queryInput}/></section></div>
     <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir"><MarketplaceActionLabel text={es?'Explorar ahora':'Explore now'}/></a></aside></div>
     <section className="mk-categories" aria-labelledby="mk-categories-title"><h2 className="mk-sr-only" id="mk-categories-title">{es?'Explora por categoría':'Explore by category'}</h2><div className="mk-category-list" role="group" aria-label={es?'Categorías':'Categories'}><button type="button" aria-pressed={!filters.categoria} onClick={()=>apply({...draft,categoria:''},false)}><Compass size={19}/>{es?'Todas':'All'}</button>{marketplaceCategories.map((category,index)=>{const Icon=categoryIcons[index];return <button type="button" key={category.id} aria-pressed={filters.categoria===category.id} onClick={()=>apply({...draft,categoria:filters.categoria===category.id?'':category.id},false)}><Icon size={19} aria-hidden="true"/>{category[lang]}</button>})}</div></section>
