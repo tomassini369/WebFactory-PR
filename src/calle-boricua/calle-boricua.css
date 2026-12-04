@@ -687,10 +687,18 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
   .cb-coqui, .cb-coqui-canto, .cb-shooting, .cb-flock, .cb-traffic { display: none; }
 }
 
-/* The scene provides its own day and night scrims. */
-.mk-hero:has(> .cb-scene)::before { content:none; }
-html[data-wf-theme="light"] .mk-hero:has(> .cb-scene) h1,
-html[data-wf-theme="light"] .mk-hero:has(> .cb-scene) h1 span { color:#151515; text-shadow:none; }
+/* Keep a single street in view as the Marketplace scrolls. */
+.mk-street-page { isolation: isolate; }
+.mk-street-page > .cb-scene { position: fixed; }
+.mk-street-page .mk-hero { background: transparent; }
+.mk-street-page .mk-hero::before { content: none; }
+.mk-street-page .mk-hero h1,
+.mk-street-page .mk-hero h1 span { color: var(--mk-text); text-shadow: none; }
+.mk-street-page .mk-section-heading,
+.mk-street-page .mk-footer {
+  background: color-mix(in srgb, var(--mk-canvas) 92%, transparent);
+  padding: 0.75rem 1rem;
+}
 .cb-scene.is-paused *::before,.cb-scene.is-paused *::after { animation-play-state:paused !important; }
 @media(prefers-reduced-motion:reduce){
   .cb-scene *::before,.cb-scene *::after { animation:none !important; }

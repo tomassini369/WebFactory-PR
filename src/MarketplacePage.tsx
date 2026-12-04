@@ -30,11 +30,12 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
  const visible=useMemo(()=>entries.filter(b=>matchesBusiness(filters,b)),[entries,filters])
  const publicTowns=useMemo(()=>Array.from(new Set(entries.flatMap(b=>b.municipalities))).filter(town=>municipalities.some(value=>value===town)).sort((a,b)=>a.localeCompare(b,lang)),[entries,lang])
  const filtered=Boolean(filters.q||filters.municipio||filters.categoria),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
- return <div className="mk-root">
+ return <div className="mk-root mk-street-page">
+  <CalleBoricuaBackdrop/>
   <a className="mk-skip" href="#marketplace-content">{es?'Ir al contenido':'Skip to content'}</a>
   <MarketplaceHeader lang={lang} setLang={setLang}/>
   <main id="marketplace-content" tabIndex={-1}>
-   <section className="mk-hero" aria-labelledby="mk-title"><CalleBoricuaBackdrop/>
+   <section className="mk-hero" aria-labelledby="mk-title">
     <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1></div>
     <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><MarketplaceSearch es={es} draft={draft} setDraft={setDraft} submit={submit} queryInput={queryInput}/></section></div>
     <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir"><MarketplaceActionLabel text={es?'Explorar ahora':'Explore now'}/></a></aside></div>
