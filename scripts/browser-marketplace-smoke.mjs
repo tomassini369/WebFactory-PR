@@ -151,6 +151,6 @@ try{
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
  assert.equal(await page.locator('.wf-hero-media video').count(),0)
  await page.emulateMedia({reducedMotion:'no-preference'});await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('.wf-hero-media video').waitFor();assert.equal(await page.locator('.wf-hero-media video source').first().getAttribute('src'),'/media/webfactory-hero-original.mp4')
- await page.route('**/marketplace/*.webp',route=>route.abort());await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-photo-error').waitFor();assert(await page.getByRole('searchbox').isVisible());await noOverflow(page)
+ await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}
