@@ -174,7 +174,9 @@
 }
 
 .wf-color-mode {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   margin: 0px;
   position: relative;
 }
@@ -428,7 +430,7 @@ dialog.wf-danger-dialog{padding:0;border:0;max-width:min(360px,92vw)}.wf-danger-
 .wf-mode-pair svg,.wf-dot-status::before {color:var(--wf-control-ink)}
 .wf-login-form .wf-dot-status::before {color:currentColor}
 :root .wf-login-form > button:last-child {
-  background:linear-gradient(135deg,#383838,#111);
+  background:linear-gradient(135deg,#383838,#111) #171717;
   color:white;
   border:1px solid #888;
   box-shadow:none;

@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
@@ -65,7 +66,7 @@ try{
   // Directly restored MFA also needs to work without depending on the password CSS loading order.
   enrolled=true;await page.reload();await page.locator('.mfa-panel').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
   await page.getByRole('button',{name:es?'Verificar passkey':'Verify passkey',exact:true}).waitFor();await contrast(page,'Restored MFA, passkey and recovery')
-  await page.locator('input[autocomplete=one-time-code]').fill('123456');await page.locator('.wf-theme-toggle').click();await contrast(page,'MFA theme switch');assert.equal(await page.locator('input[autocomplete=one-time-code]').inputValue(),'123456');await page.locator('.wf-theme-toggle').click()
+  await page.locator('input[autocomplete=one-time-code]').fill('123456');await themeControl(page).click();await contrast(page,'MFA theme switch');assert.equal(await page.locator('input[autocomplete=one-time-code]').inputValue(),'123456');await themeControl(page).click()
   if([390,1440].includes(width))await page.screenshot({path:`${output}/${path.slice(1)}-${width}-${theme}-${lang}-${engine}.png`})
   assert.deepEqual(unexpected,[],'No unmocked writes or real authentication calls');assert.deepEqual(errors,[],'No uncaught page errors');assert.deepEqual(securityActions,['totp-setup','totp-confirm','totp-cancel'])
   console.log('PASS password → MFA, secondary labels, disabled/code/error states, restored passkey/recovery, theme and isolation',path,width,theme,lang,engine);await context.close()

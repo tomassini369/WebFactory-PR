@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import {selectPortalSection} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
@@ -68,7 +69,7 @@ function contrast(element){
 
 try{
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
-  const qa=await setup(),{page}=qa,es=lang==='es';await page.setViewportSize({width,height:1000});await qa.open();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click();await qa.nav(es?'Editar página':'Edit website');
+  const qa=await setup(),{page}=qa,es=lang==='es';await page.setViewportSize({width,height:1000});await qa.open();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click();await qa.nav(es?'Editar página':'Edit website');
   const card=page.locator('.ca-public-site-editor'),input=card.getByRole('textbox'),save=card.getByRole('button',{name:es?'Guardar enlace':'Save link',exact:true});await input.waitFor();assert.equal(await input.inputValue(),'fixture-original');assert(await save.isDisabled());
   await input.fill('admin');assert.equal(await input.getAttribute('aria-invalid'),'true');assert(await save.isDisabled());
   await input.fill('fixture-new');assert.match(await card.locator('.ca-public-site-preview').innerText(),/webfactorypr.com\/sites\/fixture-new/);

@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import {selectPortalSection,openPanelTools} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
@@ -43,7 +44,7 @@ try{
   await page.evaluate(()=>sessionStorage.removeItem('wf-section:layout-fixture'))
   await page.setViewportSize({width,height:width===844?390:844});await page.goto('http://127.0.0.1:5196/'+path)
   const root=page.locator(path==='client-admin'?'.gd-client-dashboard':'.gd-admin-dashboard');await root.waitFor()
-  if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
+  if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click()
   assert(await page.locator('.gd-dock').isVisible(),'New floating dock is present')
   assert.equal(await root.locator('.sidebar-traffic-lights').count(),0,'Retired sidebar chrome is absent')
   for(const lang of ['ES','EN']){await page.locator('.portal-language button').getByText(lang,{exact:true}).click();assert.equal(await page.locator('html').getAttribute('lang'),lang.toLowerCase())}
@@ -61,7 +62,7 @@ try{
     revenueScenario='ready';await sales.getByRole('button',{name:'Refresh sales',exact:true}).click();await sales.locator('.wfa-sales-metrics strong').filter({hasText:'$950.00'}).waitFor()
    }
   }
-  assert.equal(await page.locator('.wf-theme-toggle').count(),1)
+  assert.equal(await themeControl(page).count(),1)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Workspace must not overflow')
   if(process.env.QA_SCREENSHOT_DIR){await page.waitForTimeout(350);await page.screenshot({path:`${process.env.QA_SCREENSHOT_DIR}/${path}-overview-${width}-${theme}.png`,fullPage:path==='webfactory-admin'});if(path==='webfactory-admin'){const sales=page.locator('.wfa-sales');await sales.locator('.wfa-sales-metrics').screenshot({path:`${process.env.QA_SCREENSHOT_DIR}/sales-cards-${width}-${theme}.png`});for(const [i,name] of ['daily','refunds'].entries())await sales.locator('.wfa-sales-chart').nth(i).screenshot({path:`${process.env.QA_SCREENSHOT_DIR}/sales-${name}-${width}-${theme}.png`})}}
   const toggle=page.locator(path==='client-admin'?'.ca-mobile-menu-toggle':'.wfa-menu-toggle')

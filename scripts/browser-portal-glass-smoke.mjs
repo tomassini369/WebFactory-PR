@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ try {
    const email=page.locator('input[type="email"]'),password=page.locator('input[autocomplete="current-password"]');
    try{await email.waitFor({state:'visible'});await page.locator('.ca-login,.wfa-login').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))}catch(error){console.error('Login fixture diagnostic',path,await page.locator('body').innerText(),errors);throw error}
    for(const theme of ['light','dark']){
-    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click();
+    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click();
     const layout=await page.locator('main').evaluate(shell=>({overflow:getComputedStyle(shell).overflowY,height:shell.clientHeight,scrollHeight:shell.scrollHeight}));
     if(viewport.width>820)assert.notEqual(layout.overflow,'hidden','Desktop login must not clip a tall form');
     else {
@@ -35,7 +36,7 @@ try {
     const reachable=await submit.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===el});
     if(!reachable){await page.screenshot({path:'/tmp/login-layout-failure.png'});console.log(await submit.evaluate(el=>{const r=el.getBoundingClientRect();return {rect:r.toJSON(),hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.outerHTML,card:el.closest('section')?.getBoundingClientRect().toJSON(),main:el.closest('main')?.getBoundingClientRect().toJSON()}}))}
     assert(reachable,`Submit must be visible and reachable: ${path} ${viewport.width}x${viewport.height} ${theme}`);
-    assert.equal(await page.locator('.wf-theme-toggle').count(),1);
+    assert.equal(await themeControl(page).count(),1);
     assert.equal(await page.locator('button.portal-return-home').count(),1);
     const cardStyle=await page.locator('.ca-login,.wfa-login').evaluate(el=>({radius:getComputedStyle(el).borderRadius,shadow:getComputedStyle(el).boxShadow}));assert.notEqual(cardStyle.radius,'0px');assert.notEqual(cardStyle.shadow,'none');
     const row=await page.locator('.portal-return-home').evaluate(el=>{const a=el.getBoundingClientRect(),group=el.closest('.portal-language');return {inside:!!group,aligned:!!group&&Array.from(group.children).filter(node=>node!==el).every(node=>{const b=node.getBoundingClientRect();return Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)<2&&!(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)})}});assert(row.inside&&row.aligned,'Home icon must share the language row without overlapping other controls');

@@ -5,9 +5,9 @@ import {observePortalUser} from './portal-auth'
 import './consumer-return.css'
 
 export function useConsumerReturn(lang:'es'|'en',listing=false,enabled=true){
- const page=new URL(window.location.href)
- const section=consumerSection(page)
- const visible=enabled&&(listing||Boolean(section)||page.searchParams.get('desde')==='marketplace')
+ const page=enabled&&typeof window!=='undefined'?new URL(window.location.href):null
+ const section=page?consumerSection(page):null
+ const visible=Boolean(page&&(listing||section||page.searchParams.get('desde')==='marketplace'))
  const [signedIn,setSignedIn]=useState<boolean|null>(null)
  useEffect(()=>{
    if(visible)return observePortalUser({onUser:user=>setSignedIn(Boolean(user)),onError:()=>setSignedIn(false)})

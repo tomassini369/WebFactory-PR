@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ try {
    const email=page.locator('input[type="email"]'),password=page.locator('input[autocomplete="current-password"]');
    try{await email.waitFor({state:'visible'})}catch(error){console.error('Login fixture diagnostic',path,await page.locator('body').innerText(),errors);throw error}
    for(const theme of ['light','dark']){
-    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click();
+    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click();
     const layout=await page.locator('main').evaluate(shell=>({overflow:getComputedStyle(shell).overflowY,height:shell.clientHeight,scrollHeight:shell.scrollHeight}));
     if(viewport.width>820)assert.notEqual(layout.overflow,'hidden','Desktop login must not clip a tall form');
     else {
@@ -32,7 +33,7 @@ try {
     await submit.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
     const reachable=await submit.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===el});
     assert(reachable,`Submit must be visible and reachable: ${path} ${viewport.width}x${viewport.height} ${theme}`);
-    assert.equal(await page.locator('.wf-theme-toggle').count(),1);
+    assert.equal(await themeControl(page).count(),1);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Login must not overflow horizontally');
    }
    console.log('Login fields and submit reachable in both themes:',path,viewport);
@@ -54,7 +55,7 @@ try {
   });
   const denied=await context.newPage();denied.on('pageerror',error=>errors.push(error.message));
   await denied.goto(origin+path);await denied.locator('input[type=email]').waitFor();
-  const oldTheme=await denied.locator('html').getAttribute('data-wf-theme');await denied.locator('.wf-theme-toggle').click();assert.notEqual(await denied.locator('html').getAttribute('data-wf-theme'),oldTheme,'Theme still works with blocked storage');
+  const oldTheme=await denied.locator('html').getAttribute('data-wf-theme');await themeControl(denied).click();assert.notEqual(await denied.locator('html').getAttribute('data-wf-theme'),oldTheme,'Theme still works with blocked storage');
   await denied.getByRole('button',{name:'ES',exact:true}).click();await denied.getByRole('button',{name:'EN',exact:true}).click();
   await denied.locator('input[type=email]').fill('storage-test@example.invalid');
   await denied.locator('input[autocomplete=current-password]').fill('disposable-fixture');
