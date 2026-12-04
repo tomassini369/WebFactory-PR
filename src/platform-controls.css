@@ -402,3 +402,7 @@ dialog.wf-danger-dialog{padding:0;border:0;max-width:min(360px,92vw)}.wf-danger-
 .mp-post .mp-actions button{width:auto;min-width:44px;height:auto;min-height:44px;gap:2px}
 .mp-actions button small,.mk-save-business small{font:500 10px/1.2 system-ui}
 .mk-root .mk-save-business{display:inline-grid;place-items:center;width:auto;min-width:44px;padding:4px;height:auto;min-height:44px}
+
+@media(min-width:1000px) and (max-width:1400px){
+ .mk-root .mk-header-inner{gap:8px;flex-wrap:wrap}
+}
