@@ -1,24 +1,404 @@
 /* Scoped Uiverse adaptations. Attribution and license in licenses/Uiverse.txt. */
-.mk-tools button.wf-mode-pair,.portal-language button.wf-mode-pair{display:inline-flex;width:auto;height:auto;align-items:center;border-radius:99px;padding:3px;border:1px solid currentColor;background:transparent;color:inherit;min-height:36px}
-.wf-mode-pair span{padding:5px 7px;font:600 .75rem/1.2 system-ui;border-radius:99px}
-.wf-mode-pair [data-selected=true]{background:#244779;color:white}
-.mk-root .mk-login,.mk-root .mk-phone-account,.wf-login-form>button:last-child{border:1px solid #448be1;border-radius:12px;box-shadow:0 0 8px #3281da40}
+
 .mk-login svg{vertical-align:middle}
-@media(max-width:760px){.mk-root .mk-phone-account{display:inline-flex;align-items:center;gap:4px;width:auto;padding:0 6px;font-size:.8rem}}
-.mk-root .mk-signup{border-radius:999px;font-weight:700}
-.mp-post footer a{letter-spacing:.035em}
-.mp-post footer a span:last-child{display:inline-block;transition:transform .2s}
-.mp-post footer a:is(:hover,:focus-visible) span:last-child{transform:translateX(3px)}
+
 .wf-dot-status::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:-7px 0,7px 0;margin-inline:10px 16px;animation:wf-three-dots 1s infinite}
 @keyframes wf-three-dots{25%{box-shadow:-7px -7px,7px 7px}50%{box-shadow:0 -7px,0 7px}75%{box-shadow:7px -7px,-7px 7px}}
-.wf-login-form .portal-remember input[type=checkbox]{appearance:none;display:inline-block;width:34px;min-width:34px;height:20px;min-height:20px;border:1px solid currentColor;border-radius:99px;padding:0;background:radial-gradient(circle at 9px center,#fff 6px,transparent 7px),#626a76}
-.wf-login-form .portal-remember input:checked{background:radial-gradient(circle at 24px center,#fff 6px,transparent 7px),#265eb1}
-dialog.wf-danger-dialog{color:CanvasText;background:Canvas;border:0;border-radius:16px;padding:24px;width:min(360px,90vw);box-sizing:border-box}
-.wf-danger-dialog::backdrop{background:#091426aa}
-.wf-danger-dialog form{display:grid;gap:12px}
-.wf-danger-dialog label{display:grid;gap:6px}
-.wf-danger-dialog button{min-height:44px;border-radius:8px}
-.wf-danger-dialog button:first-of-type{background:#b52230;color:white}
-.wf-danger-dialog button:disabled{opacity:.5}
-.wf-danger-mark{justify-self:center;border-radius:50%;background:#ffdbdd;color:#a52130;padding:10px 17px;font-weight:800}
-@media(prefers-reduced-motion:reduce){.wf-dot-status::before{animation:none}.mp-post footer a span:last-child{transition:none}}
+
+
+/* reglobby/slimy-parrot-21: gradient frame and recessed inner surface. */
+.mk-root :is(.mk-login,.mk-phone-account),.wf-login-form>button:last-child{
+ padding:2px;border:0;border-radius:15px;background:linear-gradient(to bottom right,#2e8eff 0%,rgba(46,142,255,0) 30%),rgba(46,142,255,.2);cursor:pointer;transition:.3s ease
+}
+.mk-root :is(.mk-login,.mk-phone-account):is(:hover,:focus-visible),.wf-login-form>button:last-child:is(:hover,:focus-visible){background-color:rgba(46,142,255,.7);box-shadow:0 0 10px rgba(46,142,255,.5)}
+.wf-login-inner{display:flex;align-items:center;justify-content:center;gap:.4rem;border-radius:13px;padding:0 .7rem;min-height:40px;background:#1a1a1a;color:white;font-weight:600}
+.wf-login-form>button:last-child{background-color:#194779;color:white}
+.mk-root .mk-phone-account{width:auto}
+
+
+/* From Uiverse.io by alexmaracinaru - Tags: button, shop */
+.wf-shop-action {
+  border: none;
+  background: none;
+}
+
+.wf-shop-action span {
+  padding-bottom: 7px;
+  letter-spacing: 1px;
+  font-size: 14px;
+  padding-right: 15px;
+  text-transform: uppercase;
+}
+
+.wf-shop-action svg {
+  transform: translateX(-8px);
+  transition: all 0.3s ease;
+}
+
+.wf-shop-action:hover svg {
+  transform: translateX(0);
+}
+
+.wf-shop-action:active svg {
+  transform: scale(0.9);
+}
+
+.wf-shop-action .hover-underline-animation {
+  position: relative;
+  color: inherit;
+  padding-bottom: 20px;
+}
+
+.wf-shop-action .hover-underline-animation:after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  transform: scaleX(0);
+  height: 2px;
+  bottom: 0;
+  left: 0;
+  background-color: currentColor;
+  transform-origin: bottom right;
+  transition: transform 0.25s ease-out;
+}
+
+.wf-shop-action:hover .hover-underline-animation:after {
+  transform: scaleX(1);
+  transform-origin: bottom left;
+}
+
+.wf-shop-action{display:inline-flex;align-items:center;color:inherit}.wf-shop-action svg{fill:currentColor}.wf-shop-action .hover-underline-animation{padding-bottom:2px}
+
+.mk-root .mk-signup {
+  background: #fff;border-radius:999px;
+  box-sizing: border-box;
+  color: #000;
+  display: block;
+  font-weight: 900;
+  -webkit-mask-image: none;
+  padding: .65rem 1rem;
+  position: relative;
+  text-transform: uppercase;
+}
+
+.mk-root .mk-signup span {
+  background: #fff;
+  border: 0 solid;
+  border-radius: 999px;
+  display: grid;
+  inset: 0;
+  place-items: center;
+  pointer-events: none;
+  position: relative;
+}
+
+.mk-root .mk-signup:hover span {
+  -webkit-animation: wf-signup-jello 0.8s;
+  animation: wf-signup-jello 0.8s;
+}
+
+@-webkit-keyframes wf-signup-jello {
+  0%,
+  11.1%,
+  to {
+    transform: translateZ(0);
+  }
+
+  22.2% {
+    transform: skewX(-12.5deg) skewY(-12.5deg);
+  }
+
+  33.3% {
+    transform: skewX(6.25deg) skewY(6.25deg);
+  }
+
+  44.4% {
+    transform: skewX(-3.125deg) skewY(-3.125deg);
+  }
+
+  55.5% {
+    transform: skewX(1.5625deg) skewY(1.5625deg);
+  }
+
+  66.6% {
+    transform: skewX(-0.78125deg) skewY(-0.78125deg);
+  }
+
+  77.7% {
+    transform: skewX(0.390625deg) skewY(0.390625deg);
+  }
+
+  88.8% {
+    transform: skewX(-0.1953125deg) skewY(-0.1953125deg);
+  }
+}
+
+@keyframes wf-signup-jello {
+  0%,
+  11.1%,
+  to {
+    transform: translateZ(0);
+  }
+
+  22.2% {
+    transform: skewX(-12.5deg) skewY(-12.5deg);
+  }
+
+  33.3% {
+    transform: skewX(6.25deg) skewY(6.25deg);
+  }
+
+  44.4% {
+    transform: skewX(-3.125deg) skewY(-3.125deg);
+  }
+
+  55.5% {
+    transform: skewX(1.5625deg) skewY(1.5625deg);
+  }
+
+  66.6% {
+    transform: skewX(-0.78125deg) skewY(-0.78125deg);
+  }
+
+  77.7% {
+    transform: skewX(0.390625deg) skewY(0.390625deg);
+  }
+
+  88.8% {
+    transform: skewX(-0.1953125deg) skewY(-0.1953125deg);
+  }
+}
+
+.wf-color-mode {
+  display: inline-block;
+  margin: 0px;
+  position: relative;
+}
+
+.wf-color-mode > .wf-mode-inner {
+  margin: 0px;
+  width: 110px;
+  height: 30px;
+  background: #E0E0E0;
+  border-radius: 26px;
+  overflow: hidden;
+  position: relative;
+  transition: all 0.3s ease;
+    /*box-shadow: 0px 0px 8px 0px rgba(17, 17, 17, 0.34) inset;*/
+  display: block;
+}
+
+.wf-color-mode > .wf-mode-inner:before {
+  content: attr(data-on);
+  position: absolute;
+  font-size: 12px;
+  font-weight: 500;
+  top: 7px;
+  right: 12px;
+}
+
+.wf-color-mode > .wf-mode-inner:after {
+  content: attr(data-off);
+  width: 54px;
+  height: 16px;
+  background: #fff;
+  border-radius: 26px;
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  text-align: center;
+  transition: all 0.3s ease;
+  box-shadow: 0px 0px 6px -2px #111;
+  padding: 5px 0px;
+}
+
+.wf-color-mode input[type="checkbox"] {
+  cursor: pointer;
+  width: 50px;
+  height: 25px;
+  opacity: 0;
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  margin: 0px;
+}
+
+.wf-color-mode input[type="checkbox"]:checked + .wf-mode-inner {
+  background: #151515;
+  color: #fff;
+}
+
+.wf-color-mode input[type="checkbox"]:checked + .wf-mode-inner:after {
+  content: attr(data-on);
+  left: 54px;
+  background: #3c3c3c;
+}
+
+.wf-color-mode input[type="checkbox"]:checked + .wf-mode-inner:before {
+  content: attr(data-off);
+  right: auto;
+  left: 12px;
+}
+
+
+
+.wf-mode-pair{display:inline-flex;gap:3px;align-items:center}.wf-mode-pair svg{width:14px;height:14px}.wf-color-mode{color:#202020}.wf-color-mode input[type=checkbox]{inset:0;width:100%;height:100%}.wf-color-mode input:focus-visible + span{outline:2px solid #408cff;outline-offset:2px}.wf-mode-inner:after{box-sizing:content-box}
+
+/* From Uiverse.io by MetaBlue2000  - Tags: red, green, minimalist, switch, click animation */
+.portal-remember .wf-switch {
+  font-size: 12px;
+  position: relative;
+  display: inline-block;
+  width: 3.5em;
+  height: 01em;
+}
+
+.portal-remember .wf-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.portal-remember .wf-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ff6a59;
+  transition: 0.4s;
+  border-radius: 30px;
+}
+
+.portal-remember .wf-slider:before {
+  position: absolute;
+  content: "✕";
+  display: grid;
+  text-align: center;
+  vertical-align: middle;
+  place-items: center;
+  font-size: 1em;
+  font-weight: 900;
+  width: 2em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  left: 0;
+  top: 50%;
+  transform: translate(0, -50%);
+  color: white;
+  background-color: #ff3c00;
+  border: 1px solid #ba0300;
+  transition: 0.4s;
+}
+
+.portal-remember .wf-switch input:checked + .wf-slider {
+  background-color: teal;
+}
+
+.portal-remember .wf-switch input:checked + .wf-slider:before {
+  content: "\002713";
+  color: teal;
+  background: paleturquoise;
+  border: 1px solid rgba(0, 128, 128, 0.514);
+  transform: translate(1.75em, -50%) rotateZ(360deg);
+}
+
+.portal-remember .wf-switch input{position:absolute}.wf-switch input:focus-visible + .wf-slider{outline:2px solid #408cff;outline-offset:4px}
+
+/* From Uiverse.io by Yaya12085 - Tags: card */
+dialog.wf-danger-dialog {
+  overflow: hidden;
+
+  background-color: Canvas;
+  text-align: left;
+  border-radius: 0.5rem;
+  max-width: 290px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.wf-danger-dialog form {
+  padding: 1.25rem 1rem 1rem 1rem;
+  background-color: Canvas;
+}
+
+.wf-danger-mark {
+  display: flex;
+  margin-left: auto;
+  margin-right: auto;
+  background-color: #FEE2E2;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+}
+
+.wf-danger-mark svg {
+  color: #DC2626;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.wf-danger-dialog label {
+  margin-top: 0.75rem;
+  text-align: center;
+}
+
+.wf-danger-dialog h2 {
+  color: CanvasText;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+
+.wf-danger-dialog p {
+  margin-top: 0.5rem;
+  color: CanvasText;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.wf-danger-dialog label + button {
+  margin: .75rem 0 0;
+  background-color: #F9FAFB;
+}
+
+.wf-danger-dialog button:first-of-type {
+  display: inline-flex;
+  padding: 0.5rem 1rem;
+  background-color: #DC2626;
+  color: #ffffff;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+  justify-content: center;
+  width: 100%;
+  border-radius: 0.375rem;
+  border-width: 1px;
+  border-color: transparent;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.wf-danger-dialog button:last-of-type {
+  display: inline-flex;
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  background-color: Canvas;
+  color: #374151;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+  justify-content: center;
+  width: 100%;
+  border-radius: 0.375rem;
+  border: 1px solid #D1D5DB;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+dialog.wf-danger-dialog{padding:0;border:0;max-width:min(360px,92vw)}.wf-danger-dialog form{text-align:center}.wf-danger-dialog label{display:grid;gap:6px}.wf-danger-dialog::backdrop{background:#091426aa}.wf-danger-dialog button:disabled{opacity:.5}@media(prefers-reduced-motion:reduce){.wf-dot-status::before,.mk-root .mk-signup:hover span{animation:none}.wf-shop-action *,.wf-shop-action span:after,.wf-mode-inner,.wf-mode-inner:after,.wf-slider,.wf-slider:before{transition:none!important}}
+
+.mp-post .mp-actions button{width:auto;min-width:44px;height:auto;min-height:44px;gap:2px}
+.mp-actions button small,.mk-save-business small{font:500 10px/1.2 system-ui}
+.mk-root .mk-save-business{display:inline-grid;place-items:center;width:auto;min-width:44px;padding:4px;height:auto;min-height:44px}

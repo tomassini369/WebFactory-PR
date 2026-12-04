@@ -24,4 +24,4 @@ Adaptations from Uiverse Galaxy (github.com/uiverse-io/galaxy):
 alexmaracinaru/empty-moose-12, doniaskima/brown-falcon-48,
 JaydipPrajapati1910/splendid-panda-57, MetaBlue2000/curly-firefox-62,
 Yaya12085/grumpy-fox-39, Juanes200122/ugly-zebra-9.
-Login outline based on the supplied reglobby visual reference.
+Login: https://uiverse.io/reglobby/slimy-parrot-21. Copyright - 2026 reglobby (murphyy).
