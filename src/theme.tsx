@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ImgHTMLAttributes, type ReactNode } from 'react'
 
+import './platform-controls.css'
+
 type Theme = 'light' | 'dark'
 
 type ThemeContextValue = {
@@ -113,11 +115,14 @@ export function useWebFactoryTheme() {
   return context
 }
 
-export function ThemeToggle({ floating = false, lang = 'en' }: { floating?: boolean; lang?: 'es'|'en' }) {
+export function ThemeToggle({ floating = false, lang = 'en', segmented=false }: { segmented?:boolean; floating?: boolean; lang?: 'es'|'en' }) {
   const { theme, toggleTheme } = useWebFactoryTheme()
   const next = theme === 'dark' ? 'light' : 'dark'
   const label = lang === 'es' ? (next === 'light' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro') : `Switch to ${next} mode`
 
+  if(segmented)return <button type="button" className="wf-mode-pair" onClick={toggleTheme} aria-label={label} title={label}>
+    <span data-selected={theme==='light'}>{lang==='es'?'Claro':'Light'}</span><span data-selected={theme==='dark'}>{lang==='es'?'Oscuro':'Dark'}</span>
+  </button>
   return (
     <button
       type="button"

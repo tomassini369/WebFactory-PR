@@ -1,0 +1,24 @@
+/* Scoped Uiverse adaptations. Attribution and license in licenses/Uiverse.txt. */
+.mk-tools button.wf-mode-pair,.portal-language button.wf-mode-pair{display:inline-flex;width:auto;height:auto;align-items:center;border-radius:99px;padding:3px;border:1px solid currentColor;background:transparent;color:inherit;min-height:36px}
+.wf-mode-pair span{padding:5px 7px;font:600 .75rem/1.2 system-ui;border-radius:99px}
+.wf-mode-pair [data-selected=true]{background:#244779;color:white}
+.mk-root .mk-login,.mk-root .mk-phone-account,.wf-login-form>button:last-child{border:1px solid #448be1;border-radius:12px;box-shadow:0 0 8px #3281da40}
+.mk-login svg{vertical-align:middle}
+@media(max-width:760px){.mk-root .mk-phone-account{display:inline-flex;align-items:center;gap:4px;width:auto;padding:0 6px;font-size:.8rem}}
+.mk-root .mk-signup{border-radius:999px;font-weight:700}
+.mp-post footer a{letter-spacing:.035em}
+.mp-post footer a span:last-child{display:inline-block;transition:transform .2s}
+.mp-post footer a:is(:hover,:focus-visible) span:last-child{transform:translateX(3px)}
+.wf-dot-status::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:-7px 0,7px 0;margin-inline:10px 16px;animation:wf-three-dots 1s infinite}
+@keyframes wf-three-dots{25%{box-shadow:-7px -7px,7px 7px}50%{box-shadow:0 -7px,0 7px}75%{box-shadow:7px -7px,-7px 7px}}
+.wf-login-form .portal-remember input[type=checkbox]{appearance:none;display:inline-block;width:34px;min-width:34px;height:20px;min-height:20px;border:1px solid currentColor;border-radius:99px;padding:0;background:radial-gradient(circle at 9px center,#fff 6px,transparent 7px),#626a76}
+.wf-login-form .portal-remember input:checked{background:radial-gradient(circle at 24px center,#fff 6px,transparent 7px),#265eb1}
+dialog.wf-danger-dialog{color:CanvasText;background:Canvas;border:0;border-radius:16px;padding:24px;width:min(360px,90vw);box-sizing:border-box}
+.wf-danger-dialog::backdrop{background:#091426aa}
+.wf-danger-dialog form{display:grid;gap:12px}
+.wf-danger-dialog label{display:grid;gap:6px}
+.wf-danger-dialog button{min-height:44px;border-radius:8px}
+.wf-danger-dialog button:first-of-type{background:#b52230;color:white}
+.wf-danger-dialog button:disabled{opacity:.5}
+.wf-danger-mark{justify-self:center;border-radius:50%;background:#ffdbdd;color:#a52130;padding:10px 17px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.wf-dot-status::before{animation:none}.mp-post footer a span:last-child{transition:none}}
