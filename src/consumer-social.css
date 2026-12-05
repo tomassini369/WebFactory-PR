@@ -1,0 +1,63 @@
+.cs-shell { max-width:1080px; margin:auto }
+.cs-identity,.cs-pane,.cs-card { background:var(--mk-surface);border:1px solid var(--mk-line);border-radius:20px;overflow:hidden }
+.cs-cover { height:clamp(105px,14vw,178px);background:#214866 url('/marketplace/old-san-juan-1800.webp') center 53% / cover }
+.cs-intro { display:flex;align-items:center;flex-wrap:wrap;gap:16px;padding:14px clamp(16px,3vw,36px) 18px }
+.cs-avatar { align-self:flex-start;margin-top:-45px;position:relative;display:grid;place-items:center;width:90px;height:90px;border-radius:50%;border:5px solid var(--mk-surface);background:linear-gradient(135deg,#184574,#54449b);color:white;font-size:1.85rem;font-weight:750 }
+.cs-intro h1 { font-size:clamp(1.5rem,3vw,2.25rem);line-height:1.15;overflow-wrap:anywhere }
+.cs-intro p,.cs-card p {color:var(--mk-muted);font-size:.88rem}
+.cs-intro p,.cs-edit,.cs-nav a,.cs-card button,.cs-feature span {display:flex;align-items:center;gap:8px}
+.cs-edit,.cs-card button {min-height:44px;padding:8px 14px;border:1px solid var(--mk-line);border-radius:10px;background:var(--mk-raised);color:var(--mk-text)}
+.cs-edit {margin-left:auto}
+.cs-nav {display:flex;flex-wrap:wrap;gap:4px;padding:0 16px;border-top:1px solid var(--mk-line)}
+.cs-nav a {min-height:48px;padding:8px 12px;font-size:.88rem;border-bottom:3px solid transparent}
+.cs-nav a[aria-current],.cs-edit[aria-current] {color:var(--mk-accent);border-color:var(--mk-accent)}
+.cs-nav small {font-variant-numeric:tabular-nums}
+.cs-pane {margin-top:20px;padding:clamp(16px,3vw,32px);min-width:0}
+.cs-heading {display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+.cs-heading a {color:var(--mk-accent)}
+.cs-feed {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.cs-card {display:flex;flex-direction:column;border-radius:14px}
+.cs-card header,.cs-card footer,.cs-feature span {padding:14px 16px}
+.cs-feature {display:block;background:var(--mk-raised);margin-block:auto 0}
+.cs-feature img {width:100%;aspect-ratio:1.85;object-fit:cover;display:block}
+.cs-feature span {justify-content:space-between;font-weight:650}
+.cs-card footer {display:flex;gap:8px;flex-wrap:wrap}
+.cs-card button[aria-pressed=true] {color:var(--mk-accent)}
+.cs-pane .mk-auth-form {max-width:560px}
+.cs-pane section+section {margin-top:28px}
+.cs-pane .mk-account-target {margin-block:12px}
+@media(max-width:600px){.cs-nav{display:grid;grid-template-columns:1fr 1fr;padding:4px 12px}.cs-avatar{width:66px;height:66px;font-size:1.35rem;margin-top:-32px}.cs-intro{gap:10px}.cs-edit{font-size:.85rem}.cs-feed{grid-template-columns:1fr}}
+.cs-avatar {overflow:hidden}
+.cs-avatar img,.cs-photo-preview {width:100%;height:100%;object-fit:cover}
+.cs-photo-field {display:grid;gap:10px;min-width:0;margin:0;padding:16px;border:1px solid var(--mk-line);border-radius:12px}
+.cs-photo-field legend {padding-inline:6px;font-weight:650}
+.cs-photo-field .cs-photo-preview {width:76px;height:76px;border-radius:50%}
+.cs-photo-field input {max-width:100%}
+.cs-shell{max-width:820px}
+.cs-identity{border:none;background:transparent}
+.cs-intro{display:grid;grid-template-columns:auto minmax(0,1fr);padding:18px 12px;gap:14px 22px}
+.cs-avatar{margin:0;align-self:center;border-width:2px}
+.cs-summary h1{margin:0;font-size:clamp(1.15rem,3vw,1.8rem)}
+.cs-stats{display:flex;gap:clamp(10px,3vw,32px);margin-block:10px}
+.cs-stats a{display:grid;color:inherit;font-size:.8rem;text-decoration:none;min-height:44px;align-content:center}
+.cs-stats strong{font-size:1.15rem}
+.cs-intro .cs-edit{grid-column:1/-1;margin:0;justify-content:center}
+.cs-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:0;border-bottom:1px solid var(--mk-line)}
+.cs-nav a{justify-content:center;flex-direction:column;gap:3px;font-size:.75rem;padding:6px 0}
+.cs-pane{margin-top:0;border:0;border-radius:0;padding:16px 4px;background:transparent}
+.cs-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-block:10px 22px}
+.cs-tiles button{position:relative;display:block;width:100%;aspect-ratio:3/4;overflow:hidden;border:0;padding:0;background:var(--mk-raised);color:white;text-align:left;cursor:pointer}
+.cs-tiles img,.cs-tiles video{width:100%;height:100%;object-fit:cover}
+.cs-tiles span{position:absolute;inset:auto 0 0;padding:18px 6px 6px;background:linear-gradient(transparent,#000d);font-weight:600;overflow-wrap:anywhere}
+.cs-tiles svg{position:absolute;top:6px;right:6px;filter:drop-shadow(0 1px 2px black)}
+.cs-search{width:100%;padding:12px;border-radius:12px;background:var(--mk-raised);border:1px solid var(--mk-line);color:inherit}
+.cs-follow,.cs-follow a{display:flex;align-items:center;gap:10px}
+.cs-follow{padding:12px 0;border-bottom:1px solid var(--mk-line);justify-content:space-between}
+.cs-follow a{min-width:0;overflow-wrap:anywhere;color:inherit}.cs-follow img{width:44px;height:44px;border-radius:50%;object-fit:cover}.cs-follow small{display:block;color:var(--mk-muted)}
+.cs-follow button{min-height:44px;border:1px solid var(--mk-line);background:var(--mk-raised);border-radius:9px;padding:6px 12px;color:inherit}
+.cs-pane dialog.mp-reader:not([open]){display:none}
+.cs-discovery{margin-bottom:20px}
+.cs-discovery-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+.cs-discovery-options select,.cs-discovery-options button{min-height:44px;background:var(--mk-raised);border:1px solid var(--mk-line);border-radius:10px;padding:6px 12px;color:var(--mk-text)}
+
+.cs-business-caption{padding:0 16px 14px;margin:0;overflow-wrap:anywhere}.cs-card footer button:last-child{margin-inline-start:auto}

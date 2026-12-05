@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import {createServer} from 'vite'
@@ -25,7 +26,7 @@ try{
    await page.locator('input[type=email]').waitFor()
    for(const lang of ['en','es'])for(const theme of ['light','dark']){
     await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
-    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
+    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click()
     const layout=await page.locator('.ca-login,.wfa-login').evaluate(card=>{
      card.scrollTop=0
      const submit=card.querySelector('form>button'),r=submit.getBoundingClientRect(),c=card.getBoundingClientRect()

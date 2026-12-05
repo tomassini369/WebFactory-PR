@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import {commercialCapabilities,employeeSiteView} from '../netlify/lib/commercial-access.mjs'
 import {selectPortalSection} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict';
@@ -47,7 +48,7 @@ try{
  const canvases={light:new Set(),dark:new Set()};
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
   const qa=await setup(),{page}=qa,es=lang==='es';qa.f.site.design={primary:['#0b1529','#126b43','#9b245c','#f0b429','#ffffff','#000000','#663399'][widths.indexOf(width)%7],secondary:'#285fa6'};
-  await page.setViewportSize({width,height:1000});await qa.open();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click();await qa.nav(es?'Ajustes del negocio':'Business settings');
+  await page.setViewportSize({width,height:1000});await qa.open();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click();await qa.nav(es?'Ajustes del negocio':'Business settings');
   const panel=page.locator('.pos-operations-settings'),select=panel.getByRole('combobox');await select.waitFor();assert.equal(await select.inputValue(),'auto');assert.equal(await panel.getByRole('checkbox').count(),2);assert.equal(await select.locator('option').count(),7);
   assert(await panel.getByRole('button',{name:es?'Guardar ajustes del POS':'Save POS settings',exact:true}).isDisabled());
   const contrast=await panel.evaluate(el=>{

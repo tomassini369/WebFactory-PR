@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {membershipIds,membershipPlans} from '../shared/membership-plans.mjs'
 import {mkdir} from 'node:fs/promises'
@@ -12,19 +13,34 @@ const artifact='/tmp/webfactory-marketplace-qa';await mkdir(artifact,{recursive:
 const noOverflow=async page=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Marketplace has horizontal page overflow')
 async function checkAccessibility(page){
  const data=await page.locator('.mk-root').evaluate(root=>{
-  const rgba=value=>{const match=value.match(/[\d.]+/g);return match?match.map(Number):[0,0,0,0]}
+  const rgba=value=>{
+   const values=value.match(/-?[\d.]+/g)?.map(Number)??[0,0,0,0]
+   return value.startsWith('color(srgb ')?values.map((channel,index)=>index<3?channel*255:channel):values
+  }
   const luminance=rgb=>rgb.slice(0,3).reduce((sum,v,i)=>{const c=v/255;return sum+((c<=.04045)?c/12.92:((c+.055)/1.055)**2.4)*[.2126,.7152,.0722][i]},0)
   const contrast=(a,b)=>{const l1=luminance(a),l2=luminance(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)}
-  const background=node=>{for(let item=node;item;item=item.parentElement){const color=rgba(getComputedStyle(item).backgroundColor);if(color.length===3||color[3]>=.99)return color}return [255,255,255]}
+  const backgrounds=node=>{
+   if(!node)return [[255,255,255]]
+   const style=getComputedStyle(node),stops=[...style.backgroundImage.matchAll(/rgba?\([^)]*\)/g)].map(match=>rgba(match[0]))
+   const color=rgba(style.backgroundColor)
+   const composite=(foreground,behind)=>{
+    const alpha=foreground[3]??1
+    return foreground.slice(0,3).map((channel,index)=>channel*alpha+behind[index]*(1-alpha))
+   }
+   const surface=(color[3]??1)>=.99?[color.slice(0,3)]:backgrounds(node.parentElement).map(behind=>composite(color,behind))
+   return style.backgroundImage.startsWith('linear-gradient(')&&stops.length>1
+    ?stops.flatMap(stop=>surface.map(behind=>composite(stop,behind))):surface
+  }
+  const minContrast=(color,node)=>Math.min(...backgrounds(node).map(surface=>contrast(color,surface)))
   const visible=node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'
   const text=[],targets=[],boundaries=[]
   for(const node of root.querySelectorAll('p,h1,h2,h3,small,span,a,button,input,select,figcaption')){
-   if(!visible(node)||node.closest('select')&&node.tagName!=='SELECT')continue
+   if(!visible(node)||node.closest('.mk-sr-only,.cb-scene')||node.closest('select')&&node.tagName!=='SELECT')continue
    const style=getComputedStyle(node)
    const hasText=[...node.childNodes].some(child=>child.nodeType===Node.TEXT_NODE&&child.textContent.trim())||['INPUT','SELECT'].includes(node.tagName)
-   if(hasText){const label=(node.innerText||node.value||node.placeholder||node.tagName).slice(0,70),minimum=parseFloat(style.fontSize)>=24||(parseFloat(style.fontSize)>=18.66&&parseFloat(style.fontWeight)>=700)?3:4.5;text.push({label,ratio:contrast(rgba(style.color),background(node)),minimum})}
+   if(hasText){const label=(node.innerText||node.value||node.placeholder||node.tagName).slice(0,70),minimum=parseFloat(style.fontSize)>=24||(parseFloat(style.fontSize)>=18.66&&parseFloat(style.fontWeight)>=700)?3:4.5;text.push({label,ratio:minContrast(rgba(style.color),node),minimum})}
    if(node.matches('a,button,input,select')){const box=node.getBoundingClientRect();if(node.matches('.mk-skip')&&box.bottom<0)continue;targets.push({name:(node.innerText||node.getAttribute('aria-label')||node.tagName).slice(0,40),width:box.width,height:box.height})}
-   if(node.matches('button,.mk-search label>div')){const adjacent=background(node.parentElement);boundaries.push({label:(node.innerText||node.tagName).slice(0,40),ratio:Math.max(contrast(rgba(style.borderTopColor),adjacent),contrast(background(node),adjacent)),interactive:node.matches('button')})}
+   if(node.matches('button,.mk-search label>div')){const adjacent=backgrounds(node.parentElement);boundaries.push({label:(node.innerText||node.tagName).slice(0,40),ratio:Math.max(minContrast(rgba(style.borderTopColor),node.parentElement),Math.min(...backgrounds(node).flatMap(color=>adjacent.map(surface=>contrast(color,surface))))),interactive:node.matches('button')})}
   }
   const logos=[...root.querySelectorAll('.wf-adaptive-logo')].map(node=>{const style=getComputedStyle(node);return {src:node.getAttribute('src'),filter:style.filter,fit:style.objectFit,clip:style.clipPath,transform:style.transform}})
   return {text,targets,boundaries,logos}
@@ -42,21 +58,33 @@ try{
   const page=await context.newPage(),errors=[],functions=[],media=[]
   page.on('pageerror',error=>errors.push(error.message))
   page.on('request',request=>{if(request.url().includes('/.netlify/functions/'))functions.push({url:()=>request.url(),method:()=>request.method()});if(/webfactory-hero|HomePage-[^/]+\.(js|css)/.test(request.url()))media.push(request.url())})
-  const publicRead=request=>{const url=new URL(request.url());return request.method()==='GET'&&(url.pathname==='/.netlify/functions/marketplace-directory'&&!url.search||url.pathname==='/.netlify/functions/marketplace-ads'&&url.search==='?scope=public')};
-  await page.route('**/.netlify/functions/**',route=>{const request=route.request(),allowed=publicRead(request);return route.fulfill({status:allowed?200:500,contentType:'application/json',body:JSON.stringify(allowed?(new URL(request.url()).pathname.endsWith('/marketplace-directory')?{ok:true,entries:[],truncated:false}:{ok:true,ads:[]}):{ok:false,message:'Unexpected private function request on public Marketplace'})})})
+  const expectedReads=new Map([
+   ['marketplace-directory',{entries:[],truncated:false}],
+   ['marketplace-directory?'+new URLSearchParams({q:'café & servicio'}),{entries:[],truncated:false}],
+   ['marketplace-promotions',{offers:[]}],
+   ['marketplace-ads?scope=public&feed=1',{ads:[]}],
+   ['marketplace-profile',null],
+  ])
+  const readKey=request=>{const url=new URL(request.url());return url.pathname.split('/').at(-1)+url.search}
+  const publicRead=request=>request.method()==='GET'&&expectedReads.has(readKey(request))
+  await page.route('**/.netlify/functions/**',route=>{
+   const request=route.request(),allowed=publicRead(request),data=expectedReads.get(readKey(request))
+   return route.fulfill({status:allowed?(data?200:401):500,json:allowed&&data?{ok:true,...data}:{ok:false}})
+  })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root').waitFor()
-  await page.waitForFunction(()=>{const image=document.querySelector('.mk-hero-photo img');return image?.complete&&image.naturalWidth>0})
-  assert.match(await page.locator('.mk-hero-photo img').getAttribute('src'),/^\/marketplace\//)
-  assert.equal(await page.locator('.mk-photo-error').count(),0)
+  const backdrop=page.locator('.mk-root .cb-scene')
+  await backdrop.waitFor()
+  assert.equal(await backdrop.count(),1,'Only one Calle Boricua backdrop is mounted')
+  assert.equal(await backdrop.getAttribute('aria-hidden'),'true','The scene is decorative')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
-  assert.equal(await page.locator('.wf-theme-toggle').count(),1,'No duplicated floating theme control')
+  assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace')
   assert.equal(await page.locator('.mk-root select option').count(),79,'All 78 municipalities plus All')
   assert.equal(await page.locator('.mk-category-list button').count(),9)
   // Deploy Preview tooling may add its own iframe outside the application.
   assert.equal(await page.locator('.mk-root').locator('.wf-premium-home,video,iframe,.template-highlights').count(),0)
   assert.deepEqual(media,[],'Marketplace must not load the commercial landing/video')
-  assert(functions.every(publicRead),'Only the public directory and public sponsored placements are requested')
+  assert(functions.every(publicRead),'Initial Marketplace loads only the directory, promotion feeds and the current consumer profile check')
   await page.locator('.mk-business-empty').waitFor()
   await noOverflow(page);await checkAccessibility(page)
   await page.evaluate(()=>window.scrollTo(0,500));await page.waitForFunction(()=>Math.abs(document.querySelector('.mk-header').getBoundingClientRect().top)<1);assert.equal(await page.locator('.mk-header').evaluate(e=>getComputedStyle(e).position),'sticky');
@@ -72,13 +100,14 @@ try{
   await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('.mk-search-button').click()
   await page.waitForURL('**/?q=**');await page.locator('.mk-applied').waitFor()
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Rincón');assert.match(await page.locator('.mk-applied').innerText(),/café & servicio/)
-  assert.match(await page.locator('.mk-selected-town').innerText(),/Rincón/)
+  await page.getByLabel(lang==='es'?'Selección actual':'Current selection').getByText('Rincón',{exact:true}).waitFor()
+  await page.locator('.mk-business-empty').waitFor()
   await page.locator('.mk-category-list button').nth(1).click();assert.equal(new URL(page.url()).searchParams.get('categoria'),'barberias')
   assert.equal(await page.locator('.mk-category-list button').nth(1).getAttribute('aria-pressed'),'true')
   await noOverflow(page);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.mk-applied').waitFor();assert.equal(await query.inputValue(),'café & servicio');assert.equal(await municipality.inputValue(),'Rincón')
   await page.locator('.mk-applied button').click();assert.equal(new URL(page.url()).search,'');assert.equal(await query.inputValue(),'');assert.equal(await municipality.inputValue(),'');await page.waitForFunction(()=>document.querySelector('input[name="q"]')===document.activeElement)
   await page.locator('.mk-languages button').filter({hasText:lang==='es'?'EN':'ES'}).click();assert.equal(await page.locator('html').getAttribute('lang'),lang==='es'?'en':'es');await page.locator('.mk-languages button').filter({hasText:lang.toUpperCase()}).click()
-  await page.locator('.mk-tools .wf-theme-toggle').click();assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme==='light'?'dark':'light');await page.locator('.mk-tools .wf-theme-toggle').click()
+  await themeControl(page.locator('.mk-tools')).click();assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme==='light'?'dark':'light');await themeControl(page.locator('.mk-tools')).click()
   await page.keyboard.press('Control+Home');await page.keyboard.press('Tab');await noOverflow(page)
   await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur()})
   if([390,1440].includes(width))await page.screenshot({path:`${artifact}/marketplace-${width}-${theme}-${lang}-${engine}.png`,fullPage:true})
@@ -99,7 +128,7 @@ try{
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.mk-menu-toggle').click();await page.locator('.mk-navigation a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.mk-menu-toggle').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
  await page.locator('.mk-create-link').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline)
- assert.equal(await page.locator('.wf-theme-toggle').count(),1)
+ assert.equal(await themeControl(page).count(),1)
  assert.equal(await page.locator('.wf-hero-media img').getAttribute('src'),'/media/webfactory-hero-poster.webp')
  assert.equal(await page.locator('.wf-tour-step').count(),5);assert.equal(await page.locator('#plataforma .wf-platform article').count(),5)
  for(const section of ['recorrido','plataforma','explorar','como-funciona','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
@@ -122,6 +151,6 @@ try{
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
  assert.equal(await page.locator('.wf-hero-media video').count(),0)
  await page.emulateMedia({reducedMotion:'no-preference'});await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('.wf-hero-media video').waitFor();assert.equal(await page.locator('.wf-hero-media video source').first().getAttribute('src'),'/media/webfactory-hero-original.mp4')
- await page.route('**/marketplace/*.webp',route=>route.abort());await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-photo-error').waitFor();assert(await page.getByRole('searchbox').isVisible());await noOverflow(page)
+ await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

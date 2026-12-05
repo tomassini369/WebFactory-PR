@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import {openPanelTools} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
@@ -47,7 +48,7 @@ try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   site.design.primary=['#0B1529','#126b43','#9b245c','#f0b429','#ffffff','#000000','#663399'][[320,375,390,430,768,1024,1440].indexOf(width)]||'#126b43'
   site.design.secondary=['#285fa6','#e4be5b','#ef4444','#22c55e','#ffffff','#000000','#777777'][[320,375,390,430,768,1024,1440].indexOf(width)]||'#777777'
-  await page.setViewportSize({width,height:900});await fresh();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
+  await page.setViewportSize({width,height:900});await fresh();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click()
   const pos=page.locator('.pos-workspace');assert.equal(await pos.locator('.pos-customer-info h3').innerText(),lang==='es'?'Información del cliente':'Customer Info');for(const input of await pos.locator('.pos-customer-info input').all())assert(await input.isVisible(),'Customer fields remain expanded');assert.equal(await pos.locator('.pos-product').count(),3);assert.equal(await pos.locator('.pos-order').evaluate(el=>getComputedStyle(el).position),width>1150?'sticky':'static');assert.equal(await pos.locator('.pos-product img').count(),1);assert.equal(await pos.locator('.pos-identity img').count(),1)
   const contrast=await pos.evaluate(el=>{
    const rgb=color=>{const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,1,1);const rgba=[...ctx.getImageData(0,0,1,1).data],alpha=rgba[3]/255,backdrop=document.documentElement.dataset.wfTheme==='dark'?163:0;return rgba.slice(0,3).map(v=>v*alpha+backdrop*(1-alpha))}
