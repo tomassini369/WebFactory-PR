@@ -1,3 +1,4 @@
+import {assertLoginProgress} from './qa-login-progress.mjs'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
@@ -14,18 +15,10 @@ for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').spli
  for(const failure of [401,503]){
   gate=new Promise(r=>release=r);
   await Promise.all([page.waitForRequest(r=>new URL(r.url()).pathname.endsWith('/portal-login')),button.click()]);
-  const progress=button.getByRole('status');await progress.waitFor();
   assert.equal(await button.getAttribute('aria-busy'),'true');assert(await button.isDisabled());
   assert.equal(await button.evaluate(e=>getComputedStyle(e).backgroundColor),idleBackground);
   assert.equal(await button.evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
-  assert.equal(await progress.getAttribute('aria-live'),'polite');
-  const dot=await progress.evaluate(e=>{const style=getComputedStyle(e,'::before');return {content:style.content,background:style.backgroundColor,shadow:style.boxShadow,animation:style.animationName}});
-  assert.equal(dot.content,'""');assert.equal(dot.background,'rgb(255, 255, 255)');
-  assert.notEqual(dot.shadow,'none');assert.equal(dot.shadow.split(/,(?![^(]*\))/).length,2,'Two shadows and the dot form the three-dot indicator');
-  assert.equal(dot.animation,'wf-three-dots');
-  await page.emulateMedia({reducedMotion:'reduce'});
-  assert.equal(await progress.evaluate(e=>getComputedStyle(e,'::before').animationName),'none');
-  await page.emulateMedia({reducedMotion:'no-preference'});
+  await assertLoginProgress(page,button);
   const response=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/portal-login'));release();
   assert.equal((await response).status(),failure);
   await page.locator('[role=alert]').waitFor();
