@@ -86,7 +86,7 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
  }
  const eligible=posts?.filter(p=>matchesCatalog(filters,p.slug,p.catalogItem)&&matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(' ')})&&(!p.ends||p.ends>Date.now())&&(expanded||!focus||focus===p.id)&&(!collection||profile?.[collection]?.includes(p.id)))
  const ordered=eligible&&!collection?alternateAdvertisers(eligible):eligible
- const sponsors=layout&&!focus?ordered?.filter(p=>p.sponsored):ordered
+ const sponsors=layout==='rail'&&!focus?ordered?.filter(p=>p.sponsored):ordered
  const visible=sponsors&&startFeedAt(sponsors,selected,p=>p.id)
  const rail=layout==='rail'&&!focus
  const pending=collection&&new URLSearchParams(location.search).get('promo')
