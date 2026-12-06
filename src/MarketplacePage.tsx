@@ -78,9 +78,8 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
    <section className="mk-business-cta" aria-labelledby="mk-business-title"><div><h2 id="mk-business-title">{es?'¿Tienes un negocio?':'Have a business?'}</h2><p>{es?'Elige una plantilla y personaliza la página de tu negocio en el Builder.':'Choose a template and customize your business website in the Builder.'}</p></div><ul><li><Check size={16}/>{es?'Página web profesional':'Professional website'}</li><li><Check size={16}/>{es?'Catálogo de servicios y productos':'Service and product catalog'}</li><li><Check size={16}/>{es?'Reservas, pagos y más':'Bookings, payments and more'}</li></ul><a href="/crear"><MarketplaceActionLabel text={es?'Crear mi página web':'Create my website'}/></a></section>
    <section className="mk-local-context" aria-labelledby="mk-advertisers">
     <h2 id="mk-advertisers">{es?'Publicidad para marcas externas':'Advertising for external brands'}</h2>
-    <p>{es?'¿Te interesa anunciar tu marca en el Marketplace? Escríbenos con el nombre de tu marca y los municipios que quieres alcanzar.':'Interested in advertising on the Marketplace? Tell us your brand name and the municipalities you want to reach.'}</p>
-    <a href="/cuenta#publicidad">{es?'Gestionar campañas':'Manage campaigns'}<ArrowRight size={16}/></a>
-    <a href={'mailto:info@webfactorypr.com?subject='+encodeURIComponent(es?'Consulta de publicidad en el Marketplace':'Marketplace advertising inquiry')}>{es?'Consultar por correo':'Email an inquiry'}<ArrowRight size={16}/></a>
+    <p>{es?'Regístrate en el Marketplace para crear anuncios patrocinados desde tu perfil.':'Register on the Marketplace to create sponsored ads from your profile.'}</p>
+    <a href="/cuenta?modo=crear#publicidad">{es?'Crear un anuncio patrocinado':'Create a sponsored ad'}<ArrowRight size={16}/></a>
    </section>
    {visible.some(b=>b.locations.some(l=>l.mapsUrl))&&<section className="mk-location-list" aria-label={es?'Ubicaciones de negocios':'Business locations'}>{visible.flatMap(b=>b.locations.filter(l=>l.mapsUrl).map((l,i)=><a key={b.slug+i} href={l.mapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={18}/><span>{businessName(b,lang)}<small>{l.address||l.name}</small></span><ArrowRight size={17}/></a>))}</section>}
    </div></main>
