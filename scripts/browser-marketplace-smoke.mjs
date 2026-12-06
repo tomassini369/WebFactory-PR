@@ -60,7 +60,8 @@ try{
   page.on('request',request=>{if(request.url().includes('/.netlify/functions/'))functions.push({url:()=>request.url(),method:()=>request.method()});if(/webfactory-hero|HomePage-[^/]+\.(js|css)/.test(request.url()))media.push(request.url())})
   const expectedReads=new Map([
    ['marketplace-directory',{entries:[],truncated:false}],
-   ['marketplace-directory?'+new URLSearchParams({q:'café & servicio'}),{entries:[],truncated:false}],
+   ['marketplace-directory?'+new URLSearchParams({q:'café & servicio',categoria:''}),{entries:[],truncated:false}],
+   ['marketplace-directory?'+new URLSearchParams({q:'café & servicio',categoria:'barberias'}),{entries:[],truncated:false}],
    ['marketplace-promotions',{offers:[]}],
    ['marketplace-ads?scope=public&feed=1',{ads:[]}],
    ['marketplace-profile',null],
