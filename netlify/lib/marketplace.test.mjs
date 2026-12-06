@@ -126,3 +126,26 @@ test('a consumer can revisit and remove a liked promotion independently of saves
  const updated=await updateConsumer(store,user,{action:'like_promotion',post,saved:false,revision:profile.revision});
  assert.deepEqual(updated.likedPromotions,[]);
 });
+
+import {matchesCatalog,matchesDiscovery,readMarketplaceFilters,marketplaceQuery} from '../../src/marketplace-model.ts';
+import {alternateAdvertisers} from '../../src/promotion-order.ts';
+test('physical locations and owner-declared coverage stay distinct',()=>{
+ const entry=directoryEntry(site({business:{name:'Mobile',address:'Ponce, PR',locations:[{id:'north',address:'Arecibo'}],serviceMunicipalities:['Dorado','Invalid']}}));
+ assert.deepEqual(entry.municipalities,['Arecibo','Ponce']);
+ assert.deepEqual(entry.serviceMunicipalities,['Dorado']);
+ assert.deepEqual(entry.locations[0].municipalities,['Arecibo']);
+ assert(matchesDiscovery({municipio:'Dorado'},entry));
+ assert(!matchesDiscovery({municipio:'San Juan'},entry));
+});
+test('product range and item identity survive a round trip and match one published item',()=>{
+ const filter=readMarketplaceFilters('?categoria=tiendas&min=0&max=15&item=shop%2Fp1');
+ assert.deepEqual(readMarketplaceFilters(marketplaceQuery(filter)),filter);
+ assert(matchesCatalog(filter,'shop',{id:'p1',type:'product',price:0}));
+ for(const item of [{id:'p2',type:'product',price:3},{id:'p1',type:'service',price:10},{id:'p1',type:'product',price:null},{id:'p1',type:'product',price:16}])assert(!matchesCatalog(filter,'shop',item));
+ assert(!matchesCatalog(filter,'other',{id:'p1',type:'product',price:1}));
+ assert.equal(readMarketplaceFilters('?categoria=belleza&min=1&date=2026-01-01').min,undefined);
+});
+test('eligible sponsors rotate independently of organic order',()=>{
+ const posts=['a','a','b','c','c'].map((slug,n)=>({slug,id:String(n),sponsored:true})).concat([{slug:'organic',id:'5',sponsored:false}]);
+ assert.deepEqual(alternateAdvertisers(posts).map(p=>p.id),['0','2','3','1','4','5']);
+});

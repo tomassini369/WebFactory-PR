@@ -46,3 +46,23 @@ export function createPromotionOrder(random = Math.random, previousLead = '') {
     return ranked
   }
 }
+
+/** Keep each advertiser's ranked order and interleave the eligible sponsored posts. */
+export function alternateAdvertisers<T extends {id:string;slug?:string;advertiserKey?:string;sponsored?:boolean}>(posts:T[]):T[]{
+ const groups=new Map<string,T[]>()
+ for(const post of posts){
+  if(!post.sponsored)continue
+  const key=post.slug||post.advertiserKey||post.id
+  const group=groups.get(key)
+  if(group)group.push(post)
+  else groups.set(key,[post])
+ }
+ const result:T[]=[]
+ while(groups.size){
+  for(const [key,group] of groups){
+   result.push(group.shift()!)
+   if(!group.length)groups.delete(key)
+  }
+ }
+ return result.concat(posts.filter(post=>!post.sponsored))
+}

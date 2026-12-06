@@ -16,21 +16,26 @@ function categoryFor(site){
  for(const [id,pattern] of [['barberias',/barber/],['belleza',/beauty|salon|belleza|cosmet/],['comida',/restaurant|food|comida|cafe|cater|bartend/],['tiendas',/retail|shop|store|tienda/],['bienestar',/health|wellness|salud|bienestar|fitness/],['talleres',/auto|carwash|mecan|taller/],['mascotas',/pet|mascot/]])if(pattern.test(value))return id;
  return 'servicios';
 }
-export function directoryEntry(site,query=""){
+function addressTowns(address){
+ return municipalities.filter(town=>new RegExp(`(?:^|[^a-z])${fold(town)}(?:$|[^a-z])`).test(fold(address)));
+}
+export function directoryEntry(site,query="",catalogCategory=""){
  if(!discoverableSite(site))return null;
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
- const locations=b.locations.map(l=>({name:text(l.name),address:text(l.address,350),mapsUrl:safeMap(l.mapsUrl)}));
- const towns=municipalities.filter(town=>locations.some(l=>new RegExp(`(?:^|[^a-z])${fold(town)}(?:$|[^a-z])`).test(fold(l.address))));
+ const locations=b.locations.map(l=>({id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl:safeMap(l.mapsUrl)}));
+ const mainTowns=addressTowns(b.address);
+ const towns=municipalities.filter(town=>locations.some(l=>l.municipalities.includes(town))||mainTowns.includes(town));
  const category=categoryFor(site);
  const businessText=[b.name,b.nameEn,b.nameEs,b.description,b.descriptionEs,b.descriptionEn,b.category].join(' ');
- const items=query?searchable.filter(item=>matchesDiscovery({q:query,municipio:'',categoria:''},{category,municipalities:towns,text:[businessText,item.name,item.nameEs,item.nameEn].join(' ')})):searchable.slice(0,12);
- return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category,categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(i=>({id:i.id,name:text(i.name),nameEn:text(i.nameEn),nameEs:text(i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?i.price:null,type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
+ const serviceMunicipalities=municipalities.filter(town=>Array.isArray(site.business?.serviceMunicipalities)&&site.business.serviceMunicipalities.includes(town));
+ const items=catalogCategory===category?searchable:query?searchable.filter(item=>matchesDiscovery({q:query,municipio:'',categoria:''},{category,municipalities:towns,text:[businessText,item.name,item.nameEs,item.nameEn].join(' ')})):searchable.slice(0,12);
+ return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category,categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,serviceMunicipalities,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(i=>({id:i.id,name:text(i.name),nameEn:text(i.nameEn),nameEs:text(i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?i.price:null,type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
 }
 function safeMap(value){try{const url=new URL(value);return url.protocol==='https:'&&['maps.google.com','www.google.com','google.com','maps.app.goo.gl','goo.gl'].includes(url.hostname)?url.href:''}catch{return ''}}
 // A bounded directory read uses only the same canonical sites as public storefronts.
 // Never scan commerce, members, Identity or OAuth stores to populate discovery.
-export async function readDirectory(store,{maxSites=250,budgetMs=6000,clock=Date.now,query=""}={}){
+export async function readDirectory(store,{maxSites=250,budgetMs=6000,clock=Date.now,query="",catalogCategory=""}={}){
  const entries=[],start=clock();let count=0,truncated=false;
  outer:for await(const page of store.list({prefix:'sites/',paginate:true})){
   for(let i=0;i<(page.blobs||[]).length;){
@@ -40,7 +45,7 @@ export async function readDirectory(store,{maxSites=250,budgetMs=6000,clock=Date
     if(!/^sites\/[a-zA-Z0-9_-]{1,120}\.json$/.test(key))return null;
     const site=await store.get(key,{type:'json'});
     if(site&&key!==`sites/${site.siteId}.json`)throw new Error('Invalid directory record.');
-    return directoryEntry(site,query);
+    return directoryEntry(site,query,catalogCategory);
    }));entries.push(...loaded.filter(Boolean));
   }
  }

@@ -74,3 +74,8 @@ html[data-wf-theme="light"] .mk-root{--mk-canvas:#f6f9fe;--mk-surface:#fff;--mk-
   font: inherit; font-size: 1rem; min-height: 44px; background: var(--mk-surface);
   border: 0; color: inherit; cursor: pointer;
 }
+.mk-more-filters {margin-block:.6rem;text-align:start}
+.mk-more-filters summary {cursor:pointer;font-weight:650;padding:.65rem 0}
+.mk-more-filters label {display:grid;gap:.3rem;margin-block:.5rem;max-width:28rem}
+.mk-more-filters :is(select,input) {max-width:100%;min-width:0;min-height:44px;border:1px solid GrayText;border-radius:.6rem;padding:.45rem .65rem;color:CanvasText;background:Canvas}
+.mp-post header strong a {color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}

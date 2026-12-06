@@ -25,7 +25,9 @@ function color(value, fallback) {
   return /^#[0-9a-fA-F]{6}$/.test(result) ? result : fallback;
 }
 
+import {municipalities} from "../../src/marketplace-model.ts";
 function sanitizeBusiness(value = {}, current = {}) {
+  if(value.serviceMunicipalities!==undefined && (!Array.isArray(value.serviceMunicipalities)||value.serviceMunicipalities.length>78||value.serviceMunicipalities.some(town=>!municipalities.includes(town))))throw Object.assign(Error("Invalid service municipalities."),{status:400});
   const locations = Array.isArray(value.locations ?? current.locations)
     ? (value.locations ?? current.locations).slice(0, 30).map((location, index) => ({
       id: cleanText(location.id || `location-${index + 1}`, 120),
@@ -39,6 +41,7 @@ function sanitizeBusiness(value = {}, current = {}) {
     : [];
   return {
     ...current,
+    ...(value.serviceMunicipalities===undefined?{}:{serviceMunicipalities:[...new Set(value.serviceMunicipalities)]}),
     policies: sanitizePolicies(value.policies ?? current.policies),
     name: cleanText(value.nameEn ?? value.name ?? current.nameEn ?? current.name, 180),
     nameEn: cleanText(value.nameEn ?? value.name ?? current.nameEn ?? current.name, 180),

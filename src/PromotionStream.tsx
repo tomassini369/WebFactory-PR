@@ -1,13 +1,13 @@
-import {createPromotionOrder} from './promotion-order'
+import {alternateAdvertisers,createPromotionOrder} from './promotion-order'
 import {useEffect,useRef,useState} from 'react'
 import {catalogItemUrl,marketplaceRequest,type ConsumerProfile} from './marketplace-api'
 import {Clapperboard,ChevronLeft} from 'lucide-react'
 import {startVisiblePolling} from './visible-polling'
 import {PromotionPost,type PromotionPostData,type PostMedia} from './PromotionPost'
-import {emptyMarketplaceFilters,matchesDiscovery,type MarketplaceFilters} from './marketplace-model'
-type SearchFields=Pick<PromotionPostData,'category'|'municipalities'|'keywords'>
+import {emptyMarketplaceFilters,matchesCatalog,matchesDiscovery,type MarketplaceFilters} from './marketplace-model'
+type SearchFields=Pick<PromotionPostData,'serviceMunicipalities'|'category'|'municipalities'|'keywords'>
 type Offer=SearchFields & {business:string;slug:string;itemId:string;title:string;name:string;price:number;terms:string;end:number;image?:string;book:boolean;buy:boolean}
-type Ad=SearchFields & {id:string;brand?:string;business?:SearchFields & {nameEs?:string;nameEn?:string;slug:string;name:string;heroUrl?:string};title:string;body:string;endsAt:number;cta?:string;destination?:string;promotion?:string;media:PostMedia[]}
+type Ad=SearchFields & {advertiserKey?:string;catalogItem?:PromotionPostData["catalogItem"];id:string;brand?:string;business?:SearchFields & {nameEs?:string;nameEn?:string;slug:string;name:string;heroUrl?:string};title:string;body:string;endsAt:number;cta?:string;destination?:string;promotion?:string;media:PostMedia[]}
 const organicId=(slug:string,item:string)=>'p-'+encodeURIComponent(slug+'/'+item)
 export default function PromotionStream({es,collection,accountProfile,onProfile,filters=emptyMarketplaceFilters}:{filters?:MarketplaceFilters;es:boolean;collection?:"likedPromotions"|"savedPromotions";accountProfile?:ConsumerProfile;onProfile?:(profile:ConsumerProfile)=>void}){
  const [posts,setPosts]=useState<PromotionPostData[]|null>(null),[localProfile,setProfile]=useState<ConsumerProfile|null>(null),[error,setError]=useState(''),[attempt,retry]=useState(0),[focus,setFocus]=useState(()=>accountProfile?'':new URLSearchParams(location.search).get('promo')||'')
@@ -56,11 +56,11 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
   try{
    const [organic,paid]=await Promise.all([marketplaceRequest('promotions',undefined,signal),marketplaceRequest('ads?scope=public&feed=1',undefined,signal)])
    const posts=new Map<string,PromotionPostData>()
-   for(const o of organic.offers as Offer[]){const id=organicId(o.slug,o.itemId);posts.set(id,{id,slug:o.slug,category:o.category,municipalities:o.municipalities,keywords:o.keywords,brand:o.business,title:o.title,body:o.name+' · '+new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(o.price)+'\n'+o.terms,ends:o.end,href:catalogItemUrl(o.slug,o.itemId),cta:o.book?(es?'Reservar':'Book'):o.buy?(es?'Comprar':'Buy'):(es?'Ver oferta':'View offer'),media:o.image?[{type:'image',url:o.image}]:[]})}
+   for(const o of organic.offers as Offer[]){const id=organicId(o.slug,o.itemId);posts.set(id,{id,serviceMunicipalities:o.serviceMunicipalities,catalogItem:{id:o.itemId,type:o.buy?"product":"service",price:o.price},slug:o.slug,category:o.category,municipalities:o.municipalities,keywords:o.keywords,brand:o.business,title:o.title,body:o.name+' · '+new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(o.price)+'\n'+o.terms,ends:o.end,href:catalogItemUrl(o.slug,o.itemId),cta:o.book?(es?'Reservar':'Book'):o.buy?(es?'Comprar':'Buy'):(es?'Ver oferta':'View offer'),media:o.image?[{type:'image',url:o.image}]:[]})}
    const promoted:PromotionPostData[]=[]
    for(const ad of paid.ads as Ad[]){const id=ad.promotion&&ad.business?organicId(ad.business.slug,ad.promotion):'p-'+ad.id,original=posts.get(id);if(ad.promotion&&!original)continue
     const fallback=ad.business?.heroUrl
-    promoted.push({id,slug:ad.business?.slug,category:ad.business?.category||ad.category,municipalities:ad.business?.municipalities||ad.municipalities,keywords:[ad.keywords,ad.business?.nameEs,ad.business?.nameEn,original?.title,original?.body,original?.keywords].join(' '),brand:ad.brand||ad.business?.name||'',title:ad.title,body:ad.body,media:ad.media?.length?ad.media:original?.media?.length?original.media:fallback?[{type:'image',url:fallback}]:[],sponsored:true,ends:Math.min(ad.endsAt,original?.ends||Infinity),href:original?.href||ad.destination||(ad.business?'/negocios/'+encodeURIComponent(ad.business.slug):undefined),cta:original?.cta||(ad.cta==='buy'?(es?'Comprar':'Buy'):ad.cta==='book'?(es?'Reservar':'Book'):(es?'Ver oferta':'View offer'))});posts.delete(id)}
+    promoted.push({id,serviceMunicipalities:ad.business?.serviceMunicipalities,advertiserKey:ad.advertiserKey,catalogItem:original?.catalogItem||ad.catalogItem,slug:ad.business?.slug,category:ad.business?.category||ad.category,municipalities:ad.business?.municipalities||ad.municipalities,keywords:[ad.keywords,ad.business?.nameEs,ad.business?.nameEn,original?.title,original?.body,original?.keywords].join(' '),brand:ad.brand||ad.business?.name||'',title:ad.title,body:ad.body,media:ad.media?.length?ad.media:original?.media?.length?original.media:fallback?[{type:'image',url:fallback}]:[],sponsored:true,ends:Math.min(ad.endsAt,original?.ends||Infinity),href:original?.href||ad.destination||(ad.business?'/negocios/'+encodeURIComponent(ad.business.slug):undefined),cta:original?.cta||(ad.cta==='buy'?(es?'Comprar':'Buy'):ad.cta==='book'?(es?'Reservar':'Book'):(es?'Ver oferta':'View offer'))});posts.delete(id)}
    const candidates=[...promoted,...posts.values()]
    const interests=currentProfile.current || await initialProfile.current
    if(!signal.aborted){
@@ -80,7 +80,8 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
   saving.current=true
   try{const r=await marketplaceRequest('profile',{action,revision:profile.revision,...(action==='follow'?{slug:id}:{post:id}),saved:!profile[action==='follow'?'following':action==='like_promotion'?'likedPromotions':'savedPromotions']?.includes(id)});setProfile(r.profile);onProfile?.(r.profile)}catch{setError(es?'No se pudo actualizar. Recarga e intenta de nuevo.':'Could not update. Reload and try again.')}finally{saving.current=false}
  }
- const visible=posts?.filter(p=>matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(' ')})&&(!p.ends||p.ends>Date.now())&&(expanded||!focus||focus===p.id)&&(!collection||profile?.[collection]?.includes(p.id)))
+ const eligible=posts?.filter(p=>matchesCatalog(filters,p.slug,p.catalogItem)&&matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(' ')})&&(!p.ends||p.ends>Date.now())&&(expanded||!focus||focus===p.id)&&(!collection||profile?.[collection]?.includes(p.id)))
+ const visible=eligible&&!collection?alternateAdvertisers(eligible):eligible
  const pending=collection&&new URLSearchParams(location.search).get('promo')
  return <div className="mp-stream">{onlyLiked&&<h2>{es?'Promociones que te gustan':'Liked promotions'}</h2>}{onlySaved&&<h3>{es?'Promociones guardadas':'Saved promotions'}</h3>}{pending&&posts?.some(p=>p.id===pending)&&<a href={'/?promo='+encodeURIComponent(pending)+'#promociones'}>{es?'Volver a la promoción':'Return to promotion'}</a>}
  {error&&<p role="alert">{error} <button onClick={()=>retry(a=>a+1)}>{es?'Recargar':'Reload'}</button></p>}
