@@ -689,7 +689,7 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
 
 /* Keep a single street in view as the Marketplace scrolls. */
 .mk-street-page { isolation: isolate; }
-.mk-street-page > .cb-scene { position: fixed; }
+.mk-street-page > .cb-scene { position: fixed; bottom: var(--mk-bottom-nav-height, 0px); }
 .mk-street-page .mk-hero { background: transparent; }
 .mk-street-page .mk-hero::before { content: none; }
 .mk-street-page .mk-hero h1,
