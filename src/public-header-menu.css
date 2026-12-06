@@ -1,0 +1,25 @@
+.wf-public-menu { position: relative; flex: none; }
+.wf-public-menu > button, .wf-public-dropdown button {
+  border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  min-height: 44px; min-width: 44px;
+}
+.wf-public-menu > button { display: grid; place-items: center; padding: 0; }
+.wf-public-dropdown:not([hidden]) { display: grid; }
+.wf-public-dropdown {
+  position: absolute; z-index: 10; inset-inline-end: 0; top: calc(100% + 4px);
+  width: min(17rem, calc(100vw - 2rem)); padding: 8px 14px;
+  max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--mk-canvas,var(--hp-panel)); color: var(--mk-text,var(--hp-text));
+  border: 1px solid var(--mk-line,var(--hp-line)); border-radius: 12px;
+}
+.wf-public-dropdown > div { display: grid; }
+.wf-public-dropdown a, .wf-public-dropdown button {
+  display: flex; align-items: center; min-height: 44px; padding: 0 8px; color: inherit; text-decoration: none;
+}
+.wf-public-dropdown [aria-pressed="true"] { font-weight: 750; }
+.wf-public-dropdown .wf-mode-pair { min-height: 44px; padding-inline: 8px; }
+.wf-public-menu :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.mk-header .mk-brand { margin-inline-end: auto; }
+.wf-premium-home .wf-h-header .wf-h-header-inner { display: flex; }
+.wf-premium-home .wf-h-header .wf-h-actions { display: flex; align-items: center; margin-inline-start: auto; }
+.wf-h-actions .wf-public-login { min-height: 44px; color: white; text-decoration: none; }
