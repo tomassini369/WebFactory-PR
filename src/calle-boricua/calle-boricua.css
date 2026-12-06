@@ -695,11 +695,16 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
   bottom: var(--mk-bottom-nav-height, 0px);
 }
 .mk-street-page > .cb-scene .cb-world {
-  --cb-sun-y: clamp(2.5em, var(--wf-sun-y, 15%), calc(100% - 2.5em));
+  --cb-sun-y: clamp(5em, var(--wf-sun-y, 18%), max(5em, 35%));
 }
 @container (max-width: 700px) {
   .mk-street-page > .cb-scene .cb-world {
-    --cb-sun-y: max(2.5em, 9%);
+    --cb-sun-y: max(6em, 16%);
+  }
+}
+@media (max-height: 480px) {
+  .mk-street-page > .cb-scene .cb-world {
+    --cb-sun-y: max(3em, 16%);
   }
 }
 .mk-street-page .mk-hero { background: transparent; }
