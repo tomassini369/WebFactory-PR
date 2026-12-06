@@ -1,3 +1,4 @@
+import {createPromotionOrder} from './promotion-order'
 import {useEffect,useRef,useState} from 'react'
 import {catalogItemUrl,marketplaceRequest,type ConsumerProfile} from './marketplace-api'
 import {Clapperboard,ChevronLeft} from 'lucide-react'
@@ -34,7 +35,23 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
   requestAnimationFrame(()=>{post?.scrollIntoView({block:'center',behavior:'instant'});post?.querySelector<HTMLButtonElement>('.mp-expand')?.focus({preventScroll:true})})
  }
  const saving=useRef(false)
- useEffect(()=>{if(accountProfile)return;let alive=true;marketplaceRequest('profile').then(r=>{if(alive)setProfile(r.profile)}).catch(()=>{});return()=>{alive=false}},[attempt,accountProfile])
+ const [orderForVisit]=useState(()=>{
+  let previous=''
+  try{previous=sessionStorage.getItem('wf-feed-lead') || ''}catch{}
+  return createPromotionOrder(Math.random,previous)
+ })
+ const rememberedLead=useRef(false)
+ const initialProfile=useRef<Promise<ConsumerProfile|null>|null>(null)
+ const currentProfile=useRef(profile)
+ useEffect(()=>{currentProfile.current=profile},[profile])
+ useEffect(()=>{
+  if(accountProfile)return
+  let alive=true
+  const request=marketplaceRequest('profile').then(r=>r.profile as ConsumerProfile|null).catch(()=>null)
+  initialProfile.current=request
+  void request.then(value=>{if(alive&&value)setProfile(value)})
+  return()=>{alive=false}
+ },[attempt,Boolean(accountProfile)])
  useEffect(()=>{const poll=startVisiblePolling(async signal=>{
   try{
    const [organic,paid]=await Promise.all([marketplaceRequest('promotions',undefined,signal),marketplaceRequest('ads?scope=public&feed=1',undefined,signal)])
@@ -44,9 +61,19 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
    for(const ad of paid.ads as Ad[]){const id=ad.promotion&&ad.business?organicId(ad.business.slug,ad.promotion):'p-'+ad.id,original=posts.get(id);if(ad.promotion&&!original)continue
     const fallback=ad.business?.heroUrl
     promoted.push({id,slug:ad.business?.slug,category:ad.business?.category||ad.category,municipalities:ad.business?.municipalities||ad.municipalities,keywords:[ad.keywords,ad.business?.nameEs,ad.business?.nameEn,original?.title,original?.body,original?.keywords].join(' '),brand:ad.brand||ad.business?.name||'',title:ad.title,body:ad.body,media:ad.media?.length?ad.media:original?.media?.length?original.media:fallback?[{type:'image',url:fallback}]:[],sponsored:true,ends:Math.min(ad.endsAt,original?.ends||Infinity),href:original?.href||ad.destination||(ad.business?'/negocios/'+encodeURIComponent(ad.business.slug):undefined),cta:original?.cta||(ad.cta==='buy'?(es?'Comprar':'Buy'):ad.cta==='book'?(es?'Reservar':'Book'):(es?'Ver oferta':'View offer'))});posts.delete(id)}
-   if(!signal.aborted){setPosts([...promoted,...posts.values()]);setError('')}
+   const candidates=[...promoted,...posts.values()]
+   const interests=currentProfile.current || await initialProfile.current
+   if(!signal.aborted){
+    const ordered=collection ? candidates : orderForVisit(candidates,interests)
+    if(!collection && ordered.length && !rememberedLead.current){
+     rememberedLead.current=true
+     try{sessionStorage.setItem('wf-feed-lead',ordered[0].id)}catch{}
+    }
+    setPosts(ordered)
+    setError('')
+   }
   }catch{if(!signal.aborted)setError(es?'No se pudieron actualizar las promociones.':'Could not refresh promotions.')}
- },30000,{timeoutMs:15000,wakeIntervalMs:30000});return()=>poll.stop()},[es,attempt])
+ },30000,{timeoutMs:15000,wakeIntervalMs:30000});return()=>poll.stop()},[es,attempt,collection,orderForVisit])
  async function interact(id:string,action:"like_promotion"|"save_promotion"|"follow"){
   if(saving.current)return
   if(!profile||profile.needsAcceptance||profile.restricted){location.assign(action==='follow'?'/cuenta?accion=seguir&negocio='+encodeURIComponent(id):'/cuenta?promo='+encodeURIComponent(id)+(action==='like_promotion'?'#me-gusta':'#favoritos'));return}
