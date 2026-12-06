@@ -79,7 +79,7 @@ try{
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
   assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
-  assert.equal(await page.locator('.mk-root select option').count(),79,'All 78 municipalities plus All')
+  assert.equal(await page.locator('.mk-search select[name=municipio] option').count(),79,'All 78 municipalities plus All')
   assert.equal(await page.locator('.mk-search select[name=categoria] option').count(),9)
   // Deploy Preview tooling may add its own iframe outside the application.
   assert.equal(await page.locator('.mk-root').locator('.wf-premium-home,video,iframe,.template-highlights').count(),0)
