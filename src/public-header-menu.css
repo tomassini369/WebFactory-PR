@@ -23,3 +23,6 @@
 .wf-premium-home .wf-h-header .wf-h-header-inner { display: flex; }
 .wf-premium-home .wf-h-header .wf-h-actions { display: flex; align-items: center; margin-inline-start: auto; }
 .wf-h-actions .wf-public-login { min-height: 44px; color: white; text-decoration: none; }
+@media (max-width: 767px) {
+  .mk-header .wf-public-dropdown { max-height: calc(100dvh - var(--mk-header-height, 72px) - 90px); }
+}

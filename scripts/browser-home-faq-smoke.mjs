@@ -15,10 +15,10 @@ try {
     await context.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);
     const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/crear');await page.locator('.wf-h-header').waitFor();
+    const mobile=label.startsWith('mobile'),menu=page.locator('.wf-public-menu > button');
+    await menu.click();
     if(lang==='es')await page.getByRole('button',{name:'ES',exact:true}).click();
-    const mobile=label.startsWith('mobile'),menu=page.locator('.wf-h-menu');
-    if(mobile)await menu.click();
-    const link=page.locator('#wf-main-nav').getByRole('link',{name:'FAQ',exact:true});
+    const link=page.locator('.wf-public-dropdown').getByRole('link',{name:'FAQ',exact:true});
     assert(await link.isVisible());assert.equal(await link.getAttribute('href'),'#faq');
     if(mobile)assert((await link.boundingBox()).height>=44);
     await link.focus();await page.keyboard.press('Enter');

@@ -78,7 +78,7 @@ try{
   assert.equal(await backdrop.getAttribute('aria-hidden'),'true','The scene is decorative')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
-  assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace')
+  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
   assert.equal(await page.locator('.mk-root select option').count(),79,'All 78 municipalities plus All')
   assert.equal(await page.locator('.mk-category-list button').count(),9)
   // Deploy Preview tooling may add its own iframe outside the application.
@@ -91,10 +91,10 @@ try{
   if(width===390&&theme==='dark'&&lang==='es')await page.screenshot({path:`${artifact}/marketplace-header-scrolled.png`});
   for(const target of ['descubrir','promociones','mk-categories-title']){
    const headerHeight=await page.locator('.mk-header').evaluate(e=>e.getBoundingClientRect().height);
-   if(width<768){await page.locator('.mk-menu-toggle').click();assert(Math.abs((await page.locator('.mk-header').boundingBox()).height-headerHeight)<1,'Opening the mobile menu keeps the sticky header height stable');const menu=await page.locator('.mk-navigation').boundingBox();assert(menu.y+menu.height<= (await page.evaluate(()=>innerHeight))-70,'Mobile menu stays above bottom navigation')}
-   await page.locator(`.mk-navigation a[href="/#${target}"]`).click();await page.waitForFunction(id=>document.querySelector('#'+id).getBoundingClientRect().top>=document.querySelector('.mk-header').getBoundingClientRect().bottom-1,target);if(width<768)assert.equal(await page.locator('.mk-menu-toggle').getAttribute('aria-expanded'),'false');
+   {await page.locator('.wf-public-menu > button').click();assert(Math.abs((await page.locator('.mk-header').boundingBox()).height-headerHeight)<1,'Opening the mobile menu keeps the sticky header height stable');const menu=await page.locator('.wf-public-dropdown').boundingBox();assert(menu.y+menu.height<= (await page.evaluate(()=>innerHeight))-70,'Mobile menu stays above bottom navigation')}
+   await page.locator(`.wf-public-dropdown a[href="/#${target}"]`).click();await page.waitForFunction(id=>document.querySelector('#'+id).getBoundingClientRect().top>=document.querySelector('.mk-header').getBoundingClientRect().bottom-1,target);if(width<768)assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false');
   }
-  if(width<768){await page.locator('.mk-menu-toggle').click();await page.keyboard.press('Escape');assert(await page.locator('.mk-menu-toggle').evaluate(e=>e===document.activeElement));}
+  if(width<768){await page.locator('.wf-public-menu > button').click();await page.keyboard.press('Escape');assert(await page.locator('.wf-public-menu > button').evaluate(e=>e===document.activeElement));}
   await page.evaluate(()=>window.scrollTo(0,0));
   const query=page.getByRole('searchbox'),municipality=page.locator('select[name="municipio"]')
   await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('.mk-search-button').click()
@@ -106,12 +106,12 @@ try{
   assert.equal(await page.locator('.mk-category-list button').nth(1).getAttribute('aria-pressed'),'true')
   await noOverflow(page);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.mk-applied').waitFor();assert.equal(await query.inputValue(),'café & servicio');assert.equal(await municipality.inputValue(),'Rincón')
   await page.locator('.mk-applied button').click();assert.equal(new URL(page.url()).search,'');assert.equal(await query.inputValue(),'');assert.equal(await municipality.inputValue(),'');await page.waitForFunction(()=>document.querySelector('input[name="q"]')===document.activeElement)
-  await page.locator('.mk-languages button').filter({hasText:lang==='es'?'EN':'ES'}).click();assert.equal(await page.locator('html').getAttribute('lang'),lang==='es'?'en':'es');await page.locator('.mk-languages button').filter({hasText:lang.toUpperCase()}).click()
-  await themeControl(page.locator('.mk-tools')).click();assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme==='light'?'dark':'light');await themeControl(page.locator('.mk-tools')).click()
-  await page.keyboard.press('Control+Home');await page.keyboard.press('Tab');await noOverflow(page)
+  await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown [aria-pressed]').filter({hasText:lang==='es'?'EN':'ES'}).click();assert.equal(await page.locator('html').getAttribute('lang'),lang==='es'?'en':'es');await page.locator('.wf-public-dropdown [aria-pressed]').filter({hasText:lang.toUpperCase()}).click()
+  await themeControl(page.locator('.wf-public-dropdown')).click();assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme==='light'?'dark':'light');await themeControl(page.locator('.wf-public-dropdown')).click()
+  await page.keyboard.press('Escape');await page.keyboard.press('Control+Home');await page.keyboard.press('Tab');await noOverflow(page)
   await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur()})
   if([390,1440].includes(width))await page.screenshot({path:`${artifact}/marketplace-${width}-${theme}-${lang}-${engine}.png`,fullPage:true})
-  assert.equal(await page.locator('.mk-navigation a[href="/#descubrir"]').getAttribute('href'),'/#descubrir')
+  assert.equal(await page.locator('.wf-public-dropdown a[href="/#descubrir"]').getAttribute('href'),'/#descubrir')
   assert.equal(await page.locator('.mk-create-link').getAttribute('href'),'/crear')
   assert.deepEqual(errors,[]);console.log('PASS Marketplace filters, locales, theme, empty states, logo and accessibility',width,theme,lang,engine)
   await context.close()
@@ -126,9 +126,9 @@ try{
  await page.keyboard.press('Tab');assert(await page.locator('.mk-skip').evaluate(node=>node===document.activeElement));await page.keyboard.press('Enter');assert(await page.locator('#marketplace-content').evaluate(node=>node===document.activeElement))
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
- await page.setViewportSize({width:390,height:400});await page.locator('.mk-menu-toggle').click();await page.locator('.mk-navigation a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.mk-menu-toggle').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
+ await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
  await page.locator('.mk-create-link').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline)
- assert.equal(await themeControl(page).count(),1)
+ assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
  assert.equal(await page.locator('.wf-hero-media img').getAttribute('src'),'/media/webfactory-hero-poster.webp')
  assert.equal(await page.locator('.wf-tour-step').count(),5);assert.equal(await page.locator('#plataforma .wf-platform article').count(),5)
  for(const section of ['recorrido','plataforma','explorar','como-funciona','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
