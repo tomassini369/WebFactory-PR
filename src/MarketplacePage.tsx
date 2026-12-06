@@ -9,7 +9,7 @@ import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react'
 import {ArrowRight,ChevronLeft,ChevronRight,MapPin,Search,Store,Tag,Home,UserRound,X,Check} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
 import MarketplaceHeader from './MarketplaceHeader'
-import MarketplaceBusinessCard from './MarketplaceBusinessCard'
+import {BusinessFeedPost} from './ConsumerSocial'
 import {FeedbackPreferences} from './feedback/FeedbackPreferences'
 import {businessName,matchesBusiness,marketplaceRequest,type DirectoryBusiness} from './marketplace-api'
 import {matchesCatalog,emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,municipalities,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
@@ -68,7 +68,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
     </section>
     <section hidden={offers} className="mk-featured" aria-labelledby="descubrir"><div className="mk-section-heading"><h2 ref={results} id="descubrir" tabIndex={-1}>{es?'Negocios':'Businesses'}</h2>{!businesses&&<a href="#feed-negocios" aria-label={es?'Ver negocios':'View businesses'}><ChevronRight/></a>}</div>
 
-    {loading?<div className="mk-loading" role="status"><div/><div/><div/><span>{es?'Cargando negocios…':'Loading businesses…'}</span></div>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:!availability.available?availability.notice:visible.length?(businesses?<div className="mk-directory-feed">{visible.map(b=><div key={b.slug}><MarketplaceBusinessCard business={b} lang={lang} matches={b.services.filter(i=>matchesCatalog(filters,b.slug,i))}/>
+    {loading?<div className="mk-loading" role="status"><div/><div/><div/><span>{es?'Cargando negocios…':'Loading businesses…'}</span></div>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:!availability.available?availability.notice:visible.length?(businesses?<div className="mk-directory-feed">{visible.map(b=><div key={b.slug}><BusinessFeedPost business={b} lang={lang} items={b.services.filter(i=>matchesCatalog(filters,b.slug,i))}/>
       {eligibleOffers.filter(p=>p.slug===b.slug).map(p=><a className="mk-organic-link" key={p.id} href={'/?promo='+encodeURIComponent(p.id)+'#promociones'}>{p.title}<ChevronRight size={18}/></a>)}</div>)}</div>:
      <div className="mk-feed-rail mk-directory-rail">{visible.map(b=>{
       const img=b.heroUrl||b.services.find(i=>i.imageUrl)?.imageUrl||b.logoUrl

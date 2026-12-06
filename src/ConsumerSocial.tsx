@@ -47,14 +47,20 @@ export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFo
   return <section><div className="cs-heading"><h2>{searching?(es?'Negocios encontrados':'Business results'):(es?'Negocios para ti':'Businesses for you')}</h2>{!searching&&<a href="/#descubrir">{es?'Explorar todo':'Explore all'} ↗</a>}</div>
     {loading&&<p role="status">{es?'Cargando negocios…':'Loading businesses…'}</p>}
     {!loading&&!entries.length&&<p>{searching?(es?'Ningún negocio coincide con tu búsqueda.':'No businesses match your search.'):es?'Todavía no hay negocios para mostrar.':'There are no businesses to show yet.'}</p>}
-    <div className="cs-feed">{entries.map(b=>{
-      const name=businessName(b,lang),following=profile.following.includes(b.slug),saved=profile.favorites.includes(b.slug)
-      const item=b.services.find(i=>i.imageUrl)||b.services[0]
-      const photo=item?.imageUrl||b.heroUrl||b.logoUrl
-      const url=item?catalogItemUrl(b.slug,item.id):'/negocios/'+encodeURIComponent(b.slug)
-      return <article key={b.slug} className="cs-card"><header><a href={businessLink('/negocios/'+encodeURIComponent(b.slug))}><strong>{name}</strong></a></header>
-        <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}<ArrowUpRight size={18}/></span></a>
-        <footer><button disabled={busy} aria-pressed={following} onClick={()=>onFollow(b.slug,!following)}>{following?<Check size={17}/>:<UserRoundPlus size={17}/>} {following?(es?'Siguiendo':'Following'):(es?'Seguir':'Follow')}</button><button disabled={busy} aria-pressed={saved} onClick={()=>onSave(b.slug,!saved)}><Bookmark size={17} fill={saved?'currentColor':'none'}/>{saved?(es?'Guardado':'Saved'):(es?'Guardar':'Save')}</button></footer><p className="cs-business-caption">{[b.categoryLabel,b.municipalities.length?(es?'Ubicado en ':'Located in ')+b.municipalities.join(', '):'',b.serviceMunicipalities?.length?(es?'Atiende en ':'Serves ')+b.serviceMunicipalities.join(', '):'',(es?b.descriptionEs:b.descriptionEn)||b.description].filter(Boolean).join(' · ')}</p>
-      </article>
-    })}</div></section>
+    <div className="cs-feed">{entries.map(b=><BusinessFeedPost key={b.slug} business={b} lang={lang} profile={profile} busy={busy} onFollow={onFollow} onSave={onSave}/>)}</div></section>
+}
+
+export function BusinessFeedPost({business:b,items=b.services,lang,profile,busy,onFollow,onSave}:{
+ business:DirectoryBusiness;items?:DirectoryBusiness["services"];lang:'es'|'en';profile?:ConsumerProfile;busy?:boolean;
+ onFollow?:(slug:string,saved:boolean)=>void;onSave?:(slug:string,saved:boolean)=>void
+}){
+ const es=lang==='es'
+ const name=businessName(b,lang),following=profile?.following.includes(b.slug),saved=profile?.favorites.includes(b.slug)
+ const item=items.find(i=>i.imageUrl)||items[0]
+ const photo=item?.imageUrl||b.heroUrl||b.logoUrl
+ const url=item?catalogItemUrl(b.slug,item.id):'/negocios/'+encodeURIComponent(b.slug)
+ return <article className="cs-card"><header><a href={businessLink('/negocios/'+encodeURIComponent(b.slug))}><strong>{name}</strong></a></header>
+   <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}<ArrowUpRight size={18}/></span></a>
+   <footer><button disabled={busy} aria-pressed={following} onClick={()=>onFollow?onFollow(b.slug,!following):location.assign('/cuenta?accion=seguir&negocio='+encodeURIComponent(b.slug))}>{following?<Check size={17}/>:<UserRoundPlus size={17}/>} {following?(es?'Siguiendo':'Following'):(es?'Seguir':'Follow')}</button><button disabled={busy} aria-pressed={saved} onClick={()=>onSave?onSave(b.slug,!saved):location.assign('/cuenta?accion=guardar&negocio='+encodeURIComponent(b.slug))}><Bookmark size={17} fill={saved?'currentColor':'none'}/>{saved?(es?'Guardado':'Saved'):(es?'Guardar':'Save')}</button></footer><p className="cs-business-caption">{[b.categoryLabel,b.municipalities.length?(es?'Ubicado en ':'Located in ')+b.municipalities.join(', '):'',b.serviceMunicipalities?.length?(es?'Atiende en ':'Serves ')+b.serviceMunicipalities.join(', '):'',(es?b.descriptionEs:b.descriptionEn)||b.description].filter(Boolean).join(' · ')}</p>
+ </article>
 }
