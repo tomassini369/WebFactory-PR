@@ -1,6 +1,6 @@
 import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
-import {Heart,Bookmark,Grid3X3,MapPin,Megaphone,Pencil,Store,UserRoundPlus,Check,ArrowUpRight} from 'lucide-react'
+import {Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,Pencil,Store,UserRoundPlus,Check,ArrowUpRight} from 'lucide-react'
 import {businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import './consumer-social.css'
 
@@ -26,6 +26,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
     {key:'favoritos',label:es?'Guardados':'Saved',Icon:Bookmark,count:profile.favorites.length+(profile.savedPromotions?.length||0)},
     {key:'me-gusta',label:es?'Me gusta':'Likes',Icon:Heart,count:profile.likedPromotions?.length||0},
     {key:'siguiendo',label:es?'Siguiendo':'Following',Icon:Store,count:profile.following.length},
+    {key:'resenas',label:es?'Mis reseñas':'My reviews',Icon:Star},
     {key:'publicidad',label:es?'Publicidad':'Advertising',Icon:Megaphone},
   ]
   return <header className="cs-identity">

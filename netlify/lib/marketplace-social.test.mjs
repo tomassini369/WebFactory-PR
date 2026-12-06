@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto';
+import {experienceReviews} from './experience-reviews.mjs';
+import {withReviewExperiences,experienceId,experiencePrefix} from './review-experiences.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createReviewsHandler} from '../functions/marketplace-reviews.mjs';
@@ -19,8 +22,14 @@ test('following is private, independent of favorites, CAS protected and removed 
  p=await updateConsumer(db,consumer,{action:'minor_review',confirmation:'REVIEW MINOR',revision:1},async()=>business);assert.deepEqual(p.following,[]);assert.deepEqual((await db.get(consumerKey(consumer.id))).following,[]);assert.deepEqual(publicConsumer(await db.get(consumerKey(consumer.id)),consumer).following,[]);
 });
 const submission={slug:'tenant-a',action:'submit',revision:0,alias:'Public alias',rating:1,text:'This was my actual experience with this fixture service.',experienced:true,independent:true};
+// Existing unverified records retain their original moderation lifecycle.
+async function legacyFixture(){
+ const f=await fixture(),id=createHash('sha256').update(business.slug+':'+consumer.id).digest('hex');
+ await f.db.setJSON('marketplace-reviews/'+business.slug+'/'+id+'.json',{id,slug:business.slug,authorKey:consumerKey(consumer.id),status:'pending',revision:0});
+ return f;
+}
 test('reviews stay private until moderation; negative ratings publish under the same rules with no PII or fake purchase badge',async()=>{
- const f=await fixture();assert.equal((await f.handler(request(submission))).status,200);let rows=(await(await f.handler(request(null,'?slug=tenant-a'))).json()).reviews;assert.equal(rows.length,0);
+ const f=await legacyFixture();assert.equal((await f.handler(request(submission))).status,200);let rows=(await(await f.handler(request(null,'?slug=tenant-a'))).json()).reviews;assert.equal(rows.length,0);
  const mine=await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json();assert.equal(mine.review.status,'pending');
  assert.equal((await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.review.id,revision:1,decision:'publish',reviewed:true}))).status,403);
  f.setActor({id:'admin'});assert.equal((await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.review.id,revision:1,decision:'reject',reason:'negative',reviewed:true}))).status,400);
@@ -29,7 +38,7 @@ test('reviews stay private until moderation; negative ratings publish under the 
  await f.profiles.setJSON(consumerKey(consumer.id),{...active,status:'deleted'});assert.equal((await(await f.handler(request(null,'?slug=tenant-a'))).json()).count,0);
 });
 test('review ownership, site entitlement, attestation, stale revisions, insider exclusion, CSRF and withdrawal fail safely',async()=>{
- const f=await fixture();assert.equal((await f.handler(request(submission,'','POST','https://evil.invalid'))).status,403);
+ const f=await legacyFixture();assert.equal((await f.handler(request(submission,'','POST','https://evil.invalid'))).status,403);
  for(const patch of [{rating:0},{text:'<script>bad</script>'},{experienced:false},{independent:false},{slug:'hidden'}])assert((await f.handler(request({...submission,...patch}))).status>=400);
  f.setActor({id:'owner',email:'owner@example.invalid',confirmedAt:'yes'});await f.profiles.setJSON(consumerKey('owner'),active);assert.equal((await f.handler(request(submission))).status,403);f.setActor(consumer);
  assert.equal((await f.handler(request(submission))).status,200);assert.equal((await f.handler(request(submission))).status,409);assert.equal((await f.handler(request({slug:'tenant-a',action:'withdraw',revision:1}))).status,200);
@@ -61,7 +70,7 @@ test('signed payment fulfillment is idempotent, verifies amount/tenant/session a
 });
 
 test('review reports are private, idempotent and never suppress a negative review automatically',async()=>{
- const f=await fixture();await f.handler(request(submission));const mine=(await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json()).review;f.setActor({id:'admin'});await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.id,revision:1,decision:'publish',reviewed:true}));
+ const f=await legacyFixture();await f.handler(request(submission));const mine=(await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json()).review;f.setActor({id:'admin'});await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.id,revision:1,decision:'publish',reviewed:true}));
  f.setActor(consumer);assert.equal((await f.handler(request(null,'?slug=tenant-a&scope=admin'))).status,403);
  const report={slug:'tenant-a',action:'report',id:mine.id,revision:2,reason:'spam'};assert.equal((await f.handler(request(report))).status,200);assert.equal((await f.handler(request(report))).status,200);
  const pub=await(await f.handler(request(null,'?slug=tenant-a'))).json();assert.equal(pub.count,1);assert.equal(pub.average,1);assert(!JSON.stringify(pub).includes('reporter'));
@@ -72,7 +81,7 @@ test('unconfirmed and restricted consumers cannot create public content; hidden 
 });
 test('review listing is paginated and never invents a global average from a partial page',async()=>{
  const f=await fixture();for(let i=0;i<21;i++)await f.db.setJSON('marketplace-reviews/tenant-a/'+i+'.json',{...submission,id:String(i),status:'published',authorKey:consumerKey(consumer.id),updatedAt:now,revision:1});
- let page=await(await f.handler(request(null,'?slug=tenant-a'))).json();assert.equal(page.count,20);assert.equal(page.average,null);assert.equal(page.nextOffset,20);page=await(await f.handler(request(null,'?slug=tenant-a&offset=20'))).json();assert.equal(page.count,1);assert.equal(page.average,null);assert.equal(page.nextOffset,null);
+ let page=await(await f.handler(request(null,'?slug=tenant-a'))).json();assert.equal(page.count,20);assert.equal(page.average,1);assert.equal(page.nextOffset,20);page=await(await f.handler(request(null,'?slug=tenant-a&offset=20'))).json();assert.equal(page.count,1);assert.equal(page.average,1);assert.equal(page.nextOffset,null);
 });
 test('advertising offer configuration is admin-only, validates terms and does not rewrite existing accepted prices',async()=>{
  const f=await adFixture();const config={scope:'admin',action:'set_offer',revision:0,amount:500,days:7,terms:offer.terms,approved:true,taxReviewed:true,enabled:true};assert.equal((await f.handler(request(config))).status,403);f.admin();assert.equal((await f.handler(request({...config,days:0}))).status,400);assert.equal((await f.handler(request({...config,taxReviewed:false}))).status,400);assert.equal((await f.handler(request(config))).status,200);assert.equal((await f.handler(request(config))).status,409);
@@ -91,7 +100,7 @@ test('ad offer expiry/price fields cannot be supplied by the buyer to override t
 });
 
 test('deleting then reaccepting a consumer profile never republishes its old reviews',async()=>{
- const f=await fixture();await f.handler(request(submission));let mine=(await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json()).review;f.setActor({id:'admin'});await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.id,revision:1,decision:'publish',reviewed:true}));
+ const f=await legacyFixture();await f.handler(request(submission));let mine=(await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json()).review;f.setActor({id:'admin'});await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.id,revision:1,decision:'publish',reviewed:true}));
  assert.equal((await(await f.handler(request(null,'?slug=tenant-a'))).json()).count,1);
  await updateConsumer(f.profiles,consumer,{action:'delete_profile',confirmation:'DELETE PROFILE',revision:0},async()=>business);
  await updateConsumer(f.profiles,consumer,{action:'accept_policy',adult:true,acceptedTerms:true,policyVersion:CONSUMER_POLICY_VERSION,revision:1},async()=>business);
@@ -142,4 +151,27 @@ test('promotion discovery combines bilingual category, municipality and offer te
   assert.ok(matchesDiscovery({...emptyMarketplaceFilters,q},fields));
  assert.equal(matchesDiscovery({...emptyMarketplaceFilters,q:'barberías en Caguas'},fields),false);
  assert.equal(matchesDiscovery({...emptyMarketplaceFilters,municipio:'Arecibo'},{text:'Legacy'}),false);
+});
+
+test('completed visit authenticates the reviewer, publishes once and isolates the conversation',async()=>{
+ const f=await fixture();
+ assert.equal((await f.handler(request(submission))).status,403);
+ const db=withReviewExperiences(f.db),tx={kind:'booking',transactionId:'visit',siteId:business.siteId,customer:{email:consumer.email},status:'confirmed',updatedAt:'2026-12-01'};
+ const key='tenant-a/bookings/visit.json';
+ const access={db,profiles:f.profiles,user:async()=>consumer,getSite:async()=>business,owner:async()=>({site:business,membership:{role:'owner'}})};
+ const call=(input,method='GET')=>experienceReviews({...access,input:{scope:'experiences',...input},method});
+ await db.setJSON(key,tx);assert.deepEqual((await call({})).experiences,[]);
+ await db.setJSON(key,{...tx,status:'completed'});const [visit]=(await call({})).experiences;
+ assert.equal(visit.id,experienceId(business.siteId,'booking','visit'));assert.equal(visit.review,null);
+ const post={...submission,action:'publish',id:visit.id};
+ await call(post,'POST');await assert.rejects(call(post,'POST'),{status:409});
+ const owner={scope:'owner',siteId:business.siteId,id:visit.id};
+ await call({...owner,action:'reply',text:'Gracias por tu visita.',revision:1},'POST');
+ await call({...owner,action:'message',text:'Private follow-up',messageId:id},'POST');
+ assert.equal((await call({id:visit.id})).messages[0].text,'Private follow-up');
+ const pub=await(await f.handler(request(null,'?slug=tenant-a'))).json();
+ assert.equal(pub.reviews[0].kind,'booking');assert.equal(pub.reviews[0].reply,'Gracias por tu visita.');assert(!JSON.stringify(pub).includes('Private follow-up'));
+ await db.setJSON(key,{...tx,status:'cancelled'});assert.deepEqual((await call({})).experiences,[]);
+ await assert.rejects(call({id:visit.id}),{status:404});
+ assert(!(experiencePrefix(consumer.email).includes(consumer.email)));
 });

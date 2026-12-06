@@ -1,3 +1,4 @@
+import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
 import { requirePosAdjustments } from '../lib/pos-permissions.mjs';
@@ -156,7 +157,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
     }
 
     const reviewSettings = site.reviewSettings || {};
-    if (reviewSettings.enabled && reviewSettings.reviewUrl && reviewSettings.includeOrders !== false && customer.email) {
+    if (reviewSettings.enabled && reviewSettings.includeOrders !== false && customer.email) {
       const reviewRequestId = `review-${crypto.randomUUID()}`;
       await putV3Record(site.siteId, "review-requests", reviewRequestId, {
         reviewRequestId,
@@ -165,7 +166,8 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
         transactionId,
         kind: "order",
         customer: { name: customer.name || "", email: customer.email, reviewOptIn: customer.reviewOptIn === true },
-        reviewUrl: reviewSettings.reviewUrl,
+        verifiedExperience: true,
+          reviewUrl: reviewVisitUrl(site.siteId,'order',transactionId),
         status: "pending",
         dueAt: new Date(Date.now() + Math.max(0, Number(reviewSettings.delayHours ?? 2)) * 3600000).toISOString(),
         createdAt: now,

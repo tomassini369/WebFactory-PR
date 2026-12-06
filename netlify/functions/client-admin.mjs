@@ -239,8 +239,8 @@ export function normalizeClientSection(site, section, incoming, user, membership
       includeBookings: payload.value?.includeBookings !== false,
     };
 
-    if (section === "reviewSettings" && value.enabled && (!value.postalAddress || !/^https:\/\//.test(value.reviewUrl))) {
-      throw Object.assign(new Error("Add a valid postal address and an HTTPS review link before enabling review emails."), { status: 400 });
+    if (section === "reviewSettings" && value.enabled && !value.postalAddress) {
+      throw Object.assign(new Error("Add a valid postal address before enabling review emails."), { status: 400 });
     }
 
     if (section === "settings") value = {
