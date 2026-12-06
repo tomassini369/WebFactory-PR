@@ -92,3 +92,18 @@ html[data-wf-theme="light"] .mk-root{--mk-canvas:#f6f9fe;--mk-surface:#fff;--mk-
 .mk-directory-feed{display:grid;gap:1.25rem;max-width:620px;margin-inline:auto}
 .mk-organic-link{display:flex;align-items:center;justify-content:space-between;min-height:44px}
 .mk-feed-home .mp-reader:not(:modal){max-width:620px;margin-inline:auto}
+
+/* Dedicated vertical feeds: retain the existing post components and navigation. */
+.mk-wide-feed > .mk-footer[hidden],.mk-wide-feed .mk-hero[hidden]{display:none!important}
+.mk-wide-feed .mk-feed-home{width:100%;max-width:760px;padding-inline:0;padding-top:0}
+.mk-wide-feed .mk-feed-back,.mk-wide-feed .mk-section-heading,.mk-wide-feed .mk-applied{margin-inline:12px}
+.mk-wide-feed .mk-directory-feed,.mk-wide-feed .mp-reader:not(:modal){width:100%;max-width:none}
+.mk-wide-feed .mk-directory-feed,.mk-wide-feed .mp-reader:not(:modal){
+ max-height:calc(100dvh - var(--mk-header-height, 100px) - var(--mk-bottom-nav-height, 0px) - 120px);
+ overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y proximity;
+}
+.mk-wide-feed .mk-directory-feed>div,.mk-wide-feed .mp-reader:not(:modal)>article{
+ min-height:calc(100dvh - var(--mk-header-height, 100px) - var(--mk-bottom-nav-height, 0px) - 120px);
+ scroll-snap-align:start;min-width:0;
+}
+@media(prefers-reduced-motion:reduce){.mk-wide-feed .mk-directory-feed,.mk-wide-feed .mp-reader:not(:modal){scroll-snap-type:none}}
