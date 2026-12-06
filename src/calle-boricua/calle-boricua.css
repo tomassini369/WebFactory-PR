@@ -689,7 +689,19 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
 
 /* Keep a single street in view as the Marketplace scrolls. */
 .mk-street-page { isolation: isolate; }
-.mk-street-page > .cb-scene { position: fixed; bottom: var(--mk-bottom-nav-height, 0px); }
+.mk-street-page > .cb-scene {
+  position: fixed;
+  top: var(--mk-header-height, 0px);
+  bottom: var(--mk-bottom-nav-height, 0px);
+}
+.mk-street-page > .cb-scene .cb-world {
+  --cb-sun-y: clamp(2.5em, var(--wf-sun-y, 15%), calc(100% - 2.5em));
+}
+@container (max-width: 700px) {
+  .mk-street-page > .cb-scene .cb-world {
+    --cb-sun-y: max(2.5em, 9%);
+  }
+}
 .mk-street-page .mk-hero { background: transparent; }
 .mk-street-page .mk-hero::before { content: none; }
 .mk-street-page .mk-hero h1,
