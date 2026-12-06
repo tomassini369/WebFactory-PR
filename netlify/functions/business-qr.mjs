@@ -1,4 +1,3 @@
-import {businessAddress} from '../../shared/business-address.mjs'
 import { renderBusinessQr } from '../lib/business-qr-image.mjs'
 import { errorResponse, requirePlatformAdmin, requireSiteAccess } from '../lib/client-auth.mjs'
 import { clientAssetStore, getClientSite } from '../lib/client-store.mjs'
@@ -66,7 +65,7 @@ export function createBusinessQrHandler(deps = {}) {
         if (Number(accessError?.status) !== 403) throw accessError
         await admin()
       }
-      target = businessAddress(url.origin,site.slug,siteId,globalThis.Netlify?.env?.get('VITE_BUSINESS_SUBDOMAINS')==='true')
+      target = `${url.origin}/sites/${encodeURIComponent(site.slug)}`
       const primary = safeColor(site.design?.primary, '0b1529')
       const secondary = safeColor(site.design?.secondary, '3c86f6')
       ink = luminance(primary) <= .20 ? primary : luminance(secondary) <= .20 ? secondary : '0b1529'
