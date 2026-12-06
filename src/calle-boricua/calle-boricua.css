@@ -712,8 +712,9 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
 .mk-street-page .mk-hero h1,
 .mk-street-page .mk-hero h1 span { color: var(--mk-text); text-shadow: none; }
 .mk-street-page .mk-section-heading {
-  background: transparent;
-  border: 0;
+  background: color-mix(in srgb, var(--mk-canvas) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mk-text) 12%, transparent);
+  border-radius: 16px;
   box-shadow: none;
   padding: 0.75rem 1rem;
 }
