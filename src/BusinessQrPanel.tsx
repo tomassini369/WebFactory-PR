@@ -1,3 +1,4 @@
+import {businessAddress,addressLabel,netlifyPreview} from '../shared/business-address.mjs'
 import {usePractice} from './training/practice-context'
 import {useWorkspaceFetch} from './training/workspace-services'
 import { useEffect, useMemo, useState } from 'react'
@@ -11,7 +12,7 @@ export function BusinessQrPanel({siteId,slug,businessName,lang,revision=0,accent
  const fetch=useWorkspaceFetch(),practice=usePractice()
   const es=lang==='es'
   const endpoint=useMemo(()=>`/.netlify/functions/business-qr?${siteId?`siteId=${encodeURIComponent(siteId)}`:'platform=1'}&lang=${lang}&v=${revision}`,[siteId,lang,revision])
-  const url=practice?'https://example.invalid/practice':siteId&&slug?`${location.origin}/sites/${encodeURIComponent(slug)}`:`${location.origin}/`
+  const url=practice?'https://example.invalid/practice':siteId&&slug?businessAddress(location.origin,slug,siteId,import.meta.env.VITE_BUSINESS_SUBDOMAINS==='true'):`${location.origin}/`
   const [imageFailed,setImageFailed]=useState(false)
   const [feedback,setFeedback]=useState('')
   useEffect(()=>{setImageFailed(false);setFeedback('')},[endpoint])
@@ -23,7 +24,7 @@ export function BusinessQrPanel({siteId,slug,businessName,lang,revision=0,accent
   return <section className={`business-qr${compact?' compact':''}`} style={{'--business-qr-accent':accent,'--business-qr-accent-text':contrastTextColor(accent)} as React.CSSProperties}>
     <header><div><small>{es?'COMPARTE TU NEGOCIO':'SHARE YOUR BUSINESS'}</small><h2>{es?'Tu código QR':'Your QR code'}</h2><p>{es?'Al escanearlo, abre la página principal de tu negocio.':'Scanning it opens your business home page.'}</p></div>{onClose&&<button className="business-qr-close" type="button" onClick={onClose} aria-label={es?'Cerrar':'Close'}>×</button>}</header>
     <div className="business-qr-content"><div className="business-qr-image-wrap">{practice?<div className="business-qr-error">{es?'Training · QR público desactivado':'Training · public QR disabled'}</div>:imageFailed?<div className="business-qr-error">{es?'No se pudo cargar el QR. Intenta de nuevo.':'The QR could not load. Try again.'}<button type="button" onClick={()=>setImageFailed(false)}>{es?'Reintentar':'Try again'}</button></div>:<img className="business-qr-image" src={endpoint} alt={es?`Código QR de ${businessName}`:`${businessName} QR code`} onError={()=>setImageFailed(true)}/>}<strong>{businessName}</strong></div>
-      <div className="business-qr-details"><span>{es?'ENLACE PRINCIPAL':'MAIN LINK'}</span><code>{url}</code><nav><button type="button" onClick={share}><ShareIcon/>{es?'Compartir perfil':'Share profile'}</button><button type="button" onClick={copy}><LinkIcon/>{es?'Copiar enlace':'Copy link'}</button><button type="button" onClick={download}><DownloadIcon/>{es?'Descargar':'Download'}</button></nav>{feedback&&<small role="status">{feedback}</small>}</div></div>
+      <div className="business-qr-details"><span>{es?'ENLACE PRINCIPAL':'MAIN LINK'}</span><code>{url}</code>{!practice&&siteId&&slug&&netlifyPreview(location.hostname)&&addressLabel(slug,siteId,location.hostname)&&<small>{es?'Dirección prevista en producción':'Planned production address'} · {addressLabel(slug,siteId,location.hostname)}.webfactorypr.com</small>}<nav><button type="button" onClick={share}><ShareIcon/>{es?'Compartir perfil':'Share profile'}</button><button type="button" onClick={copy}><LinkIcon/>{es?'Copiar enlace':'Copy link'}</button><button type="button" onClick={download}><DownloadIcon/>{es?'Descargar':'Download'}</button></nav>{feedback&&<small role="status">{feedback}</small>}</div></div>
   </section>
 }
 

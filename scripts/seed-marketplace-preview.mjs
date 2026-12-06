@@ -53,7 +53,12 @@ export async function seedMarketplacePreview(env=process.env,store=getDeployStor
     price:service.price,start:now,end:now+7*86400000,revision:1
   },{onlyIfNew:true});
 
-  if(layoutPreview)return;
+  if(layoutPreview){
+    const alias='slugs/faronorte.json';
+    await sites.setJSON(alias,{siteId},{onlyIfNew:true});
+    if((await sites.get(alias,{type:'json'}))?.siteId!==siteId)throw new Error('Preview business address already claimed.');
+    return;
+  }
 
   const launchOffer = {
     version: 'preview-152-usd10-30d',
