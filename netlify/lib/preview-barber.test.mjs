@@ -16,6 +16,7 @@ function fixture(){
   const rows=new Map();
   const api={
    rows,
+   async getWithMetadata(key){return rows.has(key)?{data:structuredClone(rows.get(key).data),etag:'fixture'}:null},
    async get(key){return structuredClone(rows.get(key)?.data??null)},
    async setJSON(key,data,options={}){return api.set(key,data,options)},
    async set(key,data,options={}){
@@ -86,4 +87,19 @@ test('Faro Norte IVU uses its actual walk-in catalog in cashier, kiosk and serve
  assert.deepEqual(estimatePosTotals(view.catalog,cart,0,0,view.taxConfig),cashier);
  const serverTax=cart.reduce((sum,line)=>{const item=site.catalog.find(item=>item.id===line.id);return sum+calculateTax({amountCents:Math.round(item.price*100),taxable:item.taxable,taxRateOverride:item.taxRateOverride,config:site.taxConfig}).taxCents},0);assert.equal(serverTax,1382);
  const exempt=site.catalog.map(item=>({...item,taxable:false}));assert.equal(estimatePosTotals(exempt,cart,0,0,site.taxConfig).tax,0,'Explicit exemptions remain honored');
+});
+
+ test('PR 154 links the existing marketplace fixture only to its configured owner',async()=>{
+  const {seedMarketplacePreview}=await import('../../scripts/seed-marketplace-preview.mjs');
+  const f=fixture(),env={CONTEXT:'deploy-preview',REVIEW_ID:'154',HEAD:'feat/marketplace-social-layout',WF_PR154_MARKETPLACE_FIXTURE_OWNER_EMAIL:'Owner@example.test'};
+  await seedMarketplacePreview({...env,CONTEXT:'production'},f.store);
+  assert.equal(f.writes.length,0);
+  await seedMarketplacePreview(env,f.store);
+  await seedMarketplacePreview(env,f.store);
+  const sites=f.store('webfactory-client-sites');
+  const linked=await currentIndexedSites(sites,'owner@example.test');
+  assert.equal(linked.length,1);assert.equal(linked[0].slug,'faro-norte-qa-152');
+  assert.equal(authorizeSiteUser({id:'qa',email:'owner@example.test'},linked[0]).membership.role,'owner');
+  assert.deepEqual(await currentIndexedSites(sites,'other@example.test'),[]);
+  await assert.rejects(seedMarketplacePreview({...env,WF_PR154_MARKETPLACE_FIXTURE_OWNER_EMAIL:'other@example.test'},f.store));
 });

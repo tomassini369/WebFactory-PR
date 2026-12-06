@@ -1,3 +1,4 @@
+import {repairMemberIndex,currentIndexedSites} from '../netlify/lib/member-index.mjs';
 import {getDeployStore} from '@netlify/blobs';
 import {execFileSync} from 'node:child_process';
 import {adKey,offerKey,validOffer} from '../netlify/lib/marketplace-ads.mjs';
@@ -8,6 +9,8 @@ export async function seedMarketplacePreview(env=process.env,store=getDeployStor
   const campaignPreview=env.REVIEW_ID==='152' && branch==='feat/marketplace-catalog-journeys';
   const layoutPreview=env.REVIEW_ID==='154' && branch==='feat/marketplace-social-layout';
   if(env.CONTEXT!=='deploy-preview'||!(campaignPreview||layoutPreview))return;
+  const ownerEmail=layoutPreview?String(env.WF_PR154_MARKETPLACE_FIXTURE_OWNER_EMAIL||'').trim().toLowerCase():'';
+  if(layoutPreview&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail))throw new Error('Configure the PR 154 fixture owner.');
   const draft=JSON.parse(await readFile(new URL('../preview/fixtures/faro-norte/builder-draft.json',import.meta.url),'utf8'));
   const siteId='site-qa-marketplace-152',slug='faro-norte-qa-152';
   const service=draft.catalog.find(item=>item.requiresAppointment);
@@ -18,7 +21,7 @@ export async function seedMarketplacePreview(env=process.env,store=getDeployStor
     await assets.set(key(name),new Uint8Array(image).buffer,{onlyIfNew:true,metadata:{contentType:'image/webp'}});
   }
   const product={id:'pomada-qa',type:'product',name:'Pomada de prueba',nameEn:'Test pomade',nameEs:'Pomada de prueba',price:12,active:true,requiresAppointment:false};
-  const site={siteId,slug,status:'active',previewFixture:'marketplace-152',revision:1,members:[],
+  const site={siteId,slug,status:'active',previewFixture:'marketplace-152',revision:1,members:ownerEmail?[{email:ownerEmail,role:'owner'}]:[],
     servicePlan:{billingModel:'complimentary',subscriptionStatus:'complimentary'},business:{...draft.business,logoAssetKey:key('logo'),name:'Faro Norte · QA',nameEs:'Faro Norte · QA',nameEn:'Faro Norte · QA',email:'',phone:'',locations:[{id:'arecibo-preview',name:'Arecibo QA',address:'Arecibo, Puerto Rico',active:true,hours:draft.hours}]},
     catalog:[{...service,imageAssetKey:key('corte-clasico'),active:true,description:'Corte de prueba con pago presencial simulado.',descriptionEn:'Test haircut with simulated in-person payment.',descriptionEs:'Corte de prueba con pago presencial simulado.'},product],features:{...draft.features,products:true,stripe:false},
     design:{...draft.design,mode:'template_base',templateCategory:'Barber',templateRoute:'/templates/northline-barber',preserveTemplateStructure:true},
@@ -26,6 +29,20 @@ export async function seedMarketplacePreview(env=process.env,store=getDeployStor
     paymentRules:{methods:{inPerson:true},productPayment:'in_person',bookingPayment:'in_person'},settings:{locale:'es',timezone:'America/Puerto_Rico',currency:'usd'}};
   const sites=store('webfactory-client-sites',{consistency:'strong'});
   await sites.setJSON('sites/'+siteId+'.json',site,{onlyIfNew:true});
+  if(ownerEmail){
+    const key='sites/'+siteId+'.json';
+    const saved=await sites.getWithMetadata(key,{type:'json'});
+    const current=saved?.data;
+    if(current?.siteId!==siteId||current.slug!==slug||current.previewFixture!==site.previewFixture)throw new Error('Unexpected fixture identity.');
+    if(Array.isArray(current.members)&&current.members.length===0){
+      if(!saved.etag)throw new Error('Missing fixture revision.');
+      const write=await sites.setJSON(key,{...current,members:site.members,revision:current.revision+1},{onlyIfMatch:saved.etag});
+      if(!write.modified)throw new Error('Fixture membership changed.');
+    }
+    await repairMemberIndex(sites,siteId,ownerEmail);
+    const indexed=await currentIndexedSites(sites,ownerEmail);
+    if(!indexed.some(s=>s.siteId===siteId&&s.members.some(m=>m.email===ownerEmail&&m.role==='owner'&&!m.revokedAt&&!m.suspendedAt&&!['revoked','suspended'].includes(m.status))))throw new Error('Preview owner lookup failed.');
+  }
   await sites.setJSON('slugs/'+slug+'.json',{siteId,slug},{onlyIfNew:true});
   const now=Date.now();
   const offers=store('webfactory-client-commerce',{consistency:'strong'});
