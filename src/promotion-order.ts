@@ -66,3 +66,9 @@ export function alternateAdvertisers<T extends {id:string;slug?:string;advertise
  }
  return result.concat(posts.filter(post=>!post.sponsored))
 }
+
+/** Open a collection at the tapped card while keeping every eligible card reachable. */
+export function startFeedAt<T>(entries:T[],selected:string|undefined,key:(entry:T)=>string):T[]{
+ const index=selected?entries.findIndex(entry=>key(entry)===selected):-1
+ return index>0?[...entries.slice(index),...entries.slice(0,index)]:entries
+}

@@ -117,6 +117,44 @@ try{
   assert.deepEqual(errors,[]);console.log('PASS Marketplace filters, locales, theme, empty states, logo and accessibility',width,theme,lang,engine)
   await context.close()
  }
+ // The same filtered collection powers each home rail and its bottom-nav destination.
+ {
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+  const entries=['a','b','c'].map((slug,i)=>({slug,name:'Local '+slug,category:'tiendas',municipalities:[i===2?'Ponce':'Arecibo'],locations:[],services:[],galleryUrls:[]}))
+  const ads=entries.map(b=>({id:b.slug,brand:b.name,business:b,title:'Oferta '+b.slug,body:'Oferta',endsAt:Date.now()+86400000,media:[]}))
+  await page.route('**/.netlify/functions/**',route=>{
+   const path=new URL(route.request().url()).pathname
+   const data=path.endsWith('-directory')?{entries,truncated:false}:path.endsWith('-ads')?{ads}:path.endsWith('-promotions')?{offers:[]}:{}
+   return route.fulfill({json:{ok:true,...data}})
+  })
+  await page.goto(origin+'/?municipio=Arecibo')
+  const tiles=page.locator('.mk-directory-rail .mk-feed-tile')
+  await tiles.nth(1).waitFor()
+  assert.equal(await tiles.count(),2)
+  const name=await tiles.nth(1).locator('strong').innerText()
+  await tiles.nth(1).click()
+  const cards=page.locator('.mk-directory-feed .mk-business-card')
+  await cards.first().waitFor()
+  assert.equal(await cards.first().locator('h3').innerText(),name)
+  assert.equal(await cards.count(),2)
+  await page.locator('.mk-bottom-nav a[href="#feed-ofertas"]').click()
+  const posts=page.locator('.mp-post:visible')
+  await posts.first().waitFor()
+  assert.equal(await posts.count(),2)
+  await page.locator('.mk-feed-back').click()
+  const sponsor=page.locator('.mk-sponsor-rail a').nth(1)
+  const title=await sponsor.locator('strong').innerText()
+  await sponsor.click()
+  await posts.first().waitFor()
+  assert((await posts.first().innerText()).includes(title))
+  await page.locator('.mk-bottom-nav a[href="#feed-negocios"]').click()
+  await cards.first().waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('municipio'),'Arecibo')
+  await page.locator('.wf-public-menu > button').click()
+  assert.equal(await page.locator('.wf-public-dropdown a[href="/crear"]').count(),1)
+  await page.close()
+  console.log('PASS selected cards, both direct feeds, municipality and merchant menu',engine)
+ }
  // Same-document cross navigation and original commercial landing integrity.
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'})
  await context.addInitScript(()=>{if(window.top!==window)return;localStorage.setItem('webfactory-language','es')})

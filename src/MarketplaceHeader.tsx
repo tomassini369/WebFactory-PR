@@ -15,7 +15,7 @@ export default function MarketplaceHeader({lang,setLang,signedIn=false}:{signedI
     <a href="/#descubrir">{es?'Negocios':'Businesses'}</a>
     <a href="/#promociones">{es?'Promociones':'Promotions'}</a>
     <a href="/#mk-categories-title">{es?'Categorías':'Categories'}</a>
-    <a href="/crear">{es?'Crear mi página':'Create my website'}</a>
+    <a href="/crear">{es?'Mi negocio':'My business'}</a>
     <a href="/cuenta">{signedIn?(es?'Mi perfil':'My profile'):es?'Iniciar sesión':'Sign in'}</a>{!signedIn&&<a href="/cuenta?modo=crear">{es?'Crear cuenta':'Create account'}</a>}
   </PublicHeaderMenu>
  </div></header>

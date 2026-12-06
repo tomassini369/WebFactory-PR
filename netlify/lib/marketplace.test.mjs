@@ -149,3 +149,13 @@ test('eligible sponsors rotate independently of organic order',()=>{
  const posts=['a','a','b','c','c'].map((slug,n)=>({slug,id:String(n),sponsored:true})).concat([{slug:'organic',id:'5',sponsored:false}]);
  assert.deepEqual(alternateAdvertisers(posts).map(p=>p.id),['0','2','3','1','4','5']);
 });
+
+import {startFeedAt} from '../../src/promotion-order.ts';
+test('opening a card starts the feed at that result and preserves all filtered entries',()=>{
+ const entries=['a','c','d'].map(id=>({id}));
+ const key=entry=>entry.id;
+ assert.deepEqual(startFeedAt(entries,'c',key).map(key),['c','d','a']);
+ assert.equal(startFeedAt(entries,'filtered-out',key),entries);
+ assert.equal(startFeedAt(entries,undefined,key),entries);
+ assert.deepEqual(entries.map(key),['a','c','d']);
+});
