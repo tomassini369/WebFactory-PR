@@ -144,7 +144,7 @@ try{
  await page.locator('.wf-membership-toggle').click();assert.equal(await page.locator('.wf-membership-toggle').getAttribute('aria-expanded'),'false')
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/crear')
  await page.getByRole('tab').first().click();await page.locator('.wf-demo-product button').click();assert.match(await page.locator('.wf-demo-total').innerText(),/29/)
- await page.locator('.wf-h-login').click();await page.locator('input[type="email"]').waitFor();await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor();assert.equal(documents,baseline)
+ await page.locator('.wf-public-login').click();await page.locator('input[type="email"]').waitFor();await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor();assert.equal(documents,baseline)
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
  await page.goBack();await page.locator('input[type="email"]').waitFor();await page.goBack();await page.locator('.wf-premium-home').waitFor();await page.goBack();await page.locator('.mk-root').waitFor()
  await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-premium-home').waitFor();await noOverflow(page)
