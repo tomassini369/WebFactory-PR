@@ -3,7 +3,7 @@ import MarketplaceActionLabel from './MarketplaceActionLabel'
 import MarketplaceSearch from './MarketplaceSearch'
 import {PromotionFeed} from './OrganicPromotions'
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react'
-import {ArrowRight,CarFront,ChevronLeft,ChevronRight,Flower2,HeartPulse,MapPin,PawPrint,Search,BriefcaseBusiness,Scissors,Store,Tag,UtensilsCrossed,Home,UserRound,X,Check,Compass} from 'lucide-react'
+import {ArrowRight,ChevronLeft,ChevronRight,MapPin,Search,Store,Tag,Home,UserRound,X,Check} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
 import MarketplaceHeader from './MarketplaceHeader'
 import MarketplaceBusinessCard from './MarketplaceBusinessCard'
@@ -12,7 +12,6 @@ import {businessName,matchesBusiness,marketplaceRequest,type DirectoryBusiness} 
 import {emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,municipalities,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 type Language='es'|'en'
-const categoryIcons=[Scissors,Flower2,UtensilsCrossed,Store,HeartPulse,BriefcaseBusiness,CarFront,PawPrint]
 const fold=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(lang:Language)=>void}){
  const es=lang==='es'
@@ -37,9 +36,8 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
   <main id="marketplace-content" tabIndex={-1}>
    <section className="mk-hero" aria-labelledby="mk-title">
     <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1></div>
-    <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><MarketplaceSearch es={es} draft={draft} setDraft={setDraft} submit={submit} queryInput={queryInput}/></section></div>
+    <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><MarketplaceSearch es={es} draft={draft} setDraft={setDraft} applyCategory={value=>apply(value,false)} submit={submit} queryInput={queryInput}/></section></div>
     <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir"><MarketplaceActionLabel text={es?'Explorar ahora':'Explore now'}/></a></aside></div>
-    <section className="mk-categories" aria-labelledby="mk-categories-title"><h2 className="mk-sr-only" id="mk-categories-title">{es?'Explora por categoría':'Explore by category'}</h2><div className="mk-category-list" role="group" aria-label={es?'Categorías':'Categories'}><button type="button" aria-pressed={!filters.categoria} onClick={()=>apply({...draft,categoria:''},false)}><Compass size={19}/>{es?'Todas':'All'}</button>{marketplaceCategories.map((category,index)=>{const Icon=categoryIcons[index];return <button type="button" key={category.id} aria-pressed={filters.categoria===category.id} onClick={()=>apply({...draft,categoria:filters.categoria===category.id?'':category.id},false)}><Icon size={19} aria-hidden="true"/>{category[lang]}</button>})}</div></section>
     </div></section>
    <div className={'mk-shell mk-main-content'+(filtered?' mk-search-results-first':'')}>   <div className="mk-community-grid"><section id="promociones" className="mk-promotions" aria-labelledby="mk-promotions-title"><div className="mk-section-heading"><div><h2 id="mk-promotions-title">{es?'Promociones':'Promotions'}</h2><p>{es?'Ofertas de los negocios de Puerto Rico.':'Offers from Puerto Rico businesses.'}</p></div><Tag size={24}/></div><PromotionFeed es={es} filters={filters}/></section>
     <aside className="mk-local-context" aria-labelledby="mk-local-title">
