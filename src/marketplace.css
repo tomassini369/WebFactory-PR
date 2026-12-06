@@ -49,17 +49,28 @@ html[data-wf-theme="light"] .mk-root{--mk-canvas:#f6f9fe;--mk-surface:#fff;--mk-
  .mk-community-grid .mk-promotions{padding:0;border:0;background:transparent}
 }
 
-/* Search adapts to the width of either the hero or the consumer profile. */
-.mk-discovery,.cs-discovery { container-type: inline-size; }
-.mk-search { grid-template-columns: minmax(0,1fr) minmax(0,10.5rem) minmax(0,10rem) 50px; }
-.mk-search-category { padding-inline-start: 10px; border-inline-start: 1px solid #a4b2c2; }
-.mk-search label > svg { flex-shrink: 0; }
-@container (max-width: 660px) {
-  .mk-search { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 48px; gap: 2px 6px; padding: 6px 8px; }
-  .mk-search .mk-query-field { grid-column: 1/-1; border-bottom: 1px solid #c4cedc; }
-  .mk-search .mk-search-category,.mk-search .mk-municipality { padding: 0; border: 0; }
+
+/* Category, keyword and submit stay together on one line. */
+.mk-discovery-form .mk-search {
+  display: grid; grid-template-columns: clamp(6rem,32%,12rem) minmax(0,1fr) 44px;
+  align-items: center; gap: clamp(4px,1vw,12px); padding: 6px;
+  border-radius: 999px; border-color: #929ba5;
 }
-@container (max-width: 450px) {
-  .mk-search { grid-template-columns: minmax(0,1fr) 48px; }
-  .mk-search .mk-search-category { grid-column: 1/-1; border-bottom: 1px solid #c4cedc; }
+.mk-search .mk-query-field,.mk-search .mk-search-category {
+  grid-column: auto; padding: 0; border: 0;
+}
+.mk-search .mk-search-category select {
+  min-height: 44px; padding-inline: 9px 2px; border: 1px solid #9ca5ad;
+  border-radius: 999px; background-color: #f3f4f5; font-weight: 600;
+}
+.mk-search .mk-query-field input { min-height: 44px; font-size: 1rem; }
+.mk-search .mk-search-button { width: 44px; height: 44px; border-radius: 50%; }
+.mk-discovery-form .mk-municipality {
+  display: inline-flex; align-items: center; gap: 5px; margin-block-start: 6px;
+  min-height: 44px; padding: 0 10px; border: 1px solid var(--mk-line); border-radius: 999px;
+  background: var(--mk-surface); color: var(--mk-text);
+}
+.mk-municipality select {
+  font: inherit; font-size: 1rem; min-height: 44px; background: var(--mk-surface);
+  border: 0; color: inherit; cursor: pointer;
 }
