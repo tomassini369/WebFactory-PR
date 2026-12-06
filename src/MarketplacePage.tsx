@@ -12,7 +12,7 @@ import MarketplaceHeader from './MarketplaceHeader'
 import {BusinessFeedPost} from './ConsumerSocial'
 import {FeedbackPreferences} from './feedback/FeedbackPreferences'
 import {businessName,matchesBusiness,marketplaceRequest,type DirectoryBusiness} from './marketplace-api'
-import {matchesCatalog,emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,municipalities,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
+import {matchesCatalog,emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 type Language='es'|'en'
 export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(lang:Language)=>void}){
@@ -47,7 +47,6 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
   const ranked=orderBusinesses(eligible.map(b=>({id:b.slug,b}))).map(row=>row.b)
   return startFeedAt(ranked,businesses?selected:undefined,b=>b.slug)
  },[entries,filters,eligibleOffers,orderBusinesses,businesses,selected])
- const publicTowns=useMemo(()=>Array.from(new Set(entries.flatMap(b=>b.municipalities))).filter(town=>municipalities.some(value=>value===town)).sort((a,b)=>a.localeCompare(b,lang)),[entries,lang])
  const filtered=Boolean(filters.q||filters.municipio||filters.categoria),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
  return <div className="mk-root mk-street-page">
   <CalleBoricuaBackdrop/>
@@ -76,7 +75,6 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
      })}</div>):<div className="mk-empty mk-business-empty"><Store aria-hidden="true" size={32}/><div><h3>{es?(filtered?'No encontramos negocios con estos filtros.':'Los negocios locales tendrán su espacio aquí.'):(filtered?'No businesses match these filters.':'A place for local businesses.')}</h3><p role="status">{es?(filtered?'Prueba otro municipio, categoría o búsqueda.':'Todavía no hay negocios públicos disponibles en el directorio.'):(filtered?'Try another municipality, category or search.':'There are no public businesses available in the directory yet.')}</p></div><a className="mk-create-link" href="/crear">{es?'Crear mi página':'Create my website'}<ArrowRight size={17}/></a></div>}
     {truncated&&<p className="mk-directory-note" role="note">{es?'Se muestra una selección limitada del directorio; los filtros se aplican a los negocios cargados.':'A limited directory selection is shown; filters apply to loaded businesses.'}</p>}
    </section>
-   {!inFeed&&<aside className="mk-local-context"><h2>{es?'Explora por municipio':'Explore by municipality'}</h2><ul className="mk-town-links">{publicTowns.map(town=><li key={town}><a href={'/'+marketplaceQuery({...emptyMarketplaceFilters,municipio:town})+'#descubrir'}>{town}</a></li>)}</ul><a href="/cuenta#siguiendo">{es?'Ver los negocios que sigo':'View businesses I follow'}</a></aside>}
    <section className="mk-business-cta" aria-labelledby="mk-business-title"><div><h2 id="mk-business-title">{es?'¿Tienes un negocio?':'Have a business?'}</h2><p>{es?'Elige una plantilla y personaliza la página de tu negocio en el Builder.':'Choose a template and customize your business website in the Builder.'}</p></div><ul><li><Check size={16}/>{es?'Página web profesional':'Professional website'}</li><li><Check size={16}/>{es?'Catálogo de servicios y productos':'Service and product catalog'}</li><li><Check size={16}/>{es?'Reservas, pagos y más':'Bookings, payments and more'}</li></ul><a href="/crear"><MarketplaceActionLabel text={es?'Crear mi página web':'Create my website'}/></a></section>
    <section className="mk-local-context" aria-labelledby="mk-advertisers">
     <h2 id="mk-advertisers">{es?'Publicidad para marcas externas':'Advertising for external brands'}</h2>
