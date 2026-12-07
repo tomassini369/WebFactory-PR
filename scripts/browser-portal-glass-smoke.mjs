@@ -9,7 +9,7 @@ try {
  let ready=false;
  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
  assert(ready,'Vite did not start');browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--single-process','--no-sandbox']}:undefined);
- const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await browser.newPage({serviceWorkers:'block'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/.netlify/functions/portal-session',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,user:null})}));
  await page.route('**/.netlify/functions/portal-login',()=>{throw new Error('Layout regression must never submit login credentials')});
  // No login is submitted. The local page uses disposable input values only.
@@ -32,7 +32,7 @@ try {
     await page.locator('.portal-password-field button').click();assert.equal(await password.getAttribute('type'),'password');
     for(const language of ['ES','EN']){await page.locator('.portal-language').getByRole('button',{name:language,exact:true}).click();assert.equal(await page.locator('html').getAttribute('lang'),language.toLowerCase())}
     const submit=page.locator('form button:not([type="button"])');
-    await submit.scrollIntoViewIfNeeded();
+    await submit.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
     const reachable=await submit.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===el});
     if(!reachable){await page.screenshot({path:'/tmp/login-layout-failure.png'});console.log(await submit.evaluate(el=>{const r=el.getBoundingClientRect();return {rect:r.toJSON(),hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.outerHTML,card:el.closest('section')?.getBoundingClientRect().toJSON(),main:el.closest('main')?.getBoundingClientRect().toJSON()}}))}
     assert(reachable,`Submit must be visible and reachable: ${path} ${viewport.width}x${viewport.height} ${theme}`);
@@ -55,7 +55,7 @@ try {
   assert(await page.locator('.wf-adaptive-logo-slot').isVisible(),'AutoFill must not remove the logo');
   assert(await page.locator('h1').isVisible(),'AutoFill must not remove the heading');
   for(const selector of ['.portal-return-home','input[type=email]','input[autocomplete=current-password]','form>button','.ca-link,.wfa-text-button']){
-   await page.locator(selector).scrollIntoViewIfNeeded();
+   await page.locator(selector).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
    assert(await page.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=visualViewport.height}),`Keyboard viewport must keep ${selector} reachable by scrolling`);
   }
   assert.equal(await page.evaluate(()=>visualViewport.scale),1);

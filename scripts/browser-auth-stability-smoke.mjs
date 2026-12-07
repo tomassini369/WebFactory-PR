@@ -8,7 +8,7 @@ let browser
 try{
  for(const width of [320,390,430])for(const theme of ['light','dark']){
   browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:undefined)
-  const page=await browser.newPage({viewport:{width,height:844}})
+  const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
   const errors=[];page.on('pageerror',e=>errors.push(e.message));let signedIn=false
   await page.addInitScript(theme=>{
    localStorage.setItem('webfactory-theme-v2',theme)

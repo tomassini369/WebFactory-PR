@@ -47,7 +47,7 @@ async function cardContrast(card,theme){
 try {
 for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
  site.taxConfig={enabled:false,stateRate:0,municipalRate:0};site.revision++;
- const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce'}),page=await context.newPage();await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.gd-content').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click();
+ const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.gd-content').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click();
  const section=(es,en)=>selectPortalSection(page,lang==='es'?es:en);
  await section('Ajustes del negocio','Business settings');const settings=page.locator('.ca-panel').filter({has:page.locator('.ca-tax-presets')});
  await settings.getByRole('button',{name:/0%/}).click();const enabled=settings.getByLabel(lang==='es'?'Calcular IVU':'Calculate IVU',{exact:true});await enabled.check();assert.equal(await settings.getByLabel(lang==='es'?'IVU estatal %':'State rate %',{exact:true}).inputValue(),'10.5');

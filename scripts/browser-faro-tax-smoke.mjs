@@ -42,7 +42,7 @@ const noOverflow=async(page)=>{const info=await page.evaluate(()=>({width:innerW
 try {
 for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
  Object.assign(site,(await previewBarberData('fixture-owner@example.test','acct_fixture')).site);
- const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce'}),page=await context.newPage();await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.gd-content').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click();
+ const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.gd-content').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click();
  const section=(es,en)=>selectPortalSection(page,lang==='es'?es:en);
  await section('POS','POS');
  for(const id of ['corte-clasico-walk-in','corte-barba-walk-in','barba-walk-in','ritual-toalla-walk-in']){const item=site.catalog.find(x=>x.id===id);await page.locator('.pos-product').filter({hasText:lang==='es'?item.nameEs:item.nameEn}).click()}

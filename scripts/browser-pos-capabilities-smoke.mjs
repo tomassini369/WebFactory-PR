@@ -16,7 +16,7 @@ const browser=await engine.launch({...(!isWebKit?{args:['--no-sandbox']}:{}),...
 const widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number),errors=[],photo=await readFile(new URL('../assets/template-images/262978.jpg',import.meta.url));
 const output='/tmp/webfactory-pos-capabilities';await mkdir(output,{recursive:true});
 async function setup(){
- const f=kioskFixture(root),context=await browser.newContext({reducedMotion:'reduce',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));
+ const f=kioskFixture(root),context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));
  let cookie='',failSettings=false,role='owner',saleCalls=0;
  const user={id:'fixture-owner',email:'owner@example.invalid',user_metadata:{},app_metadata:{},mfa:{required:false}};
  const authorize=async siteId=>{if(siteId!==f.site.siteId)throw Object.assign(Error('Cross-tenant denied'),{status:403});return authorizeSiteUser(user,f.site,['owner','manager','employee','cashier'])};
