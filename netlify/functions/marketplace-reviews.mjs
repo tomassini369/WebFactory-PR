@@ -26,9 +26,12 @@ export function createReviewsHandler({store=clientCommerceStore,profiles=clientS
    else if(row.status==='published'){const p=await profileStore.get(row.authorKey,{type:'json'});if(p&&p.status==='active'&&Number(p.reviewEpoch||0)===Number(row.authorEpoch||0))rows.push(projection(row));}
   }
   rows.sort((a,b)=>b.updatedAt-a.updatedAt);const total=rows.length;
-  if(!internal)truncated=total>offset+20;
-  const visible=internal?rows:rows.slice(offset,offset+20);
-  return authJson({ok:true,reviews:visible,count:visible.length,total:internal?undefined:total,truncated,nextOffset:truncated?offset+20:null,distribution:internal?undefined:[1,2,3,4,5].map(n=>rows.filter(r=>r.rating===n).length),average:!internal&&total?Math.round(rows.reduce((sum,r)=>sum+r.rating,0)/total*10)/10:null});
+  const query=String(input.q||'').trim().toLocaleLowerCase().slice(0,200),rating=Number(input.rating||0);
+  if(!internal&&(!Number.isInteger(rating)||rating<0||rating>5))throw fail('Invalid rating filter.');
+  const matched=internal?rows:rows.filter(r=>(!rating||r.rating===rating)&&(!query||[r.alias,r.text].join(' ').toLocaleLowerCase().includes(query)));
+  if(!internal)truncated=matched.length>offset+20;
+  const visible=internal?rows:matched.slice(offset,offset+20);
+  return authJson({ok:true,reviews:visible,count:visible.length,total:internal?undefined:total,matchedTotal:internal?undefined:matched.length,truncated,nextOffset:truncated?offset+20:null,distribution:internal?undefined:[1,2,3,4,5].map(n=>rows.filter(r=>r.rating===n).length),average:!internal&&total?Math.round(rows.reduce((sum,r)=>sum+r.rating,0)/total*10)/10:null});
 
  }
  if(input.action==='moderate'){
