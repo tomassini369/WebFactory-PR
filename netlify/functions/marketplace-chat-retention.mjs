@@ -4,6 +4,7 @@ const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 // Scheduled-only; no public HTTP route. Keep a minimal tombstone to avoid
 // deleting a newly recreated thread after a concurrent request.
 export default async function handler(){
+ if(globalThis.Netlify?.context?.deploy?.context!=='production')return;
  const db=clientCommerceStore(),started=Date.now();
  let purged=0,failed=0;
  for await(const page of db.list({prefix:'marketplace-chat/',paginate:true})){
@@ -18,10 +19,10 @@ export default async function handler(){
     const claimed=await db.setJSON(blob.key,lock,{onlyIfMatch:saved.etag});
     if(!claimed.modified)continue;
     const locked=await db.getWithMetadata(blob.key,{type:'json',consistency:'strong'});
-    if(!locked?.etag||!locked.data?.purging||locked.data.legalHold||locked.data.updatedAt!==row.updatedAt)continue;
+    if(!locked?.etag||!locked.data?.purging||locked.data.legalHold||locked.data.updatedAt!==row.updatedAt||locked.data.generation!==row.generation)continue;
     for(const s of locked.data.segments||[]){
      if(!valid(s.digest))throw Error('Invalid archive');
-     await db.delete('marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+s.digest+'.json');
+     await db.delete('marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+(row.generation?row.generation+'/':'')+s.digest+'.json');
     }
     // Keep the stable index pointer: inbox ignores tombstones. Deleting it
     // here could race with a new conversation after another worker finishes.
