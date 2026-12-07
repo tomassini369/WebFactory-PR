@@ -65,7 +65,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
   <MarketplaceHeader lang={lang} setLang={setLang}/>
   <main id="marketplace-content" tabIndex={-1}>
    <section hidden={inFeed} className="mk-hero" aria-labelledby="mk-title">
-    <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1></div>
+    <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1><p className="mk-lead">{es?'Servicios, productos, ofertas y mucho más.':'Services, products, offers and much more.'}<br/>{es?'Todo el talento local, en un solo lugar.':'All local talent, in one place.'}</p></div>
     <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput}/></section></div>
     <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir"><MarketplaceActionLabel text={es?'Explorar ahora':'Explore now'}/></a></aside></div>
     </div></section>
