@@ -71,7 +71,7 @@ export default async function handler(req){try{
   outer:for await(const page of db.list({prefix:prefix+'threads/',paginate:true}))for(const blob of page.blobs||[]){
    if(++scanned>2000)break outer;
    const row=await db.get(blob.key,{type:'json'});
-   if(!row||expired(row)||row.purging||row.siteId!==site.siteId||!valid(row.id)||blob.key!==prefix+'threads/'+row.id+'.json'||typeof row.authorKey!=='string'||!Number.isSafeInteger(row.epoch))continue;
+   if(!row||expired(row)||row.purging||row.purged||row.siteId!==site.siteId||!valid(row.id)||blob.key!==prefix+'threads/'+row.id+'.json'||typeof row.authorKey!=='string'||!Number.isSafeInteger(row.epoch))continue;
    const p=await profiles.get(row.authorKey,{type:'json'});
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
@@ -87,8 +87,8 @@ export default async function handler(req){try{
   const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
   if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
  }else if(owner)throw fail('Conversation unavailable.',404);
- if(row?.purged){if(owner)throw fail('Conversation unavailable.',404);row=undefined;}
- if(row?.purging||expired(row))throw fail('Conversation expired; cleanup pending.',410);
+ if(row?.purged){if(owner)return authJson({ok:true,messages:[],expired:true,nextBefore:null});row=undefined;}
+ if(row?.purging||expired(row)){if(req.method==='GET')return authJson({ok:true,messages:[],expired:true,nextBefore:null});throw fail('Conversation expired; cleanup pending.',410);}
  if(!owner&&row){
   const indexKey='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json';
   await db.setJSON(indexKey,{id,siteId:site.siteId},{onlyIfNew:true});
@@ -103,7 +103,7 @@ export default async function handler(req){try{
    history=[...(await archived(db,row,s)).filter(m=>m.sent<before),...history];
   }
   const messages=history.slice(-50);
-  return authJson({ok:true,messages,expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
+  return authJson({ok:true,messages,generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
  }
  if(input.action==='read'){
   if(!row)return authJson({ok:true});
