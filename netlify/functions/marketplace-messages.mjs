@@ -67,7 +67,13 @@ export default async function handler(req){try{
   const indexKey='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json';
   await db.setJSON(indexKey,{id,siteId:site.siteId},{onlyIfNew:true});
  }
- if(req.method==='GET')return authJson({ok:true,messages:row?.messages||[]});
+ if(req.method==='GET'){
+  const before=input.before===undefined?Infinity:Number(input.before);
+  if(before!==Infinity&&(!Number.isSafeInteger(before)||before<1))throw fail('Invalid history cursor.');
+  const history=(row?.messages||[]).filter(m=>m.sent<before);
+  const messages=history.slice(-50);
+  return authJson({ok:true,messages,nextBefore:history.length>messages.length?messages[0].sent:null});
+ }
  if(input.action==='read'){
   if(!row)return authJson({ok:true});
   const field=owner?'businessReadAt':'consumerReadAt';
