@@ -553,7 +553,8 @@ jobs:
 
   kiosk-bookings:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The browser install and full booking matrix share the job time budget.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

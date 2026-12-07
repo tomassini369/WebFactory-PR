@@ -16,7 +16,7 @@ const widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',')
 const output='/tmp/webfactory-public-site-link';await mkdir(output,{recursive:true});
 
 async function setup(){
- const f=kioskFixture(root),context=await browser.newContext({reducedMotion:'reduce',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));
+ const f=kioskFixture(root),context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));
  f.site.slug='fixture-original';f.site.revision=1;f.site.status='published';f.site.hours={};f.site.googleCalendar={};f.site.settings={locale:'en',timezone:'America/Puerto_Rico',currency:'USD'};f.site.servicePlan={code:'complimentary',billingModel:'complimentary'};
  await f.store.setJSON('slugs/fixture-original.json',{siteId:f.site.siteId});
  const other={...structuredClone(f.site),siteId:'fixture-second',slug:'fixture-second',business:{...f.site.business,name:'Second isolated fixture'}};
