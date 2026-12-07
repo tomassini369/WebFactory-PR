@@ -8,7 +8,7 @@ const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const slugOK=s=>typeof s==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s)&&s.length<=64;
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const reviewKey=(slug,id)=>`marketplace-reviews/${slug}/${hash(slug+':'+id)}.json`;
-const projection=r=>({id:r.id,kind:r.kind,reply:r.reply,alias:r.alias,rating:r.rating,text:r.text,updatedAt:r.updatedAt,revision:r.revision});
+const projection=r=>({id:r.id,kind:r.kind,reply:r.reply,alias:r.alias,rating:r.rating,text:r.text,updatedAt:r.updatedAt,revision:r.revision,helpfulCount:Array.isArray(r.helpful)?r.helpful.length:0});
 const reasons=['privacy','spam','conflict','threat','irrelevant','experience_unsubstantiated'];
 function text(value,min,max){if(typeof value!=='string'||value.trim().length<min||value.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f<>]/.test(value))throw fail('Invalid review text.');return value.trim()}
 export function createReviewsHandler({store=clientCommerceStore,profiles=clientSiteStore,user=requireMarketplaceUser,admin=requirePlatformAdmin,site=getClientSiteBySlug,clock=Date.now}={}){return async req=>{try{
@@ -41,6 +41,21 @@ export function createReviewsHandler({store=clientCommerceStore,profiles=clientS
   return await save(key,saved,{...saved.data,status:input.decision==='publish'?'published':'rejected',reason:input.decision==='publish'?'compliant':input.reason,history:[...(saved.data.history||[]),{at:clock(),actor:actor.id,decision:input.decision,reason:input.decision==='publish'?'compliant':input.reason}]},input.revision);
  }
  const actor=await user();if(!actor.confirmedAt)throw fail('Confirm your email.',403);const profile=await profileStore.get(consumerKey(actor.id),{type:'json'}),eligible=publicConsumer(profile,actor);if(eligible.needsAcceptance||eligible.restricted)throw fail('Consumer eligibility and policy acceptance required.',403);
+ if(input.action==='helpful'){
+  if(!/^[a-f0-9]{64}$/.test(input.id||''))throw fail('Invalid review.');
+  const key=`marketplace-reviews/${input.slug}/${input.id}.json`,row=await db.getWithMetadata(key,{type:'json'});
+  if(!row?.data||row.data.status!=='published'||row.data.slug!==input.slug||row.data.siteId&&row.data.siteId!==business.siteId)throw fail('Review unavailable.',404);
+  const author=await profileStore.get(row.data.authorKey,{type:'json'});
+  if(author?.status!=='active'||Number(author.reviewEpoch||0)!==Number(row.data.authorEpoch||0))throw fail('Review unavailable.',404);
+  if(row.data.authorKey===consumerKey(actor.id))throw fail('Cannot vote on your own review.',403);
+  const voter=hash(actor.id),votes=Array.isArray(row.data.helpful)?row.data.helpful:[];
+  if(votes.includes(voter))return authJson({ok:true});
+  if(votes.length>=10000)throw fail('Vote limit reached.',409);
+  if(!row.etag)throw fail('Concurrency unavailable.',503);
+  const result=await db.setJSON(key,{...row.data,helpful:[...votes,voter]},{onlyIfMatch:row.etag});
+  if(!result.modified)throw fail('Review changed; retry.',409);
+  return authJson({ok:true});
+ }
  if(input.action==='report'){
   if(!/^[a-f0-9]{64}$/.test(input.id||'')||!reasons.includes(input.reason))throw fail('Select a reporting reason.');const key=`marketplace-reviews/${input.slug}/${input.id}.json`,row=await db.getWithMetadata(key,{type:'json'});if(!row?.data||row.data.status!=='published')throw fail('Review unavailable.',404);const reporter=hash(actor.id);if(row.data.reports?.some(r=>r.reporter===reporter))return authJson({ok:true});if((row.data.reports||[]).length>=50)throw fail('Report limit reached.',409);
   return await save(key,row,{...row.data,reports:[...(row.data.reports||[]),{reporter,reason:input.reason,at:clock()}]},input.revision);
