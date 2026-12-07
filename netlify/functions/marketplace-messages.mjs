@@ -48,7 +48,7 @@ export default async function handler(req){try{
    const row=await db.get(blob.key,{type:'json'});
    if(!row||row.siteId!==site.siteId)continue;
    const p=await profiles.get(row.authorKey,{type:'json'});
-   if(p?.status==='active'&&Number(p.reviewEpoch||0)===row.epoch)conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='consumer'&&m.sent>(row.businessReadAt||0)).length});
+   if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch)conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='consumer'&&m.sent>(row.businessReadAt||0)).length});
    if(conversations.length>=100)break outer;
   }
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt)});
@@ -58,13 +58,14 @@ export default async function handler(req){try{
  if(row){
   if(row.siteId!==site.siteId||row.id!==id||!owner&&row.authorKey!==authorKey)throw fail('Conversation unavailable.',404);
   const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
-  if(p?.status!=='active'||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
+  if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
  }else if(owner)throw fail('Conversation unavailable.',404);
  if(req.method==='GET')return authJson({ok:true,messages:row?.messages||[]});
  if(input.action==='read'){
   if(!row)return authJson({ok:true});
   const field=owner?'businessReadAt':'consumerReadAt';
-  const latest=(row.messages||[]).reduce((n,m)=>Math.max(n,m.sent||0),0);
+  const latest=Number(input.through);
+  if(!Number.isSafeInteger(latest)||!(row.messages||[]).some(m=>m.sent===latest))throw fail('Invalid read position.');
   if((row[field]||0)>=latest)return authJson({ok:true});
   if(!saved.etag)throw fail('Concurrency unavailable.',503);
   const result=await db.setJSON(key,{...row,[field]:latest},{onlyIfMatch:saved.etag});
@@ -76,7 +77,7 @@ export default async function handler(req){try{
  if(messages.some(m=>m.id===input.messageId&&m.sender===sender))return authJson({ok:true});
  if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
  if(messages.length>=1000)throw fail('Conversation limit reached.',409);
- const now=Date.now(),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0)}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
+ const now=Math.max(Date.now(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0)}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
  const result=await db.setJSON(key,next,saved?{onlyIfMatch:saved.etag}:{onlyIfNew:true});
  if(!result.modified)throw fail('Conversation changed; retry.',409);
  return authJson({ok:true});
