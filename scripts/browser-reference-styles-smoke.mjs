@@ -16,12 +16,17 @@ let browser
 try{
  for(const width of [390,1280])for(const theme of ['light','dark']){
   browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--single-process','--no-sandbox']}:undefined)
-  const page=await browser.newPage({viewport:{width,height:844}})
+  const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
   const errors=[];page.on('pageerror',error=>errors.push(error.message))
   await page.addInitScript(theme=>{try{localStorage.setItem('webfactory-theme-v2',theme)}catch{}},theme)
   let signedIn=false;const writes=[]
   await page.route('**/.netlify/functions/**',async route=>{
    const request=route.request(),url=new URL(request.url()),name=url.pathname.split('/').at(-1)
+   if(name==='portal-profile'){
+    assert(['GET','PUT'].includes(request.method()))
+    const input=request.method()==='PUT'?request.postDataJSON():{}
+    return route.fulfill({json:{ok:true,profile:{name:'',phone:'',language:input.language||null,theme:input.theme||null},hasPhoto:false,revision:0,version:'receipt-style-fixture'}})
+   }
    let payload={ok:true,records:[]}
    if(request.method()!=='GET'&&name!=='portal-session'){
     assert.equal(name,'client-v3-admin');const body=request.postDataJSON()
@@ -68,7 +73,7 @@ try{
   await panel.getByRole('button',{name:'Resend',exact:true}).first().click()
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('.ca-receipts-panel button')).some(button=>button.disabled))
   assert.equal(writes.length,1)
-  await page.locator('.portal-language button').getByText('ES',{exact:true}).click()
+  await page.locator('.gd-client-dashboard .portal-language').getByRole('button',{name:'ES',exact:true}).click()
   assert.match(await paper.innerText(),/Reembolsado/)
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
 

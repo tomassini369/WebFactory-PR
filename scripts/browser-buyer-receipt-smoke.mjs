@@ -10,7 +10,7 @@ const site={siteId:'fixture',slug:'fixture',business:{name:'Business fixture',ca
 const receipt={receiptId:'saved',transactionId:'saved-txn',total:4567,subtotal:4321,tax:246,paymentStatus:'paid',paymentMethod:'stripe',createdAt:'2026-10-08T16:00:00Z',items:[{name:'Stored saved item',quantity:1,unitAmount:4321,amount:4321}],customer:{name:'',email:''},businessName:'Business fixture'}
 try{
  for(const width of (process.env.QA_BUILDER_ONLY?[]:process.env.QA_WIDTH?[Number(process.env.QA_WIDTH)]:[390,1280]))for(const theme of ['light','dark'])for(const lang of ['en','es']){
-  const page=await browser.newPage({viewport:{width,height:900},...(process.env.QA_REDUCED_MOTION?{reducedMotion:'reduce'}:{})}),errors=[],writes=[]
+  const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',...(process.env.QA_REDUCED_MOTION?{reducedMotion:'reduce'}:{})}),errors=[],writes=[]
   page.on('pageerror',error=>errors.push(error.message))
   await page.addInitScript(({theme,lang})=>{try{localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-template-language',lang)}catch{}},{theme,lang})
   await page.route('**/.netlify/functions/**',async route=>{
