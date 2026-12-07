@@ -15,11 +15,12 @@ export default async function handler(){
    try{
     const saved=await db.getWithMetadata(blob.key,{type:'json',consistency:'strong'}),row=saved?.data;
     if(!row||!saved.etag||row.siteId!==match[1]||row.id!==match[2]||row.legalHold||row.purged||!Number.isFinite(row.updatedAt)||row.updatedAt+TTL>Date.now())continue;
-    const lock={...row,purging:true};
+    if(row.purging&&Number(row.purgeAttempt||0)>Date.now()-120000)continue;
+    const lock={...row,purging:true,purgeAttempt:Date.now()};
     const claimed=await db.setJSON(blob.key,lock,{onlyIfMatch:saved.etag});
     if(!claimed.modified)continue;
     const locked=await db.getWithMetadata(blob.key,{type:'json',consistency:'strong'});
-    if(!locked?.etag||!locked.data?.purging||locked.data.legalHold||locked.data.updatedAt!==row.updatedAt||locked.data.generation!==row.generation)continue;
+    if(!locked?.etag||locked.data?.purgeAttempt!==lock.purgeAttempt||!locked.data?.purging||locked.data.legalHold||locked.data.updatedAt!==row.updatedAt||locked.data.generation!==row.generation)continue;
     for(const s of locked.data.segments||[]){
      if(!valid(s.digest))throw Error('Invalid archive');
      await db.delete('marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+(row.generation?row.generation+'/':'')+s.digest+'.json');
