@@ -1,0 +1,11 @@
+.wf-private-chat{display:grid;gap:16px;min-width:0;color:inherit;padding:16px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:16px}
+.wf-private-chat button{min-height:44px;padding:10px 16px;border:1px solid color-mix(in srgb,currentColor 24%,transparent);border-radius:12px;background:transparent;color:inherit;text-align:start;cursor:pointer}
+.wf-private-chat button:disabled{opacity:.5;cursor:default}
+.wf-chat-log{display:flex;flex-direction:column;gap:12px;max-height: min(52vh,480px);overflow-y:auto;min-width:0;padding:8px}
+.wf-chat-bubble{align-self:flex-start;max-width:85%;padding:12px;border-radius:16px 16px 16px 4px;background:color-mix(in srgb,currentColor 7%,transparent);overflow-wrap:anywhere}
+.wf-chat-bubble[data-own=true]{align-self:flex-end;border-radius:16px 16px 4px 16px;background:color-mix(in srgb,currentColor 13%,transparent)}
+.wf-chat-bubble p{margin:6px 0;white-space:pre-wrap}.wf-chat-bubble small{opacity:.75;font-size:.75rem}
+.wf-private-chat form,.wf-private-chat label{display:grid;gap:8px;min-width:0}
+.wf-private-chat textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:12px;padding:12px;resize:vertical}
+.wf-private-chat :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:600px){.wf-private-chat{padding:12px}.wf-chat-bubble{max-width:90%}}
