@@ -46,15 +46,18 @@ export default async function handler(req){try{
  }
  const prefix='marketplace-chat/'+site.siteId+'/';
  if(owner&&!id&&req.method==='GET'){
-  const conversations=[];
+  const conversations=[];let scanned=0;
   outer:for await(const page of db.list({prefix:prefix+'threads/',paginate:true}))for(const blob of page.blobs||[]){
+   if(++scanned>2000)break outer;
    const row=await db.get(blob.key,{type:'json'});
    if(!row||row.siteId!==site.siteId)continue;
    const p=await profiles.get(row.authorKey,{type:'json'});
-   if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch)conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='consumer'&&m.sent>(row.businessReadAt||0)).length});
+   if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
+    await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
+    conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='consumer'&&m.sent>(row.businessReadAt||0)).length});}
    if(conversations.length>=100)break outer;
   }
-  return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt)});
+  return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
  }
  if(!valid(id))throw fail('Invalid conversation.');
  const key=prefix+'threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'}),row=saved?.data;
