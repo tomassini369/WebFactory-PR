@@ -25,16 +25,19 @@ export default async function handler(req){try{
   if(profile?.status!=='active'||eligibility.restricted||eligibility.needsAcceptance)throw fail('Profile unavailable.',403);
   if(req.method==='GET'&&input.scope==='inbox'){
    const conversations=[];let scanned=0;
-   outer:for await(const page of db.list({prefix:'marketplace-chat/',paginate:true}))for(const blob of page.blobs||[]){
+   const indexPrefix='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/';
+   outer:for await(const page of db.list({prefix:indexPrefix,paginate:true}))for(const blob of page.blobs||[]){
     if(++scanned>2000)break outer;
-    const row=await db.get(blob.key,{type:'json'});
-    if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0))continue;
+    const pointer=await db.get(blob.key,{type:'json'});
+    if(!pointer||!valid(pointer.id)||! /^[\w-]{1,120}$/.test(pointer.siteId||''))continue;
+    const row=await db.get('marketplace-chat/'+pointer.siteId+'/threads/'+pointer.id+'.json',{type:'json'});
+    if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0)||row.siteId!==pointer.siteId||row.id!==pointer.id)continue;
     const business=await getClientSite(row.siteId);
     if(!discoverableSite(business))continue;
     conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='business'&&m.sent>(row.consumerReadAt||0)).length});
     if(conversations.length>=100)break outer;
    }
-   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000});
+   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
   }
   if(!/^[a-z0-9-]{1,64}$/.test(input.slug||''))throw fail('Invalid business.');
   site=await getClientSiteBySlug(input.slug);
@@ -60,6 +63,10 @@ export default async function handler(req){try{
   const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
   if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
  }else if(owner)throw fail('Conversation unavailable.',404);
+ if(!owner&&(row||input.action==='send')){
+  const indexKey='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json';
+  await db.setJSON(indexKey,{id,siteId:site.siteId},{onlyIfNew:true});
+ }
  if(req.method==='GET')return authJson({ok:true,messages:row?.messages||[]});
  if(input.action==='read'){
   if(!row)return authJson({ok:true});
