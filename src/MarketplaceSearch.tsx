@@ -19,7 +19,7 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
          {marketplaceCategories.map(category=><option key={category.id} value={category.id}>{category[es?'es':'en']}</option>)}
        </select>
      </label>
-     <label className="mk-query-field"><span className="mk-sr-only">{es?'¿Qué estás buscando?':'What are you looking for?'}</span><input type="search" ref={queryInput} name="q" maxLength={120} autoComplete="off" placeholder={es?'Palabra clave':'Keyword'} value={draft.q} onChange={e=>setDraft({...draft,q:e.target.value})}/></label>
+     <label className="mk-query-field"><span className="mk-sr-only">{es?'¿Qué estás buscando?':'What are you looking for?'}</span><input type="search" ref={queryInput} name="q" maxLength={120} autoComplete="off" placeholder={es?'Buscar negocios, servicios o productos...':'Search businesses, services or products...'} value={draft.q} onChange={e=>setDraft({...draft,q:e.target.value})}/></label>
      <button className="mk-search-button" type="submit" aria-label={es?'Buscar':'Search'}><Search size={23} aria-hidden="true"/></button>
     </div>
      <label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio':'Municipality'}</span><MapPin aria-hidden="true" size={18}/><select name="municipio" value={draft.municipio} onChange={e=>applyFilters({...draft,municipio:e.target.value})}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label>
