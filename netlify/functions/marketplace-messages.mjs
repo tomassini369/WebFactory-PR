@@ -10,7 +10,7 @@ const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const RETENTION_MS=7*24*60*60*1000;
 const expiresAt=row=>row&&!row.purged&&!row.legalHold&&Number.isFinite(row.updatedAt)?row.updatedAt+RETENTION_MS:null;
 const expired=row=>expiresAt(row)!==null&&expiresAt(row)<=Date.now();
-const segmentKey=(row,digest)=>'marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+digest+'.json';
+const segmentKey=(row,digest)=>'marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+(row.generation?row.generation+'/':'')+digest+'.json';
 async function archived(db,row,segment){
  if(!valid(segment.digest))throw fail('Invalid history segment.',503);
  const data=await db.get(segmentKey(row,segment.digest),{type:'json',consistency:'strong'});
@@ -129,7 +129,7 @@ export default async function handler(req){try{
  if(duplicate){if(duplicate.text!==input.text.trim())throw fail('Message identifier already used.',409);return authJson({ok:true});}
  if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
 
- const now=Math.max(Date.now(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0)}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
+ const now=Math.max(Date.now(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0),generation:crypto.randomUUID()}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
  const segments=[...(row?.segments||[])];
  while(next.messages.length>200){
   const chunk=next.messages.slice(0,100),digest=hash(JSON.stringify(chunk));
