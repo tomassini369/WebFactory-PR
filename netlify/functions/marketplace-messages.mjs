@@ -1,0 +1,61 @@
+import crypto from 'node:crypto';
+import {assertSameOrigin,requireMarketplaceUser,requireSiteAccess,errorResponse} from '../lib/client-auth.mjs';
+import {readAuthPayload,authJson} from '../lib/auth-gateway.mjs';
+import {clientCommerceStore,clientSiteStore,getClientSiteBySlug} from '../lib/client-store.mjs';
+import {consumerKey,publicConsumer,discoverableSite} from '../lib/marketplace.mjs';
+const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
+const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+export default async function handler(req){try{
+ if(!['GET','POST'].includes(req.method))return new Response(null,{status:405});
+ assertSameOrigin(req);
+ const input=req.method==='POST'?await readAuthPayload(req):Object.fromEntries(new URL(req.url).searchParams);
+ const db=clientCommerceStore(),profiles=clientSiteStore(),owner=input.scope==='owner';
+ let site,authorKey,profile,id;
+ if(owner){
+  if(!/^[\w-]{1,120}$/.test(input.siteId||''))throw fail('Invalid business.');
+  const access=await requireSiteAccess(input.siteId,['owner']);
+  if(access.membership.role!=='owner')throw fail('Owner required.',403);
+  site=access.site;id=input.id;
+ }else{
+  const actor=await requireMarketplaceUser();
+  if(!actor.confirmedAt)throw fail('Confirm email.',403);
+  authorKey=consumerKey(actor.id);profile=await profiles.get(authorKey,{type:'json'});
+  const eligibility=publicConsumer(profile,actor);
+  if(profile?.status!=='active'||eligibility.restricted||eligibility.needsAcceptance)throw fail('Profile unavailable.',403);
+  if(!/^[a-z0-9-]{1,64}$/.test(input.slug||''))throw fail('Invalid business.');
+  site=await getClientSiteBySlug(input.slug);
+  if(!discoverableSite(site))throw fail('Business unavailable.',404);
+  id=hash(site.siteId+':'+actor.id+':'+Number(profile.reviewEpoch||0));
+ }
+ const prefix='marketplace-chat/'+site.siteId+'/';
+ if(owner&&!id&&req.method==='GET'){
+  const conversations=[];
+  outer:for await(const page of db.list({prefix:prefix+'threads/',paginate:true}))for(const blob of page.blobs||[]){
+   const row=await db.get(blob.key,{type:'json'});
+   if(!row||row.siteId!==site.siteId)continue;
+   const p=await profiles.get(row.authorKey,{type:'json'});
+   if(p?.status==='active'&&Number(p.reviewEpoch||0)===row.epoch)conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt});
+   if(conversations.length>=100)break outer;
+  }
+  return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt)});
+ }
+ if(!valid(id))throw fail('Invalid conversation.');
+ const key=prefix+'threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'}),row=saved?.data;
+ if(row){
+  if(row.siteId!==site.siteId||row.id!==id||!owner&&row.authorKey!==authorKey)throw fail('Conversation unavailable.',404);
+  const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
+  if(p?.status!=='active'||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
+ }else if(owner)throw fail('Conversation unavailable.',404);
+ if(req.method==='GET')return authJson({ok:true,messages:row?.messages||[]});
+ if(input.action!=='send'||typeof input.text!=='string'||!input.text.trim()||input.text.length>2000||! /^[a-f0-9-]{36}$/.test(input.messageId||''))throw fail('Invalid message.');
+ const sender=owner?'business':'consumer',messages=row?.messages||[];
+ if(messages.some(m=>m.id===input.messageId&&m.sender===sender))return authJson({ok:true});
+ if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
+ if(messages.length>=1000)throw fail('Conversation limit reached.',409);
+ const now=Date.now(),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0)}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
+ const result=await db.setJSON(key,next,saved?{onlyIfMatch:saved.etag}:{onlyIfNew:true});
+ if(!result.modified)throw fail('Conversation changed; retry.',409);
+ return authJson({ok:true});
+ }catch(e){return errorResponse(e)}}
+export const config={rateLimit:{windowLimit:30,windowSize:60,aggregateBy:['ip']}};
