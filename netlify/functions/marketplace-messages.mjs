@@ -35,7 +35,7 @@ export default async function handler(req){try{
    const row=await db.get(blob.key,{type:'json'});
    if(!row||row.siteId!==site.siteId)continue;
    const p=await profiles.get(row.authorKey,{type:'json'});
-   if(p?.status==='active'&&Number(p.reviewEpoch||0)===row.epoch)conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt});
+   if(p?.status==='active'&&Number(p.reviewEpoch||0)===row.epoch)conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='consumer'&&m.sent>(row.businessReadAt||0)).length});
    if(conversations.length>=100)break outer;
   }
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt)});
@@ -48,6 +48,16 @@ export default async function handler(req){try{
   if(p?.status!=='active'||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
  }else if(owner)throw fail('Conversation unavailable.',404);
  if(req.method==='GET')return authJson({ok:true,messages:row?.messages||[]});
+ if(input.action==='read'){
+  if(!row)return authJson({ok:true});
+  const field=owner?'businessReadAt':'consumerReadAt';
+  const latest=(row.messages||[]).reduce((n,m)=>Math.max(n,m.sent||0),0);
+  if((row[field]||0)>=latest)return authJson({ok:true});
+  if(!saved.etag)throw fail('Concurrency unavailable.',503);
+  const result=await db.setJSON(key,{...row,[field]:latest},{onlyIfMatch:saved.etag});
+  if(!result.modified)throw fail('Conversation changed; retry.',409);
+  return authJson({ok:true});
+ }
  if(input.action!=='send'||typeof input.text!=='string'||!input.text.trim()||input.text.length>2000||! /^[a-f0-9-]{36}$/.test(input.messageId||''))throw fail('Invalid message.');
  const sender=owner?'business':'consumer',messages=row?.messages||[];
  if(messages.some(m=>m.id===input.messageId&&m.sender===sender))return authJson({ok:true});
