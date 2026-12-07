@@ -1,7 +1,7 @@
 import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
 import {MessageCircle,Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,Pencil,Store,UserRoundPlus,Check,ArrowUpRight,Share2} from 'lucide-react'
-import {businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
+import {marketplaceRequest,businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import './consumer-social.css'
 
 function currentView(){
@@ -19,6 +19,8 @@ export function useConsumerView(){
 type Props={lang:'es'|'en';profile:ConsumerProfile}
 export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof currentView>}&Props){
   const es=lang==='es'
+  const [unread,setUnread]=useState(0)
+  useEffect(()=>{let active=true;const controller=new AbortController();const load=async()=>{if(document.visibilityState!=='visible')return;try{const r=await marketplaceRequest('messages?scope=inbox',undefined,controller.signal);if(active)setUnread((r.conversations||[]).reduce((n:number,t:{unread?:number})=>n+(t.unread||0),0))}catch{}};void load();const timer=setInterval(()=>void load(),60000);return()=>{active=false;controller.abort();clearInterval(timer)}},[view])
   const name=profile.name.trim()||(es?'Mi perfil':'My profile')
   const initials=name.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase()
   const links=[
@@ -36,7 +38,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
       <div className="cs-summary"><h1>{name}</h1><div className="cs-stats">{links.filter(link=>link.count!==undefined).map(link=><a key={link.key} href={'#'+link.key}><strong>{link.count}</strong>{link.label}</a>)}</div>{profile.municipality&&<p><MapPin size={16}/>{profile.municipality}, PR</p>}</div>
       <a className="cs-edit" href="#perfil" aria-current={view==='perfil'?'page':undefined}><Pencil size={16}/>{es?'Editar perfil':'Edit profile'}</a>
     </div>
-    <nav className="cs-nav" aria-label={es?'Secciones del perfil':'Profile sections'}>{links.map(({key,label,Icon})=><a key={key} href={'#'+key} aria-current={view===key?'page':undefined}><Icon size={17}/>{label}</a>)}</nav>
+    <nav className="cs-nav" aria-label={es?'Secciones del perfil':'Profile sections'}>{links.map(({key,label,Icon})=><a key={key} href={'#'+key} aria-current={view===key?'page':undefined}><Icon size={17}/>{label}{key==='mensajes'&&unread>0&&<strong aria-label={es?'Mensajes no leídos':'Unread messages'}> ({unread})</strong>}</a>)}</nav>
   </header>
 }
 export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFollow,onSave}:Props&{
