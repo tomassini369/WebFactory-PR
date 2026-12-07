@@ -28,7 +28,7 @@ export function createReviewsHandler({store=clientCommerceStore,profiles=clientS
   rows.sort((a,b)=>b.updatedAt-a.updatedAt);const total=rows.length;
   if(!internal)truncated=total>offset+20;
   const visible=internal?rows:rows.slice(offset,offset+20);
-  return authJson({ok:true,reviews:visible,count:visible.length,total:internal?undefined:total,truncated,nextOffset:truncated?offset+20:null,average:!internal&&total?Math.round(rows.reduce((sum,r)=>sum+r.rating,0)/total*10)/10:null});
+  return authJson({ok:true,reviews:visible,count:visible.length,total:internal?undefined:total,truncated,nextOffset:truncated?offset+20:null,distribution:internal?undefined:[1,2,3,4,5].map(n=>rows.filter(r=>r.rating===n).length),average:!internal&&total?Math.round(rows.reduce((sum,r)=>sum+r.rating,0)/total*10)/10:null});
 
  }
  if(input.action==='moderate'){
@@ -48,7 +48,7 @@ export function createReviewsHandler({store=clientCommerceStore,profiles=clientS
  if(input.action!=='submit')throw fail('Invalid action.');if(input.experienced!==true||input.independent!==true)throw fail('Confirm an independent actual experience.');
  if((business.members||[]).some(m=>String(m.email||'').toLowerCase()===String(actor.email).toLowerCase()||m.userId===actor.id))throw fail('Business insiders cannot submit a review here.',403);
  if(!Number.isInteger(input.rating)||input.rating<1||input.rating>5)throw fail('Rating must be 1–5.');
- const next={...saved?.data,authorEpoch:Number(profile.reviewEpoch||0),id:hash(input.slug+':'+actor.id),slug:input.slug,authorKey:consumerKey(actor.id),alias:text(input.alias,2,40),text:text(input.text,20,2000),rating:input.rating,status:'pending',reason:'',attestationVersion:'2026-10-25-r1',createdAt:saved?.data?.createdAt||clock()};
+ const next={...saved?.data,authorEpoch:Number(profile.reviewEpoch||0),id:hash(input.slug+':'+actor.id),slug:input.slug,authorKey:consumerKey(actor.id),alias:text(input.alias,2,40),text:text(input.text,20,2000),rating:input.rating,status:'published',reason:'',attestationVersion:'2026-10-25-r1',createdAt:saved?.data?.createdAt||clock()};
  return await save(key,saved,next,input.revision);
  async function save(key,saved,next,revision){
   if(!Number.isSafeInteger(revision)||revision!==(saved?.data?.revision||0))throw fail('Review changed; reload.',409);if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);if((next.history||[]).length>50)throw fail('Administrative archival required.',409);
