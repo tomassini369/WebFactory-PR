@@ -28,18 +28,29 @@ export default function MarketplacePushPreference({lang,siteId}:{lang:'es'|'en';
  async function update(enable:boolean){
   if(busy)return
   setMessage('');setBusy(true)
+  let failure=es?'No se pudo guardar la preferencia. Inténtalo de nuevo.':'Could not save your preference. Please try again.'
   let newlyCreated:PushSubscription|null=null
   try{
    const args=siteId?{scope:'owner',siteId}:{}
    if(enable){
-    if(!key||await Notification.requestPermission()!=='granted')throw Error('Not allowed')
+    if(!key)return
+    const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission()
+    if(permission!=='granted'){
+     setMessage(permission==='denied'
+      ?(es?'Las notificaciones están bloqueadas. Permítelas en los ajustes de este sitio.':'Notifications are blocked. Allow them in the site settings.')
+      :(es?'Para activar los avisos, selecciona Permitir cuando el navegador lo solicite.':'Choose Allow when the browser asks to enable alerts.'))
+     return
+    }
+    failure=es?'El servicio de notificaciones aún no está listo. Recarga la página e inténtalo de nuevo.':'The notification service is not ready. Reload the page and try again.'
     const current=await navigator.serviceWorker.getRegistration()
     if(!current?.active)throw Error('Retry when the app is ready')
+    failure=es?'El navegador no pudo registrar este dispositivo para notificaciones.':'The browser could not register this device for notifications.'
     const serverKey=applicationKey(key)
     let existing=await current.pushManager.getSubscription()
     const existingKey=existing?.options.applicationServerKey
     if(existing&&(!existingKey||String(new Uint8Array(existingKey))!==String(serverKey))){await existing.unsubscribe();existing=null}
     const subscription=existing||(newlyCreated=await current.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:serverKey}))
+    failure=es?'No se pudo guardar la suscripción. Inténtalo de nuevo.':'Could not save the subscription. Please try again.'
     await marketplaceRequest('push',{...args,action:'subscribe',subscription:subscription.toJSON(),lang})
     setSub(subscription);setMessage(es?'Avisos activados en este dispositivo.':'Alerts are on for this device.')
    }else if(sub){
@@ -49,7 +60,7 @@ export default function MarketplacePushPreference({lang,siteId}:{lang:'es'|'en';
    }
   }catch{
    await newlyCreated?.unsubscribe().catch(()=>{})
-   setMessage(es?'No se pudo cambiar el aviso. Verifica el permiso del navegador.':'Could not change alerts. Check your browser permission.')
+   setMessage(failure)
   }finally{setBusy(false)}
  }
  return <div>
