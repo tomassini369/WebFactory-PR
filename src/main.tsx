@@ -34,6 +34,20 @@ function configureInstallableApp() {
   document.title = 'WebFactory PR'
 }
 
+// Some installed iPhone apps launch with a desktop-sized layout viewport.
+const portrait = window.matchMedia('(orientation: portrait)')
+const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]')
+if (viewport && window.matchMedia('(display-mode: standalone)').matches && /iPhone/.test(navigator.userAgent)) {
+  const original = viewport.content
+  const fitInstalledPhone = () => {
+    viewport.content = portrait.matches
+      ? original.replace('width=device-width', 'width=' + Math.min(screen.width, screen.height))
+      : original
+  }
+  fitInstalledPhone()
+  portrait.addEventListener('change', fitInstalledPhone)
+}
+
 configureInstallableApp()
 window.addEventListener('wf-route-change',configureInstallableApp)
 
