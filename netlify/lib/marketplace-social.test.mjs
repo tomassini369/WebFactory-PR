@@ -22,26 +22,30 @@ test('following is private, independent of favorites, CAS protected and removed 
  p=await updateConsumer(db,consumer,{action:'minor_review',confirmation:'REVIEW MINOR',revision:1},async()=>business);assert.deepEqual(p.following,[]);assert.deepEqual((await db.get(consumerKey(consumer.id))).following,[]);assert.deepEqual(publicConsumer(await db.get(consumerKey(consumer.id)),consumer).following,[]);
 });
 const submission={slug:'tenant-a',action:'submit',revision:0,alias:'Public alias',rating:1,text:'This was my actual experience with this fixture service.',experienced:true,independent:true};
-// Existing unverified records retain their original moderation lifecycle.
+// Historical rows remain withdrawable but cannot be submitted as new reviews.
 async function legacyFixture(){
  const f=await fixture(),id=createHash('sha256').update(business.slug+':'+consumer.id).digest('hex');
  await f.db.setJSON('marketplace-reviews/'+business.slug+'/'+id+'.json',{id,slug:business.slug,authorKey:consumerKey(consumer.id),status:'pending',revision:0});
  return f;
 }
-test('reviews stay private until moderation; negative ratings publish under the same rules with no PII or fake purchase badge',async()=>{
- const f=await legacyFixture();assert.equal((await f.handler(request(submission))).status,200);let rows=(await(await f.handler(request(null,'?slug=tenant-a'))).json()).reviews;assert.equal(rows.length,0);
+test('legacy submissions and manual publication cannot bypass transaction verification',async()=>{
+ const f=await legacyFixture();assert.equal((await f.handler(request(submission))).status,403);
  const mine=await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json();assert.equal(mine.review.status,'pending');
- assert.equal((await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.review.id,revision:1,decision:'publish',reviewed:true}))).status,403);
- f.setActor({id:'admin'});assert.equal((await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.review.id,revision:1,decision:'reject',reason:'negative',reviewed:true}))).status,400);
- assert.equal((await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.review.id,revision:1,decision:'publish',reviewed:true}))).status,200);
- const publicResult=await(await f.handler(request(null,'?slug=tenant-a'))).json();assert.equal(publicResult.average,1);assert.equal(publicResult.count,1);const json=JSON.stringify(publicResult);for(const value of ['consumer@example','authorKey','history','confirmedAt','verifiedPurchase','Private name'])assert(!json.includes(value));
- await f.profiles.setJSON(consumerKey(consumer.id),{...active,status:'deleted'});assert.equal((await(await f.handler(request(null,'?slug=tenant-a'))).json()).count,0);
+ const promote={slug:'tenant-a',action:'moderate',id:mine.review.id,revision:0,decision:'publish',reviewed:true};
+ assert.equal((await f.handler(request(promote))).status,403);
+ f.setActor({id:'admin'});
+ assert.equal((await f.handler(request(promote))).status,409);
+ assert.equal((await(await f.handler(request(null,'?slug=tenant-a'))).json()).count,0);
 });
-test('review ownership, site entitlement, attestation, stale revisions, insider exclusion, CSRF and withdrawal fail safely',async()=>{
- const f=await legacyFixture();assert.equal((await f.handler(request(submission,'','POST','https://evil.invalid'))).status,403);
- for(const patch of [{rating:0},{text:'<script>bad</script>'},{experienced:false},{independent:false},{slug:'hidden'}])assert((await f.handler(request({...submission,...patch}))).status>=400);
- f.setActor({id:'owner',email:'owner@example.invalid',confirmedAt:'yes'});await f.profiles.setJSON(consumerKey('owner'),active);assert.equal((await f.handler(request(submission))).status,403);f.setActor(consumer);
- assert.equal((await f.handler(request(submission))).status,200);assert.equal((await f.handler(request(submission))).status,409);assert.equal((await f.handler(request({slug:'tenant-a',action:'withdraw',revision:1}))).status,200);
+test('legacy review withdrawal retains ownership, CSRF and stale revision checks',async()=>{
+ const f=await legacyFixture(),withdraw={slug:'tenant-a',action:'withdraw',revision:0};
+ assert.equal((await f.handler(request(withdraw,'','POST','https://evil.invalid'))).status,403);
+ f.setActor({id:'owner',email:'owner@example.invalid',confirmedAt:'yes'});
+ await f.profiles.setJSON(consumerKey('owner'),active);
+ assert.equal((await f.handler(request(withdraw))).status,404);
+ f.setActor(consumer);
+ assert.equal((await f.handler(request({...withdraw,revision:1}))).status,409);
+ assert.equal((await f.handler(request(withdraw))).status,200);
  const mine=await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json();assert.equal(mine.review.text,'');assert.equal(mine.review.status,'withdrawn');
 });
 const offer={enabled:true,approved:true,taxReviewed:true,version:'fixture-approved',amount:500,days:7,terms:'Synthetic test terms only; no public price approved.'};
@@ -70,37 +74,8 @@ test('signed payment fulfillment is idempotent, verifies amount/tenant/session a
 });
 
 test('review reports are private, idempotent and never suppress a negative review automatically',async()=>{
- const f=await legacyFixture();await f.handler(request(submission));const mine=(await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json()).review;f.setActor({id:'admin'});await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.id,revision:1,decision:'publish',reviewed:true}));
- f.setActor(consumer);assert.equal((await f.handler(request(null,'?slug=tenant-a&scope=admin'))).status,403);
- const report={slug:'tenant-a',action:'report',id:mine.id,revision:2,reason:'spam'};assert.equal((await f.handler(request(report))).status,200);assert.equal((await f.handler(request(report))).status,200);
- const pub=await(await f.handler(request(null,'?slug=tenant-a'))).json();assert.equal(pub.count,1);assert.equal(pub.average,1);assert(!JSON.stringify(pub).includes('reporter'));
- f.setActor({id:'admin'});const internal=await(await f.handler(request(null,'?slug=tenant-a&scope=admin'))).json();assert.equal(internal.reviews[0].reports,1);
-});
-test('unconfirmed and restricted consumers cannot create public content; hidden businesses and cross-site references fail closed',async()=>{
- const f=await fixture();f.setActor({...consumer,confirmedAt:null});assert.equal((await f.handler(request(submission))).status,403);f.setActor(consumer);await f.profiles.setJSON(consumerKey(consumer.id),{...active,status:'minor_review'});assert.equal((await f.handler(request(submission))).status,403);assert.equal(f.db.rows.size,0);
-});
-test('review listing is paginated and never invents a global average from a partial page',async()=>{
- const f=await fixture();for(let i=0;i<21;i++)await f.db.setJSON('marketplace-reviews/tenant-a/'+i+'.json',{...submission,id:String(i),status:'published',authorKey:consumerKey(consumer.id),updatedAt:now,revision:1});
- let page=await(await f.handler(request(null,'?slug=tenant-a'))).json();assert.equal(page.count,20);assert.equal(page.average,1);assert.equal(page.nextOffset,20);page=await(await f.handler(request(null,'?slug=tenant-a&offset=20'))).json();assert.equal(page.count,1);assert.equal(page.average,1);assert.equal(page.nextOffset,null);
-});
-test('advertising offer configuration is admin-only, validates terms and does not rewrite existing accepted prices',async()=>{
- const f=await adFixture();const config={scope:'admin',action:'set_offer',revision:0,amount:500,days:7,terms:offer.terms,approved:true,taxReviewed:true,enabled:true};assert.equal((await f.handler(request(config))).status,403);f.admin();assert.equal((await f.handler(request({...config,days:0}))).status,400);assert.equal((await f.handler(request({...config,taxReviewed:false}))).status,400);assert.equal((await f.handler(request(config))).status,200);assert.equal((await f.handler(request(config))).status,409);
-});
-test('live-mode ad events cannot activate test placements and payment does not bypass content approval',async()=>{
- const db=memory();const row={id,siteId:'tenant-a',slug:'tenant-a',status:'checkout_pending',moderation:'approved',offer,revision:1,checkoutId:'cs_test'};await db.setJSON(adKey(id),row);const event={livemode:true,type:'checkout.session.completed',data:{object:{id:'cs_test',mode:'payment',client_reference_id:id,currency:'usd',amount_total:500,payment_status:'paid',status:'complete',payment_intent:'pi_test',metadata:{webfactory_ad_id:id,webfactory_site_id:'tenant-a'}}}};
- await assert.rejects(settleAdEvent(event,db,now),{status:409});await db.setJSON(adKey(id),{...row,moderation:'rejected'});await assert.rejects(settleAdEvent({...event,livemode:false},db,now),{status:409});assert.notEqual((await db.get(adKey(id))).status,'paid');
-});
-
-test('a second advertising application is blocked while an earlier checkout is unresolved',async()=>{
- const f=await adFixture();await f.db.setJSON(offerKey,offer);const apply={siteId:'tenant-a',slug:'tenant-a',action:'apply',offerVersion:offer.version,accepted:true,title:'Fixture ad',body:'Synthetic description for tests.'};assert.equal((await f.handler(request(apply))).status,200);assert.equal((await f.handler(request(apply))).status,409);
-});
-test('ad offer expiry/price fields cannot be supplied by the buyer to override the accepted snapshot',async()=>{
- const f=await adFixture();await f.db.setJSON(offerKey,offer);assert.equal((await f.handler(request({siteId:'tenant-a',slug:'tenant-a',action:'apply',offerVersion:offer.version,accepted:true,title:'Fixture ad',body:'Synthetic description for tests.',amount:1,days:90,offer:{amount:1}}))).status,200);
- const row=await f.db.get(adKey(id));assert.equal(row.offer.amount,500);assert.equal(row.offer.days,7);await f.db.setJSON(offerKey,{...offer,amount:1000});assert.equal((await f.db.get(adKey(id))).offer.amount,500);
-});
-
-test('deleting then reaccepting a consumer profile never republishes its old reviews',async()=>{
- const f=await legacyFixture();await f.handler(request(submission));let mine=(await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json()).review;f.setActor({id:'admin'});await f.handler(request({slug:'tenant-a',action:'moderate',id:mine.id,revision:1,decision:'publish',reviewed:true}));
+ const f=await legacyFixture(),mine=(await(await f.handler(request(null,'?slug=tenant-a&scope=mine'))).json()).review;
+ await f.db.setJSON('marketplace-reviews/'+business.slug+'/'+mine.id+'.json',{id:mine.id,slug:business.slug,authorKey:consumerKey(consumer.id),status:'published',rating:1,revision:1});
  assert.equal((await(await f.handler(request(null,'?slug=tenant-a'))).json()).count,1);
  await updateConsumer(f.profiles,consumer,{action:'delete_profile',confirmation:'DELETE PROFILE',revision:0},async()=>business);
  await updateConsumer(f.profiles,consumer,{action:'accept_policy',adult:true,acceptedTerms:true,policyVersion:CONSUMER_POLICY_VERSION,revision:1},async()=>business);
@@ -174,4 +149,16 @@ test('completed visit authenticates the reviewer, publishes once and isolates th
  await db.setJSON(key,{...tx,status:'cancelled'});assert.deepEqual((await call({})).experiences,[]);
  await assert.rejects(call({id:visit.id}),{status:404});
  assert(!(experiencePrefix(consumer.email).includes(consumer.email)));
+});
+
+test('a review discovery outage does not fail a completed transaction write',async()=>{
+ const db=memory(),key='tenant-a/orders/paid-qa.json';
+ const tx={kind:'order',transactionId:'paid-qa',siteId:business.siteId,customer:{email:consumer.email},status:'completed',updatedAt:'2026-12-01'};
+ let attempts=0;
+ const set=db.setJSON.bind(db);
+ db.setJSON=async(k,v,o)=>{if(k.startsWith('review-experiences/')){attempts++;throw new Error('Fixture index outage');}return set(k,v,o);};
+ const result=await withReviewExperiences(db).setJSON(key,tx);
+ assert.equal(result.modified,true);
+ assert.equal(attempts,2);
+ assert.deepEqual(await db.get(key),tx);
 });

@@ -709,8 +709,17 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
 }
 .mk-street-page .mk-hero { background: transparent; }
 .mk-street-page .mk-hero::before { content: none; }
+/* Keep the entire street visible; limit the readability surface to the copy. */
+.mk-street-page .mk-hero-copy {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mk-canvas) 90%, transparent);
+}
 .mk-street-page .mk-hero h1,
-.mk-street-page .mk-hero h1 span { color: var(--mk-text); text-shadow: none; }
+.mk-street-page .mk-hero h1 span,
+.mk-street-page .mk-hero .mk-lead { color: var(--mk-text); text-shadow: none; }
 .mk-street-page .mk-section-heading {
   background: color-mix(in srgb, var(--mk-canvas) 50%, transparent);
   border: 1px solid color-mix(in srgb, var(--mk-text) 12%, transparent);

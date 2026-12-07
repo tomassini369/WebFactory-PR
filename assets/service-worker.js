@@ -58,3 +58,27 @@ self.addEventListener("fetch", (event) => {
     fetch(event.request).catch(() => caches.match(event.request))
   );
 });
+
+const PRIVATE_INBOX_PATHS = new Set(['/cuenta#mensajes','/cuenta#resenas','/client-admin?seccion=messages','/client-admin?seccion=reviews']);
+self.addEventListener('push',event=>{
+  let payload;
+  try{payload=event.data?.json();}catch{return;}
+  if(!payload||!PRIVATE_INBOX_PATHS.has(payload.path))return;
+  const spanish=payload.title==='Nuevo mensaje privado';
+  event.waitUntil(self.registration.showNotification(spanish?'Nuevo mensaje privado':'New private message',{
+    body:spanish?'Abre WebFactory PR para verlo.':'Open WebFactory PR to view it.',
+    icon:'/mobile-app-icon-192.png',tag:'webfactory-private-inbox',data:{path:payload.path}
+  }));
+});
+self.addEventListener('notificationclick',event=>{
+  const path=event.notification.data?.path;
+  if(!PRIVATE_INBOX_PATHS.has(path))return;
+  event.notification.close();
+  const target=new URL(path,self.location.origin).href;
+  event.waitUntil((async()=>{
+    const tabs=await self.clients.matchAll({type:'window'});
+    const open=tabs.find(tab=>tab.url===target);
+    if(open)await open.focus();
+    else await self.clients.openWindow(target);
+  })());
+});

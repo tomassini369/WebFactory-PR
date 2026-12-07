@@ -47,14 +47,19 @@ try{
    return r.fulfill({status:500,json:{ok:false,message:'Unexpected private request'}})
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
-  try{await page.locator('.mk-business-card').waitFor()}catch(error){
+  try{await page.locator('.mk-directory-rail .mk-feed-tile').waitFor()}catch(error){
    await page.screenshot({path:`${artifact}/load-failure-${width}-${theme}-${lang}-${engine}.png`,fullPage:true}).catch(()=>{});
    const rendered=await page.locator('body').innerText({timeout:2000}).catch(()=>'Page unavailable');
    console.error('CONSUMER_LOAD_FAILURE',JSON.stringify({engine,width,theme,lang,pageErrors:errors,assetFailures,rendered:rendered.slice(0,1800)}));throw error;
   }
   await overflow(page)
-  assert.equal(await page.locator('.mk-business-info h3').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
-  await page.locator('.mk-view-business').click();await page.locator('.mk-profile-intro').waitFor();assert.equal(new URL(page.url()).pathname,'/negocios/qa-fixture');const visitorReturn=page.locator('.wf-consumer-return');await visitorReturn.waitFor();assert.equal(await visitorReturn.getAttribute('href'),'/');await overflow(page)
+  const tile=page.locator('.mk-directory-rail .mk-feed-tile')
+  assert.equal(await tile.locator('strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
+  await tile.click()
+  await page.waitForURL('**/#feed-negocios/qa-fixture')
+  const feedProfile=page.locator('.mk-directory-feed .cs-card header a')
+  assert.equal(await feedProfile.getAttribute('href'),'/negocios/qa-fixture?desde=marketplace')
+  await feedProfile.click();await page.locator('.mk-profile-intro').waitFor();assert.equal(new URL(page.url()).pathname,'/negocios/qa-fixture');const visitorReturn=page.locator('.wf-consumer-return');await visitorReturn.waitFor();assert.equal(await visitorReturn.getAttribute('href'),'/');await overflow(page)
   await page.locator('.mk-gallery-open').click();assert(await page.locator('dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('dialog').evaluate(n=>n.open))
   const serviceLink=new URL(await page.locator('.mk-service-grid a').getAttribute('href'),origin);assert.equal(serviceLink.pathname,'/sites/qa-fixture');assert.equal(serviceLink.searchParams.get('item'),'test-service');assert.equal(serviceLink.searchParams.get('desde'),'marketplace');assert(!await page.locator('#servicios').innerText().then(t=>/142|4\.9/.test(t)))
   await page.locator('.mk-profile-actions a').first().click();await page.locator('.mk-auth-card input[type=email]').waitFor();assert.equal(new URL(page.url()).pathname,'/cuenta');await overflow(page)

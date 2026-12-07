@@ -1,3 +1,5 @@
+import {consumerPushScope,ownerPushScope,notifyMarketplacePush} from '../lib/marketplace-push.mjs';
+import {chatExpiresAt as expiresAt,chatExpired as expired} from '../lib/marketplace-chat-policy.mjs';
 import crypto from 'node:crypto';
 import {assertSameOrigin,requireMarketplaceUser,requireSiteAccess,errorResponse} from '../lib/client-auth.mjs';
 import {readAuthPayload,authJson} from '../lib/auth-gateway.mjs';
@@ -7,9 +9,6 @@ const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 
-const RETENTION_MS=7*24*60*60*1000;
-const expiresAt=row=>row&&!row.purged&&!row.legalHold&&Number.isFinite(row.updatedAt)?row.updatedAt+RETENTION_MS:null;
-const expired=row=>expiresAt(row)!==null&&expiresAt(row)<=Date.now();
 const segmentKey=(row,digest)=>'marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+(row.generation?row.generation+'/':'')+digest+'.json';
 async function archived(db,row,segment){
  if(!valid(segment.digest))throw fail('Invalid history segment.',503);
@@ -27,19 +26,23 @@ async function unread(db,row,sender,through){
  return count;
 }
 
-export default async function handler(req){try{
+export function createMessagesHandler({
+ store=clientCommerceStore,profileStore=clientSiteStore,consumer=requireMarketplaceUser,
+ accessSite=requireSiteAccess,siteById=getClientSite,siteBySlug=getClientSiteBySlug,clock=Date.now,notify=notifyMarketplacePush
+}={}){
+ return async function handler(req){try{
  if(!['GET','POST'].includes(req.method))return new Response(null,{status:405});
  assertSameOrigin(req);
  const input=req.method==='POST'?await readAuthPayload(req):Object.fromEntries(new URL(req.url).searchParams);
- const db=clientCommerceStore(),profiles=clientSiteStore(),owner=input.scope==='owner';
+ const db=store(),profiles=profileStore(),owner=input.scope==='owner';
  let site,authorKey,profile,id;
  if(owner){
   if(!/^[\w-]{1,120}$/.test(input.siteId||''))throw fail('Invalid business.');
-  const access=await requireSiteAccess(input.siteId,['owner']);
+  const access=await accessSite(input.siteId,['owner']);
   if(access.membership.role!=='owner')throw fail('Owner required.',403);
   site=access.site;id=input.id;
  }else{
-  const actor=await requireMarketplaceUser();
+  const actor=await consumer();
   if(!actor.confirmedAt)throw fail('Confirm email.',403);
   authorKey=consumerKey(actor.id);profile=await profiles.get(authorKey,{type:'json'});
   const eligibility=publicConsumer(profile,actor);
@@ -53,15 +56,15 @@ export default async function handler(req){try{
     if(!pointer||!valid(pointer.id)||! /^[\w-]{1,120}$/.test(pointer.siteId||''))continue;
     const row=await db.get('marketplace-chat/'+pointer.siteId+'/threads/'+pointer.id+'.json',{type:'json'});
     if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0)||row.siteId!==pointer.siteId||row.id!==pointer.id)continue;
-    const business=await getClientSite(row.siteId);
-    if(!discoverableSite(business)||expired(row)||row.purging||row.purged)continue;
+    const business=await siteById(row.siteId);
+    if(!discoverableSite(business)||expired(row,clock())||row.purging||row.purged)continue;
     conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
     if(conversations.length>=100)break outer;
    }
    return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
   }
   if(!/^[a-z0-9-]{1,64}$/.test(input.slug||''))throw fail('Invalid business.');
-  site=await getClientSiteBySlug(input.slug);
+  site=await siteBySlug(input.slug);
   if(!discoverableSite(site))throw fail('Business unavailable.',404);
   id=hash(site.siteId+':'+actor.id+':'+Number(profile.reviewEpoch||0));
  }
@@ -71,7 +74,7 @@ export default async function handler(req){try{
   outer:for await(const page of db.list({prefix:prefix+'threads/',paginate:true}))for(const blob of page.blobs||[]){
    if(++scanned>2000)break outer;
    const row=await db.get(blob.key,{type:'json'});
-   if(!row||expired(row)||row.purging||row.purged||row.siteId!==site.siteId||!valid(row.id)||blob.key!==prefix+'threads/'+row.id+'.json'||typeof row.authorKey!=='string'||!Number.isSafeInteger(row.epoch))continue;
+   if(!row||expired(row,clock())||row.purging||row.purged||row.siteId!==site.siteId||!valid(row.id)||blob.key!==prefix+'threads/'+row.id+'.json'||typeof row.authorKey!=='string'||!Number.isSafeInteger(row.epoch))continue;
    const p=await profiles.get(row.authorKey,{type:'json'});
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
@@ -87,8 +90,9 @@ export default async function handler(req){try{
   const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
   if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
  }else if(owner)throw fail('Conversation unavailable.',404);
+ const retentionEvents=row?.retentionEvents;
  if(row?.purged){if(owner)return authJson({ok:true,messages:[],expired:true,nextBefore:null});row=undefined;}
- if(row?.purging||expired(row)){if(req.method==='GET')return authJson({ok:true,messages:[],expired:true,nextBefore:null});throw fail('Conversation expired; cleanup pending.',410);}
+ if(row?.purging||expired(row,clock())){if(req.method==='GET')return authJson({ok:true,messages:[],expired:true,nextBefore:null});throw fail('Conversation expired; cleanup pending.',410);}
  if(!owner&&row){
   const indexKey='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json';
   await db.setJSON(indexKey,{id,siteId:site.siteId},{onlyIfNew:true});
@@ -103,7 +107,7 @@ export default async function handler(req){try{
    history=[...(await archived(db,row,s)).filter(m=>m.sent<before),...history];
   }
   const messages=history.slice(-50);
-  return authJson({ok:true,messages,generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
+  return authJson({ok:true,messages,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
  }
  if(input.action==='read'){
   if(!row)return authJson({ok:true});
@@ -129,7 +133,7 @@ export default async function handler(req){try{
  if(duplicate){if(duplicate.text!==input.text.trim())throw fail('Message identifier already used.',409);return authJson({ok:true});}
  if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
 
- const now=Math.max(Date.now(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0),generation:crypto.randomUUID()}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
+ const now=Math.max(clock(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0),generation:crypto.randomUUID(),...(retentionEvents?{retentionEvents}:{})}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
  const segments=[...(row?.segments||[])];
  while(next.messages.length>200){
   const chunk=next.messages.slice(0,100),digest=hash(JSON.stringify(chunk));
@@ -140,6 +144,9 @@ export default async function handler(req){try{
  next.segments=segments;
  const result=await db.setJSON(key,next,saved?{onlyIfMatch:saved.etag}:{onlyIfNew:true});
  if(!result.modified)throw fail('Conversation changed; retry.',409);
+ await notify({db,site,scope:owner?consumerPushScope(next.authorKey,next.epoch):ownerPushScope(site.siteId),route:'messages'}).catch(()=>{});
  return authJson({ok:true});
- }catch(e){return errorResponse(e)}}
+ }catch(e){return errorResponse(e)}};
+}
+export default createMessagesHandler();
 export const config={rateLimit:{windowLimit:30,windowSize:60,aggregateBy:['ip']}};

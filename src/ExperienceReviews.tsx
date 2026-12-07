@@ -1,10 +1,11 @@
 import {useEffect,useState} from 'react'
+import {startVisiblePolling} from './visible-polling'
 import {marketplaceRequest} from './marketplace-api'
 import './experience-reviews.css'
 
 type Review={id:string;alias:string;text:string;rating:number;revision:number;reply:string;resolved:boolean;kind?:string;status?:string}
 type Visit={id:string;name:string;item:string;photo?:string;kind:string;date:string;review:Review|null}
-type Message={sender:string;text:string;sent:number}
+type Message={id?:string;sender:string;text:string;sent:number}
 type Props={es:boolean;siteId?:string;alias?:string}
 
 export default function ExperienceReviews({es,siteId,alias=''}:Props){
@@ -33,20 +34,22 @@ export default function ExperienceReviews({es,siteId,alias=''}:Props){
 
 function ReviewDetail({es,siteId,alias,visit,review,url,id,onSaved}:Props&{visit?:Visit;review?:Review|null;url:string;id:string;onSaved:()=>void}){
  const t=(a:string,b:string)=>es?a:b
- const [rating,setRating]=useState(0)
+ const [rating,setRating]=useState(0),[expiresAt,setExpiresAt]=useState<number|null>(null)
  const [messages,setMessages]=useState<Message[]>([]),[channel,setChannel]=useState<'reply'|'message'>('message'),[busy,setBusy]=useState(false),[error,setError]=useState(false),[epoch,setEpoch]=useState(0)
  const published=review?.status==='published'||(siteId&&review)
  useEffect(()=>{if(!published||channel!=='message')return
- let active=true
- const load=()=>marketplaceRequest(url+'&id='+encodeURIComponent(id)).then(d=>{if(active)setMessages(d.messages)}).catch(()=>{if(active)setError(true)})
- void load();const timer=setInterval(()=>{if(!document.hidden)void load()},30000)
- return ()=>{active=false;clearInterval(timer)}},[url,id,epoch,channel,!!published])
+ const polling=startVisiblePolling(async signal=>{
+  try{const data=await marketplaceRequest(url+'&id='+encodeURIComponent(id),undefined,signal)
+   if(!signal.aborted){setMessages(data.messages||[]);setExpiresAt(data.expiresAt??null)}
+  }catch{if(!signal.aborted)setError(true)}
+ },30000,{timeoutMs:10000})
+ return polling.stop},[url,id,epoch,channel,!!published])
  useEffect(()=>{document.getElementById('wr-detail')?.focus()},[id])
  return <article id="wr-detail" tabIndex={-1}><h3>{visit?.name||review?.alias}</h3>{review&&<><strong>{review.rating}/5</strong><p>{review.text}</p>{review.reply&&<blockquote>{review.reply}</blockquote>}</>}
- {published&&<><nav>{siteId&&<button aria-pressed={channel==='reply'} onClick={()=>setChannel('reply')}>{t('Respuesta pública','Public reply')}</button>}<button aria-pressed={channel==='message'} onClick={()=>setChannel('message')}>{t('Mensajes privados','Private messages')}</button></nav>{channel==='message'&&messages.map((m,i)=><p key={i}><b>{m.sender==='business'?t('Negocio','Business'):t('Consumidor','Consumer')}</b> · {m.text}</p>)}</>}
+ {published&&<><nav>{siteId&&<button aria-pressed={channel==='reply'} onClick={()=>setChannel('reply')}>{t('Respuesta pública','Public reply')}</button>}<button aria-pressed={channel==='message'} onClick={()=>setChannel('message')}>{t('Mensajes privados','Private messages')}</button></nav>{channel==='message'&&<><p>{t('El historial vence tras 7 días de inactividad, salvo conservación requerida.','History expires after 7 days of inactivity unless retention is required.')}</p>{expiresAt!==null&&expiresAt-Date.now()<=86400000&&<p role="status">{t('Esta conversación vence en las próximas 24 horas.','This conversation expires within the next 24 hours.')}</p>}<div role="log">{messages.map(m=><p key={m.sender+':'+(m.id??m.sent)}><b>{m.sender==='business'?t('Negocio','Business'):t('Consumidor','Consumer')}</b> · {m.text}</p>)}</div>{siteId&&<small style={{overflowWrap:'anywhere'}}>{t('Referencia','Reference')}: {siteId} / {id}</small>}</>}</>}
  {(!review||published)&&<form key={channel} onSubmit={async e=>{e.preventDefault();const form=e.currentTarget,data=new FormData(form);setBusy(true);setError(false)
  try{const action=review?channel:'publish';await marketplaceRequest('reviews',{scope:siteId?'owner':'experiences',siteId,id,action,revision:review?.revision||0,text:data.get('text'),alias:data.get('alias'),rating:Number(data.get('rating')),independent:data.has('independent'),messageId:crypto.randomUUID()});if(action==='message'){form.reset();setEpoch(v=>v+1)}else onSaved()}catch{setError(true)}finally{setBusy(false)}}}>
- {!review&&<><label>{t('Nombre público','Public name')}<input name="alias" defaultValue={alias} minLength={2} maxLength={40} required/></label><fieldset className="wr-stars"><legend>{t('Puntuación','Rating')}</legend>{[1,2,3,4,5].map(n=><label key={n}><input type="radio" name="rating" value={n} checked={rating===n} required onChange={()=>setRating(n)} aria-label={n+' / 5'}/><span aria-hidden="true">{n<=rating?'★':'☆'}</span></label>)}</fieldset></>}
+ {!review&&<><p>{t('Tu nombre público y tu reseña serán visibles. No incluyas datos personales.','Your public name and review will be visible. Do not include personal information.')}</p><label>{t('Nombre público','Public name')}<input name="alias" defaultValue={alias} minLength={2} maxLength={40} required/></label><fieldset className="wr-stars"><legend>{t('Puntuación','Rating')}</legend>{[1,2,3,4,5].map(n=><label key={n}><input type="radio" name="rating" value={n} checked={rating===n} required onChange={()=>setRating(n)} aria-label={n+' / 5'}/><span aria-hidden="true">{n<=rating?'★':'☆'}</span></label>)}</fieldset></>}
  <label>{review?(channel==='message'?t('Mensaje privado','Private message'):t('Respuesta pública','Public reply')):t('Tu experiencia','Your experience')}<textarea name="text" minLength={review?1:20} maxLength={2000} required/></label>
  {!review&&<label><input name="independent" type="checkbox" required/> {t('No trabajo para este negocio ni recibí incentivos.','I do not work for this business or receive incentives.')}</label>}
  <button disabled={busy}>{review?(channel==='message'?t('Enviar mensaje privado','Send private message'):t('Publicar respuesta','Publish reply')):t('Publicar reseña','Publish review')}</button></form>}

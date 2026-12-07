@@ -141,7 +141,7 @@ try{
   const posts=page.locator('.mp-post:visible')
   await posts.first().waitFor()
   assert.equal(await posts.count(),2)
-  await page.locator('.mk-feed-back').click()
+  await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').click()
   const sponsor=page.locator('.mk-sponsor-rail a').nth(1)
   const title=await sponsor.locator('strong').innerText()
   await sponsor.click()

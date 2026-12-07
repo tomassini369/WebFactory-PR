@@ -1,3 +1,5 @@
+import {notifyMarketplacePush,consumerPushScope,ownerPushScope} from './marketplace-push.mjs';
+import {reviewChat} from './review-chat.mjs';
 import {consumerKey,publicConsumer,discoverableSite} from './marketplace.mjs';
 import {completedExperience,experienceId,experiencePrefix,normalizedEmail} from './review-experiences.mjs';
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
@@ -10,10 +12,10 @@ async function rows(db,prefix){
   return result;
 }
 function clean(value,min,max){
-  if(typeof value!=='string'||value.trim().length<min||value.length>max||/[<>]/.test(value))throw fail('Invalid text.');
+  if(typeof value!=='string'||value.trim().length<min||value.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f<>]/.test(value))throw fail('Invalid text.');
   return value.trim();
 }
-export async function experienceReviews({input,method,db,profiles,user,getSite,owner}){
+export async function experienceReviews({input,method,db,profiles,user,getSite,owner,notify=notifyMarketplacePush}){
   const asOwner=input.scope==='owner';
   let actor,profile,business,authorKey;
   if(asOwner){
@@ -68,17 +70,18 @@ export async function experienceReviews({input,method,db,profiles,user,getSite,o
   const key=prefix+business.slug+'/'+input.id+'.json';
   const saved=await db.getWithMetadata(key,{type:'json'}),r=saved?.data;
   if(r&&(r.siteId!==business.siteId||!asOwner&&r.authorKey!==authorKey))throw fail('Review unavailable.',404);
-  const messages='review-messages/'+business.siteId+'/'+input.id+'/';
   if(r){
     const author=asOwner?await profiles.get(r.authorKey,{type:'json'}):profile;
     if(author?.status!=='active'||Number(author.reviewEpoch||0)!==r.authorEpoch)throw fail('Review unavailable.',404);
   }
-  if(method==='GET')return {messages:r?.status==='published'?(await rows(db,messages)).sort((a,b)=>a.sent-b.sent):[]};
-  if(input.action==='message'){
-    if(r?.status!=='published')throw fail('Review unavailable.',409);
-    if(!/^[a-f0-9-]{36}$/.test(input.messageId||''))throw fail('Invalid message.');
-    const sent=Date.now(),sender=asOwner?'business':'consumer';
-    await db.setJSON(messages+sender+'-'+input.messageId+'.json',{sender,text:clean(input.text,1,2000),sent},{onlyIfNew:true});
+  if(method==='GET'||input.action==='message'){
+    if(r?.status!=='published'){
+      if(method==='GET')return {messages:[],expiresAt:null};
+      throw fail('Review unavailable.',409);
+    }
+    const result=await reviewChat({db,siteId:business.siteId,id:input.id,owner:asOwner,method,messageId:input.messageId,text:input.text});
+    if(method==='GET')return result;
+    if(result.added)await notify({db,site:business,scope:asOwner?consumerPushScope(r.authorKey,r.authorEpoch):ownerPushScope(business.siteId),route:'review'}).catch(()=>{});
     return {};
   }
   if(input.revision!==(r?.revision||0)||saved&&!saved.etag)throw fail('Reload review.',409);

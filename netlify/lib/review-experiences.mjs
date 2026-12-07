@@ -19,8 +19,16 @@ export async function indexReviewExperience(store,key,row){
 export function withReviewExperiences(store){
   return new Proxy(store,{get(target,prop){
     if(prop==='setJSON')return async(key,row,options)=>{
-      await indexReviewExperience(target,key,row);
-      return target.setJSON(key,row,options);
+      // Discovery is not a payment, booking, or inventory write prerequisite.
+      // On a transient index error, finish the canonical update first; the
+      // review endpoint never trusts a pointer without rechecking that update.
+      let retry=false;
+      try{await indexReviewExperience(target,key,row);}catch{retry=true;}
+      const result=await target.setJSON(key,row,options);
+      if(retry&&result?.modified!==false){
+        try{await indexReviewExperience(target,key,row);}catch{console.warn('Review discovery index write deferred');}
+      }
+      return result;
     };
     const value=target[prop];return typeof value==='function'?value.bind(target):value;
   }});
