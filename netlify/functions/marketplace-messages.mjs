@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import {assertSameOrigin,requireMarketplaceUser,requireSiteAccess,errorResponse} from '../lib/client-auth.mjs';
 import {readAuthPayload,authJson} from '../lib/auth-gateway.mjs';
-import {clientCommerceStore,clientSiteStore,getClientSiteBySlug} from '../lib/client-store.mjs';
+import {clientCommerceStore,clientSiteStore,getClientSite,getClientSiteBySlug} from '../lib/client-store.mjs';
 import {consumerKey,publicConsumer,discoverableSite} from '../lib/marketplace.mjs';
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
@@ -23,6 +23,19 @@ export default async function handler(req){try{
   authorKey=consumerKey(actor.id);profile=await profiles.get(authorKey,{type:'json'});
   const eligibility=publicConsumer(profile,actor);
   if(profile?.status!=='active'||eligibility.restricted||eligibility.needsAcceptance)throw fail('Profile unavailable.',403);
+  if(req.method==='GET'&&input.scope==='inbox'){
+   const conversations=[];let scanned=0;
+   outer:for await(const page of db.list({prefix:'marketplace-chat/',paginate:true}))for(const blob of page.blobs||[]){
+    if(++scanned>2000)break outer;
+    const row=await db.get(blob.key,{type:'json'});
+    if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0))continue;
+    const business=await getClientSite(row.siteId);
+    if(!discoverableSite(business))continue;
+    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='business'&&m.sent>(row.consumerReadAt||0)).length});
+    if(conversations.length>=100)break outer;
+   }
+   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000});
+  }
   if(!/^[a-z0-9-]{1,64}$/.test(input.slug||''))throw fail('Invalid business.');
   site=await getClientSiteBySlug(input.slug);
   if(!discoverableSite(site))throw fail('Business unavailable.',404);
