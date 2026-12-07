@@ -25,17 +25,13 @@ function configureInstallableApp() {
   const adminManifest = adminPwaRoutes[path]
   if (!adminManifest) {
     document.getElementById('app-manifest')?.setAttribute('href','/manifest.webmanifest')
-    document.getElementById('application-name')?.setAttribute('content','WebFactoryPR')
-    document.getElementById('apple-mobile-web-app-title')?.setAttribute('content','WebFactoryPR')
     return
   }
 
   document.getElementById('app-manifest')?.setAttribute('href', adminManifest)
-  document.getElementById('application-name')?.setAttribute('content', 'Admin/Log In')
-  document.getElementById('apple-mobile-web-app-title')?.setAttribute('content', 'Admin/Log In')
   document.getElementById('apple-touch-icon')?.setAttribute('href', '/apple-touch-icon-clean.png?v=8')
   document.getElementById('app-icon')?.setAttribute('href', '/icon-clean-192.png?v=8')
-  document.title = 'Admin/Log In | WebFactory PR'
+  document.title = 'WebFactory PR'
 }
 
 configureInstallableApp()

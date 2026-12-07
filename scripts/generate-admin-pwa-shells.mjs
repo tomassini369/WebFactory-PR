@@ -28,16 +28,6 @@ function makeAdminShell(manifest) {
 
   html = replaceRequired(
     html,
-    '<meta id="application-name" name="application-name" content="WebFactoryPR" />',
-    '<meta id="application-name" name="application-name" content="Admin/Log In" />',
-  )
-  html = replaceRequired(
-    html,
-    '<meta id="apple-mobile-web-app-title" name="apple-mobile-web-app-title" content="WebFactoryPR" />',
-    '<meta id="apple-mobile-web-app-title" name="apple-mobile-web-app-title" content="Admin/Log In" />',
-  )
-  html = replaceRequired(
-    html,
     '<link id="app-manifest" rel="manifest" href="/manifest.webmanifest" />',
     `<link id="app-manifest" rel="manifest" href="${manifest}" />`,
   )
