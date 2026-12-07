@@ -6,7 +6,7 @@ import type {PromotionPostData} from './PromotionPost'
 import {matchesDiscovery} from './marketplace-model'
 import {PromotionFeed} from './OrganicPromotions'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type FormEvent} from 'react'
-import {ArrowRight,ChevronLeft,ChevronRight,MapPin,Store,Tag,Home,UserRound,X,Check} from 'lucide-react'
+import {ArrowRight,ChevronLeft,ChevronRight,MapPin,Store,Tag,Home,X,Check} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
 import MarketplaceHeader from './MarketplaceHeader'
 import {BusinessFeedPost} from './ConsumerSocial'
@@ -95,6 +95,6 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
    {!inFeed&&visible.some(b=>b.locations.some(l=>l.mapsUrl))&&<section className="mk-location-list" aria-label={es?'Ubicaciones de negocios':'Business locations'}>{visible.flatMap(b=>b.locations.filter(l=>l.mapsUrl).map((l,i)=><a key={b.slug+i} href={l.mapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={18}/><span>{businessName(b,lang)}<small>{l.address||l.name}</small></span><ArrowRight size={17}/></a>))}</section>}
    </div></main>
   <footer hidden={inFeed} className="mk-shell mk-footer"><div><a href="/" className="mk-footer-logo"><AdaptiveLogo alt="WebFactory PR"/></a><p>{es?'Conecta con lo que se hace aquí.':'Connect with what is made here.'}</p><small>© 2026 WebFactory PR</small></div><nav aria-label={es?'Información y enlaces':'Information and links'}><a href="/crear">{es?'Crear mi página':'Create my website'}</a><a href="/client-admin">{es?'Portal del negocio':'Business portal'}</a><a href="/privacy">{es?'Privacidad':'Privacy'}</a><a href="/terms">{es?'Términos':'Terms'}</a><a href="/refund-policy">{es?'Reembolsos':'Refunds'}</a><a href="/copyright">{es?'Copyright y reclamaciones':'Copyright complaints'}</a><a href="mailto:info@webfactorypr.com">info@webfactorypr.com</a><FeedbackPreferences lang={lang}/></nav></footer>
-  <nav ref={bottomNav} className="mk-bottom-nav" aria-label={es?'Navegación móvil':'Mobile navigation'}><a href="#marketplace-content" aria-current={!inFeed?"page":undefined}><Home size={21}/>{es?'Inicio':'Home'}</a><a href="#feed-ofertas" aria-current={offers?"page":undefined}><Tag size={21}/>{es?'Ofertas':'Offers'}</a><a href="#feed-negocios" aria-current={businesses?"page":undefined}><Store size={21}/>{es?'Negocios':'Businesses'}</a><a href="/cuenta"><UserRound size={21}/>{es?'Cuenta':'Account'}</a></nav>
+  <nav ref={bottomNav} className="mk-bottom-nav" aria-label={es?'Navegación móvil':'Mobile navigation'}><a href="#marketplace-content" aria-current={!inFeed?"page":undefined}><Home size={21}/>{es?'Inicio':'Home'}</a><a href="#feed-ofertas" aria-current={offers?"page":undefined}><Tag size={21}/>{es?'Ofertas':'Offers'}</a><a href="#feed-negocios" aria-current={businesses?"page":undefined}><Store size={21}/>{es?'Negocios':'Businesses'}</a></nav>
  </div>
 }
