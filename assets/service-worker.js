@@ -18,7 +18,6 @@ const STATIC_ASSETS = [
   "./icon-clean-192.png",
   "./icon-clean-512.png",
   "./icon-clean-maskable-512.png",
-  "./apple-touch-icon-clean.png",
   "./mobile-app-icon-192.png",
   "./mobile-app-icon-512.png",
   "./mobile-app-icon-maskable-512.png"
