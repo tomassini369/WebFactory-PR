@@ -19,6 +19,12 @@ try{
   let site={siteId:'commercial-qa',slug:'commercial-qa',status:'active',revision:1,business:{name:'Isolated commercial QA',category:'Barbershop',locations:[{id:'one',name:'One',active:true}]},design:{primary:'#0b1529',secondary:'#285fa6'},employees:[{id:'p1',name:'Professional QA',role:'Barber',serviceIds:['s1'],locationIds:['one'],active:true,dailyLimit:8,schedule:{},timeOff:[],calendarId:''}],catalog:[{id:'s1',name:'Service QA',type:'service',price:25,active:true,requiresAppointment:true,duration:30}],members:[member,...(role==='owner'?[{email:'legacy@example.invalid',role:'manager'}]:[])],membershipAudit:[],hours:{Monday:{enabled:true,open:'09:00',close:'17:00'}},settings:{timezone:'America/Puerto_Rico',locale:lang},paymentRules:{},googleCalendar:{},features:{},servicePlan:{subscriptionStatus:'complimentary',billingModel:'complimentary'}}
   const record={siteId:site.siteId,transactionId:'booking-qa',kind:'booking',employeeId:'p1',locationId:'one',status:'confirmed',paymentStatus:'due',start:'2028-02-01T14:00:00Z',end:'2028-02-01T14:30:00Z',customer:{name:'Assigned customer',email:'customer@example.invalid',phone:''},items:[{name:'Service QA',quantity:1,unitAmount:2500}],amountTotal:2500,calendarToken:'PRIVATE-DO-NOT-SEND'}
   let writes=0,retiredCalls=0
+  // Keep fixture API reads out of the live service worker. Playwright's
+  // serviceWorkers:'block' shim throws inside the opaque sandbox verified below.
+  await context.addInitScript(()=>{
+   if(window!==window.top||!('serviceWorker' in navigator))return
+   navigator.serviceWorker.register=async()=>{throw new Error('Service worker registration disabled by this fixture')}
+  })
   await page.addInitScript(theme=>{if(window!==window.top)return;localStorage.setItem('webfactory-theme-v2',theme)},theme)
   await page.route('**/.netlify/functions/**',async route=>{
    const request=route.request(),url=new URL(request.url()),name=url.pathname.split('/').at(-1);let body={ok:true},status=200
@@ -33,6 +39,7 @@ try{
    else if(name==='client-member-access'){
     assert.equal(role,'owner');const input=request.postDataJSON();site=changeCommercialMember(site,input,{membership:member,user},{id:'legacy-id',email:input.email});writes++;body={ok:true,site,invitationSent:true}
    }else if(name==='client-workforce'){retiredCalls++;throw Error('Retired workforce must never be loaded by the portal')}
+   else if(name==='marketplace-messages'){assert.equal(request.method(),'GET');body={ok:true,conversations:[]}}
    else if(name==='client-professional')body={ok:true,requests:[]}
    else throw Error('Unexpected endpoint '+name)
    await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)})

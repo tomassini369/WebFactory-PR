@@ -9,7 +9,7 @@ const port=Number(process.env.QA_PORT||5378),server=await preview({preview:{host
 const browser=await engine.launch(engine===chromium?{args:['--no-sandbox'],...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{})}:{}),shots='/tmp/webfactory-kiosk-qr';await mkdir(shots,{recursive:true});
 try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
-  const f=kioskFixture(root),ctx=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),errors=[],t=(es,en)=>lang==='es'?es:en;let cookie='',cashWrites=0,receiptReady=false;
+  const f=kioskFixture(root),ctx=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce',serviceWorkers:'block'}),errors=[],t=(es,en)=>lang==='es'?es:en;let cookie='',cashWrites=0,receiptReady=false;
   f.setMode('in_person');const paired=await f.paired();cookie=paired.cookie;await f.admin('configure',{enabled:true,checkoutMode:'qr'});
   const admin=createCommerceAdminHandler({authorizeAccess:async()=>({site:f.site,membership:{role:'owner'}}),getStore:()=>f.store,pendingSales:async()=>[]});
   await ctx.addInitScript(({theme})=>localStorage.setItem('webfactory-theme-v2',theme),{theme});
