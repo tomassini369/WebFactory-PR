@@ -6,6 +6,24 @@ import {consumerKey,publicConsumer,discoverableSite} from '../lib/marketplace.mj
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+
+const segmentKey=(row,digest)=>'marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+digest+'.json';
+async function archived(db,row,segment){
+ if(!valid(segment.digest))throw fail('Invalid history segment.',503);
+ const data=await db.get(segmentKey(row,segment.digest),{type:'json',consistency:'strong'});
+ if(!Array.isArray(data)||hash(JSON.stringify(data))!==segment.digest)throw fail('History unavailable.',503);
+ return data;
+}
+async function unread(db,row,sender,through){
+ let count=(row.messages||[]).filter(m=>m.sender===sender&&m.sent>through).length;
+ for(const s of row.segments||[]){
+  if(s.last<=through)continue;
+  if(s.first>through)count+=s[sender]||0;
+  else count+=(await archived(db,row,s)).filter(m=>m.sender===sender&&m.sent>through).length;
+ }
+ return count;
+}
+
 export default async function handler(req){try{
  if(!['GET','POST'].includes(req.method))return new Response(null,{status:405});
  assertSameOrigin(req);
@@ -34,7 +52,7 @@ export default async function handler(req){try{
     if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0)||row.siteId!==pointer.siteId||row.id!==pointer.id)continue;
     const business=await getClientSite(row.siteId);
     if(!discoverableSite(business))continue;
-    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='business'&&m.sent>(row.consumerReadAt||0)).length});
+    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
     if(conversations.length>=100)break outer;
    }
    return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
@@ -54,7 +72,7 @@ export default async function handler(req){try{
    const p=await profiles.get(row.authorKey,{type:'json'});
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
-    conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt,unread:(row.messages||[]).filter(m=>m.sender==='consumer'&&m.sent>(row.businessReadAt||0)).length});}
+    conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
    if(conversations.length>=100)break outer;
   }
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
@@ -73,7 +91,12 @@ export default async function handler(req){try{
  if(req.method==='GET'){
   const before=input.before===undefined?Infinity:Number(input.before);
   if(before!==Infinity&&(!Number.isSafeInteger(before)||before<1))throw fail('Invalid history cursor.');
-  const history=(row?.messages||[]).filter(m=>m.sent<before);
+  let history=(row?.messages||[]).filter(m=>m.sent<before);
+  for(const s of [...(row?.segments||[])].reverse()){
+   if(history.length>50)break;
+   if(s.first>=before)continue;
+   history=[...(await archived(db,row,s)).filter(m=>m.sent<before),...history];
+  }
   const messages=history.slice(-50);
   return authJson({ok:true,messages,nextBefore:history.length>messages.length?messages[0].sent:null});
  }
@@ -81,7 +104,10 @@ export default async function handler(req){try{
   if(!row)return authJson({ok:true});
   const field=owner?'businessReadAt':'consumerReadAt';
   const latest=Number(input.through);
-  if(!Number.isSafeInteger(latest)||!(row.messages||[]).some(m=>m.sent===latest))throw fail('Invalid read position.');
+  if(!Number.isSafeInteger(latest))throw fail('Invalid read position.');
+  let exists=(row.messages||[]).some(m=>m.sent===latest);
+  if(!exists){const s=(row.segments||[]).find(s=>s.first<=latest&&s.last>=latest);if(s)exists=(await archived(db,row,s)).some(m=>m.sent===latest);}
+  if(!exists)throw fail('Invalid read position.');
   if((row[field]||0)>=latest)return authJson({ok:true});
   if(!saved.etag)throw fail('Concurrency unavailable.',503);
   const result=await db.setJSON(key,{...row,[field]:latest},{onlyIfMatch:saved.etag});
@@ -93,11 +119,20 @@ export default async function handler(req){try{
   await db.setJSON('marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json',{id,siteId:site.siteId},{onlyIfNew:true});
  }
  const sender=owner?'business':'consumer',messages=row?.messages||[];
- const duplicate=messages.find(m=>m.id===input.messageId&&m.sender===sender);
+ let duplicate=messages.find(m=>m.id===input.messageId&&m.sender===sender);
+ for(const s of row?.segments||[]){if(duplicate)break;if(s.ids&&!s.ids.includes(sender+':'+input.messageId))continue;duplicate=(await archived(db,row,s)).find(m=>m.id===input.messageId&&m.sender===sender);}
  if(duplicate){if(duplicate.text!==input.text.trim())throw fail('Message identifier already used.',409);return authJson({ok:true});}
  if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
- if(messages.length>=1000)throw fail('Conversation limit reached.',409);
+
  const now=Math.max(Date.now(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0)}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
+ const segments=[...(row?.segments||[])];
+ while(next.messages.length>200){
+  const chunk=next.messages.slice(0,100),digest=hash(JSON.stringify(chunk));
+  await db.setJSON(segmentKey(next,digest),chunk,{onlyIfNew:true});
+  segments.push({digest,first:chunk[0].sent,last:chunk[chunk.length-1].sent,business:chunk.filter(m=>m.sender==='business').length,consumer:chunk.filter(m=>m.sender==='consumer').length,ids:chunk.map(m=>m.sender+':'+m.id)});
+  next.messages=next.messages.slice(100);
+ }
+ next.segments=segments;
  const result=await db.setJSON(key,next,saved?{onlyIfMatch:saved.etag}:{onlyIfNew:true});
  if(!result.modified)throw fail('Conversation changed; retry.',409);
  return authJson({ok:true});
