@@ -105,3 +105,17 @@ html body #root .gd-root .v5-board .gd-board-columns,.gd-root .v5-board .wfa-qui
 @media(max-width:640px){
  .gd-root .v5-topbar .v5-settings { justify-self:center; max-width:100%; }
 }
+
+/* Project-card tints from the supplied board. Custom portal palettes take precedence. */
+.gd-root[data-palette-active=false] .v5-board :is(.gd-board-columns,.wfa-quick-actions) > * {
+ --tint:#ffbf47;
+}
+.gd-root[data-palette-active=false] .v5-board :is(.gd-board-columns,.wfa-quick-actions) > :nth-child(2) { --tint:#5ea2ff; }
+.gd-root[data-palette-active=false] .v5-board :is(.gd-board-columns,.wfa-quick-actions) > :nth-child(3) { --tint:#ff6f6f; }
+@media screen and (forced-colors:none) {
+ html body #root .gd-root[data-palette-active=false][data-glass-style=classic] .v5-board :is(.gd-board-columns,.wfa-quick-actions) > * {
+  border-radius:22px;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--tint) 48%,transparent),color-mix(in srgb,var(--tint) 24%,transparent));
+  box-shadow:0 14px 30px -20px rgba(0,0,0,.5),inset 0 1px 1px rgba(255,255,255,.12);
+ }
+}
