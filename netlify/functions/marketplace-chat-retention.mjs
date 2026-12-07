@@ -7,9 +7,15 @@ export default async function handler(){
  if(globalThis.Netlify?.context?.deploy?.context!=='production')return;
  const db=clientCommerceStore(),started=Date.now();
  let purged=0,failed=0;
+ const checkpoint='marketplace-retention/checkpoint.json';
+ const previous=await db.get(checkpoint,{type:'json'});
+ let cursor=typeof previous?.key==='string'?previous.key:'';
+ let last=cursor;
  for await(const page of db.list({prefix:'marketplace-chat/',paginate:true})){
   for(const blob of page.blobs||[]){
-   if(Date.now()-started>18000)return;
+   if(blob.key<=cursor)continue;
+   if(Date.now()-started>18000){await db.setJSON(checkpoint,{key:last});return;}
+   last=blob.key;
    const match=/^marketplace-chat\/([\w-]{1,120})\/threads\/([a-f0-9]{64})\.json$/.exec(blob.key);
    if(!match)continue;
    try{
@@ -32,6 +38,7 @@ export default async function handler(){
    }catch{failed++;}
   }
  }
+ await db.setJSON(checkpoint,{key:''});
  console.log('Marketplace chat retention',{purged,failed});
 }
 export const config={schedule:'@hourly'};
