@@ -50,7 +50,7 @@ export default async function handler(req){try{
   outer:for await(const page of db.list({prefix:prefix+'threads/',paginate:true}))for(const blob of page.blobs||[]){
    if(++scanned>2000)break outer;
    const row=await db.get(blob.key,{type:'json'});
-   if(!row||row.siteId!==site.siteId)continue;
+   if(!row||row.siteId!==site.siteId||!valid(row.id)||blob.key!==prefix+'threads/'+row.id+'.json'||typeof row.authorKey!=='string'||!Number.isSafeInteger(row.epoch))continue;
    const p=await profiles.get(row.authorKey,{type:'json'});
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
@@ -66,7 +66,7 @@ export default async function handler(req){try{
   const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
   if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
  }else if(owner)throw fail('Conversation unavailable.',404);
- if(!owner&&(row||input.action==='send')){
+ if(!owner&&row){
   const indexKey='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json';
   await db.setJSON(indexKey,{id,siteId:site.siteId},{onlyIfNew:true});
  }
@@ -88,9 +88,13 @@ export default async function handler(req){try{
   if(!result.modified)throw fail('Conversation changed; retry.',409);
   return authJson({ok:true});
  }
- if(input.action!=='send'||typeof input.text!=='string'||!input.text.trim()||input.text.length>2000||! /^[a-f0-9-]{36}$/.test(input.messageId||''))throw fail('Invalid message.');
+ if(input.action!=='send'||typeof input.text!=='string'||!input.text.trim()||input.text.length>2000||! /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.messageId||''))throw fail('Invalid message.');
+ if(!owner&&!row){
+  await db.setJSON('marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json',{id,siteId:site.siteId},{onlyIfNew:true});
+ }
  const sender=owner?'business':'consumer',messages=row?.messages||[];
- if(messages.some(m=>m.id===input.messageId&&m.sender===sender))return authJson({ok:true});
+ const duplicate=messages.find(m=>m.id===input.messageId&&m.sender===sender);
+ if(duplicate){if(duplicate.text!==input.text.trim())throw fail('Message identifier already used.',409);return authJson({ok:true});}
  if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
  if(messages.length>=1000)throw fail('Conversation limit reached.',409);
  const now=Math.max(Date.now(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0)}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
