@@ -8,7 +8,7 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 
 const RETENTION_MS=7*24*60*60*1000;
-const expiresAt=row=>row&&!row.legalHold&&Number.isFinite(row.updatedAt)?row.updatedAt+RETENTION_MS:null;
+const expiresAt=row=>row&&!row.purged&&!row.legalHold&&Number.isFinite(row.updatedAt)?row.updatedAt+RETENTION_MS:null;
 const expired=row=>expiresAt(row)!==null&&expiresAt(row)<=Date.now();
 const segmentKey=(row,digest)=>'marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+digest+'.json';
 async function archived(db,row,segment){
@@ -54,7 +54,7 @@ export default async function handler(req){try{
     const row=await db.get('marketplace-chat/'+pointer.siteId+'/threads/'+pointer.id+'.json',{type:'json'});
     if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0)||row.siteId!==pointer.siteId||row.id!==pointer.id)continue;
     const business=await getClientSite(row.siteId);
-    if(!discoverableSite(business)||expired(row)||row.purging)continue;
+    if(!discoverableSite(business)||expired(row)||row.purging||row.purged)continue;
     conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
     if(conversations.length>=100)break outer;
    }
@@ -81,12 +81,13 @@ export default async function handler(req){try{
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
  }
  if(!valid(id))throw fail('Invalid conversation.');
- const key=prefix+'threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'}),row=saved?.data;
+ const key=prefix+'threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'});let row=saved?.data;
  if(row){
   if(row.siteId!==site.siteId||row.id!==id||!owner&&row.authorKey!==authorKey)throw fail('Conversation unavailable.',404);
   const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
   if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
  }else if(owner)throw fail('Conversation unavailable.',404);
+ if(row?.purged){if(owner)throw fail('Conversation unavailable.',404);row=undefined;}
  if(row?.purging||expired(row))throw fail('Conversation expired; cleanup pending.',410);
  if(!owner&&row){
   const indexKey='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json';
