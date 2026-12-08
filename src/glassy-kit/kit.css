@@ -2644,3 +2644,34 @@ dialog .g-pill {margin:3px;}
 @media(prefers-reduced-motion:reduce){
  .g-app,.g-app *,.g-app *::before,.g-app *::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;scroll-behavior:auto!important;}
 }
+
+@media (max-width: 560px) {
+  .pc__top {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+  }
+  .pc__top > .g-ibtn { position: static; }
+  .pc__avatar { --size: clamp(48px, 15vw, 76px) !important; }
+  .pc__id { padding-top: 0; }
+  .pc__id h2, .pc__id p, .g-pagehead h1 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .pc__slot-row { flex-wrap: wrap; }
+  .g-pagehead__actions { max-width: 100%; }
+  dialog.gd-navigation section .ov-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+    gap: 6px;
+  }
+  dialog.gd-navigation section .g-pill {
+    margin: 0;
+    height: auto;
+    min-height: 44px;
+    padding-block: 8px;
+    white-space: normal;
+    text-align: start;
+    justify-content: flex-start;
+  }
+}

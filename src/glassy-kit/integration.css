@@ -20,3 +20,32 @@ html body #root .gd-root .wf-original-workspace > .gd-content {
  grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));
 }
 .wf-original-workspace .wf-operational-reports > .gd-board {grid-column:1/-1;}
+
+@media (max-width: 600px) {
+  html body #root .gd-root .wf-original-workspace .gd-content > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-block: 0 12px;
+  }
+  .wf-original-workspace .gd-content > header > div {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .wf-original-workspace .gd-content > header > div + div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .wf-original-workspace .gd-content :is(.ca-grid, .wfa-provision) > label,
+  .wf-original-workspace .gd-content fieldset {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .wf-original-workspace .gd-content :is(input, select, textarea) {
+    box-sizing: border-box;
+    max-inline-size: 100%;
+  }
+}

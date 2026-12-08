@@ -16,8 +16,11 @@ test('sums captured cents, partial/full refunds and deduplicates charge IDs', ()
   assert.equal(result.refundedCents, 3500);
   assert.equal(result.netCents, 4000);
   assert.equal(result.paymentCount, 3);
-  assert.equal(result.days.at(-1).netCents, 4000);
+  assert.equal(result.days[3].netCents, 4000);
   assert.equal(result.last7DaysCents, 4000);
+  assert.equal(result.days[0].date, '2026-09-27');
+  assert.equal(result.days.at(-1).date, '2026-10-03');
+  assert.equal(result.days.filter(d => d.upcoming).length, 3);
   assert.equal(result.days.length, 7);
 });
 test('excludes failed, uncaptured, test, destination/client sales, disputed and non-USD charges', () => {
@@ -30,7 +33,7 @@ test('excludes failed, uncaptured, test, destination/client sales, disputed and 
 test('rejects invalid amounts, old/future records and groups midnight UTC into previous PR day', () => {
   const result = summarizePlatformCharges([charge('ok',{created:Date.parse('2026-09-30T02:00:00Z')/1000}),charge('old',{created:Date.parse('2026-09-01T02:00:00Z')/1000}),charge('future',{created:Date.parse('2026-10-02T00:00:00Z')/1000}),charge('negative',{amount_refunded:-1}),charge('too-much',{amount_refunded:4000}),charge('nan',{amount_captured:'bad'})], { now });
   assert.equal(result.netCents, 3000);
-  assert.equal(result.days.at(-2).netCents, 3000);
+  assert.equal(result.days[2].netCents, 3000);
   assert.equal(result.days.at(-1).netCents, 0);
 });
 test('test payments are separately labeled and never mix live charges', () => {
@@ -63,4 +66,14 @@ test('missing credentials and API errors show unavailable, never fake zero incom
 test('report endpoint rejects writes before any payment interaction', async () => {
   const response=await endpoint(new Request('https://example.invalid/report',{method:'POST'}));
   assert.equal(response.status,405);
+});
+
+test('starts a new sales week at Sunday midnight in Puerto Rico', () => {
+  const sunday = new Date('2027-01-03T04:00:00Z');
+  const previous = charge('sat', {created: sunday.getTime()/1000-1});
+  const current = charge('sun', {created: sunday.getTime()/1000});
+  const report = summarizePlatformCharges([previous, current], {now: sunday});
+  assert.equal(report.weekToDateCents, 3000);
+  assert.equal(report.last7DaysCents, 6000);
+  assert.deepEqual(report.days.map(d=>d.upcoming), [false,true,true,true,true,true,true]);
 });

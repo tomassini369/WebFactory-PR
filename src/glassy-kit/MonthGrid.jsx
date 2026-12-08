@@ -1,7 +1,7 @@
 import {cx} from './cx';
 const daysIn=(y,m)=>new Date(y,m+1,0).getDate();
-const firstWeekday=(y,m)=>(new Date(y,m,1).getDay()+6)%7;
-const WEEKDAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const firstWeekday=(y,m)=>new Date(y,m,1).getDay();
+const sunday = Date.UTC(2024, 0, 7);
 /**
  * Month calendar grid.
  * @param variant  'tiles'   – square tiles, number bottom-left (profile card)
@@ -21,11 +21,13 @@ export function MonthGrid({
   today,
   onSelect,
   renderCell,
-  aligned = variant !== 'tiles',
+  aligned = true,
   className,
 }) {
   const count = daysIn(year, month);
   const offset = aligned ? firstWeekday(year, month) : 0;
+  const weekday = new Intl.DateTimeFormat(locale, {weekday: 'short', timeZone: 'UTC'});
+  const weekdays = Array.from({length: 7}, (_, i) => weekday.format(sunday + i * 86400000).replace('.', ''));
   const cells = [];
   for (let k = 0; k < offset; k++) cells.push(null);
   for (let d = 1; d <= count; d++) cells.push(d);
@@ -33,7 +35,7 @@ export function MonthGrid({
   return (
     <div className={cx('g-month', `g-month--${variant}`, className)} role="grid">
       {aligned &&
-        WEEKDAYS.map((w) => (
+        weekdays.map((w) => (
           <span key={w} className="g-month__wd" role="columnheader">
             {variant === 'compact' ? w[0] : w}
           </span>
