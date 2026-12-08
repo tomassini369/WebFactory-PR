@@ -57,3 +57,43 @@ html body #root .gd-root .wf-original-workspace > .gd-content {
   min-inline-size: 0;
   inline-size: 100%;
 }
+
+/* Keep native date/time controls within the same edges as adjacent text fields. */
+.wf-original-workspace .gd-content .ca-grid > label {
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wf-original-workspace .gd-content :is(input[type="date"], input[type="time"]) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  margin-inline: 0;
+}
+.wf-original-workspace .gd-content :is(.ca-hours, fieldset:has(.ca-location-hours)) {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.wf-original-workspace .gd-content :is(.ca-hours > article, .ca-location-hours) {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) auto repeat(2, minmax(0, 1fr));
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+@container (max-width: 34rem) {
+  .wf-original-workspace .gd-content :is(.ca-hours > article, .ca-location-hours) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wf-original-workspace .gd-content :is(.ca-hours > article, .ca-location-hours) > input {
+    grid-row: 2;
+  }
+}
+html body #root .gd-root .gd-content .ca-website-panel .ca-public-site-field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]) {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+  box-sizing: border-box;
+}
