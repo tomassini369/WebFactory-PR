@@ -49,3 +49,11 @@ html body #root .gd-root .wf-original-workspace > .gd-content {
     max-inline-size: 100%;
   }
 }
+
+.wf-original-workspace .gd-profile-editor label:has(> input[type="file"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wf-original-workspace .gd-profile-editor input[type="file"] {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
