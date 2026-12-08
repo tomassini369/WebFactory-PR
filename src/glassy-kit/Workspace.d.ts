@@ -1,0 +1,49 @@
+import type { ReactNode } from "react";
+
+export interface Tile {
+  id: string;
+  amount: number;
+  total: number;
+  caption: string;
+}
+export interface Activity {
+  id: string;
+  module: string;
+  title: string;
+  description: string;
+  date: string;
+}
+export interface WorkspaceProps {
+  lang: "es" | "en";
+  name: string;
+  email: string;
+  activeItem: string;
+  groups: {
+    title: string;
+    items: { id: string; label: string; icon?: number }[];
+  }[];
+  primaryItemIds: string[];
+  links: {
+    id: string;
+    label: string;
+    icon?: number;
+    href?: string;
+    external?: boolean;
+  }[];
+  navigationId: string;
+  mobileToggleClass: string;
+  isExpanded: boolean;
+  onExpandedChange: (open: boolean) => void;
+  onNavigate: (id: string) => void;
+  onLogout: () => void;
+  logoutLabel: string;
+  controls: ReactNode;
+  children: ReactNode;
+  overview: {
+    role: string;
+    tiles: Tile[];
+    activity: Activity[];
+    timezone: string;
+  };
+}
+export default function Workspace(props: WorkspaceProps): ReactNode;

@@ -13,6 +13,7 @@
     "cache:template-images": "node scripts/cache-template-images.mjs"
   },
   "dependencies": {
+    "@fontsource/poppins": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@netlify/blobs": "^10.0.0",
     "@netlify/identity": "^2.0.0",

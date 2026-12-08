@@ -1,0 +1,22 @@
+html body #root .gd-root .gd-dashboard:has(> .wf-original-workspace) {
+  display: block !important;
+  height: auto !important;
+  min-height: 100svh;
+  padding: 0 !important;
+  overflow: visible;
+}
+html body #root .gd-root .wf-original-workspace > .gd-content {
+  width: 100%;
+  height: auto !important;
+  max-width: none;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+.wf-original-workspace .wf-operational-reports {
+ display:grid;
+ gap:20px;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));
+}
+.wf-original-workspace .wf-operational-reports > .gd-board {grid-column:1/-1;}
