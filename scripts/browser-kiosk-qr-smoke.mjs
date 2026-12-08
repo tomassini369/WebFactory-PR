@@ -5,8 +5,8 @@ import {mkdir} from 'node:fs/promises';
 import {kioskFixture} from './fixtures/kiosk-fixture.mjs';
 import {commerceKey} from '../netlify/lib/client-store.mjs';
 import {createCommerceAdminHandler} from '../netlify/functions/client-commerce-admin.mjs';
-const port=Number(process.env.QA_PORT||5378),server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}}),root=`http://127.0.0.1:${port}`,engine=process.env.QA_ENGINE==='webkit'?webkit:chromium;
-const browser=await engine.launch(engine===chromium?{args:['--no-sandbox'],...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{})}:{}),shots='/tmp/webfactory-kiosk-qr';await mkdir(shots,{recursive:true});
+const port=Number(process.env.QA_PORT||5378),server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}}),root=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`,engine=process.env.QA_ENGINE==='webkit'?webkit:chromium;
+const browser=await engine.launch({...(engine===chromium?{args:['--no-sandbox'],...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{})}:{}),...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})}),shots='/tmp/webfactory-kiosk-qr';await mkdir(shots,{recursive:true});
 try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
   const f=kioskFixture(root),ctx=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce',serviceWorkers:'block'}),errors=[],t=(es,en)=>lang==='es'?es:en;let cookie='',cashWrites=0,receiptReady=false;
@@ -37,7 +37,7 @@ try{
   const page=await ctx.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));await page.goto(root+'/kiosk');await page.locator('.kiosk-products').waitFor();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();
   const buy=async()=>{await page.getByRole('button',{name:t('Añadir Producto QA','Add QA Product'),exact:true}).click();await page.getByLabel(t('Nombre','Name'),{exact:true}).fill('Isolated buyer');await page.getByLabel('Email',{exact:true}).fill('qa@example.invalid');await page.locator('.kiosk-cart button[type=submit],.kiosk-cart form>button').click();await page.locator('.kiosk-result').waitFor()};
   await buy();const qr=page.locator('.kiosk-checkout-qr img');await qr.waitFor();assert.match(await qr.getAttribute('src'),/^data:image\/png;base64,/);assert(await qr.evaluate(img=>img.complete&&img.naturalWidth===512));assert.equal(await page.getByRole('button',{name:t('Nueva orden','New order'),exact:true}).count(),0);assert.equal(cashWrites,0);
-  const id=(await f.store.get('pos-kiosk-devices/'+paired.id+'.json')).active.response.transactionId,staff=await ctx.newPage();staff.setDefaultTimeout(15000);staff.on('pageerror',e=>errors.push(e.message));await staff.goto(root+`/client-admin?siteId=${f.site.siteId}&kioskSale=${id}&kind=order`);const panel=staff.locator('.kiosk-cash-confirmation');await panel.waitFor();
+  const id=(await f.store.get('pos-kiosk-devices/'+paired.id+'.json')).active.response.transactionId,staff=await ctx.newPage();staff.setDefaultTimeout(15000);staff.on('pageerror',e=>errors.push(e.message));await staff.goto(root+`/client-admin?siteId=${f.site.siteId}&kioskSale=${id}&kind=order`);const panel=staff.locator('.kiosk-cash-confirmation');await panel.waitFor();assert.equal(await panel.evaluate(el=>el.parentElement?.assignedSlot?.name),'priority','Cash confirmation must render in the workspace, above the dashboard stage');
   // Portal language can differ from kiosk language; use both translated labels.
   await panel.getByRole('button',{name:/Confirmar efectivo recibido|Confirm cash received/}).click();assert.equal(cashWrites,0);await panel.getByRole('button',{name:/Sí, recibí el efectivo|Yes, I received cash/}).click();await panel.getByRole('status').waitFor();assert.equal(cashWrites,1);await page.getByText(t('PAGO CONFIRMADO','PAYMENT CONFIRMED'),{exact:true}).waitFor();assert.equal(f.calls(),1);assert.equal(await page.locator('.kiosk-checkout-qr').count(),0);
   if([390,1440].includes(width)){await page.screenshot({path:`${shots}/cash-confirmed-${width}-${theme}-${lang}.png`,fullPage:true});await staff.screenshot({path:`${shots}/cash-portal-${width}-${theme}-${lang}.png`,fullPage:true})}await staff.close();await page.getByRole('button',{name:t('Nueva orden','New order'),exact:true}).click();await page.locator('.kiosk-products').waitFor();assert.equal(await page.locator('.kiosk-cart li').count(),0);
@@ -48,4 +48,4 @@ try{
   }
   assert.deepEqual(errors,[]);await ctx.close();console.log('PASS QR cash portal confirmation, server settlement, reset, mobile handoff, receipt privacy',width,theme,lang)
  }
-}finally{await browser.close();await new Promise(resolve=>server.httpServer.close(resolve))}
+}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

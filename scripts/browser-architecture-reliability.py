@@ -97,6 +97,7 @@ def run(args):
         state['hold_a']=True
         # The intentionally held request prevents networkidle; wait for the mounted workspace instead.
         page.goto(args.base+'/client-admin',wait_until='domcontentloaded');page.locator('.gd-client-dashboard').wait_for();page.wait_for_function('document.querySelector(".ca-site-switcher select")!==null')
+        if not page.locator('.ca-site-switcher select').is_visible():page.locator('.gd-menu-toggle').click()
         page.locator('.ca-site-switcher select').select_option('tenant-b');expect(page.locator('.ca-site-switcher select')).to_have_value('tenant-b');section(page,'Ver órdenes' if es else 'View orders');expect(page.get_by_text('CUSTOMER-tenant-b',exact=True)).to_be_visible()
         for route in state['held']:
          try:fulfill(route,dict(ok=True,orders=[dict(transactionId='old-order',kind='order',customer=dict(name='OLD-TENANT-A'),paymentStatus='paid',status='paid',amountTotal=1000,createdAt='2026-11-16T10:00:00Z',items=[])],bookings=[]))

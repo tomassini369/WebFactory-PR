@@ -1405,6 +1405,10 @@ button.g-pill.is-active:hover {
   padding: 4px var(--gutter-end) 48px calc(var(--gutter) + var(--dock-w) + 48px);
 }
 
+slot[name="priority"]::slotted(.wf-workspace-priority) {
+  margin-block-end: 16px;
+}
+
 .g-stages {
   position: relative;
 }

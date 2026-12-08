@@ -40,6 +40,7 @@ export interface WorkspaceProps {
   controls: ReactNode;
   error?: string;
   notice?: string;
+  priorityContent?: ReactNode;
   children: ReactNode;
   overview: {
     role: string;

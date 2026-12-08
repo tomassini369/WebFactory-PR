@@ -232,6 +232,7 @@ export default function Workspace(p) {
       <div slot="settings" className="gd-top-controls">
         {p.controls}
       </div>
+      {p.priorityContent && <div slot="priority" className="wf-workspace-priority">{p.priorityContent}</div>}
       {p.children}
       {root &&
         createPortal(
@@ -359,6 +360,7 @@ export default function Workspace(p) {
                 </Glass>
               </div>
               <div className="g-main">
+                <slot name="priority" />
                 <div className="g-stage" key={p.activeItem + details}>
                   {home ? (
                     <>
@@ -819,6 +821,7 @@ export default function Workspace(p) {
                             <Pill
                               key={i.id}
                               icon={icons[i.id] || "projects"}
+                              aria-current={i.id === p.activeItem ? "page" : undefined}
                               onClick={() => go(i.id)}
                             >
                               {i.label}
