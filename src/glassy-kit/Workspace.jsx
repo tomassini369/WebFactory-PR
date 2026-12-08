@@ -325,16 +325,6 @@ export default function Workspace(p) {
                     label={tr("Search modules", "Buscar módulos")}
                     onClick={openMenu}
                   />
-                  <button
-                    type="button"
-                    className="g-topbar__me"
-                    aria-label={title}
-                    onClick={() =>
-                      module("profile") ? go("profile") : openMenu()
-                    }
-                  >
-                    <Avatar name={name} src={photo} size={52} ring />
-                  </button>
                 </div>
               </header>
               <div className="g-dock-wrap">
@@ -392,13 +382,6 @@ export default function Workspace(p) {
                             {module("overview")?.label}
                           </Pill>
                           {monthButton("glass")}
-                          <IconButton
-                            variant="glass"
-                            size="lg"
-                            icon="calendarEdit"
-                            label={tr("Select month", "Elegir mes")}
-                            onClick={() => setChoosingMonth(true)}
-                          />
                         </div>
                       </div>
                       {p.error && <p role="alert">{p.error}</p>}
