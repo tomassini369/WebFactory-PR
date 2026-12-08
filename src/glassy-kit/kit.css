@@ -2679,3 +2679,10 @@ dialog .g-pill {margin:3px;}
     justify-content: flex-start;
   }
 }
+
+/* Slotted expanded panels live in the top layer; hide the shell chrome behind them. */
+:host([data-wf-panel-ancestor]) :is(.g-topbar, .g-dock-wrap) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}

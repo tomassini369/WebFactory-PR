@@ -97,3 +97,11 @@ html body #root .gd-root .gd-content .ca-website-panel .ca-public-site-field inp
   box-shadow: none;
   box-sizing: border-box;
 }
+
+/* Keep focused or scrolled-to module controls above the fixed mobile dock. */
+@media (max-width: 900px) {
+  .wf-original-workspace :is(.gd-content, .wf-workspace-priority)
+    :is(button, input, select, textarea, summary, a[href]) {
+    scroll-margin-block-end: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+}

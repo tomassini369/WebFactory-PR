@@ -648,7 +648,7 @@ jobs:
         timeout-minutes: 5
         run: npm ci
       - name: Install preview verification browsers
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: npx playwright install --with-deps chromium webkit
       - name: Build deployed-preview verification bundle
         run: |

@@ -36,7 +36,7 @@ html body #root :is(.ca-dashboard,.gd-client-dashboard) .ca-panel.pos-workspace.
 .pos-quantity{display:flex;align-items:center;gap:4px;margin-top:10px}.pos-quantity output{min-width:28px;text-align:center;font-variant-numeric:tabular-nums}.pos-quantity button{width:44px;min-width:44px;padding:10px!important;display:grid;place-items:center}.pos-quantity button:last-child{margin-left:auto}
 .pos-fields{border:0;padding:16px 0;margin:0;display:grid;gap:14px}.pos-fields legend{position:absolute;width:1px;height:1px;overflow:hidden}.pos-fields label{display:grid;gap:7px;font-size:13px;font-weight:600}.pos-adjustments{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pos-customer-info{display:grid;gap:14px}.pos-customer-info h3{margin:0;font-size:13px;font-weight:600;line-height:1.5}.pos-workspace summary{cursor:pointer;min-height:44px;padding:12px 0;font-size:13px;font-weight:600;line-height:1.5}
 .pos-totals{margin:0;padding:16px 0;border-top:1px solid var(--pos-line);display:grid;gap:10px}.pos-totals>div{display:flex;justify-content:space-between;gap:10px;font-size:14px}.pos-totals dt{color:var(--pos-muted)}.pos-totals dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}.pos-grand-total{border-top:1px solid var(--pos-line);padding-top:14px;margin-top:4px;font-size:20px!important;font-weight:700;align-items:baseline}.pos-grand-total dt{font-size:14px;color:var(--pos-ink)}
-.pos-checkout-actions{display:grid;gap:10px;margin:8px 0 16px}.pos-checkout-actions button{display:flex;gap:10px;align-items:center;justify-content:center;min-height:50px!important;font-size:14px!important}
+.pos-checkout-actions{display:grid;gap:10px;margin:8px 0 16px}.pos-checkout-actions button{display:flex;gap:10px;align-items:center;justify-content:center;min-height:max(50px,var(--pos-tap-min,44px))!important;font-size:14px!important}
 html body #root :is(.ca-dashboard,.gd-client-dashboard) .ca-panel.pos-workspace.wf-portal-panel .pos-primary{background:var(--pos-brand);color:var(--pos-brand-ink);border-color:var(--pos-brand)}
 .pos-note,.pos-device-note p{font-size:12px;color:var(--pos-muted);line-height:1.65}.pos-device-note{margin-top:12px;border-top:1px solid var(--pos-line)}
 .pos-empty{padding:48px 16px;text-align:center;display:grid;justify-items:center;gap:14px;color:var(--pos-muted)}.pos-empty h3{color:var(--pos-ink)}.pos-empty p{font-size:14px;line-height:1.65;max-width:40ch}.pos-empty>svg{width:32px;height:32px}
@@ -61,3 +61,12 @@ html body #root :is(.ca-dashboard,.gd-client-dashboard):has(.pos-workspace) .sid
 
 .pos-context-actions .pos-action-link{box-sizing:border-box;max-width:100%;padding:10px 14px;text-decoration:none;font:inherit}
 .pos-context-actions .pos-action-link svg{width:20px;height:20px;flex:none}
+
+/* The original dashboard scales its stage. Keep slotted POS hit areas at least 44 rendered pixels. */
+html body #root .gd-client-dashboard .wf-original-workspace .pos-workspace {
+  --pos-tap-min: max(44px, calc(44px / var(--ui-scale, 1)));
+}
+html body #root .gd-client-dashboard .wf-original-workspace .ca-panel.pos-workspace.wf-portal-panel button {
+  min-inline-size: var(--pos-tap-min, 44px);
+  min-block-size: var(--pos-tap-min, 44px);
+}
