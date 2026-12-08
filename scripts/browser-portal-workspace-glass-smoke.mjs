@@ -102,7 +102,7 @@ try{
   }
   if(!await sidebar.isVisible())await toggle.click()
   failLogout=true;await nav.getByRole('button',{name:'Sign out',exact:true}).click()
-  await root.getByText('Sign out could not be confirmed.',{exact:false}).waitFor()
+  await root.getByRole('alert').filter({hasText:'Sign out could not be confirmed.'}).waitFor()
   assert(await root.isVisible(),'Failed logout must retain the dashboard')
   failLogout=false;if(!await sidebar.isVisible())await toggle.click();await nav.getByRole('button',{name:'Sign out',exact:true}).click()
   await page.locator('input[type=email]').waitFor()
