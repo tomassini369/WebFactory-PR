@@ -185,7 +185,7 @@ export default function Workspace(p) {
       className="g-month-pill"
       onClick={() => setChoosingMonth(true)}
     >
-      {month.toLocaleDateString(locale, { month: "short", year: "numeric" })}
+      {variant === "outline" ? monthLabel : month.toLocaleDateString(locale, { month: "short", year: "numeric" })}
     </Pill>
   );
   const selectDay = (d) => {
