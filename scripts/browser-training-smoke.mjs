@@ -4,7 +4,7 @@ import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
-import {selectPortalSection,showBuilderPreview} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,showBuilderPreview,setPortalLanguage} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5290),engine=process.env.QA_ENGINE||'chromium',isWebKit=engine==='webkit'
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
@@ -38,8 +38,8 @@ const freshContext=async({width=390,lang='en',theme='dark',role='owner',permissi
   if(name==='client-workforce')body={ok:true,enabled:false,admin:role==='owner',paidBreaks:false,employees:[],locations:[],bindings:[],shifts:[],requests:[],events:[],serverNow:new Date().toISOString(),totals:{todayMinutes:0,weekMinutes:0}}
   await route.fulfill({contentType:'application/json',body:JSON.stringify(body)})
  })
- await page.goto(origin+'/client-admin');await page.locator(role==='employee'?'[data-training=employee-agenda]':'.bcc').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
- const openLibrary=async()=>{await page.locator('.gd-client-dashboard').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click();await selectPortalSection(page,lang==='es'?'Aprender y practicar':'Learn and practice');await page.locator('.wf-training-course-list').first().waitFor()}
+ await page.goto(origin+'/client-admin');await page.locator('.wf-original-workspace .g-stage').waitFor()
+ const openLibrary=async()=>{await page.locator('.gd-client-dashboard').waitFor();await setPortalLanguage(page,lang);await selectPortalSection(page,lang==='es'?'Aprender y practicar':'Learn and practice');await page.locator('.wf-training-course-list').first().waitFor()}
  await openLibrary()
  const start=async id=>{await page.locator(`[data-training-course="${id}"] button`).click();await page.locator(`[data-training-active="${id}"]`).waitFor();await page.locator('.wf-practice-portal').waitFor()}
  const step=async id=>page.locator(`[data-training-step="${id}"]`).waitFor()
@@ -81,7 +81,7 @@ async function practicePos(qa){const{page,step,read,lang}=qa
 try{
  if(process.env.QA_TRAINING_MATRIX!=='0')for(const width of widths)for(const theme of themes)for(const lang of langs){
   const qa=await freshContext({width,theme,lang}),{page}=qa
-  await noOverflow(page);await checkTrainingAccessibility(page,'.wf-training-interactive');assert(await page.locator('.gd-dock').last().isVisible());assert.equal(await page.locator('[data-training-course="pos"]').count(),1);assert.equal(await page.locator('[data-training-course="builder"]').count(),1)
+  await noOverflow(page);await checkTrainingAccessibility(page,'.wf-training-interactive');assert(await page.locator('.wf-original-workspace .g-dock').isVisible());assert.equal(await page.locator('[data-training-course="pos"]').count(),1);assert.equal(await page.locator('[data-training-course="builder"]').count(),1)
   if([390,1440].includes(width))await page.screenshot({path:`${output}/library-${width}-${theme}-${lang}-${engine}.png`});await qa.start('pos');await checkTrainingAccessibility(page,'.wf-training-coach');assert.equal(await page.locator('.wf-practice-portal').getByText('LIVE TENANT QA',{exact:true}).count(),0)
   assert.equal(await page.locator('.pos-workspace').evaluate(el=>getComputedStyle(el).getPropertyValue('--pos-primary').trim()),'#153324')
   await page.locator('.wf-training-session-bar').getByRole('button',{name:lang==='es'?'Pausar guía':'Pause guide',exact:true}).focus();await page.keyboard.press('Tab');assert.equal(await page.locator('.wf-training-session-bar').getByRole('button',{name:lang==='es'?'Salir de Training':'Exit Training',exact:true}).evaluate(el=>el===document.activeElement),true,'Spotlight must not trap Tab');await practicePos(qa);await noOverflow(page)

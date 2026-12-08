@@ -121,7 +121,7 @@ html[data-wf-theme="dark"] .wf-original-workspace .gd-content {
   --wf-module-field: #211f26;
 }
 html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
-  :is(.pos-operations-settings, .ca-public-site-editor, .ca-danger-actions article) {
+  :is(.pos-operations-settings, .ca-public-site-editor, .ca-danger-actions article, .ca-balance-review) {
   --ca-muted: var(--wf-module-secondary);
   --gd-muted: var(--wf-module-secondary);
   --pg-muted: var(--wf-module-edge);
@@ -134,7 +134,7 @@ html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
   background: var(--wf-module-card);
 }
 html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
-  :is(.pos-operations-settings, .ca-public-site-editor, .ca-danger-actions article)
+  :is(.pos-operations-settings, .ca-public-site-editor, .ca-danger-actions article, .ca-balance-review)
   :is(h2, h3, p, small, span, label, legend) {
   color: var(--wf-module-secondary);
 }
@@ -181,6 +181,51 @@ html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
 
 /* Slotted fields and primary actions keep their physical touch size after zoom. */
 html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
-  :is(.pos-operations-settings.wf-portal-panel, .ca-public-site-editor) :is(button, input:not([type="checkbox"]), select, a[href]) {
+  :is(.pos-operations-settings.wf-portal-panel, .ca-public-site-editor, .ca-balance-review) :is(button, input:not([type="checkbox"]), select, a[href]) {
   min-height: max(44px, calc(44px / var(--ui-scale, 1))) !important;
+}
+
+/* Keep the learning library readable inside the slotted portal, without
+   changing the isolated practice session's own theme or controls. */
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training {
+  --training-surface: var(--wf-module-card);
+  --training-canvas: var(--wf-module-field);
+  --training-ink: var(--wf-module-ink);
+  --training-muted: var(--wf-module-secondary);
+  --training-control: var(--wf-module-edge);
+  --training-accent: var(--wf-module-ink);
+  --training-accent-hover: var(--wf-module-secondary);
+  --training-on-accent: var(--wf-module-field);
+  --training-focus: var(--wf-module-edge);
+  background: var(--training-surface) !important;
+  color: var(--training-ink);
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training
+  :is(h2,h3,h4,p,small,strong,summary,input) {
+  color: var(--training-ink);
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training
+  :is(button,input) {
+  min-width: max(44px, calc(44px / var(--ui-scale, 1)));
+  min-height: max(44px, calc(44px / var(--ui-scale, 1))) !important;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training button {
+  background: var(--training-canvas) !important;
+  color: var(--training-ink) !important;
+  border-color: var(--training-control) !important;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training .wf-training-primary {
+  background: var(--training-accent) !important;
+  color: var(--training-on-accent) !important;
+}
+
+html body #root .gd-root .wf-original-workspace .gd-content
+  .wf-portal-panel:not(.wf-panel-expanded) > .wf-panel-tools > .wf-panel-expand {
+  min-height: max(44px, calc(44px / var(--ui-scale, 1)));
+  min-width: max(44px, calc(44px / var(--ui-scale, 1)));
+}
+
+.wf-original-workspace .gd-content .ca-balance-review {
+  padding: 12px;
+  border-radius: 10px;
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
-import {selectPortalSection,openPanelTools} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,openPanelTools,setPortalLanguage} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5282),isWebKit=process.env.QA_ENGINE==='webkit'
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
@@ -21,11 +21,12 @@ try{
    const data=name==='portal-session'?{ok:true,user}:name==='webfactory-admin-overview'?{ok:true,...admin}:name==='webfactory-admin-revenue'?{ok:true,revenue}:{ok:true,records:[]}
    await route.fulfill({contentType:'application/json',body:JSON.stringify(data)})
   })
-  await page.goto(origin+'/webfactory-admin');await page.locator('.gd-admin-dashboard').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
-  assert.equal(await page.locator('html').getAttribute('lang'),lang);assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme);assert.equal(await page.locator('.gd-admin-dashboard').evaluate(el=>getComputedStyle(el).backgroundImage),'none');assert.equal(await page.locator('.gd-topnav button').count(),3)
+  await page.goto(origin+'/webfactory-admin');await page.locator('.gd-admin-dashboard').waitFor();await setPortalLanguage(page,lang)
+  assert.equal(await page.locator('html').getAttribute('lang'),lang);assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme);assert.equal(await page.locator('.gd-admin-dashboard').evaluate(el=>getComputedStyle(el).backgroundImage),'none');assert.equal(await page.locator('.g-nav button').count(),4)
+  await page.locator('.g-pagehead__actions').getByRole('button',{name:lang==='es'?'Resumen':'Overview',exact:true}).click()
   await page.locator('.wfa-sales-metrics strong').filter({hasText:'$950.00'}).waitFor()
   assert.deepEqual(await page.locator('.wfa-sales-metrics strong').allTextContents(),['$950.00','$260.00','12','$50.00'])
-  await noOverflow(page);assert.equal(await page.locator('.gd-dock').count(),1);
+  await noOverflow(page);assert.equal(await page.locator('.g-dock').count(),1);
   assert.equal(await page.locator('.wfa-sales [role=img]').count(),2,'Existing revenue and refund charts remain present')
   const chart=page.locator('.wfa-sales-chart').first();await openPanelTools(chart);await chart.getByRole('button',{name:lang==='es'?'Ampliar tarjeta':'Expand card',exact:true}).click();assert.equal(await chart.getAttribute('role'),'dialog');await page.keyboard.press('Escape');assert.equal(await chart.getAttribute('role'),null)
   for(const name of lang==='es'?['Clientes','Operaciones','Recursos','Resumen']:['Clients','Operations','Resources','Overview']){try{await selectPortalSection(page,name)}catch(error){console.error('Admin navigation fixture diagnostic',JSON.stringify({name,locale:await page.locator('html').getAttribute('lang'),url:page.url(),headings:await page.locator('.gd-admin-work h1').allTextContents(),navigation:await page.locator('.gd-navigation').allTextContents()}));throw error}await noOverflow(page)}

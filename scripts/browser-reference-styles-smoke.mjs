@@ -1,4 +1,4 @@
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {createServer} from 'vite'
@@ -73,7 +73,7 @@ try{
   await panel.getByRole('button',{name:'Resend',exact:true}).first().click()
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('.ca-receipts-panel button')).some(button=>button.disabled))
   assert.equal(writes.length,1)
-  await page.locator('.gd-client-dashboard .portal-language').getByRole('button',{name:'ES',exact:true}).click()
+  await setPortalLanguage(page,'es')
   assert.match(await paper.innerText(),/Reembolsado/)
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
 
