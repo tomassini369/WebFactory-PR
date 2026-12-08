@@ -181,7 +181,7 @@ html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
 
 /* Slotted fields and primary actions keep their physical touch size after zoom. */
 html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
-  :is(.pos-operations-settings.wf-portal-panel, .ca-public-site-editor, .ca-balance-review) :is(button, input:not([type="checkbox"]), select, a[href]) {
+  :is(.pos-operations-settings.wf-portal-panel, .ca-public-site-editor) :is(button, input:not([type="checkbox"]), select, a[href]) {
   min-height: max(44px, calc(44px / var(--ui-scale, 1))) !important;
 }
 
@@ -223,6 +223,12 @@ html body #root .gd-root .wf-original-workspace .gd-content
   .wf-portal-panel:not(.wf-panel-expanded) > .wf-panel-tools > .wf-panel-expand {
   min-height: max(44px, calc(44px / var(--ui-scale, 1)));
   min-width: max(44px, calc(44px / var(--ui-scale, 1)));
+}
+
+/* Allow one CSS pixel for WebKit's fractional layout rounding under zoom. */
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  .ca-balance-review button {
+  min-height: max(45px, calc(45px / var(--ui-scale, 1))) !important;
 }
 
 .wf-original-workspace .gd-content .ca-balance-review {

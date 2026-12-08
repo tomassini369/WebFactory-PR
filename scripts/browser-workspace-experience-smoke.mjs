@@ -100,7 +100,7 @@ try{
    const ctx=document.createElement('canvas').getContext('2d'),color=value=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].map((v,i)=>i===3?v/255:v)},over=(a,b)=>[...a.slice(0,3).map((v,i)=>v*a[3]+b[i]*(1-a[3])),1]
    const parents=[];for(let el=node;el;el=el.parentElement)parents.push(el);const bg=parents.reverse().reduce((b,el)=>over(color(getComputedStyle(el).backgroundColor),b),[255,255,255,1]),fg=over(color(getComputedStyle(node).color),bg),lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0),x=lum(bg),y=lum(fg);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)
   });assert(textRatio>=4.5,'Balance review contrast: '+textRatio)
-  for(const button of [review,close])assert((await button.boundingBox()).height>=44)
+  for(const button of [review,close]){const height=(await button.boundingBox()).height;assert(height>=44, `Balance action ${await button.innerText()} has a ${height}px target at ${width}px (${theme}/${lang})`)}
   if(width===390&&lang==='es')await balanceRow.screenshot({path:`${output}/balance-review-${theme}-${isWebKit?'webkit':'chromium'}.png`})
   page.once('dialog',dialog=>dialog.dismiss());await close.click();assert.deepEqual(balanceActions,['review_booking_balance']);
   page.once('dialog',dialog=>dialog.accept());await close.click();await page.waitForFunction(()=>!document.querySelector('.ca-balance-review'));assert(await cancel.isEnabled());assert.match(await balanceRow.innerText(),/A0B1C2D3/)
