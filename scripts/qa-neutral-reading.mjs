@@ -4,11 +4,11 @@ import {neutralContrast} from '../shared/neutral-glass.mjs';
 import {colorPalettes} from '../shared/color-palettes.mjs';
 import {mkdir} from 'node:fs/promises';
 const parse=value=>{const n=value.match(/[\d.]+/g)?.map(Number)||[];return [...n.slice(0,3),n[3]??1]};
-export async function measureReadingPixels(page,selector){
- const card=page.locator(selector);await card.scrollIntoViewIfNeeded();
- const samples=await card.evaluate(card=>{
+export async function measureReadingPixels(page,selector,elements='h2,h3,p,dt,dd,.ca-note,.gd-month-grid>span'){
+ const card=typeof selector==='string'?page.locator(selector):selector;await card.scrollIntoViewIfNeeded();
+ const samples=await card.evaluate((card,elements)=>{
   let id=0;const rows=[];
-  for(const el of card.querySelectorAll('h2,h3,p,dt,dd,.ca-note,.gd-month-grid>span')){
+  for(const el of card.querySelectorAll(elements)){
    if(!el.textContent.trim()||el.closest('button,svg')||el.querySelector('button,input,select'))continue;
    const css=getComputedStyle(el);let opacity=1;for(let n=el;n&&n!==card.parentElement;n=n.parentElement)opacity*=Number(getComputedStyle(n).opacity);
    const range=document.createRange();range.selectNodeContents(el);const rects=[...range.getClientRects()].filter(r=>r.width>1&&r.height>1&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight);
@@ -16,7 +16,7 @@ export async function measureReadingPixels(page,selector){
    rows.push({text:el.textContent.trim().slice(0,55),color:css.color,opacity,rects:rects.map(r=>({left:Math.floor(r.left),top:Math.floor(r.top),width:Math.ceil(r.right)-Math.floor(r.left),height:Math.ceil(r.bottom)-Math.floor(r.top)}))});
   }
   return rows;
- });
+ },elements);
  assert(samples.length>0,'At least one visible text sample must be measured');
  const restoration=await card.evaluate(card=>[...card.querySelectorAll('[data-wf-contrast-sample],[data-wf-contrast-sample] *')].map((el,index)=>{
   el.setAttribute('data-wf-mask-index',String(index));return {index,values:['color','text-shadow','-webkit-text-fill-color'].map(key=>({key,value:el.style.getPropertyValue(key),priority:el.style.getPropertyPriority(key)}))};

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage,withWorkspaceMenu} from './qa-workspace-navigation.mjs'
 import {commercialCapabilities,employeeSiteView,employeeCommerceRecord,canAccessCommerce} from '../netlify/lib/commercial-access.mjs'
 import {changeCommercialMember} from '../netlify/lib/commercial-members.mjs'
 const port=Number(process.env.QA_PORT||5320),engine=process.env.QA_ENGINE||'chromium',out='/tmp/webfactory-commercial-access'
@@ -35,7 +35,8 @@ try{
    else if(name==='client-admin'){
     if(request.method()==='PATCH')throw Error('Unexpected general settings mutation')
     body=url.searchParams.has('siteId')?{ok:true,site:employeeSiteView(site,member),membership:{...member,capabilities:commercialCapabilities(member)},posOperations:{cashierEnabled:true,displayEnabled:false,profile:'auto',revision:0}}:{ok:true,sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name}]}
-   }else if(name==='client-commerce-admin')body={ok:true,orders:[],bookings:canAccessCommerce(site,member,record)?[employeeCommerceRecord(record,member)]:[]}
+   }else if(name==='client-booking-agenda'){assert.equal(request.method(),'GET');body={ok:true,bookings:canAccessCommerce(site,member,record)?[employeeCommerceRecord(record,member)]:[]}}
+   else if(name==='client-commerce-admin')body={ok:true,orders:[],bookings:canAccessCommerce(site,member,record)?[employeeCommerceRecord(record,member)]:[]}
    else if(name==='client-member-access'){
     assert.equal(role,'owner');const input=request.postDataJSON();site=changeCommercialMember(site,input,{membership:member,user},{id:'legacy-id',email:input.email});writes++;body={ok:true,site,invitationSent:true}
    }else if(name==='client-workforce'){retiredCalls++;throw Error('Retired workforce must never be loaded by the portal')}
@@ -44,7 +45,7 @@ try{
    else throw Error('Unexpected endpoint '+name)
    await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)})
   })
-  await page.goto(root+'/client-admin');await page.locator('.gd-client-dashboard').waitFor().catch(async error=>{console.error('Portal failure',role,width,errors,await page.locator('body').innerText());throw error});await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
+  await page.goto(root+'/client-admin');await page.locator('.gd-client-dashboard').waitFor().catch(async error=>{console.error('Portal failure',role,width,errors,await page.locator('body').innerText());throw error});await setPortalLanguage(page,lang)
   assert.equal(await page.locator('.wf-workforce,.wf-accounting').count(),0)
   if(role==='owner'){
    await selectPortalSection(page,lang==='es'?'Empleados':'Employees')
@@ -56,13 +57,14 @@ try{
    assert.equal(await work.getByRole('button',{name:lang==='es'?'Revertir conversión':'Reverse conversion',exact:true}).count(),1)
    const custom=work.getByText(lang==='es'?'Horario individual y descansos de agenda':'Individual hours and appointment breaks',{exact:true});await custom.click();assert.equal(await work.getByText(lang==='es'?'Horario propio':'Custom hours',{exact:true}).count(),7)
   }else{
+   await selectPortalSection(page,lang==='es'?'Ver citas':'View appointments')
    await page.getByRole('heading',{name:lang==='es'?'Mi agenda':'My appointments',exact:true}).waitFor()
    assert.equal(await page.getByText('Assigned customer',{exact:true}).count(),1)
    assert.equal(await page.getByText(lang==='es'?'Confirmada · Pago pendiente':'Confirmed · Payment due',{exact:true}).count(),1)
    assert.equal(await page.getByRole('button',{name:lang==='es'?'Registrar pago recibido':'Record received payment',exact:true}).count(),0)
    assert.equal(await page.locator('.gd-client-work').getByText(/PRIVATE-DO-NOT-SEND/).count(),0)
    assert.equal(await page.locator('.ca-commercial-access').count(),0)
-   assert.equal(await page.locator('.sidebar-nav-item').filter({hasText:/^(Employees|Empleados|Business settings|Ajustes del negocio|Payments|Pagos)$/}).count(),0)
+   await withWorkspaceMenu(page,()=>page.locator('.gd-navigation').getByRole('button',{name:/^(Employees|Empleados|Business settings|Ajustes del negocio|Payments|Pagos)$/}).count().then(count=>assert.equal(count,0)))
   }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`No horizontal overflow ${width}/${theme}/${lang}/${role}`)
   for(const input of await page.locator('.gd-client-work input:not([type=checkbox]),.gd-client-work select').all())if(await input.isVisible())assert(Number.parseFloat(await input.evaluate(element=>getComputedStyle(element).fontSize))>=16)

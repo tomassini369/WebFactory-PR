@@ -2686,3 +2686,9 @@ dialog .g-pill {margin:3px;}
   visibility: hidden;
   pointer-events: none;
 }
+
+/* Preserve physical hit sizes when the desktop workspace is zoomed. */
+dialog.gd-navigation :is(.g-pill, .g-ibtn) {
+  min-block-size: max(44px, calc(44px / var(--ui-scale, 1)));
+  min-inline-size: max(44px, calc(44px / var(--ui-scale, 1)));
+}

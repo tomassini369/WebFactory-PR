@@ -1,5 +1,5 @@
-import {themeControl} from './qa-theme-control.mjs'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {measureReadingPixels} from './qa-neutral-reading.mjs'
+import {selectPortalSection,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {preview} from 'vite';
@@ -69,10 +69,11 @@ function contrast(element){
 
 try{
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
-  const qa=await setup(),{page}=qa,es=lang==='es';await page.setViewportSize({width,height:1000});await qa.open();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click();await qa.nav(es?'Editar página':'Edit website');
+  const qa=await setup(),{page}=qa,es=lang==='es';await page.setViewportSize({width,height:1000});await qa.open();await setPortalLanguage(page,lang);await setPortalTheme(page,theme);await qa.nav(es?'Editar página':'Edit website');
   const card=page.locator('.ca-public-site-editor'),input=card.getByRole('textbox'),save=card.getByRole('button',{name:es?'Guardar enlace':'Save link',exact:true});await input.waitFor();assert.equal(await input.inputValue(),'fixture-original');assert(await save.isDisabled());
   await input.fill('admin');assert.equal(await input.getAttribute('aria-invalid'),'true');assert(await save.isDisabled());
   await input.fill('fixture-new');assert.match(await card.locator('.ca-public-site-preview').innerText(),/webfactorypr.com\/sites\/fixture-new/);
+  for(const sample of await measureReadingPixels(page,card,'h2,p,small,strong'))assert(sample.ratio>=4.5,`Rendered text contrast: ${JSON.stringify(sample)}`);
   const c=await card.evaluate(contrast);assert(c.copy.every(x=>x.ratio>=4.5)&&c.buttons.every(x=>x>=4.5)&&c.input>=4.5&&c.border>=3,JSON.stringify(c));
   await input.focus();assert.equal(await card.locator('.ca-public-site-field').evaluate(el=>getComputedStyle(el).outlineStyle),'solid');assert.equal(await input.evaluate(el=>getComputedStyle(el).fontSize),'16px');assert(c.input>=4.5,'Input text remains readable on its rendered themed surface');
   for(const control of await card.locator('button,a,input').all()){const box=await control.boundingBox();assert(box&&box.height>=43.5,`44px touch target: ${await control.evaluate(el=>el.outerHTML)} ${JSON.stringify(box)}`)}
@@ -87,7 +88,7 @@ try{
   if(width===390||width===1440)await page.locator('.ca-website-panel').screenshot({path:`${output}/website-${width}-${theme}-${lang}-${isWebKit?'webkit':'chromium'}.png`});
   console.log(`PASS editable URL, confirmation, copy, aliases, contrast, keyboard, motion and layout ${width} ${theme} ${lang}`);await qa.context.close();
  }
- const qa=await setup(),{page}=qa;await page.setViewportSize({width:390,height:1000});await qa.open();await page.getByRole('button',{name:'EN',exact:true}).click();await qa.nav('Edit website');const card=page.locator('.ca-public-site-editor'),input=card.getByRole('textbox'),save=card.getByRole('button',{name:'Save link',exact:true});await input.waitFor();
+ const qa=await setup(),{page}=qa;await page.setViewportSize({width:390,height:1000});await qa.open();await setPortalLanguage(page,'en');await qa.nav('Edit website');const card=page.locator('.ca-public-site-editor'),input=card.getByRole('textbox'),save=card.getByRole('button',{name:'Save link',exact:true});await input.waitFor();
  const preserved=structuredClone({catalog:qa.f.site.catalog,employees:qa.f.site.employees,paymentRules:qa.f.site.paymentRules});
  await input.fill('fixture-unsaved');page.once('dialog',d=>d.dismiss());await qa.nav('POS');assert(await input.isVisible());assert.equal(await input.inputValue(),'fixture-unsaved');page.once('dialog',d=>d.accept());await qa.nav('POS');await page.locator('.pos-workspace').waitFor();assert.equal(qa.calls(),0);await qa.nav('Edit website');await input.waitFor();assert.equal(await input.inputValue(),'fixture-original');
  await input.fill('fixture-conflict');qa.f.site.revision=2;page.once('dialog',d=>d.accept());await save.click();await card.getByRole('alert').filter({hasText:'Reload before saving'}).waitFor();assert.equal(await input.inputValue(),'fixture-conflict');page.once('dialog',d=>d.accept());await card.getByRole('button',{name:'Reload address',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#ca-public-site-slug')?.value==='fixture-original');
