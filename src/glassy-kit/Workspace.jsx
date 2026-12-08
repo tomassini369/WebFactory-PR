@@ -185,7 +185,7 @@ export default function Workspace(p) {
       className="g-month-pill"
       onClick={() => setChoosingMonth(true)}
     >
-      {monthLabel}
+      {month.toLocaleDateString(locale, { month: "short", year: "numeric" })}
     </Pill>
   );
   const selectDay = (d) => {
@@ -245,6 +245,9 @@ export default function Workspace(p) {
                     variant="glass"
                     size="lg"
                     icon="menu"
+                    className={"gd-menu-toggle " + p.mobileToggleClass}
+                    aria-expanded={p.isExpanded}
+                    aria-controls={p.navigationId}
                     label={tr("All modules", "Todos los módulos")}
                     onClick={openMenu}
                   />
@@ -398,6 +401,8 @@ export default function Workspace(p) {
                           />
                         </div>
                       </div>
+                      {p.error && <p role="alert">{p.error}</p>}
+                      {p.notice && <p role="status">{p.notice}</p>}
                       <div className="pv-grid">
                         <Panel i={0} from="left" className="pc">
                           <div className="pc__top">
@@ -795,6 +800,8 @@ export default function Workspace(p) {
               </dialog>
               <dialog
                 ref={dialog}
+                id={p.navigationId}
+                className="gd-navigation"
                 aria-label={tr("All modules", "Todos los módulos")}
                 onCancel={() => p.onExpandedChange(false)}
                 onClose={() => p.onExpandedChange(false)}
@@ -839,6 +846,16 @@ export default function Workspace(p) {
                     )
                   );
                 })}
+                {query &&
+                  !all.some((i) =>
+                    i.label
+                      .toLocaleLowerCase()
+                      .includes(query.trim().toLocaleLowerCase()),
+                  ) && (
+                    <p role="status">
+                      {tr("No matching modules.", "Ningún módulo coincide.")}
+                    </p>
+                  )}
                 <slot name="settings" />
                 <div className="ov-row">
                   {p.links.map((i) => (

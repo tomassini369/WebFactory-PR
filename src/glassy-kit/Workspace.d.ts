@@ -38,6 +38,8 @@ export interface WorkspaceProps {
   onLogout: () => void;
   logoutLabel: string;
   controls: ReactNode;
+  error?: string;
+  notice?: string;
   children: ReactNode;
   overview: {
     role: string;
