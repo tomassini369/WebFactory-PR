@@ -34,7 +34,8 @@ export interface WorkspaceProps {
   mobileToggleClass: string;
   isExpanded: boolean;
   onExpandedChange: (open: boolean) => void;
-  onNavigate: (id: string) => void;
+  onNavigate: (id: string, recordId?: string) => void | boolean;
+  loadNotifications: (signal: AbortSignal) => Promise<Activity[]>;
   onLogout: () => void;
   logoutLabel: string;
   controls: ReactNode;

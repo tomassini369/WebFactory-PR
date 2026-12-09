@@ -119,6 +119,37 @@ export default function Workspace(p) {
         (r) => dateKey(new Date(r.date), p.overview.timezone) === selected,
       )
     : records;
+  const notificationDialog = useRef(null);
+  const notificationRequest = useRef(null);
+  const [notices, setNotices] = useState(null);
+  const [noticeError, setNoticeError] = useState(false);
+  const [destination, setDestination] = useState(null);
+  useEffect(() => () => notificationRequest.current?.abort(), []);
+  const openNotifications = async () => {
+    notificationRequest.current?.abort();
+    const request = new AbortController();
+    notificationRequest.current = request;
+    setNotices(null);
+    setNoticeError(false);
+    if (!notificationDialog.current.open) notificationDialog.current.showModal();
+    try {
+      const rows = await p.loadNotifications(request.signal);
+      if (!request.signal.aborted) setNotices(rows
+        .filter(row => module(row.module) && Number.isFinite(Date.parse(row.date)))
+        .sort((a, b) => Date.parse(b.date) - Date.parse(a.date)));
+    } catch {
+      if (!request.signal.aborted) setNoticeError(true);
+    }
+  };
+  useLayoutEffect(() => {
+    if (!destination || destination.module !== p.activeItem || details) return;
+    const target = host.current.querySelector('[data-notice-id="' + CSS.escape(destination.id) + '"]');
+    if (target) {
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"center"});
+      setDestination(null);
+    }
+  }, [destination, p.activeItem, details, p.children]);
   const home = p.activeItem === "overview" && !details;
   const go = (id) => {
     if (id === "detail") {
@@ -307,16 +338,9 @@ export default function Workspace(p) {
                     variant="glass"
                     size="lg"
                     icon="bell"
-                    label={tr("Recent activity", "Actividad reciente")}
-                    onClick={() => {
-                      go("overview");
-                      setSelected(null);
-                      requestAnimationFrame(() =>
-                        root
-                          .querySelector(".ib")
-                          ?.scrollIntoView({ block: "center" }),
-                      );
-                    }}
+                    label={tr("Activity notifications", "Notificaciones de actividad")}
+                    aria-haspopup="dialog"
+                    onClick={openNotifications}
                   />
                   <IconButton
                     variant="glass"
@@ -738,6 +762,32 @@ export default function Workspace(p) {
                   )}
                 </div>
               </div>
+              <dialog ref={notificationDialog} className="g-notifications"
+                aria-label={tr("Activity notifications", "Notificaciones de actividad")}
+                onClose={() => notificationRequest.current?.abort()}>
+                <div className="g-pop-head">
+                  <h2>{tr("Notifications", "Notificaciones")}</h2>
+                  <IconButton icon="x" label={tr("Close", "Cerrar")} onClick={() => notificationDialog.current.close()} />
+                </div>
+                {noticeError ? <div role="alert">
+                  <p>{tr("Notifications could not be loaded.", "No se pudieron cargar las notificaciones.")}</p>
+                  <Pill onClick={openNotifications}>{tr("Retry", "Reintentar")}</Pill>
+                </div> : notices === null ? <p role="status">{tr("Loading…", "Cargando…")}</p>
+                  : !notices.length ? <p role="status">{tr("No activity yet.", "Todavía no hay actividad.")}</p>
+                  : <ul>{notices.map(row => <li key={row.module + ":" + row.id}>
+                    <button type="button" onClick={() => {
+                      if (p.onNavigate(row.module, row.id) === false) return;
+                      notificationDialog.current.close();
+                      setDetails(false);
+                      setDestination(row);
+                    }}>
+                      <strong>{row.title}</strong><span>{row.description}</span>
+                      <time dateTime={row.date}>{new Date(row.date).toLocaleString(locale, {
+                        timeZone:p.overview.timezone, dateStyle:"medium", timeStyle:"short"
+                      })}</time>
+                    </button>
+                  </li>)}</ul>}
+              </dialog>
               <dialog
                 ref={monthDialog}
                 aria-label={tr("Select month", "Elegir mes")}
