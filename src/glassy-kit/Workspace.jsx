@@ -45,7 +45,7 @@ const colors = [
   ["#ff6f6f", "#ff6b6b"],
 ];
 function fit() {
-  if (window.innerWidth < 900) return 1;
+  if (window.innerWidth < 900 || window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches) return 1;
   return (
     Math.round(
       Math.max(0.7, Math.min(innerHeight / 1100, innerWidth / 1720, 1)) * 100,

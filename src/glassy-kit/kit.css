@@ -2624,7 +2624,7 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) and (orientation: portrait) and (max-width: 1024px) {
   .pv-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
