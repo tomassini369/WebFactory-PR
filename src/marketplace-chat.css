@@ -128,6 +128,13 @@ html[data-wf-theme="light"] #mensajes.wf-business-chat {
   cursor: pointer;
   list-style: none;
 }
+#mensajes .wf-chat-actions > summary > svg {
+  position: absolute;
+  top: 7px;
+  right: 2px;
+  width: 14px;
+  height: 14px;
+}
 #mensajes .wf-chat-actions > summary::-webkit-details-marker,
 #mensajes .wf-chat-actions > summary::after { display: none; }
 #mensajes .wf-chat-actions > summary:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }

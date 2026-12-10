@@ -23,7 +23,10 @@ async function checkMessageOptions(bubble) {
  const button=await trigger.boundingBox()
  assert(bounds&&button&&Math.abs(bounds.x+bounds.width-button.x-button.width)<=2&&Math.abs(bounds.y-button.y)<=2,'Options must sit at the top right of the bubble')
  assert.equal((await trigger.innerText()).trim(),'')
- assert.equal(await trigger.locator('svg').count(),1)
+ const icon=trigger.locator('svg.lucide-ellipsis-vertical')
+ const glyph=await icon.boundingBox()
+ assert(glyph&&glyph.width<=14&&bounds.x+bounds.width-glyph.x-glyph.width<=5&&glyph.y-bounds.y<=10,'Vertical message icon must stay compact against the right edge')
+ assert(button.width>=44&&button.height>=44,'Keep the message action easy to tap')
 }
 try{
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
