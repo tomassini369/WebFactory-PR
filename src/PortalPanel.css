@@ -15,3 +15,5 @@
 .wf-panel-expanded>.wf-panel-tools>.wf-panel-expand{position:relative!important;inset:auto!important;flex:none;pointer-events:auto;background:transparent!important;border:0!important;box-shadow:none!important}
 
 .wf-panel-expanded > .wf-panel-tools > .wf-panel-expand svg { box-sizing:content-box; width:14px; height:14px; padding:6px; border-radius:50%; border:1px solid var(--pg-line,#a0a0a0); background:var(--gd-solid,var(--pg-surface,#fff)) }
+.wf-panel-expanded > .wf-panel-tools { --close-target:max(44px,calc(44px / var(--ui-scale,1))); height:var(--close-target)!important; min-height:var(--close-target) }
+.wf-panel-expanded > .wf-panel-tools > .wf-panel-expand { min-width:var(--close-target)!important; min-height:var(--close-target)!important }
