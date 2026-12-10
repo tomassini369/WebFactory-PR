@@ -153,7 +153,17 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
   const [sites,setSites]=useState<Array<{siteId:string;slug:string;businessName:string;status:string}>>([]);const [site,setSite]=useState<ClientSite|null>(()=>practice?structuredClone(practice.site):null);const [membership,setMembership]=useState<any>(()=>practice?.membership||null);const [tab,setTab]=useState<Tab>((practiceStartTab as Tab)||'overview');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');const [commerce,setCommerce]=useState<{orders:Transaction[];bookings:Transaction[]}>({orders:[],bookings:[]});const [calendars,setCalendars]=useState<Array<{id:string;summary:string;primary:boolean}>>([]);const [googleConfigured,setGoogleConfigured]=useState(false);const [billing,setBilling]=useState<BillingInfo|null>(null)
 
   const [chatUnread,setChatUnread]=useState(0)
-  useEffect(()=>{setChatUnread(0);if(practice||!site?.siteId||!user?.id||membership?.role!=='owner')return;let active=true;const controller=new AbortController();const load=async()=>{if(document.visibilityState!=='visible')return;try{const r=await marketplaceRequest('messages?'+new URLSearchParams({scope:'owner',siteId:site.siteId}),undefined,controller.signal);if(active)setChatUnread((r.conversations||[]).reduce((n:number,t:{unread?:number})=>n+(t.unread||0),0))}catch{}};void load();const timer=setInterval(()=>void load(),60000);return()=>{active=false;controller.abort();clearInterval(timer)}},[site?.siteId,user?.id,membership?.role,practice,tab])
+  useEffect(()=>{
+    setChatUnread(0)
+    if(practice||!site?.siteId||!user?.id||membership?.role!=='owner')return
+    const polling=startVisiblePolling(async signal=>{
+      const result=await marketplaceRequest('messages?'+new URLSearchParams({scope:'owner',siteId:site.siteId}),undefined,signal)
+      if(!signal.aborted)setChatUnread((result.conversations||[]).reduce((sum:number,t:{unread?:number})=>sum+(t.unread||0),0))
+    },60000)
+    const read=(event:Event)=>{if((event as CustomEvent).detail===site.siteId)polling.refresh()}
+    window.addEventListener('wf-chat-read',read)
+    return ()=>{polling.stop();window.removeEventListener('wf-chat-read',read)}
+  },[site?.siteId,user?.id,membership?.role,practice])
   const mounted=useRef(true),authEpoch=useRef(0),openGeneration=useRef(0)
   const workspace=useRef({siteId:site?.siteId,userId:user?.id})
   workspace.current={siteId:site?.siteId,userId:user?.id}
@@ -205,6 +215,12 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
     kitchenRefresh.current=polling.refresh
     return()=>{stopped=true;kitchenRefresh.current=null;polling.stop()}
   },[tab,site?.siteId,user?.id,trainingCourse,practice])
+  useEffect(()=>{
+    if(!site||!user||practice||trainingCourse||tab==='kitchen')return
+    if(!['owner','admin'].includes(membership?.role)&&!membership?.capabilities?.some((c:string)=>c==='orders'||c==='bookings'))return
+    const polling=startVisiblePolling(loadCommerce,60000,{immediate:!['overview','orders','bookings','analytics'].includes(tab)})
+    return polling.stop
+  },[site?.siteId,user?.id,membership,tab,trainingCourse,practice])
   const resetPassword=async()=>{const es=lang==='es';if(newPassword.length<15)return setError(es?'Usa una contraseña de al menos 15 caracteres.':'Use a password of at least 15 characters.');setBusy(true);try{let current:User|null;if(inviteToken){const invited=await acceptInvite(inviteToken,newPassword);if(!invited.email)throw new Error(es?'La invitación no contiene un email válido.':'The invitation does not contain a valid email.');current=invited}else{current=await updateUser({password:newPassword})}setResetToken('');setInviteToken('');setAuthMessage(es?'Contraseña guardada.':'Password saved.');setUser(current);if(current)await loadSites()}catch(e){setError(e instanceof Error?e.message:(es?'No se pudo guardar la contraseña.':'The password could not be saved.'))}finally{setBusy(false)}}
   const signOut=async()=>{if(practice){practice.emit('exit.requested');return}if(!confirmLeaveDrafts())return;try{await logout();setUser(null);setSite(null);setSites([]);setMembership(null);setCommerce({orders:[],bookings:[]});setBilling(null);setCalendars([]);setTab('overview');setError('');setMessage('')}catch{setError(lang==='es'?'No se pudo confirmar el cierre de sesión. Inténtalo de nuevo.':'Sign out could not be confirmed. Please try again.')}}
   const transactionAction=async(record:Transaction,action:string)=>{if(!site||busy)return;const es=lang==='es';const [actionName,kitchenStatus]=action.split(':');const payload:any={siteId:site.siteId,kind:record.kind,transactionId:record.transactionId,action:actionName,...(kitchenStatus?{kitchenStatus}:{})};if(actionName==='cancel_storefront_checkout'&&!confirm(es?'¿Cancelar este pago en línea? Stripe se verificará antes de liberar el inventario.':'Cancel this online payment? Stripe will be checked before inventory is released.'))return;if(['review_booking_balance','close_booking_balance'].includes(actionName)){
@@ -246,7 +262,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
   ].filter(group=>group.items.length)
   return <>{trainingCourse&&!practice&&<Suspense fallback={<PortalLoadingCard lang={lang}/>}><TrainingSession scope={trainingScope} courseId={trainingCourse} lang={lang} onCourseChange={id=>{if(availableCourses(trainingScope).some(course=>course.id===id))setTrainingCourse(id)}} onExit={()=>{setTrainingCourse(null);setTrainingEpoch(value=>value+1)}}/></Suspense>}<div className="wf-workspace-host" hidden={Boolean(trainingCourse&&!practice)} inert={Boolean(trainingCourse&&!practice)} style={trainingCourse&&!practice?{display:'none'}:undefined}><WorkspaceActivityProvider value={Boolean(trainingCourse&&!practice)}><DashboardProvider lang={lang} key={site.siteId+user.id} siteId={site.siteId} userId={user.id} name={String(user.userMetadata?.full_name||user.email||'')}><PortalPanelProvider lang={lang}><main className={"gd-client-dashboard gd-dashboard"+(practice?" wf-practice-portal":"")} onClickCapture={event=>{if(!practice)return;const anchor=(event.target as Element).closest?.('a');if(!anchor)return;const href=anchor.getAttribute('href')||'';if(href==='#practice-display'){event.preventDefault();practice.setSurface('display')}else if(href==='#practice-kiosk'){event.preventDefault();practice.setSurface('kiosk')}else if(!href.startsWith('#')){event.preventDefault();practice.emit('navigation.blocked')}}} onSubmitCapture={event=>{if(practice)event.preventDefault()}} style={{'--ca-pos-accent':posAccent.background,'--ca-pos-accent-text':posAccent.foreground,'--ca-pos-primary':/^#[a-f\d]{6}$/i.test(site.design?.primary||'')?site.design!.primary:'#0b1529','--ca-primary':site.design?.primary||'#0B1529','--ca-accent':accentColor,'--ca-accent-text':contrastTextColor(accentColor)} as React.CSSProperties}>
     {emailPreview?.siteId===site.siteId&&<ConfirmationPreview key={site.siteId} html={emailPreview.html} lang={lang} onClose={()=>setEmailPreview(null)}/>}
-    <Workspace practiceMode={Boolean(practice)} error={error} notice={message} priorityContent={!practice&&typeof location!=='undefined'&&new URLSearchParams(location.search).has('kioskSale')?<KioskCashConfirmation key={'kiosk-cash-'+site.siteId} siteId={site.siteId} lang={lang} onConfirmed={()=>{void loadCommerce().catch(()=>{})}}/>:null} overview={{
+    <Workspace noticeScope={JSON.stringify([user.id,site.siteId])} messageUnread={chatUnread} practiceMode={Boolean(practice)} error={error} notice={message} priorityContent={!practice&&typeof location!=='undefined'&&new URLSearchParams(location.search).has('kioskSale')?<KioskCashConfirmation key={'kiosk-cash-'+site.siteId} siteId={site.siteId} lang={lang} onConfirmed={()=>{void loadCommerce().catch(()=>{})}}/>:null} overview={{
        role:({owner:lang==='es'?'Dueño':'Owner',admin:lang==='es'?'Administrador':'Administrator',employee:lang==='es'?'Empleado':'Employee'} as Record<string,string>)[membership?.role]||membership?.role||'',
        timezone:site.settings.timezone||'America/Puerto_Rico',
        tiles:[
@@ -254,7 +270,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
          {id:'bookings',amount:commerce.bookings.filter(b=>b.status==='confirmed').length,total:commerce.bookings.length,caption:lang==='es'?'Confirmadas':'Confirmed'},
          {id:'catalog',amount:site.catalog.filter(c=>c.active).length,total:site.catalog.length,caption:lang==='es'?'Visibles':'Visible'}
        ],
-       activity:[...commerce.orders,...commerce.bookings].map(r=>({id:r.transactionId,module:r.kind==='booking'?'bookings':'orders',title:r.customer?.name||r.transactionId,description:r.kind==='booking'?(lang==='es'?'Reservación':'Booking'):(lang==='es'?'Orden':'Order'),date:r.start||r.createdAt}))
+       activity:[...commerce.orders,...commerce.bookings].map(r=>({id:r.transactionId,module:r.kind==='booking'?'bookings':'orders',title:r.customer?.name||r.transactionId,description:r.kind==='booking'?(lang==='es'?'Reservación':'Booking'):(lang==='es'?'Orden':'Order'),noticeDate:r.createdAt,date:r.start||r.createdAt}))
      }} lang={lang} activeItem={tab} name={displayBusinessName||site.slug} email={user.email||""} isExpanded={menuOpen} onExpandedChange={setMenuOpen} navigationId="ca-business-menu" mobileToggleClass="ca-mobile-menu-toggle" primaryItemIds={["overview","pos","bookings","team","website"]}
       groups={navGroups.map(group=>({title:group.title,items:group.items.map(([id,label])=>({id,label}))}))}
       loadNotifications={async signal=>{

@@ -104,6 +104,20 @@ export default function Workspace(p) {
         (r) => dateKey(new Date(r.date), p.overview.timezone) === selected,
       )
     : records;
+  const seenKey = "wf-seen-activity:" + p.noticeScope;
+  const activityKey = row => JSON.stringify([row.module, row.id, row.noticeDate ?? row.date]);
+  const readSeen = () => {
+    try { return new Set(JSON.parse(localStorage.getItem(seenKey) || "[]")); }
+    catch { return new Set(); }
+  };
+  const [seen, setSeen] = useState(readSeen);
+  useEffect(() => {
+    const sync = event => { if (event.key === seenKey || event.key === null) setSeen(readSeen()); };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [seenKey]);
+  const unseen = new Set(records.map(activityKey).filter(key => !seen.has(key))).size;
+  const badge = count => count > 99 ? "99+" : count || undefined;
   const notificationDialog = useRef(null);
   const notificationRequest = useRef(null);
   const [notices, setNotices] = useState(null);
@@ -119,9 +133,13 @@ export default function Workspace(p) {
     if (!notificationDialog.current.open) notificationDialog.current.showModal();
     try {
       const rows = await p.loadNotifications(request.signal);
-      if (!request.signal.aborted) setNotices(rows
-        .filter(row => module(row.module) && Number.isFinite(Date.parse(row.date)))
-        .sort((a, b) => Date.parse(b.date) - Date.parse(a.date)));
+      if (request.signal.aborted) return;
+      const visible = rows.filter(row => module(row.module) && Number.isFinite(Date.parse(row.date)))
+        .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+      setNotices(visible);
+      const keys = visible.map(activityKey);
+      setSeen(new Set(keys));
+      try { localStorage.setItem(seenKey, JSON.stringify(keys)); } catch {}
     } catch {
       if (!request.signal.aborted) setNoticeError(true);
     }
@@ -304,6 +322,7 @@ export default function Workspace(p) {
                     variant="glass"
                     size="lg"
                     icon={module("messages") ? portalIcons.messages : Activity}
+                    badge={module("messages") && badge(p.messageUnread)}
                     label={
                       module("messages")?.label || tr("Activity", "Actividad")
                     }
@@ -323,7 +342,8 @@ export default function Workspace(p) {
                     variant="glass"
                     size="lg"
                     icon="bell"
-                    label={tr("Activity notifications", "Notificaciones de actividad")}
+                    badge={badge(unseen)}
+                    label={tr("Activity notifications", "Notificaciones de actividad") + (unseen ? " (" + unseen + ")" : "")}
                     aria-haspopup="dialog"
                     onClick={openNotifications}
                   />
@@ -362,6 +382,7 @@ export default function Workspace(p) {
                           onClick={() => go(i.id)}
                         >
                           <Icon name={portalIcons[i.id] || Grid2X2} size={20} />
+                          {i.id === "messages" && p.messageUnread > 0 && <span className="g-ibtn__badge" aria-hidden="true">{badge(p.messageUnread)}</span>}
                         </button>
                       </li>
                     ))}

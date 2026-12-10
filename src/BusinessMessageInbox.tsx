@@ -42,7 +42,7 @@ export default function BusinessMessageInbox({threads,siteId,es,loaded,open,pinn
         <span className="wf-chat-avatar" aria-hidden="true">{Array.from(t.name)[0]}</span>
         <span className="wf-inbox-copy"><strong>{pinned.includes(t.id)?'★ ':''}{t.name}</strong><span>{t.preview}</span></span>
         <span className="wf-inbox-meta"><time>{new Date(t.updatedAt).toLocaleDateString(es?'es-PR':'en-US',{month:'short',day:'numeric'})}</time>
-        {!!t.unread&&<b aria-label={t.unread+' '+tr('unread','no leídos')}>{t.unread}</b>}</span>
+        {!!t.unread&&<b aria-label={t.unread+' '+tr('unread','no leídos')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(t.unread!)}</b>}</span>
         <span aria-hidden="true">{editing?(pinned.includes(t.id)?'✓':'+'):'›'}</span></button>)}
       {loaded&&!visible.length&&<p role="status">{threads.length?tr('No matching conversations.','Ninguna conversación coincide.'):tr('No conversations.','No hay conversaciones.')}</p>}
     </div>

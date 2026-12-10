@@ -12,8 +12,11 @@ export interface Activity {
   title: string;
   description: string;
   date: string;
+  noticeDate?: string;
 }
 export interface WorkspaceProps {
+  noticeScope: string;
+  messageUnread?: number;
   lang: "es" | "en";
   name: string;
   email: string;

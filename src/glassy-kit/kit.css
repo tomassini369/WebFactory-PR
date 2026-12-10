@@ -2723,3 +2723,6 @@ dialog > .g-pop-head .g-ibtn svg {
   border-radius: 50%;
   background: var(--surface-2);
 }
+
+.g-dock__item:has(.g-ibtn__badge), .g-ibtn:has(.g-ibtn__badge) { position:relative; overflow:visible }
+.g-ibtn__badge { z-index:1; box-sizing:border-box; background:#c52233; color:white; font-weight:700; line-height:1; pointer-events:none; font-variant-numeric:tabular-nums }

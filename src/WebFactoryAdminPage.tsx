@@ -125,7 +125,7 @@ export default function WebFactoryAdminPage(){
 
   const s=data.summary;const t=adminCopy[lang];const capacityLabel={healthy:lang==='es'?'Saludable':'Healthy',watch:lang==='es'?'Observación':'Watch',warning:lang==='es'?'Precaución':'Warning',critical:lang==='es'?'Crítico':'Critical'}[data.capacity.level]||data.capacity.level
   return <DashboardProvider lang={lang} key={user.id} userId={user.id} name={data.administrator.name}><PortalPanelProvider lang={lang}><main className={`gd-admin-dashboard gd-dashboard ${menuOpen?'wfa-menu-open':''}`}>
-    <Workspace error={error} notice={actionMessage} overview={{
+    <Workspace noticeScope={JSON.stringify([user.id])} error={error} notice={actionMessage} overview={{
        role:lang==='es'?'Administrador':'Administrator',timezone:'America/Puerto_Rico',
        tiles:[
          {id:'clients',amount:s.publishedSites||0,total:s.clients||0,caption:t.published},
