@@ -78,7 +78,7 @@ export function createMessagesHandler({
    const p=await profiles.get(row.authorKey,{type:'json'});
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
-    conversations.push({id:row.id,name:p.name||'Consumer',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
+    conversations.push({id:row.id,name:p.name||'Consumer',preview:row.messages?.at(-1)?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
    if(conversations.length>=100)break outer;
   }
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});

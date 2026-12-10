@@ -9,3 +9,50 @@
 .wf-private-chat textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:12px;padding:12px;resize:vertical}
 .wf-private-chat :focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(max-width:600px){.wf-private-chat{padding:12px}.wf-chat-bubble{max-width:90%}}
+
+/* The owner inbox sits on the same warm surface as the dashboard cards. */
+#mensajes.wf-business-chat {
+  --chat-surface: #43382f;
+  --chat-text: #fffaf5;
+  --chat-muted: #e1d7cf;
+  --chat-line: #716358;
+  --chat-in: #594c41;
+  --chat-out: #775135;
+  background: linear-gradient(150deg, var(--chat-in), var(--chat-surface) 65%);
+  color: var(--chat-text);
+  border: 1px solid var(--chat-line);
+  border-radius: 26px;
+  padding: clamp(16px, 4vw, 28px);
+  gap: 10px;
+}
+html[data-wf-theme="light"] #mensajes.wf-business-chat {
+  --chat-surface: #faf6f0;
+  --chat-text: #312820;
+  --chat-muted: #5e5045;
+  --chat-line: #c7b9ad;
+  --chat-in: #e9dfd5;
+  --chat-out: #ead0af;
+}
+#mensajes.wf-business-chat :is(h2,p) { margin: 0; color: inherit }
+#mensajes.wf-business-chat .wf-chat-retention { font-size: .8rem; color: var(--chat-muted); line-height: 1.45 }
+#mensajes.wf-business-chat .wf-inbox-row {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto auto;
+  align-items: center; gap: 12px; width: 100%; min-height: 64px;
+  color: inherit; background: none; box-shadow: none; border: 0;
+  border-top: 1px solid var(--chat-line); border-radius: 0; padding: 10px 0; text-align: start;
+}
+.wf-chat-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #78583e; color: white; font-weight: 700 }
+.wf-inbox-copy,.wf-inbox-meta { display: grid; min-width: 0; gap: 4px }
+.wf-inbox-copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.wf-inbox-copy span,.wf-inbox-meta { color: var(--chat-muted); font-size: .8rem }
+.wf-inbox-meta { justify-items: end }
+.wf-inbox-meta b { padding: 0 6px; border-radius: 12px; background: var(--chat-text); color: var(--chat-surface) }
+.wf-thread-head { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; justify-items: center; align-items: center; gap: 6px }
+.wf-thread-head strong { grid-column: 1/-1; overflow-wrap: anywhere; text-align: center }
+#mensajes .wf-thread-head button,#mensajes.wf-business-chat form button { width: 44px; height: 44px; border-radius: 50%; padding: 0; text-align: center; font-size: 22px; color: inherit }
+#mensajes.wf-business-chat .wf-chat-log { min-height: 8rem; padding: 8px 2px; gap: 8px }
+#mensajes.wf-business-chat .wf-chat-bubble { background: var(--chat-in); border: 1px solid var(--chat-line); min-width: 0; color: inherit }
+#mensajes.wf-business-chat .wf-chat-bubble[data-own=true] { background: var(--chat-out) }
+#mensajes.wf-business-chat .wf-chat-bubble strong { font-size: .75rem }
+#mensajes.wf-business-chat form { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: end }
+#mensajes.wf-business-chat textarea { background: var(--chat-surface); color: var(--chat-text); min-height: 44px; border-radius: 18px; border-color: var(--chat-line) }
