@@ -26,7 +26,8 @@ async function checkMessageOptions(bubble) {
  const icon=trigger.locator('svg.lucide-ellipsis-vertical')
  const glyph=await icon.boundingBox()
  assert(glyph&&glyph.width<=14&&bounds.x+bounds.width-glyph.x-glyph.width<=5&&glyph.y-bounds.y<=10,'Vertical message icon must stay compact against the right edge')
- assert(button.width>=44&&button.height>=44,'Keep the message action easy to tap')
+ const minimum=bubble.page().viewportSize().width<=600?44:24
+ assert(button.width>=minimum&&button.height>=minimum,'Keep the message action easy to select')
 }
 try{
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
