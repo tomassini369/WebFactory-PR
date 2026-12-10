@@ -260,3 +260,12 @@ html body #root .gd-root[data-glass-style=liquid] .gd-content .wf-portal-panel::
 }
 
 .gd-root .gd-glass-distortion{grid-template-columns:minmax(0,1fr) auto;align-items:center}.gd-root .gd-glass-distortion output{font-variant-numeric:tabular-nums}.gd-root .gd-glass-distortion input[type=range]{grid-column:1/-1;width:100%;min-width:0;height:44px;accent-color:var(--accent)}
+
+/* Keep secondary portal dialogs consistent with the dashboard close control. */
+.gd-root .gd-drawer > header { margin: -18px -18px 12px 0; align-items: flex-start }
+.gd-root .gd-drawer > header > div { min-width: 0; overflow-wrap: anywhere }
+.gd-root .gd-drawer > header button { display: grid; place-items: center; height: 44px; padding: 0; background: transparent; border: 0 }
+.gd-root .gd-drawer > header button svg { box-sizing: content-box; width: 14px; height: 14px; padding: 6px; border: 1px solid var(--pg-line); border-radius: 50%; background: var(--surface-2) }
+.gd-root .wf-original-receipt .inspector-header { align-items: flex-start; padding: 6px 6px 6px 16px }
+.gd-root .wf-original-receipt .inspector-title { align-self: center }
+.gd-root .wf-original-receipt .inspector-close-btn { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; font-size: 14px; border: 0; border-radius: 50%; background: radial-gradient(circle, #e2e8f0 13px, transparent 14px); color: #334155 }
