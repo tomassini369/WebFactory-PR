@@ -61,3 +61,53 @@
 .cs-discovery-options select,.cs-discovery-options button{min-height:44px;background:var(--mk-raised);border:1px solid var(--mk-line);border-radius:10px;padding:6px 12px;color:var(--mk-text)}
 
 .cs-business-caption{padding:0 16px 14px;margin:0;overflow-wrap:anywhere}.cs-card footer button:last-child{margin-inline-start:auto}
+
+/* Mobilanc Profile — the signed-in consumer account. */
+.mc-shell {
+  --mc-paper: #252729;
+  --mc-back: #191b1d;
+  --mc-tint: #364654;
+  color: var(--mk-text);
+  background: var(--mc-back);
+  border-radius: 22px;
+  padding-bottom: calc(94px + env(safe-area-inset-bottom));
+}
+html[data-wf-theme="light"] .mc-shell {
+  --mc-paper: #fff;
+  --mc-back: #f7f7f7;
+  --mc-tint: #e6eff6;
+  color: #191514;
+}
+.mc-profile {position: relative}
+.mc-cover {
+  height: clamp(155px,55vw,216px);
+  background: #97bbd8 url('./assets/consumer-profile-cover.webp') center / cover;
+  border-radius: 22px;
+}
+.mc-body {padding: 0 clamp(12px,5vw,22px) 10px;text-align: center}
+.mc-avatar {
+  position: relative;display: grid;place-items: center;margin: -42px auto 16px;
+  width: 84px;height: 84px;overflow: hidden;border: 3px solid var(--mc-paper);
+  border-radius: 18px;background: #97bbd8;color: #172c3c;font-size: 28px;font-weight: 700;
+}
+.mc-avatar img {width: 100%;height: 100%;object-fit: cover}
+.mc-body h1 {margin: 0;font-size: 24px;line-height: 1.2;overflow-wrap: anywhere;color: inherit}
+.mc-place {display: flex;align-items: center;justify-content: center;gap: 5px;margin: 4px 0;color: var(--mk-muted)}
+.mc-stats {display: grid;grid-template-columns: repeat(2,minmax(0,1fr));gap: 12px;margin: 24px 0}
+.mc-shell .mc-profile a {color: inherit;text-decoration: none}
+.mc-stats a {display: flex;align-items: center;gap: 8px;min-height: 76px;padding: 10px;border-radius: 22px;background: var(--mc-paper);text-align: start;font-size: .86rem}
+.mc-stats svg {flex: none;box-sizing: content-box;padding: 8px;border-radius: 12px;background: var(--mc-tint)}
+.mc-stats strong {display: block;font-size: 1.05rem}
+.mc-action {position: relative;display: flex;align-items: center;justify-content: center;gap: 8px;min-height: 54px;margin-block: 10px;border-radius: 33px;background: var(--mc-paper);font-weight: 650}
+.mc-profile .mc-primary {background: #97bbd8;color: #172c3c!important}
+.mc-menu a {display: flex;align-items: center;gap: 12px;min-height: 65px;border-bottom: 1px solid var(--mk-line);text-align: start}
+.mc-menu a span {flex: 1}
+.mc-menu a svg:last-child {box-sizing: content-box;padding: 8px;border-radius: 50%;background: var(--mc-paper)}
+.mc-tabs {position: fixed;z-index: 20;bottom: calc(8px + env(safe-area-inset-bottom));left: 50%;transform: translateX(-50%);display: flex;justify-content: space-around;align-items: center;width: min(calc(100% - 26px),367px);height: 64px;background: var(--mc-paper);border: 1px solid var(--mk-line);border-radius: 61px;box-shadow: 0 4px 20px #0002}
+.mc-tabs a {position: relative;display: grid;place-items: center;height: 44px;width: 54px;border-radius: 24px}
+.mc-tabs a[aria-current],.mc-menu a[aria-current] {background: var(--mc-tint)}
+.mc-tabs .cs-message-count {position: absolute;right: 0;top: 0}
+.mc-shell .cs-pane {padding: 18px clamp(12px,5vw,22px);scroll-margin-top: 85px}
+@media (min-width: 850px) {
+  .mc-shell {max-width: 1180px;display: grid;grid-template-columns: minmax(300px,393px) minmax(0,1fr);align-items: start}
+}
