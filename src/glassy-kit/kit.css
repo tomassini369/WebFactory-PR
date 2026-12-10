@@ -2726,3 +2726,46 @@ dialog > .g-pop-head .g-ibtn svg {
 
 .g-dock__item:has(.g-ibtn__badge), .g-ibtn:has(.g-ibtn__badge) { position:relative; overflow:visible }
 .g-ibtn__badge { z-index:1; box-sizing:border-box; background:#c52233; color:white; font-weight:700; line-height:1; pointer-events:none; font-variant-numeric:tabular-nums }
+
+/* The workspace shadow root and its slotted modules share the active portal theme. */
+:host([data-theme="light"]) {
+  color-scheme: light;
+  --text: #191f28;
+  --text-2: #364152;
+  --text-3: #465264;
+  --gd-muted: var(--text-2);
+  --glass-rgb: 248, 249, 251;
+  --glass-fill: rgba(var(--glass-rgb), max(.87, var(--glass-alpha)));
+  --glass-deep: #f7f8fa;
+  --surface: #edf0f4;
+  --surface-2: #e5e9ef;
+  --surface-3: #d5dce5;
+  --stroke: #b8c0cb;
+  --stroke-2: #8894a3;
+  --gd-solid: #f7f8fa;
+  --gd-field: #fff;
+  color: var(--text);
+}
+:host([data-theme="light"]) .g-pagehead {
+  background: var(--glass-fill);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+}
+:host([data-theme="light"]) .g-pagehead :is(h1,p) { text-shadow: none; }
+:host([data-theme="light"]) :is(.g-ibtn--glass,.g-pill--glass):not(.is-active) {
+  background: var(--glass-deep);
+  color: var(--text);
+}
+:host([data-theme="light"]) .g-glass--clear { --fill: var(--glass-fill); }
+:host([data-theme="light"]) .g-glass--tint { --fill: color-mix(in srgb, var(--tint) 25%, #fff); }
+:host([data-theme="light"]) :is(.pcard__info,.pcard__stage-name) { color: var(--text-2); }
+:host([data-theme="light"]) :is(.g-glass--ink,.ib__msg.is-active) {
+  --text: #fff;
+  --text-2: #eef0f4;
+  --text-3: #e4e8ef;
+  color: var(--text);
+}
+:host([data-theme="light"]) .g-dock__item:not(.is-active) {
+  background: #374151;
+  color: #fff;
+}

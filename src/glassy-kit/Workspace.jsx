@@ -7,6 +7,7 @@ import "@fontsource/poppins/latin-700.css";
 import css from "./kit.css?inline";
 import "./integration.css";
 import Background from "./Background";
+import { useWebFactoryTheme } from "../theme";
 import Glass from "./Glass";
 import Panel from "./Panel";
 import Avatar, { AvatarStack } from "./Avatar";
@@ -47,6 +48,7 @@ function dateKey(date, timeZone) {
 }
 
 export default function Workspace(p) {
+  const { theme } = useWebFactoryTheme();
   const host = useRef(null),
     dialog = useRef(null);
   const [root, setRoot] = useState(null),
@@ -262,7 +264,7 @@ export default function Workspace(p) {
         : prefs.dim,
   };
   return (
-    <div ref={host} className="wf-original-workspace">
+    <div ref={host} className="wf-original-workspace" data-theme={theme}>
       <div slot="settings" className="gd-top-controls">
         {p.controls}
       </div>

@@ -106,8 +106,7 @@ html body #root .gd-root .gd-content .ca-website-panel .ca-public-site-field inp
   }
 }
 
-/* The ZIP workspace uses dark glass in both variants. Slotted operational
-   controls must not inherit the legacy light dashboard's dark secondary ink. */
+/* Pair text and surface colors for operational modules rendered in slots. */
 .wf-original-workspace .gd-content {
   --wf-module-card: #3b3740;
   --wf-module-field: #28262e;
@@ -115,6 +114,17 @@ html body #root .gd-root .gd-content .ca-website-panel .ca-public-site-field inp
   --wf-module-secondary: #dbd7e0;
   --wf-module-edge: #a8a1ad;
   --wf-module-error: #ffc2cc;
+}
+@media (forced-colors: none) {
+  .wf-original-workspace[data-theme="light"] .gd-content {
+    --wf-module-card: #f5f6f8;
+    --wf-module-field: #fff;
+    --wf-module-ink: #191f28;
+    --wf-module-secondary: #364152;
+    --wf-module-edge: #566474;
+    --wf-module-error: #9c233b;
+    --wf-module-focus: #24588c;
+  }
 }
 html[data-wf-theme="dark"] .wf-original-workspace .gd-content {
   --wf-module-card: #2d2a32;
@@ -126,7 +136,7 @@ html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
   --gd-muted: var(--wf-module-secondary);
   --pg-muted: var(--wf-module-edge);
   --pg-text: var(--wf-module-ink);
-  --public-link-focus: #b9d6ff;
+  --public-link-focus: var(--wf-module-focus, #b9d6ff);
   color: var(--wf-module-ink);
   background: var(--wf-module-card) !important;
 }
