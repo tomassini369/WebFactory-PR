@@ -2700,3 +2700,26 @@ dialog.gd-navigation :is(.g-pill, .g-ibtn) {
   border-radius:12px; overflow-wrap:anywhere;
 }
 .g-notifications time { color:var(--text-2); }
+
+dialog.g-notifications .g-pop-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: -14px -14px 8px 0;
+}
+.g-notifications .g-pop-head h2 { overflow-wrap: anywhere; }
+.g-notifications .g-pop-head .g-ibtn {
+  --size: max(44px, calc(44px / var(--ui-scale, 1)));
+  border: 0;
+  background: transparent;
+}
+.g-notifications .g-pop-head .g-ibtn svg {
+  box-sizing: content-box;
+  width: 14px;
+  height: 14px;
+  padding: 6px;
+  border: 1px solid var(--stroke);
+  border-radius: 50%;
+  background: var(--surface-2);
+}
