@@ -21,24 +21,9 @@ import {
   DEFAULT_APPEARANCE,
 } from "../../shared/dashboard-appearance.mjs";
 
-const icons = {
-  overview: "home",
-  clients: "projects",
-  operations: "invoice",
-  resources: "download",
-  profile: "user",
-  appearance: "settings",
-  pos: "invoice",
-  orders: "projects",
-  bookings: "calendar",
-  team: "users",
-  messages: "chat",
-  locations: "mapPin",
-  website: "globe",
-  payments: "invoice",
-  integrations: "settings",
-  catalog: "briefcase",
-};
+import { Activity, ArrowDownAZ, CalendarCheck, Grid2X2, Menu } from "lucide-react";
+import { portalIcons } from "../glassy-dashboard/portal-icons";
+
 const colors = [
   ["#ffbf47", "#ffc23d"],
   ["#5ea2ff", "#4f9bff"],
@@ -185,13 +170,13 @@ export default function Workspace(p) {
   useEffect(() => {
     setDetails(false);
   }, [p.activeItem]);
-  const action = (id, icon, size = "lg") =>
+  const action = (id, size = "lg") =>
     module(id) && (
       <IconButton
         key={id}
         variant="outline"
         size={size}
-        icon={icon}
+        icon={portalIcons[id] || Grid2X2}
         label={module(id).label}
         tip={module(id).label}
         onClick={() => go(id)}
@@ -276,7 +261,7 @@ export default function Workspace(p) {
                   <IconButton
                     variant="glass"
                     size="lg"
-                    icon="menu"
+                    icon={Menu}
                     className={"gd-menu-toggle " + p.mobileToggleClass}
                     aria-expanded={p.isExpanded}
                     aria-controls={p.navigationId}
@@ -304,7 +289,7 @@ export default function Workspace(p) {
                       key={i.id}
                       variant="glass"
                       size="lg"
-                      icon={icons[i.id] || "projects"}
+                      icon={portalIcons[i.id] || Grid2X2}
                       active={i.id === p.activeItem}
                       aria-label={i.label}
                       className="g-nav__item g-chrome"
@@ -318,7 +303,7 @@ export default function Workspace(p) {
                   <IconButton
                     variant="glass"
                     size="lg"
-                    icon="mail"
+                    icon={module("messages") ? portalIcons.messages : Activity}
                     label={
                       module("messages")?.label || tr("Activity", "Actividad")
                     }
@@ -348,7 +333,7 @@ export default function Workspace(p) {
                     icon="search"
                     className="g-topbar__search"
                     label={tr("Search modules", "Buscar módulos")}
-                    onClick={openMenu}
+                    onClick={() => { openMenu(); requestAnimationFrame(() => dialog.current?.querySelector("input[type=search]")?.focus()); }}
                   />
                 </div>
               </header>
@@ -376,7 +361,7 @@ export default function Workspace(p) {
                           aria-label={i.label}
                           onClick={() => go(i.id)}
                         >
-                          <Icon name={icons[i.id] || "projects"} size={20} />
+                          <Icon name={portalIcons[i.id] || Grid2X2} size={20} />
                         </button>
                       </li>
                     ))}
@@ -393,7 +378,7 @@ export default function Workspace(p) {
                           <IconButton
                             variant="glass"
                             size="lg"
-                            icon="arrowLeft"
+                            icon={Grid2X2}
                             label={tr("All modules", "Todos los módulos")}
                             onClick={openMenu}
                           />
@@ -427,8 +412,8 @@ export default function Workspace(p) {
                             </div>
                             <IconButton
                               variant="outline"
-                              icon="more"
-                              label={title}
+                              icon={module("profile") ? portalIcons.profile : Grid2X2}
+                              label={module("profile")?.label || tr("All modules", "Todos los módulos")}
                               onClick={() =>
                                 module("profile") ? go("profile") : openMenu()
                               }
@@ -443,7 +428,7 @@ export default function Workspace(p) {
                             ])
                               .slice(0, 4)
                               .map((i) =>
-                                action(i.id, icons[i.id] || "projects"),
+                                action(i.id),
                               )}
                           </div>
                           <div className="pc__slots">
@@ -457,7 +442,6 @@ export default function Workspace(p) {
                                   module("bookings")
                                     ? "bookings"
                                     : "operations",
-                                  "calendarEdit",
                                 )}
                               </div>
                             </div>
@@ -497,14 +481,15 @@ export default function Workspace(p) {
                           actions={
                             <>
                               <IconButton
-                                icon="plusCircle"
+                                icon={Grid2X2}
                                 variant="outline"
                                 size="lg"
                                 label={tr("More modules", "Más módulos")}
                                 onClick={openMenu}
                               />
                               <IconButton
-                                icon="filter"
+                                icon={ArrowDownAZ}
+                                aria-pressed={sort}
                                 variant="outline"
                                 size="lg"
                                 active={sort}
@@ -648,13 +633,12 @@ export default function Workspace(p) {
                           className="cc"
                           titleAddon={action(
                             module("bookings") ? "bookings" : "operations",
-                            "calendarEdit",
                             "sm",
                           )}
                           actions={
                             <IconButton
                               variant="outline"
-                              icon="target"
+                              icon={CalendarCheck}
                               label={tr("Today", "Hoy")}
                               onClick={() => {
                                 setMonth(new Date(today + "T12:00:00"));
@@ -700,10 +684,10 @@ export default function Workspace(p) {
                           className="ib"
                           titleAddon={
                             <IconButton
-                              icon="chat"
+                              icon={selected ? Activity : "info"}
                               size="sm"
                               variant="outline"
-                              label={tr("All activity", "Toda la actividad")}
+                              label={selected ? tr("All activity", "Toda la actividad") : tr("Details", "Detalles")}
                               onClick={() => {
                                 if (selected) setSelected(null);
                                 else go("detail");
@@ -870,7 +854,7 @@ export default function Workspace(p) {
                           {options.map((i) => (
                             <Pill
                               key={i.id}
-                              icon={icons[i.id] || "projects"}
+                              icon={portalIcons[i.id] || Grid2X2}
                               aria-current={i.id === p.activeItem ? "page" : undefined}
                               onClick={() => go(i.id)}
                             >

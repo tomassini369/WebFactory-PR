@@ -423,6 +423,10 @@ const GLYPHS = {
 };
 
 export default function Icon({ name, size = 20, stroke = 1.8, filled = false, className, style }) {
+  if (name && typeof name !== "string") {
+    const Glyph = name;
+    return <Glyph size={size} strokeWidth={stroke} className={cx("g-icon", className)} style={style} aria-hidden="true" focusable="false" />;
+  }
   return (
     <svg
       className={cx('g-icon', filled && 'is-filled', className)}

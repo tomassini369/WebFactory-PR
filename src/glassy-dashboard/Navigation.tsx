@@ -1,18 +1,18 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
-import {LayoutDashboard,UserRound,BookOpen,FilePenLine,Palette,QrCode,CookingPot,ShoppingBag,CalendarDays,ContactRound,Package,UsersRound,MapPin,ScanLine,CreditCard,Megaphone,BarChart3,Plug,ShieldCheck,Settings,ReceiptText,Building2,ClipboardList,Server,Bot,ExternalLink,LogOut,Menu,Search,X,type LucideIcon} from 'lucide-react'
+import {LayoutDashboard,LogOut,Menu,Search,X,CalendarDays,Palette,ExternalLink} from 'lucide-react'
+import {portalIcons} from './portal-icons'
 import {confirmLeaveDrafts} from '../interaction-state'
 import {useDashboardAppearance} from './Appearance'
 import {ProfileAvatar} from './ProfileContext'
 import './reference-shell.css'
 type Item={id:string;label:string;icon?:number;href?:string;external?:boolean}
 type Props={groups:{title:string;items:Item[]}[];activeItem:string;name:string;email:string;lang:'es'|'en';isExpanded:boolean;onExpandedChange:(v:boolean)=>void;onNavigate:(id:string)=>void;onLogout:()=>void;logoutLabel:string;links:Item[];controls:ReactNode;navigationId:string;mobileToggleClass:string;primaryItemIds?:string[]}
-const icons:Record<string,LucideIcon>={profile:UserRound,overview:LayoutDashboard,training:BookOpen,website:FilePenLine,redesign:Palette,share:QrCode,kitchen:CookingPot,orders:ShoppingBag,bookings:CalendarDays,customers:ContactRound,catalog:Package,team:UsersRound,locations:MapPin,pos:ScanLine,payments:CreditCard,marketing:Megaphone,analytics:BarChart3,integrations:Plug,security:ShieldCheck,settings:Settings,appearance:Palette,billing:ReceiptText,clients:Building2,operations:ClipboardList,resources:Server,chatgpt:Bot}
 export default function DashboardNavigation(p:Props){
  const {prefs}=useDashboardAppearance();const es=p.lang==='es',dialog=useRef<HTMLDialogElement>(null),[query,setQuery]=useState('');const items=p.groups.flatMap(g=>g.items);const primary=(p.primaryItemIds||[]).map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>Boolean(i));const extra=items.filter(i=>!primary.some(x=>x.id===i.id)&&!['appearance','profile'].includes(i.id)).slice(0,2);
  useEffect(()=>{if(!prefs.motion||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const el=document.getElementById(p.navigationId+'-content');if(!el)return;const anim=el.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:780*prefs.motion,easing:'cubic-bezier(.16,1,.3,1)'});const cancel=()=>anim.cancel();el.addEventListener('pointerdown',cancel,{once:true});return()=>{anim.cancel();el.removeEventListener('pointerdown',cancel)}},[p.activeItem,prefs.motion,p.navigationId]);
  const go=(id:string)=>{if(id!==p.activeItem&&!confirmLeaveDrafts())return;p.onNavigate(id);p.onExpandedChange(false)};
  useEffect(()=>{const el=dialog.current;if(!el)return;if(p.isExpanded&&!el.open)el.showModal();else if(!p.isExpanded&&el.open)el.close()},[p.isExpanded]);
- const icon=(id:string)=>{const Icon=icons[id]||LayoutDashboard;return <Icon size={20} aria-hidden="true"/>};
+ const icon=(id:string)=>{const Icon=portalIcons[id]||LayoutDashboard;return <Icon size={20} aria-hidden="true"/>};
  const navButton=(i:Item)=> <button type="button" key={i.id} title={i.label} aria-label={i.label} aria-current={i.id===p.activeItem?'page':undefined} onClick={()=>go(i.id)}>{icon(i.id)}<span>{i.label}</span></button>;
  return <><a className="gd-skip" href={'#'+p.navigationId+'-content'}>{es?'Saltar al contenido':'Skip to content'}</a><header className="v5-topbar">
   <div className="v5-topbar__side">
