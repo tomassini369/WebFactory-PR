@@ -3,6 +3,7 @@ import {
 } from "lucide-react"
 
 export const portalIcons: Record<string, LucideIcon> = {
+  audience: UsersRound,
   overview: LayoutDashboard,
   profile: UserRound,
   appearance: Palette,

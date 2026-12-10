@@ -44,6 +44,7 @@ export interface WorkspaceProps {
   controls: ReactNode;
   error?: string;
   notice?: string;
+  audienceSummary?: ReactNode;
   priorityContent?: ReactNode;
   children: ReactNode;
   overview: {

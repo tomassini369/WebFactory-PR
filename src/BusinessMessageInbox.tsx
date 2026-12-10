@@ -1,3 +1,4 @@
+import {currentVisit} from './marketplace-audience'
 import {useRef, useState} from 'react'
 import {ArrowUp, ListFilter, Plus, Search, SquarePen, X} from 'lucide-react'
 import {marketplaceRequest} from './marketplace-api'
@@ -25,7 +26,7 @@ export default function MessageInbox({threads,recipients,siteId,es,loaded,open,p
     if(!selected||!draft.text.trim()||sending.current)return
     sending.current=true;setBusy(true);setError('')
     try {
-      await marketplaceRequest('messages',{...(siteId?{scope:'owner',siteId,id:selected.id}:{slug:selected.id}),action:'send',text:draft.text.trim(),messageId:draft.messageId})
+      await marketplaceRequest('messages',{...(siteId?{scope:'owner',siteId,id:selected.id}:{slug:selected.id}),marketplaceVisit:siteId?undefined:currentVisit(selected.id)?.id,action:'send',text:draft.text.trim(),messageId:draft.messageId})
       dialog.current?.close();setDraft({text:'',messageId:''});open(selected.id)
     }catch{setError(tr('Could not send. Try again.','No se pudo enviar. Intenta de nuevo.'))}
     finally{sending.current=false;setBusy(false)}

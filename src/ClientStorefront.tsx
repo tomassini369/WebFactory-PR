@@ -1,3 +1,4 @@
+import {currentVisit,trackBookingStart,useMarketplaceAudience} from './marketplace-audience'
 import {useConsumerReturn} from './ConsumerReturn'
 import BuyerReceipt, { demoReceipt } from './BuyerReceipt'
 import type { ReceiptRecord } from './ReceiptPaper'
@@ -44,6 +45,7 @@ const formatHours=(hours:any,lang:'es'|'en')=>{
 
 export default function ClientStorefront({slug,previewSite,previewLanguage='en'}:{slug:string;previewSite?:StorefrontSite;previewLanguage?:'es'|'en'}){
   const flyToCart = useFlyToCart()
+  useMarketplaceAudience(previewSite?undefined:slug)
   const [site,setSite]=useState<StorefrontSite|null>(previewSite||null)
   const [error,setError]=useState('')
   const [lang,setLang]=useState<'es'|'en'>(previewLanguage)
@@ -163,6 +165,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en'}
     setSelectedItem(null)
     const employee=teamBooking?undefined:site?.employees.find(entry=>entry.id===employeeId && entry.serviceIds.includes(item.id))
     const locationId=employee&&!employee.locationIds?.includes(selectedLocationId)?(employee.locationIds?.length===1?employee.locationIds[0]:''):selectedLocationId
+    if(!previewSite)trackBookingStart(slug)
     setBooking({serviceId:item.id,employeeId:teamBooking?teamBookingId:employee?.id||'any',date:'',start:'',locationId});setAvailableDates({});setBookingMonth(currentMonth(site?.settings?.timezone));setCalendarView(true);setCatalog(false)
   }
   const openedCatalogLink = useRef('')
@@ -236,7 +239,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en'}
     setBusy(true);setError('')
     try{
       const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang}
-      const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,paymentProvider})})
+      const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
       if(x.checkoutUrl)location.assign(x.checkoutUrl)
@@ -304,7 +307,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en'}
       social={<TemplateSocialLinks links={socialLinks} lang={lang}/>}
       music={musicEligible&&site.music?.tracks.length?<TemplateMusic key={site.siteId+':'+site.music.welcomeId} music={site.music} artist={businessName} lang={lang} allowAutoplay={!previewSite}/>:undefined}
       map={site.features.maps && (site.business.address || site.business.mapsUrl) ? <TemplateMap location={site.business.address||''} mapsUrl={site.business.mapsUrl} language={lang}/> : undefined}
-      extraSections={locations.length>0&&<section className="template-section cs-locations" id="locations"><div className="template-section-heading"><div><small>{lang==='es'?'VISÍTANOS':'VISIT US'}</small><h2>{lang==='es'?'Nuestras localidades':'Our locations'}</h2></div></div><div className="cs-location-grid">{locations.map(location=><article key={location.id}><h3>{location.name}</h3>{location.address&&<p>{location.address}</p>}{location.phone&&<a href={`tel:${location.phone}`}>{location.phone}</a>}{location.mapsUrl&&<p><a href={location.mapsUrl} target="_blank" rel="noreferrer">Google Maps ↗</a></p>}</article>)}</div></section>}
+      extraSections={locations.length>0&&<section className="template-section cs-locations" id="locations"><div className="template-section-heading"><div><small>{lang==='es'?'VISÍTANOS':'VISIT US'}</small><h2>{lang==='es'?'Nuestras localidades':'Our locations'}</h2></div></div><div className="cs-location-grid">{locations.map(location=><article data-audience-location={location.id} key={location.id}><h3>{location.name}</h3>{location.address&&<p>{location.address}</p>}{location.phone&&<a href={`tel:${location.phone}`}>{location.phone}</a>}{location.mapsUrl&&<p><a href={location.mapsUrl} target="_blank" rel="noreferrer">Google Maps ↗</a></p>}</article>)}</div></section>}
       contact={<div className="cs-contact-grid">
           <div className="cs-contact-links">
             {site.features.calls&&site.business.phone&&<a href={`tel:${site.business.phone}`}>☎ {site.business.phone}</a>}

@@ -1,3 +1,4 @@
+import {chatStart} from '../lib/marketplace-audience.mjs';
 import {consumerPushScope,ownerPushScope,notifyMarketplacePush} from '../lib/marketplace-push.mjs';
 import {chatExpiresAt as expiresAt,chatExpired as expired} from '../lib/marketplace-chat-policy.mjs';
 import crypto from 'node:crypto';
@@ -144,6 +145,7 @@ export function createMessagesHandler({
  next.segments=segments;
  const result=await db.setJSON(key,next,saved?{onlyIfMatch:saved.etag}:{onlyIfNew:true});
  if(!result.modified)throw fail('Conversation changed; retry.',409);
+ if(!owner&&!row)await chatStart(db,site.siteId,next.generation,input.marketplaceVisit,now).catch(()=>{});
  await notify({db,site,scope:owner?consumerPushScope(next.authorKey,next.epoch):ownerPushScope(site.siteId),route:'messages'}).catch(()=>{});
  return authJson({ok:true});
  }catch(e){return errorResponse(e)}};

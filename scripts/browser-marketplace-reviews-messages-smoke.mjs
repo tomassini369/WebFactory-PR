@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
 
 const port=Number(process.env.QA_PORT||5468),engine=process.env.QA_ENGINE||'chromium'
@@ -57,6 +56,12 @@ try{
     if(params.get('scope')==='inbox'||params.get('scope')==='owner'&&!params.get('id'))return json({conversations:[{id:threadId,name:actor==='owner'?'QA consumer':site.business.name,slug:site.slug,unread:1,updatedAt:Date.now()}]})
     return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
    }
+   if(route==='marketplace-audience'){
+    const previous=params.get('week')==='previous',start=previous?'2026-11-29':'2026-12-06'
+    const days=Array.from({length:7},(_,i)=>new Date(Date.parse(start)+86400000*i).toISOString().slice(0,10))
+    const totals={visits:6,chats:1,orders:1,bookings:1,gained:2,lost:1,likes:1,saved:0,calls:0,whatsapp:1,directions:2,starts:1}
+    return json({since:Date.parse('2026-11-21'),days,totals,prior:{gained:1,lost:0},followers:2,favorites:1,sources:{feed:2,search:2,promotion:1,profile:1},promotions:[{id:'promo',label:'QA offer',...totals}],locations:[{id:'branch',label:'Arecibo',...totals}]})
+   }
    if(route==='client-admin')return json(params.has('siteId')?{site,membership:{role:'owner',capabilities:siteRoleCapabilities('owner')},posOperations:{cashierEnabled:true,displayEnabled:true,profile:'auto',revision:0}}:{sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]})
    if(route==='marketplace-directory')return json({entries:[{slug:'nuevo-qa',name:'Nuevo QA',category:'Barber',categoryLabel:'Barber',municipalities:[],locations:[],services:[],galleryUrls:[]}],truncated:false})
    if(req.method()!=='GET')throw Error('Unexpected mutation: '+route)
@@ -111,7 +116,13 @@ try{
    actor='owner'
    await page.goto(origin+'/client-admin')
    await page.locator('.gd-root').waitFor({timeout:10000}).catch(async e=>{console.error(await page.locator('body').innerText(),errors);throw e});
-   await selectPortalSection(page,t('Reseñas','Reviews'))
+   const audience=page.locator('.wf-audience')
+   await page.getByRole('button',{name:t('Ver audiencia','View audience')}).click()
+   await audience.getByText('QA offer',{exact:true}).waitFor()
+   await audience.getByRole('combobox').selectOption('previous')
+   await audience.getByText('Arecibo',{exact:true}).waitFor()
+   await noOverflow(page)
+   await audience.getByRole('button',{name:t('Reseñas','Reviews')}).click()
    const reviews=page.locator('.wf-reviews')
    await reviews.getByRole('button',{name:t('Requieren atención','Need attention'),exact:true}).click()
    await reviews.getByRole('button',{name:t('Abrir reseña','Open review'),exact:true}).click()

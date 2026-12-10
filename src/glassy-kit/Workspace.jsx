@@ -269,6 +269,7 @@ export default function Workspace(p) {
         {p.controls}
       </div>
       {p.priorityContent && <div slot="priority" className="wf-workspace-priority">{p.priorityContent}</div>}
+      {home && p.audienceSummary && <div slot="audience">{p.audienceSummary}</div>}
       {p.children}
       {root &&
         createPortal(
@@ -748,6 +749,10 @@ export default function Workspace(p) {
                             </p>
                           )}
                         </Panel>
+                        {p.audienceSummary && <Panel i={5} from="bottom" title={tr("Marketplace audience","Audiencia del Marketplace")}>
+                          <slot name="audience" />
+                          <Pill variant="outline" onClick={()=>go("audience")}>{tr("View audience","Ver audiencia")}</Pill>
+                        </Panel>}
                       </div>
                     </>
                   ) : (

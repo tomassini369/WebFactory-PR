@@ -1,3 +1,4 @@
+import {audienceDay} from './marketplace-audience.mjs';
 import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
 import crypto from 'node:crypto';
 import {publicClientSite} from './client-store.mjs';
@@ -95,10 +96,18 @@ export async function updateConsumer(store,user,payload,loadBySlug){
  }else if(['favorite','follow'].includes(payload.action)){
   const slug=text(payload.slug,64);
   if(!slugPattern.test(slug)||typeof payload.saved!=='boolean')throw Object.assign(new Error('Invalid favorite.'),{status:400});
-  if(payload.saved&&!discoverableSite(await loadBySlug(slug)))throw Object.assign(new Error('Business unavailable.'),{status:404});
+  const business=payload.saved?await loadBySlug(slug):payload.action==='follow'?await Promise.resolve().then(()=>loadBySlug(slug)).catch(()=>null):null;
+  if(payload.saved&&!discoverableSite(business))throw Object.assign(new Error('Business unavailable.'),{status:404});
   const field=payload.action==='follow'?'following':'favorites',favorites=current[field].filter(v=>v!==slug);
   if(payload.saved){if(favorites.length>=100)throw Object.assign(new Error('Favorite limit reached.'),{status:400});favorites.push(slug)}
   next={...current,[field]:favorites};
+  if(field==='following'&&business?.siteId&&current.following.includes(slug)!==payload.saved){
+   const day=audienceDay(Date.now()),cutoff=audienceDay(Date.now()-22*86400000);
+   const history=(record?.data?.audienceFollows||[]).filter(c=>c.day>=cutoff);
+   const entry=history.find(c=>c.day===day&&c.site===business.siteId&&c.saved===payload.saved);
+   if(entry)entry.count++;else history.push({day,site:business.siteId,saved:payload.saved,count:1});
+   next.audienceFollows=history;
+  }
  }else throw Object.assign(new Error('Invalid profile action.'),{status:400});
  next={...(record?.data||{}),...next,revision:current.revision+1};
  if(['minor_review','delete_profile'].includes(payload.action))next={name:'',municipality:'',favorites:[],following:[],status:next.status,requestedAt:next.requestedAt,revision:next.revision,reviewEpoch:Number(record?.data?.reviewEpoch||0)+1,...(record?.data?.reviewHistory?{reviewHistory:record.data.reviewHistory}:{})};
