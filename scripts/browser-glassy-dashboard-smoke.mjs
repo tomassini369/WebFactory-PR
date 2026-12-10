@@ -12,7 +12,7 @@ import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.m
 const port=Number(process.env.QA_PORT||5335),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const server=process.env.QA_DEV==='1'?await createServer({server:{host:'127.0.0.1',port,strictPort:true}}):await preview({preview:{host:'127.0.0.1',port,strictPort:true}});if(process.env.QA_DEV==='1')await server.listen()
 const isWebKit=process.env.QA_ENGINE==='webkit';const launchBrowser=()=> (isWebKit?webkit:chromium).launch({...((process.env.QA_ORIGIN&&process.env.HTTPS_PROXY)?{proxy:{server:process.env.HTTPS_PROXY}}:{}),...(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})})
-let browser=await launchBrowser(),peerBrowser
+let browser=await launchBrowser()
 const output='/tmp/glassy-dashboard-qa';await mkdir(output,{recursive:true})
 const user={id:'glassy-user',email:'glassy@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:false}}
 const site={siteId:'glassy-site',slug:'glassy-site',status:'published',revision:1,business:{name:'Glassy fixture · QA',category:'Barber',email:'fixture@example.invalid'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
@@ -152,18 +152,74 @@ try{
  // The normal dashboard run covers private appearance in each browser.
  // Interaction-only runs cover the independent save and expansion matrix above.
  if(process.env.QA_INTERACTION_ONLY!=='1'){
- // Use fresh, independent browsers for the two active sessions on the same account.
- // WebKit may suspend or close a background tab while the matrix renderer is busy.
+ // Two independent browser sessions; replay only the exact earlier GET so the
+ // stale editor and its server-side conflict are tested without two live renderers.
  await browser.close();browser=await launchBrowser();
- role='owner';const customContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),customPage=await customContext.newPage();await intercept(customPage);await customPage.goto(origin+'/client-admin');await workspaceReady(customPage);await appearanceSection(customPage);await customPage.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
- const image=await sharp({create:{width:80,height:60,channels:3,background:'#5985a1'}}).png().toBuffer();await customPage.locator('input[type=file]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:image});await customPage.locator('.gd-wallpaper-choice').nth(3).waitFor();assert.equal(await customPage.locator('.gd-wallpaper-choice').nth(3).getAttribute('aria-pressed'),'true');
- peerBrowser=await launchBrowser();const peerContext=await peerBrowser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
- const stalePage=await peerContext.newPage();await stalePage.bringToFront();await intercept(stalePage);await stalePage.goto(origin+'/client-admin');await workspaceReady(stalePage);await appearanceSection(stalePage);await stalePage.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
- await customPage.bringToFront();await customPage.locator('.gd-wallpaper-choice').first().click();await customPage.getByRole('button',{name:/^(Apply and save|Aplicar y guardar)$/}).click();await customPage.getByRole('status').filter({hasText:/Appearance saved|Apariencia guardada/}).waitFor();
- await stalePage.bringToFront();await stalePage.locator('.gd-wallpaper-choice').nth(1).click();await stalePage.getByRole('button',{name:/^(Apply and save|Aplicar y guardar)$/}).click();await stalePage.getByRole('alert').filter({hasText:/another device|otro dispositivo/}).waitFor();await stalePage.getByRole('button',{name:/Reload settings|Recargar configuración/}).click();await stalePage.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);await openAppearanceDetails(stalePage,'.gd-appearance');await stalePage.getByRole('button',{name:/Restore default and delete my image|Restaurar predeterminado y borrar mi imagen/}).click();await stalePage.locator('.gd-wallpaper-choice').nth(3).waitFor({state:'detached'});await peerBrowser.close();peerBrowser=undefined;await customContext.close();console.log('PASS upload, optimized private image, concurrent-session conflict, reload and deletion');
+ role='owner';
+ const simulatedSession=async()=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+  const page=await context.newPage();await intercept(page);
+  return {context,page};
+ };
+ const openEditor=async page=>{
+  await page.goto(origin+'/client-admin');await workspaceReady(page);await appearanceSection(page);
+  await page.locator('.gd-wallpaper-choice').first().waitFor();
+  await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
+ };
+ const isSettings=(response,method)=>{
+  const url=new URL(response.url());
+  return url.pathname.endsWith('/dashboard-appearance')&&url.searchParams.get('siteId')===site.siteId&&!url.searchParams.has('asset')&&response.request().method()===method;
+ };
+ const writer=await simulatedSession();await openEditor(writer.page);
+ const image=await sharp({create:{width:80,height:60,channels:3,background:'#5985a1'}}).png().toBuffer();
+ const uploaded=writer.page.waitForResponse(r=>isSettings(r,'POST'));
+ await writer.page.locator('input[type=file]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:image});
+ assert.equal((await uploaded).status(),200);
+ const assetUrl=origin+'/.netlify/functions/dashboard-appearance?siteId='+site.siteId+'&asset=1';
+ const asset=await appearance(new Request(assetUrl));assert.equal(asset.headers.get('content-type'),'image/webp');
+ assert.deepEqual(await sharp(Buffer.from(await asset.arrayBuffer())).metadata().then(({width,height})=>[width,height]),[80,60]);
+ const before=await appearance(new Request(assetUrl.split('&')[0]));const staleSnapshot=await before.json();assert.equal(staleSnapshot.hasCustom,true);
+ await writer.page.locator('.gd-wallpaper-choice').nth(3).waitFor();
+ assert.equal(await writer.page.locator('.gd-wallpaper-choice').nth(3).getAttribute('aria-pressed'),'true');
+ await writer.page.locator('.gd-wallpaper-choice').first().click();
+ const committed=writer.page.waitForResponse(r=>isSettings(r,'PUT'));
+ await writer.page.getByRole('button',{name:/^(Apply and save|Aplicar y guardar)$/}).click();
+ const current=await committed;assert.equal(current.status(),200);
+ const saved=await current.json();assert.equal(saved.revision,staleSnapshot.revision+1);
+ assert.notEqual(saved.version,staleSnapshot.version);
+ await writer.page.getByRole('status').filter({hasText:/Appearance saved|Apariencia guardada/}).waitFor();
+ await browser.close();browser=await launchBrowser();
+ const reader=await simulatedSession();let replayed=false;
+ await reader.page.route('**/.netlify/functions/dashboard-appearance*',async route=>{
+  const req=route.request(),url=new URL(req.url());
+  if(!replayed&&req.method()==='GET'&&url.searchParams.get('siteId')===site.siteId&&!url.searchParams.has('asset')){
+   replayed=true;return route.fulfill({json:staleSnapshot,headers:{etag:'W/"cdn-rewritten-validator"'}});
+  }
+  return route.fallback();
+ });
+ await openEditor(reader.page);assert(replayed);
+ assert.equal(await reader.page.locator('.gd-wallpaper-choice').nth(3).getAttribute('aria-pressed'),'true');
+ await reader.page.locator('.gd-wallpaper-choice').nth(1).click();
+ const rejected=reader.page.waitForResponse(r=>isSettings(r,'PUT'));
+ await reader.page.getByRole('button',{name:/^(Apply and save|Aplicar y guardar)$/}).click();
+ const conflict=await rejected;assert.equal(conflict.status(),409);
+ assert.equal((await conflict.request().allHeaders())['x-appearance-version'],staleSnapshot.version);
+ await reader.page.getByRole('alert').filter({hasText:/another device|otro dispositivo/}).waitFor();
+ const reloaded=reader.page.waitForResponse(r=>isSettings(r,'GET'));
+ await reader.page.getByRole('button',{name:/Reload settings|Recargar configuración/}).click();
+ assert.equal((await (await reloaded).json()).version,saved.version,'A rejected edit must leave the winning version intact');
+ await reader.page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
+ assert.equal(await reader.page.locator('.gd-wallpaper-choice').first().getAttribute('aria-pressed'),'true');
+ await reader.page.getByText(/^(Delete my private image|Eliminar mi imagen privada)$/).click();
+ const deleted=reader.page.waitForResponse(r=>isSettings(r,'DELETE'));
+ await reader.page.getByRole('button',{name:/Restore default and delete my image|Restaurar predeterminado y borrar mi imagen/}).click();
+ assert.equal((await deleted).status(),200);
+ await reader.page.locator('.gd-wallpaper-choice').nth(3).waitFor({state:'detached'});
+ assert.equal((await appearance(new Request(assetUrl))).status,404);
+ await reader.context.close();console.log('PASS upload, optimized private image, concurrent-session conflict, reload and deletion');
  // Employee keeps personal appearance while owner destinations remain absent.
  role='employee';const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();await intercept(page);await page.goto(origin+'/client-admin');await workspaceReady(page);await page.locator('.gd-menu-toggle').click();assert.equal(await page.locator('.gd-navigation').getByRole('button',{name:'Business settings',exact:true}).count(),0);await page.keyboard.press('Escape');await context.close();
  console.log('PASS employee role-aware navigation')
  }
 }
-}finally{await Promise.all([browser,peerBrowser].filter(Boolean).map(b=>b.close()));if(process.env.QA_DEV==='1')await server.close();else await new Promise(resolve=>server.httpServer.close(resolve))}
+}finally{await browser.close();if(process.env.QA_DEV==='1')await server.close();else await new Promise(resolve=>server.httpServer.close(resolve))}
