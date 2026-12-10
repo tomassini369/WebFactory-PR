@@ -17,6 +17,11 @@ async function archived(db,row,segment){
  if(!Array.isArray(data)||hash(JSON.stringify(data))!==segment.digest)throw fail('History unavailable.',503);
  return data;
 }
+function visibleMessage(row, message){
+ if(!message)return;
+ const change=row.changes?.[message.sender+':'+message.id];
+ return change?{...message,...change}:message;
+}
 async function unread(db,row,sender,through){
  let count=(row.messages||[]).filter(m=>m.sender===sender&&m.sent>through).length;
  for(const s of row.segments||[]){
@@ -24,7 +29,8 @@ async function unread(db,row,sender,through){
   if(s.first>through)count+=s[sender]||0;
   else count+=(await archived(db,row,s)).filter(m=>m.sender===sender&&m.sent>through).length;
  }
- return count;
+ const removed=Object.values(row.changes||{}).filter(m=>m.deleted&&m.sender===sender&&m.sent>through).length;
+ return Math.max(0,count-removed);
 }
 
 export function createMessagesHandler({
@@ -59,7 +65,8 @@ export function createMessagesHandler({
     if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0)||row.siteId!==pointer.siteId||row.id!==pointer.id)continue;
     const business=await siteById(row.siteId);
     if(!discoverableSite(business)||expired(row,clock())||row.purging||row.purged)continue;
-    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,preview:row.messages?.at(-1)?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
+    if(row.consumerClearedThrough>=row.updatedAt)continue;
+    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,preview:visibleMessage(row,row.messages?.at(-1))?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
     if(conversations.length>=100)break outer;
    }
    return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
@@ -79,7 +86,8 @@ export function createMessagesHandler({
    const p=await profiles.get(row.authorKey,{type:'json'});
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
-    conversations.push({id:row.id,name:p.name||'Consumer',preview:row.messages?.at(-1)?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
+    if(row.businessClearedThrough>=row.updatedAt)continue;
+    conversations.push({id:row.id,name:p.name||'Consumer',preview:visibleMessage(row,row.messages?.at(-1))?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
    if(conversations.length>=100)break outer;
   }
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
@@ -98,17 +106,45 @@ export function createMessagesHandler({
   const indexKey='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json';
   await db.setJSON(indexKey,{id,siteId:site.siteId},{onlyIfNew:true});
  }
+ const sender=owner?'business':'consumer';
+ const cleared=row?.[sender+'ClearedThrough']||0;
  if(req.method==='GET'){
   const before=input.before===undefined?Infinity:Number(input.before);
   if(before!==Infinity&&(!Number.isSafeInteger(before)||before<1))throw fail('Invalid history cursor.');
-  let history=(row?.messages||[]).filter(m=>m.sent<before);
+  let history=(row?.messages||[]).filter(m=>m.sent>cleared&&m.sent<before);
   for(const s of [...(row?.segments||[])].reverse()){
    if(history.length>50)break;
-   if(s.first>=before)continue;
-   history=[...(await archived(db,row,s)).filter(m=>m.sent<before),...history];
+   if(s.first>=before||s.last<=cleared)continue;
+   history=[...(await archived(db,row,s)).filter(m=>m.sent>cleared&&m.sent<before),...history];
   }
-  const messages=history.slice(-50);
-  return authJson({ok:true,messages,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
+  const messages=history.slice(-50).map(m=>visibleMessage(row,m));
+  return authJson({ok:true,messages,revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
+ }
+ if(['edit','delete','clear'].includes(input.action)){
+  if(!row||input.generation!==(row.generation??'legacy'))throw fail('Conversation changed.',409);
+  if(!saved?.etag)throw fail('Concurrency unavailable.',503);
+  const sent=input.sent;
+  if(!Number.isSafeInteger(sent)||sent<=0||sent>row.updatedAt)throw fail('Invalid message position.');
+  let next;
+  if(input.action==='clear'){
+   const read=sender+'ReadAt';
+   next={...row,[sender+'ClearedThrough']:Math.max(cleared,sent),[read]:Math.max(row[read]||0,sent)};
+  }else{
+   let history=row.messages||[];
+   if(!history.some(m=>m.sent===sent)){
+    const segment=(row.segments||[]).find(s=>s.first<=sent&&s.last>=sent);
+    if(segment)history=await archived(db,row,segment);
+   }
+   const message=history.find(m=>m.sent===sent&&m.sender===sender&&m.id===input.messageId);
+   if(!message||sent<=cleared)throw fail('Message unavailable.',404);
+   const edit=input.action==='edit';
+   if(edit&&(clock()-sent>15*60*1000||visibleMessage(row,message).deleted))throw fail('Editing unavailable.',409);
+   if(edit&&(typeof input.text!=='string'||!input.text.trim()||input.text.length>2000))throw fail('Invalid message.');
+   const change=edit?{text:input.text.trim(),edited:true}:{text:'',deleted:true,sender,sent};
+   next={...row,revision:(row.revision||0)+1,changes:{...row.changes,[sender+':'+message.id]:change}};
+  }
+  if(!(await db.setJSON(key,next,{onlyIfMatch:saved.etag})).modified)throw fail('Conversation changed; retry.',409);
+  return authJson({ok:true});
  }
  if(input.action==='read'){
   if(!row)return authJson({ok:true});
@@ -128,7 +164,7 @@ export function createMessagesHandler({
  if(!owner&&!row){
   await db.setJSON('marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json',{id,siteId:site.siteId},{onlyIfNew:true});
  }
- const sender=owner?'business':'consumer',messages=row?.messages||[];
+ const messages=row?.messages||[];
  let duplicate=messages.find(m=>m.id===input.messageId&&m.sender===sender);
  for(const s of row?.segments||[]){if(duplicate)break;if(s.ids&&!s.ids.includes(sender+':'+input.messageId))continue;duplicate=(await archived(db,row,s)).find(m=>m.id===input.messageId&&m.sender===sender);}
  if(duplicate){if(duplicate.text!==input.text.trim())throw fail('Message identifier already used.',409);return authJson({ok:true});}

@@ -106,6 +106,28 @@ test('direct message authorization, unread status, and retention hold remain sep
  assert.equal((await fn(request('',{scope:'owner',siteId,id:ref,action:'read',through:first.messages[0].sent}))).status,200);
  assert.equal((await(await fn(request(ownerQuery))).json()).conversations[0].unread,0);
 
+ actor=account;
+ const mutate={slug:site.slug,generation:first.generation,messageId,sent:first.messages[0].sent};
+ const ownerScope={scope:'owner',siteId,id:ref};
+ const change=async data=>(await fn(request('',{...mutate,...data}))).status;
+ const history=async query=>(await (await fn(request(query))).json()).messages;
+ const ownThread=ownerQuery+'&id='+ref;
+ assert.equal(await change({...ownerScope,action:'delete'}),404);
+ assert.equal(await change({action:'edit',text:'Ortografía corregida'}),200);
+ assert.equal((await history(ownThread))[0].text,'Ortografía corregida');
+ time+=900001;
+ assert.equal(await change({action:'edit',text:'Late'}),409);
+ assert.equal(await change({action:'delete'}),200);
+ assert.equal((await history(ownThread))[0].deleted,true);
+ assert.equal((await history(ownThread))[0].text,'');
+ assert.equal(await change({...ownerScope,action:'clear'}),200);
+ assert.deepEqual(await history(ownThread),[]);
+ assert.deepEqual((await(await fn(request(ownerQuery))).json()).conversations,[]);
+ assert.equal((await history('?slug=faro-qa')).length,1);
+ assert.equal((await fn(request('',{...send,messageId:'22222222-2222-4222-8222-222222222222'}))).status,200);
+ assert.equal((await history(ownThread)).length,1);
+ assert.equal((await(await fn(request(ownerQuery))).json()).conversations[0].unread,1);
+
  const admin=createChatHoldHandler({store:()=>db,authorize:async()=>{if(!permitted)throw Object.assign(Error('Denied'),{status:403});return{id:'admin'}},clock:()=>time});
  const query='?kind=direct&siteId='+siteId+'&id='+ref;
  assert.equal((await admin(request(query))).status,403);

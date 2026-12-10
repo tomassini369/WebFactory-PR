@@ -107,3 +107,7 @@ html[data-wf-theme="light"] #mensajes.wf-business-chat {
 .mc-messages .wf-chat-avatar {background:#97bbd8;color:#172c3c}
 .mc-messages #mensajes .wf-compose {inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;padding:max(16px,env(safe-area-inset-top)) max(16px,calc((100% - 820px)/2)) max(16px,env(safe-area-inset-bottom))}
 .mc-messages #mensajes .wf-recipients {max-height:none;min-height:0}
+
+.wf-chat-actions summary { cursor: pointer; padding-block: .4rem; }
+.wf-chat-actions button, .wf-chat-edit button { margin: .25rem; }
+.wf-chat-edit textarea { width: 100%; box-sizing: border-box; }

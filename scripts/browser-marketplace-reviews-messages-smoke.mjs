@@ -52,6 +52,11 @@ try{
      else{assert.equal(data.slug,data.text==='Nuevo contacto QA'?'nuevo-qa':site.slug);assert.equal(data.scope,undefined)}
     }
     if(data?.action==='send')directMessages.push({slug:data.slug||site.slug,id:data.messageId,sender:actor==='owner'?'business':'consumer',text:data.text,sent:Date.now()})
+    if(data?.action==='edit'||data?.action==='delete'){
+     const message=directMessages.find(m=>m.id===data.messageId)
+     assert.equal(message.sender,actor==='owner'?'business':'consumer')
+     Object.assign(message,data.action==='edit'?{edited:true,text:data.text}:{deleted:true,text:''})
+    }
     if(data)return json({})
     if(params.get('scope')==='inbox'||params.get('scope')==='owner'&&!params.get('id'))return json({conversations:[{id:threadId,name:actor==='owner'?'QA consumer':site.business.name,slug:site.slug,unread:1,updatedAt:Date.now()}]})
     return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
@@ -141,6 +146,19 @@ try{
    await page.locator('.wf-private-chat textarea').fill('Respuesta privada QA')
    await page.locator('.wf-private-chat form button').click()
    await page.getByRole('log').getByText('Respuesta privada QA',{exact:true}).waitFor()
+   const own=page.locator('.wf-chat-bubble[data-own=true]').last()
+   await own.locator('summary').click()
+   await own.getByRole('button',{name:t('Editar','Edit'),exact:true}).click()
+   await own.getByRole('textbox').fill('Respuesta corregida')
+   await own.getByRole('button',{name:t('Guardar','Save'),exact:true}).click()
+   await own.getByText('Respuesta corregida',{exact:true}).waitFor()
+   await own.locator('summary').click()
+   page.once('dialog',dialog=>dialog.accept())
+   await own.getByRole('button',{name:t('Eliminar para ambos','Delete for both')}).click()
+   await own.getByText(t('Mensaje eliminado','Message deleted'),{exact:true}).waitFor()
+   page.once('dialog',dialog=>dialog.accept())
+   await page.getByRole('button',{name:t('Eliminar chat para mí','Delete chat for me')}).click()
+   await page.locator('.wf-inbox-row').first().waitFor()
    assert.equal(await page.locator('.wf-private-chat').getByText('Mensaje privado de reseña QA',{exact:true}).count(),0)
    await noOverflow(page)
    assert.deepEqual(errors,[])
