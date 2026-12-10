@@ -1,4 +1,4 @@
-export const profileViews=['mensajes','resenas','inicio','me-gusta','favoritos','siguiendo','perfil','publicidad'] as const
+export const profileViews=['mi-perfil','mensajes','resenas','inicio','me-gusta','favoritos','siguiendo','perfil','publicidad'] as const
 const profileSections = new Set<string>(profileViews)
 
 export function consumerSection(page:URL){

@@ -1,12 +1,12 @@
 import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
-import {MessageCircle,Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,Pencil,ChevronRight,UserRound,Store,UserRoundPlus,Check,ArrowUpRight,Share2} from 'lucide-react'
+import {MessageCircle,Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,ChevronRight,Store,UserRoundPlus,Check,ArrowUpRight,Share2} from 'lucide-react'
 import {marketplaceRequest,businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
 import './consumer-social.css'
 
 function currentView(){
-  return profileViews.find(view=>'#'+view===window.location.hash)||(new URLSearchParams(window.location.search).has('marketplaceAd')?'publicidad':'inicio')
+  return profileViews.find(view=>'#'+view===window.location.hash)||(new URLSearchParams(window.location.search).has('marketplaceAd')?'publicidad':window.location.search?'inicio':'mi-perfil')
 }
 export function useConsumerView(){
   const [view,setView]=useState(currentView)
@@ -24,7 +24,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
   useEffect(()=>{let active=true;const controller=new AbortController();const load=async()=>{if(document.visibilityState!=='visible')return;try{const r=await marketplaceRequest('messages?scope=inbox',undefined,controller.signal);if(active)setUnread((r.conversations||[]).reduce((n:number,t:{unread?:number})=>n+(t.unread||0),0))}catch{}};void load();window.addEventListener('wf-consumer-chat-read',load);const timer=setInterval(()=>void load(),60000);return()=>{window.removeEventListener('wf-consumer-chat-read',load);active=false;controller.abort();clearInterval(timer)}},[view])
   useEffect(()=>{
     if(window.location.hash==='#'+view && window.matchMedia('(max-width:849px)').matches){
-      document.querySelector('.mc-shell .cs-pane')?.scrollIntoView({block:'start'})
+      window.scrollTo(0,0)
     }
   },[view])
   const name=profile.name.trim()||(es?'Mi perfil':'My profile')
@@ -39,22 +39,23 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
     {key:'publicidad',label:es?'Publicidad':'Advertising',Icon:Megaphone},
   ]
   const inbox=links.find(link=>link.key==='mensajes')!
-  const tabs=[links[0],links[1],inbox,{key:'perfil',label:es?'Mi perfil':'My profile',Icon:UserRound}]
+  const tabs=[links[0],inbox,links[1],{key:'mi-perfil',label:es?'Mi perfil':'My profile'}]
   const unreadBadge=unread>0&&<strong className="cs-message-count" aria-label={unread+' '+(es?'mensajes no leídos':'unread messages')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(unread)}</strong>
-  return <header className="mc-profile">
+  return <header className="mc-profile" data-overview={view==='mi-perfil'}>
     <div className="mc-cover"><CalleBoricuaBackdrop/></div>
     <div className="mc-body">
       <div className="mc-avatar" aria-hidden="true">{profile.photo?<img src={profile.photo} alt=""/>:initials}</div>
       <h1>{name}</h1>
       {profile.municipality&&<p className="mc-place"><MapPin size={16}/>{profile.municipality}, PR</p>}
       <div className="mc-stats">{links.filter(link=>link.key==='siguiendo'||link.key==='favoritos').reverse().map(({key,label,Icon,count})=><a key={key} href={'#'+key}><Icon/><span>{label}<strong>{count}</strong></span></a>)}</div>
-      <a className="mc-action mc-primary" href="#perfil"><Pencil size={18}/>{es?'Editar perfil':'Edit profile'}</a>
+      <a className="mc-action mc-primary" href="#perfil"><i className="mc-edit-icon" aria-hidden="true"/>{es?'Editar perfil':'Edit profile'}</a>
       <a className="mc-action" href="#mensajes"><MessageCircle size={18}/>{inbox.label}{unreadBadge}</a>
+      <h2 className="mc-settings-title">{es?'Ajustes del perfil':'Profile settings'}</h2>
       <nav className="mc-menu" aria-label={es?'Actividad del perfil':'Profile activity'}>
         {links.filter(link=>['me-gusta','resenas','publicidad'].includes(link.key)).map(({key,label,Icon,count})=><a key={key} href={'#'+key} aria-current={view===key?'page':undefined}><Icon size={21}/><span>{label}{count!==undefined&&' · '+count}</span><ChevronRight size={17}/></a>)}
       </nav>
     </div>
-    <nav className="mc-tabs" aria-label={es?'Secciones del perfil':'Profile sections'}>{tabs.map(({key,label,Icon})=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={view===key?'page':undefined}><Icon size={22}/>{key==='mensajes'&&unreadBadge}</a>)}</nav>
+    <nav className="mc-tabs" aria-label={es?'Secciones del perfil':'Profile sections'}>{tabs.map(({key,label})=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={view===key||(key==='mi-perfil'&&view==='perfil')?'page':undefined}><i className="mc-tab-icon" aria-hidden="true"/>{key==='mensajes'&&unreadBadge}</a>)}</nav>
   </header>
 }
 export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFollow,onSave}:Props&{
