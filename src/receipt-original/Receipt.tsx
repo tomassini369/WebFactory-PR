@@ -1,4 +1,4 @@
-import { AdaptiveLogo } from "../theme";
+import { useState } from "react";
 import type { ReceiptRecord } from "../ReceiptPaper";
 // Crisp vector sawtooth perforated edge
 function SawtoothTeeth({ direction = 'top' }: { direction?: string }) {
@@ -38,6 +38,7 @@ function SawtoothTeeth({ direction = 'top' }: { direction?: string }) {
 }
 
 export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico' }: { receipt: ReceiptRecord; lang: 'es' | 'en'; timeZone?: string }) {
+  const [failedLogo, setFailedLogo] = useState<string>()
   const es = lang === 'es'
   const money = (cents: number) => new Intl.NumberFormat(es ? 'es-PR' : 'en-US', { style: 'currency', currency: 'USD' }).format(cents / 100)
   const statuses: Record<string, string> = es ? { demo: 'Demostración', paid: 'Pagado', paid_in_person: 'Pagado presencialmente', refunded: 'Reembolsado', partially_refunded: 'Reembolso parcial', due: 'Pendiente' } : { demo: 'Demo', paid: 'Paid', paid_in_person: 'Paid in person', refunded: 'Refunded', partially_refunded: 'Partially refunded', due: 'Due' }
@@ -57,9 +58,9 @@ export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico
 
       {/* Main Body */}
       <div className="receipt-content">
-        <div className="receipt-platform-logo">
-          {receipt.logoUrl ? <img src={receipt.logoUrl} alt={receipt.businessName || ''} width={180} style={{height:'auto',objectFit:'contain'}}/> : <AdaptiveLogo variant="light" alt="WebFactory PR" width={180} height={108} />}
-        </div>
+        {receipt.logoUrl && receipt.logoUrl !== failedLogo && <div className="receipt-platform-logo">
+          <img src={receipt.logoUrl} alt={receipt.businessName || ''} width={180} onError={() => setFailedLogo(receipt.logoUrl)} />
+        </div>}
 
         {/* Header */}
         <div className="receipt-header">

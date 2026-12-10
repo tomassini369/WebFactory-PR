@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import { clientAssetStore } from "../lib/client-store.mjs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { errorResponse, requireSiteCapability } from "../lib/client-auth.mjs";
 import { cleanText } from "../lib/platform-utils.mjs";
@@ -25,7 +27,23 @@ export default async (req) => {
     const muted = rgb(93/255, 95/255, 100/255);
     let y = 740;
 
-    page.drawText(site.business?.name || "WebFactory Business", { x: 48, y, size: 20, font: bold, color: navy });
+    const logoKey = site.business?.logoAssetKey;
+    if (logoKey?.startsWith(`sites/${siteId}/`)) {
+      const bytes = await clientAssetStore().get(logoKey, { type: "arrayBuffer" });
+      if (bytes) {
+        // Older sites may have a logo in any of the supported upload formats.
+        const png = await sharp(Buffer.from(bytes), { limitInputPixels: 40_000_000 })
+          .rotate().resize({ width: 300, height: 120, fit: "inside" }).png().toBuffer().catch(() => null);
+        if (png) {
+          const image = await pdf.embedPng(png);
+          const size = image.scaleToFit(120, 48);
+          page.drawImage(image, { x: 48, y: y - size.height, ...size });
+          y -= size.height + 24;
+        }
+      }
+    }
+
+    page.drawText(site.business?.name || site.business?.nameEn || site.business?.nameEs || "Receipt", { x: 48, y, size: 20, font: bold, color: navy });
     y -= 28;
     page.drawText("Receipt", { x: 48, y, size: 14, font: bold, color: navy });
     page.drawText(receipt.receiptId, { x: 360, y, size: 10, font: regular, color: muted });
