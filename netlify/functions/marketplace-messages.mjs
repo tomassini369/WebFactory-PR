@@ -58,7 +58,7 @@ export function createMessagesHandler({
     if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0)||row.siteId!==pointer.siteId||row.id!==pointer.id)continue;
     const business=await siteById(row.siteId);
     if(!discoverableSite(business)||expired(row,clock())||row.purging||row.purged)continue;
-    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
+    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,preview:row.messages?.at(-1)?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
     if(conversations.length>=100)break outer;
    }
    return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});

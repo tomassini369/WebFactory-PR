@@ -82,3 +82,6 @@ html[data-wf-theme="light"] #mensajes.wf-business-chat {
 #mensajes .wf-recipients { min-height:min(24dvh,160px); max-height:40dvh; overflow:auto }
 #mensajes .wf-recipients button { display:flex; align-items:center; gap:12px; width:100%; border:0; border-bottom:1px solid var(--chat-line); border-radius:0; overflow-wrap:anywhere }
 #mensajes .wf-inbox-meta b { display:inline-grid; place-items:center; box-sizing:border-box; min-width:22px; height:22px; padding-inline:6px; border-radius:99px; background:#2459bb; color:white; font-weight:700; line-height:1; font-variant-numeric:tabular-nums }
+.cs-nav a:has(.cs-message-count) {position:relative}
+.cs-nav .cs-message-count {position:absolute;top:0;left:calc(50% + 4px);display:inline-grid;place-items:center;min-width:20px;min-height:20px;padding-inline:5px;background:#ba2434;color:white;border-radius:99px;font-size:.75rem;font-variant-numeric:tabular-nums}
+#mensajes .wf-thread-head a {display:grid;place-items:center;width:44px;height:44px;color:inherit;border:1px solid var(--chat-line);border-radius:50%;text-decoration:none;font-size:22px}

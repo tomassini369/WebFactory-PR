@@ -6,8 +6,8 @@ export type BusinessThread = {id:string; name:string; updatedAt:number; preview?
 type Draft = {text:string; messageId:string}
 const normalize = (text:string) => text.trim().normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase()
 
-export default function BusinessMessageInbox({threads,siteId,es,loaded,open,pinned,togglePin}:{
-  threads:BusinessThread[]; siteId:string; es:boolean; loaded:boolean; open:(id:string)=>void; pinned:string[]; togglePin:(id:string)=>void
+export default function MessageInbox({threads,recipients,siteId,es,loaded,open,pinned,togglePin}:{
+  threads:BusinessThread[]; recipients:{id:string;name:string}[]; siteId?:string; es:boolean; loaded:boolean; open:(id:string)=>void; pinned:string[]; togglePin:(id:string)=>void
 }) {
   const tr=(en:string,sp:string)=>es?sp:en
   const [query,setQuery]=useState(''), [to,setTo]=useState(''), [recipient,setRecipient]=useState('')
@@ -15,17 +15,17 @@ export default function BusinessMessageInbox({threads,siteId,es,loaded,open,pinn
   const [editing,setEditing]=useState(false)
   const [draft,setDraft]=useState<Draft>({text:'',messageId:''}), [busy,setBusy]=useState(false), [error,setError]=useState('')
   const dialog=useRef<HTMLDialogElement>(null), message=useRef<HTMLTextAreaElement>(null), sending=useRef(false)
-  const selected=threads.find(t=>t.id===recipient)
-  const matches=(thread:BusinessThread,value:string)=>normalize(thread.name).includes(normalize(value))
+  const selected=recipients.find(t=>t.id===recipient)
+  const matches=(thread:{name:string},value:string)=>normalize(thread.name).includes(normalize(value))
   const visible=threads.filter(t=>matches(t,query)&&(filter!=='unread'||t.unread)&&(filter!=='pinned'||pinned.includes(t.id)))
     .sort((a,b)=>Number(pinned.includes(b.id))-Number(pinned.includes(a.id)))
-  const contacts=threads.filter(t=>matches(t,to))
+  const contacts=recipients.filter(t=>matches(t,to))
   const newMessage=tr('New message','Nuevo mensaje')
   async function send(){
     if(!selected||!draft.text.trim()||sending.current)return
     sending.current=true;setBusy(true);setError('')
     try {
-      await marketplaceRequest('messages',{scope:'owner',siteId,id:selected.id,action:'send',text:draft.text.trim(),messageId:draft.messageId})
+      await marketplaceRequest('messages',{...(siteId?{scope:'owner',siteId,id:selected.id}:{slug:selected.id}),action:'send',text:draft.text.trim(),messageId:draft.messageId})
       dialog.current?.close();setDraft({text:'',messageId:''});open(selected.id)
     }catch{setError(tr('Could not send. Try again.','No se pudo enviar. Intenta de nuevo.'))}
     finally{sending.current=false;setBusy(false)}
@@ -56,7 +56,7 @@ export default function BusinessMessageInbox({threads,siteId,es,loaded,open,pinn
         <input id="wf-chat-to" autoFocus disabled={busy} value={selected?selected.name:to} onChange={e=>{setRecipient('');setTo(e.target.value);setDraft(d=>({...d,messageId:crypto.randomUUID()}))}}/>
         <button className="wf-message-icon" type="button" disabled={busy} aria-label={tr('Choose contact','Elegir contacto')} onClick={()=>{setRecipient('');setTo('');dialog.current?.querySelector('input')?.focus()}}><Plus size={18}/></button>
       </div>
-      <div className="wf-recipients">{!selected&&(contacts.length?contacts.map(t=><button key={t.id} onClick={()=>{setRecipient(t.id);setDraft(d=>({...d,messageId:crypto.randomUUID()}));message.current?.focus()}}><span className="wf-chat-avatar">{Array.from(t.name)[0]}</span>{t.name}</button>):<p>{tr('No contacts found. Contacts appear here when they message your business.','No se encontraron contactos. Aquí aparecen quienes le escriben a tu negocio.')}</p>)}</div>
+      <div className="wf-recipients">{!selected&&(contacts.length?contacts.map(t=><button key={t.id} onClick={()=>{setRecipient(t.id);setDraft(d=>({...d,messageId:crypto.randomUUID()}));message.current?.focus()}}><span className="wf-chat-avatar">{Array.from(t.name)[0]}</span>{t.name}</button>):<p>{!siteId?tr('No matching businesses.','No se encontraron negocios.'):tr('No contacts found. Contacts appear here when they message your business.','No se encontraron contactos. Aquí aparecen quienes le escriben a tu negocio.')}</p>)}</div>
       {error&&<p role="alert">{error}</p>}
       <form onSubmit={e=>{e.preventDefault();void send()}}><textarea ref={message} rows={2} maxLength={2000} disabled={busy} aria-label={tr('Message','Mensaje')} placeholder={tr('Message','Mensaje')} value={draft.text} onChange={e=>setDraft({text:e.target.value,messageId:crypto.randomUUID()})}/><button className="wf-message-icon" aria-label={tr('Send','Enviar')} disabled={busy||!selected||!draft.text.trim()}><ArrowUp size={18}/></button></form>
     </dialog>

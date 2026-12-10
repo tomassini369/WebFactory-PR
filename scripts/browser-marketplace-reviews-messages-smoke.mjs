@@ -48,13 +48,17 @@ try{
     return json({experiences:[{id:reviewId,name:site.business.name,item:'QA service',kind:'booking',date:'2026-12-01T12:00:00Z',review}]})
    }
    if(route==='marketplace-messages'){
-    if(data?.action==='send')directMessages.push({id:data.messageId,sender:actor==='owner'?'business':'consumer',text:data.text,sent:Date.now()})
+    if(data?.action==='send'){
+     if(actor==='owner'){assert.equal(data.scope,'owner');assert.equal(data.siteId,site.siteId);assert.equal(data.id,threadId)}
+     else{assert.equal(data.slug,data.text==='Nuevo contacto QA'?'nuevo-qa':site.slug);assert.equal(data.scope,undefined)}
+    }
+    if(data?.action==='send')directMessages.push({slug:data.slug||site.slug,id:data.messageId,sender:actor==='owner'?'business':'consumer',text:data.text,sent:Date.now()})
     if(data)return json({})
     if(params.get('scope')==='inbox'||params.get('scope')==='owner'&&!params.get('id'))return json({conversations:[{id:threadId,name:actor==='owner'?'QA consumer':site.business.name,slug:site.slug,unread:1,updatedAt:Date.now()}]})
-    return json({messages:directMessages,generation:'qa',expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
+    return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
    }
    if(route==='client-admin')return json(params.has('siteId')?{site,membership:{role:'owner',capabilities:siteRoleCapabilities('owner')},posOperations:{cashierEnabled:true,displayEnabled:true,profile:'auto',revision:0}}:{sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]})
-   if(route==='marketplace-directory')return json({entries:[],truncated:false})
+   if(route==='marketplace-directory')return json({entries:[{slug:'nuevo-qa',name:'Nuevo QA',category:'Barber',categoryLabel:'Barber',municipalities:[],locations:[],services:[],galleryUrls:[]}],truncated:false})
    if(req.method()!=='GET')throw Error('Unexpected mutation: '+route)
    return json({records:[],orders:[],bookings:[],receipts:[],customers:[],analytics:{},offers:[],ads:[],campaigns:[]})
   })
@@ -72,6 +76,23 @@ try{
    await detail.getByRole('log').getByText('Mensaje privado de reseña QA',{exact:false}).waitFor()
    await noOverflow(page)
    await page.goto(origin+'/cuenta#mensajes')
+   const inbox=page.locator('.wf-private-chat')
+   const search=inbox.getByRole('searchbox')
+   await search.fill('sin coincidencias');assert.equal(await inbox.locator('.wf-inbox-row').count(),0);await search.fill('Faro')
+   await inbox.getByRole('button',{name:t('Editar','Edit'),exact:true}).click()
+   await inbox.locator('.wf-inbox-row').click()
+   await inbox.getByRole('button',{name:t('Listo','Done'),exact:true}).click()
+   await inbox.getByRole('button',{name:t('Filtrar conversaciones','Filter conversations')}).click()
+   await inbox.getByRole('button',{name:t('Fijadas','Pinned'),exact:true}).click()
+   assert.match(await inbox.locator('.wf-inbox-row').innerText(),/★/)
+   await inbox.getByRole('button',{name:t('Nuevo mensaje','New message')}).click()
+   const compose=inbox.getByRole('dialog')
+   await compose.getByRole('textbox',{name:t('Para','To'),exact:true}).fill('nuevo')
+   await compose.getByRole('button',{name:/Nuevo QA/}).click()
+   await compose.locator('textarea').fill('Nuevo contacto QA')
+   await compose.getByRole('button',{name:t('Enviar','Send'),exact:true}).click()
+   await inbox.getByRole('log').getByText('Nuevo contacto QA',{exact:true}).waitFor()
+   await inbox.getByRole('button',{name:t('Volver a conversaciones','Back to conversations')}).click()
    await page.locator('.wf-private-chat').getByRole('button',{name:/Faro Norte QA/}).click()
    await page.locator('.wf-private-chat textarea').fill('Mensaje directo QA')
    await page.locator('.wf-private-chat form button').click()
