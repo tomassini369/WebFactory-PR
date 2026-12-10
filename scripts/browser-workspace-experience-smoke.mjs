@@ -102,6 +102,17 @@ try{
   });assert(textRatio>=4.5,'Balance review contrast: '+textRatio)
   for(const button of [review,close]){const height=(await button.boundingBox()).height;assert(height>=44, `Balance action ${await button.innerText()} has a ${height}px target at ${width}px (${theme}/${lang})`)}
   if(width===390&&lang==='es')await balanceRow.screenshot({path:`${output}/balance-review-${theme}-${isWebKit?'webkit':'chromium'}.png`})
+  if(width===390&&!isWebKit){
+   await close.scrollIntoViewIfNeeded()
+   const box=await close.boundingBox()
+   await page.mouse.move(Math.floor(box.x+box.width/2),Math.ceil(box.y+box.height)-1)
+   const stable=await close.evaluate(async button=>{
+    const samples=[]
+    for(let i=0;i<8;i++){await new Promise(requestAnimationFrame);samples.push(button.getBoundingClientRect().y)}
+    return samples.every(y=>Math.abs(y-samples[0])<.2)
+   })
+   assert(stable,'The balance action stays still when the pointer is on its lower edge')
+  }
   page.once('dialog',dialog=>dialog.dismiss());await close.click();assert.deepEqual(balanceActions,['review_booking_balance']);
   page.once('dialog',dialog=>dialog.accept());await close.click();await page.waitForFunction(()=>!document.querySelector('.ca-balance-review'));assert(await cancel.isEnabled());assert.match(await balanceRow.innerText(),/A0B1C2D3/)
   page.once('dialog',dialog=>dialog.accept());await cancel.click();await page.waitForFunction(()=>[...document.querySelectorAll('.ca-transactions article')].some(el=>el.textContent.includes('Isolated balance recovery')&&el.textContent.includes('cancelled')))

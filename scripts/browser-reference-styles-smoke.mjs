@@ -10,7 +10,7 @@ const origin='http://127.0.0.1:5203'
 const shotDir=process.env.QA_SCREENSHOT_DIR
 if(shotDir)await mkdir(shotDir,{recursive:true})
 const user={id:'isolated-style-fixture',email:'style@example.invalid',mfa:{required:false}}
-const site={siteId:'style-fixture',slug:'style',status:'published',revision:1,business:{name:'WebFactory QA',category:'Retail'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
+const site={siteId:'style-fixture',slug:'style',status:'published',revision:1,business:{name:'Comercio Costa QA',category:'Retail'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
 const receipt={receiptId:'rcpt-style-fixture',transactionId:'style-transaction',total:2541,paymentStatus:'paid',createdAt:'2026-10-08T16:00:00Z',customer:{name:'Cliente de ejemplo',email:'customer@example.invalid'},items:[{name:'Producto de ejemplo',quantity:2,unitAmount:1100,amount:2200}],subtotal:2200,discounts:100,tax:241,tip:200,paymentMethod:'card'}
 let browser
 try{
@@ -45,12 +45,21 @@ try{
   const nav=page.locator('.gd-navigation nav')
   if(width===390)await page.locator('.ca-mobile-menu-toggle').click()
   await selectPortalSection(page,'Payments')
-  const paper=page.locator('.slot-paper-feed-viewport .wf-receipt-paper');await paper.waitFor()
+  const panel=page.locator('.ca-receipts-panel')
+  const firstReceipt=panel.locator('.ca-transactions article').filter({has:page.getByText('rcpt-style-fixture',{exact:true})})
+  const openReceipt=firstReceipt.getByRole('button',{name:'View receipt',exact:true})
+  const paper=page.locator('.slot-paper-feed-viewport .wf-receipt-paper')
+  await openReceipt.waitFor()
+  assert.equal(await paper.count(),0,'Entering Payments shows history without mounting the animated receipt')
+  assert.equal(await openReceipt.getAttribute('aria-pressed'),'false')
+  await openReceipt.click()
+  await paper.waitFor()
+  assert.equal(await firstReceipt.getByRole('button',{name:'Hide receipt',exact:true}).getAttribute('aria-pressed'),'true')
   assert.match(await paper.innerText(),/\$25\.41/)
+  assert.match(await paper.innerText(),/Comercio Costa QA/,'Receipt uses the business name when no logo is available')
   assert.match(await paper.innerText(),/2 × \$11\.00/)
   assert.match(await paper.innerText(),/-\$1\.00/)
   assert.match(await paper.innerText(),/12:00:00 PM/,'Receipt date uses business timezone')
-  const panel=page.locator('.ca-receipts-panel')
   assert((await panel.getByRole('link',{name:'Open PDF'}).first().getAttribute('href')).includes('siteId=style-fixture&receiptId=rcpt-style-fixture'))
   await paper.scrollIntoViewIfNeeded()
   const printer=panel.locator('.wf-original-receipt')
@@ -67,14 +76,17 @@ try{
   assert.equal(await printer.getAttribute('data-print-state'),'completed')
   await page.emulateMedia({reducedMotion:'no-preference'})
   if(shotDir)await panel.screenshot({path:`${shotDir}/receipt-${width}-${theme}.png`})
-  await panel.getByRole('button',{name:'View receipt',exact:true}).nth(1).click()
+  const secondReceipt=panel.locator('.ca-transactions article').filter({has:page.getByText('rcpt-other-fixture',{exact:true})})
+  await secondReceipt.getByRole('button',{name:'View receipt',exact:true}).click()
   assert.match(await paper.innerText(),/\$43\.21/,'Use authoritative total, never recompute in the visual receipt')
   assert.match(await paper.innerText(),/Refunded/)
-  await panel.getByRole('button',{name:'Resend',exact:true}).first().click()
+  await firstReceipt.getByRole('button',{name:'Resend',exact:true}).click()
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('.ca-receipts-panel button')).some(button=>button.disabled))
   assert.equal(writes.length,1)
   await setPortalLanguage(page,'es')
   assert.match(await paper.innerText(),/Reembolsado/)
+  await secondReceipt.getByRole('button',{name:'Ocultar recibo',exact:true}).click()
+  await paper.waitFor({state:'detached'})
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
 
   await page.goto(origin+'/templates/brisa-cocina')

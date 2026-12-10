@@ -241,6 +241,13 @@ html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
   min-height: max(45px, calc(45px / var(--ui-scale, 1))) !important;
 }
 
+/* Moving this button on hover can kick the pointer off its last pixel and
+   loop between the two positions. Keep balance actions stationary. */
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  .ca-balance-review button:hover:not(:disabled) {
+  transform: none;
+}
+
 .wf-original-workspace .gd-content .ca-balance-review {
   padding: 12px;
   border-radius: 10px;
