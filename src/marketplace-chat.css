@@ -11,7 +11,7 @@
 @media(max-width:600px){.wf-private-chat{padding:12px}.wf-chat-bubble{max-width:90%}}
 
 /* The owner inbox sits on the same warm surface as the dashboard cards. */
-#mensajes.wf-business-chat {
+#mensajes.wf-inbox {
   --message-target:max(44px,calc(44px / var(--ui-scale,1)));
   --chat-surface: #43382f;
   --chat-text: #fffaf5;
@@ -34,9 +34,9 @@ html[data-wf-theme="light"] #mensajes.wf-business-chat {
   --chat-in: #e9dfd5;
   --chat-out: #ead0af;
 }
-#mensajes.wf-business-chat :is(h2,p) { margin: 0; color: inherit }
-#mensajes.wf-business-chat .wf-chat-retention { font-size: .8rem; color: var(--chat-muted); line-height: 1.45 }
-#mensajes.wf-business-chat .wf-inbox-row {
+#mensajes.wf-inbox :is(h2,p) { margin: 0; color: inherit }
+#mensajes.wf-inbox .wf-chat-retention { font-size: .8rem; color: var(--chat-muted); line-height: 1.45 }
+#mensajes.wf-inbox .wf-inbox-row {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto auto;
   align-items: center; gap: 12px; width: 100%; min-height: 64px;
   color: inherit; background: none; box-shadow: none; border: 0;
@@ -50,13 +50,13 @@ html[data-wf-theme="light"] #mensajes.wf-business-chat {
 .wf-inbox-meta b { padding: 0 6px; border-radius: 12px; background: var(--chat-text); color: var(--chat-surface) }
 .wf-thread-head { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; justify-items: center; align-items: center; gap: 6px }
 .wf-thread-head strong { grid-column: 1/-1; overflow-wrap: anywhere; text-align: center }
-#mensajes .wf-thread-head button,#mensajes.wf-business-chat form button { width: 44px; height: 44px; border-radius: 50%; padding: 0; text-align: center; font-size: 22px; color: inherit }
-#mensajes.wf-business-chat .wf-chat-log { min-height: 8rem; padding: 8px 2px; gap: 8px }
-#mensajes.wf-business-chat .wf-chat-bubble { background: var(--chat-in); border: 1px solid var(--chat-line); min-width: 0; color: inherit }
-#mensajes.wf-business-chat .wf-chat-bubble[data-own=true] { background: var(--chat-out) }
-#mensajes.wf-business-chat .wf-chat-bubble strong { font-size: .75rem }
-#mensajes.wf-business-chat form { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: end }
-#mensajes.wf-business-chat textarea { background: var(--chat-surface); color: var(--chat-text); min-height: 44px; border-radius: 18px; border-color: var(--chat-line) }
+#mensajes .wf-thread-head button,#mensajes.wf-inbox form button { width: 44px; height: 44px; border-radius: 50%; padding: 0; text-align: center; font-size: 22px; color: inherit }
+#mensajes.wf-inbox .wf-chat-log { min-height: 8rem; padding: 8px 2px; gap: 8px }
+#mensajes.wf-inbox .wf-chat-bubble { background: var(--chat-in); border: 1px solid var(--chat-line); min-width: 0; color: inherit }
+#mensajes.wf-inbox .wf-chat-bubble[data-own=true] { background: var(--chat-out) }
+#mensajes.wf-inbox .wf-chat-bubble strong { font-size: .75rem }
+#mensajes.wf-inbox form { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: end }
+#mensajes.wf-inbox textarea { background: var(--chat-surface); color: var(--chat-text); min-height: 44px; border-radius: 18px; border-color: var(--chat-line) }
 
 #mensajes .wf-inbox-actions, #mensajes .wf-inbox-filters { display:flex; align-items:center; gap:8px }
 #mensajes .wf-inbox-actions { justify-content:space-between }
@@ -85,3 +85,25 @@ html[data-wf-theme="light"] #mensajes.wf-business-chat {
 .cs-nav a:has(.cs-message-count) {position:relative}
 .cs-nav .cs-message-count {position:absolute;top:0;left:calc(50% + 4px);display:inline-grid;place-items:center;min-width:20px;min-height:20px;padding-inline:5px;background:#ba2434;color:white;border-radius:99px;font-size:.75rem;font-variant-numeric:tabular-nums}
 #mensajes .wf-thread-head a {display:grid;place-items:center;width:44px;height:44px;color:inherit;border:1px solid var(--chat-line);border-radius:50%;text-decoration:none;font-size:22px}
+
+/* Consumer conversations occupy their own Marketplace screen. */
+.mk-root.mc-messages {
+  box-sizing:border-box;display:flex;flex-direction:column;
+  height:100dvh;min-height:0;overflow:auto;background:var(--mk-canvas);color:var(--mk-text);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.mc-messages-head {display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--mk-line)}
+.mc-messages-head a {display:grid;place-items:center;width:44px;height:44px;color:inherit}
+.mc-messages-head h1 {margin:0;text-align:center;font-size:1.25rem}
+.mc-messages #mensajes.wf-consumer-chat {
+  --chat-surface:var(--mk-canvas);--chat-text:var(--mk-text);--chat-muted:var(--mk-muted);
+  --chat-line:var(--mk-line);--chat-in:var(--mk-raised);--chat-out:color-mix(in srgb,#97bbd8 25%,var(--mk-surface));
+  flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;box-sizing:border-box;
+  background:var(--chat-surface);border:0;border-radius:0;width:100%;
+  padding:12px max(16px,calc((100% - 820px)/2));
+}
+.mc-messages #mensajes > * {flex-shrink:0}
+.mc-messages #mensajes :is(.wf-inbox-list,.wf-chat-log) {flex:1 0 5rem;min-height:5rem;max-height:none;overflow:auto}
+.mc-messages .wf-chat-avatar {background:#97bbd8;color:#172c3c}
+.mc-messages #mensajes .wf-compose {inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;padding:max(16px,env(safe-area-inset-top)) max(16px,calc((100% - 820px)/2)) max(16px,env(safe-area-inset-bottom))}
+.mc-messages #mensajes .wf-recipients {max-height:none;min-height:0}

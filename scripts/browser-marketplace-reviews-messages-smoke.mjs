@@ -77,6 +77,16 @@ try{
    await noOverflow(page)
    await page.goto(origin+'/cuenta#mensajes')
    const inbox=page.locator('.wf-private-chat')
+   await inbox.waitFor()
+   assert.equal(await page.locator('.mc-profile').count(),0)
+   const layout=await inbox.evaluate(el=>{
+    const screen=el.closest('main'),style=getComputedStyle(el)
+    return {width:screen.clientWidth,height:screen.clientHeight,viewport:[innerWidth,innerHeight],radius:style.borderRadius,
+     screenColor:getComputedStyle(screen).backgroundColor,inboxColor:style.backgroundColor}
+   })
+   assert.deepEqual([layout.width,layout.height],layout.viewport)
+   assert.equal(layout.radius,'0px')
+   assert.equal(layout.inboxColor,layout.screenColor)
    const search=inbox.getByRole('searchbox')
    await search.fill('sin coincidencias');assert.equal(await inbox.locator('.wf-inbox-row').count(),0);await search.fill('Faro')
    await inbox.getByRole('button',{name:t('Editar','Edit'),exact:true}).click()
