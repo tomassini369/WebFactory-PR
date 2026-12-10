@@ -108,6 +108,29 @@ html[data-wf-theme="light"] #mensajes.wf-business-chat {
 .mc-messages #mensajes .wf-compose {inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;padding:max(16px,env(safe-area-inset-top)) max(16px,calc((100% - 820px)/2)) max(16px,env(safe-area-inset-bottom))}
 .mc-messages #mensajes .wf-recipients {max-height:none;min-height:0}
 
-.wf-chat-actions summary { cursor: pointer; padding-block: .4rem; }
+#mensajes .wf-chat-bubble:has(.wf-chat-actions) { position: relative; }
+#mensajes .wf-chat-bubble:has(.wf-chat-actions) > strong { display: block; padding-inline-end: 32px; }
+#mensajes .wf-chat-bubble > .wf-chat-actions { position: static; border: 0; padding: 0; margin: 0; }
+#mensajes .wf-chat-actions > summary {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  list-style: none;
+}
+#mensajes .wf-chat-actions > summary::-webkit-details-marker,
+#mensajes .wf-chat-actions > summary::after { display: none; }
+#mensajes .wf-chat-actions > summary:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+#mensajes .wf-chat-actions[open] > summary { background: color-mix(in srgb, currentColor 8%, transparent); }
 .wf-chat-actions button, .wf-chat-edit button { margin: .25rem; }
 .wf-chat-edit textarea { width: 100%; box-sizing: border-box; }

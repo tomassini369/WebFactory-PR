@@ -17,6 +17,14 @@ async function noOverflow(page){
  const size=await page.evaluate(()=>({w:innerWidth,s:document.documentElement.scrollWidth}))
  assert(size.s<=size.w+1,'Page overflow: '+JSON.stringify(size))
 }
+async function checkMessageOptions(bubble) {
+ const bounds=await bubble.boundingBox()
+ const trigger=bubble.locator('.wf-chat-actions summary')
+ const button=await trigger.boundingBox()
+ assert(bounds&&button&&Math.abs(bounds.x+bounds.width-button.x-button.width)<=2&&Math.abs(bounds.y-button.y)<=2,'Options must sit at the top right of the bubble')
+ assert.equal((await trigger.innerText()).trim(),'')
+ assert.equal(await trigger.locator('svg').count(),1)
+}
 try{
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
   const es=lang==='es',t=(a,b)=>es?a:b
@@ -118,6 +126,7 @@ try{
    await page.locator('.wf-private-chat form button').click()
    await page.getByRole('log').getByText('Mensaje directo QA',{exact:true}).waitFor()
    await noOverflow(page)
+   await checkMessageOptions(page.locator('.wf-chat-bubble[data-own=true]').last())
    actor='owner'
    await page.goto(origin+'/client-admin')
    await page.locator('.gd-root').waitFor({timeout:10000}).catch(async e=>{console.error(await page.locator('body').innerText(),errors);throw e});
@@ -147,12 +156,13 @@ try{
    await page.locator('.wf-private-chat form button').click()
    await page.getByRole('log').getByText('Respuesta privada QA',{exact:true}).waitFor()
    const own=page.locator('.wf-chat-bubble[data-own=true]').last()
-   await own.locator('summary').click()
+   await checkMessageOptions(own)
+   await own.getByLabel(t('Opciones del mensaje','Message options'),{exact:true}).click()
    await own.getByRole('button',{name:t('Editar','Edit'),exact:true}).click()
    await own.getByRole('textbox').fill('Respuesta corregida')
    await own.getByRole('button',{name:t('Guardar','Save'),exact:true}).click()
    await own.getByText('Respuesta corregida',{exact:true}).waitFor()
-   await own.locator('summary').click()
+   await own.getByLabel(t('Opciones del mensaje','Message options'),{exact:true}).click()
    page.once('dialog',dialog=>dialog.accept())
    await own.getByRole('button',{name:t('Eliminar para ambos','Delete for both')}).click()
    await own.getByText(t('Mensaje eliminado','Message deleted'),{exact:true}).waitFor()
