@@ -2,6 +2,7 @@ import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
 import {MessageCircle,Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,Pencil,ChevronRight,UserRound,Store,UserRoundPlus,Check,ArrowUpRight,Share2} from 'lucide-react'
 import {marketplaceRequest,businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
+import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
 import './consumer-social.css'
 
 function currentView(){
@@ -41,7 +42,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
   const tabs=[links[0],links[1],inbox,{key:'perfil',label:es?'Mi perfil':'My profile',Icon:UserRound}]
   const unreadBadge=unread>0&&<strong className="cs-message-count" aria-label={unread+' '+(es?'mensajes no leídos':'unread messages')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(unread)}</strong>
   return <header className="mc-profile">
-    <div className="mc-cover" aria-hidden="true"/>
+    <div className="mc-cover"><CalleBoricuaBackdrop/></div>
     <div className="mc-body">
       <div className="mc-avatar" aria-hidden="true">{profile.photo?<img src={profile.photo} alt=""/>:initials}</div>
       <h1>{name}</h1>

@@ -81,7 +81,9 @@ html[data-wf-theme="light"] .mc-shell {
 .mc-profile {position: relative}
 .mc-cover {
   height: clamp(155px,55vw,216px);
-  background: #97bbd8 url('./assets/consumer-profile-cover.webp') center / cover;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-radius: 22px;
 }
 .mc-body {padding: 0 clamp(12px,5vw,22px) 10px;text-align: center}
