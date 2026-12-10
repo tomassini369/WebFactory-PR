@@ -1,3 +1,4 @@
+import {confirmLeaveDrafts} from './interaction-state'
 import {useState} from 'react'
 import {Palette, MonitorSmartphone, ScanLine, Globe2} from 'lucide-react'
 import {PortalPanel} from './PortalPanel'
@@ -32,7 +33,7 @@ export default function PersonalizationHub({site,lang,canManageKiosk,canEditWebs
    <div><h1 id="wf-personalization-title">{t('Personalización','Personalization')}</h1><p>{t('Todos los controles de apariencia en un solo lugar. Las opciones de diseño se editan aquí. Comprueba cada cambio antes de guardarlo.','Edit visual settings here. Check each change before saving.')}</p></div>
   </header>
   <nav className="wf-personalization-areas" aria-label={t('Elegir área de personalización','Choose customization area')}>
-   {items.map(({id,title,hint,Icon})=><button key={id} type="button" aria-current={area===id?'page':undefined} onClick={()=>setArea(id)}><Icon size={20} aria-hidden="true"/><span><strong>{title}</strong><small>{hint}</small></span></button>)}
+   {items.map(({id,title,hint,Icon})=><button key={id} type="button" aria-current={area===id?'page':undefined} onClick={()=>{if(area!==id&&confirmLeaveDrafts())setArea(id)}}><Icon size={20} aria-hidden="true"/><span><strong>{title}</strong><small>{hint}</small></span></button>)}
   </nav>
   {area==='portal'&&<div className="wf-personalization-panel" role="region" aria-label={t('Portal y POS','Portal and POS')}>
    <PortalPanel className="ca-panel"><h2>{t('Preferencias personales','Personal preferences')}</h2><p>{t('Estos ajustes corresponden a tu cuenta y dispositivo; no cambian la apariencia pública del negocio.','These settings belong to your account and device; they do not change the public business appearance.')}</p>

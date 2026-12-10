@@ -92,3 +92,16 @@ test('private saved designs preserve active preferences, reject malformed input 
  f.setId('other');d=await(await f.handler(f.req())).json();assert.deepEqual(d.presets,[]);
  f.setId('user-a');assert.equal((await(await f.handler(f.req())).json()).presets.length,1);
 });
+
+test('upload commits the edited appearance and background in the same revision',async()=>{
+ const f=fixture();
+ const png=await sharp({create:{width:4,height:4,channels:3,background:'#112233'}}).png().toBuffer();
+ const request=f.req('POST',png);
+ request.headers.set('X-Appearance-Draft',JSON.stringify({cardDepth:'raised',buttonDepth:'flat'}));
+ assert.equal((await f.handler(request)).status,200);
+ const {prefs,revision}=await (await f.handler(f.req())).json();
+ assert.equal(revision,1);
+ assert.equal(prefs.cardDepth,'raised');
+ assert.equal(prefs.buttonDepth,'flat');
+ assert.equal(prefs.background,'custom');
+});
