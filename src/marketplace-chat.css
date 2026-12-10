@@ -12,6 +12,7 @@
 
 /* The owner inbox sits on the same warm surface as the dashboard cards. */
 #mensajes.wf-business-chat {
+  --message-target:max(44px,calc(44px / var(--ui-scale,1)));
   --chat-surface: #43382f;
   --chat-text: #fffaf5;
   --chat-muted: #e1d7cf;
@@ -60,16 +61,23 @@ html[data-wf-theme="light"] #mensajes.wf-business-chat {
 #mensajes .wf-inbox-actions, #mensajes .wf-inbox-filters { display:flex; align-items:center; gap:8px }
 #mensajes .wf-inbox-actions { justify-content:space-between }
 #mensajes .wf-inbox-list { max-height:54dvh; overflow:auto; min-width:0 }
-#mensajes .wf-inbox-toolbar, #mensajes .wf-compose form { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:8px; align-items:center }
+#mensajes .wf-inbox-toolbar, #mensajes .wf-compose form { display:grid; grid-template-columns:minmax(0,1fr) var(--message-target); gap:8px; align-items:center }
 #mensajes .wf-contact-input { display:flex; align-items:center; gap:8px; padding-inline:12px; min-width:0; border:1px solid var(--chat-line); border-radius:24px; background:var(--chat-in) }
 #mensajes .wf-contact-input input { flex:1; min-width:0; width:100%; height:44px; padding:0; border:0; border-radius:0; color:inherit; background:transparent; font-size:16px }
 #mensajes .wf-contact-input input::placeholder { color:var(--chat-muted) }
-#mensajes :is(.wf-inbox-toolbar,.wf-compose header,.wf-contact-input,.wf-compose form) button { display:grid; place-items:center; width:44px; min-height:44px; padding:0; border-radius:50% }
+#root #mensajes .wf-message-icon {
+  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+  flex:none; width:var(--message-target); height:var(--message-target); min-width:0; min-height:0;
+  padding:0; line-height:1; border-radius:50%;
+}
+#root #mensajes .wf-message-icon > svg, #mensajes .wf-contact-input > svg {
+  display:block; flex:none; margin:0;
+}
 #mensajes .wf-compose { box-sizing:border-box; width:min(460px,calc(100% - 24px)); max-height:85dvh; padding:16px; border:1px solid var(--chat-line); border-radius:24px; color:var(--chat-text); background:var(--chat-surface) }
 #mensajes .wf-compose[open] { display:grid; gap:14px; grid-template-rows:auto auto minmax(0,1fr) auto; overflow:auto }
 #mensajes .wf-compose::backdrop { background:rgb(0 0 0 / .58) }
 #mensajes .wf-compose header { position:relative; display:grid; place-items:center; min-height:44px; padding-inline:44px; text-align:center }
-#mensajes .wf-compose header button { position:absolute; top:-8px; right:-8px; background:transparent; border:0 }
+#root #mensajes .wf-compose header .wf-message-icon { position:absolute; top:-8px; right:-8px; background:transparent; border:0; box-shadow:none }
 #mensajes .wf-compose header button svg { box-sizing:content-box; padding:5px; border-radius:50%; border:1px solid var(--chat-line) }
 #mensajes .wf-recipients { min-height:min(24dvh,160px); max-height:40dvh; overflow:auto }
 #mensajes .wf-recipients button { display:flex; align-items:center; gap:12px; width:100%; border:0; border-bottom:1px solid var(--chat-line); border-radius:0; overflow-wrap:anywhere }

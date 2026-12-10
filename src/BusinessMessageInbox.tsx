@@ -33,7 +33,7 @@ export default function BusinessMessageInbox({threads,siteId,es,loaded,open,pinn
   return <>
     <div className="wf-inbox-actions">
       <button type="button" aria-pressed={editing} onClick={()=>setEditing(!editing)}>{editing?tr('Done','Listo'):tr('Edit','Editar')}</button>
-      <button type="button" aria-label={tr('Filter conversations','Filtrar conversaciones')} aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}><ListFilter size={18}/></button>
+      <button className="wf-message-icon" type="button" aria-label={tr('Filter conversations','Filtrar conversaciones')} aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}><ListFilter size={18}/></button>
     </div>
     {showFilters&&<div className="wf-inbox-filters">{[['all',tr('All','Todas')],['unread',tr('Unread','Sin leer')],['pinned',tr('Pinned','Fijadas')]].map(([key,label])=><button key={key} aria-pressed={filter===key} onClick={()=>{setFilter(key);setShowFilters(false)}}>{label}</button>)}</div>}
     {editing&&<small>{tr('Select conversations to pin or unpin during this visit.','Selecciona conversaciones para fijarlas o soltarlas durante esta visita.')}</small>}
@@ -48,17 +48,17 @@ export default function BusinessMessageInbox({threads,siteId,es,loaded,open,pinn
     </div>
     <div className="wf-inbox-toolbar">
       <label className="wf-contact-input"><Search size={18}/><input type="search" value={query} aria-label={tr('Search contacts','Buscar contactos')} placeholder={tr('Search contacts','Buscar contactos')} onChange={e=>setQuery(e.target.value)}/></label>
-      <button type="button" aria-label={newMessage} onClick={()=>{setError('');dialog.current?.showModal()}}><SquarePen size={20}/></button>
+      <button className="wf-message-icon" type="button" aria-label={newMessage} onClick={()=>{setError('');dialog.current?.showModal()}}><SquarePen size={20}/></button>
     </div>
     <dialog ref={dialog} className="wf-compose" aria-label={newMessage} onCancel={e=>{if(sending.current)e.preventDefault()}}>
-      <header><h2>{newMessage}</h2><button type="button" disabled={busy} aria-label={tr('Close','Cerrar')} onClick={()=>dialog.current?.close()}><X size={16}/></button></header>
+      <header><h2>{newMessage}</h2><button className="wf-message-icon" type="button" disabled={busy} aria-label={tr('Close','Cerrar')} onClick={()=>dialog.current?.close()}><X size={16}/></button></header>
       <div className="wf-contact-input"><label htmlFor="wf-chat-to">{tr('To','Para')}</label>
         <input id="wf-chat-to" autoFocus disabled={busy} value={selected?selected.name:to} onChange={e=>{setRecipient('');setTo(e.target.value);setDraft(d=>({...d,messageId:crypto.randomUUID()}))}}/>
-        <button type="button" disabled={busy} aria-label={tr('Choose contact','Elegir contacto')} onClick={()=>{setRecipient('');setTo('');dialog.current?.querySelector('input')?.focus()}}><Plus size={18}/></button>
+        <button className="wf-message-icon" type="button" disabled={busy} aria-label={tr('Choose contact','Elegir contacto')} onClick={()=>{setRecipient('');setTo('');dialog.current?.querySelector('input')?.focus()}}><Plus size={18}/></button>
       </div>
       <div className="wf-recipients">{!selected&&(contacts.length?contacts.map(t=><button key={t.id} onClick={()=>{setRecipient(t.id);setDraft(d=>({...d,messageId:crypto.randomUUID()}));message.current?.focus()}}><span className="wf-chat-avatar">{Array.from(t.name)[0]}</span>{t.name}</button>):<p>{tr('No contacts found. Contacts appear here when they message your business.','No se encontraron contactos. Aquí aparecen quienes le escriben a tu negocio.')}</p>)}</div>
       {error&&<p role="alert">{error}</p>}
-      <form onSubmit={e=>{e.preventDefault();void send()}}><textarea ref={message} rows={2} maxLength={2000} disabled={busy} aria-label={tr('Message','Mensaje')} placeholder={tr('Message','Mensaje')} value={draft.text} onChange={e=>setDraft({text:e.target.value,messageId:crypto.randomUUID()})}/><button aria-label={tr('Send','Enviar')} disabled={busy||!selected||!draft.text.trim()}><ArrowUp size={18}/></button></form>
+      <form onSubmit={e=>{e.preventDefault();void send()}}><textarea ref={message} rows={2} maxLength={2000} disabled={busy} aria-label={tr('Message','Mensaje')} placeholder={tr('Message','Mensaje')} value={draft.text} onChange={e=>setDraft({text:e.target.value,messageId:crypto.randomUUID()})}/><button className="wf-message-icon" aria-label={tr('Send','Enviar')} disabled={busy||!selected||!draft.text.trim()}><ArrowUp size={18}/></button></form>
     </dialog>
   </>
 }
