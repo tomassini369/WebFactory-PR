@@ -157,3 +157,4 @@ html:not([data-wf-theme="light"]) .mk-root .mp-slide{background:#000}
 html:not([data-wf-theme="light"]) .mk-root .mp-post>footer a{background:#181818;color:#f5f5f5;border-color:#737373}
 html:not([data-wf-theme="light"]) .mk-root .cs-feature span{background:#181818;color:#f5f5f5}
 html:not([data-wf-theme="light"]) .mk-root .mk-bottom-nav a[aria-current="page"]{color:#fff}
+.mk-profile-image > img.mk-business-logo {box-sizing:border-box;object-fit:contain;object-position:center;padding:clamp(12px,3vw,28px)}
