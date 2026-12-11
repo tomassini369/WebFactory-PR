@@ -44,18 +44,22 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
   return <header className="mc-profile" data-overview={view==='mi-perfil'}>
     <div className="mc-cover"><CalleBoricuaBackdrop/></div>
     <div className="mc-body">
+      <div className="mc-profile-summary">
       <div className="mc-avatar" aria-hidden="true">{profile.photo?<img src={profile.photo} alt=""/>:initials}</div>
       <h1>{name}</h1>
       {profile.municipality&&<p className="mc-place"><MapPin size={16}/>{profile.municipality}, PR</p>}
       <div className="mc-stats">{links.filter(link=>link.key==='siguiendo'||link.key==='favoritos').reverse().map(({key,label,Icon,count})=><a key={key} href={'#'+key}><Icon/><span>{label}<strong>{count}</strong></span></a>)}</div>
       <a className="mc-action mc-primary" href="#perfil"><i className="mc-edit-icon" aria-hidden="true"/>{es?'Editar perfil':'Edit profile'}</a>
       <a className="mc-action" href="#mensajes"><MessageCircle size={18}/>{inbox.label}{unreadBadge}</a>
+      </div>
+      <div className="mc-profile-settings">
       <h2 className="mc-settings-title">{es?'Ajustes del perfil':'Profile settings'}</h2>
       <nav className="mc-menu" aria-label={es?'Actividad del perfil':'Profile activity'}>
         {links.filter(link=>['me-gusta','resenas','publicidad'].includes(link.key)).map(({key,label,Icon,count})=><a key={key} href={'#'+key} aria-current={view===key?'page':undefined}><Icon size={21}/><span>{label}{count!==undefined&&' · '+count}</span><ChevronRight size={17}/></a>)}
       </nav>
+      </div>
     </div>
-    <nav className="mc-tabs" aria-label={es?'Secciones del perfil':'Profile sections'}>{tabs.map(({key,label})=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={view===key||(key==='mi-perfil'&&view==='perfil')?'page':undefined}><i className="mc-tab-icon" aria-hidden="true"/>{key==='mensajes'&&unreadBadge}</a>)}</nav>
+    <nav className="mc-tabs" aria-label={es?'Secciones del perfil':'Profile sections'}>{tabs.map(({key,label})=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={view===key||(key==='mi-perfil'&&view==='perfil')?'page':undefined}><i className="mc-tab-icon" aria-hidden="true"/><span className="mc-tab-label">{label}</span>{key==='mensajes'&&unreadBadge}</a>)}</nav>
   </header>
 }
 export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFollow,onSave}:Props&{

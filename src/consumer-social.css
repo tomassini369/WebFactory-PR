@@ -133,7 +133,25 @@ html[data-wf-theme="light"] .mc-shell {
 .mc-tabs a[href="#mensajes"] {--tab-image:url('./assets/mobilanc-message.svg')}
 .mc-tabs a[href="#favoritos"] {--tab-image:url('./assets/mobilanc-bookmark.svg')}
 .mc-tabs a[href="#mi-perfil"] {--tab-image:url('./assets/mobilanc-profile.svg')}
+.mc-tab-label {display:none}
 @media (min-width:850px) {
-  .mc-shell[data-view="mi-perfil"] {display:block;max-width:393px}
+  .mc-shell[data-view="mi-perfil"] {display:block;max-width:1120px;padding-bottom:24px}
+  .mc-profile[data-overview=true] .mc-cover {height:clamp(220px,21vw,290px)}
+  .mc-profile[data-overview=true] .mc-body {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:clamp(32px,6vw,80px);
+    padding:0 clamp(28px,5vw,64px) 20px;
+  }
+  .mc-profile[data-overview=true] .mc-profile-summary {text-align:start}
+  .mc-profile[data-overview=true] .mc-avatar {margin-inline:0;width:96px;height:96px}
+  .mc-profile[data-overview=true] .mc-place {justify-content:flex-start}
+  .mc-profile[data-overview=true] .mc-settings-title {font-size:20px}
+  .mc-profile[data-overview=true] .mc-tabs {
+    position:static;transform:none;width:fit-content;max-width:100%;height:auto;
+    margin:0 auto;padding:6px;gap:6px;box-sizing:border-box;
+  }
+  .mc-profile[data-overview=true] .mc-tabs a {display:flex;gap:8px;align-items:center;width:auto;padding-inline:16px}
+  .mc-profile[data-overview=true] .mc-tab-label {display:inline}
   .mc-shell[data-view="mi-perfil"] .cs-pane:empty {display:none}
 }
