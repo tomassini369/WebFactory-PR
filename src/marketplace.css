@@ -158,3 +158,14 @@ html:not([data-wf-theme="light"]) .mk-root .mp-post>footer a{background:#181818;
 html:not([data-wf-theme="light"]) .mk-root .cs-feature span{background:#181818;color:#f5f5f5}
 html:not([data-wf-theme="light"]) .mk-root .mk-bottom-nav a[aria-current="page"]{color:#fff}
 .mk-profile-image > img.mk-business-logo {box-sizing:border-box;object-fit:contain;object-position:center;padding:clamp(12px,3vw,28px)}
+
+/* Consumer profile actions stay flat; the account menu uses the same sign-out row. */
+.mk-root .mk-profile-row {
+ display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:48px;
+ width:100%;padding:8px 0;background:transparent;color:var(--mk-text);border:0;
+ border-bottom:1px solid var(--mk-line);border-radius:0;text-align:start;font:inherit;cursor:pointer
+}
+.mk-root .mk-profile-signout {font-weight:650}
+.mk-root .mk-profile-row:hover:not(:disabled) {text-decoration:underline;text-underline-offset:3px}
+.mk-root .mk-profile-row:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+.mk-root .mk-profile-row:disabled {cursor:default;opacity:.55}

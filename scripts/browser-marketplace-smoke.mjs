@@ -57,7 +57,7 @@ try{
   await context.addInitScript(({theme,lang})=>{if(window.top!==window)return;localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-language',lang)},{theme,lang})
   const page=await context.newPage(),errors=[],functions=[],media=[]
   page.on('pageerror',error=>errors.push(error.message))
-  page.on('request',request=>{if(request.url().includes('/.netlify/functions/'))functions.push({url:()=>request.url(),method:()=>request.method()});if(/webfactory-hero|HomePage-[^/]+\.(js|css)/.test(request.url()))media.push(request.url())})
+  page.on('request',request=>{if(request.url().includes('/.netlify/functions/'))functions.push(request);if(/webfactory-hero|HomePage-[^/]+\.(js|css)/.test(request.url()))media.push(request.url())})
   const expectedReads=new Map([
    ['marketplace-directory',{entries:[],truncated:false}],
    ['marketplace-directory?'+new URLSearchParams({q:'café & servicio',categoria:''}),{entries:[],truncated:false}],
@@ -65,11 +65,14 @@ try{
    ['marketplace-promotions',{offers:[]}],
    ['marketplace-ads?scope=public&feed=1',{ads:[]}],
    ['marketplace-profile',null],
+   ['portal-session',{user:null}],
   ])
   const readKey=request=>{const url=new URL(request.url());return url.pathname.split('/').at(-1)+url.search}
   const publicRead=request=>request.method()==='GET'&&expectedReads.has(readKey(request))
+  const guestRefresh=request=>request.method()==='POST'&&readKey(request)==='portal-session'&&request.postData()===JSON.stringify({action:'refresh'})
+  const expectedRequest=request=>publicRead(request)||guestRefresh(request)
   await page.route('**/.netlify/functions/**',route=>{
-   const request=route.request(),allowed=publicRead(request),data=expectedReads.get(readKey(request))
+   const request=route.request(),allowed=expectedRequest(request),data=guestRefresh(request)?{}:expectedReads.get(readKey(request))
    return route.fulfill({status:allowed?(data?200:401):500,json:allowed&&data?{ok:true,...data}:{ok:false}})
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root').waitFor()
@@ -85,7 +88,10 @@ try{
   // Deploy Preview tooling may add its own iframe outside the application.
   assert.equal(await page.locator('.mk-root').locator('.wf-premium-home,video,iframe,.template-highlights').count(),0)
   assert.deepEqual(media,[],'Marketplace must not load the commercial landing/video')
-  assert(functions.every(publicRead),'Initial Marketplace loads only the directory, promotion feeds and the current consumer profile check')
+  const rejected=functions.filter(request=>!expectedRequest(request)).map(request=>request.method()+' '+readKey(request))
+  assert.deepEqual(rejected,[],'Initial Marketplace uses only public feeds and the anonymous session exchange')
+  await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'})
+  assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0)
   await page.locator('.mk-business-empty').waitFor()
   await noOverflow(page);await checkAccessibility(page)
   await page.evaluate(()=>window.scrollTo(0,500));await page.waitForFunction(()=>Math.abs(document.querySelector('.mk-header').getBoundingClientRect().top)<1);assert.equal(await page.locator('.mk-header').evaluate(e=>getComputedStyle(e).position),'sticky');

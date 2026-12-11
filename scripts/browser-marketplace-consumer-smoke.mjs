@@ -89,6 +89,20 @@ try{
   await overflow(page)
 
   await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();await page.locator('#perfil').waitFor();await overflow(page)
+  const signOutLabel=lang==='es'?'Cerrar sesión':'Sign out'
+  const profileExit=page.locator('.cs-pane').getByRole('button',{name:signOutLabel,exact:true})
+  const rowStyle=node=>node.evaluate(el=>{const css=getComputedStyle(el);return [css.color,css.backgroundColor,css.borderRadius,css.borderTopWidth,css.borderBottomWidth,css.minHeight,css.fontWeight]})
+  const expectedExitStyle=await rowStyle(profileExit)
+  assert.deepEqual(expectedExitStyle.slice(1,4),['rgba(0, 0, 0, 0)','0px','0px'])
+  assert.equal(await profileExit.locator('svg').count(),1)
+  const nameStyle=await rowStyle(page.locator('#perfil input[autocomplete=name]'))
+  assert.deepEqual(nameStyle.slice(1,4),['rgba(0, 0, 0, 0)','0px','0px'])
+  await page.locator('.wf-public-menu > button').click()
+  const menuExit=page.locator('.wf-public-dropdown').getByRole('button',{name:signOutLabel,exact:true})
+  assert.deepEqual(await rowStyle(menuExit),expectedExitStyle,'Both locations share the same sign-out row style')
+  assert.equal(await menuExit.locator('svg').count(),1)
+  await page.keyboard.press('Escape')
+
   await page.locator('#perfil input[autocomplete=name]').fill('Updated QA consumer');await page.locator('#perfil select').selectOption('Arecibo');await page.getByRole('button',{name:lang==='es'?'Guardar perfil':'Save profile',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[role="status"]')?.textContent?.match(/guardado|saved/));assert.equal(profile.name,'Updated QA consumer')
   await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:lang==='es'?'Guardar negocio':'Save business',exact:true}).click();await page.locator('.mc-tabs a[href="#favoritos"]').click();await page.locator('#favoritos .mk-business-card').waitFor();assert.deepEqual(profile.favorites,['qa-fixture']);await page.locator('#favoritos .mk-view-business').click();const profileReturn=page.locator('.wf-consumer-return');await profileReturn.waitFor();assert.equal(await profileReturn.getAttribute('href'),'/cuenta#favoritos');await profileReturn.click();await page.locator('#favoritos .mk-business-card').waitFor();await page.getByRole('button',{name:lang==='es'?'Quitar de favoritos':'Remove from favorites',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#favoritos .mk-business-card'));assert.deepEqual(profile.favorites,[])
   if(width<=767){await page.locator('.wf-public-menu > button').click();assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false')}

@@ -155,3 +155,15 @@ html[data-wf-theme="light"] .mc-shell {
   .mc-profile[data-overview=true] .mc-tab-label {display:inline}
   .mc-shell[data-view="mi-perfil"] .cs-pane:empty {display:none}
 }
+
+.mk-edit-profile .cs-photo-field {border:0;border-bottom:1px solid var(--mk-line);border-radius:0;padding:0 0 14px}
+.mk-edit-profile .cs-photo-field legend {padding:0}
+.mk-edit-profile .mk-auth-form :is(input,select) {
+ border:0;border-bottom:1px solid var(--mk-control);border-radius:0;background:transparent;padding-inline:0
+}
+.mk-edit-profile .mk-auth-form button {
+ justify-content:flex-start;border:0;border-bottom:1px solid var(--mk-line);border-radius:0;
+ color:var(--mk-text);background:transparent;box-shadow:none;padding-inline:0;text-align:start
+}
+.mk-edit-profile .mk-auth-form :is(input,select,button):focus-visible {outline:2px solid currentColor;outline-offset:2px}
+.mk-edit-profile .mk-auth-form button:hover:not(:disabled) {text-decoration:underline;text-underline-offset:3px}
