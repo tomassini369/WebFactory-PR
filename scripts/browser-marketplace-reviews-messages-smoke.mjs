@@ -163,6 +163,7 @@ try{
    await checkMessageOptions(own)
    await own.getByLabel(t('Opciones del mensaje','Message options'),{exact:true}).click()
    await own.getByRole('button',{name:t('Editar','Edit'),exact:true}).click()
+   assert.equal(await own.locator('.wf-chat-actions').evaluate(menu=>menu.open),false,'Selecting Edit closes the message menu')
    await own.getByRole('textbox').fill('Respuesta corregida')
    await own.getByRole('button',{name:t('Guardar','Save'),exact:true}).click()
    await own.getByText('Respuesta corregida',{exact:true}).waitFor()

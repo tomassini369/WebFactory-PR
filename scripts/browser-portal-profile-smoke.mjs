@@ -17,9 +17,15 @@ const admin={generatedAt:new Date().toISOString(),administrator:{name:'Isolated 
 let role='owner';const records=new Map(),versions=new Map();const storage={get:async k=>structuredClone(records.get(k)||null),getWithMetadata:async k=>records.has(k)?{data:structuredClone(records.get(k)),etag:String(versions.get(k))}:null,getMetadata:async k=>records.has(k)?{etag:String(versions.get(k))}:null,setJSON:async(k,v,o)=>{if(o.onlyIfNew&&records.has(k)||o.onlyIfMatch&&o.onlyIfMatch!==String(versions.get(k)))return {modified:false};records.set(k,structuredClone(v));versions.set(k,(versions.get(k)||0)+1);return {modified:true}}}
 const appearance=createDashboardAppearanceHandler({store:()=>storage,siteAccess:async()=>({user}),platformAccess:async()=>user})
 const profileHandler=createPortalProfileHandler({store:()=>storage,siteAccess:async()=>({user}),platformAccess:async()=>user})
-async function intercept(page){await page.route('**/.netlify/functions/**',async route=>{const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/').at(-1)
+async function intercept(page,profileState={}){await page.route('**/.netlify/functions/**',async route=>{const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/').at(-1)
  if(['dashboard-appearance','portal-profile'].includes(name)){
-  const response=await (name==='portal-profile'?profileHandler:appearance)(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(!['GET','HEAD'].includes(req.method())?{body:req.postDataBuffer()}: {})}));return route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),etag:'W/"cdn-rewritten-validator"'},body:Buffer.from(await response.arrayBuffer())})
+  const response=await (name==='portal-profile'?profileHandler:appearance)(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),...(!['GET','HEAD'].includes(req.method())?{body:req.postDataBuffer()}: {})}))
+  const result={status:response.status,headers:{...Object.fromEntries(response.headers),etag:'W/"cdn-rewritten-validator"'},body:Buffer.from(await response.arrayBuffer())}
+  if(name==='portal-profile'&&req.method()==='GET'&&!url.searchParams.has('asset')&&result.status===200){
+   if(profileState.replay&&!profileState.replayed){profileState.replayed=true;return route.fulfill(profileState.replay)}
+   profileState.snapshot=result
+  }
+  return route.fulfill(result)
  }
  if(name==='client-customer-display')return route.fulfill({json:{ok:true,paired:false,sequence:0}});
  if(req.method()!=='GET'&&name!=='portal-session')throw Error('Unexpected operational mutation '+name)
@@ -66,7 +72,7 @@ try{
   assert.deepEqual(errors,[]);await context.close();console.log(`PASS personal profile upload/reload/remove, own access, canonical preferences/security ${width} ${theme} ${lang}`);
  }
  user.id='profile-errors';records.clear();versions.clear();role='employee';
- const context=await browser.newContext({viewport:{width:390,height:850},serviceWorkers:'block'}),page=await context.newPage();await page.addInitScript(()=>localStorage.setItem('webfactory-language','es'));await intercept(page);
+ const context=await browser.newContext({viewport:{width:390,height:850},serviceWorkers:'block'}),page=await context.newPage();await page.addInitScript(()=>localStorage.setItem('webfactory-language','es'));const firstState={};await intercept(page,firstState);
  await page.goto(origin+'/client-admin');await openProfile(page,true);await page.waitForFunction(()=>!document.querySelector('.gd-profile-editor fieldset').disabled);
  const name=page.getByRole('textbox',{name:'Nombre',exact:true});await name.fill('Empleado personal');let write=profileWrite(page,'PUT');await page.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),200);
  await section(page,true,'Mi acceso');assert.match(await page.locator('.gd-personal-profile').innerText(),/Empleado/);await selectPortalSection(page,'Personalización');
@@ -74,9 +80,17 @@ try{
  write=profileWrite(page,'PUT');await setPortalLanguage(page,'es');assert.equal((await write).status(),200);
  const nextTheme=await page.getByRole('combobox',{name:'Modo de apariencia',exact:true}).inputValue()==='dark'?'light':'dark';write=profileWrite(page,'PUT');await page.getByRole('combobox',{name:'Modo de apariencia',exact:true}).selectOption(nextTheme);assert.equal((await write).status(),200);
  await page.reload();await page.locator('.gd-root').waitFor();await selectPortalSection(page,'Personalización');assert.equal(await page.getByRole('combobox',{name:'Idioma',exact:true}).inputValue(),'es');assert.equal(await page.getByRole('combobox',{name:'Modo de apariencia',exact:true}).inputValue(),nextTheme);await openProfile(page,true);await section(page,true,'Datos personales');
- const second=await context.newPage();await second.bringToFront();await intercept(second);await second.goto(origin+'/client-admin');await openProfile(second,true);await second.waitForFunction(()=>!document.querySelector('.gd-profile-editor fieldset').disabled);
- await page.bringToFront();await name.fill('Nombre actualizado');write=profileWrite(page,'PUT');await page.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),200);
- await second.bringToFront();await second.getByRole('textbox',{name:'Nombre',exact:true}).fill('Nombre obsoleto');write=profileWrite(second,'PUT');await second.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),409);assert.equal(await second.getByRole('textbox',{name:'Nombre',exact:true}).inputValue(),'Nombre obsoleto');second.once('dialog',d=>d.accept());await second.getByRole('button',{name:'Recargar perfil',exact:true}).click();await second.waitForFunction(()=>document.querySelector('.gd-profile-editor input[autocomplete=name]').value==='Nombre actualizado');await second.close();
+ // Replay the genuine snapshot already loaded by a stale editor without
+ // depending on which of two foreground windows a headless engine keeps visible.
+ assert(firstState.snapshot,'First editor loaded a profile snapshot');const stale={replay:firstState.snapshot};
+ await name.fill('Nombre actualizado');write=profileWrite(page,'PUT');await page.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),200);
+ const secondContext=await browser.newContext({viewport:{width:390,height:850},serviceWorkers:'block'});
+ try{
+  const second=await secondContext.newPage();await second.addInitScript(()=>localStorage.setItem('webfactory-language','es'));await intercept(second,stale);await second.goto(origin+'/client-admin');await openProfile(second,true);await second.waitForFunction(()=>!document.querySelector('.gd-profile-editor fieldset').disabled);
+  const staleName=second.getByRole('textbox',{name:'Nombre',exact:true});assert(stale.replayed,'Second editor loaded the older response');assert.equal(await staleName.inputValue(),'Empleado personal');
+  await staleName.fill('Nombre obsoleto');write=profileWrite(second,'PUT');await second.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),409);assert.equal(await staleName.inputValue(),'Nombre obsoleto');second.once('dialog',d=>d.accept());await second.getByRole('button',{name:'Recargar perfil',exact:true}).click();await second.waitForFunction(()=>document.querySelector('.gd-profile-editor input[autocomplete=name]').value==='Nombre actualizado');
+ }finally{await secondContext.close()}
+
  await page.route('**/.netlify/functions/portal-profile*',async route=>route.request().method()==='PUT'?route.fulfill({status:503,json:{ok:false}}):route.fallback(),{times:1});await name.fill('Borrador conservado');write=profileWrite(page,'PUT');await page.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),503);assert.equal(await name.inputValue(),'Borrador conservado');
  write=profileWrite(page,'PUT');await page.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),200);
  await context.close();console.log('PASS employee own profile, header preference sync, reload, stale tab protection and failed-save retry');
