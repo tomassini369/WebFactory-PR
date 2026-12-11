@@ -42,7 +42,7 @@ export default function PublicHeaderMenu({ lang, setLang, children }: {
       onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
     <div id={id} hidden={!open} className="wf-public-dropdown">
       <div role="navigation" aria-label={label} onClick={event => {
-        if (event.target instanceof Element && event.target.closest('a')) setOpen(false)
+        if (event.target instanceof Element && event.target.closest('a,button')) setOpen(false)
       }}>{children}</div>
       <div role="group" aria-label={lang === 'es' ? 'Idioma' : 'Language'}>
         {(['es', 'en'] as const).map(language => <button key={language} type="button"
