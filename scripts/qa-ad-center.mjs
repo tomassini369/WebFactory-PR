@@ -32,6 +32,10 @@ try{
   await page.goto(origin+'/cuenta#mi-perfil',{waitUntil:'domcontentloaded'})
   await page.locator('.mc-tabs a[href="#publicidad"]').click()
   await page.locator('.ad-performance').waitFor()
+  assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll(".ad-days>span")).every((day,i)=>{
+   const a=day.getBoundingClientRect(),b=document.querySelectorAll(".ad-performance circle")[i].getBoundingClientRect()
+   return Math.abs((a.left+a.right-b.left-b.right)/2)<1
+  })))
   await fit()
   assert.equal(await page.locator('.ad-metrics strong').last().innerText(),'86')
   await page.locator('.ad-performance select').selectOption('prev')
@@ -64,6 +68,10 @@ try{
   user='b'
   await page.reload({waitUntil:'domcontentloaded'})
   await page.locator('.ad-performance').waitFor()
+  assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll(".ad-days>span")).every((day,i)=>{
+   const a=day.getBoundingClientRect(),b=document.querySelectorAll(".ad-performance circle")[i].getBoundingClientRect()
+   return Math.abs((a.left+a.right-b.left-b.right)/2)<1
+  })))
   assert.equal(await page.locator('button.ad-item').count(),0)
   assert.deepEqual(errors,[])
   assert.deepEqual(writes,[])

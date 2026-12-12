@@ -9,7 +9,7 @@ html[data-wf-theme=light] .ad-center {--ad-chart:#285fa6}
  font:inherit;cursor:pointer;padding:0
 }
 #publicidad .ad-center button:disabled {opacity:.55;cursor:default}
-.ad-center :is(.ad-line,.ad-heading a,.ad-create,.ad-refresh,.ad-close,.ad-notice,.ad-days,.ad-metrics) {display:flex;align-items:center}
+.ad-center :is(.ad-line,.ad-heading a,.ad-create,.ad-refresh,.ad-close,.ad-notice,.ad-metrics) {display:flex;align-items:center}
 .ad-line,.ad-days {justify-content:space-between;gap:6px;flex-wrap:wrap}
 .ad-center .ad-heading {justify-content:start;margin-bottom:14px}
 .ad-heading a {margin-left:-8px;justify-content:center}
