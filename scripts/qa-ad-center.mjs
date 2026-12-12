@@ -23,6 +23,7 @@ try{
    if(!['GET','OPTIONS','HEAD'].includes(r.request().method())&&name!=='portal-session')writes.push(name)
    if(name==='marketplace-profile')return json({profile:{name:'QA',municipality:'',favorites:[],following:[],needsAcceptance:false,restricted:false,revision:1}})
    if(name==='marketplace-ads'){
+    if(user==='empty')return json({campaigns:[],offer:null})
     if(user==='c')return json({campaigns:[],linkedPromotion:{id:'pilot',title:'WebFactoryPR Lanzamiento Piloto',municipalities:['San Juan'],media:[],body:'Pilot description'},offer:null})
     const today=new Date(Date.now()-14400000).toISOString().slice(0,10)
     return json({linkedPromotion:user==='a'?{id:'pilot',title:'WebFactoryPR Lanzamiento Piloto',municipalities:['San Juan'],media:[{type:'image/png',url:'/assets/icon-180.png'}],body:'Pilot description'}:null,campaigns:[{id:'fixture',title:'Faro Norte',status:'paid',endsAt:Date.now()-1000,days:{[today]:{views:1284,clicks:86}},media:[{type:'image/png',url:'/assets/icon-180.png'}]}],offer:null})
@@ -32,7 +33,7 @@ try{
   const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('dialog[open],.mc-tabs')].every(el=>el.scrollWidth<=el.clientWidth+1)))
   await page.goto(origin+'/cuenta#mi-perfil',{waitUntil:'domcontentloaded'})
   await page.locator('.mc-tabs a[href="#publicidad"]').click()
-  await page.locator('.mc-campaign-performance').waitFor()
+  await page.locator('.mc-campaign-performance circle').first().waitFor()
   assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll(".mc-campaign-days>span")).every((day,i)=>{
    const a=day.getBoundingClientRect(),b=document.querySelectorAll(".mc-campaign-performance circle")[i].getBoundingClientRect()
    return Math.abs((a.left+a.right-b.left-b.right)/2)<1
@@ -72,7 +73,7 @@ try{
   assert.equal(await page.locator('.mc-campaign-item').count(),1)
   user='b'
   await page.reload({waitUntil:'domcontentloaded'})
-  await page.locator('.mc-campaign-performance').waitFor()
+  await page.locator('.mc-campaign-performance circle').first().waitFor()
   assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll(".mc-campaign-days>span")).every((day,i)=>{
    const a=day.getBoundingClientRect(),b=document.querySelectorAll(".mc-campaign-performance circle")[i].getBoundingClientRect()
    return Math.abs((a.left+a.right-b.left-b.right)/2)<1
@@ -84,7 +85,19 @@ try{
   await pilot.waitFor()
   await page.locator('.mc-campaign-create').waitFor()
   await fit()
-  assert.equal(await page.locator('.mc-campaign-performance').count(),0)
+  assert.equal(await page.locator('.mc-campaign-metrics strong').first().innerText(),'—')
+  user='empty'
+  await page.reload({waitUntil:'domcontentloaded'})
+  await page.locator('.mc-campaign-empty').waitFor()
+  await page.locator('.mc-campaign-performance select').selectOption('prev')
+  await page.locator('.mc-campaign-metrics button').last().click()
+  assert.deepEqual(await page.locator('.mc-campaign-metrics strong').allInnerTexts(),['0','0'])
+  await page.locator('.mc-campaign-line button[aria-expanded]').click()
+  await page.locator('.mc-campaign-center>select').selectOption('published')
+  await page.locator('.mc-campaign-refresh').waitFor()
+  await page.locator('.mc-campaign-create').click()
+  await editor.waitFor()
+  await fit()
   assert.deepEqual(errors,[])
   assert.deepEqual(writes,[])
   console.log('PASS advertising navigation, periods, drafts, filters, account separation',width)
