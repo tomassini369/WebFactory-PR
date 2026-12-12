@@ -394,15 +394,6 @@
   box-shadow: 0 0 16px rgba(245, 158, 11, 0.5) !important;
 }
 
-.wf-original-receipt .spin-loader {
-  animation: wfReceiptspinRoll 1s linear infinite;
-}
-
-@keyframes wfReceiptspinRoll {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
 /* TEAR Button */
 .wf-original-receipt .is-ready-to-tear {
   background: #0284c7;

@@ -1,3 +1,4 @@
+import ButtonLoader from '../ButtonLoader';
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 
@@ -159,17 +160,7 @@ export default function SlotPrinter({
           >
             <span className="btn-icon-wrapper">
               {isPrinting ? (
-                <svg
-                  className="spin-loader"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                >
-                  <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                </svg>
+                <ButtonLoader />
               ) : (
                 <svg
                   width="16"
