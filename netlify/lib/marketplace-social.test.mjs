@@ -50,11 +50,11 @@ test('legacy review withdrawal retains ownership, CSRF and stale revision checks
 });
 const offer={enabled:true,approved:true,taxReviewed:true,version:'fixture-approved',amount:500,days:7,terms:'Synthetic test terms only; no public price approved.'};
 async function adFixture(){const db=memory();let actor='owner',created=0;const handler=createAdsHandler({store:()=>db,admin:async()=>{if(actor!=='admin')throw Object.assign(Error('Admin required'),{status:403});return{id:'admin'}},owner:async siteId=>{if(siteId!=='tenant-a')throw Object.assign(Error('Tenant denied'),{status:403});return{user:consumer,site:business}},site:async slug=>slug===business.slug?business:null,clock:()=>now,uuid:()=>id,safe:()=>{},stripeFactory:()=>({checkout:{sessions:{create:async()=>{created++;return{id:'cs_test',url:'https://checkout.stripe.com/c/pay/test'}}}}})});return{db,handler,admin:()=>actor='admin',created:()=>created}}
-test('advertising requires approved commercial terms, owner access and moderation; public feed hides unpaid/unpublished/expired',async()=>{
+test('advertising requires approved commercial terms, owner access and payment; public feed hides unpaid/unpublished/expired',async()=>{
  const f=await adFixture(),apply={siteId:'tenant-a',slug:'tenant-a',action:'apply',offerVersion:offer.version,accepted:true,title:'Fixture ad',body:'Synthetic ad description.'};
  assert.equal(validOffer(null),false);assert.equal((await f.handler(request(apply))).status,409);assert.equal((await f.handler(request({...apply,siteId:'tenant-b'}))).status,403);
- await f.db.setJSON(offerKey,offer);assert.equal((await f.handler(request(apply))).status,200);assert.equal((await f.handler(request({siteId:'tenant-a',action:'checkout',id,revision:1}))).status,409);assert.equal(f.created(),0);assert.deepEqual(await publicAds(f.db,async()=>business,now),[]);
- f.admin();assert.equal((await f.handler(request({scope:'admin',action:'moderate',id,revision:1,decision:'approve',reason:'Content reviewed for fixture compliance.',reviewed:true}))).status,200);
+ await f.db.setJSON(offerKey,offer);assert.equal((await f.handler(request(apply))).status,200);assert.equal((await f.db.get(adKey(id))).status,'draft');assert.equal((await f.handler(request({siteId:'tenant-a',action:'checkout',id,revision:1}))).status,200);assert.equal(f.created(),1);assert.deepEqual(await publicAds(f.db,async()=>business,now),[]);
+ f.admin();assert.equal((await f.handler(request({scope:'admin',action:'moderate',id,revision:1,decision:'approve',reason:'Content reviewed for fixture compliance.',reviewed:true}))).status,400);
  assert.equal((await f.handler(request({siteId:'tenant-b',action:'checkout',id,revision:2}))).status,403);
  assert.deepEqual(await publicAds(f.db,async()=>({...business,status:'suspended'}),now),[]);
 });
@@ -85,7 +85,7 @@ test('an unpaid campaign may be canceled with revision checks and never creates 
  const f=await adFixture();await f.db.setJSON(adKey(id),{id,siteId:'tenant-a',slug:'tenant-a',status:'approved',moderation:'approved',revision:1,offer});assert.equal((await f.handler(request({siteId:'tenant-a',action:'cancel_unpaid',id,revision:0}))).status,409);assert.equal((await f.handler(request({siteId:'tenant-a',action:'cancel_unpaid',id,revision:1}))).status,200);assert.equal((await f.db.get(adKey(id))).status,'cancelled');assert.equal(f.created(),0);
 });
 
-test('external advertiser uses own identity, moderated offer and verified sandbox payment', async () => {
+test('external advertiser uses own identity, accepted offer and verified sandbox payment', async () => {
  const db=memory(), profiles=memory();
  let actor=consumer, parameters;
  const handler=createAdsHandler({
@@ -108,8 +108,8 @@ test('external advertiser uses own identity, moderated offer and verified sandbo
  assert.equal((await handler(request({scope:'advertiser',action:'cancel_unpaid',siteId:row.siteId,id,revision:1}))).status,404);
  actor=consumer;
  assert.deepEqual(await publicAds(db,undefined,now),[]);
- assert.equal((await handler(request({scope:'admin',action:'moderate',id,revision:1,decision:'approve',reason:'Reviewed the external brand copy.',reviewed:true}))).status,200);
- assert.equal((await handler(request({scope:'advertiser',action:'checkout',id,revision:2}))).status,200);
+ assert.equal((await handler(request({scope:'admin',action:'moderate',id,revision:1,decision:'approve',reason:'Reviewed the external brand copy.',reviewed:true}))).status,400);
+ assert.equal((await handler(request({scope:'advertiser',action:'checkout',id,revision:1}))).status,200);
  assert.match(parameters.success_url,/\/cuenta\?/);
  await settleAdEvent({type:'checkout.session.completed',livemode:false,data:{object:{id:'cs_test_external',metadata:parameters.metadata,client_reference_id:id,currency:'usd',amount_total:offer.amount,mode:'payment',payment_status:'paid',status:'complete',payment_intent:'pi_external'}}},db,now);
  const [placement]=await publicAds(db,undefined,now);
@@ -164,7 +164,7 @@ test('a review discovery outage does not fail a completed transaction write',asy
 });
 
 test('placement totals are PR-local, isolated and independent of campaign revisions',async()=>{
- const {recordAdEvent}=await import('../functions/marketplace-ad-event.mjs');
+ const {recordAdEvent}=await import('./placement-stats.mjs');
  const db=memory(),profiles=memory();
  let actor=consumer;
  const handler=createAdsHandler({store:()=>db,profiles:()=>profiles,consumer:async()=>actor,clock:()=>now});
@@ -209,4 +209,61 @@ test('an unavailable PR 152 pilot does not hide local PR 154 ads or leak linked 
  assert.equal(unrelated.linkedPromotionUnavailable,undefined);assert.deepEqual(unrelated.campaigns,[]);
  await get('?scope=public&feed=1','preview.example');
  assert.equal(calls,2,'Bridge calls are scoped to public placement and the linked account on PR #154');
+});
+
+test('expired placements stay in the account and renewal requires a distinct confirmed payment',async()=>{
+ const db=memory(),profiles=memory(),sessions=[];
+ await profiles.setJSON(consumerKey(consumer.id),active);
+ await db.setJSON(offerKey,offer);
+ let time=now;
+ const handler=createAdsHandler({store:()=>db,profiles:()=>profiles,consumer:async()=>consumer,
+  clock:()=>time,safe:()=>{},stripeFactory:()=>({checkout:{sessions:{create:async input=>{
+   const session={id:'cs_test_'+sessions.length,metadata:input.metadata,client_reference_id:input.client_reference_id,
+    currency:'usd',amount_total:offer.amount,mode:'payment',payment_status:'paid',status:'complete',payment_intent:'pi_'+sessions.length};
+   sessions.push(session);
+   return {...session,url:'https://checkout.stripe.com/c/pay/test'};
+  }}}})});
+ const payload={action:'apply',scope:'advertiser',title:'Fixture ad',brand:'Sample',body:'Example ad placement',category:'barberias',municipality:'Arecibo',accepted:true,offerVersion:offer.version,destination:'https://example.com/menu?q=1'};
+ for(const destination of ['javascript:void(0)','https://person@example.org','http://example.org']){
+  assert.equal((await handler(request({...payload,destination}))).status,400);
+ }
+ const checkout=async()=>{
+  const created=await (await handler(request(payload))).json();
+  assert.equal((await db.get(adKey(created.id))).status,'draft');
+  assert.equal((await handler(request({scope:'advertiser',action:'checkout',id:created.id,revision:created.revision}))).status,200);
+  assert.deepEqual(await publicAds(db,undefined,time),[]);
+  return created.id;
+ };
+ const paid=i=>settleAdEvent({type:'checkout.session.completed',livemode:false,data:{object:sessions[i]}},db,time);
+ const first=await checkout();
+ await paid(0);
+ assert.equal((await publicAds(db,undefined,time))[0].destination,payload.destination);
+ time+=offer.days*86400000;
+ const second=await checkout();
+ assert.notEqual(first,second);
+ await paid(0);
+ assert.deepEqual(await publicAds(db,undefined,time),[]);
+ await paid(1);
+ assert.deepEqual((await publicAds(db,undefined,time)).map(x=>x.id),[second]);
+ const account=await(await handler(request(null,'?scope=advertiser'))).json();
+ assert.equal(account.campaigns.length,2);
+ assert.equal(account.campaigns.find(c=>c.id===first).endsAt,time);
+});
+
+test('chart counts new saved interactions after successful profile writes and checks the post',async()=>{
+ const {recordAdEvent}=await import('./placement-stats.mjs');
+ const db=memory(),profiles=memory();
+ await profiles.setJSON(consumerKey(consumer.id),{...active,revision:1});
+ await db.setJSON(adKey(id),{kind:'external',status:'paid',paidAt:now-1,endsAt:now+1,moderation:'approved'});
+ const change=(action,revision,saved=true)=>updateConsumer(profiles,consumer,{action,revision,post:'p-'+id,saved},null,
+  (kind,post)=>recordAdEvent(db,id,kind,now,{post}));
+ await change('like_promotion',1);
+ await change('like_promotion',2);
+ await assert.rejects(change('save_promotion',2));
+ await change('save_promotion',3);
+ await change('save_promotion',4,false);
+ assert.equal(await recordAdEvent(db,id,'likes',now,{post:'p-other'}),false);
+ assert.equal(await recordAdEvent(db,id,'shares',now),true);
+ const days=await db.get('marketplace-ad-stats/'+id+'.json');
+ assert.deepEqual(Object.values(days),[{views:0,clicks:0,likes:1,saves:1,shares:1}]);
 });

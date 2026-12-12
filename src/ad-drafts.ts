@@ -1,6 +1,6 @@
 type DraftFile={file:File;slot:number;coverTime?:number}
 export type AdDraft={
- id:string;title:string;body:string;brand:string;municipality:string;category:string;destination:string
+ promotion?:string;item?:string;id:string;title:string;body:string;brand:string;municipality:string;category:string;destination:string
  files:DraftFile[]
 }
 type StoredFile=DraftFile|(Omit<DraftFile,'file'>&{bytes:ArrayBuffer;name:string;type:string;lastModified:number})

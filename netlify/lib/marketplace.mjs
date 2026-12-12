@@ -58,7 +58,8 @@ export function publicConsumer(profile,user){
  if(restricted||needsAcceptance)return {name:'',municipality:'',favorites:[],following:[],revision:Number(profile?.revision||0),needsAcceptance,restricted};
  return {likedPromotions:Array.isArray(profile?.likedPromotions)?profile.likedPromotions.slice(0,100):[],savedPromotions:Array.isArray(profile?.savedPromotions)?profile.savedPromotions.slice(0,100):[],...(profile?.photo?{photo:profile.photo}:{}),needsAcceptance:false,restricted:false,name:text(profile?.name||user.name,100),municipality:municipalities.includes(profile?.municipality)?profile.municipality:'',following:Array.isArray(profile?.following)?profile.following.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],favorites:Array.isArray(profile?.favorites)?profile.favorites.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],revision:Number(profile?.revision||0)};
 }
-export async function updateConsumer(store,user,payload,loadBySlug){
+export async function updateConsumer(store,user,payload,loadBySlug,onInteraction){
+ let interaction;
  const key=consumerKey(user.id),record=await store.getWithMetadata(key,{type:'json'});
  const current=publicConsumer(record?.data,user);
  if(!Number.isInteger(payload.revision)||payload.revision!==current.revision)throw Object.assign(new Error('Profile changed. Reload before saving.'),{status:409});
@@ -90,6 +91,7 @@ export async function updateConsumer(store,user,payload,loadBySlug){
   const id=payload.post;
   if(typeof id!=='string'||id.length>500||!/^p-[A-Za-z0-9_%!.~*'()-]+$/.test(id)||typeof payload.saved!=='boolean')throw Object.assign(Error('Invalid promotion.'),{status:400});
   const field=payload.action==='like_promotion'?'likedPromotions':'savedPromotions';
+  if(payload.saved&&!current[field]?.includes(id))interaction=payload.action==='like_promotion'?'likes':'saves';
   const savedPromotions=(current[field]||[]).filter(value=>value!==id);
   if(payload.saved){if(savedPromotions.length>=100)throw Object.assign(Error('Saved limit reached.'),{status:400});savedPromotions.push(id)}
   next={...current,[field]:savedPromotions};
@@ -114,6 +116,9 @@ export async function updateConsumer(store,user,payload,loadBySlug){
  if(record&&!record.etag)throw Object.assign(new Error('Profile unavailable.'),{status:503});
  const result=await store.setJSON(key,next,record?{onlyIfMatch:record.etag}:{onlyIfNew:true});
  if(!result.modified)throw Object.assign(new Error('Profile changed. Reload before saving.'),{status:409});
+ if(interaction&&onInteraction){
+  try{await onInteraction(interaction,payload.post)}catch{/* The profile change is already durable. */}
+ }
  return publicConsumer(next,user);
 }
 export async function recordConsumerConsent(store,user,consent){

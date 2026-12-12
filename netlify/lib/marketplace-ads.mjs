@@ -23,7 +23,7 @@ export async function publicAds(store=clientCommerceStore(),getSite=getClientSit
 export async function adCheckout({store,row,stripe,origin,clock=Date.now}){
  // Persist exact request parameters before Stripe. Recovery reuses the same key/parameters.
  return withBookingLock(store,`locks/marketplace-ad/${row.id}`,async()=>{
-  let saved=await store.getWithMetadata(adKey(row.id),{type:'json'}),current=saved?.data;if(!current||current.moderation!=='approved'||!['approved','checkout_pending'].includes(current.status))throw adFail('Campaign is not ready for payment.',409);
+  let saved=await store.getWithMetadata(adKey(row.id),{type:'json'}),current=saved?.data;if(!current||current.moderation!=='approved'||!['draft','approved','checkout_pending'].includes(current.status))throw adFail('Campaign is not ready for payment.',409);
   if(current.checkoutId){const session=await stripe.checkout.sessions.retrieve(current.checkoutId);if(session.status==='open')return session;if(session.payment_status==='paid'||session.status==='complete')throw adFail('Payment awaiting server confirmation.',409);throw adFail('Checkout expired; request administrative review.',409)}
   if(current.checkoutCreatedAt&&clock()-current.checkoutCreatedAt>=23*3600000)throw adFail('Uncertain checkout requires review.',409);
   if(!current.checkoutParameters){

@@ -1,6 +1,8 @@
+import {recordAdEvent} from '../lib/placement-stats.mjs';
+import {isLayoutPreview} from '../lib/preview-pilot-feed.mjs';
 import {requireMarketplaceUser,assertSameOrigin,errorResponse} from '../lib/client-auth.mjs';
 import {readAuthPayload,authJson} from '../lib/auth-gateway.mjs';
-import {clientSiteStore,getClientSiteBySlug} from '../lib/client-store.mjs';
+import {clientCommerceStore,clientSiteStore,getClientSiteBySlug} from '../lib/client-store.mjs';
 import {consumerKey,publicConsumer,updateConsumer} from '../lib/marketplace.mjs';
 export default async req=>{
  try{
@@ -9,7 +11,9 @@ export default async req=>{
   const user=await requireMarketplaceUser();
   if(!user.confirmedAt)throw Object.assign(new Error('Confirm your email before using your consumer profile.'),{status:403});
   const store=clientSiteStore();
-  const profile=req.method==='GET'?publicConsumer(await store.get(consumerKey(user.id),{type:'json'}),user):await updateConsumer(store,user,await readAuthPayload(req,new URL(req.url).searchParams.has('photo')?512*1024:8192),getClientSiteBySlug);
+  const input=req.method==='POST'?await readAuthPayload(req,new URL(req.url).searchParams.has('photo')?512*1024:8192):null;
+  const profile=req.method==='GET'?publicConsumer(await store.get(consumerKey(user.id),{type:'json'}),user):await updateConsumer(store,user,input,getClientSiteBySlug,
+   (kind,post)=>recordAdEvent(clientCommerceStore(),input.adId||post.slice(2),kind,Date.now(),{post,preview:isLayoutPreview(req)}));
   return authJson({ok:true,profile});
  }catch(error){return errorResponse(error)}
 };

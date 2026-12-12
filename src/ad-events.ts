@@ -1,6 +1,6 @@
 // Count a placement once per page after a full second at least half visible.
 const seen=new Set<string>()
-export function adEvent(id:string|undefined,kind:'views'|'clicks'){
+export function adEvent(id:string|undefined,kind:'views'|'clicks'|'shares'){
  if(!id||!/^[a-f0-9-]{36}$/.test(id))return
  if(kind==='views'){
   if(seen.has(id))return
