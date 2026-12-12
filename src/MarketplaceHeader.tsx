@@ -9,19 +9,20 @@ export function MarketplaceSignOut({lang,onSignOut,busy=false}:{lang:'es'|'en';o
 }
 export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut,busy=false}:{signedIn?:boolean;onSignOut?:()=>void;busy?:boolean;lang:'es'|'en';setLang:(lang:'es'|'en')=>void}){
  const es=lang==='es',header=useRef<HTMLElement>(null)
+ const accountLabel=signedIn?(es?'Mi perfil':'My profile'):(es?'Cuenta':'Account')
  useLayoutEffect(()=>{const node=header.current,root=node?.closest<HTMLElement>('.mk-root');if(!node||!root)return;const measure=()=>root.style.setProperty('--mk-header-height',`${node.getBoundingClientRect().height}px`);measure();const observer=new ResizeObserver(measure);observer.observe(node);return()=>{observer.disconnect();root.style.removeProperty('--mk-header-height')}},[])
  return <header ref={header} className="mk-header"><div className="mk-shell mk-header-inner">
   <a className="mk-brand" href="/" aria-label="WebFactory PR Marketplace"><AdaptiveLogo alt="WebFactory PR"/></a>
 
-  <div className="mk-header-account"><a className="mk-header-search" href="/#buscar" aria-label={es?'Buscar negocios':'Search businesses'}><Search size={19}/></a><a className="mk-login" href={signedIn?'/cuenta#mi-perfil':'/cuenta'}><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/> {es?'Cuenta':'Account'}</span></a>{!signedIn&&<a className="mk-signup" href="/cuenta?modo=crear"><span>{es?'Crear cuenta':'Create account'}</span></a>}</div>
-  <a className="mk-phone-account" href={signedIn?'/cuenta#mi-perfil':'/cuenta'} ><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/><span>{es?'Cuenta':'Account'}</span></span></a>
+  <div className="mk-header-account"><a className="mk-header-search" href="/#buscar" aria-label={es?'Buscar negocios':'Search businesses'}><Search size={19}/></a><a className="mk-login" href={signedIn?'/cuenta#mi-perfil':'/cuenta'}><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/> {accountLabel}</span></a>{!signedIn&&<a className="mk-signup" href="/cuenta?modo=crear"><span>{es?'Crear cuenta':'Create account'}</span></a>}</div>
+  <a className="mk-phone-account" href={signedIn?'/cuenta#mi-perfil':'/cuenta'} ><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/><span>{accountLabel}</span></span></a>
   <PublicHeaderMenu lang={lang} setLang={setLang}>
     <a href="/">Marketplace</a>
     <a href="/#descubrir">{es?'Negocios':'Businesses'}</a>
     <a href="/#promociones">{es?'Promociones':'Promotions'}</a>
     <a href="/#mk-categories-title">{es?'Categorías':'Categories'}</a>
     <a href="/crear">{es?'Mi negocio':'My business'}</a>
-    <a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{es?'Cuenta':'Account'}</a>{!signedIn&&<a href="/cuenta?modo=crear">{es?'Crear cuenta':'Create account'}</a>}
+    <a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{accountLabel}</a>{!signedIn&&<a href="/cuenta?modo=crear">{es?'Crear cuenta':'Create account'}</a>}
     {signedIn&&onSignOut&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={onSignOut}/>}
   </PublicHeaderMenu>
  </div></header>

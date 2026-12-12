@@ -100,7 +100,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
    </div></main>
   <footer hidden={inFeed} className="mk-shell mk-footer"><div><a href="/" className="mk-footer-logo"><AdaptiveLogo alt="WebFactory PR"/></a><p>{es?'Conecta con lo que se hace aquí.':'Connect with what is made here.'}</p><small>© 2026 WebFactory PR</small></div><nav aria-label={es?'Información y enlaces':'Information and links'}><a href="/crear">{es?'Crear mi página':'Create my website'}</a><a href="/client-admin">{es?'Portal del negocio':'Business portal'}</a><a href="/privacy">{es?'Privacidad':'Privacy'}</a><a href="/terms">{es?'Términos':'Terms'}</a><a href="/refund-policy">{es?'Reembolsos':'Refunds'}</a><a href="/copyright">{es?'Copyright y reclamaciones':'Copyright complaints'}</a><a href="mailto:info@webfactorypr.com">info@webfactorypr.com</a><FeedbackPreferences lang={lang}/></nav></footer>
   <nav ref={bottomNav} className="mk-bottom-nav" aria-label={es?'Navegación móvil':'Mobile navigation'}>{signedIn
-    ? <a href="/cuenta#mi-perfil"><UserRound size={21} aria-hidden="true"/>{es?'Cuenta':'Account'}</a>
+    ? <a href="/cuenta#mi-perfil"><UserRound size={21} aria-hidden="true"/>{es?'Mi perfil':'My profile'}</a>
     : <a href="#marketplace-content" aria-current={!inFeed?'page':undefined}><Home size={21} aria-hidden="true"/>{es?'Inicio':'Home'}</a>}<a href="#feed-ofertas" aria-current={offers?"page":undefined}><Tag size={21}/>{es?'Ofertas':'Offers'}</a><a href="#feed-negocios" aria-current={businesses?"page":undefined}><Store size={21}/>{es?'Negocios':'Businesses'}</a></nav>
  </div>
 }
