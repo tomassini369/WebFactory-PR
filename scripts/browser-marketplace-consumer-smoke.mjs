@@ -52,13 +52,13 @@ try{
    return r.fulfill({status:500,json:{ok:false,message:'Unexpected private request'}})
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
-  try{await page.locator('.mk-directory-rail .mk-feed-tile').waitFor()}catch(error){
+  try{await page.locator('.mk-directory-rail a.mk-feed-tile').waitFor()}catch(error){
    await page.screenshot({path:`${artifact}/load-failure-${width}-${theme}-${lang}-${engine}.png`,fullPage:true}).catch(()=>{});
    const rendered=await page.locator('body').innerText({timeout:2000}).catch(()=>'Page unavailable');
    console.error('CONSUMER_LOAD_FAILURE',JSON.stringify({engine,width,theme,lang,pageErrors:errors,assetFailures,rendered:rendered.slice(0,1800)}));throw error;
   }
   await overflow(page)
-  const tile=page.locator('.mk-directory-rail .mk-feed-tile')
+  const tile=page.locator('.mk-directory-rail a.mk-feed-tile')
   assert.equal(await tile.locator('strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
   await tile.click()
   await page.waitForURL('**/#feed-negocios/qa-fixture')
@@ -73,13 +73,16 @@ try{
   await page.locator('input[name=email]').fill('missing@example.invalid')
   await page.locator('input[name=password]').fill('QA fixture password only')
   await page.locator('.mk-auth-form > button').click()
+  await page.getByRole('alert').filter({hasText:lang==='es'?'No pudimos iniciar sesión':'Sign-in failed'}).waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('modo'),null)
+  await page.locator('.mk-auth-links button').first().click()
   await page.locator('input[name=name]').waitFor()
   assert.equal(await page.locator('input[name=password]').inputValue(),'')
   assert.equal(new URL(page.url()).searchParams.get('modo'),'crear')
   assert.equal(signedIn,false)
   assert.equal(writes.length,0)
   await page.locator('input[name="name"]').fill('QA');await page.locator('input[name=surname]').fill('consumer');await page.locator('input[name=repeatEmail]').fill('consumer@example.invalid');await page.locator('input[name=repeatPassword]').fill('QA fixture password only');await page.locator('input[name="email"]').fill('consumer@example.invalid');await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form input[type="checkbox"]').nth(0).check();await page.locator('.mk-auth-form input[type="checkbox"]').nth(1).check();await page.locator('.mk-auth-form > button').click();await page.locator('[role="status"]').filter({hasText:lang==='es'?'Revisa':'Check'}).waitFor();assert.equal(writes[0].acceptedTerms,true);assert.equal(writes[0].adult,true);assert.equal(writes[0].policyVersion,CONSUMER_POLICY_VERSION)
-  await page.locator('.mk-auth-links button').first().click();await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form > button').click();await page.getByRole('alert').filter({hasText:lang==='es'?'Confirma tu correo':'Confirm your email'}).waitFor();assert.equal(await page.getByRole('heading',{name:lang==='es'?'Cuenta':'Account',exact:true}).count(),0);assert.equal(await page.locator('.mk-account-aside a[href^="#"]').count(),0);assert.equal(await page.locator('#perfil').count(),0);assert.equal(writes.length,1,'Login failure must not create a consumer profile');rejectProfile=false;await page.getByRole('button',{name:lang==='es'?'Recargar perfil':'Reload profile',exact:true}).click();const eligibility=page.locator('.mk-account-content form').first();await eligibility.waitFor();assert.equal(await page.getByRole('heading',{name:lang==='es'?'Cuenta':'Account',exact:true}).count(),0);assert.equal(await page.locator('#perfil').count(),0);await eligibility.locator('input[type=checkbox]').nth(0).check();await eligibility.locator('input[type=checkbox]').nth(1).check();const openedThread=page.waitForResponse(r=>{const url=new URL(r.url());return r.request().method()==='GET'&&url.pathname.endsWith('/marketplace-messages')&&url.searchParams.get('slug')===fixture.slug});
+  await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form > button').click();await page.getByRole('alert').filter({hasText:lang==='es'?'Confirma tu correo':'Confirm your email'}).waitFor();assert.equal(await page.getByRole('heading',{name:lang==='es'?'Cuenta':'Account',exact:true}).count(),0);assert.equal(await page.locator('.mk-account-aside a[href^="#"]').count(),0);assert.equal(await page.locator('#perfil').count(),0);assert.equal(writes.length,1,'Login failure must not create a consumer profile');rejectProfile=false;await page.getByRole('button',{name:lang==='es'?'Recargar perfil':'Reload profile',exact:true}).click();const eligibility=page.locator('.mk-account-content form').first();await eligibility.waitFor();assert.equal(await page.getByRole('heading',{name:lang==='es'?'Cuenta':'Account',exact:true}).count(),0);assert.equal(await page.locator('#perfil').count(),0);await eligibility.locator('input[type=checkbox]').nth(0).check();await eligibility.locator('input[type=checkbox]').nth(1).check();const openedThread=page.waitForResponse(r=>{const url=new URL(r.url());return r.request().method()==='GET'&&url.pathname.endsWith('/marketplace-messages')&&url.searchParams.get('slug')===fixture.slug});
   await eligibility.locator('button').click();
   const messagesScreen=page.locator('main.mc-messages')
   await messagesScreen.getByRole('heading',{name:lang==='es'?'Mensajes':'Messages',exact:true}).waitFor()

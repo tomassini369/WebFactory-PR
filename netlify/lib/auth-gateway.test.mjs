@@ -42,11 +42,11 @@ test("login hides provider messages and distinguishes throttling from provider o
   }
 });
 
-test("recovery has identical responses for known, unknown, malformed and provider-failed accounts", async () => {
+test("recovery has identical responses for known, unknown, and malformed accounts", async () => {
   let calls = 0;
   const gateway = createAuthGateway("recovery", { requestPasswordRecovery: async email => {
     calls++;
-    if(email === "unknown@example.com") throw new Error("Account not found");
+    if(email === "unknown@example.com") throw Object.assign(new Error("Account not found"),{status:404});
   } });
   for (const email of ["known@example.com", "unknown@example.com", "invalid", null]) {
     const response = await gateway(request({ email }));
@@ -54,6 +54,13 @@ test("recovery has identical responses for known, unknown, malformed and provide
     assert.deepEqual(await response.json(), { ok: true });
   }
   assert.equal(calls, 2);
+});
+
+test("recovery reports a provider outage without exposing provider details", async () => {
+  const gateway = createAuthGateway("recovery", { requestPasswordRecovery: async () => { throw new Error("private provider detail"); } });
+  const result = await gateway(request({email:"qa@example.com"}));
+  assert.equal(result.status,503);
+  assert.deepEqual(await result.json(),{ok:false,message:"Recovery temporarily unavailable."});
 });
 
 test("native rate limits protect both auth gateways", async () => {
