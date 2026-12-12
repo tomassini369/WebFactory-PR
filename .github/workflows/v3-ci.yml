@@ -13,7 +13,8 @@ jobs:
   verify-suite:
     # Use the same pinned browser environment as the Deploy Preview smoke.
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Commerce runs the full POS, display, kiosk, and receipt matrices sequentially.
+    timeout-minutes: ${{ matrix.suite == 'commerce' && 45 || 35 }}
     strategy:
       fail-fast: false
       matrix:
@@ -553,7 +554,8 @@ jobs:
 
   kiosk-bookings:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The browser install and full booking matrix share the job time budget.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -646,7 +648,7 @@ jobs:
         timeout-minutes: 5
         run: npm ci
       - name: Install preview verification browsers
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: npx playwright install --with-deps chromium webkit
       - name: Build deployed-preview verification bundle
         run: |
@@ -674,7 +676,7 @@ jobs:
         run: |
           node scripts/marketplace-http-smoke.mjs
           for engine in chromium webkit; do
-            for check in consumer return; do
+            for check in consumer return reviews-messages; do
               log="/tmp/marketplace-${check}-${engine}.log"
               if ! QA_ENGINE="$engine" node "scripts/browser-marketplace-${check}-smoke.mjs" > "$log" 2>&1; then
                 cat "$log"

@@ -8,10 +8,11 @@ import sharp from 'sharp'
 import {chromium,webkit} from 'playwright'
 import {createDashboardAppearanceHandler} from '../netlify/functions/dashboard-appearance.mjs'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5335),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const server=process.env.QA_DEV==='1'?await createServer({server:{host:'127.0.0.1',port,strictPort:true}}):await preview({preview:{host:'127.0.0.1',port,strictPort:true}});if(process.env.QA_DEV==='1')await server.listen()
-const isWebKit=process.env.QA_ENGINE==='webkit';const browser=await (isWebKit?webkit:chromium).launch({...((process.env.QA_ORIGIN&&process.env.HTTPS_PROXY)?{proxy:{server:process.env.HTTPS_PROXY}}:{}),...(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})})
+const isWebKit=process.env.QA_ENGINE==='webkit';const launchBrowser=()=> (isWebKit?webkit:chromium).launch({...((process.env.QA_ORIGIN&&process.env.HTTPS_PROXY)?{proxy:{server:process.env.HTTPS_PROXY}}:{}),...(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})})
+let browser=await launchBrowser()
 const output='/tmp/glassy-dashboard-qa';await mkdir(output,{recursive:true})
 const user={id:'glassy-user',email:'glassy@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:false}}
 const site={siteId:'glassy-site',slug:'glassy-site',status:'published',revision:1,business:{name:'Glassy fixture · QA',category:'Barber',email:'fixture@example.invalid'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
@@ -43,6 +44,17 @@ async function intercept(page){await page.route('**/.netlify/functions/**',async
  if(name==='client-inventory-health')data={ok:true,checkedAt:new Date().toISOString(),heldCount:0,reviewCount:0,hiddenReviewCount:0,reservations:[],journal:{operationCount:0,reservationCount:0,bytes:0,nearCapacity:false,atCapacity:false},pos:{pointerCount:0,cleanupEligibleCount:0,reviewCount:0,hiddenCount:0,rows:[]}}
  return route.fulfill({json:data})
 })}
+const workspaceReady=page=>page.locator('.wf-original-workspace .g-stage').waitFor({timeout:12000})
+const appearanceSection=async page=>{
+ const es=(await page.locator('html').getAttribute('lang')||'').startsWith('es')
+ await selectPortalSection(page,es?'Personalización':'Personalization')
+}
+const openReports=async(page,lang)=>{
+ const name=lang==='es'?'Resumen':'Overview'
+ await selectPortalSection(page,name)
+ await page.locator('.g-pagehead__actions').getByRole('button',{name,exact:true}).click()
+ await workspaceReady(page)
+}
 const noOverflow=async(page)=>{const info=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width}))}));if(info.scroll>info.width+1){console.error('OVERFLOW',JSON.stringify(info));await page.screenshot({path:output+'/overflow.png',fullPage:true})}assert(info.scroll<=info.width+1,'No page overflow')}
 
 async function checkChartContrast(page,theme){
@@ -58,22 +70,34 @@ try{
  if(process.env.QA_CONTRAST_ONLY==='1')await verifyNeutralGlass({browser,origin,intercept,appearance,site});else{
  if(process.env.QA_INTERACTION_ONLY==='1')for(const width of (process.env.QA_INTERACTION_WIDTHS||'320,375,390,430,768,900,901,1024,1280,1440').split(',').map(Number))for(const theme of ['light','dark']){
   console.log('CHECK',width,theme);role='owner';const context=await browser.newContext({viewport:{width,height:width<=430?480:720},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();let dialogs=0;page.on('pageerror',e=>console.error('PAGEERROR',e.message));page.on('console',m=>{if(m.type()==='error')console.error('CONSOLE',m.text())});page.on('requestfailed',r=>console.error('FAILED',r.url(),r.failure()));page.on('dialog',async dialog=>{dialogs++;await dialog.dismiss()});await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);
-  await page.goto(origin+'/client-admin');await page.locator('.gd-content').waitFor();await page.locator('.portal-language').getByRole('button',{name:'ES',exact:true}).click();await page.locator('.gd-dock button').last().click();await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);await page.locator('.gd-wallpaper-choice').nth(1).click();const save=page.getByRole('button',{name:'Aplicar y guardar',exact:true});await save.evaluate(e=>e.scrollIntoView({block:'end'}));
-  const box=await save.boundingBox(),point={x:box.x+box.width/2,y:box.y+box.height/2};const hit=await page.evaluate(p=>document.elementFromPoint(p.x,p.y)?.closest('button')?.textContent,point);assert.equal(hit,'Aplicar y guardar','The dock must never cover the save action');await page.mouse.click(point.x,point.y);await page.getByRole('status').filter({hasText:'Apariencia guardada.'}).waitFor();assert.equal(dialogs,0,'Saving cannot invoke a leave-draft confirmation');await selectPortalSection(page,'Resumen');await page.locator('.gd-profile').waitFor();assert.equal(dialogs,0,'An acknowledged save clears the leave warning');
+  await page.goto(origin+'/client-admin');await workspaceReady(page);await setPortalLanguage(page,'es');await appearanceSection(page);await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);await page.locator('.gd-wallpaper-choice').nth(1).click();const save=page.getByRole('button',{name:'Aplicar y guardar',exact:true});await save.evaluate(e=>e.scrollIntoView({block:'end'}));
+  const box=await save.boundingBox(),point={x:box.x+box.width/2,y:box.y+box.height/2};const hit=await page.evaluate(p=>{
+   let node=document.elementFromPoint(p.x,p.y)
+   while(node?.shadowRoot){const inner=node.shadowRoot.elementFromPoint(p.x,p.y);if(!inner||inner===node)break;node=inner}
+   return node?.closest('button')?.textContent?.trim()
+  },point);assert.equal(hit,'Aplicar y guardar','The dock must never cover the save action');await page.mouse.click(point.x,point.y);await page.getByRole('status').filter({hasText:'Apariencia guardada.'}).waitFor();assert.equal(dialogs,0,'Saving cannot invoke a leave-draft confirmation');await selectPortalSection(page,'Resumen');await page.locator('.pv-grid .pc').waitFor();assert.equal(dialogs,0,'An acknowledged save clears the leave warning');
   await selectPortalSection(page,'POS');await page.locator('.pos-workspace').waitFor();await page.getByRole('button',{name:'Personalizar apariencia del POS',exact:true}).click();await page.locator('.gd-appearance').waitFor();await openAppearanceDetails(page,'.gd-appearance');await page.getByLabel('Relieve de tarjetas',{exact:true}).selectOption('raised');await page.getByLabel('Relieve de botones',{exact:true}).selectOption('flat');await page.getByRole('button',{name:'Aplicar y guardar',exact:true}).click();await page.getByRole('status').filter({hasText:'Apariencia guardada.'}).waitFor();await selectPortalSection(page,'POS');assert.equal(await page.locator('.pos-workspace').getAttribute('data-card-depth'),'raised');assert.equal(await page.locator('.pos-workspace').getAttribute('data-button-depth'),'flat');await selectPortalSection(page,'Resumen');assert.equal(dialogs,0,'Cashier visual save also clears its draft guard');
-  const panel=page.locator('.gd-revenue');await panel.locator('select').selectOption('booking');await checkChartContrast(page,theme);await panel.getByRole('button',{name:'Ampliar tarjeta',exact:true}).click();await page.getByRole('dialog',{name:'Panel ampliado',exact:true}).waitFor();const bounds=await panel.boundingBox();assert(bounds.y>=11&&bounds.y+bounds.height<=(await page.evaluate(()=>innerHeight))+1,'Expanded card stays inside the viewport after dashboard scrolling');assert(await panel.evaluate(e=>e.matches(':popover-open')),'Expanded card escapes ancestor clipping in the top layer');assert(await panel.evaluate(e=>getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'&&getComputedStyle(e).backdropFilter!=='none'),'Expanded glass stays on the scrollport instead of scrolling away');if(width===390&&theme==='dark')await page.screenshot({path:output+'/expanded-mobile-top.png'});await panel.evaluate(e=>e.scrollTop=e.scrollHeight);if(width===390&&theme==='dark')await page.screenshot({path:output+'/expanded-mobile-scrolled.png'});const close=panel.getByRole('button',{name:'Cerrar tarjeta ampliada',exact:true});const closeBox=await close.boundingBox();assert(closeBox.y>=bounds.y&&closeBox.y+closeBox.height<=bounds.y+bounds.height,'Close stays visible after expanded content scrolls');assert(await close.evaluate(e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===e}),'Visible close action is not clipped or covered');assert.equal(await page.locator('.wf-portal-panel:visible').count(),1,'Only the selected card remains visible');assert(await page.locator('.gd-wallpaper').isVisible(),'Wallpaper remains visible');assert.equal(await page.locator('.gd-dock').isVisible(),false);assert.equal(await page.locator('.gd-topbar').evaluate(e=>getComputedStyle(e).opacity),'0','Brand and navigation cannot show through the expanded card');if(width===1440&&theme==='dark')await page.screenshot({path:output+'/isolated-card.png',fullPage:false});assert.equal(await page.getByRole('button',{name:'Ocultar',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Scroll',exact:true}).count(),0);await page.keyboard.press('Tab');assert(await panel.evaluate(e=>e.contains(document.activeElement)),'Focus stays inside expanded card');await page.keyboard.press('Escape');await panel.getByRole('button',{name:'Ampliar tarjeta',exact:true}).waitFor();assert.equal(await panel.locator('select').inputValue(),'booking','Expand/close preserves the card state');assert((await page.locator('.wf-portal-panel:visible').count())>=5);assert(await page.locator('.gd-dock').isVisible());await noOverflow(page);for(const selector of ['.gd-profile','.gd-board','.gd-calendar','.gd-activity']){const card=page.locator(selector);await card.getByRole('button',{name:'Ampliar tarjeta',exact:true}).click();await card.getByRole('button',{name:'Cerrar tarjeta ampliada',exact:true}).click();await card.getByRole('button',{name:'Ampliar tarjeta',exact:true}).waitFor();}assert(await page.locator('.gd-dock').isVisible(),'Closing every card restores navigation');
+  await openReports(page,'es');const panel=page.locator('.gd-revenue');await panel.locator('select').selectOption('booking');await checkChartContrast(page,theme);await panel.getByRole('button',{name:'Ampliar tarjeta',exact:true}).click();await page.getByRole('dialog',{name:'Panel ampliado',exact:true}).waitFor();const bounds=await panel.boundingBox();assert(bounds.y>=11&&bounds.y+bounds.height<=(await page.evaluate(()=>innerHeight))+1,'Expanded card stays inside the viewport after dashboard scrolling');assert(await panel.evaluate(e=>e.matches(':popover-open')),'Expanded card escapes ancestor clipping in the top layer');assert(await panel.evaluate(e=>getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'&&getComputedStyle(e).backdropFilter!=='none'),'Expanded glass stays on the scrollport instead of scrolling away');if(width===390&&theme==='dark')await page.screenshot({path:output+'/expanded-mobile-top.png'});await panel.evaluate(e=>e.scrollTop=e.scrollHeight);if(width===390&&theme==='dark')await page.screenshot({path:output+'/expanded-mobile-scrolled.png'});const close=panel.getByRole('button',{name:'Cerrar tarjeta ampliada',exact:true});const closeBox=await close.boundingBox();assert(closeBox.y>=bounds.y&&closeBox.y+closeBox.height<=bounds.y+bounds.height,'Close stays visible after expanded content scrolls');assert(await close.evaluate(e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===e}),'Visible close action is not clipped or covered');assert.equal(await page.locator('.wf-portal-panel:visible').count(),1,'Only the selected card remains visible');assert(await page.locator('.g-bg').isVisible(),'Wallpaper remains visible');assert.equal(await page.locator('.g-dock').isVisible(),false);assert.equal(await page.locator('.g-topbar').evaluate(e=>getComputedStyle(e).opacity),'0','Brand and navigation cannot show through the expanded card');if(width===1440&&theme==='dark')await page.screenshot({path:output+'/isolated-card.png',fullPage:false});assert.equal(await page.getByRole('button',{name:'Ocultar',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Scroll',exact:true}).count(),0);await page.keyboard.press('Tab');assert(await panel.evaluate(e=>e.contains(document.activeElement)),'Focus stays inside expanded card');await page.keyboard.press('Escape');await panel.getByRole('button',{name:'Ampliar tarjeta',exact:true}).waitFor();assert.equal(await panel.locator('select').inputValue(),'booking','Expand/close preserves the card state');assert((await page.locator('.wf-portal-panel:visible').count())>=5);assert(await page.locator('.g-dock').isVisible());await noOverflow(page);for(const card of await page.locator('.wf-operational-reports .wf-portal-panel').all()){await card.getByRole('button',{name:'Ampliar tarjeta',exact:true}).click();await card.getByRole('button',{name:'Cerrar tarjeta ampliada',exact:true}).click();await card.getByRole('button',{name:'Ampliar tarjeta',exact:true}).waitFor();}assert(await page.locator('.g-dock').isVisible(),'Closing every card restores navigation');
   // A rejected write must keep the unsaved guard active.
-  await page.locator('.gd-dock button').last().click();await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);await page.route('**/.netlify/functions/dashboard-appearance*',async route=>route.request().method()==='PUT'?route.fulfill({status:503,json:{ok:false}}):route.fallback());await page.locator('.gd-wallpaper-choice').nth(2).click();await page.getByRole('button',{name:'Aplicar y guardar',exact:true}).click();await page.locator('.gd-feedback').waitFor();await page.locator('.gd-dock').getByRole('button',{name:'Resumen',exact:true}).click();assert.equal(dialogs,1,'Failed saves retain the draft warning');assert(await page.locator('.gd-appearance').isVisible());await context.close();console.log(`PASS manual save hit-testing, saved/failed draft guards and isolated expansion ${width} ${theme}`)
+  await appearanceSection(page);await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);await page.route('**/.netlify/functions/dashboard-appearance*',async route=>route.request().method()==='PUT'?route.fulfill({status:503,json:{ok:false}}):route.fallback());await page.locator('.gd-wallpaper-choice').nth(2).click();await page.getByRole('button',{name:'Aplicar y guardar',exact:true}).click();await page.locator('.gd-feedback').waitFor();await selectPortalSection(page,'Resumen');assert.equal(dialogs,1,'Failed saves retain the draft warning');assert(await page.locator('.gd-appearance').isVisible());await context.close();console.log(`PASS manual save hit-testing, saved/failed draft guards and isolated expansion ${width} ${theme}`)
  }
  for(const width of (process.env.QA_INTERACTION_ONLY==='1'?[]:(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number)))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   role='owner';const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text())});await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page)
   for(const path of ['/client-admin','/webfactory-admin']){
-   await page.goto(origin+path);try{await page.locator('.gd-content').waitFor({timeout:12000})}catch(error){console.error('BOOTSTRAP',path,errors,await page.locator('body').innerText());await page.screenshot({path:output+'/failed.png',fullPage:true});throw error};await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click();await noOverflow(page);assert.equal(await page.locator('.sidebar-primary-navigation,.wf-experience').count(),0)
-   assert.equal(await page.locator('.gd-wallpaper').evaluate(e=>getComputedStyle(e).backgroundImage.includes('/dashboard/room.webp')),true)
+   await page.goto(origin+path);try{await workspaceReady(page)}catch(error){console.error('BOOTSTRAP',path,errors,await page.locator('body').innerText());await page.screenshot({path:output+'/failed.png',fullPage:true});throw error};await setPortalLanguage(page,lang);await noOverflow(page);assert.equal(await page.locator('.sidebar-primary-navigation,.wf-experience').count(),0)
+   assert.equal(await page.locator('.g-bg__img').evaluate(e=>getComputedStyle(e).backgroundImage.includes('/dashboard/room.webp')),true)
    assert.equal((await page.request.get(origin+'/dashboard/room.webp')).status(),200)
-   if(path==='/client-admin'){await page.locator('.bcc-metrics').waitFor();assert.match(await page.locator('.bcc-metrics').innerText(),/55[.,]00/)}
-   if(path==='/client-admin'){const spacing=await page.locator('.gd-overview').evaluate(el=>({gap:Number.parseFloat(getComputedStyle(el.querySelector('.gd-overview-grid')).rowGap),boundary:el.nextElementSibling.getBoundingClientRect().top-el.getBoundingClientRect().bottom}));assert(Math.abs(spacing.boundary-spacing.gap)<1,'Overview-to-service separation matches the card grid gap')}
-   const customize=lang==='es'?'Personalización':'Personalization';await page.locator('.gd-dock').getByRole('button',{name:customize,exact:true}).click();await page.locator('.gd-wallpaper-choice').first().waitFor();await page.locator('.gd-appearance>fieldset:not(.gd-palette-section)').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled)
+   if(path==='/client-admin'){
+    const calendar=page.locator('.cc .g-month')
+    const days=await calendar.getByRole('columnheader').allTextContents()
+    const expected=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(lang==='es'?'es-PR':'en-US',{weekday:'short',timeZone:'UTC'}).format(Date.UTC(2024,0,7+i)).replace('.',''))
+    assert.deepEqual(days,expected,'The dashboard calendar runs Sunday through Saturday')
+    await openReports(page,lang)
+    await page.locator('.bcc-metrics').waitFor();assert.match(await page.locator('.bcc-metrics').innerText(),/55[.,]00/)
+    const geometry=await page.locator('.wf-operational-reports').evaluate(el=>({aligned:[...el.children].every(card=>{const r=card.getBoundingClientRect(),p=el.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1}),gap:getComputedStyle(el).rowGap}))
+    assert(geometry.aligned&&parseFloat(geometry.gap)>0,'Operational cards have a consistent gap and fit their grid')
+   }
+   const customize=lang==='es'?'Personalización':'Personalization';await selectPortalSection(page,customize);await page.locator('.gd-wallpaper-choice').first().waitFor();await page.locator('.gd-appearance>fieldset:not(.gd-palette-section)').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled)
    await noOverflow(page);if([390,1440].includes(width)&&lang==='es')await page.screenshot({path:`${output}/unified-${path.slice(1)}-${width}-${theme}-${process.env.QA_ENGINE||'chromium'}.png`,fullPage:true});assert.equal(await page.locator('.gd-wallpaper-choice').count(),3);assert.equal(await page.locator('.gd-appearance .wf-design-picker select').count(),1);assert.equal(await page.locator('.gd-appearance .wf-appearance-group').count(),3);await openAppearanceDetails(page,'.gd-appearance')
    if(path==='/client-admin'&&width===390&&theme==='dark'&&lang==='es'){
     assert.equal(await page.locator('.gd-palette-grid .gd-palette-choice').count(),23,'Shared palette catalogue has 23 choices');
@@ -84,8 +108,8 @@ try{
     assert.deepEqual(colors,['#021024','#052659','#16498A','#5483B3','#7DA0CA','#C1E8FF']);
     await page.getByRole('button',{name:'Aplicar y guardar',exact:true}).click();
     await page.getByRole('status').filter({hasText:'Apariencia guardada.'}).waitFor();
-    await page.reload();await page.locator('.gd-content').waitFor();
-    await page.locator('.gd-dock').getByRole('button',{name:'Personalización',exact:true}).click();
+    await page.reload();await workspaceReady(page);
+    await selectPortalSection(page,'Personalización');
     await openAppearanceDetails(page,'.gd-appearance');await page.locator('.gd-palette-grid').waitFor();await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
     assert.equal(await page.getByRole('button',{name:'Paleta Ocean Blue',exact:true}).getAttribute('aria-pressed'),'true');
     await page.getByRole('button',{name:'Usar mis colores actuales',exact:true}).click();
@@ -106,33 +130,96 @@ try{
     assert.equal(await page.locator('.gd-shade').evaluate(el=>getComputedStyle(el).opacity),'0');
     await page.getByRole('button',{name:'Aplicar y guardar',exact:true}).click();
     await page.getByRole('status').filter({hasText:'Apariencia guardada.'}).waitFor();
-    await page.reload();await page.locator('.gd-content').waitFor();
+    await page.reload();await workspaceReady(page);
     // Dashboard shell mounts before its private appearance request completes.
     await page.waitForFunction(()=>document.querySelector('.gd-root')?.dataset.backgroundNatural==='true');
     assert.equal(await page.locator('.gd-root').getAttribute('data-background-natural'),'true');
     assert.equal(await page.locator('.gd-root').getAttribute('data-glass-style'),'liquid');
-    await page.locator('.gd-dock').getByRole('button',{name:'Personalización',exact:true}).click();
+    await selectPortalSection(page,'Personalización');
     await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
     await page.waitForFunction(()=>[...document.querySelectorAll('.wf-licensed-liquid-glass')].length>0&&[...document.querySelectorAll('.wf-licensed-liquid-glass')].every(el=>el.dataset.fluidDistortion==='50'));
     await openAppearanceDetails(page,'.gd-appearance');assert.equal(await page.getByLabel('Curvatura',{exact:true}).inputValue(),'1');await page.getByRole('button',{name:'Eliminar diseño QA Portal',exact:true}).click();await page.getByRole('combobox',{name:'Diseño',exact:true}).locator('option').filter({hasText:'QA Portal'}).waitFor({state:'detached'});
 
    }
    if(width===1440&&theme==='dark'){await page.screenshot({path:`${output}/${path.slice(1)}-appearance-${lang}.png`,fullPage:true})}
-   await page.locator('.gd-wallpaper-choice').nth(1).click();await page.getByRole('button',{name:lang==='es'?'Aplicar y guardar':'Apply and save',exact:true}).click();await page.getByRole('status').filter({hasText:lang==='es'?'Apariencia guardada.':'Appearance saved.'}).waitFor();await page.reload();await page.locator('.gd-content').waitFor();await page.waitForFunction(()=>getComputedStyle(document.querySelector('.gd-wallpaper')).backgroundImage.includes('portal-violet'))
-   await page.locator('.gd-dock').getByRole('button',{name:customize,exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);await page.getByRole('button',{name:lang==='es'?'Restaurar':'Restore',exact:true}).click();await page.getByRole('button',{name:lang==='es'?'Aplicar y guardar':'Apply and save',exact:true}).click();await page.getByRole('status').filter({hasText:lang==='es'?'Apariencia guardada.':'Appearance saved.'}).waitFor()
+   await page.locator('.gd-wallpaper-choice').nth(1).click();await page.getByRole('button',{name:lang==='es'?'Aplicar y guardar':'Apply and save',exact:true}).click();await page.getByRole('status').filter({hasText:lang==='es'?'Apariencia guardada.':'Appearance saved.'}).waitFor();await page.reload();await workspaceReady(page);await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wf-original-workspace').shadowRoot.querySelector('.g-bg__img')).backgroundImage.includes('portal-violet'))
+   await selectPortalSection(page,customize);await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);await page.getByRole('button',{name:lang==='es'?'Restaurar':'Restore',exact:true}).click();await page.getByRole('button',{name:lang==='es'?'Aplicar y guardar':'Apply and save',exact:true}).click();await page.getByRole('status').filter({hasText:lang==='es'?'Apariencia guardada.':'Appearance saved.'}).waitFor()
    await selectPortalSection(page,lang==='es'?'Resumen':'Overview');await noOverflow(page)
    if([390,1440].includes(width)&&lang==='es')await page.screenshot({path:`${output}/${path.slice(1)}-${width}-${theme}.png`,fullPage:true})
   }
   assert.deepEqual(errors,[]);await context.close();console.log(`PASS glass dashboard + private preference persistence both portals ${width} ${theme} ${lang}`)
  }
- // Exercise the actual private image encoder/handler through the UI, then a stale tab.
- role='owner';const customContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),customPage=await customContext.newPage();await intercept(customPage);await customPage.goto(origin+'/client-admin');await customPage.locator('.gd-content').waitFor();await customPage.locator('.gd-dock button').last().click();await customPage.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
- const image=await sharp({create:{width:80,height:60,channels:3,background:'#5985a1'}}).png().toBuffer();await customPage.locator('input[type=file]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:image});await customPage.locator('.gd-wallpaper-choice').nth(3).waitFor();assert.equal(await customPage.locator('.gd-wallpaper-choice').nth(3).getAttribute('aria-pressed'),'true');
- const stalePage=await customContext.newPage();await intercept(stalePage);await stalePage.goto(origin+'/client-admin');await stalePage.locator('.gd-content').waitFor();await stalePage.locator('.gd-dock button').last().click();await stalePage.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
- await customPage.locator('.gd-wallpaper-choice').first().click();await customPage.getByRole('button',{name:/^(Apply and save|Aplicar y guardar)$/}).click();await customPage.getByRole('status').filter({hasText:/Appearance saved|Apariencia guardada/}).waitFor();
- await stalePage.locator('.gd-wallpaper-choice').nth(1).click();await stalePage.getByRole('button',{name:/^(Apply and save|Aplicar y guardar)$/}).click();await stalePage.getByRole('alert').filter({hasText:/another device|otro dispositivo/}).waitFor();await stalePage.getByRole('button',{name:/Reload settings|Recargar configuración/}).click();await stalePage.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);await openAppearanceDetails(stalePage,'.gd-appearance');await stalePage.getByRole('button',{name:/Restore default and delete my image|Restaurar predeterminado y borrar mi imagen/}).click();await stalePage.locator('.gd-wallpaper-choice').nth(3).waitFor({state:'detached'});await customContext.close();console.log('PASS upload, optimized private image, stale-tab conflict, reload and deletion');
+ // The normal dashboard run covers private appearance in each browser.
+ // Interaction-only runs cover the independent save and expansion matrix above.
+ if(process.env.QA_INTERACTION_ONLY!=='1'){
+ // Two independent browser sessions; replay only the exact earlier GET so the
+ // stale editor and its server-side conflict are tested without two live renderers.
+ await browser.close();browser=await launchBrowser();
+ role='owner';
+ const simulatedSession=async()=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+  const page=await context.newPage();await intercept(page);
+  return {context,page};
+ };
+ const openEditor=async page=>{
+  await page.goto(origin+'/client-admin');await workspaceReady(page);await appearanceSection(page);
+  await page.locator('.gd-wallpaper-choice').first().waitFor();
+  await page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
+ };
+ const isSettings=(response,method)=>{
+  const url=new URL(response.url());
+  return url.pathname.endsWith('/dashboard-appearance')&&url.searchParams.get('siteId')===site.siteId&&!url.searchParams.has('asset')&&response.request().method()===method;
+ };
+ const writer=await simulatedSession();await openEditor(writer.page);
+ const image=await sharp({create:{width:80,height:60,channels:3,background:'#5985a1'}}).png().toBuffer();
+ const uploaded=writer.page.waitForResponse(r=>isSettings(r,'POST'));
+ await writer.page.locator('input[type=file]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:image});
+ assert.equal((await uploaded).status(),200);
+ const assetUrl=origin+'/.netlify/functions/dashboard-appearance?siteId='+site.siteId+'&asset=1';
+ const asset=await appearance(new Request(assetUrl));assert.equal(asset.headers.get('content-type'),'image/webp');
+ assert.deepEqual(await sharp(Buffer.from(await asset.arrayBuffer())).metadata().then(({width,height})=>[width,height]),[80,60]);
+ const before=await appearance(new Request(assetUrl.split('&')[0]));const staleSnapshot=await before.json();assert.equal(staleSnapshot.hasCustom,true);
+ await writer.page.locator('.gd-wallpaper-choice').nth(3).waitFor();
+ assert.equal(await writer.page.locator('.gd-wallpaper-choice').nth(3).getAttribute('aria-pressed'),'true');
+ await writer.page.locator('.gd-wallpaper-choice').first().click();
+ const committed=writer.page.waitForResponse(r=>isSettings(r,'PUT'));
+ await writer.page.getByRole('button',{name:/^(Apply and save|Aplicar y guardar)$/}).click();
+ const current=await committed;assert.equal(current.status(),200);
+ const saved=await current.json();assert.equal(saved.revision,staleSnapshot.revision+1);
+ assert.notEqual(saved.version,staleSnapshot.version);
+ await writer.page.getByRole('status').filter({hasText:/Appearance saved|Apariencia guardada/}).waitFor();
+ await browser.close();browser=await launchBrowser();
+ const reader=await simulatedSession();let replayed=false;
+ await reader.page.route('**/.netlify/functions/dashboard-appearance*',async route=>{
+  const req=route.request(),url=new URL(req.url());
+  if(!replayed&&req.method()==='GET'&&url.searchParams.get('siteId')===site.siteId&&!url.searchParams.has('asset')){
+   replayed=true;return route.fulfill({json:staleSnapshot,headers:{etag:'W/"cdn-rewritten-validator"'}});
+  }
+  return route.fallback();
+ });
+ await openEditor(reader.page);assert(replayed);
+ assert.equal(await reader.page.locator('.gd-wallpaper-choice').nth(3).getAttribute('aria-pressed'),'true');
+ await reader.page.locator('.gd-wallpaper-choice').nth(1).click();
+ const rejected=reader.page.waitForResponse(r=>isSettings(r,'PUT'));
+ await reader.page.getByRole('button',{name:/^(Apply and save|Aplicar y guardar)$/}).click();
+ const conflict=await rejected;assert.equal(conflict.status(),409);
+ assert.equal((await conflict.request().allHeaders())['x-appearance-version'],staleSnapshot.version);
+ await reader.page.getByRole('alert').filter({hasText:/another device|otro dispositivo/}).waitFor();
+ const reloaded=reader.page.waitForResponse(r=>isSettings(r,'GET'));
+ await reader.page.getByRole('button',{name:/Reload settings|Recargar configuración/}).click();
+ assert.equal((await (await reloaded).json()).version,saved.version,'A rejected edit must leave the winning version intact');
+ await reader.page.waitForFunction(()=>!document.querySelector('.gd-appearance>fieldset').disabled);
+ assert.equal(await reader.page.locator('.gd-wallpaper-choice').first().getAttribute('aria-pressed'),'true');
+ await reader.page.getByText(/^(Delete my private image|Eliminar mi imagen privada)$/).click();
+ const deleted=reader.page.waitForResponse(r=>isSettings(r,'DELETE'));
+ await reader.page.getByRole('button',{name:/Restore default and delete my image|Restaurar predeterminado y borrar mi imagen/}).click();
+ assert.equal((await deleted).status(),200);
+ await reader.page.locator('.gd-wallpaper-choice').nth(3).waitFor({state:'detached'});
+ assert.equal((await appearance(new Request(assetUrl))).status,404);
+ await reader.context.close();console.log('PASS upload, optimized private image, concurrent-session conflict, reload and deletion');
  // Employee keeps personal appearance while owner destinations remain absent.
- role='employee';const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.gd-content').waitFor();await page.locator('.gd-menu-toggle').click();assert.equal(await page.locator('.gd-navigation').getByRole('button',{name:'Business settings',exact:true}).count(),0);await page.keyboard.press('Escape');await context.close();
+ role='employee';const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();await intercept(page);await page.goto(origin+'/client-admin');await workspaceReady(page);await page.locator('.gd-menu-toggle').click();assert.equal(await page.locator('.gd-navigation').getByRole('button',{name:'Business settings',exact:true}).count(),0);await page.keyboard.press('Escape');await context.close();
  console.log('PASS employee role-aware navigation')
+ }
 }
 }finally{await browser.close();if(process.env.QA_DEV==='1')await server.close();else await new Promise(resolve=>server.httpServer.close(resolve))}

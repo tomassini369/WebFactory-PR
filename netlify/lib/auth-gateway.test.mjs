@@ -73,3 +73,14 @@ test("every declared native rate limit uses Netlify's supported window", async (
     }
   }
 });
+
+test('Marketplace registration prompt is limited to the Account flow',async()=>{
+ const gateway=createAuthGateway('login',{login:async(email,password,marketplace)=>{
+  if(marketplace)throw Object.assign(new Error(),{code:'MARKETPLACE_REGISTRATION_REQUIRED'});
+ }});
+ const body={email:'existing@example.invalid',password:'fixture'};
+ const result=await gateway(request({...body,scope:'marketplace'}));
+ assert.equal(result.status,409);
+ assert.equal((await result.json()).code,'MARKETPLACE_REGISTRATION_REQUIRED');
+ assert.equal((await gateway(request(body))).status,200);
+});

@@ -43,9 +43,9 @@ export async function getUser():Promise<User|null> {
   try {return await sessionRead} finally {sessionRead=null}
 }
 
-export async function login(email:string,password:string):Promise<User> {
+export async function login(email:string,password:string,scope?:'marketplace'):Promise<User> {
   // Password submissions are never automatically retried.
-  await authRequest('portal-login',{email,password})
+  await authRequest('portal-login',scope?{email,password,scope}:{email,password})
   authRevision++
   clearLegacySession()
   const result=await authRequest('portal-session')

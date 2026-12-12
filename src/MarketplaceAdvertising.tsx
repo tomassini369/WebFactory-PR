@@ -1,24 +1,64 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react'
+import AdCenter from './AdCenter'
+import {useEffect,useRef,useState} from 'react'
+import {usePortalSession} from './portal-session'
+import type {PostMedia} from './PromotionPost'
 import {startVisiblePolling} from './visible-polling'
 import {requestJson} from '../shared/http-client.mjs'
 import {PortalPanel} from './PortalPanel'
 import './content-claims-console.css'
-export type Campaign={id:string;siteId:string;slug:string;title:string;body:string;status:string;moderation:string;revision:number;offer:{amount:number;days:number;terms:string};endsAt:number|null;reason:string}
+type Daily=Record<string,{views:number;clicks:number;likes?:number;saves?:number;shares?:number}>
+export type LinkedPromotion={days?:Daily;brand?:string;destination?:string;category?:string;id:string;title:string;municipalities:string[];body:string;media:PostMedia[];endsAt:number}
+export type Campaign={hasSession?:boolean;municipality?:string;category?:string;paidAt?:number;days?:Daily;promotion?:string;destination?:string;media?:PostMedia[];id:string;siteId:string;slug:string;brand?:string;title:string;body:string;status:string;moderation:string;revision:number;offer:{amount:number;days:number;terms:string};endsAt:number|null;reason:string}
 export async function adRequest(query:string,body?:Record<string,unknown>){return requestJson('/.netlify/functions/marketplace-ads'+query,{method:body?'POST':'GET',...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})},{requireOk:true})}
 
-export default function MarketplaceAdvertising({siteId,slug,lang}:{siteId:string;slug:string;lang:'es'|'en'}){
- const es=lang==='es',[offer,setOffer]=useState<{version:string;amount:number;days:number;terms:string}|null>(null),[rows,setRows]=useState<Campaign[]>([]),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[accepted,setAccepted]=useState(false)
- const labels:Record<string,[string,string]>={pending_review:['Pendiente de revisión','Pending review'],approved:['Aprobado; sin pagar','Approved; unpaid'],checkout_pending:['Pago pendiente','Payment pending'],paid:['Pagado','Paid'],paused:['Pausado','Paused'],rejected:['Rechazado','Rejected'],payment_failed:['Pago fallido','Payment failed'],expired:['Checkout expirado','Checkout expired'],payment_reversed:['Pago revertido o disputado','Reversed or disputed payment'],cancelled:['Cerrado sin pago','Closed unpaid']}
+export default function MarketplaceAdvertising({siteId='',slug='',external=false,account,lang}:{account?:string;siteId?:string;slug?:string;external?:boolean;lang:'es'|'en'}){
+ const es=lang==='es',[offer,setOffer]=useState<{version:string;amount:number;days:number;terms:string}|null>(null),[rows,setRows]=useState<Campaign[]>([]),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
+ const [linked,setLinked]=useState<LinkedPromotion|null>(null),[linkedUnavailable,setLinkedUnavailable]=useState(false)
+ const user=usePortalSession()
+ const scope=external?{scope:'advertiser'}:{siteId}
+ const returned=useRef(false)
  const gate=useRef(false),pending=rows.some(r=>r.status==='checkout_pending')
- async function readCampaigns(){const data=await adRequest('?siteId='+encodeURIComponent(siteId));setOffer(data.offer||null);setRows(Array.isArray(data.campaigns)?data.campaigns:[]);setLoaded(true)}
+ async function readCampaigns(){const query=external?'?scope=advertiser':'?siteId='+encodeURIComponent(siteId)
+  let data=await adRequest(query)
+  const id=new URLSearchParams(location.search).get('marketplaceAd')
+  const open=data.campaigns?.find((r:Campaign)=>r.id===id&&r.status==='checkout_pending')
+  if(open&&!returned.current){
+   returned.current=true
+   try{
+    const check=await adRequest('',{...scope,action:'verify',id,revision:open.revision})
+    if(!check.pending)data=await adRequest(query)
+   }catch{setError(es?'No se pudo verificar el pago.':'Unable to verify payment.')}
+  }
+  setLinked(data.linkedPromotion||null);setLinkedUnavailable(data.linkedPromotionUnavailable===true);setOffer(data.offer||null);setRows(Array.isArray(data.campaigns)?data.campaigns:[]);setLoaded(true)}
  async function load(){if(gate.current)return;gate.current=true;setBusy(true);setError('');try{await readCampaigns()}catch(e){setError(e instanceof Error?e.message:'Error')}finally{gate.current=false;setBusy(false)}}
  useEffect(()=>{if(!pending)return;const polling=startVisiblePolling(load,5000,{immediate:false});return()=>polling.stop()},[siteId,pending])
- useEffect(()=>{setOffer(null);setRows([]);setLoaded(false);setAccepted(false);void load()},[siteId])
- async function action(payload:Record<string,unknown>){if(gate.current)return;gate.current=true;setBusy(true);setError('');setMessage('');try{const result=await adRequest('',{siteId,...payload});if(result.url){window.location.assign(result.url);return}setMessage(result.pending?(es?'Stripe aún no confirma el pago. No crees otro intento.':'Stripe has not confirmed payment yet. Do not start another attempt.'):(es?'Acción registrada.':'Action recorded.')); setAccepted(false);await readCampaigns()}catch(e){setError(e instanceof Error?e.message:'Error')}finally{gate.current=false;setBusy(false)}}
- function apply(e:FormEvent<HTMLFormElement>){e.preventDefault();const values=new FormData(e.currentTarget);void action({action:'apply',slug,title:values.get('title'),body:values.get('body'),offerVersion:offer?.version,accepted})}
- return <PortalPanel className="content-claims-console ca-panel"><h2>{es?'Publicidad en el Marketplace':'Marketplace advertising'}</h2><p>{es?'Revisión de contenido antes de pagar. Espacios en rotación, sin garantía de visitas o ventas. Checkout disponible únicamente en pruebas; no se cobra una suscripción recurrente.':'Content review before payment. Rotating placements with no guarantee of visits or sales. Checkout is available only in test mode; this is not a recurring subscription.'}</p>{!loaded&&!error&&<p role="status">{es?'Cargando campañas…':'Loading campaigns…'}</p>}{loaded&&!offer&&<p>{es?'La compra está deshabilitada hasta aprobar precio, duración, impuestos y condiciones.':'Purchase is disabled until price, duration, taxes and terms are approved.'}</p>}
- {offer&&<details><summary>{es?'Solicitar espacio patrocinado':'Request sponsored placement'}</summary><p>{new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(offer.amount/100)} · {offer.days} {es?'días':'days'}</p><p>{offer.terms}</p><form onSubmit={apply}><fieldset disabled={busy}><label>{es?'Título público':'Public title'}<input name="title" minLength={5} maxLength={80} required/></label><label>{es?'Descripción pública sin datos privados':'Public description without private data'}<textarea name="body" minLength={10} maxLength={350} required rows={3}/></label><label><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)} required/>{es?'Acepto el precio, duración y condiciones mostradas. Tengo derechos sobre el contenido y mis afirmaciones son correctas.':'I accept the displayed price, duration and terms. I have rights to the content and my claims are accurate.'}</label><button disabled={!accepted}>{es?'Enviar para revisión':'Submit for review'}</button></fieldset></form></details>}
- {rows.map(row=><article key={row.id}><h3>{row.title}</h3><p>{row.body}</p><p>{labels[row.status]?.[es?0:1]||row.status}{row.endsAt&&' · '+new Date(row.endsAt).toLocaleDateString(es?'es-PR':'en-US')}</p>{row.reason&&<p>{row.reason}</p>}{['pending_review','approved'].includes(row.status)&&<button disabled={busy} onClick={()=>void action({action:'cancel_unpaid',id:row.id,revision:row.revision})}>{es?'Cancelar solicitud sin pago':'Cancel unpaid request'}</button>}{['approved','checkout_pending'].includes(row.status)&&<button disabled={busy} onClick={()=>void action({action:'checkout',id:row.id,revision:row.revision})}>{es?'Abrir checkout Stripe de prueba':'Open test Stripe checkout'}</button>}{['checkout_pending','payment_failed','expired'].includes(row.status)&&<button disabled={busy} onClick={()=>void action({action:'verify',id:row.id,revision:row.revision})}>{es?'Verificar pago existente en Stripe':'Verify existing Stripe payment'}</button>}{row.status==='paid'&&<><button disabled={busy} onClick={()=>void action({action:'pause',id:row.id,revision:row.revision})}>{es?'Pausar publicación':'Pause placement'}</button><p>{es?'Pausar no realiza un reembolso. Para revisión de un cargo contacta billing@webfactorypr.com.':'Pausing does not issue a refund. For charge review contact billing@webfactorypr.com.'}</p></>}</article>)}
- {loaded&&!rows.length&&<p>{es?'No tienes campañas solicitadas.':'You have no campaign requests.'}</p>}{message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}<button disabled={busy} onClick={()=>void load()}>{es?'Actualizar campañas':'Refresh campaigns'}</button></PortalPanel>
+ useEffect(()=>{setOffer(null);setRows([]);setLoaded(false);void load()},[siteId])
+ async function action(payload:Record<string,unknown>,onStored?:()=>Promise<void>){
+  if(gate.current)return false
+  gate.current=true;setBusy(true);setError('');setMessage('')
+  let stored=false
+  try{
+   if(payload.action==='checkout'&&rows.some(row=>row.id===payload.id&&row.hasSession&&row.status==='checkout_pending')){
+    const check=await adRequest('',{...scope,...payload,action:'verify'})
+    if(!check.pending){await readCampaigns();return true}
+   }
+   let result=await adRequest('',{...scope,...payload})
+   if(payload.action==='apply'){
+    stored=true
+    await onStored?.()
+    result=await adRequest('',{...scope,action:'checkout',id:result.id,revision:result.revision})
+   }
+   if(result.url){window.location.assign(result.url);return true}
+   await readCampaigns()
+   return true
+  }catch(e){
+   setError(e instanceof Error?e.message:'Error')
+   try{await readCampaigns()}catch{/* keep the original payment error */}
+   return stored
+  }finally{gate.current=false;setBusy(false)}
+ }
+ const center=<AdCenter {...{external,siteId,slug,es,rows,offer,linked,linkedUnavailable,action,busy,loaded,error,message,load}}
+  account={external?account!:'business:'+siteId+':'+user?.id}/>
+ if(external)return center
+ return <PortalPanel className="content-claims-console ca-panel"><div id="mc-campaigns">{center}</div></PortalPanel>
 }
-

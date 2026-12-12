@@ -1,58 +1,107 @@
-import MarketplaceSponsored from './MarketplaceSponsored'
-import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react'
-import {ArrowRight,CarFront,ChevronLeft,ChevronRight,Flower2,HeartPulse,MapPin,PawPrint,Search,BriefcaseBusiness,Scissors,Store,Tag,UtensilsCrossed,Home,UserRound,X,Check,Compass} from 'lucide-react'
+import MarketplaceSkeleton from './MarketplaceSkeleton'
+import {trackDirectoryDirections} from './marketplace-audience'
+import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
+import MarketplaceActionLabel from './MarketplaceActionLabel'
+import MarketplaceSearch,{useMarketplaceAvailability} from './MarketplaceSearch'
+import {createPromotionOrder,startFeedAt} from './promotion-order'
+import type {PromotionPostData} from './PromotionPost'
+import {matchesDiscovery} from './marketplace-model'
+import {PromotionFeed} from './OrganicPromotions'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type FormEvent} from 'react'
+import {ArrowRight,ChevronLeft,ChevronRight,MapPin,Store,Tag,Home,UserRound,X,Check} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
+import {observePortalUser} from './portal-auth'
 import MarketplaceHeader from './MarketplaceHeader'
-import MarketplaceBusinessCard from './MarketplaceBusinessCard'
+import {BusinessFeedPost} from './ConsumerSocial'
 import {FeedbackPreferences} from './feedback/FeedbackPreferences'
-import {businessName,marketplaceRequest,type DirectoryBusiness} from './marketplace-api'
-import {emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,municipalities,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
+import {businessName,matchesBusiness,marketplaceRequest,type DirectoryBusiness} from './marketplace-api'
+import {matchesCatalog,emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 type Language='es'|'en'
-const categoryIcons=[Scissors,Flower2,UtensilsCrossed,Store,HeartPulse,BriefcaseBusiness,CarFront,PawPrint]
-const fold=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(lang:Language)=>void}){
+ const [signedIn,setSignedIn]=useState(false)
+ useEffect(()=>observePortalUser({onUser:user=>setSignedIn(Boolean(user))}),[])
+ const bottomNav=useRef<HTMLElement>(null)
+ useLayoutEffect(()=>{
+  const nav=bottomNav.current
+  const root=nav?.closest<HTMLElement>('.mk-street-page')
+  if(!nav||!root)return
+  const measure=()=>root.style.setProperty('--mk-bottom-nav-height',nav.getBoundingClientRect().height+'px')
+  measure()
+  const observer=new ResizeObserver(measure)
+  observer.observe(nav,{box:'border-box'})
+  return ()=>observer.disconnect()
+ },[])
+ const [hash,setHash]=useState(()=>location.hash)
+ const [organic,setOrganic]=useState<PromotionPostData[]>([])
+ const [orderBusinesses]=useState(()=>createPromotionOrder())
+ const [route,anchor]=hash.slice(1).split('/')
+ const offers=route==='feed-ofertas',businesses=route==='feed-negocios',inFeed=offers||businesses
+ let selected=''
+ try{selected=decodeURIComponent(anchor||'')}catch{}
+ useEffect(()=>{
+  const change=()=>{setHash(location.hash);if(location.hash.startsWith('#feed-'))window.scrollTo({top:0,behavior:'instant'})}
+  window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)
+ },[])
  const es=lang==='es'
  const [filters,setFilters]=useState(()=>readMarketplaceFilters(window.location.search)),[draft,setDraft]=useState(filters)
- const [entries,setEntries]=useState<DirectoryBusiness[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(false),[truncated,setTruncated]=useState(false),[attempt,setAttempt]=useState(0),[photoFailed,setPhotoFailed]=useState(false)
- const results=useRef<HTMLHeadingElement>(null),queryInput=useRef<HTMLInputElement>(null),rail=useRef<HTMLDivElement>(null)
- useEffect(()=>{let active=true;setLoading(true);setError(false);void marketplaceRequest('directory').then(r=>{if(active){setEntries(r.entries);setTruncated(r.truncated)}}).catch(()=>{if(active)setError(true)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[attempt])
+ const [entries,setEntries]=useState<DirectoryBusiness[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(false),[truncated,setTruncated]=useState(false),[attempt,setAttempt]=useState(0)
+ const results=useRef<HTMLHeadingElement>(null),queryInput=useRef<HTMLInputElement>(null)
+ useEffect(()=>{let active=true;setLoading(true);setError(false);void marketplaceRequest(filters.q||filters.categoria?'directory?'+new URLSearchParams({q:filters.q,categoria:filters.categoria}):'directory').then(r=>{if(active){setEntries(r.entries);setTruncated(r.truncated)}}).catch(()=>{if(active)setError(true)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[attempt,filters.q,filters.categoria])
  useEffect(()=>{const restore=()=>{const value=readMarketplaceFilters(window.location.search);setFilters(value);setDraft(value)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
  function apply(value:MarketplaceFilters,scroll=true){
   const next=normalizeMarketplaceFilters(value);setFilters(next);setDraft(next)
-  window.history.replaceState(window.history.state,'','/'+marketplaceQuery(next)+(scroll?'#descubrir':''))
-  if(scroll)requestAnimationFrame(()=>{results.current?.focus({preventScroll:true});results.current?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})})
+  window.history.replaceState(window.history.state,'','/'+marketplaceQuery(next)+(inFeed?'#'+route:scroll?'#descubrir':''))
+  setHash(location.hash)
+  if(scroll&&!inFeed)requestAnimationFrame(()=>{results.current?.focus({preventScroll:true});results.current?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})})
  }
  const submit=(event:FormEvent)=>{event.preventDefault();apply(draft)}
- const searchIndex=useMemo(()=>entries.map(b=>({business:b,text:fold([b.name,b.nameEn,b.nameEs,b.description,b.descriptionEn,b.descriptionEs,b.categoryLabel,...b.services.map(i=>i.name+' '+i.nameEn+' '+i.nameEs)].join(' '))})),[entries])
- const visible=useMemo(()=>{const query=fold(filters.q);return searchIndex.filter(({business:b,text})=>(!filters.categoria||b.category===filters.categoria)&&(!filters.municipio||b.municipalities.includes(filters.municipio))&&(!query||text.includes(query))).map(row=>row.business)},[searchIndex,filters])
+ const availability=useMarketplaceAvailability(filters,entries,es)
+ const eligibleOffers=useMemo(()=>organic.filter(p=>(!p.ends||p.ends>Date.now())&&matchesCatalog(filters,p.slug,p.catalogItem)&&matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(' ')})),[organic,filters])
+ const visible=useMemo(()=>{
+  const eligible=entries.filter(b=>matchesBusiness(filters,b)||eligibleOffers.some(p=>p.slug===b.slug))
+  const ranked=orderBusinesses(eligible.map(b=>({id:b.slug,b}))).map(row=>row.b)
+  return startFeedAt(ranked,businesses?selected:undefined,b=>b.slug)
+ },[entries,filters,eligibleOffers,orderBusinesses,businesses,selected])
  const filtered=Boolean(filters.q||filters.municipio||filters.categoria),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
- return <div className="mk-root">
+ return <div className={`mk-root mk-street-page${inFeed?" mk-wide-feed":""}`}>
+  <CalleBoricuaBackdrop/>
   <a className="mk-skip" href="#marketplace-content">{es?'Ir al contenido':'Skip to content'}</a>
-  <MarketplaceHeader lang={lang} setLang={setLang}/>
+  <MarketplaceHeader signedIn={signedIn} lang={lang} setLang={setLang}/>
   <main id="marketplace-content" tabIndex={-1}>
-   <section className="mk-hero" aria-labelledby="mk-title"><figure className="mk-hero-photo">{!photoFailed&&<img src="/marketplace/old-san-juan-1800.webp" srcSet="/marketplace/old-san-juan-960.webp 960w, /marketplace/old-san-juan-1800.webp 1800w" sizes="100vw" width={1800} height={1349} alt={es?'La Fortaleza y el Paseo de la Princesa en el Viejo San Juan, Puerto Rico':'La Fortaleza and Paseo de la Princesa in Old San Juan, Puerto Rico'} decoding="async" fetchPriority="high" onError={()=>setPhotoFailed(true)}/>}</figure>
-    <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1><p className="mk-lead">{es?'Servicios, productos, ofertas y mucho más.':'Services, products, offers and more.'}<br/>{es?'Todo el talento local, en un solo lugar.':'All the local talent, in one place.'}</p></div>
-    {photoFailed&&<p className="mk-photo-error" role="note">{es?'No se pudo cargar la fotografía. Puedes seguir explorando.':'The photograph could not load. You can keep exploring.'}</p>}
-    <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><form className="mk-search" role="search" onSubmit={submit}>
-     <label className="mk-query-field"><span className="mk-sr-only">{es?'¿Qué estás buscando?':'What are you looking for?'}</span><Search aria-hidden="true" size={20}/><input type="search" ref={queryInput} name="q" maxLength={120} autoComplete="off" placeholder={es?'Buscar negocios, servicios o productos…':'Search businesses, services or products…'} value={draft.q} onChange={e=>setDraft({...draft,q:e.target.value})}/></label>
-     <label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio':'Municipality'}</span><MapPin aria-hidden="true" size={18}/><select name="municipio" value={draft.municipio} onChange={e=>setDraft({...draft,municipio:e.target.value})}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label>
-     <button className="mk-search-button" type="submit" aria-label={es?'Buscar':'Search'}><Search size={23} aria-hidden="true"/></button>
-    </form></section></div>
-    <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir">{es?'Explorar ahora':'Explore now'}<ArrowRight size={17}/></a></aside></div>
-    <section className="mk-categories" aria-labelledby="mk-categories-title"><h2 className="mk-sr-only" id="mk-categories-title">{es?'Explora por categoría':'Explore by category'}</h2><div className="mk-category-list" role="group" aria-label={es?'Categorías':'Categories'}><button type="button" aria-pressed={!filters.categoria} onClick={()=>apply({...draft,categoria:''},false)}><Compass size={19}/>{es?'Todas':'All'}</button>{marketplaceCategories.map((category,index)=>{const Icon=categoryIcons[index];return <button type="button" key={category.id} aria-pressed={filters.categoria===category.id} onClick={()=>apply({...draft,categoria:filters.categoria===category.id?'':category.id},false)}><Icon size={19} aria-hidden="true"/>{category[lang]}</button>})}</div></section>
+   <section hidden={inFeed} className="mk-hero" aria-labelledby="mk-title">
+    <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1><p className="mk-lead">{es?'Servicios, productos, ofertas y mucho más.':'Services, products, offers and much more.'}<br/>{es?'Todo el talento local, en un solo lugar.':'All local talent, in one place.'}</p></div>
+    <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput}/></section></div>
+    <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir"><MarketplaceActionLabel text={es?'Explorar ahora':'Explore now'}/></a></aside></div>
     </div></section>
-   <div className="mk-shell mk-main-content"><MarketplaceSponsored lang={lang}/><section className="mk-featured" aria-labelledby="descubrir"><div className="mk-section-heading"><div><h2 ref={results} id="descubrir" tabIndex={-1}>{es?'Negocios en ':'Businesses in '}{filters.municipio||'Puerto Rico'}</h2><p>{es?'Descubre servicios y productos publicados por los negocios.':'Discover services and products published by businesses.'}</p></div><a href="#buscar">{es?'Ver todos':'View all'}<ArrowRight size={16}/></a></div>
+   <div className="mk-shell mk-main-content mk-feed-home">
     {filtered&&<div className="mk-applied"><div aria-label={es?'Selección actual':'Current selection'}>{filters.q&&<span>“{filters.q}”</span>}{filters.municipio&&<span><MapPin size={16}/>{filters.municipio}</span>}{selectedCategory&&<span>{selectedCategory[lang]}</span>}</div><button type="button" onClick={()=>{apply(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}><X size={17}/>{es?'Limpiar filtros':'Clear filters'}</button></div>}
-    {loading?<div className="mk-loading" role="status"><div/><div/><div/><span>{es?'Cargando negocios…':'Loading businesses…'}</span></div>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:visible.length?<div className="mk-business-carousel"><div ref={rail} className="mk-business-rail">{visible.map(b=><MarketplaceBusinessCard key={b.slug} business={b} lang={lang}/>)}</div>{visible.length>1&&<div className="mk-carousel-controls"><button aria-label={es?'Negocios anteriores':'Previous businesses'} onClick={()=>rail.current?.scrollBy({left:-320,behavior:'smooth'})}><ChevronLeft size={21}/></button><button aria-label={es?'Más negocios':'More businesses'} onClick={()=>rail.current?.scrollBy({left:320,behavior:'smooth'})}><ChevronRight size={21}/></button></div>}</div>:<div className="mk-empty mk-business-empty"><Store aria-hidden="true" size={32}/><div><h3>{es?(filtered?'No encontramos negocios con estos filtros.':'Los negocios locales tendrán su espacio aquí.'):(filtered?'No businesses match these filters.':'A place for local businesses.')}</h3><p role="status">{es?(filtered?'Prueba otro municipio, categoría o búsqueda.':'Todavía no hay negocios públicos disponibles en el directorio.'):(filtered?'Try another municipality, category or search.':'There are no public businesses available in the directory yet.')}</p></div><a className="mk-create-link" href="/crear">{es?'Crear mi página':'Create my website'}<ArrowRight size={17}/></a></div>}
+    {inFeed&&<a className="mk-feed-back" href="#marketplace-content"><ChevronLeft size={20}/> Marketplace</a>}
+    <section id="promociones" hidden={businesses} className="mk-promotions" aria-labelledby="mk-promotions-title">
+     <div className="mk-section-heading"><h2 id="mk-promotions-title">{offers?(es?'Ofertas':'Offers'):(es?'Patrocinados':'Sponsored')}</h2>{!offers&&<a href="#feed-ofertas" aria-label={es?'Ver ofertas':'View offers'}><ChevronRight/></a>}</div>
+     {availability.available?<PromotionFeed es={es} filters={filters} layout={offers?'offers':'rail'} selected={offers?selected:undefined} onOrganic={setOrganic}/>:availability.notice}
+    </section>
+    <section hidden={offers} className="mk-featured" aria-labelledby="descubrir"><div className="mk-section-heading"><h2 ref={results} id="descubrir" tabIndex={-1}>{es?'Negocios':'Businesses'}</h2>{!businesses&&<a href="#feed-negocios" aria-label={es?'Ver negocios':'View businesses'}><ChevronRight/></a>}</div>
+
+    {loading?<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail={businesses?undefined:'directory'}/>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:!availability.available?availability.notice:visible.length?(businesses?<div className="mk-directory-feed">{visible.map(b=><div key={b.slug}><BusinessFeedPost business={b} lang={lang} items={b.services.filter(i=>matchesCatalog(filters,b.slug,i))}/>
+      {eligibleOffers.filter(p=>p.slug===b.slug).map(p=><a className="mk-organic-link" key={p.id} href={'/?promo='+encodeURIComponent(p.id)+'#promociones'}>{p.title}<ChevronRight size={18}/></a>)}</div>)}</div>:
+     <div className="mk-feed-rail mk-directory-rail">{visible.map(b=>{
+      const img=b.heroUrl||b.services.find(i=>i.imageUrl)?.imageUrl||b.logoUrl
+      return <a className="mk-feed-tile" key={b.slug} href={'#feed-negocios/'+encodeURIComponent(b.slug)}>{img?<img src={img} loading="lazy" alt=""/>:<span className="mk-no-media"><Store/></span>}<strong>{businessName(b,lang)}</strong>{!!b.municipalities.length&&<small><MapPin size={13}/>{b.municipalities.join(' · ')}</small>}</a>
+     })}</div>):<div className="mk-empty mk-business-empty"><Store aria-hidden="true" size={32}/><div><h3>{es?(filtered?'No encontramos negocios con estos filtros.':'Los negocios locales tendrán su espacio aquí.'):(filtered?'No businesses match these filters.':'A place for local businesses.')}</h3><p role="status">{es?(filtered?'Prueba otro municipio, categoría o búsqueda.':'Todavía no hay negocios públicos disponibles en el directorio.'):(filtered?'Try another municipality, category or search.':'There are no public businesses available in the directory yet.')}</p></div><a className="mk-create-link" href="/crear">{es?'Crear mi página':'Create my website'}<ArrowRight size={17}/></a></div>}
     {truncated&&<p className="mk-directory-note" role="note">{es?'Se muestra una selección limitada del directorio; los filtros se aplican a los negocios cargados.':'A limited directory selection is shown; filters apply to loaded businesses.'}</p>}
    </section>
-   <section className="mk-business-cta" aria-labelledby="mk-business-title"><div><h2 id="mk-business-title">{es?'¿Tienes un negocio?':'Have a business?'}</h2><p>{es?'Elige una plantilla y personaliza la página de tu negocio en el Builder.':'Choose a template and customize your business website in the Builder.'}</p></div><ul><li><Check size={16}/>{es?'Página web profesional':'Professional website'}</li><li><Check size={16}/>{es?'Catálogo de servicios y productos':'Service and product catalog'}</li><li><Check size={16}/>{es?'Reservas, pagos y más':'Bookings, payments and more'}</li></ul><a href="/crear">{es?'Crear mi página web':'Create my website'}<ArrowRight size={18}/></a></section>
-   <div className="mk-community-grid"><section id="promociones" className="mk-promotions" aria-labelledby="mk-promotions-title"><div className="mk-section-heading"><div><h2 id="mk-promotions-title">{es?'Centro de Promociones':'Promotion Center'}</h2><p>{es?'Ofertas de los negocios de Puerto Rico.':'Offers from Puerto Rico businesses.'}</p></div><Tag size={24}/></div><div className="mk-quiet-empty"><h3>{es?'Aún no hay promociones publicadas.':'No promotions published yet.'}</h3><p>{es?'Las ofertas aparecerán con sus precios, condiciones y fechas reales.':'Offers will appear with their actual prices, terms and dates.'}</p></div></section>
-    <aside className="mk-local-context" aria-labelledby="mk-local-title"><MapPin size={24}/><h2 id="mk-local-title">{es?'Encuentra tu próximo lugar':'Find your next local spot'}</h2><p className="mk-selected-town">{filters.municipio||'Puerto Rico'}</p><p>{es?'Elige un negocio para ver su catálogo y sus opciones de reserva.':'Choose a business to see its catalog and booking options.'}</p><a href="#buscar">{es?'Buscar por municipio':'Search by municipality'}<ArrowRight size={16}/></a></aside></div>
-   {visible.some(b=>b.locations.some(l=>l.mapsUrl))&&<section className="mk-location-list" aria-label={es?'Ubicaciones de negocios':'Business locations'}>{visible.flatMap(b=>b.locations.filter(l=>l.mapsUrl).map((l,i)=><a key={b.slug+i} href={l.mapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={18}/><span>{businessName(b,lang)}<small>{l.address||l.name}</small></span><ArrowRight size={17}/></a>))}</section>}
+   <section hidden={inFeed} className="mk-business-cta" aria-labelledby="mk-business-title"><div><h2 id="mk-business-title">{es?'¿Tienes un negocio?':'Have a business?'}</h2><p>{es?'Elige una plantilla y personaliza la página de tu negocio en el Builder.':'Choose a template and customize your business website in the Builder.'}</p></div><ul><li><Check size={16}/>{es?'Página web profesional':'Professional website'}</li><li><Check size={16}/>{es?'Catálogo de servicios y productos':'Service and product catalog'}</li><li><Check size={16}/>{es?'Reservas, pagos y más':'Bookings, payments and more'}</li></ul><a href="/crear"><MarketplaceActionLabel text={es?'Crear mi página web':'Create my website'}/></a></section>
+   <section hidden={inFeed} className="mk-local-context" aria-labelledby="mk-advertisers">
+    <h2 id="mk-advertisers">{es?'Publicidad para marcas externas':'Advertising for external brands'}</h2>
+    <p>{es?'Regístrate en el Marketplace para crear anuncios patrocinados desde tu perfil.':'Register on the Marketplace to create sponsored ads from your profile.'}</p>
+    <a href="/cuenta?modo=crear#publicidad">{es?'Crear un anuncio patrocinado':'Create a sponsored ad'}<ArrowRight size={16}/></a>
+   </section>
+   {!inFeed&&visible.some(b=>b.locations.some(l=>l.mapsUrl))&&<section className="mk-location-list" aria-label={es?'Ubicaciones de negocios':'Business locations'}>{visible.flatMap(b=>b.locations.filter(l=>l.mapsUrl).map((l,i)=><a key={b.slug+i} onClick={()=>trackDirectoryDirections(b.slug,l.id)} href={l.mapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={18}/><span>{businessName(b,lang)}<small>{l.address||l.name}</small></span><ArrowRight size={17}/></a>))}</section>}
    </div></main>
-  <footer className="mk-shell mk-footer"><div><a href="/" className="mk-footer-logo"><AdaptiveLogo alt="WebFactory PR"/></a><p>{es?'Conecta con lo que se hace aquí.':'Connect with what is made here.'}</p><small>© 2026 WebFactory PR</small></div><nav aria-label={es?'Información y enlaces':'Information and links'}><a href="/crear">{es?'Crear mi página':'Create my website'}</a><a href="/client-admin">{es?'Portal del negocio':'Business portal'}</a><a href="/privacy">{es?'Privacidad':'Privacy'}</a><a href="/terms">{es?'Términos':'Terms'}</a><a href="/refund-policy">{es?'Reembolsos':'Refunds'}</a><a href="/copyright">{es?'Copyright y reclamaciones':'Copyright complaints'}</a><a href="mailto:info@webfactorypr.com">info@webfactorypr.com</a><FeedbackPreferences lang={lang}/></nav></footer>
-  <nav className="mk-bottom-nav" aria-label={es?'Navegación móvil':'Mobile navigation'}><a href="/" aria-current="page"><Home size={21}/>{es?'Inicio':'Home'}</a><a href="#buscar"><Search size={21}/>{es?'Buscar':'Search'}</a><a href="#promociones"><Tag size={21}/>{es?'Ofertas':'Offers'}</a><a href="/crear"><Store size={21}/>{es?'Mi negocio':'My business'}</a><a href="/cuenta"><UserRound size={21}/>{es?'Cuenta':'Account'}</a></nav>
+  <footer hidden={inFeed} className="mk-shell mk-footer"><div><a href="/" className="mk-footer-logo"><AdaptiveLogo alt="WebFactory PR"/></a><p>{es?'Conecta con lo que se hace aquí.':'Connect with what is made here.'}</p><small>© 2026 WebFactory PR</small></div><nav aria-label={es?'Información y enlaces':'Information and links'}><a href="/crear">{es?'Crear mi página':'Create my website'}</a><a href="/client-admin">{es?'Portal del negocio':'Business portal'}</a><a href="/privacy">{es?'Privacidad':'Privacy'}</a><a href="/terms">{es?'Términos':'Terms'}</a><a href="/refund-policy">{es?'Reembolsos':'Refunds'}</a><a href="/copyright">{es?'Copyright y reclamaciones':'Copyright complaints'}</a><a href="mailto:info@webfactorypr.com">info@webfactorypr.com</a><FeedbackPreferences lang={lang}/></nav></footer>
+  <nav ref={bottomNav} className="mk-bottom-nav" aria-label={es?'Navegación móvil':'Mobile navigation'}>{signedIn
+    ? <a href="/cuenta#mi-perfil"><UserRound size={21} aria-hidden="true"/>{es?'Mi perfil':'My profile'}</a>
+    : <a href="#marketplace-content" aria-current={!inFeed?'page':undefined}><Home size={21} aria-hidden="true"/>{es?'Inicio':'Home'}</a>}<a href="#feed-ofertas" aria-current={offers?"page":undefined}><Tag size={21}/>{es?'Ofertas':'Offers'}</a><a href="#feed-negocios" aria-current={businesses?"page":undefined}><Store size={21}/>{es?'Negocios':'Businesses'}</a></nav>
  </div>
 }

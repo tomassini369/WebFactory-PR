@@ -148,3 +148,44 @@ test("missing or malformed provider users cannot become authenticated UI users",
   assert.equal(publicIdentityUser({email:"a@example.com"}),null);
   assert.equal(publicIdentityUser({id:"id"}),null);
 });
+
+test("registration discards all session cookies even on successful verification",async t=>{
+ const context=contextFor();
+ setNetlify(t,{context});
+ const user=await withHttpOnlyIdentityCookies(context,async()=>{
+  for(const name of ['nf_jwt','nf_refresh','__Host-wf-session'])context.cookies.set({name,value:'fixture'});
+  return {id:'registered'};
+ },{issueCookies:false});
+ assert.equal(user.id,'registered');
+ assert.deepEqual(context.writes,[]);
+});
+
+test('email confirmation only starts protected sessions for completed Marketplace accounts',async t=>{
+ const {confirmMarketplaceAccount}=await import('./confirm-marketplace-account.mjs');
+ const {consumerKey}=await import('./marketplace.mjs');
+ const {CONSUMER_POLICY_VERSION}=await import('./consumer-policy.mjs');
+ const context=contextFor(),url='https://example.com/.netlify/identity';
+ setNetlify(t,{context});
+ let profile=null;
+ const store={get:async key=>{assert.equal(key,consumerKey('registered'));return profile}};
+ t.mock.method(globalThis,'fetch',async (endpoint,options)=>{
+  if(endpoint===url+'/verify'){
+   assert.deepEqual(JSON.parse(options.body),{type:'signup',token:'fixture'});
+   return Response.json({access_token:'fixture-access',refresh_token:'fixture-refresh'});
+  }
+  assert.equal(endpoint,url+'/user');
+  assert.equal(options.headers.Authorization,'Bearer fixture-access');
+  return Response.json({id:'registered',email:'new@example.invalid',confirmed_at:'2026-12-12'});
+ });
+ const confirm=issue=>confirmMarketplaceAccount('fixture',context,url,store,issue);
+ assert.equal(await confirm(assert.fail),false);
+ profile={consent:{version:CONSUMER_POLICY_VERSION},status:'minor_review'};
+ assert.equal(await confirm(assert.fail),false);
+ profile.status='active';
+ await assert.rejects(confirm(async()=>{throw new Error('session unavailable')}));
+ assert.deepEqual(context.writes,[]);
+ let issued=false;
+ assert.equal(await confirm(async user=>{assert.equal(user.id,'registered');issued=true}),true);
+ assert.equal(issued,true);
+ checkCookies(context,'fixture-access','fixture-refresh');
+});

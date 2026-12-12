@@ -1,3 +1,4 @@
+import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {cancelPendingCheckout,isStorefrontStripeOrder} from "../lib/cancel-pending-checkout.mjs";
 import {canAccessCommerce, assertCommerceAction, employeeCommerceRecord, isBusinessOwner} from "../lib/commercial-access.mjs";
 import {bookingPolicy} from '../lib/booking-policy.mjs';
@@ -167,7 +168,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       record = { ...record, status: "completed", completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
 
       const settings = site.reviewSettings || {};
-      const eligible = settings.enabled && settings.reviewUrl && (
+      const eligible = settings.enabled && (
         (record.kind === "order" && settings.includeOrders !== false) ||
         (record.kind === "booking" && settings.includeBookings !== false)
       );
@@ -184,7 +185,8 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
             email: record.customer?.email || "",
             reviewOptIn: record.customer?.reviewOptIn === true,
           },
-          reviewUrl: settings.reviewUrl,
+          verifiedExperience: true,
+          reviewUrl: reviewVisitUrl(site.siteId,record.kind,record.transactionId),
           status: "pending",
           dueAt,
           createdAt: new Date().toISOString(),

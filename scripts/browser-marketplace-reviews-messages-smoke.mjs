@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict'
+import {preview} from 'vite'
+import {chromium,webkit} from 'playwright'
+import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
+
+const port=Number(process.env.QA_PORT||5468),engine=process.env.QA_ENGINE||'chromium'
+const origin=process.env.QA_ORIGIN||'http://127.0.0.1:'+port
+const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
+const browser=await (engine==='webkit'?webkit:chromium).launch({
+ ...(engine==='chromium'&&process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{}),
+ ...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})
+})
+const reviewId='a'.repeat(64),threadId='b'.repeat(64)
+const site={siteId:'qa-fixture-business',slug:'qa-review-business',status:'published',revision:1,business:{name:'Faro Norte QA',category:'Barber'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
+const widths=(process.env.QA_WIDTHS||'390,1440').split(',').map(Number)
+async function noOverflow(page){
+ const size=await page.evaluate(()=>({w:innerWidth,s:document.documentElement.scrollWidth}))
+ assert(size.s<=size.w+1,'Page overflow: '+JSON.stringify(size))
+}
+async function checkMessageOptions(bubble) {
+ const bounds=await bubble.boundingBox()
+ const trigger=bubble.locator('.wf-chat-actions summary')
+ const button=await trigger.boundingBox()
+ assert(bounds&&button&&Math.abs(bounds.x+bounds.width-button.x-button.width)<=2&&Math.abs(bounds.y-button.y)<=2,'Options must sit at the top right of the bubble')
+ assert.equal((await trigger.innerText()).trim(),'')
+ const icon=trigger.locator('svg.lucide-ellipsis-vertical')
+ const glyph=await icon.boundingBox()
+ assert(glyph&&glyph.width<=14&&bounds.x+bounds.width-glyph.x-glyph.width<=5&&glyph.y-bounds.y<=10,'Vertical message icon must stay compact against the right edge')
+ const minimum=bubble.page().viewportSize().width<=600?44:24
+ assert(button.width>=minimum&&button.height>=minimum,'Keep the message action easy to select')
+}
+try{
+ for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
+  const es=lang==='es',t=(a,b)=>es?a:b
+  const ctx=await browser.newContext({viewport:{width,height:890},reducedMotion:'reduce',serviceWorkers:'block'})
+  await ctx.addInitScript(({lang,theme})=>{localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)},{lang,theme})
+  const page=await ctx.newPage(),errors=[],privateMessages=[],directMessages=[]
+  let review=null,actor='consumer'
+  page.on('pageerror',e=>errors.push(String(e)))
+  await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:false}}))
+  await page.route('**/.netlify/functions/**',r=>{
+   const req=r.request(),u=new URL(req.url()),route=u.pathname.split('/').at(-1),params=u.searchParams
+   const data=req.method()==='POST'?req.postDataJSON():null
+   const json=data=>r.fulfill({json:{ok:true,...data}})
+   if(route==='portal-session')return json({user:{id:'qa-'+actor,email:actor+'@example.invalid',confirmedAt:'2026-12-01',roles:[],mfa:{required:false}}})
+   if(route==='marketplace-profile')return json({profile:{name:'QA consumer',municipality:'Arecibo',needsAcceptance:false,restricted:false,revision:0,favorites:[],following:[]}})
+   if(route==='marketplace-reviews'){
+    if(data){
+     assert.equal(data.id,reviewId);assert.equal(data.scope,actor==='owner'?'owner':'experiences')
+     if(data.action==='publish'){assert.equal(actor,'consumer');assert.equal(data.rating,1);assert(data.independent);review={id:reviewId,alias:data.alias,text:data.text,rating:1,kind:'booking',status:'published',reply:'',revision:1,resolved:false}}
+     else if(data.action==='message')privateMessages.push({id:data.messageId,sender:actor==='owner'?'business':'consumer',text:data.text,sent:Date.now()})
+     else if(data.action==='reply'){assert.equal(actor,'owner');review={...review,reply:data.text,revision:review.revision+1}}
+     else if(data.action==='resolve'){assert.equal(actor,'owner');review={...review,resolved:true,revision:review.revision+1}}
+     else throw Error('Unexpected review change')
+     return json({})
+    }
+    if(params.has('id'))return json({messages:privateMessages,expiresAt:Date.now()+86400000})
+    if(params.get('scope')==='owner')return json({reviews:review?[review]:[]})
+    return json({experiences:[{id:reviewId,name:site.business.name,item:'QA service',kind:'booking',date:'2026-12-01T12:00:00Z',review}]})
+   }
+   if(route==='marketplace-messages'){
+    if(data?.action==='send'){
+     if(actor==='owner'){assert.equal(data.scope,'owner');assert.equal(data.siteId,site.siteId);assert.equal(data.id,threadId)}
+     else{assert.equal(data.slug,data.text==='Nuevo contacto QA'?'nuevo-qa':site.slug);assert.equal(data.scope,undefined)}
+    }
+    if(data?.action==='send')directMessages.push({slug:data.slug||site.slug,id:data.messageId,sender:actor==='owner'?'business':'consumer',text:data.text,sent:Date.now()})
+    if(data?.action==='edit'||data?.action==='delete'){
+     const message=directMessages.find(m=>m.id===data.messageId)
+     assert.equal(message.sender,actor==='owner'?'business':'consumer')
+     Object.assign(message,data.action==='edit'?{edited:true,text:data.text}:{deleted:true,text:''})
+    }
+    if(data)return json({})
+    if(params.get('scope')==='inbox'||params.get('scope')==='owner'&&!params.get('id'))return json({conversations:[{id:threadId,name:actor==='owner'?'QA consumer':site.business.name,slug:site.slug,unread:1,updatedAt:Date.now()}]})
+    return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
+   }
+   if(route==='marketplace-audience'){
+    const previous=params.get('week')==='previous',start=previous?'2026-11-29':'2026-12-06'
+    const days=Array.from({length:7},(_,i)=>new Date(Date.parse(start)+86400000*i).toISOString().slice(0,10))
+    const totals={visits:6,chats:1,orders:1,bookings:1,gained:2,lost:1,likes:1,saved:0,calls:0,whatsapp:1,directions:2,starts:1}
+    return json({since:Date.parse('2026-11-21'),days,totals,prior:{gained:1,lost:0},followers:2,favorites:1,sources:{feed:2,search:2,promotion:1,profile:1},promotions:[{id:'promo',label:'QA offer',...totals}],locations:[{id:'branch',label:'Arecibo',...totals}]})
+   }
+   if(route==='client-admin')return json(params.has('siteId')?{site,membership:{role:'owner',capabilities:siteRoleCapabilities('owner')},posOperations:{cashierEnabled:true,displayEnabled:true,profile:'auto',revision:0}}:{sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]})
+   if(route==='marketplace-directory')return json({entries:[{slug:'nuevo-qa',name:'Nuevo QA',category:'Barber',categoryLabel:'Barber',municipalities:[],locations:[],services:[],galleryUrls:[]}],truncated:false})
+   if(req.method()!=='GET')throw Error('Unexpected mutation: '+route)
+   return json({records:[],orders:[],bookings:[],receipts:[],customers:[],analytics:{},offers:[],ads:[],campaigns:[]})
+  })
+  try{
+   await page.goto(origin+'/cuenta#resenas',{waitUntil:'domcontentloaded'})
+   await page.getByRole('button',{name:t('Reseñar mi visita','Review my visit')}).click()
+   const detail=page.locator('#wr-detail')
+   await detail.getByRole('radio',{name:'1 / 5',exact:true}).check()
+   await detail.locator('textarea').fill('Comentario privado de prueba no; esta reseña pública verifica una visita.')
+   await detail.locator('input[name=independent]').check()
+   await detail.getByRole('button',{name:t('Publicar reseña','Publish review'),exact:true}).click()
+   await detail.getByRole('button',{name:t('Enviar mensaje privado','Send private message'),exact:true}).waitFor()
+   await detail.locator('textarea').fill('Mensaje privado de reseña QA')
+   await detail.getByRole('button',{name:t('Enviar mensaje privado','Send private message'),exact:true}).click()
+   await detail.getByRole('log').getByText('Mensaje privado de reseña QA',{exact:false}).waitFor()
+   await noOverflow(page)
+   await page.goto(origin+'/cuenta#mensajes')
+   const inbox=page.locator('.wf-private-chat')
+   await inbox.waitFor()
+   assert.equal(await page.locator('.mc-profile').count(),0)
+   const layout=await inbox.evaluate(el=>{
+    const screen=el.closest('main'),style=getComputedStyle(el)
+    return {width:screen.clientWidth,height:screen.clientHeight,viewport:[innerWidth,innerHeight],radius:style.borderRadius,
+     screenColor:getComputedStyle(screen).backgroundColor,inboxColor:style.backgroundColor}
+   })
+   assert.deepEqual([layout.width,layout.height],layout.viewport)
+   assert.equal(layout.radius,'0px')
+   assert.equal(layout.inboxColor,layout.screenColor)
+   const search=inbox.getByRole('searchbox')
+   await search.fill('sin coincidencias');assert.equal(await inbox.locator('.wf-inbox-row').count(),0);await search.fill('Faro')
+   await inbox.getByRole('button',{name:t('Editar','Edit'),exact:true}).click()
+   await inbox.locator('.wf-inbox-row').click()
+   await inbox.getByRole('button',{name:t('Listo','Done'),exact:true}).click()
+   await inbox.getByRole('button',{name:t('Filtrar conversaciones','Filter conversations')}).click()
+   await inbox.getByRole('button',{name:t('Fijadas','Pinned'),exact:true}).click()
+   assert.match(await inbox.locator('.wf-inbox-row').innerText(),/★/)
+   await inbox.getByRole('button',{name:t('Nuevo mensaje','New message')}).click()
+   const compose=inbox.getByRole('dialog')
+   await compose.getByRole('textbox',{name:t('Para','To'),exact:true}).fill('nuevo')
+   await compose.getByRole('button',{name:/Nuevo QA/}).click()
+   await compose.locator('textarea').fill('Nuevo contacto QA')
+   await compose.getByRole('button',{name:t('Enviar','Send'),exact:true}).click()
+   await inbox.getByRole('log').getByText('Nuevo contacto QA',{exact:true}).waitFor()
+   await inbox.getByRole('button',{name:t('Volver a conversaciones','Back to conversations')}).click()
+   await page.locator('.wf-private-chat').getByRole('button',{name:/Faro Norte QA/}).click()
+   await page.locator('.wf-private-chat textarea').fill('Mensaje directo QA')
+   await page.locator('.wf-private-chat form button').click()
+   await page.getByRole('log').getByText('Mensaje directo QA',{exact:true}).waitFor()
+   await noOverflow(page)
+   await checkMessageOptions(page.locator('.wf-chat-bubble[data-own=true]').last())
+   actor='owner'
+   await page.goto(origin+'/client-admin')
+   await page.locator('.gd-root').waitFor({timeout:10000}).catch(async e=>{console.error(await page.locator('body').innerText(),errors);throw e});
+   const audience=page.locator('.wf-audience')
+   await page.getByRole('button',{name:t('Ver audiencia','View audience')}).click()
+   await audience.getByText('QA offer',{exact:true}).waitFor()
+   await audience.getByRole('combobox').selectOption('previous')
+   await audience.getByText('Arecibo',{exact:true}).waitFor()
+   await noOverflow(page)
+   await audience.getByRole('button',{name:t('Reseñas','Reviews')}).click()
+   const reviews=page.locator('.wf-reviews')
+   await reviews.getByRole('button',{name:t('Requieren atención','Need attention'),exact:true}).click()
+   await reviews.getByRole('button',{name:t('Abrir reseña','Open review'),exact:true}).click()
+   await detail.getByRole('log').getByText('Mensaje privado de reseña QA',{exact:false}).waitFor()
+   await detail.getByRole('button',{name:t('Respuesta pública','Public reply'),exact:true}).click()
+   await detail.locator('textarea').fill('Respuesta pública de prueba')
+   await detail.getByRole('button',{name:t('Publicar respuesta','Publish reply'),exact:true}).click()
+   await detail.getByText('Respuesta pública de prueba',{exact:true}).waitFor()
+   await detail.getByRole('button',{name:t('Marcar como atendida','Mark as addressed'),exact:true}).click()
+   await reviews.getByText(t('No hay reseñas en esta sección.','No reviews in this section.'),{exact:true}).waitFor()
+   await noOverflow(page)
+   if(!await page.locator('.gd-navigation').isVisible())await page.locator('.gd-menu-toggle').click()
+   await page.locator('.gd-navigation').getByRole('button',{name:/^(Mensajes|Messages)( \(\d+\))?$/}).click()
+   await page.locator('.wf-private-chat').getByRole('button',{name:/QA consumer/}).click()
+   await page.getByRole('log').getByText('Mensaje directo QA',{exact:true}).waitFor()
+   await page.locator('.wf-private-chat textarea').fill('Respuesta privada QA')
+   await page.locator('.wf-private-chat form button').click()
+   await page.getByRole('log').getByText('Respuesta privada QA',{exact:true}).waitFor()
+   const own=page.locator('.wf-chat-bubble[data-own=true]').last()
+   await checkMessageOptions(own)
+   await own.getByLabel(t('Opciones del mensaje','Message options'),{exact:true}).click()
+   await own.getByRole('button',{name:t('Editar','Edit'),exact:true}).click()
+   assert.equal(await own.locator('.wf-chat-actions').evaluate(menu=>menu.open),false,'Selecting Edit closes the message menu')
+   await own.getByRole('textbox').fill('Respuesta corregida')
+   await own.getByRole('button',{name:t('Guardar','Save'),exact:true}).click()
+   await own.getByText('Respuesta corregida',{exact:true}).waitFor()
+   await own.getByLabel(t('Opciones del mensaje','Message options'),{exact:true}).click()
+   page.once('dialog',dialog=>dialog.accept())
+   await own.getByRole('button',{name:t('Eliminar para ambos','Delete for both')}).click()
+   await own.getByText(t('Mensaje eliminado','Message deleted'),{exact:true}).waitFor()
+   page.once('dialog',dialog=>dialog.accept())
+   await page.getByRole('button',{name:t('Eliminar chat para mí','Delete chat for me')}).click()
+   await page.locator('.wf-inbox-row').first().waitFor()
+   assert.equal(await page.locator('.wf-private-chat').getByText('Mensaje privado de reseña QA',{exact:true}).count(),0)
+   await noOverflow(page)
+   assert.deepEqual(errors,[])
+   console.log('PASS verified reviews, owner triage and replies, separate private conversations',engine,width,theme,lang)
+  }finally{await ctx.close()}
+ }
+}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

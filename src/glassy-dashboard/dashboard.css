@@ -53,8 +53,8 @@ html body #root .gd-root .gd-content h2{font-size:22px;font-weight:550;line-heig
 html body #root .gd-root .gd-content h3{font-size:17px;font-weight:550;line-height:1.4}
 html body #root .gd-root .gd-content :is(p,label,small,dt,dd,.ca-note,.bcc-note,.wfa-updated){color:var(--gd-muted);font-weight:400;letter-spacing:normal;line-height:1.6}
 html body #root .gd-root .gd-content :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]){background:var(--gd-field)!important;color:var(--text)!important;border:1px solid var(--pg-line)!important;border-radius:16px!important;font:400 16px/1.45 ui-sans-serif,system-ui;padding:12px;min-height:46px;max-width:100%}
-html body #root .gd-root .gd-content :is(button,.ca-primary-link):not(.pos-product){color:var(--text);background:var(--surface-2);border:1px solid var(--pg-line);border-radius:999px;min-height:44px;padding:10px 16px;font:500 14px/1.35 ui-sans-serif,system-ui;white-space:normal;cursor:pointer;box-shadow:none}
-html body #root .gd-root .gd-content :is(button,.ca-primary-link):hover{background:var(--surface-3)}
+html body #root .gd-root .gd-content :is(button,.ca-primary-link):not(.pos-product):not(:where(.wf-data-chart-bars > button)){color:var(--text);background:var(--surface-2);border:1px solid var(--pg-line);border-radius:999px;min-height:44px;padding:10px 16px;font:500 14px/1.35 ui-sans-serif,system-ui;white-space:normal;cursor:pointer;box-shadow:none}
+html body #root .gd-root .gd-content :is(button,.ca-primary-link):not(:where(.wf-data-chart-bars > button)):hover{background:var(--surface-3)}
 html body #root .gd-root .gd-content :is(button,input,select,textarea):disabled{opacity:.6;cursor:not-allowed}
 html body #root .gd-root .gd-content :is(.ca-grid,.wfa-grid,.wfa-stats){gap:20px}
 html body #root .gd-root .gd-content :is(.ca-list article,.ca-transactions article,.wfa-checks>div,.bcc-activity,.bcc-bookings article){background:var(--surface)!important;color:var(--text);border-color:var(--stroke-2)!important;border-radius:16px;padding:14px}
@@ -260,3 +260,12 @@ html body #root .gd-root[data-glass-style=liquid] .gd-content .wf-portal-panel::
 }
 
 .gd-root .gd-glass-distortion{grid-template-columns:minmax(0,1fr) auto;align-items:center}.gd-root .gd-glass-distortion output{font-variant-numeric:tabular-nums}.gd-root .gd-glass-distortion input[type=range]{grid-column:1/-1;width:100%;min-width:0;height:44px;accent-color:var(--accent)}
+
+/* Keep secondary portal dialogs consistent with the dashboard close control. */
+.gd-root .gd-drawer > header { margin: -18px -18px 12px 0; align-items: flex-start }
+.gd-root .gd-drawer > header > div { min-width: 0; overflow-wrap: anywhere }
+.gd-root .gd-drawer > header button { display: grid; place-items: center; height: 44px; padding: 0; background: transparent; border: 0 }
+.gd-root .gd-drawer > header button svg { box-sizing: content-box; width: 14px; height: 14px; padding: 6px; border: 1px solid var(--pg-line); border-radius: 50%; background: var(--surface-2) }
+.gd-root .wf-original-receipt .inspector-header { align-items: flex-start; padding: 6px 6px 6px 16px }
+.gd-root .wf-original-receipt .inspector-title { align-self: center }
+.gd-root .wf-original-receipt .inspector-close-btn { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; font-size: 14px; border: 0; border-radius: 50%; background: radial-gradient(circle, #e2e8f0 13px, transparent 14px); color: #334155 }

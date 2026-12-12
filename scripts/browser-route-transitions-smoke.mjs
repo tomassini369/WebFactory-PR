@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 const server=await createServer({server:{host:'127.0.0.1',port:5198,strictPort:true}});await server.listen()
-const browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:undefined);const page=await browser.newPage();const origin='http://127.0.0.1:5198'
+const browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:undefined);const page=await browser.newPage({serviceWorkers:'block'});const origin='http://127.0.0.1:5198'
 let documents=0;const errors=[];let signedIn=false
 page.on('request',req=>{if(req.resourceType()==='document'&&req.frame()===page.mainFrame())documents++})
 page.on('pageerror',e=>errors.push(e.message))

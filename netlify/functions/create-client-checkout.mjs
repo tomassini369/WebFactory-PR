@@ -1,3 +1,4 @@
+import {audienceDay,linkedVisit} from '../lib/marketplace-audience.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import {isBasicMembership,membershipAllowsCapability} from "../../shared/membership-plans.mjs";
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
@@ -162,7 +163,9 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       const bookingInvoice=calculateTax({amountCents:full,taxable:service.taxable!==false,taxRateOverride:service.taxRateOverride??null,config:site.taxConfig||{}});
       bookingTotalCents=bookingInvoice.totalCents;bookingTaxCents=bookingInvoice.taxCents;
     }
+    const originVisit=!kiosk&&await linkedVisit(clientCommerceStore(),site.siteId,payload.marketplaceVisit).catch(()=>null);
     let record = {
+      ...(originVisit?{marketplaceOrigin:{source:originVisit.source,promotion:originVisit.promotion}}:{}),
       transactionId, siteId: site.siteId, kind, customer, items, locationId, locationName: selectedLocation?.name || "", holdId: hold?.holdId || "",
       ...(series?{seriesId:series.id,seriesOccurrence:series.occurrence}:{}),
       serviceId: balanceBooking?.serviceId || hold?.serviceId || "", employeeId: balanceBooking?.employeeId || hold?.employeeId || "", start: hold?.start || "", end: hold?.end || "",
@@ -176,6 +179,9 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
 
+    if(originVisit){
+      await clientCommerceStore().setJSON(site.siteId+'/marketplace-audience/'+audienceDay(Date.now())+'/checkout-'+transactionId,{kind:'checkout',transactionId},{onlyIfNew:true}).catch(()=>{});
+    }
     if(record.bookingCode){
       // Index by the public reference, but require the separate 6-digit private
       // PIN (or existing private link) to read any booking in a public kiosk.

@@ -1,0 +1,737 @@
+/*
+ * Inspired by: From Uiverse.io by Cobp - https://uiverse.io/Cobp/great-fish-97
+ * MIT License, Copyright (c) Cobp (Fabio Cobb)
+ *
+ * "Calle Boricua" v2 – backdrop ambiental para el hero de WebFactory PR.
+ *  - Día (tema light) / Noche (tema dark), siguiendo html[data-wf-theme].
+ *  - Al cambiar de tema, el día se revela/oculta con un clip-path circular que
+ *    nace del sol (la "linterna" del original, convertida en amanecer/atardecer).
+ *  - Movimiento sutil tipo screensaver de Roku: parallax lento (calle, montañas,
+ *    nubes), estrellas que titilan, ventanas que se encienden, faroles, coquí,
+ *    pájaros y alguna estrella fugaz. Todo con transform/opacity.
+ * Prefijo .cb- para no chocar con .mk-*, .wf-*, .ca-*.
+ */
+
+/* ───────────────────────── Escena ───────────────────────── */
+.cb-scene {
+  --cb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --cb-theme-duration: 1.8s;
+  /* posición del sol/luna: también es el origen del amanecer/atardecer */
+  --cb-sun-x: var(--wf-sun-x, 63%);   /* theme-auto.js lo mueve según la hora real */
+  --cb-sun-y: var(--wf-sun-y, 15%);
+  --cb-hq-x: 72%;           /* posición del edificio principal */
+  position: absolute;
+  inset: 0;
+  z-index: -1;               /* detrás del contenido: el hero necesita isolation: isolate */
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+  /* 1em = escala de la escena (una cuadra mide 36em) */
+  font-size: var(--cb-scale, clamp(8px, 0.55vw + 5px, 15px));
+  background: #070b14;
+}
+.cb-scene *,
+.cb-scene *::before,
+.cb-scene *::after { position: absolute; }
+
+.cb-world { inset: 0; }
+
+/* ── Paleta NOCHE ── */
+.cb-world--night {
+  --cb-sky: linear-gradient(to bottom, #050914 0%, #0b1529 45%, #18284a 100%);
+  --cb-cloud-o: 0.06;
+  --cb-cerro: #0f1a34; --cb-cerro2: #0b142b;
+  --cb-b1: #1a2138; --cb-b2: #1e2642; --cb-b3: #171e33; --cb-b4: #1c2440; --cb-b5: #192036;
+  --cb-c1: #121829; --cb-c2: #141a2e; --cb-c3: #111626; --cb-c4: #13192c; --cb-c5: #111727;
+  --cb-marco: #283150; --cb-losa: #2a3352; --cb-hierro: #070b16;
+  --cb-moldura: rgba(255, 255, 255, 0.04); --cb-shade: rgba(0, 0, 0, 0.3);
+  --cb-p1: #0b1020; --cb-p2: #0b1020; --cb-p3: #080c19; --cb-p4: #0b1020; --cb-p5: #0b1020;
+  --cb-vit: #f5b453; --cb-vit2: #e9a443;       /* vitrinas encendidas */
+  --cb-v1: #0e1324; --cb-v2: #0e1324; --cb-v3: #0e1324; --cb-v4: #0e1324; --cb-v5: #0e1324;
+  --cb-t1: #232b47; --cb-t2: #1f2742; --cb-t3: #262e4b; --cb-t4: #222a45; --cb-t5: #1f2742;
+  --cb-stripe: rgba(255, 255, 255, 0.04);
+  --cb-adoquin: #141b31; --cb-junta: #0a0e1c; --cb-acera: #262d45; --cb-acera-top: #323a56;
+  --cb-farol: #ffd98a; --cb-glow: rgba(255, 205, 120, 0.22);
+  /* sede WebFactory */
+  --cb-hq-wall: #1b2747; --cb-hq-trim: #2a3c68; --cb-hq-cornice: #0c1429;
+  --cb-hq-glass: #cfe2ff; --cb-hq-door: #0a1020; --cb-hq-win: #0e1324;
+  --cb-hq-awn1: #1d2c50; --cb-hq-awn2: #26385f;
+  --cb-hq-sign-glow: 0 0 1.2em rgba(150, 195, 255, 0.55), 0 0 4em rgba(60, 134, 246, 0.35);
+  --cb-hq-lobby-glow: 0 0 2.5em rgba(150, 195, 255, 0.35);
+  /* tráfico y aves */
+  --cb-beam-o: 1;
+  --cb-bird: #9fb1ca; --cb-bird-o: 0.35;
+}
+
+/* ── Paleta DÍA ── */
+.cb-world--day {
+  --cb-sky: linear-gradient(to bottom, #3c9ad8 0%, #8fd3ee 55%, #ffe6bd 100%);
+  --cb-cloud-o: 0.95;
+  --cb-cerro: #4e9a69; --cb-cerro2: #77bb8a;
+  --cb-b1: #ee7f9a; --cb-b2: #f6c453; --cb-b3: #3cbcb4; --cb-b4: #f28b61; --cb-b5: #6fa8dc;
+  --cb-c1: #cf5f7c; --cb-c2: #d9a032; --cb-c3: #29958e; --cb-c4: #d06a40; --cb-c5: #4f86bd;
+  --cb-marco: #fbf6ea; --cb-losa: #e9dfc8; --cb-hierro: #1f2a33;
+  --cb-moldura: rgba(255, 255, 255, 0.4); --cb-shade: rgba(0, 0, 0, 0.18);
+  --cb-p1: #1f7a6a; --cb-p2: #2b5e9e; --cb-p3: #8b3a2b; --cb-p4: #1f6f78; --cb-p5: #a2462e;
+  --cb-vit: #cdeef5; --cb-vit2: #cdeef5;
+  --cb-v1: #2f7d5b; --cb-v2: #2b5e9e; --cb-v3: #f3efe6; --cb-v4: #1f6f78; --cb-v5: #f3efe6;
+  --cb-t1: #d64545; --cb-t2: #2b5e9e; --cb-t3: #d64545; --cb-t4: #f4f1ea; --cb-t5: #2b5e9e;
+  --cb-stripe: rgba(255, 255, 255, 0.5);
+  --cb-adoquin: #3d6e8f; --cb-junta: #2a4d66; --cb-acera: #c9c2b3; --cb-acera-top: #e6e0d2;
+  --cb-farol: #dfe6ea; --cb-glow: transparent;
+  --cb-hq-wall: #f4f8fe; --cb-hq-trim: #285fa6; --cb-hq-cornice: #102237;
+  --cb-hq-glass: #cdeef5; --cb-hq-door: #102237; --cb-hq-win: #285fa6;
+  --cb-hq-awn1: #285fa6; --cb-hq-awn2: #ffffff;
+  --cb-hq-sign-glow: 0 0.3em 0.8em rgba(16, 34, 55, 0.25);
+  --cb-hq-lobby-glow: none;
+  --cb-beam-o: 0;
+  --cb-bird: #24364b; --cb-bird-o: 0.75;
+
+  /* oculto en dark: se encoge hacia el sol */
+  clip-path: circle(0% at var(--cb-sun-x) var(--cb-sun-y));
+  transition: clip-path var(--cb-theme-duration) var(--cb-ease);
+}
+
+/* Tema claro (marketplace) o modificador manual */
+html[data-wf-theme="light"] .cb-scene .cb-world--day,
+.cb-scene.cb-scene--light .cb-world--day {
+  clip-path: circle(150% at var(--cb-sun-x) var(--cb-sun-y));
+}
+
+/* ───────────────────────── Cielo ───────────────────────── */
+.cb-sky { inset: 0; background: var(--cb-sky); }
+
+.cb-stars {
+  inset: 0 0 30% 0;
+  background:
+    radial-gradient(circle at 30% 40%, #fff 0 0.07em, transparent 0.13em) 0 0 / 13em 9em,
+    radial-gradient(circle at 70% 70%, rgba(255, 255, 255, 0.8) 0 0.06em, transparent 0.12em) 5em 2em / 17em 11em;
+  animation: cb-twinkle 7s ease-in-out infinite alternate;
+}
+.cb-stars--b {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.9) 0 0.08em, transparent 0.14em) 2em 4em / 23em 14em,
+    radial-gradient(circle at 20% 80%, #fff 0 0.05em, transparent 0.1em) 9em 1em / 11em 7em;
+  animation-duration: 11s;
+  animation-delay: -4s;
+}
+
+.cb-shooting {
+  left: 18%; top: 12%;
+  width: 8em; height: 1px;
+  background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.9));
+  rotate: -16deg;
+  opacity: 0;
+  animation: cb-shooting 23s linear infinite 6s;
+}
+
+/* Sol y luna (translate = posición por tema; transform/scale = vaivén) */
+.cb-astro {
+  left: var(--cb-sun-x); top: var(--cb-sun-y);
+  width: 3.4em; height: 3.4em;
+  border-radius: 50%;
+  translate: -50% -50%;
+  transition: translate var(--cb-theme-duration) var(--cb-ease), opacity var(--cb-theme-duration) var(--cb-ease),
+    left 1.2s var(--cb-ease), top 1.2s var(--cb-ease);
+}
+.cb-moon {
+  background:
+    radial-gradient(circle at 36% 40%, rgba(0, 0, 0, 0.07) 0 0.35em, transparent 0.4em),
+    radial-gradient(circle at 62% 64%, rgba(0, 0, 0, 0.05) 0 0.5em, transparent 0.55em),
+    radial-gradient(circle at 66% 30%, rgba(0, 0, 0, 0.05) 0 0.22em, transparent 0.26em),
+    #f3f0e2;
+  box-shadow: 0 0 2.5em rgba(243, 240, 226, 0.28), 0 0 7em rgba(145, 191, 255, 0.12);
+  animation: cb-float 14s ease-in-out infinite alternate;
+}
+.cb-sun {
+  width: 4em; height: 4em;
+  background: radial-gradient(circle, #fffbe0 0 55%, #ffe9a6 70%);
+  box-shadow: 0 0 2.5em 0.6em rgba(255, 228, 140, 0.55), 0 0 9em 2em rgba(255, 214, 120, 0.3);
+  translate: -50% 60%;                       /* bajo, hasta que amanece */
+  animation: cb-breathe 9s ease-in-out infinite alternate;
+}
+html[data-wf-theme="light"] .cb-scene .cb-sun,
+.cb-scene--light .cb-sun { translate: -50% -50%; }
+html[data-wf-theme="light"] .cb-scene .cb-moon,
+.cb-scene--light .cb-moon { translate: -50% 60%; opacity: 0; }
+
+/* Nubes (parallax lento) */
+.cb-clouds {
+  left: 0; top: 4%;
+  width: calc(100% + 64em); height: 14em;
+  opacity: var(--cb-cloud-o);
+  background:
+    radial-gradient(ellipse 4.2em 1.3em at 12% 40%, #fff 0 95%, transparent),
+    radial-gradient(ellipse 2.4em 1.6em at 14.5% 30%, #fff 0 95%, transparent),
+    radial-gradient(ellipse 2em 1.1em at 9.5% 35%, #fff 0 95%, transparent),
+    radial-gradient(ellipse 5em 1.4em at 56% 72%, #fff 0 95%, transparent),
+    radial-gradient(ellipse 2.8em 1.8em at 58.5% 62%, #fff 0 95%, transparent),
+    radial-gradient(ellipse 2.6em 1.2em at 86% 20%, #fff 0 95%, transparent),
+    radial-gradient(ellipse 1.6em 1em at 87.5% 14%, #fff 0 95%, transparent);
+  background-size: 64em 14em;
+  background-repeat: repeat-x;
+  animation: cb-pan-64 260s linear infinite;
+}
+
+
+/* ───────────────────────── Montañas ───────────────────────── */
+.cb-hills { left: 0; bottom: 0; height: 100%; }
+.cb-hills--far {
+  width: 100%;
+  background: radial-gradient(ellipse 55% 100% at 30% 100%, var(--cb-cerro2) 98%, transparent 100%)
+    left 0 bottom 9em / 47em 13em repeat-x;
+}
+.cb-hills--near {
+  width: 100%;
+  background: radial-gradient(ellipse 60% 100% at 50% 100%, var(--cb-cerro) 98%, transparent 100%)
+    left 0 bottom 8em / 30em 10em repeat-x;
+}
+
+/* ───────────────────────── Calle ─────────────────────────
+ * Edificios (en % de la cuadra de 36em): A 0–19 · B 19–38 · C 38–55 · D 55–77 · E 77–100
+ * La cuadra se repite en horizontal y queda centrada. La calle está quieta;
+ * el movimiento lo dan el tráfico, las aves, las nubes y las luces. */
+.cb-street {
+  left: 0; bottom: 0;
+  width: 100%; height: 18em;
+  background:
+    /* faroles: farol, sombrero, poste, base */
+    linear-gradient(to right, transparent 18.55%, var(--cb-farol) 18.55% 19.45%, transparent 0 76.55%, var(--cb-farol) 76.55% 77.45%, transparent 0)
+      left 50% bottom 6.75em / 36em 0.7em repeat-x,
+    linear-gradient(to right, transparent 18.3%, var(--cb-hierro) 18.3% 19.7%, transparent 0 76.3%, var(--cb-hierro) 76.3% 77.7%, transparent 0)
+      left 50% bottom 7.45em / 36em 0.22em repeat-x,
+    linear-gradient(to right, transparent 18.88%, var(--cb-hierro) 18.88% 19.12%, transparent 0 76.88%, var(--cb-hierro) 76.88% 77.12%, transparent 0)
+      left 50% bottom 1.7em / 36em 5.1em repeat-x,
+    linear-gradient(to right, transparent 18.6%, var(--cb-hierro) 18.6% 19.4%, transparent 0 76.6%, var(--cb-hierro) 76.6% 77.4%, transparent 0)
+      left 50% bottom 1.7em / 36em 0.35em repeat-x,
+    /* halo de los faroles (solo de noche) */
+    radial-gradient(circle at 19% 50%, var(--cb-glow), transparent 3.2em)
+      left 50% bottom 3.1em / 36em 8em repeat-x,
+    radial-gradient(circle at 77% 50%, var(--cb-glow), transparent 3.2em)
+      left 50% bottom 3.1em / 36em 8em repeat-x,
+
+    /* adoquines */
+    repeating-linear-gradient(90deg, var(--cb-adoquin) 0 1.6em, var(--cb-junta) 0 1.8em)
+      left 50% bottom 0.65em / 36em 0.55em repeat-x,
+    repeating-linear-gradient(90deg, var(--cb-adoquin) 0 1.6em, var(--cb-junta) 0 1.8em)
+      left calc(50% + 0.9em) bottom 0 / 36em 0.6em repeat-x,
+    linear-gradient(var(--cb-junta), var(--cb-junta)) left 50% bottom 0 / 36em 1.2em repeat-x,
+    /* acera */
+    linear-gradient(var(--cb-acera-top) 0 0.18em, var(--cb-acera) 0) left 50% bottom 1.2em / 36em 0.5em repeat-x,
+
+    /* toldos: sombra, máscara de pared, rayas, color */
+    linear-gradient(to right, transparent 1%, var(--cb-shade) 1% 18%, transparent 0 20%, var(--cb-shade) 20% 37%,
+      transparent 0 40%, var(--cb-shade) 40% 53%, transparent 0 56%, var(--cb-shade) 56% 76%,
+      transparent 0 79%, var(--cb-shade) 79% 98%, transparent 0)
+      left 50% bottom 5.6em / 36em 0.22em repeat-x,
+    linear-gradient(to right, var(--cb-b1) 0 1%, transparent 0 18%, var(--cb-b1) 18% 19%, var(--cb-b2) 19% 20%,
+      transparent 0 37%, var(--cb-b2) 37% 38%, var(--cb-b3) 38% 40%, transparent 0 53%,
+      var(--cb-b3) 53% 55%, var(--cb-b4) 55% 56%, transparent 0 76%, var(--cb-b4) 76% 77%,
+      var(--cb-b5) 77% 79%, transparent 0 98%, var(--cb-b5) 98%)
+      left 50% bottom 5.82em / 36em 0.95em repeat-x,
+    repeating-linear-gradient(90deg, var(--cb-stripe) 0 0.45em, transparent 0 0.9em)
+      left 50% bottom 5.82em / 36em 0.95em repeat-x,
+    linear-gradient(to right, transparent 1%, var(--cb-t1) 1% 18%, transparent 0 20%, var(--cb-t2) 20% 37%,
+      transparent 0 40%, var(--cb-t3) 40% 53%, transparent 0 56%, var(--cb-t4) 56% 76%,
+      transparent 0 79%, var(--cb-t5) 79% 98%, transparent 0)
+      left 50% bottom 5.82em / 36em 0.95em repeat-x,
+
+    /* vitrinas, puertas, marcos, zócalo, moldura */
+    linear-gradient(to right, transparent 10%, var(--cb-vit) 10% 17%, transparent 0 21%, var(--cb-vit) 21% 29%,
+      transparent 0 57%, var(--cb-vit) 57% 66%, transparent 0 87%, var(--cb-vit2) 87% 97%, transparent 0)
+      left 50% bottom 2.5em / 36em 2.7em repeat-x,
+    linear-gradient(to right, transparent 3%, var(--cb-p1) 3% 8%, transparent 0 31%, var(--cb-p2) 31% 36%,
+      transparent 0 43%, var(--cb-p3) 43% 50%, transparent 0 68%, var(--cb-p4) 68% 74%,
+      transparent 0 80%, var(--cb-p5) 80% 85%, transparent 0)
+      left 50% bottom 1.7em / 36em 3.7em repeat-x,
+    linear-gradient(to right, transparent 2.4%, var(--cb-marco) 2.4% 8.6%, transparent 0 9.4%, var(--cb-marco) 9.4% 17.6%,
+      transparent 0 20.4%, var(--cb-marco) 20.4% 29.6%, transparent 0 30.4%, var(--cb-marco) 30.4% 36.6%,
+      transparent 0 42.4%, var(--cb-marco) 42.4% 50.6%, transparent 0 56.4%, var(--cb-marco) 56.4% 66.6%,
+      transparent 0 67.4%, var(--cb-marco) 67.4% 74.6%, transparent 0 79.4%, var(--cb-marco) 79.4% 85.6%,
+      transparent 0 86.4%, var(--cb-marco) 86.4% 97.6%, transparent 0)
+      left 50% bottom 1.7em / 36em 4em repeat-x,
+    linear-gradient(var(--cb-shade), var(--cb-shade)) left 50% bottom 1.7em / 36em 0.45em repeat-x,
+    linear-gradient(var(--cb-moldura), var(--cb-moldura)) left 50% bottom 6.9em / 36em 0.25em repeat-x,
+
+    /* balcones: pasamanos, máscara, balaustres, losa */
+    linear-gradient(to right, transparent 3%, var(--cb-hierro) 3% 16%, transparent 0 21%, var(--cb-hierro) 21% 36%,
+      transparent 0 40%, var(--cb-hierro) 40% 53%, transparent 0 57%, var(--cb-hierro) 57% 75%,
+      transparent 0 80%, var(--cb-hierro) 80% 97%, transparent 0)
+      left 50% bottom 8.7em / 36em 0.16em repeat-x,
+    linear-gradient(to right, var(--cb-b1) 0 3%, transparent 0 16%, var(--cb-b1) 16% 19%, var(--cb-b2) 19% 21%,
+      transparent 0 36%, var(--cb-b2) 36% 38%, var(--cb-b3) 38% 40%, transparent 0 53%,
+      var(--cb-b3) 53% 55%, var(--cb-b4) 55% 57%, transparent 0 75%, var(--cb-b4) 75% 77%,
+      var(--cb-b5) 77% 80%, transparent 0 97%, var(--cb-b5) 97%)
+      left 50% bottom 7.55em / 36em 1.15em repeat-x,
+    repeating-linear-gradient(90deg, var(--cb-hierro) 0 0.1em, transparent 0 0.45em)
+      left 50% bottom 7.55em / 36em 1.15em repeat-x,
+    linear-gradient(to right, transparent 2.5%, var(--cb-losa) 2.5% 16.5%, transparent 0 20.5%, var(--cb-losa) 20.5% 36.5%,
+      transparent 0 39.5%, var(--cb-losa) 39.5% 53.5%, transparent 0 56.5%, var(--cb-losa) 56.5% 75.5%,
+      transparent 0 79.5%, var(--cb-losa) 79.5% 97.5%, transparent 0)
+      left 50% bottom 7.2em / 36em 0.35em repeat-x,
+
+    /* 2do piso: dinteles, ventanas, marcos */
+    linear-gradient(to right, transparent 3.5%, var(--cb-marco) 3.5% 9.5%, transparent 0 9.5%, var(--cb-marco) 9.5% 15.5%,
+      transparent 0 22%, var(--cb-marco) 22% 28%, transparent 0 29%, var(--cb-marco) 29% 35%,
+      transparent 0 41%, var(--cb-marco) 41% 47%, transparent 0 47%, var(--cb-marco) 47% 53%,
+      transparent 0 58.5%, var(--cb-marco) 58.5% 65.5%, transparent 0 66.5%, var(--cb-marco) 66.5% 73.5%,
+      transparent 0 81%, var(--cb-marco) 81% 87%, transparent 0 89%, var(--cb-marco) 89% 95%, transparent 0)
+      left 50% bottom 11.15em / 36em 0.3em repeat-x,
+    linear-gradient(to right, transparent 4.5%, var(--cb-v1) 4.5% 8.5%, transparent 0 10.5%, var(--cb-v1) 10.5% 14.5%,
+      transparent 0 23%, var(--cb-v2) 23% 27%, transparent 0 30%, var(--cb-v2) 30% 34%,
+      transparent 0 42%, var(--cb-v3) 42% 46%, transparent 0 48%, var(--cb-v3) 48% 52%,
+      transparent 0 59.5%, var(--cb-v4) 59.5% 64.5%, transparent 0 67.5%, var(--cb-v4) 67.5% 72.5%,
+      transparent 0 82%, var(--cb-v5) 82% 86%, transparent 0 90%, var(--cb-v5) 90% 94%, transparent 0)
+      left 50% bottom 7.55em / 36em 3.3em repeat-x,
+    linear-gradient(to right, transparent 3.9%, var(--cb-marco) 3.9% 9.1%, transparent 0 9.9%, var(--cb-marco) 9.9% 15.1%,
+      transparent 0 22.4%, var(--cb-marco) 22.4% 27.6%, transparent 0 29.4%, var(--cb-marco) 29.4% 34.6%,
+      transparent 0 41.4%, var(--cb-marco) 41.4% 46.6%, transparent 0 47.4%, var(--cb-marco) 47.4% 52.6%,
+      transparent 0 58.9%, var(--cb-marco) 58.9% 65.1%, transparent 0 66.9%, var(--cb-marco) 66.9% 73.1%,
+      transparent 0 81.4%, var(--cb-marco) 81.4% 86.6%, transparent 0 89.4%, var(--cb-marco) 89.4% 94.6%, transparent 0)
+      left 50% bottom 7.4em / 36em 3.75em repeat-x,
+
+    /* 3er piso (B y D) */
+    linear-gradient(to right, transparent 23%, var(--cb-v2) 23% 27%, transparent 0 30%, var(--cb-v2) 30% 34%,
+      transparent 0 59.5%, var(--cb-v1) 59.5% 64.5%, transparent 0 67.5%, var(--cb-v4) 67.5% 72.5%, transparent 0)
+      left 50% bottom 12.4em / 36em 2.2em repeat-x,
+    linear-gradient(to right, transparent 22.4%, var(--cb-marco) 22.4% 27.6%, transparent 0 29.4%, var(--cb-marco) 29.4% 34.6%,
+      transparent 0 58.9%, var(--cb-marco) 58.9% 65.1%, transparent 0 66.9%, var(--cb-marco) 66.9% 73.1%, transparent 0)
+      left 50% bottom 12.25em / 36em 2.5em repeat-x,
+
+    /* cornisas */
+    linear-gradient(to right, var(--cb-c1) 0 19%, transparent 0) left 50% bottom 12.4em / 36em 0.8em repeat-x,
+    linear-gradient(to right, transparent 19%, var(--cb-c2) 19% 38%, transparent 0) left 50% bottom 15.8em / 36em 0.8em repeat-x,
+    linear-gradient(to right, transparent 38%, var(--cb-c3) 38% 55%, transparent 0) left 50% bottom 11.4em / 36em 0.8em repeat-x,
+    linear-gradient(to right, transparent 55%, var(--cb-c4) 55% 77%, transparent 0) left 50% bottom 15em / 36em 0.8em repeat-x,
+    linear-gradient(to right, transparent 77%, var(--cb-c5) 77% 100%) left 50% bottom 12em / 36em 0.8em repeat-x,
+
+    /* fachadas */
+    linear-gradient(to right, var(--cb-b1) 0 19%, transparent 0) left 50% bottom 0 / 36em 13.2em repeat-x,
+    linear-gradient(to right, transparent 19%, var(--cb-b2) 19% 38%, transparent 0) left 50% bottom 0 / 36em 16.6em repeat-x,
+    linear-gradient(to right, transparent 38%, var(--cb-b3) 38% 55%, transparent 0) left 50% bottom 0 / 36em 12.2em repeat-x,
+    linear-gradient(to right, transparent 55%, var(--cb-b4) 55% 77%, transparent 0) left 50% bottom 0 / 36em 15.8em repeat-x,
+    linear-gradient(to right, transparent 77%, var(--cb-b5) 77% 100%) left 50% bottom 0 / 36em 12.8em repeat-x;
+}
+
+/* Ventanas que se encienden y apagan de noche (viajan con la calle) */
+.cb-lights { inset: 0; }
+.cb-lights--a {
+  background:
+    linear-gradient(to right, transparent 23%, #ffd27a 23% 27%, transparent 0 30%, #ffd27a 30% 34%,
+      transparent 0 67.5%, #ffcc66 67.5% 72.5%, transparent 0)
+      left 50% bottom 8.86em / 36em 1.99em repeat-x,
+    linear-gradient(to right, transparent 23%, #ffd27a 23% 27%, transparent 0)
+      left 50% bottom 12.4em / 36em 2.2em repeat-x;
+  animation: cb-lights-a 26s ease-in-out infinite;
+}
+.cb-lights--b {
+  background:
+    linear-gradient(to right, transparent 10.5%, #ffcf70 10.5% 14.5%, transparent 0 59.5%, #ffd27a 59.5% 64.5%,
+      transparent 0 82%, #ffe08f 82% 86%, transparent 0)
+      left 50% bottom 8.86em / 36em 1.99em repeat-x,
+    linear-gradient(to right, transparent 30%, #ffd27a 30% 34%, transparent 0 67.5%, #ffcc66 67.5% 72.5%, transparent 0)
+      left 50% bottom 12.4em / 36em 2.2em repeat-x;
+  animation: cb-lights-b 34s ease-in-out infinite;
+}
+
+/* Coquí en la puerta del edificio turquesa */
+.cb-coqui {
+  left: calc(50% - 1.91em); bottom: 3.9em;
+  width: 1.3em; height: 0.45em;
+  background:
+    radial-gradient(circle, #ffd84d 48%, transparent 52%) left center / 0.45em 0.45em no-repeat,
+    radial-gradient(circle, #ffd84d 48%, transparent 52%) right center / 0.45em 0.45em no-repeat;
+  opacity: 0;
+  animation: cb-coqui 19s ease-in-out infinite 4s;
+}
+.cb-coqui-canto {
+  left: calc(50% - 1.26em); bottom: 7.3em;
+  font: italic 700 1em/1 Georgia, "Times New Roman", serif;
+  color: #ffe58a;
+  text-shadow: 0 0 0.5em rgba(255, 216, 77, 0.7);
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 0;
+  animation: cb-coqui-canto 19s ease-in-out infinite 4s;
+}
+
+
+/* ───────────────────────── Sede WebFactory PR ─────────────────────────
+ * Edificio principal, único (no se repite), con el logo original en un
+ * letrero. Mide 12em × 20.5em y se para sobre la acera. */
+.cb-hq {
+  left: var(--cb-hq-x); bottom: 1.7em;
+  width: 12em; height: 20.5em;
+  translate: -50% 0;
+  background:
+    linear-gradient(90deg, var(--cb-hq-trim) 0 0.55em, transparent 0 calc(100% - 0.55em), var(--cb-hq-trim) 0),
+    linear-gradient(var(--cb-hq-trim), var(--cb-hq-trim)) 0 5.9em / 100% 0.3em no-repeat,
+    var(--cb-hq-wall);
+  box-shadow: 0.5em 0 0 rgba(0, 0, 0, 0.12);
+}
+/* cornisa y remate */
+.cb-hq::before {
+  content: "";
+  left: -0.4em; right: -0.4em; top: 0;
+  height: 1em;
+  background:
+    linear-gradient(var(--cb-hq-trim), var(--cb-hq-trim)) 0 100% / 100% 0.2em no-repeat,
+    var(--cb-hq-cornice);
+}
+.cb-hq::after {
+  content: "";
+  left: 50%; top: -1.1em;
+  width: 5em; height: 1.1em;
+  translate: -50% 0;
+  background: var(--cb-hq-cornice);
+  clip-path: polygon(0 100%, 12% 0, 88% 0, 100% 100%);
+}
+
+/* letrero con el logo (se ilumina de noche) */
+.cb-hq__sign {
+  left: 50%; bottom: 6.9em;
+  width: 9.4em; height: 5.7em;
+  translate: -50% 0;
+  border-radius: 0.35em;
+  border: 0.22em solid var(--cb-hq-trim);
+  background: #fff var(--cb-logo, none) center / 92% auto no-repeat;  /* el componente pasa el logo */
+  box-shadow: var(--cb-hq-sign-glow);
+}
+.cb-world--night .cb-hq__sign { animation: cb-sign 6s ease-in-out infinite alternate; }
+
+/* 3er piso: balcón corrido y tres ventanas */
+.cb-hq__windows {
+  left: 1.1em; right: 1.1em; bottom: 13.3em;
+  height: 4.4em;
+  background:
+    linear-gradient(90deg, transparent 3%, var(--cb-hq-win) 3% 23%, transparent 0 40%, var(--cb-hq-win) 40% 60%,
+      transparent 0 77%, var(--cb-hq-win) 77% 97%, transparent 0) 0 0.3em / 100% calc(100% - 0.3em) no-repeat,
+    linear-gradient(90deg, var(--cb-hq-wall) 0 0, #fbf6ea 0 26%, transparent 0 37%, #fbf6ea 37% 63%, transparent 0 74%, #fbf6ea 74% 100%);
+}
+.cb-world--night .cb-hq__windows {
+  background:
+    linear-gradient(90deg, transparent 3%, #ffd27a 3% 23%, transparent 0 40%, var(--cb-hq-win) 40% 60%,
+      transparent 0 77%, #ffd27a 77% 97%, transparent 0) 0 0.3em / 100% calc(100% - 0.3em) no-repeat,
+    linear-gradient(90deg, #283150 0 26%, transparent 0 37%, #283150 37% 63%, transparent 0 74%, #283150 74% 100%);
+}
+.cb-hq__balcony {
+  left: 0.6em; right: 0.6em; bottom: 13.1em;
+  height: 1.3em;
+  border-top: 0.16em solid var(--cb-hierro);
+  border-bottom: 0.3em solid var(--cb-losa);
+  background: repeating-linear-gradient(90deg, var(--cb-hierro) 0 0.1em, transparent 0 0.45em);
+}
+
+/* toldo azul y blanco + lobby de cristal */
+.cb-hq__awning {
+  left: 0.5em; right: 0.5em; bottom: 4.7em;
+  height: 1em;
+  background: repeating-linear-gradient(90deg, var(--cb-hq-awn1) 0 0.75em, var(--cb-hq-awn2) 0 1.5em);
+  box-shadow: 0 0.2em 0 var(--cb-shade);
+  border-radius: 0 0 0.25em 0.25em;
+}
+.cb-hq__front {
+  left: 1em; right: 1em; bottom: 0;
+  height: 4.5em;
+  border: 0.22em solid #fbf6ea;
+  border-bottom: 0;
+  background:
+    linear-gradient(90deg, transparent 39%, var(--cb-hq-door) 39% 61%, transparent 0),
+    linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.35) 20% 26%, transparent 0 60%, rgba(255, 255, 255, 0.25) 60% 63%, transparent 0),
+    repeating-linear-gradient(90deg, var(--cb-hq-glass) 0 2.4em, #fbf6ea 0 2.55em);
+  box-shadow: var(--cb-hq-lobby-glow);
+}
+.cb-world--night .cb-hq__front { border-color: #283150; }
+
+/* bandera de Puerto Rico en la azotea (ondea suave) */
+.cb-hq__flag {
+  right: 1.1em; bottom: calc(100% - 0.1em); /* encajar el mástil en la cornisa */
+  width: 0.14em; height: 4.6em;
+  background: var(--cb-hierro);
+}
+.cb-hq__flag::before {
+  content: "";
+  left: 100%; top: 0;
+  width: 2.6em; height: 1.6em;
+  background:
+    linear-gradient(to top right, #0050f0 50%, transparent 50%) left top / 45% 50% no-repeat,
+    linear-gradient(to bottom right, #0050f0 50%, transparent 50%) left bottom / 45% 50.5% no-repeat,
+    repeating-linear-gradient(to bottom, #d52b1e 0 20%, #fff 0 40%);
+  transform-origin: left center;
+  animation: cb-flag 3.2s ease-in-out infinite alternate;
+}
+.cb-hq__flag::after {
+  content: "";
+  left: calc(100% + 0.22em); top: 0.6em;
+  width: 0.4em; height: 0.4em;
+  background: #fff;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.cb-world--night .cb-hq__flag::before,
+.cb-world--night .cb-hq__flag::after { filter: brightness(0.45) saturate(0.7); }
+
+/* ───────────────────────── Tráfico ─────────────────────────
+ * .cb-v = el que se mueve (translate); .cb-v__body = la carrocería.
+ * Carril de atrás va hacia la izquierda, carril del frente hacia la derecha. */
+.cb-traffic { left: 0; right: 0; bottom: 0; height: 5em; font-size: 1.15em; }
+.cb-v { left: 0; bottom: 0.05em; animation: cb-drive-right 36s linear infinite; }
+.cb-v--back { bottom: 0.8em; font-size: 0.82em; animation-name: cb-drive-left; animation-duration: 46s; filter: brightness(0.92); }
+.cb-v__body {
+  bottom: 0.35em; left: 0;
+  width: 4.4em; height: 1.15em;
+  border-radius: 0.5em 0.7em 0.25em 0.25em;
+  background:
+    linear-gradient(90deg, #ff5a4d 0 0.2em, transparent 0 calc(100% - 0.2em), #ffe9a8 0) 0 0.25em / 100% 0.28em no-repeat,
+    linear-gradient(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.18)) 0 100% / 100% 0.25em no-repeat,
+    var(--cb-car, #d64545);
+}
+.cb-v--back .cb-v__body { scale: -1 1; }
+/* cabina */
+.cb-v__body::before {
+  content: "";
+  left: 0.9em; bottom: 100%;
+  width: 2.3em; height: 0.85em;
+  border-radius: 0.55em 0.75em 0 0;
+  border: 0.14em solid var(--cb-car, #d64545);
+  border-bottom: 0;
+  background: linear-gradient(90deg, var(--cb-glass, #bfe3ef) 0 44%, var(--cb-car, #d64545) 44% 54%, var(--cb-glass, #bfe3ef) 54%);
+}
+/* ruedas */
+.cb-v__body::after {
+  content: "";
+  left: 0; right: 0; bottom: -0.42em;
+  height: 0.84em;
+  background:
+    radial-gradient(circle at 1em 50%, #c9ced6 0 0.13em, #161a22 0.14em 0.38em, transparent 0.4em),
+    radial-gradient(circle at calc(100% - 1em) 50%, #c9ced6 0 0.13em, #161a22 0.14em 0.38em, transparent 0.4em);
+}
+/* luces delanteras (solo de noche) */
+.cb-beam {
+  left: calc(100% - 0.1em); bottom: -0.1em;
+  width: 4em; height: 1.2em;
+  background: linear-gradient(to right, rgba(255, 232, 170, 0.55), transparent);
+  clip-path: polygon(0 35%, 100% 0, 100% 100%, 0 65%);
+  opacity: var(--cb-beam-o);
+}
+
+/* modelos */
+.cb-v--yellow { --cb-car: #f2b632; }
+.cb-v--teal   { --cb-car: #1f8a84; }
+.cb-v--white  { --cb-car: #eef2f6; }
+.cb-world--night .cb-v { --cb-glass: #2a3352; }
+.cb-world--night .cb-v--red    { --cb-car: #5a2632; }
+.cb-world--night .cb-v--yellow { --cb-car: #6b5527; }
+.cb-world--night .cb-v--teal   { --cb-car: #1d3d44; }
+.cb-world--night .cb-v--white  { --cb-car: #3a4562; }
+
+/* pickup con plátanos */
+.cb-v--pickup .cb-v__body { width: 4.8em; }
+.cb-v--pickup .cb-v__body::before { left: auto; right: 0.5em; width: 1.6em; border-radius: 0.3em 0.7em 0 0; background: linear-gradient(90deg, var(--cb-glass, #bfe3ef) 0 70%, var(--cb-car) 70%); }
+.cb-v--pickup .cb-v__body > i:not(.cb-beam) {
+  left: 0.3em; bottom: 100%;
+  width: 2.4em; height: 0.55em;
+  background:
+    radial-gradient(ellipse 0.45em 0.32em at 20% 100%, #f2cf3a 95%, transparent),
+    radial-gradient(ellipse 0.45em 0.32em at 45% 100%, #7cb342 95%, transparent),
+    radial-gradient(ellipse 0.45em 0.32em at 70% 100%, #f2cf3a 95%, transparent),
+    radial-gradient(ellipse 0.45em 0.32em at 92% 100%, #7cb342 95%, transparent);
+}
+.cb-world--night .cb-v--pickup .cb-v__body > i:not(.cb-beam) { filter: brightness(0.4); }
+
+/* trolley de San Juan */
+.cb-v--trolley .cb-v__body {
+  width: 8.6em; height: 2.6em;
+  border-radius: 0.6em 0.9em 0.3em 0.3em;
+  background:
+    linear-gradient(90deg, #ff5a4d 0 0.2em, transparent 0 calc(100% - 0.2em), #ffe9a8 0) 0 1.75em / 100% 0.3em no-repeat,
+    repeating-linear-gradient(90deg, var(--cb-glass, #bfe3ef) 0 1.2em, transparent 0 1.55em) 0.5em 0.35em / calc(100% - 1em) 1em no-repeat,
+    linear-gradient(var(--cb-stripe2, #2b5e9e), var(--cb-stripe2, #2b5e9e)) 0 1.5em / 100% 0.3em no-repeat,
+    linear-gradient(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.18)) 0 100% / 100% 0.3em no-repeat,
+    var(--cb-car, #f4f1ea);
+}
+.cb-v--trolley { --cb-car: #f4f1ea; }
+.cb-world--night .cb-v--trolley { --cb-car: #39435f; --cb-glass: #f5c66b; --cb-stripe2: #22345e; }
+.cb-v--trolley .cb-v__body::before { display: none; }
+.cb-v--trolley .cb-v__body::after {
+  background:
+    radial-gradient(circle at 1.4em 50%, #c9ced6 0 0.13em, #161a22 0.14em 0.4em, transparent 0.42em),
+    radial-gradient(circle at calc(100% - 1.4em) 50%, #c9ced6 0 0.13em, #161a22 0.14em 0.4em, transparent 0.42em);
+}
+
+/* ───────────────────────── Aves ─────────────────────────
+ * .cb-flock vuela de lado a lado; cada .cb-bird aletea por su cuenta. */
+.cb-flock {
+  left: 0; top: 18%;
+  width: 6em; height: 3em;
+  font-size: 1.7em;
+  opacity: var(--cb-bird-o);
+  animation: cb-fly 42s linear infinite;
+  transform: translateX(-8em);
+}
+.cb-flock--2 { top: 30%; font-size: 1.15em; animation-duration: 58s; animation-delay: -24s; }
+.cb-flock--3 { top: 10%; font-size: 2.2em; animation-duration: 36s; animation-delay: -9s; }
+.cb-flock--4 { top: 38%; font-size: 0.95em; animation-duration: 70s; animation-delay: -47s; }
+.cb-bird { width: 1.4em; height: 0.7em; }
+.cb-bird:nth-child(1) { left: 0; top: 1em; }
+.cb-bird:nth-child(2) { left: 1.8em; top: 0.2em; scale: 0.85; }
+.cb-bird:nth-child(3) { left: 3.4em; top: 1.4em; scale: 0.75; }
+.cb-bird::before,
+.cb-bird::after {
+  content: "";
+  bottom: 0;
+  width: 0.75em; height: 0.5em;
+  border-top: 0.11em solid var(--cb-bird);
+  border-radius: 50% 50% 0 0;
+  animation: cb-wing-l 0.9s ease-in-out infinite alternate;
+}
+.cb-bird::before { left: 0; transform-origin: 100% 100%; }
+.cb-bird::after { right: 0; transform-origin: 0 100%; animation-name: cb-wing-r; }
+.cb-bird:nth-child(2)::before, .cb-bird:nth-child(2)::after { animation-delay: -0.3s; }
+.cb-bird:nth-child(3)::before, .cb-bird:nth-child(3)::after { animation-delay: -0.6s; }
+
+/* Velos para que el texto del hero siempre se lea */
+.cb-scrim {
+  inset: 0;
+  transition: opacity var(--cb-theme-duration) var(--cb-ease);
+}
+.cb-scrim--night {
+  background:
+    linear-gradient(90deg, rgba(7, 11, 20, 0.82) 0%, rgba(7, 11, 20, 0.5) 42%, rgba(7, 11, 20, 0) 72%),
+    linear-gradient(to bottom, rgba(7, 11, 20, 0.6) 0, rgba(7, 11, 20, 0) 22%);
+}
+.cb-scrim--day {
+  opacity: 0;
+  background:
+    linear-gradient(90deg, rgba(246, 249, 254, 0.86) 0%, rgba(246, 249, 254, 0.55) 42%, rgba(246, 249, 254, 0) 72%),
+    linear-gradient(to bottom, rgba(246, 249, 254, 0.55) 0, rgba(246, 249, 254, 0) 22%);
+}
+html[data-wf-theme="light"] .cb-scene .cb-scrim--day, .cb-scene--light .cb-scrim--day { opacity: 1; }
+html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scrim--night { opacity: 0; }
+
+@container (max-width: 700px) {
+  .cb-world { --cb-sun-x: 85%; --cb-sun-y: 9%; --cb-hq-x: 66%; }
+}
+
+/* Pausar (p. ej. cuando el hero no está en pantalla) */
+.cb-scene.is-paused * { animation-play-state: paused !important; }
+
+/* ───────────────────────── Keyframes ───────────────────────── */
+@keyframes cb-pan-64 { to { transform: translateX(-64em); } }
+
+@keyframes cb-drive-right {
+  from { transform: translateX(-10em); }
+  to   { transform: translateX(calc(100cqw + 2em)); }
+}
+@keyframes cb-drive-left {
+  from { transform: translateX(calc(100cqw + 2em)); }
+  to   { transform: translateX(-12em); }
+}
+@keyframes cb-fly {
+  0%   { transform: translate(-8em, 0); }
+  25%  { transform: translate(25cqw, -0.8em); }
+  50%  { transform: translate(50cqw, 0.3em); }
+  75%  { transform: translate(75cqw, -0.6em); }
+  100% { transform: translate(calc(100cqw + 2em), 0); }
+}
+@keyframes cb-wing-l { from { rotate: 18deg; } to { rotate: -28deg; } }
+@keyframes cb-wing-r { from { rotate: -18deg; } to { rotate: 28deg; } }
+@keyframes cb-flag   { from { transform: skewY(-3deg) scaleX(1); } to { transform: skewY(3deg) scaleX(0.94); } }
+@keyframes cb-sign   { from { filter: brightness(1); } to { filter: brightness(1.08); } }
+
+@keyframes cb-twinkle { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes cb-float   { from { transform: translateY(-0.25em); } to { transform: translateY(0.25em); } }
+@keyframes cb-breathe { from { scale: 1; } to { scale: 1.05; } }
+
+@keyframes cb-shooting {
+  0%, 94% { opacity: 0; transform: translateX(0); }
+  95%     { opacity: 1; }
+  98%     { opacity: 0; transform: translateX(16em); }
+  100%    { opacity: 0; transform: translateX(16em); }
+}
+
+
+@keyframes cb-lights-a {
+  0%, 38%   { opacity: 1; }
+  41%, 70%  { opacity: 0.12; }
+  73%, 100% { opacity: 1; }
+}
+@keyframes cb-lights-b {
+  0%, 26%   { opacity: 0.12; }
+  29%, 78%  { opacity: 1; }
+  81%, 100% { opacity: 0.12; }
+}
+
+@keyframes cb-coqui {
+  0%, 8%    { opacity: 0; scale: 1 1; filter: none; }
+  12%       { opacity: 0.95; scale: 1 1; }
+  20%       { scale: 1 0.1; }
+  22%       { scale: 1 1; }
+  30%       { filter: drop-shadow(0 0 0.35em #ffe066); }
+  34%       { scale: 1 1; }
+  36%       { scale: 1 0.1; }
+  38%       { scale: 1 1; filter: none; }
+  44%       { opacity: 0.95; }
+  48%, 100% { opacity: 0; }
+}
+@keyframes cb-coqui-canto {
+  0%, 26%   { opacity: 0; translate: -50% 0.4em; }
+  29%       { opacity: 0.9; translate: -50% 0; }
+  36%       { opacity: 0.9; translate: -50% -0.3em; }
+  40%, 100% { opacity: 0; translate: -50% -0.8em; }
+}
+
+/* Movimiento reducido: escena quieta; el cambio de tema es un fundido corto */
+@media (prefers-reduced-motion: reduce) {
+  .cb-scene * { animation: none !important; }
+  .cb-scene { --cb-theme-duration: 0.01s; }
+  .cb-coqui, .cb-coqui-canto, .cb-shooting, .cb-flock, .cb-traffic { display: none; }
+}
+
+/* Keep a single street in view as the Marketplace scrolls. */
+.mk-street-page { isolation: isolate; }
+.mk-street-page > .cb-scene {
+  position: fixed;
+  top: var(--mk-header-height, 0px);
+  bottom: var(--mk-bottom-nav-height, 0px);
+}
+.mk-street-page > .cb-scene .cb-world {
+  --cb-sun-y: clamp(5em, var(--wf-sun-y, 18%), max(5em, 35%));
+}
+@container (max-width: 700px) {
+  .mk-street-page > .cb-scene .cb-world {
+    --cb-sun-y: max(6em, 16%);
+  }
+}
+@media (max-height: 480px) {
+  .mk-street-page > .cb-scene .cb-world {
+    --cb-sun-y: max(3em, 16%);
+  }
+}
+.mk-street-page .mk-hero { background: transparent; }
+.mk-street-page .mk-hero::before { content: none; }
+/* Keep the entire street visible; limit the readability surface to the copy. */
+.mk-street-page .mk-hero-copy {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mk-canvas) 90%, transparent);
+}
+.mk-street-page .mk-hero h1,
+.mk-street-page .mk-hero h1 span,
+.mk-street-page .mk-hero .mk-lead { color: var(--mk-text); text-shadow: none; }
+.mk-street-page .mk-section-heading {
+  background: color-mix(in srgb, var(--mk-canvas) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mk-text) 12%, transparent);
+  border-radius: 16px;
+  box-shadow: none;
+  padding: 0.75rem 1rem;
+}
+.mk-street-page .mk-footer {
+  background: color-mix(in srgb, var(--mk-canvas) 92%, transparent);
+  padding: 0.75rem 1rem;
+}
+.cb-scene.is-paused *::before,.cb-scene.is-paused *::after { animation-play-state:paused !important; }
+@media(prefers-reduced-motion:reduce){
+  .cb-scene *::before,.cb-scene *::after { animation:none !important; }
+}

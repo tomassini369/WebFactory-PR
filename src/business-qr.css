@@ -5,3 +5,14 @@
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .business-qr{--ca-surface:#111b2d;--ca-text:#f7faff;--ca-muted:#a9b7c9;--ca-line:#2b3c58;--ca-bg:#0b1529;background:radial-gradient(circle at 100% 0,color-mix(in srgb,var(--business-qr-accent) 18%,transparent),transparent 36%),#111b2d;color:#f7faff}
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .business-qr-image-wrap{background:linear-gradient(145deg,color-mix(in srgb,var(--business-qr-accent) 18%,#111b2d),#fff 92%)}
 .business-qr-details nav button:first-child{color:var(--business-qr-accent-text,#fff)}
+
+.business-qr-modal > .business-qr { position:relative }
+.business-qr-modal .business-qr > header { padding-inline-end:38px }
+.business-qr-modal .business-qr .business-qr-close {
+  position:absolute; top:6px; right:6px; display:grid; place-items:center;
+  width:44px; height:44px; padding:0; border:0; background:transparent; color:inherit;
+}
+.business-qr-modal .business-qr-close span {
+  display:grid; place-items:center; width:26px; height:26px; font-size:16px; line-height:1;
+  border:1px solid var(--ca-line,#adb5bf); border-radius:50%; background:var(--ca-surface,#fff);
+}

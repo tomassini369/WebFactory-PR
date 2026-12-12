@@ -92,3 +92,99 @@ test('previous preview consent requires fresh acceptance without losing saved pr
  assert.equal(accepted.needsAcceptance,false);assert.deepEqual(accepted.favorites,['test-business']);assert.equal(accepted.name,'Saved name');assert.equal(accepted.municipality,'Arecibo');assert.equal(accepted.revision,5);
  assert.equal((await store.get(consumerKey(user.id))).consent.version,CONSUMER_POLICY_VERSION);
 });
+
+test('catalog search includes active matches beyond the initial twelve',()=>{
+ const catalog=Array.from({length:15},(_,index)=>({id:'p'+index,name:'Artículo '+index,type:'product',active:index!==14,price:5}));
+ const business=site({catalog});
+ assert.equal(directoryEntry(business).services.length,12);
+ assert.deepEqual(directoryEntry(business,'articulo 13').services.map(item=>item.id),['p13']);
+ assert.deepEqual(directoryEntry(business,'articulo 14').services,[]);
+});
+test('consumer photo persists across reads and edits, is private, and can be removed',async()=>{
+ const {default:sharp}=await import('sharp');
+ const store=memory(),user={id:'photo-owner'},key=consumerKey(user.id);
+ await store.setJSON(key,{consent:{version:CONSUMER_POLICY_VERSION},revision:0},{onlyIfNew:true});
+ const jpeg=await sharp({create:{width:120,height:90,channels:3,background:'#24568a'}}).jpeg().toBuffer();
+ const edit=(revision,changes)=>updateConsumer(store,user,{action:'profile',name:'Alex',revision,...changes});
+ await edit(0,{photo:'data:image/jpeg;base64,'+jpeg.toString('base64')});
+ const saved=publicConsumer(await store.get(key),user).photo;
+ assert.match(saved,/^data:image\/webp;base64,/);
+ assert.equal((await edit(1,{name:'Sam'})).photo,saved);
+ assert.equal(publicConsumer(await store.get(consumerKey('another-user')),{id:'another-user'}).photo,undefined);
+ await assert.rejects(edit(2,{photo:'data:image/jpeg;base64,AAAA'}),{status:400});
+ assert.equal(publicConsumer(await store.get(key),user).photo,saved);
+ assert.equal((await edit(2,{photo:''})).photo,undefined);
+});
+
+test('a consumer can revisit and remove a liked promotion independently of saves',async()=>{
+ const store=memory(),user={id:'liked-feed'},post='p-tenant%2Fservice';
+ await recordConsumerConsent(store,user,consumerConsent({adult:true,acceptedTerms:true,policyVersion:CONSUMER_POLICY_VERSION}));
+ await updateConsumer(store,user,{action:'like_promotion',post,saved:true,revision:0});
+ const profile=publicConsumer(await store.get(consumerKey(user.id)),user);
+ assert.deepEqual(profile.likedPromotions,[post]);
+ assert.deepEqual(profile.savedPromotions,[]);
+ const updated=await updateConsumer(store,user,{action:'like_promotion',post,saved:false,revision:profile.revision});
+ assert.deepEqual(updated.likedPromotions,[]);
+});
+
+import {matchesCatalog,matchesDiscovery,readMarketplaceFilters,marketplaceQuery} from '../../src/marketplace-model.ts';
+import {alternateAdvertisers} from '../../src/promotion-order.ts';
+test('physical locations and owner-declared coverage stay distinct',()=>{
+ const entry=directoryEntry(site({business:{name:'Mobile',address:'Ponce, PR',locations:[{id:'north',address:'Arecibo'}],serviceMunicipalities:['Dorado','Invalid']}}));
+ assert.deepEqual(entry.municipalities,['Arecibo','Ponce']);
+ assert.deepEqual(entry.serviceMunicipalities,['Dorado']);
+ assert.deepEqual(entry.locations[0].municipalities,['Arecibo']);
+ assert(matchesDiscovery({municipio:'Dorado'},entry));
+ assert(!matchesDiscovery({municipio:'San Juan'},entry));
+});
+test('product range and item identity survive a round trip and match one published item',()=>{
+ const filter=readMarketplaceFilters('?categoria=tiendas&min=0&max=15&item=shop%2Fp1');
+ assert.deepEqual(readMarketplaceFilters(marketplaceQuery(filter)),filter);
+ assert(matchesCatalog(filter,'shop',{id:'p1',type:'product',price:0}));
+ for(const item of [{id:'p2',type:'product',price:3},{id:'p1',type:'service',price:10},{id:'p1',type:'product',price:null},{id:'p1',type:'product',price:16}])assert(!matchesCatalog(filter,'shop',item));
+ assert(!matchesCatalog(filter,'other',{id:'p1',type:'product',price:1}));
+ assert.equal(readMarketplaceFilters('?categoria=belleza&min=1&date=2026-01-01').min,undefined);
+});
+test('eligible sponsors rotate independently of organic order',()=>{
+ const posts=['a','a','b','c','c'].map((slug,n)=>({slug,id:String(n),sponsored:true})).concat([{slug:'organic',id:'5',sponsored:false}]);
+ assert.deepEqual(alternateAdvertisers(posts).map(p=>p.id),['0','2','3','1','4','5']);
+});
+
+import {startFeedAt} from '../../src/promotion-order.ts';
+test('opening a card starts the feed at that result and preserves all filtered entries',()=>{
+ const entries=['a','c','d'].map(id=>({id}));
+ const key=entry=>entry.id;
+ assert.deepEqual(startFeedAt(entries,'c',key).map(key),['c','d','a']);
+ assert.equal(startFeedAt(entries,'filtered-out',key),entries);
+ assert.equal(startFeedAt(entries,undefined,key),entries);
+ assert.deepEqual(entries.map(key),['a','c','d']);
+});
+
+test('welcome email follows explicit consent and only the first account write',async()=>{
+ for(const language of ['es','en']){
+  const sent=[],user={id:'new'},p={language,name:'Test',email:'new@example.invalid',password:'a sufficiently long password',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
+  let written=false;
+  const handler=consumerRegistration({settings:async()=>({disableSignup:false}),signup:async()=>user,verifyExisting:async()=>user,
+   recordConsent:async()=>{const modified=!written;written=true;return {modified}},welcome:async mail=>sent.push(mail)});
+  assert.equal((await handler(request({...p,adult:false}))).status,400);
+  assert.equal(written,false);
+  for(const action of ['signup','complete'])assert.equal((await handler(request({...p,action}))).status,202);
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].to,p.email);
+  assert.equal(sent[0].language,language);
+  assert.ok(!sent[0].text.includes(p.password));
+ }
+});
+
+test('verified shared accounts enter the profile only after successful registration',async()=>{
+ const sent=[];
+ const handler=consumerRegistration({settings:async()=>({disableSignup:false}),
+  verifyExisting:async()=>({id:'registered',confirmedAt:'2026-12-12'}),
+  recordConsent:async()=>({modified:true}),welcome:async mail=>sent.push(mail)});
+ const data={action:'complete',language:'es',name:'QA',email:'new@example.invalid',password:'fixture',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
+ const result=await handler(request(data));
+ assert.equal(result.status,201);
+ assert.deepEqual(await result.json(),{ok:true,confirmationRequired:false});
+ assert.equal(sent.length,1);
+ assert.match(sent[0].subject,/bienvenida/);
+});

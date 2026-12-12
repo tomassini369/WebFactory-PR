@@ -25,3 +25,33 @@ html[data-wf-theme=dark] .wf-original-receipt{background:radial-gradient(ellipse
 /* Receipt paper is light in both page themes; keep the official light-surface mark. */
 .wf-original-receipt .receipt-platform-logo{display:flex;justify-content:center;padding:8px 0 12px}
 .wf-original-receipt .receipt-platform-logo img{display:block;width:180px;max-width:100%;height:auto;object-fit:contain;filter:none}
+
+/* Keep controls readable on the printer's light surfaces inside themed portals. */
+html body #root .wf-original-receipt :is(.console-btn,.floating-action-badge,.inspector-action-btn,.inspector-close-btn) {
+  color: #182537 !important;
+  background: #f1f5f9 !important;
+  border-color: #64748b !important;
+}
+html body #root .wf-original-receipt :is(.btn-primary-print,.inspector-action-btn.primary):enabled,
+html body #root .wf-original-receipt .btn-primary-print.is-printing-btn:disabled {
+  color: #fff !important;
+  background: #193e74 !important;
+}
+html body #root .wf-original-receipt .console-btn:disabled {
+  opacity: 1;
+  background: #e2e8f0 !important;
+  color: #475569 !important;
+}
+html body #root .wf-original-receipt button :is(.btn-label-text,.btn-icon-wrapper,.badge-icon,svg) {
+  color: inherit !important;
+}
+
+/* The light paper supplies its own ink even when nested inside dashboard cards. */
+html[data-wf-theme="light"] .wf-original-receipt .receipt-sheet {
+  --text: #171e27;
+  --gd-muted: #3f4956;
+  color: var(--text);
+}
+html[data-wf-theme="light"] .wf-original-receipt .receipt-sheet :is(.lbl,.receipt-brand-badge,.receipt-table-head,.receipt-meta-info,.receipt-tagline) {
+  color: var(--gd-muted);
+}

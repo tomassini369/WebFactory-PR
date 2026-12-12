@@ -1,4 +1,4 @@
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
@@ -10,7 +10,7 @@ let browser
 try {
  for(const width of [390,1280])for(const theme of ['light','dark'])for(const lang of ['es','en']) {
   browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:undefined)
-  const page=await browser.newPage({viewport:{width,height:844}})
+  const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
   let site={siteId:'menu-fixture',slug:'menu-fixture',status:'published',revision:1,business:{name:'Menu fixture',category:'Retail',phone:'787-555-0100',locations:[]},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary',subscriptionStatus:'complimentary'}}
   let writes=0
@@ -32,8 +32,8 @@ try {
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)})
   })
   await page.goto('http://127.0.0.1:5240/client-admin');await page.locator('.gd-client-dashboard').waitFor()
-  await page.locator('.portal-language').getByRole('button',{name:lang==='es'?'ES':'EN',exact:true}).click()
-  const toggle=page.locator('.ca-mobile-menu-toggle'),nav=page.locator('.gd-navigation nav')
+  await setPortalLanguage(page,lang)
+  const toggle=page.locator('.ca-mobile-menu-toggle'),nav=page.locator('.gd-navigation')
   const select=name=>selectPortalSection(page,name)
   await select(lang==='es'?'Sucursales':'Locations')
   const work=page.locator('.gd-client-work')
@@ -60,7 +60,7 @@ try {
   assert.equal(await page.locator('.wf-template-preview-frame').count(),1,'Redesign keeps the shared storefront preview')
   assert.equal(writes,1,'Opening the Builder cannot publish or change business settings')
   site={...site,servicePlan:{...site.servicePlan,subscriptionStatus:'inactive'}}
-  await page.goto('http://127.0.0.1:5240/client-admin');await page.locator('.gd-client-dashboard').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang==='es'?'ES':'EN',exact:true}).click();await select(lang==='es'?'Personalización':'Personalization')
+  await page.goto('http://127.0.0.1:5240/client-admin');await page.locator('.gd-client-dashboard').waitFor();await setPortalLanguage(page,lang);await select(lang==='es'?'Personalización':'Personalization')
   await work.locator('.wf-personalization-areas button').filter({hasText:lang==='es'?'Página web':'Website'}).click()
   await work.getByRole('button',{name:lang==='es'?'Abrir editor de página':'Open website editor',exact:true}).click()
   await work.getByText(lang==='es'?'Activa tu suscripción para rediseñar la página.':'Activate your subscription to redesign the website.',{exact:true}).waitFor()

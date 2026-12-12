@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import {createServer} from 'vite'
@@ -8,7 +9,7 @@ await server.listen()
 let browser
 try{
  browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox','--single-process']}:undefined)
- const page=await browser.newPage()
+ const page=await browser.newPage({serviceWorkers:'block'})
  const origin='http://127.0.0.1:5200',errors=[]
  page.on('pageerror',error=>errors.push(error.message))
  let recoveryFail=true,sessionFail=false,recoveryRequests=0
@@ -25,7 +26,7 @@ try{
    await page.locator('input[type=email]').waitFor()
    for(const lang of ['en','es'])for(const theme of ['light','dark']){
     await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
-    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
+    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click()
     const layout=await page.locator('.ca-login,.wfa-login').evaluate(card=>{
      card.scrollTop=0
      const submit=card.querySelector('form>button'),r=submit.getBoundingClientRect(),c=card.getBoundingClientRect()

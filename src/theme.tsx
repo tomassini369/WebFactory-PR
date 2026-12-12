@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ImgHTMLAttributes, type ReactNode } from 'react'
 
+import './platform-controls.css'
+
 type Theme = 'light' | 'dark'
 
 type ThemeContextValue = {
@@ -113,11 +115,18 @@ export function useWebFactoryTheme() {
   return context
 }
 
-export function ThemeToggle({ floating = false, lang = 'en' }: { floating?: boolean; lang?: 'es'|'en' }) {
+export function ThemeToggle({ floating = false, lang = 'en', segmented=false }: { segmented?:boolean; floating?: boolean; lang?: 'es'|'en' }) {
   const { theme, toggleTheme } = useWebFactoryTheme()
   const next = theme === 'dark' ? 'light' : 'dark'
   const label = lang === 'es' ? (next === 'light' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro') : `Switch to ${next} mode`
 
+  /* From Uiverse.io by SmookyDev - https://uiverse.io/SmookyDev/tricky-husky-54
+MIT License, Copyright (c) SmookyDev (SMOOKY DEV) */
+  if (segmented) return <label className="wf-mode-pair" title={label}>
+    <input type="checkbox" role="switch" checked={theme === 'dark'} onChange={toggleTheme}
+      aria-label={lang === 'es' ? 'Modo oscuro' : 'Dark mode'} />
+    <span aria-hidden="true" />
+  </label>
   return (
     <button
       type="button"

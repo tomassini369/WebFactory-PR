@@ -1,4 +1,4 @@
-import {openPanelTools} from './qa-workspace-navigation.mjs'
+import {openPanelTools,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
 import {createServer,preview} from 'vite'
@@ -16,7 +16,7 @@ const catalog=[{id:'product-1',name:'QA Product',nameEn:'QA Product',nameEs:'Pro
 const site={siteId:'pos-qa',slug:'pos-qa',status:'published',revision:1,business:{name:'Isolated POS QA fixture',nameEs:'Fixture POS QA aislado',category:'Retail',logoAssetKey:'qa-logo.webp'},design:{primary:'#0B1529',secondary:'#285fa6',style:'Modern'},catalog,employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},taxConfig:{enabled:true,stateRate:10.5,municipalRate:1},paymentRules:{methods:{stripe:true},stripeConnectedAccountId:'acct_qa'},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
 const caps={owner:['overview','orders','payments','catalog','bookings','pos'],employee:['overview','bookings']}
 try{
- const context=await browser.newContext({reducedMotion:'reduce',...(process.env.QA_ENGINE==='webkit'?{hasTouch:true}: {})}),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(Number(process.env.QA_TIMEOUT||30000))
+ const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',...(process.env.QA_ENGINE==='webkit'?{hasTouch:true}: {})}),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(Number(process.env.QA_TIMEOUT||30000))
  await page.route('**/.netlify/functions/**',async route=>{
   const req=route.request(),u=new URL(req.url()),name=u.pathname.split('/').at(-1)
   if(name==='client-asset')return route.fulfill(u.searchParams.get('key')==='qa-logo.webp'?{contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><rect width="80" height="80" rx="12" fill="#285fa6"/><text x="40" y="48" text-anchor="middle" font-family="sans-serif" font-size="24" fill="white">QA</text></svg>'}:{contentType:'image/jpeg',body:photo})
@@ -47,13 +47,13 @@ try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   site.design.primary=['#0B1529','#126b43','#9b245c','#f0b429','#ffffff','#000000','#663399'][[320,375,390,430,768,1024,1440].indexOf(width)]||'#126b43'
   site.design.secondary=['#285fa6','#e4be5b','#ef4444','#22c55e','#ffffff','#000000','#777777'][[320,375,390,430,768,1024,1440].indexOf(width)]||'#777777'
-  await page.setViewportSize({width,height:900});await fresh();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
+  await page.setViewportSize({width,height:900});await fresh();await setPortalLanguage(page,lang);await setPortalTheme(page,theme)
   const pos=page.locator('.pos-workspace');assert.equal(await pos.locator('.pos-customer-info h3').innerText(),lang==='es'?'Información del cliente':'Customer Info');for(const input of await pos.locator('.pos-customer-info input').all())assert(await input.isVisible(),'Customer fields remain expanded');assert.equal(await pos.locator('.pos-product').count(),3);assert.equal(await pos.locator('.pos-order').evaluate(el=>getComputedStyle(el).position),width>1150?'sticky':'static');assert.equal(await pos.locator('.pos-product img').count(),1);assert.equal(await pos.locator('.pos-identity img').count(),1)
   const contrast=await pos.evaluate(el=>{
    const rgb=color=>{const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,1,1);const rgba=[...ctx.getImageData(0,0,1,1).data],alpha=rgba[3]/255,backdrop=document.documentElement.dataset.wfTheme==='dark'?163:0;return rgba.slice(0,3).map(v=>v*alpha+backdrop*(1-alpha))}
    const lum=color=>{const c=rgb(color).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
    const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
-   const sidebar=getComputedStyle(document.querySelector('.gd-dock button[aria-current=page]')),label=sidebar,dashboard=getComputedStyle(document.querySelector('.gd-client-dashboard'))
+   const sidebar=getComputedStyle(document.querySelector('.wf-original-workspace').shadowRoot.querySelector('.g-nav__item.is-active')),label=sidebar,dashboard=getComputedStyle(document.querySelector('.gd-client-dashboard'))
    const heading=getComputedStyle(el.querySelector('.pos-heading')),root=getComputedStyle(el),order=getComputedStyle(el.querySelector('.pos-order')),muted=getComputedStyle(el.querySelector('.pos-heading p'))
    return {sidebarBrand:rgb(sidebar.backgroundColor),expectedSidebarBrand:rgb(dashboard.getPropertyValue('--ca-pos-accent')),sidebarContrast:ratio(label.color,sidebar.backgroundColor),primary:root.getPropertyValue('--pos-primary').trim(),body:ratio(root.color,heading.backgroundColor),muted:ratio(muted.color,heading.backgroundColor),order:ratio(order.color,order.backgroundColor),orderMuted:ratio(getComputedStyle(el.querySelector('.pos-order-empty')).color,order.backgroundColor),control:ratio(getComputedStyle(el.querySelector('.pos-search input')).borderTopColor,getComputedStyle(el.querySelector('.pos-search input')).backgroundColor),canvas:root.backgroundColor,colors:[root.color,order.backgroundColor,getComputedStyle(el.querySelector('.pos-order-empty')).color,getComputedStyle(el.querySelector('.pos-search input')).borderTopColor,getComputedStyle(el.querySelector('.pos-search input')).backgroundColor]}
   })
@@ -61,7 +61,7 @@ try{
   assert.equal(await page.locator('.gd-client-dashboard').evaluate(el=>getComputedStyle(el).backgroundImage),'none','POS content stays transparent over the shared dashboard wallpaper')
   tenantCanvases[theme].add(contrast.canvas)
   assert.equal(contrast.primary,site.design.primary,'Use this business primary rather than a portal default')
-  assert.equal(await page.locator('.gd-dock button[aria-current=page]').getAttribute('aria-label'),'POS','POS remains the active destination in the new dock')
+  assert.equal(await page.locator('.g-nav__item.is-active').getAttribute('aria-label'),'POS','POS remains the active destination in the primary navigation')
   assert(contrast.sidebarContrast>=4.5,`Business navigation text contrast ${JSON.stringify(contrast)}`)
   assert(contrast.control>=3,`Tenant input boundary contrast ${JSON.stringify(contrast)}`)
   assert(contrast.body>=4.5&&contrast.muted>=4.5&&contrast.order>=4.5&&contrast.orderMuted>=4.5,`Tenant palette text contrast ${JSON.stringify(contrast)}`)

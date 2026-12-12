@@ -8,6 +8,7 @@ import './v3-system.css'
 import './theme.css'
 import './liquid-glass.css'
 import './interactions.css'
+import './microinteractions.css'
 import './theme-accessibility.css'
 import './portal-glass.css'
 import './glassy-original-effects.css'
@@ -25,17 +26,27 @@ function configureInstallableApp() {
   const adminManifest = adminPwaRoutes[path]
   if (!adminManifest) {
     document.getElementById('app-manifest')?.setAttribute('href','/manifest.webmanifest')
-    document.getElementById('application-name')?.setAttribute('content','WebFactoryPR')
-    document.getElementById('apple-mobile-web-app-title')?.setAttribute('content','WebFactoryPR')
     return
   }
 
   document.getElementById('app-manifest')?.setAttribute('href', adminManifest)
-  document.getElementById('application-name')?.setAttribute('content', 'Admin/Log In')
-  document.getElementById('apple-mobile-web-app-title')?.setAttribute('content', 'Admin/Log In')
   document.getElementById('apple-touch-icon')?.setAttribute('href', '/apple-touch-icon-clean.png?v=8')
   document.getElementById('app-icon')?.setAttribute('href', '/icon-clean-192.png?v=8')
-  document.title = 'Admin/Log In | WebFactory PR'
+  document.title = 'WebFactory PR'
+}
+
+// Some installed iPhone apps launch with a desktop-sized layout viewport.
+const portrait = window.matchMedia('(orientation: portrait)')
+const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]')
+if (viewport && window.matchMedia('(display-mode: standalone)').matches && /iPhone/.test(navigator.userAgent)) {
+  const original = viewport.content
+  const fitInstalledPhone = () => {
+    viewport.content = portrait.matches
+      ? original.replace('width=device-width', 'width=' + Math.min(screen.width, screen.height))
+      : original
+  }
+  fitInstalledPhone()
+  portrait.addEventListener('change', fitInstalledPhone)
 }
 
 configureInstallableApp()

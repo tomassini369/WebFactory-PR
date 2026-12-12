@@ -1,0 +1,434 @@
+/* Scoped Uiverse adaptations. Attribution and license in licenses/Uiverse.txt. */
+
+.mk-login svg{vertical-align:middle}
+
+.wf-dot-status::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:-7px 0,7px 0;margin-inline:10px 16px;animation:wf-three-dots 1s infinite}
+@keyframes wf-three-dots{25%{box-shadow:-7px -7px,7px 7px}50%{box-shadow:0 -7px,0 7px}75%{box-shadow:7px -7px,-7px 7px}}
+
+
+/* Foreground and surface follow the platform's existing theme selection. */
+:root { --wf-control-ink:#151515; --wf-control-surface:white; }
+:root[data-wf-theme="dark"] { --wf-control-ink:white; --wf-control-surface:#151515; }
+
+/* reglobby/slimy-parrot-21: gradient frame and recessed inner surface. */
+.mk-root :is(.mk-login,.mk-phone-account),.wf-login-form>button:last-child{
+ padding:2px;border:0;border-radius:15px;background:linear-gradient(to bottom right,#fff 0%,rgba(155,155,155,0) 30%),rgba(155,155,155,.2);cursor:pointer;transition:.3s ease
+}
+.mk-root :is(.mk-login,.mk-phone-account):is(:hover,:focus-visible),.wf-login-form>button:last-child:is(:hover,:focus-visible){background-color:rgba(155,155,155,.7);box-shadow:0 0 10px rgba(155,155,155,.5)}
+.wf-login-inner{display:flex;align-items:center;justify-content:center;gap:.4rem;border-radius:13px;padding:0 .7rem;min-height:40px;background:#1a1a1a;color:white;font-weight:600}
+.wf-login-form>button:last-child{background-color:#171717;color:white}
+.mk-root .mk-phone-account{width:auto}
+
+
+/* From Uiverse.io by alexmaracinaru - Tags: button, shop */
+.wf-shop-action {
+  border: none;
+  background: none;
+}
+
+.wf-shop-action span {
+  padding-bottom: 7px;
+  letter-spacing: 1px;
+  font-size: 14px;
+  padding-right: 15px;
+  text-transform: uppercase;
+}
+
+.wf-shop-action svg {
+  transform: translateX(-8px);
+  transition: all 0.3s ease;
+}
+
+.wf-shop-action:hover svg {
+  transform: translateX(0);
+}
+
+.wf-shop-action:active svg {
+  transform: scale(0.9);
+}
+
+.wf-shop-action .hover-underline-animation {
+  position: relative;
+  color: inherit;
+  padding-bottom: 20px;
+}
+
+.wf-shop-action .hover-underline-animation:after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  transform: scaleX(0);
+  height: 2px;
+  bottom: 0;
+  left: 0;
+  background-color: currentColor;
+  transform-origin: bottom right;
+  transition: transform 0.25s ease-out;
+}
+
+.wf-shop-action:hover .hover-underline-animation:after {
+  transform: scaleX(1);
+  transform-origin: bottom left;
+}
+
+.wf-shop-action{display:inline-flex;align-items:center;color:inherit}.wf-shop-action svg{fill:currentColor}.wf-shop-action .hover-underline-animation{padding-bottom:2px}
+
+.mk-root .mk-signup {
+  background: #fff;border-radius:999px;
+  box-sizing: border-box;
+  color: #000;
+  display: block;
+  font-weight: 900;
+  -webkit-mask-image: none;
+  padding: .65rem 1rem;
+  position: relative;
+  text-transform: uppercase;
+}
+
+.mk-root .mk-signup span {
+  background: #fff;
+  border: 0 solid;
+  border-radius: 999px;
+  display: grid;
+  inset: 0;
+  place-items: center;
+  pointer-events: none;
+  position: relative;
+}
+
+.mk-root .mk-signup:hover span {
+  -webkit-animation: wf-signup-jello 0.8s;
+  animation: wf-signup-jello 0.8s;
+}
+
+@-webkit-keyframes wf-signup-jello {
+  0%,
+  11.1%,
+  to {
+    transform: translateZ(0);
+  }
+
+  22.2% {
+    transform: skewX(-12.5deg) skewY(-12.5deg);
+  }
+
+  33.3% {
+    transform: skewX(6.25deg) skewY(6.25deg);
+  }
+
+  44.4% {
+    transform: skewX(-3.125deg) skewY(-3.125deg);
+  }
+
+  55.5% {
+    transform: skewX(1.5625deg) skewY(1.5625deg);
+  }
+
+  66.6% {
+    transform: skewX(-0.78125deg) skewY(-0.78125deg);
+  }
+
+  77.7% {
+    transform: skewX(0.390625deg) skewY(0.390625deg);
+  }
+
+  88.8% {
+    transform: skewX(-0.1953125deg) skewY(-0.1953125deg);
+  }
+}
+
+@keyframes wf-signup-jello {
+  0%,
+  11.1%,
+  to {
+    transform: translateZ(0);
+  }
+
+  22.2% {
+    transform: skewX(-12.5deg) skewY(-12.5deg);
+  }
+
+  33.3% {
+    transform: skewX(6.25deg) skewY(6.25deg);
+  }
+
+  44.4% {
+    transform: skewX(-3.125deg) skewY(-3.125deg);
+  }
+
+  55.5% {
+    transform: skewX(1.5625deg) skewY(1.5625deg);
+  }
+
+  66.6% {
+    transform: skewX(-0.78125deg) skewY(-0.78125deg);
+  }
+
+  77.7% {
+    transform: skewX(0.390625deg) skewY(0.390625deg);
+  }
+
+  88.8% {
+    transform: skewX(-0.1953125deg) skewY(-0.1953125deg);
+  }
+}
+
+/* From Uiverse.io by SmookyDev - https://uiverse.io/SmookyDev/tricky-husky-54
+MIT License, Copyright (c) SmookyDev (SMOOKY DEV) */
+label.wf-mode-pair {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 48px;
+  min-height: 44px;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+}
+.wf-mode-pair > input[type=checkbox] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.wf-mode-pair > span {
+  position: relative;
+  width: 48px;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e5e7eb;
+  box-shadow: 0 5px 7.5px -1.5px #9ca3af, 0 2px 3px -2px #9ca3af;
+  transition: background-color .5s, box-shadow .5s;
+  pointer-events: none;
+}
+.wf-mode-pair > input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 3px; }
+.wf-mode-pair > input:checked + span {
+  background: #383838;
+  box-shadow: 0 5px 7.5px -1.5px #374151, 0 2px 3px -2px #374151;
+}
+.wf-mode-pair > span::before, .wf-mode-pair > span::after {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font: 12px/1 system-ui;
+  transition: transform .7s cubic-bezier(.4,0,.2,1), opacity .7s cubic-bezier(.4,0,.2,1);
+}
+.wf-mode-pair > span::before {
+  content: "☀️";
+  top: 50%;
+  left: 2px;
+  background: white;
+  transform: translateY(-50%);
+}
+.wf-mode-pair > span::after {
+  content: "🌑";
+  top: 2px;
+  right: 2px;
+  background: #1d1d1d;
+  opacity: 0;
+  transform: translateY(100%);
+}
+.wf-mode-pair > input:checked + span::before { opacity: 0; transform: translateY(-100%) rotate(90deg); }
+.wf-mode-pair > input:checked + span::after { opacity: 1; transform: translateY(0) rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .wf-mode-pair > span, .wf-mode-pair > span::before, .wf-mode-pair > span::after { transition: none; }
+}
+
+/* From Uiverse.io by MetaBlue2000  - Tags: red, green, minimalist, switch, click animation */
+.portal-remember .wf-switch {
+  font-size: 12px;
+  position: relative;
+  display: inline-block;
+  width: 3.5em;
+  height: 01em;
+}
+
+.portal-remember .wf-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.portal-remember .wf-slider {
+  color:#fff;
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #888;
+  transition: 0.4s;
+  border-radius: 30px;
+}
+
+.portal-remember .wf-slider:before {
+  position: absolute;
+  content: "✕";
+  display: grid;
+  text-align: center;
+  vertical-align: middle;
+  place-items: center;
+  font-size: 1em;
+  font-weight: 900;
+  width: 2em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  left: 0;
+  top: 50%;
+  transform: translate(0, -50%);
+  color: white;
+  background-color: #252525;
+  border: 1px solid #888;
+  transition: 0.4s;
+}
+
+.portal-remember .wf-switch input:checked + .wf-slider {
+  background-color: #222;
+}
+
+.portal-remember .wf-switch input:checked + .wf-slider:before {
+  content: "\002713";
+  color: #222;
+  background: white;
+  border: 1px solid #888;
+  transform: translate(1.75em, -50%) rotateZ(360deg);
+}
+
+.portal-remember .wf-switch input{position:absolute}.wf-switch input:focus-visible + .wf-slider{outline:2px solid var(--wf-control-ink);outline-offset:4px}
+
+/* From Uiverse.io by Yaya12085 - Tags: card */
+dialog.wf-danger-dialog {
+  overflow: hidden;
+
+  background-color: Canvas;
+  text-align: left;
+  border-radius: 0.5rem;
+  max-width: 290px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.wf-danger-dialog form {
+  padding: 1.25rem 1rem 1rem 1rem;
+  background-color: Canvas;
+}
+
+.wf-danger-mark {
+  display: flex;
+  margin-left: auto;
+  margin-right: auto;
+  background-color: #eee;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+}
+
+.wf-danger-mark svg {
+  color: #171717;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.wf-danger-dialog label {
+  margin-top: 0.75rem;
+  text-align: center;
+}
+
+.wf-danger-dialog h2 {
+  color: CanvasText;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+
+.wf-danger-dialog p {
+  margin-top: 0.5rem;
+  color: CanvasText;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.wf-danger-dialog label + button {
+  margin: .75rem 0 0;
+  background-color: #fafafa;
+}
+
+.wf-danger-dialog button:first-of-type {
+  display: inline-flex;
+  padding: 0.5rem 1rem;
+  background-color: #171717;
+  color: #ffffff;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+  justify-content: center;
+  width: 100%;
+  border-radius: 0.375rem;
+  border-width: 1px;
+  border-color: transparent;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.wf-danger-dialog button:last-of-type {
+  display: inline-flex;
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  background-color: Canvas;
+  color: CanvasText;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+  justify-content: center;
+  width: 100%;
+  border-radius: 0.375rem;
+  border: 1px solid #aaa;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+dialog.wf-danger-dialog{padding:0;border:0;max-width:min(360px,92vw)}.wf-danger-dialog form{text-align:center}.wf-danger-dialog label{display:grid;gap:6px}.wf-danger-dialog::backdrop{background:#000a}.wf-danger-dialog button:disabled{opacity:.5}@media(prefers-reduced-motion:reduce){.wf-dot-status::before,.mk-root .mk-signup:hover span{animation:none}.wf-shop-action *,.wf-shop-action span:after,.wf-slider,.wf-slider:before{transition:none!important}}
+
+.mp-post .mp-actions button{width:auto;min-width:44px;height:auto;min-height:44px;gap:2px}
+.mp-actions button small,.mk-save-business small{font:500 10px/1.2 system-ui}
+.mk-root .mk-save-business{display:inline-grid;place-items:center;width:auto;min-width:44px;padding:4px;height:auto;min-height:44px}
+
+@media(min-width:1000px) and (max-width:1400px){
+ .mk-root .mk-header-inner{gap:8px;flex-wrap:wrap}
+}
+
+/* The cards supply the geometry; these selectors also cover links inside the expanded reader. */
+.mk-root a:has(> .wf-shop-action),
+.mp-post footer a:has(> .wf-shop-action),
+.mk-root .mk-save-business {
+  background:var(--wf-control-surface);
+  color:var(--wf-control-ink);
+  border-color:currentColor;
+  box-shadow:none;
+}
+.mp-reader:modal .mp-post { --wf-control-ink:white; --wf-control-surface:#151515; }
+.mp-post .mp-actions button,
+.mp-post .mp-actions button[aria-pressed=true] {color:var(--wf-control-ink)}
+.mk-root .mk-signup {border:1px solid #777;box-shadow:none}
+.wf-dot-status::before {color:var(--wf-control-ink)}
+.wf-login-form .wf-dot-status::before {color:currentColor}
+:root .wf-login-form > button:last-child {
+  background:linear-gradient(135deg,#383838,#111) #171717;
+  color:white;
+  border:1px solid #888;
+  box-shadow:none;
+}
+:is(.wf-login-form > button:last-child,.wf-login-inner,a:has(> .wf-shop-action),.mk-signup,.mk-save-business):focus-visible {
+  outline:2px solid var(--wf-control-ink);
+  outline-offset:2px;
+}

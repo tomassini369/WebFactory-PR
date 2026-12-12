@@ -46,9 +46,15 @@ export function createDashboardAppearanceHandler({siteAccess=requireSiteAccess,p
  if(req.method==='DELETE'){next={prefs:{...DEFAULT_APPEARANCE},presets:current.presets||[],revision:next.revision};}
  else if(req.method==='POST'){
   if(!['image/jpeg','image/png','image/webp'].includes((req.headers.get('content-type')||'').split(';')[0]))throw fail('Use JPEG, PNG or WebP.',400);
+  let prefs=current.prefs;
+  const draft=req.headers.get('x-appearance-draft');
+  if(draft!==null){
+   try{prefs=JSON.parse(draft)}catch{throw fail('Invalid appearance draft.',400)}
+   if(!prefs||typeof prefs!=='object'||Array.isArray(prefs))throw fail('Invalid appearance draft.',400);
+  }
   const bytes=await boundedBody(req,4*1024*1024);let image;try{image=await encodeImage(bytes)}catch(error){if(error.status)throw error;throw fail('The image could not be read.',400)}
   if(image.length>2*1024*1024)throw fail('Choose a smaller image.',413);
-  next={...next,image:image.toString('base64'),prefs:{...normalizeAppearance(current.prefs),background:'custom'}};
+  next={...next,image:image.toString('base64'),prefs:{...normalizeAppearance(prefs),background:'custom'}};
  }else{
   const bytes=await boundedBody(req,16000);let input;try{input=JSON.parse(bytes.toString())}catch{throw fail('Invalid JSON.',400)}
   if(!input||typeof input!=='object'||Array.isArray(input))throw fail('Invalid settings.',400);

@@ -79,3 +79,12 @@ html[data-wf-theme=dark] .mk-root.mk-consumer-access {
 .consumer-loading-submit{display:flex;align-items:center;justify-content:center;min-height:48px;padding:11px 16px;background:var(--mk-canvas);color:var(--mk-muted);border:1px solid var(--mk-control);border-radius:999px;font:inherit;font-weight:650}
 .consumer-loading-links>span{display:flex;align-items:center;min-height:44px;font-size:.875rem;color:var(--mk-accent);font-weight:600}
 @media(forced-colors:active){.consumer-loading-field,.consumer-loading-check,.consumer-loading-submit{background:Canvas;color:CanvasText;box-shadow:none;border-color:CanvasText}}
+
+.mk-account-names {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mk-account-names label,.mk-account-names input,.mk-auth-form>* {min-width:0}
+.mk-security {margin-top:24px;overflow-wrap:anywhere}
+.mk-security p {margin:8px 0 14px}
+.mk-security button.mk-security-row {display:flex;align-items:center;gap:10px;width:100%;min-height:50px;background:none;color:inherit;border:0;border-radius:0;border-top:1px solid var(--mk-line);padding:10px 0;text-align:start;font:inherit;cursor:pointer}
+.mk-security-row svg:last-child {margin-inline-start:auto}
+.mk-security-row[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+@media(max-width:360px){.mk-account-names{grid-template-columns:minmax(0,1fr)}}

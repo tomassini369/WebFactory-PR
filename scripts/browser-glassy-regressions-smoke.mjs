@@ -1,3 +1,4 @@
+import {measureReadingPixels} from './qa-neutral-reading.mjs'
 import {renderBusinessQr} from '../netlify/lib/business-qr-image.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -6,7 +7,7 @@ import sharp from 'sharp'
 import {chromium,webkit} from 'playwright'
 import {createDashboardAppearanceHandler} from '../netlify/functions/dashboard-appearance.mjs'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5339),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const server=process.env.QA_DEV==='1'?await createServer({server:{host:'127.0.0.1',port,strictPort:true}}):await preview({preview:{host:'127.0.0.1',port,strictPort:true}});if(process.env.QA_DEV==='1')await server.listen()
 const isWebKit=process.env.QA_ENGINE==='webkit';const browser=await (isWebKit?webkit:chromium).launch(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})
@@ -47,12 +48,12 @@ async function cardContrast(card,theme){
 try {
 for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
  site.taxConfig={enabled:false,stateRate:0,municipalRate:0};site.revision++;
- const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce'}),page=await context.newPage();await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.gd-content').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click();
+ const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.wf-original-workspace .g-stage').waitFor();await setPortalLanguage(page,lang);
  const section=(es,en)=>selectPortalSection(page,lang==='es'?es:en);
  await section('Ajustes del negocio','Business settings');const settings=page.locator('.ca-panel').filter({has:page.locator('.ca-tax-presets')});
  await settings.getByRole('button',{name:/0%/}).click();const enabled=settings.getByLabel(lang==='es'?'Calcular IVU':'Calculate IVU',{exact:true});await enabled.check();assert.equal(await settings.getByLabel(lang==='es'?'IVU estatal %':'State rate %',{exact:true}).inputValue(),'10.5');
  await settings.getByRole('button',{name:lang==='es'?'Guardar configuración':'Save settings',exact:true}).click();await page.locator('.ca-success').waitFor();
- for(const card of await page.locator('.ca-danger-actions article').all()) {const color=await card.evaluate(e=>({bg:getComputedStyle(e).backgroundColor,ink:getComputedStyle(e.querySelector('strong')||e).color,button:e.querySelector('button').textContent}));assert.notEqual(color.bg,'rgb(255, 255, 255)');assert(color.button.trim());await cardContrast(card,theme);}
+ for(const card of await page.locator('.ca-danger-actions article').all()) {const color=await card.evaluate(e=>({bg:getComputedStyle(e).backgroundColor,ink:getComputedStyle(e.querySelector('strong')||e).color,button:e.querySelector('button').textContent}));assert.notEqual(color.bg,'rgb(255, 255, 255)');assert(color.button.trim());for(const sample of await measureReadingPixels(page,card,'strong,span,p'))assert(sample.ratio>=4.5,`Rendered text contrast: ${JSON.stringify(sample)}`);await cardContrast(card,theme);}
  await noOverflow(page);if(width===390)await page.locator('.ca-danger-actions').screenshot({path:output+'/danger-'+theme+'-'+lang+'.png'});
  await section('POS','POS');await page.locator('.pos-product').first().click();assert.match(await page.locator('.pos-totals').innerText(),/11[.,]50/);assert.match(await page.locator('.pos-grand-total').innerText(),/111[.,]50/);
  await section('Ajustes del negocio','Business settings');

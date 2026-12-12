@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { AdaptiveLogo, ThemeToggle } from './theme'
+import { AdaptiveLogo } from './theme'
 import { FeedbackPreferences } from './feedback/FeedbackPreferences'
 import ChatgptHomeSection from './ChatgptHomeSection'
 import './home-premium.css'
@@ -7,7 +7,9 @@ import './home-apple.css'
 import './home-evolution.css'
 import './home-craft-phase2.css'
 import { useSelectionPill } from './useSelectionPill'
+import PublicHeaderMenu from './PublicHeaderMenu'
 import MarketplaceReturn from './MarketplaceReturn'
+import { UserRound } from 'lucide-react'
 import MembershipPlans from './MembershipPlans'
 import {membershipPlans,membershipTrialDays} from '../shared/membership-plans.mjs'
 
@@ -362,7 +364,6 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
   const t = copy[lang]
   const startTrial=(lang==='es'?`Prueba Premium gratis por ${membershipTrialDays} días`:`Try Premium free for ${membershipTrialDays} days`);
   const trialText=(lang==='es'?'Sin tarjeta · Elige tu plan al terminar · Desde $30 al mes':'No card · Choose your plan after the trial · From $30 per month');
-  const [menu, setMenu] = useState(false)
   const [plansOpen, setPlansOpen] = useState(() => window.location.hash === '#planes')
   useEffect(() => {
     const revealLinkedPlans = () => {
@@ -427,13 +428,16 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
     <header className={'wf-h-header' + (scrolled ? ' scrolled' : '')}>
       <div className="wf-h-header-inner">
         <a href="/" className="wf-h-logo"><AdaptiveLogo alt="WebFactory PR" /></a>
-        <nav id="wf-main-nav" className={menu ? 'open' : ''} aria-label={t.mainNav}><a href="/" onClick={() => setMenu(false)}>{t.marketplaceNav}</a>{t.nav.map((label, i) => <a key={label} href={nav[i]} onClick={() => { setMenu(false); if (nav[i] === '#planes') setPlansOpen(true) }}>{label}</a>)}<a href="/templates" onClick={() => setMenu(false)}>{t.templatesNav}</a></nav>
         <div className="wf-h-actions">
-          <MarketplaceReturn lang={lang}/>
-          <div className="wf-h-languages" role="group" aria-label="Language / Idioma"><button aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button><button aria-pressed={lang === 'es'} onClick={() => setLang('es')}>ES</button></div>
-          <ThemeToggle />
-          <a className="wf-h-login" href="/client-admin">{t.login}</a>
-          <button className="wf-h-menu" aria-label={t.menu} aria-controls="wf-main-nav" aria-expanded={menu} onClick={() => setMenu(!menu)}><span /><span /></button>
+          <MarketplaceReturn lang={lang} />
+          <a className="wf-public-login wf-login-inner" href="/client-admin"><UserRound size={16} aria-hidden="true" />{lang === 'es' ? 'Entrar' : 'Sign in'}</a>
+          <PublicHeaderMenu lang={lang} setLang={setLang}>
+            <a href="/">{t.marketplaceNav}</a>
+            {t.nav.map((label, i) => <a key={nav[i]} href={nav[i]} onClick={() => {
+              if (nav[i] === '#planes') setPlansOpen(true)
+            }}>{label}</a>)}
+            <a href="/templates">{t.templatesNav}</a>
+          </PublicHeaderMenu>
         </div>
       </div>
     </header>

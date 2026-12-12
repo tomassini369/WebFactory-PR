@@ -1,7 +1,7 @@
 {
   "id": "/client-admin",
-  "name": "Admin/Log In",
-  "short_name": "Admin/Log In",
+  "name": "WebFactory PR",
+  "short_name": "WebFactory PR",
   "description": "Acceso privado al portal administrativo de WebFactory.",
   "start_url": "/client-admin",
   "scope": "/client-admin",

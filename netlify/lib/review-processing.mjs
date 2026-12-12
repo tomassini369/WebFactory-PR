@@ -1,3 +1,4 @@
+import {completedExperience,experienceId,normalizedEmail} from './review-experiences.mjs';
 import crypto from 'node:crypto';
 import {renderTextEmail} from './email-design.mjs';
 import { withBookingLock } from './booking-lock.mjs';
@@ -50,7 +51,13 @@ export function createReviewProcessor({sites,commerce,events,getSite,send,unsubs
               if(due>clock()||Number.isFinite(retry)&&retry>clock()){summary.deferred++;return;}
               const latestSite=await getSite(siteId);
               if(!latestSite?.reviewSettings?.enabled)return;
-              if(!current.customer?.email||!current.reviewUrl||!await reviewEmailEligible(latestSite,current,events)){
+              let eligibleVisit=true;
+              if(current.verifiedExperience){
+                const tx=await commerce.get(siteId+'/'+current.kind+'s/'+current.transactionId+'.json',{type:'json'});
+                const existing=await commerce.get('marketplace-reviews/'+latestSite.slug+'/'+experienceId(siteId,current.kind,current.transactionId)+'.json',{type:'json'});
+                eligibleVisit=completedExperience(tx)&&normalizedEmail(tx.customer?.email)===normalizedEmail(current.customer?.email)&&!existing;
+              }
+              if(!eligibleVisit||!current.customer?.email||!current.reviewUrl||!await reviewEmailEligible(latestSite,current,events)){
                 const result=await commerce.setJSON(key,{...current,status:'suppressed',updatedAt:new Date(clock()).toISOString()},{onlyIfMatch:record.etag});if(result.modified)summary.suppressed++;return;
               }
               if(!ready(latestSite)){summary.deferred++;return;}

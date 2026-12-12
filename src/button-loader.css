@@ -1,0 +1,49 @@
+/*
+From Uiverse.io by aryamitra06 - https://uiverse.io/aryamitra06/silent-lion-21
+MIT License, Copyright (c) aryamitra06 (Aryamitra Chaudhuri)
+*/
+
+.wf-button-loader {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 20px;
+  /* Fit the 52.5px peak inside the existing buttons. */
+  scale: .7;
+}
+
+.wf-button-loader > span {
+  display: inline-block;
+  width: 3px;
+  height: 20px;
+  background-color: rgba(255, 255, 255, .5);
+  border-radius: 10px;
+  animation: wf-button-scale-up4 1s linear infinite;
+}
+
+.wf-button-loader > span:nth-child(2) {
+  height: 35px;
+  margin: 0 5px;
+  animation-delay: .25s;
+}
+
+.wf-button-loader > span:nth-child(3) {
+  animation-delay: .5s;
+}
+
+@keyframes wf-button-scale-up4 {
+  20% {
+    background-color: #ffff;
+    transform: scaleY(1.5);
+  }
+  40% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-button-loader > span { animation: none; }
+}
+@media (forced-colors: active) {
+  .wf-button-loader > span { background-color: ButtonText; animation: none; }
+}

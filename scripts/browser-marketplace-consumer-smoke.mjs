@@ -31,11 +31,17 @@ try{
   await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:false,autoconfirm:false,external:{email:true}}}))
   await page.route('**/.netlify/functions/**',async r=>{
    const path=new URL(r.request().url()).pathname.split('/').at(-1),p=r.request().method()==='POST'?r.request().postDataJSON():null
-   if(path==='portal-login'){signedIn=true;return r.fulfill({json:{ok:true}})}
+   if(path==='portal-login'){assert.equal(p.scope,'marketplace');if(p.email==='missing@example.invalid')return r.fulfill({status:401,json:{ok:false}});signedIn=true;return r.fulfill({json:{ok:true}})}
    if(path==='portal-session'){if(p?.action==='logout')signedIn=false;return r.fulfill({json:{ok:true,user:signedIn?{id:'qa-consumer',email:'consumer@example.invalid',name:'QA consumer',confirmedAt:'2026-10-23',roles:[],mfa:{required:false,verified:false}}:null}})}
-   if(path==='marketplace-ads'&&r.request().method()==='GET'&&new URL(r.request().url()).search==='?scope=public')return r.fulfill({json:{ok:true,ads:[]}})
+   if(path==='marketplace-ads'&&r.request().method()==='GET'&&new URL(r.request().url()).searchParams.get('scope')==='public')return r.fulfill({json:{ok:true,ads:[]}})
+   if(path==='marketplace-promotions'&&r.request().method()==='GET')return r.fulfill({json:{ok:true,offers:[]}})
    if(path==='marketplace-directory')return r.fulfill({json:{ok:true,entries:[fixture],truncated:false}})
    if(path==='marketplace-business')return r.fulfill({json:{ok:true,business:fixture}})
+   if(path==='marketplace-messages'&&r.request().method()==='GET'){
+    const params=new URL(r.request().url()).searchParams
+    if(params.get('scope')==='inbox')return r.fulfill({json:{ok:true,conversations:[]}})
+    if(params.get('slug')===fixture.slug)return r.fulfill({json:{ok:true,messages:[]}})
+   }
    if(path==='marketplace-register'){writes.push(p);return r.fulfill({status:202,json:{ok:true,confirmationRequired:true}})}
    if(path==='marketplace-profile'){
     if(!signedIn)return r.fulfill({status:401,json:{ok:false}})
@@ -46,27 +52,77 @@ try{
    return r.fulfill({status:500,json:{ok:false,message:'Unexpected private request'}})
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
-  try{await page.locator('.mk-business-card').waitFor()}catch(error){
+  try{await page.locator('.mk-directory-rail .mk-feed-tile').waitFor()}catch(error){
    await page.screenshot({path:`${artifact}/load-failure-${width}-${theme}-${lang}-${engine}.png`,fullPage:true}).catch(()=>{});
    const rendered=await page.locator('body').innerText({timeout:2000}).catch(()=>'Page unavailable');
    console.error('CONSUMER_LOAD_FAILURE',JSON.stringify({engine,width,theme,lang,pageErrors:errors,assetFailures,rendered:rendered.slice(0,1800)}));throw error;
   }
   await overflow(page)
-  assert.equal(await page.locator('.mk-business-info h3').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
-  await page.locator('.mk-view-business').click();await page.locator('.mk-profile-intro').waitFor();assert.equal(new URL(page.url()).pathname,'/negocios/qa-fixture');await overflow(page)
+  const tile=page.locator('.mk-directory-rail .mk-feed-tile')
+  assert.equal(await tile.locator('strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
+  await tile.click()
+  await page.waitForURL('**/#feed-negocios/qa-fixture')
+  const feedProfile=page.locator('.mk-directory-feed .cs-card header a')
+  assert.equal(await feedProfile.getAttribute('href'),'/negocios/qa-fixture?desde=marketplace')
+  await feedProfile.click();await page.locator('.mk-profile-intro').waitFor();assert.equal(new URL(page.url()).pathname,'/negocios/qa-fixture');const visitorReturn=page.locator('.wf-consumer-return');await visitorReturn.waitFor();assert.equal(await visitorReturn.getAttribute('href'),'/');await overflow(page)
   await page.locator('.mk-gallery-open').click();assert(await page.locator('dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('dialog').evaluate(n=>n.open))
-  assert.equal(await page.locator('.mk-service-grid a').getAttribute('href'),'/sites/qa-fixture');assert(!await page.locator('#servicios').innerText().then(t=>/142|4\.9/.test(t)))
-  await page.locator('.mk-profile-actions a').first().click();await page.locator('.mk-auth-card input[type=email]').waitFor();assert.equal(new URL(page.url()).pathname,'/cuenta');await overflow(page)
-  await page.locator('.mk-auth-links button').first().click();await page.locator('input[name="name"]').fill('QA consumer');await page.locator('input[name="email"]').fill('consumer@example.invalid');await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('input[type="checkbox"]').nth(0).check();await page.locator('input[type="checkbox"]').nth(1).check();await page.locator('.mk-auth-form button').click();await page.locator('[role="status"]').filter({hasText:lang==='es'?'Revisa':'Check'}).waitFor();assert.equal(writes[0].acceptedTerms,true);assert.equal(writes[0].adult,true);assert.equal(writes[0].policyVersion,CONSUMER_POLICY_VERSION)
-  await page.locator('.mk-auth-links button').first().click();await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form button').click();await page.getByRole('alert').filter({hasText:lang==='es'?'Confirma tu correo':'Confirm your email'}).waitFor();assert.equal(await page.getByRole('heading',{name:lang==='es'?'Mi cuenta':'My account',exact:true}).count(),0);assert.equal(await page.locator('.mk-account-aside a[href^="#"]').count(),0);assert.equal(await page.locator('#perfil').count(),0);assert.equal(writes.length,1,'Login failure must not create a consumer profile');rejectProfile=false;await page.getByRole('button',{name:lang==='es'?'Recargar perfil':'Reload profile',exact:true}).click();const eligibility=page.locator('.mk-account-content form').first();await eligibility.waitFor();assert.equal(await page.getByRole('heading',{name:lang==='es'?'Mi cuenta':'My account',exact:true}).count(),0);assert.equal(await page.locator('#perfil').count(),0);await eligibility.locator('input[type=checkbox]').nth(0).check();await eligibility.locator('input[type=checkbox]').nth(1).check();await eligibility.locator('button').click();await page.locator('#perfil').waitFor();await overflow(page)
-  await page.locator('#perfil input').fill('Updated QA consumer');await page.locator('#perfil select').selectOption('Arecibo');await page.locator('#perfil button').click();await page.waitForFunction(()=>document.querySelector('[role="status"]')?.textContent?.match(/guardado|saved/));assert.equal(profile.name,'Updated QA consumer')
-  await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'});await page.locator('.mk-account-target .mk-account-button').first().click();await page.locator('#favoritos .mk-business-card').waitFor();assert.deepEqual(profile.favorites,['qa-fixture']);await page.locator('#favoritos .mk-account-button').click();await page.waitForFunction(()=>!document.querySelector('#favoritos .mk-business-card'));assert.deepEqual(profile.favorites,[])
-  if(width<=767){await page.locator('.mk-menu-toggle').click();assert.equal(await page.locator('.mk-menu-toggle').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.mk-menu-toggle').getAttribute('aria-expanded'),'false')}
-  page.on('dialog',d=>d.accept());await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.locator('.mk-account-aside button').click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
+  const serviceLink=new URL(await page.locator('.mk-service-grid a').getAttribute('href'),origin);assert.equal(serviceLink.pathname,'/sites/qa-fixture');assert.equal(serviceLink.searchParams.get('item'),'test-service');assert.equal(serviceLink.searchParams.get('desde'),'marketplace');assert(!await page.locator('#servicios').innerText().then(t=>/142|4\.9/.test(t)))
+  await page.locator('.mk-profile-actions').getByRole('link',{name:lang==='es'?'Enviar mensaje':'Send message',exact:true}).click();await page.locator('.mk-auth-card input[type=email]').waitFor();
+  assert.equal(new URL(page.url()).pathname,'/cuenta');assert.equal(new URL(page.url()).hash,'#mensajes');await overflow(page)
+  assert.equal((await page.locator('.mk-phone-account').textContent()).trim(),lang==='es'?'Cuenta':'Account')
+  await page.locator('input[name=email]').fill('missing@example.invalid')
+  await page.locator('input[name=password]').fill('QA fixture password only')
+  await page.locator('.mk-auth-form > button').click()
+  await page.locator('input[name=name]').waitFor()
+  assert.equal(await page.locator('input[name=password]').inputValue(),'')
+  assert.equal(new URL(page.url()).searchParams.get('modo'),'crear')
+  assert.equal(signedIn,false)
+  assert.equal(writes.length,0)
+  await page.locator('input[name="name"]').fill('QA');await page.locator('input[name=surname]').fill('consumer');await page.locator('input[name=repeatEmail]').fill('consumer@example.invalid');await page.locator('input[name=repeatPassword]').fill('QA fixture password only');await page.locator('input[name="email"]').fill('consumer@example.invalid');await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form input[type="checkbox"]').nth(0).check();await page.locator('.mk-auth-form input[type="checkbox"]').nth(1).check();await page.locator('.mk-auth-form > button').click();await page.locator('[role="status"]').filter({hasText:lang==='es'?'Revisa':'Check'}).waitFor();assert.equal(writes[0].acceptedTerms,true);assert.equal(writes[0].adult,true);assert.equal(writes[0].policyVersion,CONSUMER_POLICY_VERSION)
+  await page.locator('.mk-auth-links button').first().click();await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form > button').click();await page.getByRole('alert').filter({hasText:lang==='es'?'Confirma tu correo':'Confirm your email'}).waitFor();assert.equal(await page.getByRole('heading',{name:lang==='es'?'Cuenta':'Account',exact:true}).count(),0);assert.equal(await page.locator('.mk-account-aside a[href^="#"]').count(),0);assert.equal(await page.locator('#perfil').count(),0);assert.equal(writes.length,1,'Login failure must not create a consumer profile');rejectProfile=false;await page.getByRole('button',{name:lang==='es'?'Recargar perfil':'Reload profile',exact:true}).click();const eligibility=page.locator('.mk-account-content form').first();await eligibility.waitFor();assert.equal(await page.getByRole('heading',{name:lang==='es'?'Cuenta':'Account',exact:true}).count(),0);assert.equal(await page.locator('#perfil').count(),0);await eligibility.locator('input[type=checkbox]').nth(0).check();await eligibility.locator('input[type=checkbox]').nth(1).check();const openedThread=page.waitForResponse(r=>{const url=new URL(r.url());return r.request().method()==='GET'&&url.pathname.endsWith('/marketplace-messages')&&url.searchParams.get('slug')===fixture.slug});
+  await eligibility.locator('button').click();
+  const messagesScreen=page.locator('main.mc-messages')
+  await messagesScreen.getByRole('heading',{name:lang==='es'?'Mensajes':'Messages',exact:true}).waitFor()
+  assert.equal((await openedThread).status(),200,'Sign-in and eligibility preserve the intended conversation')
+  await messagesScreen.getByText(lang==='es'?fixture.nameEs:fixture.nameEn,{exact:true}).waitFor()
+  assert.equal(await page.locator('.mc-profile').count(),0,'The conversation opens as its own screen')
+  await messagesScreen.getByRole('link',{name:lang==='es'?'Volver al perfil':'Back to profile',exact:true}).click()
+  await page.waitForURL('**/cuenta#mi-perfil')
+  const overview=page.locator('.mc-profile[data-overview=true]')
+  await overview.waitFor()
+  const summary=await overview.locator('.mc-profile-summary').boundingBox()
+  const settings=await overview.locator('.mc-profile-settings').boundingBox()
+  assert(summary&&settings)
+  if(width>=850)assert(settings.x>=summary.x+summary.width,'Desktop settings sit beside the profile')
+  else assert(settings.y>=summary.y+summary.height-1,'Mobile settings follow the profile')
+  await overflow(page)
+
+  await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();await page.locator('#perfil').waitFor();await overflow(page)
+  const signOutLabel=lang==='es'?'Cerrar sesión':'Sign out'
+  const profileExit=page.locator('.cs-pane').getByRole('button',{name:signOutLabel,exact:true})
+  const rowStyle=node=>node.evaluate(el=>{const css=getComputedStyle(el);return [css.color,css.backgroundColor,css.borderRadius,css.borderTopWidth,css.borderBottomWidth,css.minHeight,css.fontWeight]})
+  const expectedExitStyle=await rowStyle(profileExit)
+  assert.deepEqual(expectedExitStyle.slice(1,4),['rgba(0, 0, 0, 0)','0px','0px'])
+  assert.equal(await profileExit.locator('svg').count(),1)
+  const nameStyle=await rowStyle(page.locator('#perfil input[autocomplete=name]'))
+  assert.deepEqual(nameStyle.slice(1,4),['rgba(0, 0, 0, 0)','0px','0px'])
+  await page.locator('.wf-public-menu > button').click()
+  const menuExit=page.locator('.wf-public-dropdown').getByRole('button',{name:signOutLabel,exact:true})
+  assert.deepEqual(await rowStyle(menuExit),expectedExitStyle,'Both locations share the same sign-out row style')
+  assert.equal(await menuExit.locator('svg').count(),1)
+  await page.keyboard.press('Escape')
+
+  await page.locator('#perfil input[autocomplete=name]').fill('Updated QA consumer');await page.locator('#perfil select').selectOption('Arecibo');await page.getByRole('button',{name:lang==='es'?'Guardar perfil':'Save profile',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[role="status"]')?.textContent?.match(/guardado|saved/));assert.equal(profile.name,'Updated QA consumer')
+  await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:lang==='es'?'Guardar negocio':'Save business',exact:true}).click();await page.locator('.mc-tabs a[href="#favoritos"]').click();await page.locator('#favoritos .mk-business-card').waitFor();assert.deepEqual(profile.favorites,['qa-fixture']);await page.locator('#favoritos .mk-view-business').click();const profileReturn=page.locator('.wf-consumer-return');await profileReturn.waitFor();assert.equal(await profileReturn.getAttribute('href'),'/cuenta#favoritos');await profileReturn.click();await page.locator('#favoritos .mk-business-card').waitFor();await page.getByRole('button',{name:lang==='es'?'Quitar de favoritos':'Remove from favorites',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#favoritos .mk-business-card'));assert.deepEqual(profile.favorites,[])
+  if(width<=767){await page.locator('.wf-public-menu > button').click();assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false')}
+  await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
+  await page.locator('.mc-cover .cb-scene').waitFor()
+  await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();page.on('dialog',d=>d.accept());await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Mi perfil':'My profile';assert.equal(await profileLink.textContent(),label);assert.equal((await page.locator('.mk-phone-account').textContent()).trim(),label);assert.equal((await page.locator('.mk-header .mk-login').textContent()).trim(),label);await page.goto(new URL(await profileLink.getAttribute('href'),origin).href);await page.locator('.mk-account-aside button').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
+  await page.goto(origin+'/');await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'});assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0)
   if([390,1440].includes(width))await page.screenshot({path:artifact+'/consumer-'+width+'-'+theme+'-'+lang+'-'+engine+'.png',fullPage:true})
   assert.deepEqual(errors,[]);assert(writes.every(p=>!p.role&&!p.siteId&&!p.userId));await context.close();console.log('PASS consumer signup/login/profile/favorites/logout and business gallery/catalog',width,theme,lang,engine)
  }
- const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage()
- await page.route('**/.netlify/functions/portal-session',r=>r.fulfill({json:{ok:true,user:null}}));await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:true,external:{}}}));await page.goto(origin+'/cuenta?modo=crear');await page.locator('.mk-auth-card [role="alert"]').waitFor();assert(!await page.locator('.mk-auth-form button').isEnabled());await context.close()
+ const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage()
+ await page.route('**/.netlify/functions/portal-session',r=>r.fulfill({json:{ok:true,user:null}}));await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:true,external:{}}}));await page.goto(origin+'/cuenta?modo=crear');await page.locator('.mk-auth-card [role="alert"]').waitFor();assert(!await page.locator('.mk-auth-form > button').isEnabled());await context.close()
  console.log('PASS unavailable registration fails closed without changing Identity settings')
 }finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

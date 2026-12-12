@@ -17,7 +17,7 @@ try {
         await page.addInitScript(({theme,lang})=>{localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-language',lang)},{theme,lang})
         await page.goto(origin+'/crear')
         await page.locator('.wf-premium-home').waitFor()
-        if (lang === 'es') await page.getByRole('button', { name: 'ES', exact: true }).click()
+        if (lang === 'es') { await page.locator('.wf-public-menu > button').click(); await page.getByRole('button', { name: 'ES', exact: true }).click(); await page.keyboard.press('Escape') }
         await page.waitForFunction(() => getComputedStyle(document.querySelector('.wf-hero-copy .wf-actions')).opacity === '1')
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}: page overflow`)
         // Phase-2 anti-slop visual structure must survive all locales/themes.
@@ -40,7 +40,7 @@ try {
         assert.equal(prices.length, 3, `${width}: all membership prices present`)
         for (const price of prices) assert(price.width > 0 && price.width <= price.parentWidth, `${width}: price card containment`)
         if (collapsible) await disclosure.click()
-        const controls = await page.locator('.wf-h-actions button,.wf-h-login').evaluateAll(elements => elements.map(el => {
+        const controls = await page.locator('.wf-public-menu > button,.wf-public-login').evaluateAll(elements => elements.map(el => {
           const r = el.getBoundingClientRect(); return { x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height }
         }).filter(r => r.width && r.height))
         for (const r of controls) { assert(r.width >= 44 && r.height >= 44, `${width}: touch target`); assert(r.x >= 0 && r.right <= width, `${width}: clipped control`) }
@@ -48,9 +48,9 @@ try {
           const a = controls[i], b = controls[j]
           assert(!(a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y), `${width}: overlapping controls`)
         }
-        const menu = page.locator('.wf-h-menu')
+        const menu = page.locator('.wf-public-menu > button')
         if (await menu.isVisible()) await menu.click()
-        await page.locator('#wf-main-nav a[href="#faq"]').click()
+        await page.locator('.wf-public-dropdown a[href="#faq"]').click()
         await page.waitForFunction(() => { const r = document.querySelector('#faq').getBoundingClientRect(); return r.top >= document.querySelector('.wf-h-header').getBoundingClientRect().bottom && r.top < innerHeight })
         await page.locator('#faq summary').first().click()
         assert(await page.locator('#faq details').first().getAttribute('open') !== null)

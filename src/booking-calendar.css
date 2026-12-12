@@ -85,3 +85,92 @@ html body #root .gd-root .gd-content .ca-booking-calendar .bp-appointment {
     padding: 1px 3px;
   }
 }
+
+.ca-booking-calendar .ca-booking-calendar-controls {
+  display: grid;
+  gap: 12px;
+}
+.ca-period-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ca-period-nav strong {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.ca-period-nav button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.ca-period-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.ca-period-filters label {
+  grid-template-columns: minmax(0, 1fr);
+}
+html body #root .gd-root .gd-content .ca-booking-calendar .ca-period-filters :is(input[type="date"], select) {
+  width: 100%;
+}
+
+.ca-series-form, .ca-series-fields {
+  display: grid;
+  gap: 16px;
+}
+.ca-series-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--pg-line);
+  border-radius: 12px;
+}
+.ca-series-form legend { padding-inline: 5px; font-weight: 600; }
+.ca-series-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.ca-series-form .ca-series-fields > label,
+.ca-booking-calendar .ca-period-filters > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  align-content: end;
+}
+html body #root .gd-root .gd-content :is(.ca-series-fields, .ca-period-filters) :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 3rem;
+  box-sizing: border-box;
+  margin: 0;
+}
+html body #root .gd-root .gd-content :is(.ca-series-fields, .ca-period-filters) :is(input[type=date],input[type=time]) {
+  -webkit-appearance: none;
+  appearance: none;
+}
+html body #root .gd-root .gd-content label.ca-waitlist-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html body #root .gd-root .gd-content .ca-waitlist-toggle input[type=checkbox] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+}
+html body #root .gd-root .gd-content .ca-booking-calendar .ca-booking-month > button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 3px;
+  border-radius: 8px;
+}
+@media (max-width: 600px), (pointer: coarse) and (orientation: portrait) and (max-width: 1024px) {
+  .ca-period-filters, .ca-series-fields { grid-template-columns: minmax(0, 1fr); }
+}

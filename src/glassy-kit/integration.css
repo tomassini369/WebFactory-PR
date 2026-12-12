@@ -1,0 +1,254 @@
+html body #root .gd-root .gd-dashboard:has(> .wf-original-workspace) {
+  display: block !important;
+  height: auto !important;
+  min-height: 100svh;
+  padding: 0 !important;
+  overflow: visible;
+}
+html body #root .gd-root .wf-original-workspace > .gd-content {
+  width: 100%;
+  height: auto !important;
+  max-width: none;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+.wf-original-workspace .wf-operational-reports {
+ display:grid;
+ gap:20px;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));
+}
+.wf-original-workspace .wf-operational-reports > .gd-board {grid-column:1/-1;}
+
+@media (max-width: 600px) {
+  html body #root .gd-root .wf-original-workspace .gd-content > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-block: 0 12px;
+  }
+  .wf-original-workspace .gd-content > header > div {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .wf-original-workspace .gd-content > header > div + div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .wf-original-workspace .gd-content :is(.ca-grid, .wfa-provision) > label,
+  .wf-original-workspace .gd-content fieldset {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .wf-original-workspace .gd-content :is(input, select, textarea) {
+    box-sizing: border-box;
+    max-inline-size: 100%;
+  }
+}
+
+.wf-original-workspace .gd-profile-editor label:has(> input[type="file"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wf-original-workspace .gd-profile-editor input[type="file"] {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+/* Keep native date/time controls within the same edges as adjacent text fields. */
+.wf-original-workspace .gd-content .ca-grid > label {
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wf-original-workspace .gd-content :is(input[type="date"], input[type="time"]) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  margin-inline: 0;
+}
+.wf-original-workspace .gd-content :is(.ca-hours, fieldset:has(.ca-location-hours)) {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.wf-original-workspace .gd-content :is(.ca-hours > article, .ca-location-hours) {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) auto repeat(2, minmax(0, 1fr));
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+@container (max-width: 34rem) {
+  .wf-original-workspace .gd-content :is(.ca-hours > article, .ca-location-hours) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wf-original-workspace .gd-content :is(.ca-hours > article, .ca-location-hours) > input {
+    grid-row: 2;
+  }
+}
+html body #root .gd-root .gd-content .ca-website-panel .ca-public-site-field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]) {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+
+/* Keep focused or scrolled-to module controls above the fixed mobile dock. */
+@media (max-width: 900px) {
+  .wf-original-workspace :is(.gd-content, .wf-workspace-priority)
+    :is(button, input, select, textarea, summary, a[href]) {
+    scroll-margin-block-end: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Pair text and surface colors for operational modules rendered in slots. */
+.wf-original-workspace .gd-content {
+  --wf-module-card: #3b3740;
+  --wf-module-field: #28262e;
+  --wf-module-ink: #f7f5f8;
+  --wf-module-secondary: #dbd7e0;
+  --wf-module-edge: #a8a1ad;
+  --wf-module-error: #ffc2cc;
+}
+@media (forced-colors: none) {
+  .wf-original-workspace[data-theme="light"] .gd-content {
+    --wf-module-card: #f5f6f8;
+    --wf-module-field: #fff;
+    --wf-module-ink: #191f28;
+    --wf-module-secondary: #364152;
+    --wf-module-edge: #566474;
+    --wf-module-error: #9c233b;
+    --wf-module-focus: #24588c;
+  }
+}
+html[data-wf-theme="dark"] .wf-original-workspace .gd-content {
+  --wf-module-card: #2d2a32;
+  --wf-module-field: #211f26;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  :is(.pos-operations-settings, .ca-public-site-editor, .ca-danger-actions article, .ca-balance-review) {
+  --ca-muted: var(--wf-module-secondary);
+  --gd-muted: var(--wf-module-secondary);
+  --pg-muted: var(--wf-module-edge);
+  --pg-text: var(--wf-module-ink);
+  --public-link-focus: var(--wf-module-focus, #b9d6ff);
+  color: var(--wf-module-ink);
+  background: var(--wf-module-card) !important;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .pos-operations-settings::before {
+  background: var(--wf-module-card);
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  :is(.pos-operations-settings, .ca-public-site-editor, .ca-danger-actions article, .ca-balance-review)
+  :is(h2, h3, p, small, span, label, legend) {
+  color: var(--wf-module-secondary);
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .pos-operations-settings
+  > .wf-panel-tools {
+  position: static;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  .ca-public-site-field {
+  background: var(--wf-module-field) !important;
+  border-color: var(--wf-module-edge) !important;
+  color: var(--wf-module-ink) !important;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .ca-public-site-field input {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--wf-module-ink) !important;
+}
+@media (forced-colors: active) {
+  .wf-original-workspace .gd-content {
+    --wf-module-card: Canvas;
+    --wf-module-field: Canvas;
+    --wf-module-ink: CanvasText;
+    --wf-module-secondary: CanvasText;
+    --wf-module-edge: ButtonText;
+    --wf-module-error: CanvasText;
+  }
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  .ca-panel.pos-operations-settings.wf-portal-panel .pos-profile-select > select {
+  background: var(--wf-module-field) !important;
+  color: var(--wf-module-ink) !important;
+  border-color: var(--wf-module-edge) !important;
+}
+
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  .ca-public-site-field:has(input[aria-invalid="true"]) {
+  border-color: var(--wf-module-error) !important;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  .ca-public-site-editor .ca-public-site-error {
+  color: var(--wf-module-error);
+}
+
+/* Slotted fields and primary actions keep their physical touch size after zoom. */
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  :is(.pos-operations-settings.wf-portal-panel, .ca-public-site-editor) :is(button, input:not([type="checkbox"]), select, a[href]) {
+  min-height: max(44px, calc(44px / var(--ui-scale, 1))) !important;
+}
+
+/* Keep the learning library readable inside the slotted portal, without
+   changing the isolated practice session's own theme or controls. */
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training {
+  --training-surface: var(--wf-module-card);
+  --training-canvas: var(--wf-module-field);
+  --training-ink: var(--wf-module-ink);
+  --training-muted: var(--wf-module-secondary);
+  --training-control: var(--wf-module-edge);
+  --training-accent: var(--wf-module-ink);
+  --training-accent-hover: var(--wf-module-secondary);
+  --training-on-accent: var(--wf-module-field);
+  --training-focus: var(--wf-module-edge);
+  background: var(--training-surface) !important;
+  color: var(--training-ink);
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training
+  :is(h2,h3,h4,p,small,strong,summary,input) {
+  color: var(--training-ink);
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training
+  :is(button,input) {
+  min-width: max(44px, calc(44px / var(--ui-scale, 1)));
+  min-height: max(44px, calc(44px / var(--ui-scale, 1))) !important;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training button {
+  background: var(--training-canvas) !important;
+  color: var(--training-ink) !important;
+  border-color: var(--training-control) !important;
+}
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content .wf-training .wf-training-primary {
+  background: var(--training-accent) !important;
+  color: var(--training-on-accent) !important;
+}
+
+html body #root .gd-root .wf-original-workspace .gd-content
+  .wf-portal-panel:not(.wf-panel-expanded) > .wf-panel-tools > .wf-panel-expand {
+  min-height: max(44px, calc(44px / var(--ui-scale, 1)));
+  min-width: max(44px, calc(44px / var(--ui-scale, 1)));
+}
+
+/* Allow one CSS pixel for WebKit's fractional layout rounding under zoom. */
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  .ca-balance-review button {
+  min-height: max(45px, calc(45px / var(--ui-scale, 1))) !important;
+}
+
+/* Moving this button on hover can kick the pointer off its last pixel and
+   loop between the two positions. Keep balance actions stationary. */
+html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
+  .ca-balance-review button:hover:not(:disabled) {
+  transform: none;
+}
+
+.wf-original-workspace .gd-content .ca-balance-review {
+  padding: 12px;
+  border-radius: 10px;
+}

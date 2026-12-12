@@ -1,5 +1,6 @@
+import {measureReadingPixels} from './qa-neutral-reading.mjs'
 import {commercialCapabilities,employeeSiteView} from '../netlify/lib/commercial-access.mjs'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {preview} from 'vite';
@@ -15,7 +16,7 @@ const browser=await engine.launch({...(!isWebKit?{args:['--no-sandbox']}:{}),...
 const widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number),errors=[],photo=await readFile(new URL('../assets/template-images/262978.jpg',import.meta.url));
 const output='/tmp/webfactory-pos-capabilities';await mkdir(output,{recursive:true});
 async function setup(){
- const f=kioskFixture(root),context=await browser.newContext({reducedMotion:'reduce',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));
+ const f=kioskFixture(root),context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));
  let cookie='',failSettings=false,role='owner',saleCalls=0;
  const user={id:'fixture-owner',email:'owner@example.invalid',user_metadata:{},app_metadata:{},mfa:{required:false}};
  const authorize=async siteId=>{if(siteId!==f.site.siteId)throw Object.assign(Error('Cross-tenant denied'),{status:403});return authorizeSiteUser(user,f.site,['owner','manager','employee','cashier'])};
@@ -47,9 +48,10 @@ try{
  const canvases={light:new Set(),dark:new Set()};
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
   const qa=await setup(),{page}=qa,es=lang==='es';qa.f.site.design={primary:['#0b1529','#126b43','#9b245c','#f0b429','#ffffff','#000000','#663399'][widths.indexOf(width)%7],secondary:'#285fa6'};
-  await page.setViewportSize({width,height:1000});await qa.open();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click();await qa.nav(es?'Ajustes del negocio':'Business settings');
+  await page.setViewportSize({width,height:1000});await qa.open();await setPortalLanguage(page,lang);await setPortalTheme(page,theme);await qa.nav(es?'Ajustes del negocio':'Business settings');
   const panel=page.locator('.pos-operations-settings'),select=panel.getByRole('combobox');await select.waitFor();assert.equal(await select.inputValue(),'auto');assert.equal(await panel.getByRole('checkbox').count(),2);assert.equal(await select.locator('option').count(),7);
   assert(await panel.getByRole('button',{name:es?'Guardar ajustes del POS':'Save POS settings',exact:true}).isDisabled());
+  for(const sample of await measureReadingPixels(page,panel,'h2,p,label span'))assert(sample.ratio>=4.5,`Rendered text contrast: ${JSON.stringify(sample)}`);
   const contrast=await panel.evaluate(el=>{
    const rgb=color=>{const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,1,1);const rgba=[...ctx.getImageData(0,0,1,1).data],alpha=rgba[3]/255,backdrop=document.documentElement.dataset.wfTheme==='dark'?163:0;return rgba.slice(0,3).map(v=>v*alpha+backdrop*(1-alpha))};
    const lum=color=>rgb(color).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
@@ -69,7 +71,7 @@ try{
   console.log(`PASS business profile, module enablement, contrast, keyboard and layout ${width} ${theme} ${lang}`);await qa.context.close();
  }
  assert.equal(canvases.light.size,1,'One shared light Glassy material across business colors');assert.equal(canvases.dark.size,1,'One shared dark Glassy material across business colors');
- const qa=await setup(),{page}=qa;await page.setViewportSize({width:390,height:1000});await qa.open();await page.getByRole('button',{name:'EN',exact:true}).click();await qa.nav('Business settings');let panel=page.locator('.pos-operations-settings');await panel.getByRole('combobox').waitFor();
+ const qa=await setup(),{page}=qa;await page.setViewportSize({width:390,height:1000});await qa.open();await setPortalLanguage(page,'en');await qa.nav('Business settings');let panel=page.locator('.pos-operations-settings');await panel.getByRole('combobox').waitFor();
  for(const [profile,title,first] of [['restaurant','Menu','Products'],['barber','Services and products','Services'],['salon','Services and products','Services'],['retail','Catalog','Products'],['workshop','Services and products','Services'],['general','Catalog','Products'],['auto','Menu','Products']]){
   await panel.getByRole('combobox').selectOption(profile);const save=panel.getByRole('button',{name:'Save POS settings',exact:true});if(await save.isEnabled()){await save.click();await panel.getByRole('status').filter({hasText:'confirmed'}).waitFor()}
   await qa.nav('POS');await page.locator('.pos-workspace').waitFor();assert.equal(await page.locator('.pos-catalog-heading h3').innerText(),title);assert.equal(await page.locator('.pos-categories button').nth(1).innerText(),first);await qa.nav('Business settings');await panel.getByRole('combobox').waitFor();

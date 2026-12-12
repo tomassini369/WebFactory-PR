@@ -42,3 +42,7 @@ body:has(.wf-kiosk) [data-netlify-deploy-id],body:has(.wf-kiosk) iframe[title="N
 @media print{.kiosk-checkout-qr{display:none}}
 
 .kiosk-mobile-receipt{--kiosk-primary:#0b1529;--kiosk-brand:#285fa6;--kiosk-brand-ink:#fff}
+
+.wf-workspace-priority .kiosk-cash-confirmation button {
+  min-block-size: max(44px, calc(44px / var(--ui-scale, 1)));
+}

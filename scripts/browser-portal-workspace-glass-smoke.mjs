@@ -1,10 +1,11 @@
-import {selectPortalSection,openPanelTools} from './qa-workspace-navigation.mjs'
+import {themeControl} from './qa-theme-control.mjs'
+import {selectPortalSection,openPanelTools,setPortalLanguage,setPortalTheme,withWorkspaceMenu} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium} from 'playwright'
 const server=await preview({preview:{host:'127.0.0.1',port:5196,strictPort:true}})
 const browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:undefined)
-const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message))
+const page=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message))
 const user={id:'isolated-layout-fixture',email:'layout@example.invalid',user_metadata:{},app_metadata:{},mfa:{required:false}}
 const site={siteId:'layout-fixture',slug:'layout',status:'published',revision:1,business:{name:'WebFactory QA',category:'Barber'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
 const admin={generatedAt:new Date().toISOString(),administrator:{name:'Layout verification',email:user.email},summary:{clients:0,publishedSites:0,connectedStripe:0,blockers:0},capacity:{level:'healthy',safeClientCapacity:0,activeClients:0,estimatedOpenings:0,utilizationPercent:0,model:'Isolated fixture'},integrations:{configured:0,total:0,configuration:[]},operations:{transactionStatuses:{},pendingTransactions:[],stripeWebhookEvents:0,clientWebhookEvents:0},clients:[],subscriptionBilling:{missing:[],ready:false},resources:{netlify:{plan:'QA',utilizationPercent:null,dashboardUrl:'/',source:'Fixture'},storage:{},runtime:{}}}
@@ -38,16 +39,17 @@ try{
  await page.waitForURL('http://127.0.0.1:5196/')
  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('wf-portal-leaving')),false)
  signedIn=true
- for(const path of ['client-admin','webfactory-admin'])for(const width of [320,390,430,844,1280])for(const theme of ['light','dark']){
+ for(const path of ['client-admin','webfactory-admin'])for(const width of (process.env.QA_WIDTHS||'320,390,430,844,1280').split(',').map(Number))for(const theme of ['light','dark']){
   signedIn=true
   await page.evaluate(()=>sessionStorage.removeItem('wf-section:layout-fixture'))
   await page.setViewportSize({width,height:width===844?390:844});await page.goto('http://127.0.0.1:5196/'+path)
   const root=page.locator(path==='client-admin'?'.gd-client-dashboard':'.gd-admin-dashboard');await root.waitFor()
-  if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
-  assert(await page.locator('.gd-dock').isVisible(),'New floating dock is present')
+  await setPortalTheme(page,theme)
+  assert(await page.locator('.g-dock').isVisible(),'New floating dock is present')
   assert.equal(await root.locator('.sidebar-traffic-lights').count(),0,'Retired sidebar chrome is absent')
-  for(const lang of ['ES','EN']){await page.locator('.portal-language button').getByText(lang,{exact:true}).click();assert.equal(await page.locator('html').getAttribute('lang'),lang.toLowerCase())}
+  for(const lang of ['ES','EN']){await setPortalLanguage(page,lang);assert.equal(await page.locator('html').getAttribute('lang'),lang.toLowerCase())}
   if(path==='webfactory-admin'){
+   await page.locator('.g-pagehead__actions').getByRole('button',{name:'Overview',exact:true}).click()
    const sales=page.locator('.wfa-sales');await sales.locator('.wfa-sales-metrics strong').filter({hasText:'$950.00'}).waitFor()
    assert.equal(await sales.locator('.wfa-sales-metrics article').count(),4)
    assert.equal(await sales.locator('[role=img]').count(),2)
@@ -61,7 +63,7 @@ try{
     revenueScenario='ready';await sales.getByRole('button',{name:'Refresh sales',exact:true}).click();await sales.locator('.wfa-sales-metrics strong').filter({hasText:'$950.00'}).waitFor()
    }
   }
-  assert.equal(await page.locator('.wf-theme-toggle').count(),1)
+  await withWorkspaceMenu(page,async scope=>assert.equal(await themeControl(scope).count(),1))
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Workspace must not overflow')
   if(process.env.QA_SCREENSHOT_DIR){await page.waitForTimeout(350);await page.screenshot({path:`${process.env.QA_SCREENSHOT_DIR}/${path}-overview-${width}-${theme}.png`,fullPage:path==='webfactory-admin'});if(path==='webfactory-admin'){const sales=page.locator('.wfa-sales');await sales.locator('.wfa-sales-metrics').screenshot({path:`${process.env.QA_SCREENSHOT_DIR}/sales-cards-${width}-${theme}.png`});for(const [i,name] of ['daily','refunds'].entries())await sales.locator('.wfa-sales-chart').nth(i).screenshot({path:`${process.env.QA_SCREENSHOT_DIR}/sales-${name}-${width}-${theme}.png`})}}
   const toggle=page.locator(path==='client-admin'?'.ca-mobile-menu-toggle':'.wfa-menu-toggle')
@@ -74,7 +76,7 @@ try{
   assert((await sidebar.locator('[aria-current=page]').evaluate(el=>el.getBoundingClientRect().height))>=44,'Navigation targets remain at least 44px on every screen')
   assert(await sidebar.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1),'Short screens must keep navigation scrollable')
   if(process.env.QA_SCREENSHOT_DIR){await page.locator(path==='client-admin'?'.gd-client-work':'.gd-admin-work').evaluate(el=>el.scrollTop=0);await page.waitForTimeout(350);await page.screenshot({path:`${process.env.QA_SCREENSHOT_DIR}/${path}-sidebar-${width}-${theme}.png`})}
-  const search=sidebar.getByRole('searchbox',{name:'Find a module'})
+  const search=sidebar.getByRole('searchbox',{name:'Search modules'})
   await search.fill('not-a-real-section');await sidebar.getByRole('status').filter({hasText:'No matching modules.'}).waitFor()
   await search.fill(path==='client-admin'?'Products and services':'Clients')
   assert.equal(await sidebar.locator('button[aria-current=page]').count(),0)
@@ -100,9 +102,9 @@ try{
   }
   if(!await sidebar.isVisible())await toggle.click()
   failLogout=true;await nav.getByRole('button',{name:'Sign out',exact:true}).click()
-  await root.getByText('Sign out could not be confirmed.',{exact:false}).waitFor()
+  await root.getByRole('alert').filter({hasText:'Sign out could not be confirmed.'}).waitFor()
   assert(await root.isVisible(),'Failed logout must retain the dashboard')
-  failLogout=false;await nav.getByRole('button',{name:'Sign out',exact:true}).click()
+  failLogout=false;if(!await sidebar.isVisible())await toggle.click();await nav.getByRole('button',{name:'Sign out',exact:true}).click()
   await page.locator('input[type=email]').waitFor()
   console.log('PASS workspace',path,width,theme)
  }
@@ -113,12 +115,12 @@ try{
  })
  await page.route('**/.netlify/functions/client-admin',async route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,sites:[{siteId:'restricted-one',slug:'one',businessName:'First business'},{siteId:'restricted-two',slug:'two',businessName:'Second business'}]})}))
  await page.setViewportSize({width:1280,height:844});await page.goto('http://127.0.0.1:5196/client-admin');await page.locator('.gd-client-dashboard').waitFor()
- const restricted=page.locator('.gd-navigation nav')
+ const restricted=page.locator('.gd-navigation')
  assert.equal(await restricted.getByRole('button',{name:'Payments',exact:true,includeHidden:true}).count(),0,'Restricted members must not gain menu permissions')
  assert.equal(await restricted.getByRole('button',{name:'Edit website',exact:true,includeHidden:true}).count(),0)
  assert.equal(await restricted.getByRole('button',{name:'Products and services',exact:true,includeHidden:true}).count(),1)
  await selectPortalSection(page,'Products and services');assert.equal(await restricted.getByRole('button',{name:'Products and services',exact:true,includeHidden:true}).getAttribute('aria-current'),'page');
- await Promise.all([page.waitForResponse(response=>response.url().includes('client-admin?siteId=restricted-two')),page.locator('.ca-site-switcher select').selectOption('restricted-two')])
+ await withWorkspaceMenu(page,scope=>Promise.all([page.waitForResponse(response=>response.url().includes('client-admin?siteId=restricted-two')),scope.locator('.ca-site-switcher select').selectOption('restricted-two')]))
  await page.waitForFunction(()=>document.querySelector('.ca-site-switcher select')?.value==='restricted-two')
  assert.equal(await page.locator('.ca-site-switcher select').inputValue(),'restricted-two')
  assert.deepEqual(errors,[])

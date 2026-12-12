@@ -1,5 +1,7 @@
 import { detectStripeKeyMode } from './stripe-runtime.mjs';
 
+import { sundayWeek } from '../../shared/calendar-week.mjs';
+
 export function revenueWindow(now = new Date()) {
   const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/Puerto_Rico' });
   const anchor = new Date(`${today}T12:00:00Z`);
@@ -34,8 +36,9 @@ export function summarizePlatformCharges(charges, { now = new Date(), mode = 'li
     paymentCount++;
     daily.set(date, daily.get(date) + captured - refunded);
   }
-  const days = [...daily].slice(-7).map(([date, netCents]) => ({ date, netCents }));
-  return { available: true, complete, mode, currency: 'usd', timezone: 'America/Puerto_Rico', generatedAt: new Date(now).toISOString(), periodStart: window.days[0], periodEnd: window.days.at(-1), capturedCents, refundedCents, netCents: capturedCents - refundedCents, paymentCount, last7DaysCents: days.reduce((sum, day) => sum + day.netCents, 0), days, excludedCount, loadedCharges: seen.size };
+  const today = window.days.at(-1);
+  const days = sundayWeek(today).map(date => ({ date, netCents: daily.get(date) ?? 0, upcoming: date > today }));
+  return { available: true, complete, mode, currency: 'usd', timezone: 'America/Puerto_Rico', generatedAt: new Date(now).toISOString(), periodStart: window.days[0], periodEnd: window.days.at(-1), capturedCents, refundedCents, netCents: capturedCents - refundedCents, paymentCount, last7DaysCents: [...daily.values()].slice(-7).reduce((sum, amount) => sum + amount, 0), weekToDateCents: days.reduce((sum, day) => sum + day.netCents, 0), days, excludedCount, loadedCharges: seen.size };
 }
 
 export async function loadPlatformRevenue({ secretKey, createStripe, now = new Date(), maxPages = 10, deadlineMs = 15000 }) {

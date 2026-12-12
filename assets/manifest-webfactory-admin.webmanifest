@@ -1,7 +1,7 @@
 {
   "id": "/webfactory-admin",
-  "name": "Admin/Log In",
-  "short_name": "Admin/Log In",
+  "name": "WebFactory PR",
+  "short_name": "WebFactory PR",
   "description": "Acceso privado al WebFactory Control Center.",
   "start_url": "/webfactory-admin",
   "scope": "/webfactory-admin",
