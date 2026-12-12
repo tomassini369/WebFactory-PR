@@ -23,6 +23,7 @@ try{
    if(!['GET','OPTIONS','HEAD'].includes(r.request().method())&&name!=='portal-session')writes.push(name)
    if(name==='marketplace-profile')return json({profile:{name:'QA',municipality:'',favorites:[],following:[],needsAcceptance:false,restricted:false,revision:1}})
    if(name==='marketplace-ads'){
+    if(user==='c')return json({campaigns:[],linkedPromotion:{id:'pilot',title:'WebFactoryPR Lanzamiento Piloto',municipalities:['San Juan'],media:[],body:'Pilot description'},offer:null})
     const today=new Date(Date.now()-14400000).toISOString().slice(0,10)
     return json({linkedPromotion:user==='a'?{id:'pilot',title:'WebFactoryPR Lanzamiento Piloto',municipalities:['San Juan'],media:[{type:'image/png',url:'/assets/icon-180.png'}],body:'Pilot description'}:null,campaigns:[{id:'fixture',title:'Faro Norte',status:'paid',endsAt:Date.now()-1000,days:{[today]:{views:1284,clicks:86}},media:[{type:'image/png',url:'/assets/icon-180.png'}]}],offer:null})
    }
@@ -65,7 +66,7 @@ try{
   assert.equal(await editor.locator('input:not([type])').first().inputValue(),'Café de Arecibo')
   await editor.locator('input:not([type])').first().fill('Updated')
   await editor.getByRole('button',{name:/Guardar borrador|Save draft/}).click()
-  await page.getByText('Updated',{exact:true}).waitFor()
+  await page.locator('button.mc-campaign-item').getByText('Updated',{exact:true}).waitFor()
   await page.locator('.mc-campaign-line button[aria-expanded]').click()
   await page.locator('.mc-campaign-center>select').selectOption('draft')
   assert.equal(await page.locator('.mc-campaign-item').count(),1)
@@ -78,6 +79,12 @@ try{
   })))
   assert.equal(await page.locator('button.mc-campaign-item').count(),0)
   assert.equal(await pilot.count(),0)
+  user='c'
+  await page.reload({waitUntil:'domcontentloaded'})
+  await pilot.waitFor()
+  await page.locator('.mc-campaign-create').waitFor()
+  await fit()
+  assert.equal(await page.locator('.mc-campaign-performance').count(),0)
   assert.deepEqual(errors,[])
   assert.deepEqual(writes,[])
   console.log('PASS advertising navigation, periods, drafts, filters, account separation',width)
