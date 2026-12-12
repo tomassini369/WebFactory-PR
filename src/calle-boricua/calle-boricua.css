@@ -445,8 +445,8 @@ html[data-wf-theme="light"] .cb-scene .cb-moon,
 
 /* bandera de Puerto Rico en la azotea (ondea suave) */
 .cb-hq__flag {
-  right: 1.1em; bottom: calc(100% + 0.9em);
-  width: 0.14em; height: 3.6em;
+  right: 1.1em; bottom: calc(100% - 0.1em); /* encajar el mástil en la cornisa */
+  width: 0.14em; height: 4.6em;
   background: var(--cb-hierro);
 }
 .cb-hq__flag::before {
