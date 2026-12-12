@@ -15,6 +15,7 @@ try{
    localStorage.setItem('webfactory-language',width===390?'es':'en')
    localStorage.setItem('webfactory-theme-v2',width===320||width===1024?'light':'dark')
   },width)
+  await page.route('**/assets/icon-180.png',r=>r.fulfill({path:'assets/icon-180.png'}))
   await page.route('**/.netlify/**',r=>{
    const name=new URL(r.request().url()).pathname.split('/').pop()
    const json=data=>r.fulfill({json:{ok:true,...data}})
@@ -23,7 +24,7 @@ try{
    if(name==='marketplace-profile')return json({profile:{name:'QA',municipality:'',favorites:[],following:[],needsAcceptance:false,restricted:false,revision:1}})
    if(name==='marketplace-ads'){
     const today=new Date(Date.now()-14400000).toISOString().slice(0,10)
-    return json({campaigns:[{id:'fixture',title:'Faro Norte',status:'paid',endsAt:Date.now()-1000,days:{[today]:{views:1284,clicks:86}},media:[{type:'image/jpeg',url:'/assets/template-images/262978.jpg'}]}],offer:null})
+    return json({campaigns:[{id:'fixture',title:'Faro Norte',status:'paid',endsAt:Date.now()-1000,days:{[today]:{views:1284,clicks:86}},media:[{type:'image/png',url:'/assets/icon-180.png'}]}],offer:null})
    }
    return json({entries:[],truncated:false,offers:[],conversations:[]})
   })
@@ -39,7 +40,7 @@ try{
   await page.locator('.ad-create').click()
   const editor=page.locator('.ad-center dialog')
   await editor.locator('input:not([type])').first().fill('Café de Arecibo')
-  await editor.locator('input[type=file]').setInputFiles('assets/template-images/262978.jpg')
+  await editor.locator('input[type=file]').setInputFiles('assets/icon-180.png')
   await editor.getByRole('button',{name:/Usar original|Use original/}).click()
   await fit()
   if(width===390)await page.screenshot({path:'/tmp/ad-form.png'})
