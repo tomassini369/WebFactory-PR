@@ -1,3 +1,4 @@
+import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {trackDirectoryDirections} from './marketplace-audience'
 import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
 import MarketplaceActionLabel from './MarketplaceActionLabel'
@@ -82,7 +83,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
     </section>
     <section hidden={offers} className="mk-featured" aria-labelledby="descubrir"><div className="mk-section-heading"><h2 ref={results} id="descubrir" tabIndex={-1}>{es?'Negocios':'Businesses'}</h2>{!businesses&&<a href="#feed-negocios" aria-label={es?'Ver negocios':'View businesses'}><ChevronRight/></a>}</div>
 
-    {loading?<div className="mk-loading" role="status"><div/><div/><div/><span>{es?'Cargando negocios…':'Loading businesses…'}</span></div>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:!availability.available?availability.notice:visible.length?(businesses?<div className="mk-directory-feed">{visible.map(b=><div key={b.slug}><BusinessFeedPost business={b} lang={lang} items={b.services.filter(i=>matchesCatalog(filters,b.slug,i))}/>
+    {loading?<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail={businesses?undefined:'directory'}/>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:!availability.available?availability.notice:visible.length?(businesses?<div className="mk-directory-feed">{visible.map(b=><div key={b.slug}><BusinessFeedPost business={b} lang={lang} items={b.services.filter(i=>matchesCatalog(filters,b.slug,i))}/>
       {eligibleOffers.filter(p=>p.slug===b.slug).map(p=><a className="mk-organic-link" key={p.id} href={'/?promo='+encodeURIComponent(p.id)+'#promociones'}>{p.title}<ChevronRight size={18}/></a>)}</div>)}</div>:
      <div className="mk-feed-rail mk-directory-rail">{visible.map(b=>{
       const img=b.heroUrl||b.services.find(i=>i.imageUrl)?.imageUrl||b.logoUrl

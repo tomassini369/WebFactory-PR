@@ -1,3 +1,4 @@
+import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {watchAd} from './ad-events'
 import {alternateAdvertisers,createPromotionOrder,startFeedAt} from './promotion-order'
 import {useEffect,useRef,useState} from 'react'
@@ -94,7 +95,7 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
  return <div className="mp-stream">{onlyLiked&&<h2>{es?'Promociones que te gustan':'Liked promotions'}</h2>}{onlySaved&&<h3>{es?'Promociones guardadas':'Saved promotions'}</h3>}{pending&&posts?.some(p=>p.id===pending)&&<a href={'/?promo='+encodeURIComponent(pending)+'#promociones'}>{es?'Volver a la promoción':'Return to promotion'}</a>}
  {error&&<p role="alert">{error} <button onClick={()=>retry(a=>a+1)}>{es?'Recargar':'Reload'}</button></p>}
  {focus&&<button onClick={()=>{setFocus('');const url=new URL(location.href);url.searchParams.delete('promo');history.replaceState(null,'',url)}}>{es?'Ver todas las promociones':'See all promotions'}</button>}
- {!posts&&!error&&<p className="wf-dot-status" role="status">{es?'Cargando promociones…':'Loading promotions…'}</p>}{visible&&!visible.length&&<p role="status">{filters.q||filters.categoria||filters.municipio?(es?'No hay promociones que coincidan con tu búsqueda.':'No promotions match your search.'):focus?(es?'Esta promoción ya no está disponible.':'This promotion is no longer available.'):onlyLiked?(es?'Aún no tienes promociones activas con Me gusta.':'No active liked promotions yet.'):onlySaved?(es?'Aún no tienes promociones activas guardadas.':'No active saved promotions yet.'):(es?'Aún no hay promociones activas.':'No active promotions yet.')}</p>}
+ {!posts&&!error&&<MarketplaceSkeleton label={es?'Cargando promociones…':'Loading promotions…'} rail={layout==='rail'?'sponsor':undefined}/>}{visible&&!visible.length&&<p role="status">{filters.q||filters.categoria||filters.municipio?(es?'No hay promociones que coincidan con tu búsqueda.':'No promotions match your search.'):focus?(es?'Esta promoción ya no está disponible.':'This promotion is no longer available.'):onlyLiked?(es?'Aún no tienes promociones activas con Me gusta.':'No active liked promotions yet.'):onlySaved?(es?'Aún no tienes promociones activas guardadas.':'No active saved promotions yet.'):(es?'Aún no hay promociones activas.':'No active promotions yet.')}</p>}
  {rail&&visible&&visible.length>0&&<div className="mk-feed-rail mk-sponsor-rail">{visible.map(post=>{
   const media=post.media[0]
   return <a ref={watchAd(post.adId)} className="mk-feed-tile" key={post.id} href={'#feed-ofertas/'+encodeURIComponent(post.id)}>
