@@ -47,7 +47,7 @@
   .wf-profile-skeleton span:not(.wf-avatar-placeholder),.wf-recovery-skeleton {
     animation:wf-access-pulse .85s ease-in-out infinite alternate;
   }
-  .mc-shell[data-view="mi-perfil"],.mk-auth-card:not(.consumer-access-loading) {
+  .mc-shell[data-view="mi-perfil"] {
     animation:wf-access-ready .18s ease-out;
   }
 }
