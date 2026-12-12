@@ -46,11 +46,20 @@ export default function PublicHeaderMenu({ lang, setLang, children }: {
         <div role="navigation" aria-label={label} onClick={event => {
           if (event.target instanceof Element && event.target.closest('a,button')) setOpen(false)
         }}>{children}</div>
-        <div role="group" aria-label={lang === 'es' ? 'Idioma' : 'Language'}>
-          {(['es', 'en'] as const).map(language => <button key={language} type="button"
-            aria-pressed={lang === language} onClick={() => setLang(language)}>{language.toUpperCase()}</button>)}
-        </div>
+        <LanguageSwitch lang={lang} setLang={setLang} />
       </div>
     </div>
   </>
+}
+
+/* From Uiverse.io by cbolson - https://uiverse.io/cbolson/slippery-treefrog-30
+MIT License, Copyright (c) cbolson (Chris Bolson) */
+function LanguageSwitch({ lang, setLang }: { lang: Language; setLang: (language: Language) => void }) {
+  return <label className="wf-menu-language">
+    <input type="checkbox" role="switch" checked={lang === 'en'}
+      aria-label={lang === 'es' ? 'Idioma inglés' : 'English language'}
+      onChange={event => setLang(event.target.checked ? 'en' : 'es')} />
+    <span lang="es">ES</span>
+    <span lang="en">EN</span>
+  </label>
 }

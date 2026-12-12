@@ -16,7 +16,6 @@
 .wf-public-dropdown a, .wf-public-dropdown button {
   display: flex; align-items: center; min-height: 44px; padding: 0 8px; color: inherit; text-decoration: none;
 }
-.wf-public-dropdown [aria-pressed="true"] { font-weight: 750; }
 .wf-public-menu :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .mk-header .mk-brand { margin-inline-end: auto; }
 .wf-premium-home .wf-h-header .wf-h-header-inner { display: flex; }
@@ -45,4 +44,84 @@
 }
 @media (max-width: 355px) {
   .wf-h-actions .wf-public-login svg { display: none; }
+}
+
+/* From Uiverse.io by cbolson - https://uiverse.io/cbolson/slippery-treefrog-30
+MIT License, Copyright (c) cbolson (Chris Bolson) */
+.wf-menu-language {
+  --track: #000;
+  --slider: #fff;
+  --pad: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: relative;
+  isolation: isolate;
+  justify-self: start;
+  width: fit-content;
+  margin: 10px 8px;
+  border-radius: 9999px;
+  cursor: pointer;
+  font-weight: 600;
+}
+html[data-wf-theme="light"] .wf-menu-language {
+  --track: #fff;
+  --slider: #000;
+}
+.wf-menu-language > input[type="checkbox"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.wf-menu-language > span {
+  display: grid;
+  place-content: center;
+  padding: 0 1.25rem;
+  min-height: 44px;
+  /* Keep lettering legible as the slider moves under each label. */
+  color: white;
+  mix-blend-mode: difference;
+  transition: opacity 300ms ease-in-out 150ms;
+}
+.wf-menu-language::before, .wf-menu-language::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+}
+.wf-menu-language::before {
+  background: var(--slider);
+  inset: var(--pad) 50% var(--pad) var(--pad);
+  transition: inset 500ms cubic-bezier(.47,1.64,.41,.8), background-color 500ms ease-in-out;
+  z-index: -1;
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 30%), 0 1px rgb(255 255 255 / 30%);
+}
+.wf-menu-language::after {
+  background: var(--track);
+  inset: 0;
+  z-index: -2;
+  box-shadow: 0 0 0 1px var(--slider);
+  transition: inset 150ms ease-in-out;
+}
+.wf-menu-language:focus-within::after { inset: -.25rem; }
+.wf-menu-language:has(input:checked)::before { inset: var(--pad) var(--pad) var(--pad) 50%; }
+.wf-menu-language > span:last-of-type,
+.wf-menu-language > input:checked + span { opacity: .75; }
+.wf-menu-language > input:checked ~ span:last-of-type { opacity: 1; }
+@media (hover: hover) {
+  .wf-menu-language:has(input:checked):hover > span:first-of-type,
+  .wf-menu-language:has(input:not(:checked)):hover > span:last-of-type {
+    opacity: 1;
+    transition-delay: 0ms;
+    transition-duration: 100ms;
+  }
+  .wf-menu-language:has(input:checked):hover::before { inset: var(--pad) var(--pad) var(--pad) 45%; }
+  .wf-menu-language:has(input:not(:checked)):hover::before { inset: var(--pad) 45% var(--pad) var(--pad); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-menu-language::before, .wf-menu-language::after, .wf-menu-language > span { transition: none; }
 }

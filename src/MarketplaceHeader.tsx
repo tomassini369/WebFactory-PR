@@ -18,9 +18,6 @@ export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut
   <a className="mk-phone-account" href={signedIn?'/cuenta#mi-perfil':'/cuenta'} ><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/><span>{accountLabel}</span></span></a>
   <PublicHeaderMenu lang={lang} setLang={setLang}>
     <a href="/">Marketplace</a>
-    <a href="/#descubrir">{es?'Negocios':'Businesses'}</a>
-    <a href="/#promociones">{es?'Promociones':'Promotions'}</a>
-    <a href="/#mk-categories-title">{es?'Categorías':'Categories'}</a>
     <a href="/crear">{es?'Mi negocio':'My business'}</a>
     <a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{accountLabel}</a>{!signedIn&&<a href="/cuenta?modo=crear">{es?'Crear cuenta':'Create account'}</a>}
     {signedIn&&onSignOut&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={onSignOut}/>}
