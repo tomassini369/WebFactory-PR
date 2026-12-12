@@ -6,16 +6,20 @@ import {PromotionPost,type PostMedia} from './PromotionPost'
 import {marketplaceRequest,catalogItemUrl,type DirectoryBusiness} from './marketplace-api'
 type Draft={file:File;url:string;slot:number;coverTime?:number;uploaded?:{id:string;at:number}}
 type Offer={slug:string;itemId:string;name:string;title:string}
-type Props={es:boolean;external:boolean;siteId:string;slug:string;busy:boolean;terms:string;price:string;onSubmit:(data:Record<string,unknown>)=>Promise<boolean>}
-export default function PromotionComposer({es,external,siteId,slug,busy,terms,price,onSubmit}:Props){
- const [municipality,setMunicipality]=useState(''),[category,setCategory]=useState('')
- const [files,setFiles]=useState<Draft[]>([]),[title,setTitle]=useState(''),[body,setBody]=useState(''),[brand,setBrand]=useState(''),[destination,setDestination]=useState(''),[promotion,setPromotion]=useState(''),[offers,setOffers]=useState<Offer[]>([]),[accepted,setAccepted]=useState(false)
+import type {AdDraft} from './ad-drafts'
+type Props={draft?:AdDraft;saveDraft?:(draft:AdDraft)=>void;es:boolean;external:boolean;siteId:string;slug:string;busy:boolean;terms:string;price:string;onSubmit:(data:Record<string,unknown>)=>Promise<boolean>}
+export default function PromotionComposer({es,external,siteId,slug,busy,terms,price,onSubmit,draft,saveDraft}:Props){
+ const [municipality,setMunicipality]=useState(draft?.municipality||''),[category,setCategory]=useState(draft?.category||'')
+ const [files,setFiles]=useState<Draft[]>([]),[title,setTitle]=useState(draft?.title||''),[body,setBody]=useState(draft?.body||''),[brand,setBrand]=useState(draft?.brand||''),[destination,setDestination]=useState(draft?.destination||''),[promotion,setPromotion]=useState(''),[offers,setOffers]=useState<Offer[]>([]),[accepted,setAccepted]=useState(false)
  const [cropFile,setCropFile]=useState<Draft|null>(null),[crop,setCrop]=useState({x:0,y:0}),[zoom,setZoom]=useState(1),[area,setArea]=useState<Area|null>(null),[working,setWorking]=useState(false),[progress,setProgress]=useState(0),[error,setError]=useState('')
  const [directory,setDirectory]=useState<DirectoryBusiness>(),[item,setItem]=useState('')
  useEffect(()=>{if(external)return;const controller=new AbortController();marketplaceRequest('directory',undefined,controller.signal).then(r=>setDirectory(r.entries.find((b:DirectoryBusiness)=>b.slug===slug))).catch(()=>{});return()=>controller.abort()},[external,slug])
  const urls=useRef(new Set<string>()),upload=useRef<AbortController|null>(null),gate=useRef(false)
  const objectUrl=(file:File)=>{const url=URL.createObjectURL(file);urls.current.add(url);return url}
  const release=(url:string)=>{URL.revokeObjectURL(url);urls.current.delete(url)}
+ useEffect(()=>{
+  if(draft)setFiles(draft.files.map(f=>({...f,url:objectUrl(f.file)})))
+ },[draft])
  useEffect(()=>()=>{upload.current?.abort();for(const url of urls.current)URL.revokeObjectURL(url)},[])
  useEffect(()=>{if(external)return;const controller=new AbortController();marketplaceRequest('promotions',undefined,controller.signal).then(r=>setOffers(r.offers.filter((o:Offer)=>o.slug===slug))).catch(()=>{});return()=>controller.abort()},[external,slug])
  const [status,setStatus]=useState('')
@@ -80,7 +84,7 @@ export default function PromotionComposer({es,external,siteId,slug,busy,terms,pr
   }catch{setError(es?'No se pudo preparar la imagen.':'Could not prepare image.')}finally{setWorking(false)}
  }
  async function submit(e:FormEvent){
-  e.preventDefault();if(gate.current||!files.length||!accepted||cropFile)return;gate.current=true;setWorking(true);setError('');setProgress(0)
+  e.preventDefault();if(!price||gate.current||!files.length||!accepted||cropFile)return;gate.current=true;setWorking(true);setError('');setProgress(0)
   const controller=new AbortController();upload.current=controller
   try{
    const uploaded=[]
@@ -110,7 +114,8 @@ export default function PromotionComposer({es,external,siteId,slug,busy,terms,pr
  {!promotion&&directory&&<label>{es?'Destino en el catálogo':'Catalog destination'}<select value={item} onChange={e=>setItem(e.target.value)}><option value="">{es?'Página del negocio o enlace':'Business page or link'}</option>{directory.services.map(i=><option key={i.id} value={i.id}>{(es?i.nameEs:i.nameEn)||i.name}</option>)}</select></label>}
  {!promotion&&!item&&<label>{es?'Enlace de destino HTTPS':'HTTPS destination link'}<input type="url" pattern="https://.+" value={destination} onChange={e=>setDestination(e.target.value)} required={external}/></label>}
  <h3>{es?'Vista previa':'Preview'}</h3><PromotionPost es={es} preview post={{id:'preview',municipalities:external?(municipality?[municipality]:[]):directory?.municipalities,brand:brand||directory?.name||slug,title,body,media,sponsored:true,href:promotion||item?catalogItemUrl(slug,promotion||item):destination||(!external?'/negocios/'+slug:undefined),cta:es?'Ver oferta':'View offer'}}/>
- <p>{price}</p><p>{terms}</p><label><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)} required/>{es?'Acepto el precio y las condiciones. Tengo derechos sobre el contenido.':'I accept the price and terms and hold the rights to this content.'}</label>
- <button disabled={working||!accepted||!files.length||!!cropFile}>{es?'Enviar para revisión':'Submit for review'}</button></fieldset>
+ {saveDraft&&<button type="button" disabled={working||!!cropFile||!(title.trim()||brand.trim()||body.trim()||files.length||destination||municipality||category)} onClick={()=>saveDraft({id:draft?.id||crypto.randomUUID(),title,brand,body,municipality,category,destination,files:files.map(({file,slot,coverTime})=>({file,slot,coverTime}))})}>{es?'Guardar borrador en este dispositivo':'Save draft on this device'}</button>}
+ {price&&<><p>{price}</p><p>{terms}</p><label><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)} required/>{es?'Acepto el precio y las condiciones. Tengo derechos sobre el contenido.':'I accept the price and terms and hold the rights to this content.'}</label>
+ <button disabled={working||!accepted||!files.length||!!cropFile}>{es?'Enviar para revisión':'Submit for review'}</button></>}</fieldset>
  {status&&<p role="status">{status}</p>}{working&&<progress aria-label={es?'Progreso':'Progress'} value={progress} max={100}/>} {error&&<p role="alert">{error}</p>}</form>
 }

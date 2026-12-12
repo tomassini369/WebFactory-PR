@@ -42,6 +42,12 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
  if(req.method==='GET'){
   const campaigns=(await adRows(db)).filter(r=>isAdmin||owns(r)).map(row=>view(row,isAdmin));
   const linkedPromotion=external&&isLayoutPreview(req)&&pilotConsumer(actor)?await publicPilot():null;
+  if(external){
+   // Filter by authenticated advertiser before reading any performance data.
+   for(const row of campaigns){
+    if(row.paidAt&&adId(row.id))row.days=await db.get('marketplace-ad-stats/'+row.id+'.json',{type:'json'})||{};
+   }
+  }
   return authJson({ok:true,linkedPromotion:linkedPromotion&&!campaigns.some(row=>row.id===linkedPromotion.id)?linkedPromotion:null,offer:validOffer(offer)?{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms}:null,offerRevision:offer?.revision||0,campaigns});
  }
  if(input.action==='set_offer'){

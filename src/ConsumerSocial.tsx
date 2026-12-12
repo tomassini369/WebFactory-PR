@@ -39,7 +39,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
     {key:'publicidad',label:es?'Publicidad':'Advertising',Icon:Megaphone},
   ]
   const inbox=links.find(link=>link.key==='mensajes')!
-  const tabs=[links[0],inbox,links[1],{key:'mi-perfil',label:es?'Mi perfil':'My profile'}]
+  const tabs=[links[0],inbox,links[1],{key:'publicidad',label:es?'Publicidad':'Advertising'},{key:'mi-perfil',label:es?'Mi perfil':'My profile'}]
   const unreadBadge=unread>0&&<strong className="cs-message-count" aria-label={unread+' '+(es?'mensajes no leídos':'unread messages')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(unread)}</strong>
   return <header className="mc-profile" data-overview={view==='mi-perfil'}>
     <div className="mc-cover"><CalleBoricuaBackdrop/></div>
@@ -59,7 +59,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
       </nav>
       </div>
     </div>
-    <nav className="mc-tabs" aria-label={es?'Secciones del perfil':'Profile sections'}>{tabs.map(({key,label})=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={view===key||(key==='mi-perfil'&&view==='perfil')?'page':undefined}><i className="mc-tab-icon" aria-hidden="true"/><span className="mc-tab-label">{label}</span>{key==='mensajes'&&unreadBadge}</a>)}</nav>
+    <nav className="mc-tabs" aria-label={es?'Secciones del perfil':'Profile sections'}>{tabs.map(({key,label})=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={view===key||(key==='mi-perfil'&&view==='perfil')?'page':undefined}>{key==='publicidad'?<Megaphone size={23} aria-hidden="true"/>:<i className="mc-tab-icon" aria-hidden="true"/>}<span className="mc-tab-label">{label}</span>{key==='mensajes'&&unreadBadge}</a>)}</nav>
   </header>
 }
 export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFollow,onSave}:Props&{

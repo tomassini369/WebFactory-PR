@@ -1,3 +1,4 @@
+import {watchAd} from './ad-events'
 import {alternateAdvertisers,createPromotionOrder,startFeedAt} from './promotion-order'
 import {useEffect,useRef,useState} from 'react'
 import {catalogItemUrl,marketplaceRequest,type ConsumerProfile} from './marketplace-api'
@@ -63,7 +64,7 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
    const promoted:PromotionPostData[]=[]
    for(const ad of paid.ads as Ad[]){const id=ad.promotion&&ad.business?organicId(ad.business.slug,ad.promotion):'p-'+ad.id,original=posts.get(id);if(ad.promotion&&!original)continue
     const fallback=ad.business?.heroUrl
-    promoted.push({id,serviceMunicipalities:ad.business?.serviceMunicipalities,advertiserKey:ad.advertiserKey,catalogItem:original?.catalogItem||ad.catalogItem,slug:ad.business?.slug,category:ad.business?.category||ad.category,municipalities:ad.business?.municipalities||ad.municipalities,keywords:[ad.keywords,ad.business?.nameEs,ad.business?.nameEn,original?.title,original?.body,original?.keywords].join(' '),brand:ad.brand||ad.business?.name||'',title:ad.title,body:ad.body,media:ad.media?.length?ad.media:original?.media?.length?original.media:fallback?[{type:'image',url:fallback}]:[],sponsored:true,ends:Math.min(ad.endsAt,original?.ends||Infinity),href:original?.href||ad.destination||(ad.business?'/negocios/'+encodeURIComponent(ad.business.slug):undefined),cta:original?.cta||(ad.cta==='buy'?(es?'Comprar':'Buy'):ad.cta==='book'?(es?'Reservar':'Book'):(es?'Ver oferta':'View offer'))});posts.delete(id)}
+    promoted.push({id,adId:ad.advertiserKey?ad.id:undefined,serviceMunicipalities:ad.business?.serviceMunicipalities,advertiserKey:ad.advertiserKey,catalogItem:original?.catalogItem||ad.catalogItem,slug:ad.business?.slug,category:ad.business?.category||ad.category,municipalities:ad.business?.municipalities||ad.municipalities,keywords:[ad.keywords,ad.business?.nameEs,ad.business?.nameEn,original?.title,original?.body,original?.keywords].join(' '),brand:ad.brand||ad.business?.name||'',title:ad.title,body:ad.body,media:ad.media?.length?ad.media:original?.media?.length?original.media:fallback?[{type:'image',url:fallback}]:[],sponsored:true,ends:Math.min(ad.endsAt,original?.ends||Infinity),href:original?.href||ad.destination||(ad.business?'/negocios/'+encodeURIComponent(ad.business.slug):undefined),cta:original?.cta||(ad.cta==='buy'?(es?'Comprar':'Buy'):ad.cta==='book'?(es?'Reservar':'Book'):(es?'Ver oferta':'View offer'))});posts.delete(id)}
    const candidates=[...promoted,...posts.values()]
    const interests=currentProfile.current || await initialProfile.current
    if(!signal.aborted){
@@ -96,14 +97,14 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
  {!posts&&!error&&<p className="wf-dot-status" role="status">{es?'Cargando promociones…':'Loading promotions…'}</p>}{visible&&!visible.length&&<p role="status">{filters.q||filters.categoria||filters.municipio?(es?'No hay promociones que coincidan con tu búsqueda.':'No promotions match your search.'):focus?(es?'Esta promoción ya no está disponible.':'This promotion is no longer available.'):onlyLiked?(es?'Aún no tienes promociones activas con Me gusta.':'No active liked promotions yet.'):onlySaved?(es?'Aún no tienes promociones activas guardadas.':'No active saved promotions yet.'):(es?'Aún no hay promociones activas.':'No active promotions yet.')}</p>}
  {rail&&visible&&visible.length>0&&<div className="mk-feed-rail mk-sponsor-rail">{visible.map(post=>{
   const media=post.media[0]
-  return <a className="mk-feed-tile" key={post.id} href={'#feed-ofertas/'+encodeURIComponent(post.id)}>
+  return <a ref={watchAd(post.adId)} className="mk-feed-tile" key={post.id} href={'#feed-ofertas/'+encodeURIComponent(post.id)}>
    {media?.type.startsWith('video')?<video muted playsInline preload="metadata" src={media.url+'#t='+(media.coverTime||0.1)}/>:media?<img loading="lazy" alt="" src={media.url}/>:<span className="mk-no-media"><Clapperboard/></span>}
    <strong>{post.title}</strong><small>{[post.brand,...(post.municipalities||[])].filter(Boolean).join(' · ')}</small>
   </a>
  })}</div>}
  {accountProfile&&<div className="cs-tiles">{visible?.map(post=>{
   const media=post.media[0],video=media?.type.startsWith('video')
-  return <button key={post.id} id={'tile-post-'+post.id} type="button" aria-label={post.brand+' · '+post.title} onClick={()=>expand(post.id)}>
+  return <button ref={watchAd(post.adId)} key={post.id} id={'tile-post-'+post.id} type="button" aria-label={post.brand+' · '+post.title} onClick={()=>expand(post.id)}>
    {media&&(video?<video muted playsInline preload="metadata" src={media.url+'#t='+(media.coverTime||0.1)}/>:<img loading="lazy" src={media.url} alt=""/>)}
    {video&&<Clapperboard aria-hidden="true" size={18}/>}<span>{post.title}</span></button>
  })}</div>}

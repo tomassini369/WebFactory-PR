@@ -162,3 +162,28 @@ test('a review discovery outage does not fail a completed transaction write',asy
  assert.equal(attempts,2);
  assert.deepEqual(await db.get(key),tx);
 });
+
+test('placement totals are PR-local, isolated and independent of campaign revisions',async()=>{
+ const {recordAdEvent}=await import('../functions/marketplace-ad-event.mjs');
+ const db=memory(),profiles=memory();
+ let actor=consumer;
+ const handler=createAdsHandler({store:()=>db,profiles:()=>profiles,consumer:async()=>actor,clock:()=>now});
+ const time=Date.parse('2026-12-13T03:59:59Z');
+ const row={id,kind:'external',revision:7,siteId:'advertiser-'+createHash('sha256').update(actor.id).digest('hex'),status:'paid',moderation:'approved',paidAt:time-1000,endsAt:time+2000};
+ await db.setJSON(adKey(id),row);
+ await profiles.setJSON(consumerKey(actor.id),active);
+ assert.equal(await recordAdEvent(db,id,'views',time),true);
+ assert.equal(await recordAdEvent(db,id,'clicks',time+1000),true);
+ assert.equal(await recordAdEvent(db,id,'clicks',time+2000),false);
+ assert.equal(await recordAdEvent(db,id,'status',time),false);
+ const read=async()=> (await handler(request(null,'?scope=advertiser'))).json();
+ const result=await read();
+ assert.equal(result.campaigns[0].revision,7);
+ assert.deepEqual(result.campaigns[0].days,{'2026-12-12':{views:1,clicks:0},'2026-12-13':{views:0,clicks:1}});
+ assert.equal((await publicAds(db,null,time,true))[0].days,undefined);
+ actor={...consumer,id:'other'};
+ await profiles.setJSON(consumerKey(actor.id),active);
+ assert.deepEqual((await read()).campaigns,[]);
+ await db.setJSON(adKey(id),{...row,status:'paused'});
+ assert.equal(await recordAdEvent(db,id,'views',time),false);
+});

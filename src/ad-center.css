@@ -1,0 +1,63 @@
+.mc-profile .mc-tabs {gap:0;justify-content:space-evenly}
+.mc-profile .mc-tabs a {flex-shrink:0}
+.mc-shell[data-view="publicidad"] {background:transparent}
+.mc-shell[data-view="publicidad"] .cs-pane {padding:0}
+.ad-center {--ad-blue:#93cafa;--ad-chart:#80c4ff;--ad-line:color-mix(in srgb,currentColor 17%,transparent);color:var(--mk-text);overflow-wrap:anywhere}
+html[data-wf-theme=light] .ad-center {--ad-chart:#285fa6}
+#publicidad .ad-center :where(button,select,.ad-heading a) {
+ border:0;background:transparent;color:inherit;min-height:44px;min-width:44px;
+ font:inherit;cursor:pointer;padding:0
+}
+#publicidad .ad-center button:disabled {opacity:.55;cursor:default}
+.ad-center :is(.ad-line,.ad-heading a,.ad-create,.ad-refresh,.ad-close,.ad-notice,.ad-days,.ad-metrics) {display:flex;align-items:center}
+.ad-line,.ad-days {justify-content:space-between;gap:6px;flex-wrap:wrap}
+.ad-center .ad-heading {justify-content:start;margin-bottom:14px}
+.ad-heading a {margin-left:-8px;justify-content:center}
+.ad-heading>svg {margin-left:auto}
+.ad-center h1 {font-size:24px;line-height:1.25}
+.ad-center h2 {font-size:20px;line-height:1.35}
+#publicidad .ad-center .ad-create {width:100%;justify-content:center;gap:6px;background:var(--ad-blue);color:#0f2232;font-size:19px;font-weight:700;border-radius:25px;min-height:50px}
+.ad-center .ad-notice {font-size:15px;line-height:1.4;gap:10px;color:var(--mk-muted);margin:10px 0 18px}
+.ad-notice svg {flex:none}
+.ad-performance {background:var(--mc-paper);padding:12px 16px 18px;border:1px solid var(--ad-line);border-radius:20px;margin-bottom:12px}
+#publicidad .ad-center .ad-performance select {max-width:100%;font-size:14px}
+.ad-center option {background:var(--mc-paper);color:var(--mk-text)}
+.ad-performance>svg {display:block;width:100%;color:var(--ad-chart);margin:12px auto 4px}
+.ad-days {font-size:13px;color:var(--mk-muted);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:0}
+#publicidad .ad-center .ad-metrics button {flex:1;min-width:0;text-align:left;padding:0 6%;font-size:15px;line-height:1.22}
+#publicidad .ad-center .ad-metrics button+button {border-left:1px solid var(--ad-line)}
+.ad-metrics {margin:12px 0}
+.ad-metrics strong {display:block;font-size:clamp(23px,8vw,36px);letter-spacing:-.04em}
+.ad-center button[aria-pressed=true] strong {color:var(--ad-chart)}
+#publicidad .ad-center .ad-item {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:16px 0;text-align:left;border-top:1px solid var(--ad-line);border-radius:0;cursor:pointer;list-style:none}
+.ad-item::-webkit-details-marker {display:none}
+.ad-item strong,.ad-item small {display:block}
+.ad-item strong {font-size:18px;line-height:1.3}
+.ad-item small {color:var(--mk-muted);font-size:15px;margin-top:5px}
+.ad-thumb {display:grid;place-items:center;width:clamp(58px,19vw,82px);aspect-ratio:1;border-radius:14px;background:var(--mc-paper);overflow:hidden}
+.ad-thumb :is(img,video) {width:100%;height:100%;object-fit:cover}
+.ad-center details[open] summary>svg {transform:rotate(90deg)}
+#publicidad .ad-center .ad-refresh {gap:8px;font-size:14px;color:var(--mk-muted);margin:10px auto}
+.ad-center .ad-empty {padding:24px 0;border-top:1px solid var(--ad-line);color:var(--mk-muted)}
+.ad-center dialog {
+ width:min(550px,calc(100% - 20px));max-width:none;max-height:86dvh;overscroll-behavior:contain;
+ color:inherit;background:var(--mc-paper);padding:16px;margin:auto;border:1px solid var(--ad-line);border-radius:22px
+}
+.ad-center dialog::backdrop {background:#000a}
+#publicidad .ad-center .ad-close {position:sticky;top:0;float:right;margin:-6px -6px 0 0;z-index:3;background:var(--mc-paper);border-radius:50%;justify-content:center}
+.ad-center fieldset {min-width:0;border:0;display:grid;gap:16px;padding:0;margin:0}
+.ad-center .mp-composer {display:block}
+.ad-center legend {font-size:21px;font-weight:700;margin:6px 0 20px}
+.ad-center label {font-size:15px}
+#publicidad .ad-center :is(fieldset input:not([type=checkbox]),fieldset select,textarea,dialog button:not(.ad-close),article>button,.ad-center>select){
+ width:100%;color:inherit;background:var(--mk-canvas);font-size:16px;min-height:46px;border:1px solid var(--ad-line);border-radius:12px;padding:10px;min-width:0;max-width:100%
+}
+#publicidad .ad-center fieldset>button[type=button] {background:var(--ad-blue);color:#0f2232;font-weight:650}
+.ad-center dialog p,.ad-center details article {margin:12px 0}
+.ad-center .mp-composer label:has(input[type=checkbox]) {display:flex;align-items:center}
+.ad-center .mp-composer :is(img,video) {max-width:100%}
+.ad-center dialog:has(.ad-close) .mp-composer fieldset {width:100%}
+@media(min-width:850px){
+ .mc-shell[data-view="publicidad"] {display:block;max-width:820px}
+ .mc-shell[data-view="publicidad"] .mc-profile>:is(.mc-cover,.mc-body) {display:none}
+}
