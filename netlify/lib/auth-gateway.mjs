@@ -52,7 +52,16 @@ export function createAuthGateway(action, identity) {
     if (action === "recovery") {
       // Identical status/body for missing, invalid, unknown and known accounts.
       if (emailValid) {
-        try { await identity.requestPasswordRecovery(email); } catch { /* Never expose account existence or provider details. */ }
+        try {
+          await identity.requestPasswordRecovery(email);
+        } catch (error) {
+          const status = Number(error?.status);
+          // Keep recipient-specific responses private. Report service failures without identifiers.
+          if (!(status >= 400 && status < 500) || status === 401 || status === 403) {
+            console.warn("Identity recovery service unavailable");
+            return json({ ok: false, message: "Recovery temporarily unavailable." }, 503);
+          }
+        }
       }
       return json({ ok: true }, 202);
     }

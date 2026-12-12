@@ -83,19 +83,21 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
     }
     return
    }
-   setMessage(es?'Revisa tu correo. Abre el enlace y pulsa «Confirmar cuenta» para entrar a tu perfil. Si ya tienes cuenta, inicia sesión.':'Check your email. Open the link and select “Confirm account” to enter your profile. If you already have an account, sign in.')
+   switchMode()
+   setMessage(es?'Revisa tu correo si estás registrando una cuenta nueva. Si ya tienes cuenta, inicia sesión o recupera tu contraseña.':'Check your email if you are registering a new account. If you already have an account, sign in or reset your password.')
   }
   else{
    try{await login(email,password,'marketplace');setPassword('')}
    catch(error){
     const {status,code}=error as {status?:number,code?:string}
-    const shared=code==='MARKETPLACE_REGISTRATION_REQUIRED'
-    if(status!==401&&!shared)throw error
-    switchMode()
-    setCompleting(shared)
-    setMessage(shared
-     ?(es?'Completa tu cuenta con tu contraseña actual de WebFactory.':'Complete your account using your current WebFactory password.')
-     :(es?'No pudimos iniciar sesión. Si ya tienes cuenta, vuelve al inicio de sesión y revisa tu contraseña. Si eres nuevo, completa el registro.':'Sign-in failed. If you have an account, return to sign in and check your password. Otherwise, complete registration.'))
+    if(code==='MARKETPLACE_REGISTRATION_REQUIRED'){
+     switchMode()
+     setCompleting(true)
+     setMessage(es?'Usa tu cuenta actual de WebFactory para completar tu perfil.':'Use your existing WebFactory account to complete your profile.')
+    }else if(status===401){
+     setPassword('')
+     setError(es?'No pudimos iniciar sesión. Verifica tu correo y contraseña o usa «¿Olvidaste tu contraseña?».':'Sign-in failed. Check your email and password or use “Forgot your password?”.')
+    }else throw error
    }
   }
  })}
@@ -113,7 +115,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
    </main>
  }
  return <div className={user?'mk-root':'mk-root mk-consumer-access'}><MarketplaceHeader signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
- {!user?<section className="mk-auth-card"><h1>{signup?(es?'Crear cuenta':'Create account'):(es?'Cuenta':'Account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
+ {!user?<section className="mk-auth-card"><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Cuenta':'Account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
  {signup&&registrationEnabled===false&&<p role="alert" className="mk-account-message">{es?'El registro de cuentas no está disponible actualmente. Puedes seguir explorando sin cuenta.':'Account registration is currently unavailable. You can continue exploring without an account.'}</p>}
  <form className="mk-auth-form wf-login-form" onSubmit={event=>void submit(event)}>
  {signup&&<div className="mk-account-names">
@@ -124,7 +126,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  {signup&&<label>{es?'Confirmar correo electrónico':'Confirm email'}<input name="repeatEmail" type="email" value={repeatEmail} maxLength={320} autoComplete="off" onChange={e=>setRepeatEmail(e.target.value)} required/></label>}
  <AccountPassword key={String(signup)} es={es} name="password" label={es?'Contraseña':'Password'} value={password} onChange={setPassword} fresh={signup&&!completing} hint={signup&&!completing}/>
  {signup&&<AccountPassword es={es} name="repeatPassword" label={es?'Confirmar contraseña':'Confirm password'} value={repeatPassword} onChange={setRepeatPassword} fresh={!completing}/>}
- {signup&&<label className="mk-terms"><input type="checkbox" checked={adult} required onChange={e=>setAdult(e.target.checked)}/><span>{es?'Tengo 18 años o más. Puedes explorar sin cuenta si eres menor.':'I am 18 or older. Younger visitors may browse without an account.'}</span></label>}{signup&&<label className="mk-terms"><input type="checkbox" checked={accepted} required onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms" target="_blank" rel="noreferrer">{es?'Términos':'Terms'}</a>{es?' y la ':' and the '}<a href="/privacy" target="_blank" rel="noreferrer">{es?'Privacidad':'Privacy Policy'}</a>.</span></label>}<button aria-busy={busy} disabled={busy||(signup&&registrationEnabled!==true)}>{busy?<PortalLoginProgress label={signup?(es?'Procesando…':'Processing…'):(es?'Verificando…':'Checking…')}/>:signup?(es?'Crear cuenta':'Create account'):(es?'Iniciar sesión':'Sign in')}</button></form>
+ {signup&&<label className="mk-terms"><input type="checkbox" checked={adult} required onChange={e=>setAdult(e.target.checked)}/><span>{es?'Tengo 18 años o más. Puedes explorar sin cuenta si eres menor.':'I am 18 or older. Younger visitors may browse without an account.'}</span></label>}{signup&&<label className="mk-terms"><input type="checkbox" checked={accepted} required onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms" target="_blank" rel="noreferrer">{es?'Términos':'Terms'}</a>{es?' y la ':' and the '}<a href="/privacy" target="_blank" rel="noreferrer">{es?'Privacidad':'Privacy Policy'}</a>.</span></label>}<button aria-busy={busy} disabled={busy||(signup&&registrationEnabled!==true)}>{busy?<PortalLoginProgress label={signup?(es?'Procesando…':'Processing…'):(es?'Verificando…':'Checking…')}/>:signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Iniciar sesión':'Sign in')}</button></form>
  <div className="mk-auth-links"><button type="button" disabled={busy} onClick={switchMode}>{signup?(es?'Ya tengo cuenta. Iniciar sesión':'I have an account. Sign in'):(es?'Crear cuenta':'Create account')}</button>{!signup&&<a href="/cuenta?modo=recuperar">{es?'¿Olvidaste tu contraseña?':'Forgot your password?'}</a>}<a href="/client-admin"><Store size={17}/>&nbsp;{es?'Acceso para dueños y empleados':'Owner and employee access'}</a><a href="/">{es?'Continuar explorando sin cuenta':'Continue exploring without an account'}</a></div>
  </section>:<div data-view={view} className={profileReady?"cs-shell mc-shell":"mk-account-grid"}>{profileReady&&profile?<ConsumerIdentity lang={lang} profile={profile} view={view}/>:<aside className="mk-account-aside"><UserRound size={30}/><h1>{profileReady?(es?'Cuenta':'Account'):(es?'Acceso pendiente':'Access pending')}</h1><p>{user.email}</p>{profileReady&&<><a href="#perfil"><UserRound size={18}/>{es?'Mi perfil':'My profile'}</a><a href="#favoritos"><Bookmark size={18}/>{es?'Mis favoritos':'My favorites'}</a><a href="#siguiendo"><Store size={18}/>{es?'Negocios que sigo':'Businesses I follow'}</a></>}<a href="/">{es?'Explorar Marketplace':'Explore Marketplace'}</a><button className="mk-account-button" disabled={busy} onClick={signOut}><LogOut size={18}/>{es?'Cerrar sesión':'Sign out'}</button></aside>}<section className={profileReady?"cs-pane":"mk-account-content"}>
  {!profile&&<p>{es?'Tu acceso de WebFactory está autenticado, pero el perfil del Marketplace aún no se ha validado.':'Your WebFactory login is authenticated, but your Marketplace profile has not been validated yet.'}</p>}{profile?.restricted&&<p role="alert">{es?'Este perfil está restringido por revisión de elegibilidad. Contacta info@webfactorypr.com para revisión o eliminación. No envíes documentos de identidad.':'This profile is restricted for eligibility review. Contact info@webfactorypr.com for review or deletion. Do not send identity documents.'}</p>}{profile?.needsAcceptance&&!profile.restricted&&<form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const r=await marketplaceRequest('profile',{action:'accept_policy',revision:profile.revision,adult,acceptedTerms:accepted,policyVersion:CONSUMER_POLICY_VERSION});setProfile(r.profile);setAdult(false);setAccepted(false)})}}><h2>{es?'Completa tu cuenta':'Complete your account'}</h2><p>{es?'Tu acceso de WebFactory no crea automáticamente un perfil del Marketplace. Confirma tu elegibilidad y acepta los términos para activarlo.':'Your WebFactory login does not automatically create a Marketplace profile. Confirm eligibility and accept the terms to activate it.'}</p><label className="mk-terms"><input type="checkbox" required checked={adult} onChange={e=>setAdult(e.target.checked)}/>{es?'Tengo 18 años o más.':'I am 18 or older.'}</label><label className="mk-terms"><input type="checkbox" required checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms">{es?'Términos':'Terms'}</a>{es?' y la ':' and '}<a href="/privacy">{es?'Privacidad':'Privacy Policy'}</a>.</span></label><button disabled={busy}>{es?'Continuar':'Continue'}</button><a href="/">{es?'Explorar sin perfil':'Browse without a profile'}</a></form>}{loading?<p role="status">{es?'Cargando tu perfil…':'Loading your profile…'}</p>:profile&&!profile.needsAcceptance&&!profile.restricted&&<>{target&&<section className="mk-account-target"><h3>{businessName(target,lang)}</h3>{accountAction!=="seguir"&&<button className="mk-account-button" disabled={busy} onClick={()=>void favorite(target.slug,!profile.favorites.includes(target.slug))}><Bookmark size={18}/>{profile.favorites.includes(target.slug)?(es?'Quitar de favoritos':'Remove from favorites'):(es?'Guardar negocio':'Save business')}</button>}{accountAction!=="guardar"&&<button className="mk-account-button" disabled={busy} onClick={()=>void follow(target.slug,!profile.following.includes(target.slug))}>{profile.following.includes(target.slug)?(es?'Dejar de seguir':'Unfollow'):(es?'Seguir negocio':'Follow business')}</button>}<a href={businessLink('/sites/'+target.slug)}>{es?'Visitar negocio':'Visit business'}</a></section>}
@@ -143,7 +145,7 @@ function ForgotPassword({lang,setLang}:Props){
  const [email,setEmail]=useState(''),[state,setState]=useState('idle')
  async function send(event:FormEvent){
   event.preventDefault();setState('busy')
-  try{await requestPasswordRecovery(email.trim());setState('sent')}catch{setState('error')}
+  try{await requestPasswordRecovery(email.trim());setState('sent')}catch(error){setState((error as {status?:number}).status===429?'limited':'error')}
  }
  return <div className="mk-root mk-consumer-access"><MarketplaceHeader lang={lang} setLang={setLang}/>
   <main className="mk-shell mk-account-wrap"><section className="mk-auth-card">
@@ -152,7 +154,8 @@ function ForgotPassword({lang,setLang}:Props){
    {state==='sent'?<p role="status">{es?'Si existe una cuenta con ese correo, recibirás un enlace para restablecer tu contraseña.':'If an account exists for that email, you will receive a password reset link.'}</p>:
     <form className="mk-auth-form wf-login-form" onSubmit={send}>
      <label>{es?'Correo electrónico':'Email'}<input name="email" type="email" value={email} placeholder={es?'Escribe tu correo':'Enter your email'} autoComplete="email" maxLength={320} required onChange={e=>setEmail(e.target.value)}/></label>
-     {state==='error'&&<p role="alert">{es?'Intenta de nuevo.':'Please try again.'}</p>}
+     {state==='limited'&&<p role="alert">{es?'Espera unos minutos antes de volver a solicitar el enlace.':'Wait a few minutes before requesting another link.'}</p>}
+     {state==='error'&&<p role="alert">{es?'No pudimos procesar la solicitud. Intenta de nuevo más tarde.':'We could not process your request. Please try again later.'}</p>}
      <button disabled={state==='busy'}>{state==='busy'?'…':es?'Enviar correo':'Send email'}</button>
     </form>}
    <div className="mk-auth-links"><a href="/cuenta">{es?'Volver a iniciar sesión':'Back to sign in'}</a><a href="/cuenta?modo=crear">{es?'¿No tienes cuenta? Regístrate':'Don’t have an account? Sign up now'}</a></div>
