@@ -267,3 +267,15 @@ test('chart counts new saved interactions after successful profile writes and ch
  const days=await db.get('marketplace-ad-stats/'+id+'.json');
  assert.deepEqual(Object.values(days),[{views:0,clicks:0,likes:1,saves:1,shares:1}]);
 });
+
+test('only other visitors contribute to each advertising metric',async()=>{
+ const {recordAdEvent}=await import('./placement-stats.mjs');
+ const db=memory();
+ await db.setJSON(adKey(id),{createdBy:'creator',status:'paid',paidAt:now-1,endsAt:now+1,moderation:'approved'});
+ for(const kind of ['views','clicks','shares','likes','saves']){
+  for(const who of ['creator','other']){
+   assert.equal(await recordAdEvent(db,id,kind,now,{viewer:{id:who},post:'p-'+id}),who==='other');
+  }
+ }
+ assert.deepEqual(Object.values(await db.get('marketplace-ad-stats/'+id+'.json')),[{views:1,clicks:1,likes:1,saves:1,shares:1}]);
+});

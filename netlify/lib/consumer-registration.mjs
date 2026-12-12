@@ -14,11 +14,28 @@ export function consumerRegistration(identity){return async(req,context)=>{
   }
   const consent=consumerConsent(p);
   const email=typeof p.email==='string'?p.email.trim().toLowerCase():'';
-  if(!validEmail(email)||email.length>320||typeof p.password!=='string'||Array.from(p.password).length<15||p.password.length>1024||typeof p.name!=='string'||!p.name.trim()||p.name.length>100||p.acceptedTerms!==true)return authJson({ok:false,message:'Check the registration fields.'},400);
+  if(!validEmail(email)||email.length>320||typeof p.password!=='string'||Array.from(p.password).length<(p.action==='complete'?1:15)||p.password.length>1024||typeof p.name!=='string'||!p.name.trim()||p.name.length>100||p.acceptedTerms!==true)return authJson({ok:false,message:'Check the registration fields.'},400);
   const settings=await identity.settings();
   if(settings.disableSignup)return authJson({ok:false,message:'Registration is currently unavailable.'},503);
-  try{const user=await identity.signup(email,p.password,{full_name:p.name.trim()},context);if(user?.id&&identity.recordConsent)await identity.recordConsent(user,consent)}
-  catch(error){if(Number(error?.status)!==422)throw error}
+  let user;
+  try{
+   user=p.action==='complete'?await identity.verifyExisting(email,p.password,context)
+    :await identity.signup(email,p.password,{full_name:p.name.trim()},context);
+  }catch(error){
+   if(p.action==='complete'||Number(error?.status)!==422)throw error;
+  }
+  if(user?.id&&identity.recordConsent){
+   const created=await identity.recordConsent(user,consent,p.name.trim());
+   if(created?.modified&&identity.welcome){
+    const es=p.language==='es';
+    const subject=es?'Te damos la bienvenida a WebFactory PR':'Welcome to WebFactory PR';
+    const text=es?'Completaste tu registro en el Marketplace de WebFactory PR.':'You completed your WebFactory PR Marketplace registration.';
+    const next=user.confirmedAt?(es?'Ya puedes iniciar sesión desde Cuenta.':'You can now sign in from Account.')
+     :(es?'Para activar la cuenta, abre el enlace del correo de confirmación que recibirás por separado.':'Activate your account using the link in your separate confirmation email.');
+    try{await identity.welcome({category:'info',to:email,subject,text:text+'\n\n'+next,language:es?'es':'en',timeoutMs:5000})}
+    catch{console.warn('Marketplace welcome email delivery failed.')}
+   }
+  }
   // Same result for existing accounts and pending confirmations. No roles or
   // business membership are accepted from the browser or granted by signup.
   return authJson({ok:true,confirmationRequired:true},202);

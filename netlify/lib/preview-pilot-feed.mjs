@@ -28,6 +28,9 @@ export async function publicPilotMedia(req,index){
 
 // The linked consumer is identified only after the advertiser authentication checks.
 export function pilotConsumer(actor){
- return Boolean(actor?.confirmedAt && typeof actor.email==='string' &&
+ return Boolean(actor?.confirmedAt && pilotEmailMatches(actor));
+}
+export function pilotEmailMatches(actor){
+ return Boolean(typeof actor?.email==='string' &&
   createHash('sha256').update(actor.email.trim().toLowerCase()).digest('hex')==='b7a89d49a9a6b2a450b3e2de571cbe316aeb578aa4f61c4c4c16f5e67d2d0a3d');
 }

@@ -9,7 +9,7 @@ function secureOptions(options) {
 // Netlify supplies a distinct Context/cookie jar for each request. Adapt only
 // that jar, never the SDK module or global context. Buffer SDK writes so a failed
 // operation cannot emit partially established authentication cookies.
-export async function withHttpOnlyIdentityCookies(context, operation) {
+export async function withHttpOnlyIdentityCookies(context, operation, {issueCookies=true}={}) {
   const cookies = context?.cookies;
   if (!cookies || cookies !== globalThis.Netlify?.context?.cookies) throw new Error("Identity cookie context unavailable.");
   const original = cookies.set;
@@ -22,7 +22,7 @@ export async function withHttpOnlyIdentityCookies(context, operation) {
   try {
     if (cookies.set !== protectedSet) throw new Error("Identity cookie context cannot be protected.");
     const result = await operation();
-    for (const options of pending.values()) original.call(cookies, options);
+    if(issueCookies)for (const options of pending.values()) original.call(cookies, options);
     return result;
   } finally { cookies.set = original; }
 }

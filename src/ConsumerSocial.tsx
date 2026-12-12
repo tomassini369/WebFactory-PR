@@ -27,7 +27,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
       window.scrollTo(0,0)
     }
   },[view])
-  const name=profile.name.trim()||(es?'Mi perfil':'My profile')
+  const name=profile.name.trim()||(es?'Cuenta':'Account')
   const initials=name.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase()
   const links=[
     {key:'inicio',label:es?'Para ti':'For you',Icon:Grid3X3},
@@ -39,7 +39,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
     {key:'publicidad',label:es?'Publicidad':'Advertising',Icon:Megaphone},
   ]
   const inbox=links.find(link=>link.key==='mensajes')!
-  const tabs=[links[0],inbox,links[1],{key:'publicidad',label:es?'Publicidad':'Advertising'},{key:'mi-perfil',label:es?'Mi perfil':'My profile'}]
+  const tabs=[links[0],inbox,links[1],{key:'publicidad',label:es?'Publicidad':'Advertising'},{key:'mi-perfil',label:es?'Cuenta':'Account'}]
   const unreadBadge=unread>0&&<strong className="cs-message-count" aria-label={unread+' '+(es?'mensajes no leídos':'unread messages')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(unread)}</strong>
   return <header className="mc-profile" data-overview={view==='mi-perfil'}>
     <div className="mc-cover"><CalleBoricuaBackdrop/></div>

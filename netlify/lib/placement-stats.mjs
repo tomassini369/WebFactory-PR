@@ -1,10 +1,17 @@
-import {pilotId,publicPilot} from './preview-pilot-feed.mjs';
+import {createHash} from 'node:crypto';
+import {pilotId,publicPilot,pilotEmailMatches} from './preview-pilot-feed.mjs';
 import {adKey,adId} from './marketplace-ads.mjs';
-export async function recordAdEvent(db,id,kind,now,{preview=false,post}={}){
+export async function recordAdEvent(db,id,kind,now,{preview=false,post,viewer}={}){
  if(!adId(id)||!['views','clicks','shares','likes','saves'].includes(kind))return false;
  const pilot=preview&&id===pilotId;
+ if(viewer){
+  if(!viewer.id)return false;
+  if(pilot&&(!viewer.email||pilotEmailMatches(viewer)))return false;
+ }
  const row=pilot?await publicPilot():await db.get(adKey(id),{type:'json'});
  if(!row||!(row.endsAt>now))return false;
+ if(viewer&&(row.createdBy===viewer.id||row.offer?.acceptedBy===viewer.id||
+    row.siteId==='advertiser-'+createHash('sha256').update(viewer.id).digest('hex')))return false;
  const expected=row.promotion&&row.slug?'p-'+encodeURIComponent(row.slug+'/'+row.promotion):'p-'+id;
  if(['likes','saves'].includes(kind)&&post!==expected)return false;
  if(!pilot&&(row.status!=='paid'||row.moderation!=='approved'||!row.paidAt||row.paidAt>now))return false;

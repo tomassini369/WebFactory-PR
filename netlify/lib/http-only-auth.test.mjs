@@ -148,3 +148,14 @@ test("missing or malformed provider users cannot become authenticated UI users",
   assert.equal(publicIdentityUser({email:"a@example.com"}),null);
   assert.equal(publicIdentityUser({id:"id"}),null);
 });
+
+test("registration discards all session cookies even on successful verification",async t=>{
+ const context=contextFor();
+ setNetlify(t,{context});
+ const user=await withHttpOnlyIdentityCookies(context,async()=>{
+  for(const name of ['nf_jwt','nf_refresh','__Host-wf-session'])context.cookies.set({name,value:'fixture'});
+  return {id:'registered'};
+ },{issueCookies:false});
+ assert.equal(user.id,'registered');
+ assert.deepEqual(context.writes,[]);
+});

@@ -14,6 +14,6 @@ export function useConsumerReturn(lang:'es'|'en',listing=false,enabled=true){
  },[visible])
  if(!visible||signedIn===null)return null
  return <a className="wf-consumer-return" href={signedIn?'/cuenta#'+(section||'inicio'):'/'}>
-   <ChevronLeft size={22} aria-hidden="true"/>{signedIn?(lang==='es'?'Mi perfil':'My profile'):'Marketplace'}
+   <ChevronLeft size={22} aria-hidden="true"/>{signedIn?(lang==='es'?'Cuenta':'Account'):'Marketplace'}
  </a>
 }

@@ -121,8 +121,8 @@ export async function updateConsumer(store,user,payload,loadBySlug,onInteraction
  }
  return publicConsumer(next,user);
 }
-export async function recordConsumerConsent(store,user,consent){
+export async function recordConsumerConsent(store,user,consent,name=''){
  const key=consumerKey(user.id);
  // Signup never overwrites an existing profile, restriction or acceptance.
- await store.setJSON(key,{name:'',municipality:'',favorites:[],following:[],revision:0,status:'active',consent},{onlyIfNew:true});
+ return store.setJSON(key,{name,municipality:'',favorites:[],following:[],revision:0,status:'active',consent},{onlyIfNew:true});
 }

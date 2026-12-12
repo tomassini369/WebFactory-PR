@@ -61,10 +61,13 @@ export function createAuthGateway(action, identity) {
       return json({ ok: false, message: "Unable to sign in." }, 401);
     }
     try {
-      await identity.login(email, password);
+      await identity.login(email, password, payload.scope==='marketplace');
       // The SDK sets the cookies. Never return tokens, passwords or user metadata.
       return json({ ok: true }, 200);
     } catch (error) {
+      if(error?.code==='MARKETPLACE_REGISTRATION_REQUIRED'&&payload.scope==='marketplace'){
+        return json({ok:false,code:error.code,message:'Complete Marketplace registration.'},409);
+      }
       const providerStatus = Number(error?.status);
       const status = providerStatus === 429 ? 429 : providerStatus >= 400 && providerStatus < 500 ? 401 : 503;
       return json({ ok: false, message: "Unable to sign in." }, status);

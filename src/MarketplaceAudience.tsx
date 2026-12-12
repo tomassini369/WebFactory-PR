@@ -36,7 +36,7 @@ export default function MarketplaceAudience({siteId,lang,detail,navigate}:Props)
  {stats([[t('Gained','Ganados'),c.gained],[t('Lost','Perdidos'),c.lost],[t('Net change','Cambio neto'),c.gained-c.lost]])}
  {new Date(data.since-14400000).toISOString().slice(0,10)<data.days[0]&&<p>{t('Previous week · net change','Semana anterior · cambio neto')} {data.prior.gained-data.prior.lost}</p>}
  <h3>{t('Visit sources','Origen de las visitas')}</h3>
- {stats([[t('Search','Búsqueda'),data.sources.search],[t('Business feed','Feed de negocios'),data.sources.feed],[t('Promotions','Promociones'),data.sources.promotion],[t('Consumer profile','Perfil de consumidor'),data.sources.profile]])}
+ {stats([[t('Search','Búsqueda'),data.sources.search],[t('Business feed','Feed de negocios'),data.sources.feed],[t('Promotions','Promociones'),data.sources.promotion],[t('Account','Cuenta'),data.sources.profile]])}
  <h3>{t('Contact actions','Acciones de contacto')}</h3>
  {stats([[t('Call taps','Toques en Llamar'),c.calls],['WhatsApp',c.whatsapp],[t('Direction requests','Solicitudes de ruta'),c.directions]])}
  <h3>{t('Promotions','Promociones')}</h3>

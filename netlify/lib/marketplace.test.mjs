@@ -159,3 +159,19 @@ test('opening a card starts the feed at that result and preserves all filtered e
  assert.equal(startFeedAt(entries,undefined,key),entries);
  assert.deepEqual(entries.map(key),['a','c','d']);
 });
+
+test('welcome email follows explicit consent and only the first account write',async()=>{
+ for(const language of ['es','en']){
+  const sent=[],user={id:'new'},p={language,name:'Test',email:'new@example.invalid',password:'a sufficiently long password',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
+  let written=false;
+  const handler=consumerRegistration({settings:async()=>({disableSignup:false}),signup:async()=>user,verifyExisting:async()=>user,
+   recordConsent:async()=>{const modified=!written;written=true;return {modified}},welcome:async mail=>sent.push(mail)});
+  assert.equal((await handler(request({...p,adult:false}))).status,400);
+  assert.equal(written,false);
+  for(const action of ['signup','complete'])assert.equal((await handler(request({...p,action}))).status,202);
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].to,p.email);
+  assert.equal(sent[0].language,language);
+  assert.ok(!sent[0].text.includes(p.password));
+ }
+});
