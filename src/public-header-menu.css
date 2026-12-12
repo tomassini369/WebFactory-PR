@@ -17,7 +17,6 @@
   display: flex; align-items: center; min-height: 44px; padding: 0 8px; color: inherit; text-decoration: none;
 }
 .wf-public-dropdown [aria-pressed="true"] { font-weight: 750; }
-.wf-public-dropdown .wf-mode-pair { min-height: 44px; padding-inline: 8px; }
 .wf-public-menu :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .mk-header .mk-brand { margin-inline-end: auto; }
 .wf-premium-home .wf-h-header .wf-h-header-inner { display: flex; }
@@ -33,4 +32,17 @@
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
+}
+
+/* Reserve room for the switch and the signed-in label on narrow phones. */
+@media (max-width: 389px) {
+  .mk-header .mk-header-inner { column-gap: 4px; }
+  .mk-header .mk-brand .wf-adaptive-logo-slot { width: clamp(74px, 23vw, 90px); }
+  .mk-header .mk-phone-account .wf-login-inner,
+  .wf-h-actions .wf-public-login.wf-login-inner { padding-inline: 6px; font-size: 14px; gap: 4px; }
+  .wf-premium-home .wf-h-header .wf-h-header-inner { padding-inline: 8px; gap: 4px; }
+  .wf-premium-home .wf-h-header .wf-h-actions { gap: 3px; }
+}
+@media (max-width: 355px) {
+  .wf-h-actions .wf-public-login svg { display: none; }
 }
