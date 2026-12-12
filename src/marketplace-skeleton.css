@@ -9,3 +9,7 @@
   .mk-skeleton .mk-feed-tile i {animation:mk-skeleton-pulse 1.3s ease-in-out infinite alternate}
   @keyframes mk-skeleton-pulse {to {opacity:.45}}
 }
+
+.mk-route-skeleton {padding-block:2rem;display:grid;gap:2rem}
+.mk-route-skeleton > * {min-width:0}
+.mk-search-placeholder {height:3rem;border-radius:1.5rem;background:var(--mk-line)}

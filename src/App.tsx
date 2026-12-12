@@ -1,3 +1,5 @@
+import MarketplaceSkeleton from './MarketplaceSkeleton'
+import MarketplaceHeader from './MarketplaceHeader'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import RouteErrorBoundary from './RouteErrorBoundary'
 import ConsumerAccessLoading from './ConsumerAccessLoading'
@@ -45,10 +47,10 @@ const ShadcnPreview = __WF_PREVIEW_REVIEW__ ? lazy(() => import('./ShadcnPreview
 
 const TemplateParityReview = __WF_PREVIEW_REVIEW__ ? lazy(() => import('./TemplateParityReview')) : null
 
-function RouteView({children,portal=false}:{children:ReactNode;portal?:boolean}){
+function RouteView({children,portal=false,marketplace=false}:{children:ReactNode;portal?:boolean;marketplace?:boolean}){
   const [lang,setLang]=usePortalLanguage()
   const es=lang==='es'
-  const fallback=portal?(/^\/cuenta\/?$/.test(location.pathname)?<ConsumerAccessLoading lang={lang} setLang={setLang}/>:<PortalLoadingCard lang={lang}/>):<div className="public-route-loading" aria-busy="true"><div aria-hidden="true"><span/><span/></div><p role="status">{es?'Cargando página…':'Loading page…'}</p></div>
+  const fallback=marketplace?<div className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-route-skeleton"><div className="mk-search-placeholder" aria-hidden="true"/><MarketplaceSkeleton label={es?'Cargando promociones…':'Loading promotions…'} rail="sponsor"/><MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail="directory"/></main></div>:portal?(/^\/cuenta\/?$/.test(location.pathname)?<ConsumerAccessLoading lang={lang} setLang={setLang}/>:<PortalLoadingCard lang={lang}/>):<div className="public-route-loading" aria-busy="true"><div aria-hidden="true"><span/><span/></div><p role="status">{es?'Cargando página…':'Loading page…'}</p></div>
   return <RouteErrorBoundary key={location.pathname} lang={lang}><Suspense fallback={fallback}>{children}</Suspense></RouteErrorBoundary>
 }
 
@@ -119,7 +121,7 @@ function App(){
   if(/^\/crear\/?$/.test(pathname))return <RouteView><HomePage lang={lang} setLang={setLang}/></RouteView>
 
   if(pathname!=='/')return <main className="cs-state"><h1>404 · {lang==='es'?'Página no encontrada':'Page not found'}</h1><p>{lang==='es'?'El enlace no existe o cambió.':'This link does not exist or has changed.'}</p><a className="btn" href="/">{lang==='es'?'Volver a WebFactory PR':'Return to WebFactory PR'}</a></main>
-  return <RouteView><MarketplacePage lang={lang} setLang={setLang}/></RouteView>
+  return <RouteView marketplace><MarketplacePage lang={lang} setLang={setLang}/></RouteView>
 }
 
 export default App

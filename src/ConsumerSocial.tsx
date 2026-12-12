@@ -1,3 +1,4 @@
+import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
 import {MessageCircle,Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,ChevronRight,Store,UserRoundPlus,Check,ArrowUpRight,Share2} from 'lucide-react'
@@ -69,7 +70,7 @@ export function ConsumerFeed({searching,lang,profile,directory,busy,loading,onFo
   const rank=(b:DirectoryBusiness)=>profile.following.includes(b.slug)?2:b.municipalities.includes(profile.municipality)?1:0
   const entries=searching?directory:[...directory].sort((a,b)=>rank(b)-rank(a)).slice(0,6)
   return <section><div className="cs-heading"><h2>{searching?(es?'Negocios encontrados':'Business results'):(es?'Negocios para ti':'Businesses for you')}</h2>{!searching&&<a href="/#descubrir">{es?'Explorar todo':'Explore all'} ↗</a>}</div>
-    {loading&&<p role="status">{es?'Cargando negocios…':'Loading businesses…'}</p>}
+    {loading&&<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail="directory"/>}
     {!loading&&!entries.length&&<p>{searching?(es?'Ningún negocio coincide con tu búsqueda.':'No businesses match your search.'):es?'Todavía no hay negocios para mostrar.':'There are no businesses to show yet.'}</p>}
     <div className="cs-feed">{entries.map(b=><BusinessFeedPost key={b.slug} business={b} lang={lang} profile={profile} busy={busy} onFollow={onFollow} onSave={onSave}/>)}</div></section>
 }
