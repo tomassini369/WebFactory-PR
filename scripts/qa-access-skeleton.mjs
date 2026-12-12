@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 import {preview} from 'vite'
 
-const port=5373
+const port=Number(process.env.QA_PORT||5373)
 const origin=process.env.QA_ORIGIN||'http://127.0.0.1:'+port
 const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
-const browser=await chromium.launch({executablePath:process.env.QA_CHROMIUM_PATH})
+const engine=process.env.QA_ENGINE||'chromium'
+const browser=await (engine==='webkit'?webkit:chromium).launch({
+ ...(engine==='chromium'&&process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{}),
+ ...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})
+})
 const gate=()=>Promise.withResolvers()
 try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number)){
@@ -15,9 +19,9 @@ try{
   page.setDefaultTimeout(15000)
   const session=gate(),profile=gate(),seen=gate()
   let signedIn=true,checking=false
-  await page.addInitScript(width=>{
-   localStorage.setItem('webfactory-language',width===390?'es':'en')
-   localStorage.setItem('webfactory-theme-v2',width===390?'light':'dark')
+  await page.addInitScript(({width,lang,theme})=>{
+   localStorage.setItem('webfactory-language',lang||(width===390?'es':'en'))
+   localStorage.setItem('webfactory-theme-v2',theme||(width===390?'light':'dark'))
    window.flashes=[]
    function frame(){
     if(location.hash==='#mi-perfil'){
@@ -28,7 +32,7 @@ try{
     requestAnimationFrame(frame)
    }
    requestAnimationFrame(frame)
-  },width)
+  },{width,lang:process.env.QA_LANG,theme:process.env.QA_THEME})
   await page.route('**/.netlify/**',async r=>{
    const name=new URL(r.request().url()).pathname.split('/').pop()
    const json=data=>r.fulfill({json:{ok:true,...data}})

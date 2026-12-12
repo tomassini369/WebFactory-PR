@@ -12,14 +12,19 @@ import {stripeRuntimeState} from '../lib/stripe-runtime.mjs';
 import {mediaView,adKey,adId,adFail,adText,saveAd,adRows,publicAds,adCheckout,settleAdEvent,validOffer,offerKey} from '../lib/marketplace-ads.mjs';
 const view=(row,admin)=>({media:mediaView(row,admin?'&review=1':'&own=1'),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,slug:row.slug,brand:row.brand,siteId:row.siteId,title:row.title,body:row.body,status:row.status,moderation:row.moderation,reason:row.reason||'',createdAt:row.createdAt,paidAt:row.paidAt||null,endsAt:row.endsAt||null,revision:row.revision,offer:row.offer});
 const env=k=>globalThis.Netlify?.env?.get(k)||'';
-export function createAdsHandler({store=clientCommerceStore,consumer=requireMarketplaceUser,profiles=clientSiteStore,admin=requirePlatformAdmin,owner=id=>requireSiteAccess(id,['owner']),site=getClientSiteBySlug,clock=Date.now,uuid=crypto.randomUUID,stripeFactory=()=>new Stripe(env('STRIPE_SECRET_KEY'),{apiVersion:'2026-08-26.dahlia'}),safe=url=>{const s=stripeRuntimeState({context:globalThis.Netlify?.context?.deploy?.context||env('CONTEXT'),requestUrl:url});if(s.production||s.keyMode!=='test')throw adFail('Advertisement checkout requires the isolated test environment.',503)}}={}){return async req=>{try{
+// The cross-preview fixture is supplemental; an outage must not hide native campaigns.
+async function readPilot(lookup){
+ try{return {promotion:await lookup(),unavailable:false}}
+ catch{return {promotion:null,unavailable:true}}
+}
+export function createAdsHandler({store=clientCommerceStore,consumer=requireMarketplaceUser,profiles=clientSiteStore,admin=requirePlatformAdmin,owner=id=>requireSiteAccess(id,['owner']),site=getClientSiteBySlug,clock=Date.now,pilotLookup=publicPilot,isPilotConsumer=pilotConsumer,uuid=crypto.randomUUID,stripeFactory=()=>new Stripe(env('STRIPE_SECRET_KEY'),{apiVersion:'2026-08-26.dahlia'}),safe=url=>{const s=stripeRuntimeState({context:globalThis.Netlify?.context?.deploy?.context||env('CONTEXT'),requestUrl:url});if(s.production||s.keyMode!=='test')throw adFail('Advertisement checkout requires the isolated test environment.',503)}}={}){return async req=>{try{
  if(!['GET','POST'].includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});assertSameOrigin(req);
  const input=req.method==='POST'?await readAuthPayload(req):Object.fromEntries(new URL(req.url).searchParams),db=store();
  const offerRow=await db.getWithMetadata(offerKey,{type:'json'}),offer=offerRow?.data;
  if(req.method==='GET'&&input.scope==='public'){
   const ads=await publicAds(db,site,clock(),input.feed==='1');
   if(input.feed==='1'&&isLayoutPreview(req)){
-   const pilot=await publicPilot();
+   const {promotion:pilot}=await readPilot(pilotLookup);
    if(pilot&&!ads.some(ad=>ad.id===pilot.id))ads.unshift(pilot);
   }
   return authJson({ok:true,ads});
@@ -41,14 +46,14 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
  const owns=row=>row.siteId===accountId&&(row.kind==='external')===external;
  if(req.method==='GET'){
   const campaigns=(await adRows(db)).filter(r=>isAdmin||owns(r)).map(row=>view(row,isAdmin));
-  const linkedPromotion=external&&isLayoutPreview(req)&&pilotConsumer(actor)?await publicPilot():null;
+  const {promotion:linkedPromotion,unavailable:linkedPromotionUnavailable}=external&&isLayoutPreview(req)&&isPilotConsumer(actor)?await readPilot(pilotLookup):{};
   if(external){
    // Filter by authenticated advertiser before reading any performance data.
    for(const row of campaigns){
     if(row.paidAt&&adId(row.id))row.days=await db.get('marketplace-ad-stats/'+row.id+'.json',{type:'json'})||{};
    }
   }
-  return authJson({ok:true,linkedPromotion:linkedPromotion&&!campaigns.some(row=>row.id===linkedPromotion.id)?linkedPromotion:null,offer:validOffer(offer)?{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms}:null,offerRevision:offer?.revision||0,campaigns});
+  return authJson({ok:true,linkedPromotion:linkedPromotion&&!campaigns.some(row=>row.id===linkedPromotion.id)?linkedPromotion:null,...(linkedPromotionUnavailable?{linkedPromotionUnavailable:true}:{}),offer:validOffer(offer)?{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms}:null,offerRevision:offer?.revision||0,campaigns});
  }
  if(input.action==='set_offer'){
   if(!isAdmin)throw adFail('Platform access required.',403);if(input.approved!==true||input.taxReviewed!==true)throw adFail('Approve price, terms and tax treatment before enabling.');

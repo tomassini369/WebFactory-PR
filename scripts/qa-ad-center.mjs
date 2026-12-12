@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 import {preview} from 'vite'
-const origin=process.env.QA_ORIGIN||'http://127.0.0.1:5378'
-const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port:5378,strictPort:true}})
-const browser=await chromium.launch({executablePath:process.env.QA_CHROMIUM_PATH})
+const port=Number(process.env.QA_PORT||5378)
+const origin=process.env.QA_ORIGIN||'http://127.0.0.1:'+port
+const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
+const engine=process.env.QA_ENGINE||'chromium'
+const browser=await (engine==='webkit'?webkit:chromium).launch({
+ ...(engine==='chromium'&&process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{}),
+ ...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})
+})
 try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number)){
   const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
@@ -11,10 +16,11 @@ try{
   const errors=[],writes=[]
   let user='a'
   page.on('pageerror',e=>errors.push(e.message))
-  await page.addInitScript(width=>{
-   localStorage.setItem('webfactory-language',width===390?'es':'en')
-   localStorage.setItem('webfactory-theme-v2',width===320||width===1024?'light':'dark')
-  },width)
+  await page.addInitScript(({width,lang,theme})=>{
+   localStorage.setItem('webfactory-language',lang||(width===390?'es':'en'))
+   localStorage.setItem('webfactory-theme-v2',theme||(width===320||width===1024?'light':'dark'))
+  },{width,lang:process.env.QA_LANG,theme:process.env.QA_THEME})
+  await page.route('**/qa-pilot-fixture.mp4',r=>r.fulfill({status:204}));
   await page.route('**/assets/icon-180.png',r=>r.fulfill({path:'assets/icon-180.png'}))
   await page.route('**/.netlify/**',r=>{
    const name=new URL(r.request().url()).pathname.split('/').pop()
@@ -23,10 +29,11 @@ try{
    if(!['GET','OPTIONS','HEAD'].includes(r.request().method())&&name!=='portal-session')writes.push(name)
    if(name==='marketplace-profile')return json({profile:{name:'QA',municipality:'',favorites:[],following:[],needsAcceptance:false,restricted:false,revision:1}})
    if(name==='marketplace-ads'){
+    if(user==='down')return json({campaigns:[],offer:null,linkedPromotionUnavailable:true})
     if(user==='empty')return json({campaigns:[],offer:null})
-    if(user==='c')return json({campaigns:[],linkedPromotion:{id:'pilot',title:'WebFactoryPR Lanzamiento Piloto',municipalities:['San Juan'],media:[],body:'Pilot description'},offer:null})
+    if(user==='c')return json({campaigns:[],linkedPromotion:{id:'pilot',title:'WebFactoryPR Lanzamiento Piloto',municipalities:['San Juan'],media:[{type:'video/mp4',url:'/qa-pilot-fixture.mp4'}],body:'Pilot description'},offer:null})
     const today=new Date(Date.now()-14400000).toISOString().slice(0,10)
-    return json({linkedPromotion:user==='a'?{id:'pilot',title:'WebFactoryPR Lanzamiento Piloto',municipalities:['San Juan'],media:[{type:'image/png',url:'/assets/icon-180.png'}],body:'Pilot description'}:null,campaigns:[{id:'fixture',title:'Faro Norte',status:'paid',endsAt:Date.now()-1000,days:{[today]:{views:1284,clicks:86}},media:[{type:'image/png',url:'/assets/icon-180.png'}]}],offer:null})
+    return json({linkedPromotionUnavailable:user==='other-down',linkedPromotion:user==='a'?{id:'pilot',title:'WebFactoryPR Lanzamiento Piloto',municipalities:['San Juan'],media:[{type:'image/png',url:'/assets/icon-180.png'}],body:'Pilot description'}:null,campaigns:[{id:'fixture',title:'Faro Norte',status:'paid',endsAt:Date.now()-1000,days:{[today]:{views:1284,clicks:86}},media:[{type:'image/png',url:'/assets/icon-180.png'}]}],offer:null})
    }
    return json({entries:[],truncated:false,offers:[],conversations:[]})
   })
@@ -86,6 +93,22 @@ try{
   await page.locator('.mc-campaign-create').waitFor()
   await fit()
   assert.equal(await page.locator('.mc-campaign-metrics strong').first().innerText(),'—')
+  await pilot.click()
+  const video=page.locator('.mc-campaign-center .mp-gallery video')
+  await video.waitFor()
+  assert.equal(await video.getAttribute('src'),'/qa-pilot-fixture.mp4')
+  user='other-down'
+  await page.reload({waitUntil:'domcontentloaded'})
+  const unavailable=page.getByText(/El anuncio piloto no está disponible por el momento|The pilot ad is temporarily unavailable/)
+  await unavailable.waitFor()
+  await page.locator('summary.mc-campaign-item strong').filter({hasText:'Faro Norte'}).waitFor()
+  assert.equal(await page.locator('.mc-campaign-metrics strong').last().innerText(),'86')
+  user='down'
+  await page.reload({waitUntil:'domcontentloaded'})
+  await unavailable.waitFor()
+  await page.locator('.mc-campaign-create').waitFor()
+  assert.deepEqual(await page.locator('.mc-campaign-metrics strong').allInnerTexts(),['—','—'])
+  assert.equal(await page.locator('.mc-campaign-empty').count(),0)
   user='empty'
   await page.reload({waitUntil:'domcontentloaded'})
   await page.locator('.mc-campaign-empty').waitFor()

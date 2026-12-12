@@ -7,7 +7,7 @@ import './ad-center.css'
 
 type Props={
  account:string;es:boolean;rows:Campaign[];offer:{version:string;terms:string;amount:number;days:number}|null
- labels:Record<string,[string,string]>;renderCampaign:(row:Campaign)=>ReactNode;linkedCampaign:ReactNode;linked:LinkedPromotion|null
+ labels:Record<string,[string,string]>;renderCampaign:(row:Campaign)=>ReactNode;linkedCampaign:ReactNode;linked:LinkedPromotion|null;linkedUnavailable:boolean
  action:(payload:Record<string,unknown>)=>Promise<boolean>;busy:boolean;loaded:boolean;error:string;message:string;load:()=>Promise<void>
 }
 function Performance({rows,es,available}:{rows:Campaign[];es:boolean;available:boolean}){
@@ -60,7 +60,7 @@ function Thumbnail({draft,row}:{draft?:AdDraft;row?:Campaign|LinkedPromotion}){
  const type=file?.type||row?.media?.[0]?.type
  return <span className="mc-campaign-thumb">{!src?<Megaphone/>:type?.startsWith('video')?<><video muted playsInline preload="metadata" src={src+'#t=0.1'}/><Play aria-hidden="true" size={18}/></>:<img alt="" src={src}/>}</span>
 }
-export default function AdCenter({account,es,rows,offer,labels,renderCampaign,linkedCampaign,linked,action,busy,loaded,error,message,load}:Props){
+export default function AdCenter({account,es,rows,offer,labels,renderCampaign,linkedCampaign,linked,linkedUnavailable,action,busy,loaded,error,message,load}:Props){
  const tr=(sp:string,en:string)=>es?sp:en
  const [drafts,setDrafts]=useState<AdDraft[]>([])
  const [filter,setFilter]=useState('all')
@@ -97,7 +97,8 @@ export default function AdCenter({account,es,rows,offer,labels,renderCampaign,li
   <div className="mc-campaign-line mc-campaign-heading"><a href="#mi-perfil" aria-label={tr('Volver al perfil','Back to profile')}><ChevronLeft/></a><h1>{tr('Publicidad','Advertising')}</h1><Megaphone/></div>
   <button className="mc-campaign-create" onClick={()=>edit(null)}><Plus/>{create}</button>
   <p className="mc-campaign-notice"><Info size={18}/>{!loaded?error?tr('Puedes guardar un borrador.','You can save a draft.'):tr('Cargando campañas…','Loading campaigns…'):offer?tr('Revisión antes de pagar. Pagos solo en modo de prueba.','Review before payment. Test checkout only.'):disabled}</p>
-  <Performance rows={rows} es={es} available={loaded&&(!linked||rows.length>0)}/>
+  <Performance rows={rows} es={es} available={loaded&&((!linked&&!linkedUnavailable)||rows.length>0)}/>
+  {loaded&&linkedUnavailable&&<p className="mc-campaign-notice" role="status">{tr('El anuncio piloto no está disponible por el momento.','The pilot ad is temporarily unavailable.')}</p>}
   {loaded&&linked&&<p className="mc-campaign-notice">{tr('Las estadísticas del anuncio piloto no están disponibles.','Statistics for the pilot ad are unavailable.')}</p>}
 
   <div className="mc-campaign-line"><h2>{tr('Mis campañas','My campaigns')}</h2>
@@ -118,7 +119,7 @@ export default function AdCenter({account,es,rows,offer,labels,renderCampaign,li
    {renderCampaign(row)}
   </details>)}
   {local.map(d=><button className="mc-campaign-item" key={d.id} onClick={()=>edit(d)}><Thumbnail draft={d}/><span><strong>{d.title||d.brand||tr('Sin título','Untitled')}</strong><small>● {tr('Borrador','Draft')}</small></span><ChevronRight/></button>)}
-  {loaded&&!local.length&&!shown.length&&!showLinked&&<p className="mc-campaign-empty">{filter==='all'?tr('Aún no tienes campañas.','No campaigns yet.'):tr('No hay coincidencias.','No matching campaigns.')}</p>}
+  {loaded&&!local.length&&!shown.length&&!showLinked&&!linkedUnavailable&&<p className="mc-campaign-empty">{filter==='all'?tr('Aún no tienes campañas.','No campaigns yet.'):tr('No hay coincidencias.','No matching campaigns.')}</p>}
   {message&&<p role="status">{message}</p>}
   {(issue||error)&&<p role="alert">{issue||error}</p>}
   <button className="mc-campaign-refresh" disabled={busy} onClick={()=>void load()}><RefreshCw size={16}/>{tr('Actualizar campañas','Refresh campaigns')}</button>

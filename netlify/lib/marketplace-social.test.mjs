@@ -187,3 +187,26 @@ test('placement totals are PR-local, isolated and independent of campaign revisi
  await db.setJSON(adKey(id),{...row,status:'paused'});
  assert.equal(await recordAdEvent(db,id,'views',time),false);
 });
+
+
+test('an unavailable PR 152 pilot does not hide local PR 154 ads or leak linked status',async()=>{
+ const db=memory(),profiles=memory();let actor=consumer,calls=0;
+ const accountId='advertiser-'+createHash('sha256').update(actor.id).digest('hex');
+ await db.setJSON(adKey(id),{id,kind:'external',siteId:accountId,brand:'Ordinary',title:'Local campaign',municipality:'Arecibo',category:'tiendas',status:'paid',moderation:'approved',paidAt:now-1000,endsAt:now+2000});
+ await db.setJSON('marketplace-ad-stats/'+id+'.json',{'2026-12-12':{views:3,clicks:1}});
+ for(const id of [actor.id,'other'])await profiles.setJSON(consumerKey(id),active);
+ const handler=createAdsHandler({store:()=>db,profiles:()=>profiles,consumer:async()=>actor,clock:()=>now,isPilotConsumer:actor=>actor.id===consumer.id,pilotLookup:async()=>{calls++;throw new DOMException('Preview timed out','TimeoutError')}});
+ const get=async(query,host='deploy-preview-154--webfactorypr.netlify.app')=>{
+  const result=await handler(new Request('https://'+host+'/.netlify/functions/marketplace-ads'+query));
+  assert.equal(result.status,200);return result.json();
+ };
+ assert.deepEqual((await get('?scope=public&feed=1')).ads.map(ad=>ad.id),[id]);
+ const linked=await get('?scope=advertiser');
+ assert.equal(linked.linkedPromotion,null);assert.equal(linked.linkedPromotionUnavailable,true);
+ assert.deepEqual(linked.campaigns.map(ad=>[ad.id,ad.days]),[[id,{'2026-12-12':{views:3,clicks:1}}]]);
+ actor={...consumer,id:'other'};
+ const unrelated=await get('?scope=advertiser');
+ assert.equal(unrelated.linkedPromotionUnavailable,undefined);assert.deepEqual(unrelated.campaigns,[]);
+ await get('?scope=public&feed=1','preview.example');
+ assert.equal(calls,2,'Bridge calls are scoped to public placement and the linked account on PR #154');
+});
