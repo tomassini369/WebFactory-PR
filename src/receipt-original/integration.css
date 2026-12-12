@@ -32,7 +32,8 @@ html body #root .wf-original-receipt :is(.console-btn,.floating-action-badge,.in
   background: #f1f5f9 !important;
   border-color: #64748b !important;
 }
-html body #root .wf-original-receipt :is(.btn-primary-print,.inspector-action-btn.primary):enabled {
+html body #root .wf-original-receipt :is(.btn-primary-print,.inspector-action-btn.primary):enabled,
+html body #root .wf-original-receipt .btn-primary-print.is-printing-btn:disabled {
   color: #fff !important;
   background: #193e74 !important;
 }
