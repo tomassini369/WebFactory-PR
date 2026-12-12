@@ -100,7 +100,7 @@ function App(){
   if (PreviewReviewPage && /^\/preview-review\/?$/.test(pathname)) return <RouteView><PreviewReviewPage lang={lang} setLang={setLang} /></RouteView>
   if (/^\/chatgpt\/?$/.test(pathname)) return <RouteView portal><MfaGate><ChatgptControlPage lang={lang} setLang={setLang} /></MfaGate></RouteView>
   if (identityRecoveryRoute) return <RouteView portal><PasswordRecoveryPage /></RouteView>
-  if (/^\/cuenta\/?$/.test(pathname)||/^#confirmation_token=/.test(window.location.hash)) return <RouteView portal><ConsumerPage lang={lang} setLang={setLang}/></RouteView>
+  if (/^\/cuenta\/?$/.test(pathname)||/^#(?:confirmation|email_change)_token=/.test(window.location.hash)) return <RouteView portal><ConsumerPage lang={lang} setLang={setLang}/></RouteView>
   const marketplaceBusiness=pathname.match(/^\/negocios\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/)
   if(marketplaceBusiness)return <RouteView><MarketplaceBusinessPage slug={marketplaceBusiness[1]} lang={lang} setLang={setLang}/></RouteView>
   if (privacyRoute) return <RouteView><LegalPage kind="privacy" /></RouteView>
