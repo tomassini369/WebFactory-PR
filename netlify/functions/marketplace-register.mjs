@@ -1,3 +1,4 @@
+import {confirmMarketplaceAccount} from '../lib/confirm-marketplace-account.mjs';
 import {recordConsumerConsent} from '../lib/marketplace.mjs';
 import {clientSiteStore} from '../lib/client-store.mjs';
 import {signup,login,getIdentityConfig,getSettings} from '@netlify/identity';
@@ -14,13 +15,6 @@ export default consumerRegistration({
  },{issueCookies:false}),
  verifyExisting:(email,password,context)=>withHttpOnlyIdentityCookies(context,()=>login(email,password),{issueCookies:false}),
  welcome:message=>sendEmail(message),
- // As with portal-complete-access, do not use the SDK's browser-style shared
- // confirmation user on a server. Verify, discard tokens, then require login.
- confirm:async token=>{
-  const url=getIdentityConfig()?.url;
-  if(!url||new URL(url).protocol!=='https:')throw new Error('Identity unavailable.');
-  const response=await fetch(url+'/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'signup',token}),signal:AbortSignal.timeout(5000)});
-  if(!response.ok)throw new Error('Confirmation failed.');
- },
+ confirm:(token,context)=>confirmMarketplaceAccount(token,context,getIdentityConfig()?.url,clientSiteStore()),
 });
 export const config={rateLimit:{windowLimit:5,windowSize:60,aggregateBy:['ip']}};

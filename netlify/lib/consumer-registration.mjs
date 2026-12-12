@@ -9,8 +9,8 @@ export function consumerRegistration(identity){return async(req,context)=>{
   const p=await readAuthPayload(req);
   if(p.action==='confirm'){
    if(typeof p.token!=='string'||!p.token||p.token.length>2048)return authJson({ok:false},400);
-   await identity.confirm(p.token,context);
-   return authJson({ok:true});
+   const signedIn=await identity.confirm(p.token,context);
+   return authJson({ok:true,signedIn:signedIn===true});
   }
   const consent=consumerConsent(p);
   const email=typeof p.email==='string'?p.email.trim().toLowerCase():'';
@@ -30,11 +30,12 @@ export function consumerRegistration(identity){return async(req,context)=>{
     const es=p.language==='es';
     const subject=es?'Te damos la bienvenida a WebFactory PR':'Welcome to WebFactory PR';
     const text=es?'Completaste tu registro en el Marketplace de WebFactory PR.':'You completed your WebFactory PR Marketplace registration.';
-    const next=user.confirmedAt?(es?'Ya puedes iniciar sesión desde Cuenta.':'You can now sign in from Account.')
-     :(es?'Para activar la cuenta, abre el enlace del correo de confirmación que recibirás por separado.':'Activate your account using the link in your separate confirmation email.');
+    const next=user.confirmedAt?(es?'Tu cuenta ya está activa.':'Your account is active.')
+     :(es?'Abre el enlace del correo de confirmación y pulsa «Confirmar cuenta» para entrar a tu perfil.':'Open the link in your separate confirmation email and select “Confirm account” to enter your profile.');
     try{await identity.welcome({category:'info',to:email,subject,text:text+'\n\n'+next,language:es?'es':'en',timeoutMs:5000})}
     catch{console.warn('Marketplace welcome email delivery failed.')}
    }
+   if(created?.modified&&user.confirmedAt)return authJson({ok:true,confirmationRequired:false},201);
   }
   // Same result for existing accounts and pending confirmations. No roles or
   // business membership are accepted from the browser or granted by signup.

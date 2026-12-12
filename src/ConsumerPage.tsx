@@ -22,6 +22,11 @@ import {emptyMarketplaceFilters,normalizeMarketplaceFilters,municipalities} from
 import './marketplace.css'
 import './consumer-auth.css'
 type Props={lang:'es'|'en';setLang:(lang:'es'|'en')=>void}
+function openRegisteredProfile(){
+ // A fragment-only navigation leaves the confirmation screen mounted.
+ history.replaceState(null,'','/cuenta#mi-perfil')
+ window.location.reload()
+}
 function Account({lang,setLang}:Props){
  const es=lang==='es',user=usePortalSession(),params=new URLSearchParams(window.location.search)
  const [completing,setCompleting]=useState(false)
@@ -57,7 +62,23 @@ function Account({lang,setLang}:Props){
  function signOut(){void run(async()=>{await logout();setDirectory([]);setProfile(null)})}
  async function submit(event:FormEvent){event.preventDefault();await run(async()=>{
   if(signup&&registrationEnabled!==true)throw new Error('Registration unavailable')
-  if(signup){await marketplaceRequest('register',{name,email,password,language:lang,...(completing?{action:'complete'}:{}),acceptedTerms:accepted,adult,policyVersion:CONSUMER_POLICY_VERSION});setPassword('');setMessage(es?'Revisa tu correo para confirmar la cuenta si se solicita. Si ya tienes una cuenta, inicia sesión.':'Check your email to confirm your account if requested. If you already have an account, sign in.');setAccepted(false);setAdult(false)}
+  if(signup){
+   const result=await marketplaceRequest('register',{name,email,password,language:lang,...(completing?{action:'complete'}:{}),acceptedTerms:accepted,adult,policyVersion:CONSUMER_POLICY_VERSION})
+   setPassword('')
+   setAccepted(false)
+   setAdult(false)
+   if(result.confirmationRequired===false){
+    try{
+     await login(email,password,'marketplace')
+     openRegisteredProfile()
+    }catch{
+     switchMode()
+     setMessage(es?'Registro completado. Inicia sesión para continuar.':'Registration complete. Please sign in to continue.')
+    }
+    return
+   }
+   setMessage(es?'Revisa tu correo. Abre el enlace y pulsa «Confirmar cuenta» para entrar a tu perfil. Si ya tienes cuenta, inicia sesión.':'Check your email. Open the link and select “Confirm account” to enter your profile. If you already have an account, sign in.')
+  }
   else{
    try{await login(email,password,'marketplace');setPassword('')}
    catch(error){
@@ -105,6 +126,6 @@ function Account({lang,setLang}:Props){
 export default function ConsumerPage(props:Props){
  const [token]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get('confirmation_token')||''),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  useEffect(()=>{if(token)history.replaceState(history.state,'','/cuenta')},[token])
- if(token&&!confirmed)return <div className="mk-root mk-consumer-access"><MarketplaceHeader {...props}/><main className="mk-shell mk-account-wrap"><section className="mk-auth-card"><h1>{props.lang==='es'?'Confirma tu correo':'Confirm your email'}</h1><p>{props.lang==='es'?'Activa tu cuenta para continuar al Marketplace.':'Activate your account to continue to the Marketplace.'}</p><button className="mk-account-button" disabled={busy} onClick={()=>{setBusy(true);setError(false);void marketplaceRequest('register',{action:'confirm',token}).then(()=>{setConfirmed(true)}).catch(()=>setError(true)).finally(()=>setBusy(false))}}>{props.lang==='es'?'Confirmar cuenta':'Confirm account'}</button>{error&&<p role="alert">{props.lang==='es'?'El enlace no se pudo verificar. Intenta iniciar sesión o solicita otro enlace.':'The link could not be verified. Try signing in or request another link.'}</p>}<a className="mk-create-link" href="/cuenta">{props.lang==='es'?'Iniciar sesión':'Sign in'}</a></section></main></div>
+ if(token&&!confirmed)return <div className="mk-root mk-consumer-access"><MarketplaceHeader {...props}/><main className="mk-shell mk-account-wrap"><section className="mk-auth-card"><h1>{props.lang==='es'?'Confirma tu correo':'Confirm your email'}</h1><p>{props.lang==='es'?'Activa tu cuenta para continuar al Marketplace.':'Activate your account to continue to the Marketplace.'}</p><button className="mk-account-button" disabled={busy} onClick={()=>{setBusy(true);setError(false);void marketplaceRequest('register',{action:'confirm',token}).then(result=>{if(result.signedIn)openRegisteredProfile();else setConfirmed(true)}).catch(()=>setError(true)).finally(()=>setBusy(false))}}>{props.lang==='es'?'Confirmar cuenta':'Confirm account'}</button>{error&&<p role="alert">{props.lang==='es'?'El enlace no se pudo verificar. Intenta iniciar sesión o solicita otro enlace.':'The link could not be verified. Try signing in or request another link.'}</p>}<a className="mk-create-link" href="/cuenta">{props.lang==='es'?'Iniciar sesión':'Sign in'}</a></section></main></div>
  return <MfaGate loadingView={<ConsumerAccessLoading {...props}/>}><Account {...props}/></MfaGate>
 }

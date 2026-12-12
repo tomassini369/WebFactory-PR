@@ -175,3 +175,16 @@ test('welcome email follows explicit consent and only the first account write',a
   assert.ok(!sent[0].text.includes(p.password));
  }
 });
+
+test('verified shared accounts enter the profile only after successful registration',async()=>{
+ const sent=[];
+ const handler=consumerRegistration({settings:async()=>({disableSignup:false}),
+  verifyExisting:async()=>({id:'registered',confirmedAt:'2026-12-12'}),
+  recordConsent:async()=>({modified:true}),welcome:async mail=>sent.push(mail)});
+ const data={action:'complete',language:'es',name:'QA',email:'new@example.invalid',password:'fixture',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
+ const result=await handler(request(data));
+ assert.equal(result.status,201);
+ assert.deepEqual(await result.json(),{ok:true,confirmationRequired:false});
+ assert.equal(sent.length,1);
+ assert.match(sent[0].subject,/bienvenida/);
+});
