@@ -56,7 +56,7 @@ export async function serveMcp(request,grant,user,context={}){
   const target=grant.platform?args.siteId:grant.siteId;if(!target)throw oauthError('Select a business siteId.');
   return authorizeGrant(grant,user,target,capability);
  };
- tool('wf_connection','Show the authorized connection scope, expiry and management portal.',z.object({}),async()=>({platform:grant.platform,scopes:grant.scopes,expiresAt:grant.expiresAt,manualPortal:origin+(grant.platform?'/webfactory-admin':'/client-admin')}));
+ tool('wf_connection','Show the authorized connection scope, expiry and management portal.',z.object({}),async()=>({...(grant.platform?{email:user.email,siteId:grant.siteId}:{}),platform:grant.platform,scopes:grant.scopes,expiresAt:grant.expiresAt,reviewUrl:origin+'/chatgpt',manualPortal:origin+(grant.platform?'/webfactory-admin':'/client-admin')}));
  tool('wf_business','Read business setup counts and inventory totals for the selected business.',z.object({siteId}),async args=>{
   const {site,membership}=await access(args);
   if(grant.platform)return businessView(site,membership);
