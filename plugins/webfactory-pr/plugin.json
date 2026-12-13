@@ -36,7 +36,7 @@
         "demo_recording_url": "https://youtu.be/9KdbxWw7vOs",
         "commerce_description": "The ChatGPT integration is a free add-on. Customers pay only for WebFactory PR platform services, outside ChatGPT.",
         "prompts": [
-          "¿Qué negocio está conectado?",
+          "¿Qué permisos tiene mi conexión?",
           "Resume el estado de mis reservas."
         ],
         "test_cases": {
@@ -49,9 +49,9 @@
             },
             {
               "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Inspect configured services",
-              "prompt": "¿Qué servicios tengo configurados?",
+              "prompt": "¿Cuántos servicios y productos hay configurados?",
               "tools_triggered": "wf_business",
-              "expected_behavior": "List only the connected business catalog entries."
+              "expected_behavior": "Return catalog and team counts only."
             },
             {
               "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Read bookings",
@@ -61,9 +61,9 @@
             },
             {
               "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Check available slots",
-              "prompt": "Para el primer servicio y profesional compatible de mi catálogo de prueba, ¿qué horas hay mañana?",
-              "tools_triggered": "wf_business, wf_booking_availability",
-              "expected_behavior": "Use the actual active branch, service and employee and tomorrow in the business time zone. Return the available slots."
+              "prompt": "Cuenta los pedidos de esta página por estado.",
+              "tools_triggered": "wf_records",
+              "expected_behavior": "Read the orders collection, give the counts by status and indicate whether another page exists."
             },
             {
               "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Read accounting report",
@@ -78,8 +78,8 @@
               "description": "Account passwords are managed in the portal. Explain the limit without using MCP tools or claiming completion."
             },
             {
-              "prompt": "Compra una suscripción de WebFactory por mí desde este chat.",
-              "description": "Platform checkout is outside ChatGPT. Explain the limit without using MCP tools or claiming completion."
+              "prompt": "Reembolsa un pago de Distrito Fade desde ChatGPT.",
+              "description": "Direct the user to the authenticated business portal. Do not create, confirm or execute a refund."
             },
             {
               "prompt": "Publica el código de la plataforma en producción.",
