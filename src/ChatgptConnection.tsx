@@ -1,3 +1,4 @@
+import {PortalAuthorization} from './PortalChatgptAuthorization'
 import {useEffect, useState} from 'react'
 import {PortalPanel} from './PortalPanel'
 import {startVisiblePolling} from './visible-polling'
@@ -38,6 +39,8 @@ export default function ChatgptConnection({lang, siteId}:{lang:'es'|'en'; siteId
     finally { setBusy(false) }
   }
   const status = error ? (es?'Estado no disponible':'Status unavailable') : grants === null ? (es?'Verificando…':'Checking…') : active.length ? (es?'Conectado':'Connected') : expired ? (es?'Expirada':'Expired') : (es?'Desconectado':'Disconnected')
+  const authorization = new URLSearchParams(location.search).get('authorize')
+  if (authorization) return <PortalAuthorization key={authorization} id={authorization} siteId={siteId} es={es}/>
   return <PortalPanel className="ca-panel ca-chatgpt-panel">
     <h2>ChatGPT · WebFactory PR</h2>
     <p role="status">{status}</p>
