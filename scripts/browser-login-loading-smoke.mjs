@@ -20,7 +20,7 @@ try {
    await page.goto(origin+'/cuenta'+(signup?'?modo=crear':''),{waitUntil:'domcontentloaded'});await page.locator('.consumer-access-loading').waitFor();assert.equal(await page.locator('.portal-loading-card').count(),0);await page.locator('.mk-brand').getByRole('img',{name:'WebFactory PR',exact:true}).waitFor();const cold=await bounds(page);assert.equal(await page.locator('input[type=email]').count(),0)
    releaseModule();await Promise.race([sessionSeen,new Promise((_,reject)=>setTimeout(()=>reject(Error('Session request never started')),15000).unref())]);same(cold,await bounds(page),'chunk -> session');
    if(width===390&&theme==='dark'&&lang==='es'&&!signup)await page.screenshot({path:output+'/consumer-loading.png'})
-   releaseSession();await page.locator('.mk-auth-form input[type=email]').waitFor();await page.waitForFunction(()=>!document.querySelector('.consumer-access-loading'));same(cold,await bounds(page),'loading -> form');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   releaseSession();await page.locator('.mk-auth-form input[name=email]').waitFor();await page.waitForFunction(()=>!document.querySelector('.consumer-access-loading'));same(cold,await bounds(page),'loading -> form');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    if(width===390&&theme==='dark'&&lang==='es'&&!signup)await page.screenshot({path:output+'/consumer-ready.png'})
    assert.deepEqual(errors,[]);console.log('PASS consumer cold chunk/session/form geometry',width,theme,lang,signup?'signup':'login')
   } finally {releaseModule();releaseSession();await context.close()}
