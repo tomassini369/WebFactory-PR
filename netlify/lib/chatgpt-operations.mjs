@@ -1,3 +1,4 @@
+import {reviewSiteFor,requireReviewRead} from './directory-review.mjs';
 import {z} from 'zod';
 import {isPlatformAdmin,authorizeSiteUser,siteRoleCapabilities} from './client-auth.mjs';
 import {getClientSite,publicClientSite,clientCommerceStore,clientSiteStore} from './client-store.mjs';
@@ -39,6 +40,13 @@ export function assertSafeInput(input,depth=0){if(depth>20)throw oauthError('Inp
 export function safeOutput(value,depth=0){if(depth>15)return null;if(Array.isArray(value))return value.slice(0,500).map(v=>safeOutput(v,depth+1));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(?:token|secret|password|authorization|credential|api[_-]?key|manageUrl|calendarUrl)/i.test(k)).map(([k,v])=>[k,safeOutput(v,depth+1)]));return typeof value==='string'?value.slice(0,12000):value;}
 export async function authorizeGrant(grant,user,siteId='',capability='overview',{owner=false,platform=false}={}){
  if(!user||Date.parse(user.banned_until||'')>Date.now()||user.id!==grant.userId||String(user.email||'').toLowerCase()!==grant.email)throw oauthError('Account unavailable. Reconnect.',401);
+ const reviewSite=reviewSiteFor(user);
+ if(grant.reviewOnly || reviewSite){
+  requireReviewRead(grant,reviewSite,siteId,capability,owner,platform);
+  const site=await getClientSite(siteId);
+  if(site?.siteId!==siteId||site.deletedAt||site.status==='deleted')throw oauthError('Demo business unavailable.',403);
+  return {site,user,membership:{role:'reviewer'}};
+ }
  if(grant.platform){if(!isPlatformAdmin(user))throw oauthError('Administrator access revoked.',403);if(!siteId)return {user,membership:{role:'admin'},site:null};}
  else if(platform||!siteId||siteId!==grant.siteId)throw oauthError('This connection cannot access another business or platform administration.',403);
  if(platform&&!grant.platform)throw oauthError('Platform access required.',403);
