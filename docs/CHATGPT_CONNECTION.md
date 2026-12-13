@@ -2,6 +2,8 @@
 
 This integration extends the existing production app. Gmail configuration remains unchanged.
 
+The public directory app connects one business. Record queries return counts by status and accounting queries return totals. Individual customer details, payment links, refunds and checkout stay in the authenticated portal.
+
 ## Connection and authorization
 
 MCP endpoint: `https://webfactorypr.com/mcp` (Streamable HTTP, stateless).
@@ -16,7 +18,7 @@ Owners explicitly select one business during consent. A platform administrator c
 
 - Business configuration, paginated orders/bookings/customers/receipts/payment links/inventory/review requests, accounting report and administrator business listing, platform overview/health and platform-only revenue.
 - Proposals for business/design/features/catalog/employees/hours/payment rules/settings/taxes/membership/review settings.
-- Existing order/booking actions, availability and revision-checked rescheduling, refunds, recorded POS sales, inventory adjustments, customers, payment links, receipt resend, member invitations/revocation and subscription renewal cancellation.
+- Existing order/booking actions, availability and revision-checked rescheduling, inventory adjustments, receipt resend, member invitations/revocation and subscription renewal cancellation.
 - Salary/hours/cost/payment-record/accounting entries through the existing owner-only ledger. These record data; they do not pay employee wages.
 - Existing integration disconnection and Stripe enablement; credentials and provider authorization remain in the portal.
 - Platform trial/complimentary invitations, complimentary revocation and page deletion, for explicitly authorized administrators only.
@@ -48,7 +50,7 @@ When Execute is present, the MCP publishes direct tools such as `wf_update_catal
 
 Actions classified as sensitive do not execute on the first call. The tool stores the exact normalized payload and returns `confirmation_required`, a fixed `confirmationId`, the exact `requiredConfirmation`, expiry, and safe before/after information when available. The user must type that exact phrase in ChatGPT. ChatGPT then calls `wf_confirm_action` with only the stored confirmation ID and the exact user-provided phrase. The second call cannot replace the original action payload.
 
-Sensitive confirmation currently covers destructive catalog/employee removal, membership removal or replacement, transaction completion/cancellation/payment-state recovery, refunds, recorded POS sales, new checkout creation, integration disconnection, subscription cancellation, complimentary-access revocation, destructive accounting approvals/payment records/voids, and business-page deletion. Page deletion uses a business-specific phrase such as `DELETE NOVA FADE STUDIO`. Normal price/catalog edits, hours, employees without removal, website/business/design/features/settings, ordinary inventory adjustments, customer updates, payment links, booking rescheduling, calendar sync, kitchen status and supported invitations can execute directly.
+Sensitive confirmation currently covers destructive catalog/employee removal, membership removal or replacement, transaction completion/cancellation, integration disconnection, subscription cancellation, complimentary-access revocation, destructive accounting approvals/payment records/voids, and business-page deletion. Page deletion uses a business-specific phrase such as `DELETE NOVA FADE STUDIO`. Normal price/catalog edits, hours, employees without removal, website/business/design/features/settings, ordinary inventory adjustments, customer updates, payment links, booking rescheduling, calendar sync, kitchen status and supported invitations can execute directly.
 
 Provider credentials, passwords, MFA changes, existing private platform source, arbitrary terminal access, production deployment access, and unsupported account-security operations remain outside the MCP. The administrator-only Shadcn workflow described below can add vetted public component source in an isolated PR. Provider OAuth still uses its dedicated provider flow.
 
