@@ -1,6 +1,8 @@
 import {useEffect, useState} from 'react'
 import {PortalPanel} from './PortalPanel'
 
+import './portal-destination.css'
+
 const endpoint = '/.netlify/functions/chatgpt-control'
 type Access = {platformAdmin:boolean; sites:{siteId:string}[]; authorization:{scopes:string[]}|null}
 
@@ -21,7 +23,20 @@ export function PortalDestination({es}:{es:boolean}) {
     }).catch(()=>{if (!controller.signal.aborted) setChoose(true)})
     return ()=>controller.abort()
   },[id])
-  return <main className="shell"><h1>ChatGPT · WebFactory PR</h1>{choose ? <><a className="btn" href={url(false)}>{es?'Portal del negocio':'Business portal'}</a> <a className="btn secondary" href={url(true)}>{es?'Portal administrador':'Administrator portal'}</a></> : <p role="status">{es?'Abriendo tu portal…':'Opening your portal…'}</p>}</main>
+  return (
+    <main className="wf-connect">
+      <div className="wf-connect__sky" aria-hidden="true"><span/><span/><span/></div>
+      <section className="wf-connect__card">
+        <img src="/webfactory-pr-logo.png" alt="WebFactory PR"/>
+        <h1>{es ? 'Conectar con ChatGPT' : 'Connect with ChatGPT'}</h1>
+        {choose ? (
+          <a className="wf-connect__button" href={url(false)}>
+            {es ? 'Iniciar sesión en WebFactory' : 'Sign in to WebFactory'}
+          </a>
+        ) : <p role="status">{es ? 'Abriendo tu portal…' : 'Opening your portal…'}</p>}
+      </section>
+    </main>
+  )
 }
 
 export function PortalAuthorization({id,siteId,es}:{id:string;siteId?:string;es:boolean}) {
