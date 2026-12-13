@@ -4,8 +4,6 @@ export const hash=value=>crypto.createHash('sha256').update(String(value)).diges
 export const randomToken=()=>crypto.randomBytes(32).toString('base64url');
 export const scopes=['webfactory.read','webfactory.propose','webfactory.execute'];
 export const key=(kind,id)=>`chatgpt/${kind}/${hash(id)}.json`;
-// The directory app always grants access to one tenant, including when its user is an administrator.
-export const directoryRedirect='https://chatgpt.com/connector/oauth/3-S_IUZiOXmr';
 export function allowedRedirect(uri){return uri==='https://chatgpt.com/connector_platform_oauth_redirect'||/^https:\/\/chatgpt\.com\/connector\/oauth\/[a-zA-Z0-9_-]+$/.test(uri);}
 export function metadata(origin){return {issuer:origin,authorization_endpoint:origin+'/oauth/chatgpt/authorize',token_endpoint:origin+'/oauth/chatgpt/token',registration_endpoint:origin+'/oauth/chatgpt/register',revocation_endpoint:origin+'/oauth/chatgpt/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],token_endpoint_auth_methods_supported:['none'],code_challenge_methods_supported:['S256'],scopes_supported:scopes,authorization_response_iss_parameter_supported:true};}
 function resolveMcpResource(input, origin) {
@@ -33,7 +31,6 @@ export async function beginAuthorization(store,input,origin,now=Date.now()){
 export async function consent(store,requestId,user,{siteId='',platform=false,allowWrites=false,allowExecute=false},now=Date.now()){
  const requestKey=key('requests',requestId),stored=await store.getWithMetadata(requestKey,json),request=stored?.data;
  if(!request||request.used||request.expiresAt<now)throw oauthError('Authorization request expired.',409);
- if(platform&&request.redirectUri===directoryRedirect)throw oauthError('Select a business for the directory app.',403);
  if(!user?.id||!user?.email||(!platform&&!siteId))throw oauthError('Choose an authorized business.',403);
  const grantId=crypto.randomUUID(),code=randomToken();
  const grant={id:grantId,userId:user.id,email:user.email.toLowerCase(),siteId:platform?'':siteId,platform,scopes:request.scopes.filter(s=>s==='webfactory.read'||s==='webfactory.propose'&&allowWrites||s==='webfactory.execute'&&allowExecute),clientId:request.clientId,resource:request.resource,origin:request.origin,createdAt:now,expiresAt:now+30*86400000,revoked:false};
@@ -69,10 +66,6 @@ export async function authenticateToken(store,header,origin,now=Date.now()){
  const token=await store.get(key('access',header.slice(7)),json);
  if(!token||token.expiresAt<=now||token.resource!==origin+'/mcp')throw oauthError('Invalid access token.',401);
  const grant=await getGrant(store,token.grantId,now);
- if(grant.platform){
-  const client=await store.get(key('clients',grant.clientId),json);
-  if(!client||client.redirect_uris.includes(directoryRedirect))throw oauthError('Reconnect to a single business.',403);
- }
  if(grant.resource!==token.resource||grant.clientId!==token.clientId)throw oauthError('Invalid token audience.',401);
  return grant;
 }
