@@ -1,6 +1,6 @@
 import {requestJson} from '../shared/http-client.mjs'
 import type { User as IdentityUser } from '@netlify/identity'
-export type User=IdentityUser & {mfa?:{required:boolean;policyRequired?:boolean;enrolled:boolean;verified:boolean;needsLogin:boolean;authenticatorEnrolled?:boolean;authenticatorAvailable?:boolean;credentials?:Array<{id:string;label:string;createdAt:string}>;recoveryCodesRemaining?:number}}
+export type User=IdentityUser & {mfa?:{required:boolean;policyRequired?:boolean;directoryReviewer?:boolean;enrolled:boolean;verified:boolean;needsLogin:boolean;authenticatorEnrolled?:boolean;authenticatorAvailable?:boolean;credentials?:Array<{id:string;label:string;createdAt:string}>;recoveryCodesRemaining?:number}}
 
 type AuthResult={ok:boolean;user?:User|null}
 const listeners=new Set<(event:string,user:User|null)=>void>()

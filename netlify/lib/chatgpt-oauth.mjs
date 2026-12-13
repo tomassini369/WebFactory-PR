@@ -30,13 +30,14 @@ export async function beginAuthorization(store,input,origin,now=Date.now()){
  if(typeof input.state!=='string'||input.state.length<1||input.state.length>2000)throw oauthError('OAuth state is required.');
  const requestId=randomToken();await setNew(store,key('requests',requestId),{clientId:client.client_id,redirectUri:input.redirect_uri,state:input.state,challenge:input.code_challenge,resource,scopes:requested,origin,expiresAt:now+600000});return requestId;
 }
-export async function consent(store,requestId,user,{siteId='',platform=false,allowWrites=false,allowExecute=false},now=Date.now()){
+export async function consent(store,requestId,user,{siteId='',platform=false,allowWrites=false,allowExecute=false,reviewOnly=false},now=Date.now()){
  const requestKey=key('requests',requestId),stored=await store.getWithMetadata(requestKey,json),request=stored?.data;
  if(!request||request.used||request.expiresAt<now)throw oauthError('Authorization request expired.',409);
  if(platform&&request.redirectUri===directoryRedirect)throw oauthError('Select a business for the directory app.',403);
  if(!user?.id||!user?.email||(!platform&&!siteId))throw oauthError('Choose an authorized business.',403);
+ if(reviewOnly&&(platform||allowWrites||allowExecute||request.redirectUri!==directoryRedirect))throw oauthError('Demo access is limited to the directory.',403);
  const grantId=crypto.randomUUID(),code=randomToken();
- const grant={id:grantId,userId:user.id,email:user.email.toLowerCase(),siteId:platform?'':siteId,platform,scopes:request.scopes.filter(s=>s==='webfactory.read'||s==='webfactory.propose'&&allowWrites||s==='webfactory.execute'&&allowExecute),clientId:request.clientId,resource:request.resource,origin:request.origin,createdAt:now,expiresAt:now+30*86400000,revoked:false};
+ const grant={...(reviewOnly?{reviewOnly:true}:{}),id:grantId,userId:user.id,email:user.email.toLowerCase(),siteId:platform?'':siteId,platform,scopes:request.scopes.filter(s=>s==='webfactory.read'||s==='webfactory.propose'&&allowWrites||s==='webfactory.execute'&&allowExecute),clientId:request.clientId,resource:request.resource,origin:request.origin,createdAt:now,expiresAt:now+30*86400000,revoked:false};
  const claimed=await store.setJSON(requestKey,{...request,used:true},{onlyIfMatch:stored.etag});if(!claimed.modified)throw oauthError('Authorization request already used.',409);
  await setNew(store,key('grants',grantId),grant);
  await setNew(store,`chatgpt/users/${hash(user.id)}/${grantId}.json`,{userId:user.id,grantId});
