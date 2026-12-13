@@ -7,7 +7,11 @@ import {validateKioskAppearance} from '../netlify/lib/kiosk-skins.mjs';
 
 export const fixtureSiteId='site-preview-faro-norte';
 const fixtureRoot=new URL('../preview/fixtures/faro-norte/',import.meta.url);
+function connectionsPreview(env) {
+  return env.CONTEXT === 'deploy-preview' && env.REVIEW_ID === '160' && (env.HEAD || env.BRANCH) === 'feat/portal-chatgpt-connection';
+}
 export function previewBarberEnabled(env){
+  if (connectionsPreview(env)) return Boolean(env.WF_PR160_QA_OWNER_EMAIL);
   return env.CONTEXT==='deploy-preview'&&(env.HEAD||env.BRANCH)==='feat/kiosk-skin-engine'
     &&env.REVIEW_ID==='125'&&env.WF_PREVIEW_TEST_BUSINESS==='faro-norte-v1';
 }
@@ -46,7 +50,7 @@ export async function previewBarberData(ownerEmail,accountId='',now=new Date()){
 
 export async function seedPreviewBarber({env=process.env,store=getDeployStore,loadAsset=name=>readFile(new URL(`images/${name}.webp`,fixtureRoot)),now=new Date()}={}){
   if(!previewBarberEnabled(env))return {seeded:false,reason:'disabled'};
-  const {site,configuration,assetKey,backgroundKey,email}=await previewBarberData(env.WF_PREVIEW_TEST_OWNER_EMAIL,env.WF_PREVIEW_STRIPE_ACCOUNT||'',now);
+  const {site,configuration,assetKey,backgroundKey,email}=await previewBarberData(connectionsPreview(env)?env.WF_PR160_QA_OWNER_EMAIL:env.WF_PREVIEW_TEST_OWNER_EMAIL,connectionsPreview(env)?'':env.WF_PREVIEW_STRIPE_ACCOUNT||'',now);
   // No getStore, Identity creation, OAuth tokens, payments or seeded paid bookings.
   const sites=store('webfactory-client-sites',{consistency:'strong'});
   const assets=store('webfactory-client-assets',{consistency:'strong'});
