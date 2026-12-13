@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react'
 import {PortalPanel} from './PortalPanel'
 
+import connectionIcon from './chatgpt-webfactory-icon.webp'
 import './portal-destination.css'
 
 const endpoint = '/.netlify/functions/chatgpt-control'
@@ -27,7 +28,7 @@ export function PortalDestination({es}:{es:boolean}) {
     <main className="wf-connect">
       <div className="wf-connect__sky" aria-hidden="true"><span/><span/><span/></div>
       <section className="wf-connect__card">
-        <img src="/chatgpt-webfactory-icon.webp" width="112" height="112" alt="WebFactory PR"/>
+        <img src={connectionIcon} width="112" height="112" alt="WebFactory PR"/>
         <h1>{es ? 'Conectar con ChatGPT' : 'Connect with ChatGPT'}</h1>
         {choose ? (
           <a className="wf-connect__button" href={url(false)}>
