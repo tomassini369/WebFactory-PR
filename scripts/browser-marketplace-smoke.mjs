@@ -142,7 +142,7 @@ try{
    return route.fulfill({json:{ok:true,...data}})
   })
   await page.goto(origin+'/?municipio=Arecibo')
-  const tiles=page.locator('.mk-directory-rail .mk-feed-tile')
+  const tiles=page.locator('.mk-directory-rail').getByRole('link')
   await tiles.nth(1).waitFor()
   assert.equal(await tiles.count(),2)
   const name=await tiles.nth(1).locator('strong').innerText()

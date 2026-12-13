@@ -25,7 +25,7 @@ function fixture(t){
 }
 test('Tenant grant denies foreign business and platform, even for a global administrator',async t=>{const f=fixture(t);await f.prepare();for(const user of [f.user,{...f.user,roles:['admin']}]){await assert.rejects(authorizeGrant(f.grant,user,'tenant-b'),{status:403});await assert.rejects(authorizeGrant(f.grant,user,'tenant-a','platform',{platform:true}),{status:403});}await assert.rejects(authorizeGrant({...f.grant,platform:true},f.user),{status:403});});
 test('Current membership and identity are rechecked; removed owners and staff cannot use grants',async t=>{const f=fixture(t);await f.prepare();await authorizeGrant(f.grant,f.user,'tenant-a');await assert.rejects(authorizeGrant(f.grant,{...f.user,id:'other'},'tenant-a'),{status:401});for(const role of ['manager','employee','cashier']){await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,members:[{email:f.user.email,role}]});await assert.rejects(authorizeGrant(f.grant,f.user,'tenant-a'),{status:403});}});
-test('Credential/code inputs rejected and private tokens removed from read results',()=>{for(const name of ['password','accessToken','sourceCode','command','endpoint','__proto__'])assert.throws(()=>parseOperation('upsert_customer',{value:JSON.parse('{"'+name+'":"bad"}')}));assert.deepEqual(safeOutput({email:'a',calendarToken:'private',nested:{apiKey:'key',name:'safe'}}),{email:'a',nested:{name:'safe'}});assert.throws(()=>parseOperation('arbitrary_endpoint',{}));});
+test('Credential/code inputs rejected and private tokens removed from read results',()=>{for(const name of ['password','accessToken','sourceCode','command','endpoint','__proto__'])assert.throws(()=>parseOperation('update_business',{value:JSON.parse('{"'+name+'":"bad"}')}));assert.deepEqual(safeOutput({email:'a',calendarToken:'private',nested:{apiKey:'key',name:'safe'}}),{email:'a',nested:{name:'safe'}});assert.throws(()=>parseOperation('arbitrary_endpoint',{}));});
 test('Redesign preserves operational records and existing business text',async t=>{const f=fixture(t);const next=redesignSite(f.site,{design:{primary:'#abcdef'}});assert.equal(next.business.name,'Original');assert.equal(next.business.description,'Original description');for(const key of ['catalog','employees','googleCalendar','businessEmail','members'])assert.deepEqual(next[key],f.site[key]);});
 test('Proposals require write scope, reject changed retry payload and never apply automatically',async t=>{const f=fixture(t);await f.prepare();const input={operation:'redesign',input:{design:{primary:'#abcdef'}},requestId:crypto.randomUUID()};await assert.rejects(prepareProposal({...f.grant,scopes:['webfactory.read']},f.user,input,'https://webfactorypr.com'),{status:403});const p=await prepareProposal(f.grant,f.user,input,'https://webfactorypr.com');assert.equal((await getClientSite('tenant-a')).design.primary,'#112233');assert.equal((await prepareProposal(f.grant,f.user,input,'https://webfactorypr.com')).id,p.id);await assert.rejects(prepareProposal(f.grant,f.user,{...input,input:{design:{primary:'#123456'}}},'https://webfactorypr.com'),{status:409});});
 test('Approval is owner-bound, rejects stale snapshots and requires literal human confirmation',async t=>{const f=fixture(t);await f.prepare();const p=await prepareProposal(f.grant,f.user,{operation:'redesign',input:{design:{primary:'#abcdef'}},requestId:crypto.randomUUID()},'https://webfactorypr.com');const req=new Request('https://webfactorypr.com/.netlify/functions/chatgpt-control');await assert.rejects(executeProposal(p.id,{id:'other'},req,{},'CONFIRM'),{status:404});await assert.rejects(executeProposal(p.id,f.user,req,{},'yes'),{status:400});await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,revision:2});await assert.rejects(executeProposal(p.id,f.user,req,{},'CONFIRM'),{status:409});assert.equal((await clientOAuthStore().get(proposalKey(p.id))).status,'pending');});
@@ -125,4 +125,43 @@ test('Mobile design tools and ECC workflow remain platform-admin only with Execu
  }
 
  await assert.rejects(serveMcp(new Request('https://webfactorypr.com/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})}),readGrant,f.user),{status:403});
+});
+
+test('Directory record pages allow only counts and known statuses', async () => {
+ const {summarizeRecordPage}=await import('./chatgpt-operations.mjs');
+ const rows=[{status:'confirmed',notes:'private',customer:{email:'private@example.invalid'}},{status:'private@example.invalid'}];
+ assert.deepEqual(summarizeRecordPage(rows,3,true),{count:2,byStatus:{confirmed:1,other:1},nextOffset:5});
+});
+
+test('Portal-only payment operations cannot be parsed for preparation or legacy execution', () => {
+ for(const name of ['refund','create_checkout','create_payment_link','set_payment_link_active','recover_pos','recover_ath']){
+  assert.throws(()=>parseOperation(name,{}),/Operation not available/);
+ }
+});
+
+test('Business action replies exclude nested records, audit details and user-controlled text', async () => {
+ const {businessActionResult}=await import('./chatgpt-mcp.mjs');
+ const personal='private@example.invalid';
+ const result=businessActionResult({ok:true,status:'completed',email:personal,businessName:personal,currentState:{name:personal},result:{record:{email:personal}},requiredConfirmation:personal},'https://webfactorypr.com');
+ assert.deepEqual(result,{ok:true,status:'completed'});
+});
+
+test('Business tools return aggregate records and reject payment tools over MCP', async t=>{
+ const f=fixture(t);await f.prepare();
+ const {clientCommerceStore}=await import('./client-store.mjs');
+ const secret='sample-child@example.invalid';
+ await clientCommerceStore().setJSON('tenant-a/bookings/test.json',{siteId:'tenant-a',status:'confirmed',email:secret,notes:secret});
+ const call=async(method,params,scopes)=>{
+  const res=await serveMcp(new Request('https://webfactorypr.com/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}),{...f.grant,scopes},f.user);
+  return res.json();
+ };
+ for(const permission of ['webfactory.propose','webfactory.execute']){
+  const scopes=['webfactory.read',permission];
+  const listing=await call('tools/list',{},scopes);
+  assert(!listing.result.tools.some(tool=>/refund|create_checkout|payment_link/.test(tool.name)));
+  const result=await call('tools/call',{name:'wf_records',arguments:{collection:'bookings'}},scopes);
+  assert.deepEqual(JSON.parse(result.result.content[0].text),{count:1,byStatus:{confirmed:1},nextOffset:null});
+  const denied=await call('tools/call',{name:'wf_refund',arguments:{}},scopes);
+  assert(denied.error||denied.result?.isError);
+ }
 });

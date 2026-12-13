@@ -3,7 +3,20 @@
   "mcpServers": {
     "webfactory-pr": {
       "type": "streamable-http",
-      "url": "https://webfactorypr.com/mcp"
+      "url": "https://webfactorypr.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://webfactorypr.com/oauth/chatgpt/authorize",
+            "tokenUrl": "https://webfactorypr.com/oauth/chatgpt/token",
+            "client": {
+              "mode": "dcr"
+            },
+            "registrationUrl": "https://webfactorypr.com/oauth/chatgpt/register"
+          }
+        }
+      }
     }
   }
 }

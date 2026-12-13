@@ -24,3 +24,34 @@ test('Execute requires fresh explicit consent and can be revoked independently',
  await revokeExecute(s.store,allowed.grant.id);assert.deepEqual((await s.store.get(key('grants',allowed.grant.id))).scopes,['webfactory.read','webfactory.propose']);
  await assert.rejects(exchangeToken(s.store,{...s.tokenArgs,scope:'webfactory.execute'},origin));
 });
+
+test('omitted resource binds authorization, exchange and refresh to this MCP', async () => {
+ const {store, args, tokenArgs} = await setup();
+ const {resource, scope, ...request} = args;
+ for (const invalid of ['', 'https://other.test/mcp']) {
+  await assert.rejects(beginAuthorization(store, {...request, resource: invalid}, origin));
+ }
+ const requestId = await beginAuthorization(store, request, origin);
+ const {grant, redirect: callback} = await consent(store, requestId, {id:'reviewer', email:'reviewer@example.com'}, {siteId:'test'});
+ assert.equal(grant.resource, resource);
+ assert.deepEqual(grant.scopes, ['webfactory.read']);
+ const exchange = {...tokenArgs, code: new URL(callback).searchParams.get('code')};
+ delete exchange.resource;
+ await assert.rejects(exchangeToken(store, {...exchange, resource:''}, origin));
+ const tokens = await exchangeToken(store, exchange, origin);
+ const refresh = {grant_type:'refresh_token', client_id:args.client_id, refresh_token:tokens.refresh_token};
+ await assert.rejects(exchangeToken(store, refresh, 'https://other.test'));
+ const renewed = await exchangeToken(store, refresh, origin);
+ const authorized = await authenticateToken(store, 'Bearer ' + renewed.access_token, origin);
+ assert.equal(authorized.id, grant.id);
+});
+
+test('Directory callback cannot create a platform grant', async () => {
+ const {directoryRedirect}=await import('./chatgpt-oauth.mjs');
+ const {store,args}=await setup();
+ const client=await registerClient(store,{redirect_uris:[directoryRedirect]});
+ const id=await beginAuthorization(store,{...args,client_id:client.client_id,redirect_uri:directoryRedirect},origin);
+ await assert.rejects(consent(store,id,{id:'admin',email:'admin@example.invalid'},{platform:true}),{status:403});
+ const {grant}=await consent(store,id,{id:'owner',email:'owner@example.invalid'},{siteId:'tenant-a'});
+ assert.equal(grant.platform,false);
+});

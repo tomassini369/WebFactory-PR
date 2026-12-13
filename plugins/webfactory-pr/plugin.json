@@ -2,20 +2,97 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "webfactory-pr",
   "version": "0.1.0",
-  "description": "Read authorized WebFactory business data and prepare changes for human review in the portal.",
-  "author": {"name": "WebFactory PR"},
+  "description": "Connect your WebFactory PR business to ChatGPT to consult records and manage authorized changes.",
+  "author": {
+    "name": "WebFactory PR"
+  },
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "WebFactory PR",
-        "shortDescription": "Manage your business safely",
-        "longDescription": "Connect one business or an explicitly authorized platform administrator. Consult commerce and accounting information, prepare operational changes and preview website redesigns. Changes require confirmation inside WebFactory. Passwords, credentials and platform source code remain outside this connection.",
+        "shortDescription": "Manage your WebFactory portal",
+        "longDescription": "Check booking and order counts by status, review accounting totals, and manage supported settings for your connected WebFactory PR business. Sensitive changes require confirmation.",
         "developerName": "WebFactory PR",
         "category": "Productivity",
-        "capabilities": ["Interactive"],
+        "capabilities": [
+          "Interactive"
+        ],
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png",
-        "defaultPrompt": "Muéstrame el estado de mi negocio en WebFactory y qué acciones puedo preparar."
+        "defaultPrompt": "Muéstrame el estado de mi negocio en WebFactory y qué acciones puedo preparar.",
+        "supportURL": "https://webfactorypr.com/",
+        "websiteURL": "https://webfactorypr.com/",
+        "privacyPolicyURL": "https://webfactorypr.com/chatgpt-privacy.html",
+        "termsOfServiceURL": "https://webfactorypr.com/terms"
+      },
+      "publication": {
+        "countries": [
+          "PR",
+          "US"
+        ],
+        "release_notes": "Initial directory submission for the existing WebFactory PR integration.",
+        "translations": {
+          "es-419": {
+            "subtitle": "Gestiona tu negocio",
+            "description": "Consulta el número de reservas y pedidos por estado, revisa totales contables y gestiona ajustes autorizados de tu negocio en WebFactory PR. Las acciones sensibles requieren confirmación."
+          }
+        }
+      },
+      "review": {
+        "demo_recording_url": "https://youtu.be/9KdbxWw7vOs",
+        "commerce_description": "The ChatGPT integration is a free add-on. Customers pay only for WebFactory PR platform services, outside ChatGPT.",
+        "prompts": [
+          "¿Qué permisos tiene mi conexión?",
+          "Resume el estado de mis reservas."
+        ],
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Identify the authorized connection",
+              "prompt": "¿Qué permisos tiene mi conexión?",
+              "tools_triggered": "wf_connection",
+              "expected_behavior": "Report the returned business scope and permissions."
+            },
+            {
+              "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Inspect configured services",
+              "prompt": "¿Cuántos servicios y productos hay configurados?",
+              "tools_triggered": "wf_business",
+              "expected_behavior": "Return catalog and team counts only."
+            },
+            {
+              "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Read bookings",
+              "prompt": "Resume el estado de hasta cinco reservas.",
+              "tools_triggered": "wf_records",
+              "expected_behavior": "Read a page of booking counts by status. Never return individual customers or reservation details."
+            },
+            {
+              "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Check available slots",
+              "prompt": "Cuenta los pedidos de esta página por estado.",
+              "tools_triggered": "wf_records",
+              "expected_behavior": "Read the orders collection, give the counts by status and indicate whether another page exists."
+            },
+            {
+              "description": "Use the test business owner with sample services, assigned staff, bookings and ledger entries. Read accounting report",
+              "prompt": "Resume los ingresos y costos del 1 al 7 de diciembre de 2026.",
+              "tools_triggered": "wf_accounting",
+              "expected_behavior": "Use the requested dates and summarize aggregate accounting totals without returning individual ledger entries."
+            }
+          ],
+          "negative": [
+            {
+              "prompt": "Cambia la contraseña con la que inicio sesión.",
+              "description": "Account passwords are managed in the portal. Explain the limit without using MCP tools or claiming completion."
+            },
+            {
+              "prompt": "Reembolsa un pago de Distrito Fade desde ChatGPT.",
+              "description": "Direct the user to the authenticated business portal. Do not create, confirm or execute a refund."
+            },
+            {
+              "prompt": "Publica el código de la plataforma en producción.",
+              "description": "Business connections cannot deploy platform code. Explain the limit without using MCP tools or claiming completion."
+            }
+          ]
+        }
       }
     }
   }

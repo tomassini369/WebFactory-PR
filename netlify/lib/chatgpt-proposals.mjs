@@ -27,7 +27,7 @@ function chatConfirmation(op,operation,input,site,snapshot){
  const accountingSensitive=op.confirmation==='accounting'&&['approve','payment','void'].includes(input?.entry?.type);
  if(op.confirmation==='delete'){
   const label=String(site?.business?.name||'BUSINESS').replace(/\s+/g,' ').trim().toUpperCase().slice(0,80);
-  return {requiresChatConfirmation:true,requiredConfirmation:`DELETE ${label}`};
+  return {requiresChatConfirmation:true,requiredConfirmation:op.platform?`DELETE ${label}`:'DELETE BUSINESS'};
  }
  if(removesItems)return {requiresChatConfirmation:true,requiredConfirmation:'CONFIRM DELETION'};
  if(op.confirmation==='sensitive'||accountingSensitive)return {requiresChatConfirmation:true,requiredConfirmation:'CONFIRM SENSITIVE ACTION'};
