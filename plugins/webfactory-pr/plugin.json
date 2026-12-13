@@ -30,7 +30,13 @@
           "PR",
           "US"
         ],
-        "release_notes": "Initial directory submission for the existing WebFactory PR integration."
+        "release_notes": "Initial directory submission for the existing WebFactory PR integration.",
+        "translations": {
+          "es-419": {
+            "subtitle": "Gestiona tu negocio",
+            "description": "Consulta el número de reservas y pedidos por estado, revisa totales contables y gestiona ajustes autorizados de tu negocio en WebFactory PR. Las acciones sensibles requieren confirmación."
+          }
+        }
       },
       "review": {
         "demo_recording_url": "https://youtu.be/9KdbxWw7vOs",
