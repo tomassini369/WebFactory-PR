@@ -6,6 +6,11 @@ export const scopes=['webfactory.read','webfactory.propose','webfactory.execute'
 export const key=(kind,id)=>`chatgpt/${kind}/${hash(id)}.json`;
 export function allowedRedirect(uri){return uri==='https://chatgpt.com/connector_platform_oauth_redirect'||/^https:\/\/chatgpt\.com\/connector\/oauth\/[a-zA-Z0-9_-]+$/.test(uri);}
 export function metadata(origin){return {issuer:origin,authorization_endpoint:origin+'/oauth/chatgpt/authorize',token_endpoint:origin+'/oauth/chatgpt/token',registration_endpoint:origin+'/oauth/chatgpt/register',revocation_endpoint:origin+'/oauth/chatgpt/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],token_endpoint_auth_methods_supported:['none'],code_challenge_methods_supported:['S256'],scopes_supported:scopes,authorization_response_iss_parameter_supported:true};}
+function resolveMcpResource(input, origin) {
+ const resource = origin + '/mcp';
+ if (input.resource !== undefined && input.resource !== resource) throw oauthError('Invalid resource.');
+ return resource;
+}
 const json={type:'json'};
 async function setNew(store,k,value){const result=await store.setJSON(k,value,{onlyIfNew:true});if(!result.modified)throw oauthError('Please retry.',409);}
 export async function registerClient(store,input){
@@ -17,10 +22,11 @@ export async function registerClient(store,input){
 export async function beginAuthorization(store,input,origin,now=Date.now()){
  const client=await store.get(key('clients',input.client_id),json);
  if(!client||!client.redirect_uris.includes(input.redirect_uri)||!allowedRedirect(input.redirect_uri))throw oauthError('Invalid client or redirect.');
+ const resource = resolveMcpResource(input, origin);
  const requested=String(input.scope||'webfactory.read').split(' ').filter(Boolean);
- if(input.response_type!=='code'||input.code_challenge_method!=='S256'||!/^[-_A-Za-z0-9]{43}$/.test(input.code_challenge||'')||input.resource!==origin+'/mcp'||requested.some(s=>!scopes.includes(s))||!requested.includes('webfactory.read'))throw oauthError('Invalid OAuth request. PKCE S256 and the exact MCP resource are required.');
+ if(input.response_type!=='code'||input.code_challenge_method!=='S256'||!/^[-_A-Za-z0-9]{43}$/.test(input.code_challenge||'')||requested.some(s=>!scopes.includes(s))||!requested.includes('webfactory.read'))throw oauthError('Invalid OAuth request. PKCE S256 and the exact MCP resource are required.');
  if(typeof input.state!=='string'||input.state.length<1||input.state.length>2000)throw oauthError('OAuth state is required.');
- const requestId=randomToken();await setNew(store,key('requests',requestId),{clientId:client.client_id,redirectUri:input.redirect_uri,state:input.state,challenge:input.code_challenge,resource:input.resource,scopes:requested,origin,expiresAt:now+600000});return requestId;
+ const requestId=randomToken();await setNew(store,key('requests',requestId),{clientId:client.client_id,redirectUri:input.redirect_uri,state:input.state,challenge:input.code_challenge,resource,scopes:requested,origin,expiresAt:now+600000});return requestId;
 }
 export async function consent(store,requestId,user,{siteId='',platform=false,allowWrites=false,allowExecute=false},now=Date.now()){
  const requestKey=key('requests',requestId),stored=await store.getWithMetadata(requestKey,json),request=stored?.data;
@@ -37,13 +43,13 @@ export async function consent(store,requestId,user,{siteId='',platform=false,all
 export async function getGrant(store,id,now=Date.now()) {const grant=await store.get(key('grants',id),json);if(!grant||grant.revoked||grant.expiresAt<=now)throw oauthError('Connection revoked or expired.',401);return grant;}
 export async function revokeGrant(store,id){const k=key('grants',id),old=await store.getWithMetadata(k,json);if(old){const result=await store.setJSON(k,{...old.data,revoked:true},{onlyIfMatch:old.etag});if(!result.modified)throw oauthError('Connection changed. Retry revocation.',409);}}
 export async function exchangeToken(store,input,origin,now=Date.now()) {
- if(input.resource!==origin+'/mcp')throw oauthError('Invalid resource.');
+ const resource = resolveMcpResource(input, origin);
  let source,sourceKey;
  if(input.grant_type==='authorization_code')sourceKey=key('codes',input.code);
  else if(input.grant_type==='refresh_token')sourceKey=key('refresh',input.refresh_token);
  else throw oauthError('Unsupported grant type.');
  const saved=await store.getWithMetadata(sourceKey,json);source=saved?.data;
- if(!source||source.expiresAt<=now||source.clientId!==input.client_id||source.resource!==input.resource)throw oauthError('Invalid grant.',400);
+ if(!source||source.expiresAt<=now||source.clientId!==input.client_id||source.resource!==resource)throw oauthError('Invalid grant.',400);
  if(source.used){if(input.grant_type==='refresh_token')await revokeGrant(store,source.grantId);throw oauthError('Grant already used.',400);}
  if(input.grant_type==='authorization_code'&&(!/^[A-Za-z0-9._~-]{43,128}$/.test(input.code_verifier||'')||crypto.createHash('sha256').update(input.code_verifier).digest('base64url')!==source.challenge||source.redirectUri!==input.redirect_uri))throw oauthError('Invalid PKCE verifier or redirect.');
  const grant=await getGrant(store,source.grantId,now);
