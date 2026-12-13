@@ -17,32 +17,64 @@ import {planShadcnComponents} from './shadcn-components.mjs';
 import {shadcnGitHub} from './shadcn-github.mjs';
 import {callDesignTool,designProviderStatus} from './chatgpt-design-tools.mjs';
 import {prepareImageUpload,finalizeImageUpload,imageUploadStatus,MAX_MCP_IMAGE_BYTES} from './chatgpt-assets.mjs';
+// Keep nested portal records, snapshots, notes and provider error text out of business chat.
+export function businessActionResult(value,origin){
+ const output={};
+ for(const key of ['ok','verified','expired','requiresHumanConfirmation','requiresChatConfirmation','executeViaMcp']){
+  if(typeof value?.[key]==='boolean')output[key]=value[key];
+ }
+ for(const key of ['id','actionId','proposalId','confirmationId','uploadId','auditId']){
+  if(/^[a-f0-9-]{36}$/i.test(value?.[key]||''))output[key]=value[key];
+ }
+ if(['pending','confirmation_required','confirmed','executed','completed','failed','review_required','cancelled','expired','rejected','prepared','uploaded','attached','processing'].includes(value?.status))output.status=value.status;
+ if(['CONFIRM','CONFIRM DELETION','CONFIRM SENSITIVE ACTION','DELETE BUSINESS'].includes(value?.requiredConfirmation))output.requiredConfirmation=value.requiredConfirmation;
+ if(Object.hasOwn(operations,value?.operation))output.operation=value.operation;
+ if(Number.isFinite(value?.expiresAt))output.expiresAt=value.expiresAt;
+ if(output.proposalId||output.id)output.reviewUrl=origin+'/chatgpt?proposal='+encodeURIComponent(output.proposalId||output.id);
+ if(value?.uploadUrl&&output.uploadId){
+  const url=new URL(value.uploadUrl);
+  if(url.origin===origin&&url.pathname==='/.netlify/functions/chatgpt-image-upload'&&url.searchParams.get('uploadId')===output.uploadId){
+   output.uploadUrl=url.href;output.method='PUT';
+  }
+ }
+ return output;
+}
 export async function serveMcp(request,grant,user,context={}){
  if(!grant.scopes.includes('webfactory.read'))throw oauthError('Read scope is required.',403);
  const origin=new URL(request.url).origin;
  await authorizeGrant(grant,user,grant.siteId);
  const server=new McpServer({name:'WebFactory PR',version:'1.0.0'});
  const out=value=>({content:[{type:'text',text:JSON.stringify(value)}]});
- function tool(name,description,schema,callback,propose=false,execute=false,external=false){server.registerTool(name,{description,inputSchema:schema,annotations:{readOnlyHint:!propose,destructiveHint:execute,idempotentHint:true,openWorldHint:external},_meta:{securitySchemes:[{type:'oauth2',scopes:execute?['webfactory.read','webfactory.execute']:propose?['webfactory.read','webfactory.propose']:['webfactory.read']}]}},async args=>{try{return out(await callback(args));}catch(e){return {...out({error:e.status&&e.status<500?e.message:'Unable to complete operation. Review the portal.'}),isError:true};}});}
+ function tool(name,description,schema,callback,propose=false,execute=false,external=false){server.registerTool(name,{description,inputSchema:schema,annotations:{readOnlyHint:!propose,destructiveHint:execute,idempotentHint:!propose,openWorldHint:external},_meta:{securitySchemes:[{type:'oauth2',scopes:execute?['webfactory.read','webfactory.execute']:propose?['webfactory.read','webfactory.propose']:['webfactory.read']}]}},async args=>{try{
+  const value=await callback(args);
+  const actionResult=propose||['wf_action_status','wf_get_proposal','wf_image_upload_status'].includes(name);
+  return out(!grant.platform&&actionResult?businessActionResult(value,origin):value);
+ }catch(e){return {...out({error:grant.platform&&e.status&&e.status<500?e.message:'Unable to complete operation. Review the business portal.'}),isError:true};}});}
  const siteId=z.string().min(1).max(120).optional();
  const access=async(args,capability='overview')=>{
   if(!grant.platform&&args.siteId&&args.siteId!==grant.siteId)throw oauthError('Cross-business access denied.',403);
   const target=grant.platform?args.siteId:grant.siteId;if(!target)throw oauthError('Select a business siteId.');
   return authorizeGrant(grant,user,target,capability);
  };
- tool('wf_connection','Identify the current connection and its fixed permissions. Passwords, terminal, secrets and production deployments are unavailable. Platform administrators can use private ECC workflow, Shadcn, Stitch and 21st.dev development tools; tenant connections cannot access them. Existing platform source and provider credentials are never exposed.',z.object({}),async()=>({email:user.email,platform:grant.platform,siteId:grant.siteId,scopes:grant.scopes,expiresAt:grant.expiresAt,reviewUrl:origin+'/chatgpt',manualPortal:origin+(grant.platform?'/webfactory-admin':'/client-admin')}));
- tool('wf_business','Read the selected business configuration. Platform administrators must specify siteId.',z.object({siteId}),async args=>{const a=await access(args);return businessView(a.site,a.membership);});
+ tool('wf_connection','Show the authorized connection scope, expiry and management portal.',z.object({}),async()=>({platform:grant.platform,scopes:grant.scopes,expiresAt:grant.expiresAt,manualPortal:origin+(grant.platform?'/webfactory-admin':'/client-admin')}));
+ tool('wf_business','Read business setup counts and inventory totals for the selected business.',z.object({siteId}),async args=>{
+  const {site,membership}=await access(args);
+  if(grant.platform)return businessView(site,membership);
+  const catalog=site.catalog||[];
+  return {services:catalog.filter(item=>item.type==='service').length,products:catalog.filter(item=>item.type==='product').length,
+   teamSize:(site.employees||[]).length,trackedUnits:catalog.reduce((sum,item)=>sum+(item.trackInventory&&Number.isFinite(item.inventory)?item.inventory:0),0)};
+ });
  tool('wf_image_upload_status','Read the state of an image upload created by this connection. Never exposes upload capabilities or credentials.',z.object({uploadId:z.string().uuid()}).strict(),args=>imageUploadStatus(grant,user,args));
  if(grant.scopes.includes('webfactory.execute')){
   tool('wf_prepare_image_upload','Prepare a short-lived single-use raw image upload for this business. Requires file bytes to be transferred by the client outside MCP; never pass base64 or local file paths. Does not assign the image yet.',z.object({siteId,requestId:z.string().uuid(),fileName:z.string().min(1).max(180),contentType:z.enum(['image/png','image/jpeg','image/webp']),size:z.number().int().min(1).max(MAX_MCP_IMAGE_BYTES),sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),args=>prepareImageUpload(grant,user,args,origin),true,true);
   tool('wf_finalize_image_upload','Assign a successfully uploaded image to one catalog service/product. Preserves all other items. Verify returned status; unavailable file-transfer support in the client is a real limitation, not a completed upload.',z.object({uploadId:z.string().uuid(),requestId:z.string().uuid(),target:z.object({kind:z.literal('catalog'),itemId:z.string().min(1).max(120)}).strict()}).strict(),args=>finalizeImageUpload(grant,user,args,origin,request,context),true,true);
  }
  tool('wf_records','Count a page of business records by operational status. Follow nextOffset for additional pages. No individual customer records are returned.',z.object({siteId,collection:z.enum(Object.keys(readCollections)),limit:z.number().int().min(1).max(100).default(50),offset:z.number().int().min(0).max(10000).default(0)}),async args=>{const {site}=await access(args,readCollections[args.collection]);return listRecords(site.siteId,args.collection,args);});
- tool('wf_accounting','Read aggregate business accounting totals for a date range. The detailed ledger is available in the business portal.',z.object({siteId,from:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),to:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),employeeId:z.string().optional()}),async args=>{const {site}=await access(args,'analytics');const report=await accountingForSite(site,args);return {from:args.from,to:args.to,summary:Object.fromEntries(Object.entries(report.summary).filter(([,value])=>Number.isFinite(value)))};});
+ tool('wf_accounting','Read aggregate business accounting totals for a date range. The detailed ledger is available in the business portal.',z.object({siteId,from:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),to:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}),async args=>{const {site}=await access(args,'analytics');const report=await accountingForSite(site,args);return {from:args.from,to:args.to,summary:Object.fromEntries(Object.entries(report.summary).filter(([,value])=>Number.isFinite(value)))};});
  tool('wf_booking_availability','Read current available slots before preparing a booking or reschedule.',z.object({siteId,serviceId:z.string().max(120),employeeId:z.string().max(120),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),locationId:z.string().max(120).optional()}),async args=>{const {site}=await access(args,'bookings');return {slots:await availabilityForDate(site,args.serviceId,args.employeeId,args.date,args.locationId||'',{strictGoogle:true})};});
  tool('wf_graph_context','Use only for complex dependency, impact, architecture, conflict or multi-system questions where a compact knowledge-graph answer can avoid broad file/data exploration. Do not call for simple reads or direct CRUD changes; use normal WebFactory tools instead. This tool is always advertised so clients can keep a stable tool catalog, but every call is read-only, re-authorized server-side, and fails closed when graph context is unavailable for the authenticated scope.',z.object({question:z.string().min(4).max(800),mode:z.enum(['bfs','dfs']).default('bfs'),depth:z.number().int().min(1).max(4).default(2),tokenBudget:z.number().int().min(200).max(1600).default(1200)}),async args=>{
   if(grant.platform)await authorizeGrant(grant,user,'','platform',{platform:true});
-  else await access({},'overview');
+  else throw oauthError('Graph context is available in the private administrator connection.',403);
   if(!graphifyAvailable({platform:grant.platform}))throw oauthError(grant.platform?'Graph context is temporarily unavailable.':'Graph context is not enabled for this business.',503);
   return queryGraphContext({...args,platform:grant.platform,siteId:grant.siteId,authorization:request.headers.get('authorization')||''});
  });
