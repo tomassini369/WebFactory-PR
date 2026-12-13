@@ -126,3 +126,15 @@ test('Mobile design tools and ECC workflow remain platform-admin only with Execu
 
  await assert.rejects(serveMcp(new Request('https://webfactorypr.com/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})}),readGrant,f.user),{status:403});
 });
+
+test('Directory record pages allow only counts and known statuses', async () => {
+ const {summarizeRecordPage}=await import('./chatgpt-operations.mjs');
+ const rows=[{status:'confirmed',notes:'private',customer:{email:'private@example.invalid'}},{status:'private@example.invalid'}];
+ assert.deepEqual(summarizeRecordPage(rows,3,true),{count:2,byStatus:{confirmed:1,other:1},nextOffset:5});
+});
+
+test('Portal-only payment operations cannot be parsed for preparation or legacy execution', () => {
+ for(const name of ['refund','create_checkout','create_payment_link','set_payment_link_active','recover_pos','recover_ath']){
+  assert.throws(()=>parseOperation(name,{}),/Operation not available/);
+ }
+});
