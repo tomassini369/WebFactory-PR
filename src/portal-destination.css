@@ -52,7 +52,13 @@ MIT License, Copyright (c) zjssun (SamRol)
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
-.wf-connect__card img { width: min(54%, 11rem); height: auto; }
+.wf-connect__card img {
+  width: min(100%, 7rem);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 22%;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .24);
+}
 .wf-connect__card h1 { margin: 0; color: #fff; font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.12; }
 .wf-connect__button {
   display: grid;
