@@ -100,7 +100,7 @@ function App(){
   if (ShadcnPreview && /^\/shadcn-preview\/?$/.test(pathname)) return <RouteView><ShadcnPreview/></RouteView>
   if (TemplateParityReview && /^\/template-parity-preview\/?$/.test(pathname)) return <RouteView><TemplateParityReview/></RouteView>
   if (PreviewReviewPage && /^\/preview-review\/?$/.test(pathname)) return <RouteView><PreviewReviewPage lang={lang} setLang={setLang} /></RouteView>
-  if (/^\/chatgpt\/?$/.test(pathname)) return <RouteView portal><MfaGate><ChatgptControlPage lang={lang} setLang={setLang} /></MfaGate></RouteView>
+  if (/^\/chatgpt\/?$/.test(pathname)) return <RouteView portal><MfaGate directoryConsent><ChatgptControlPage lang={lang} setLang={setLang} /></MfaGate></RouteView>
   if (identityRecoveryRoute) return <RouteView portal><PasswordRecoveryPage /></RouteView>
   if (/^\/cuenta\/?$/.test(pathname)||/^#(?:confirmation|email_change)_token=/.test(window.location.hash)) return <RouteView portal><ConsumerPage lang={lang} setLang={setLang}/></RouteView>
   const marketplaceBusiness=pathname.match(/^\/negocios\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/)
