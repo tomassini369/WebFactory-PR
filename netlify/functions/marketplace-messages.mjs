@@ -1,3 +1,4 @@
+import {customerIdentityKey} from '../lib/webfactory-v3-domain.mjs';
 import {chatStart} from '../lib/marketplace-audience.mjs';
 import {consumerPushScope,ownerPushScope,notifyMarketplacePush} from '../lib/marketplace-push.mjs';
 import {chatExpiresAt as expiresAt,chatExpired as expired} from '../lib/marketplace-chat-policy.mjs';
@@ -42,7 +43,7 @@ export function createMessagesHandler({
  assertSameOrigin(req);
  const input=req.method==='POST'?await readAuthPayload(req):Object.fromEntries(new URL(req.url).searchParams);
  const db=store(),profiles=profileStore(),owner=input.scope==='owner';
- let site,authorKey,profile,id;
+ let site,authorKey,profile,id,verifiedEmail;
  if(owner){
   if(!/^[\w-]{1,120}$/.test(input.siteId||''))throw fail('Invalid business.');
   const access=await accessSite(input.siteId,['owner']);
@@ -51,7 +52,7 @@ export function createMessagesHandler({
  }else{
   const actor=await consumer();
   if(!actor.confirmedAt)throw fail('Confirm email.',403);
-  authorKey=consumerKey(actor.id);profile=await profiles.get(authorKey,{type:'json'});
+  verifiedEmail=actor.email;authorKey=consumerKey(actor.id);profile=await profiles.get(authorKey,{type:'json'});
   const eligibility=publicConsumer(profile,actor);
   if(profile?.status!=='active'||eligibility.restricted||eligibility.needsAcceptance)throw fail('Profile unavailable.',403);
   if(req.method==='GET'&&input.scope==='inbox'){
@@ -87,7 +88,7 @@ export function createMessagesHandler({
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
     if(row.businessClearedThrough>=row.updatedAt)continue;
-    conversations.push({id:row.id,name:p.name||'Consumer',preview:visibleMessage(row,row.messages?.at(-1))?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
+    conversations.push({id:row.id,customerIdentity:row.customerIdentity||undefined,name:p.name||'Consumer',preview:visibleMessage(row,row.messages?.at(-1))?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
    if(conversations.length>=100)break outer;
   }
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
@@ -106,6 +107,16 @@ export function createMessagesHandler({
   const indexKey='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json';
   await db.setJSON(indexKey,{id,siteId:site.siteId},{onlyIfNew:true});
  }
+ if(!owner && req.method==='POST' && input.action==='link_customer'){
+  if(!verifiedEmail)throw fail('Verified email required.',403);
+  const customerIdentity=customerIdentityKey({email:verifiedEmail});
+  const now=clock(),epoch=Number(profile.reviewEpoch||0);
+  const linked=row?{...row,customerIdentity}:{id,siteId:site.siteId,authorKey,epoch,generation:crypto.randomUUID(),updatedAt:now,messages:[],customerIdentity,...(retentionEvents?{retentionEvents}:{})};
+  if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
+  if(!(await db.setJSON(key,linked,saved?{onlyIfMatch:saved.etag}:{onlyIfNew:true})).modified)throw fail('Conversation changed; retry.',409);
+  await db.setJSON('marketplace-chat-index/'+authorKey+'/'+epoch+'/'+id+'.json',{siteId:site.siteId,id},{onlyIfNew:true});
+  return authJson({ok:true});
+ }
  const sender=owner?'business':'consumer';
  const cleared=row?.[sender+'ClearedThrough']||0;
  if(req.method==='GET'){
@@ -118,7 +129,7 @@ export function createMessagesHandler({
    history=[...(await archived(db,row,s)).filter(m=>m.sent>cleared&&m.sent<before),...history];
   }
   const messages=history.slice(-50).map(m=>visibleMessage(row,m));
-  return authJson({ok:true,messages,revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
+  return authJson({ok:true,messages,customerLinked:!owner&&Boolean(row?.customerIdentity),revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
  }
  if(['edit','delete','clear'].includes(input.action)){
   if(!row||input.generation!==(row.generation??'legacy'))throw fail('Conversation changed.',409);
