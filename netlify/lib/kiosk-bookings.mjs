@@ -51,12 +51,12 @@ export function assertKioskBooking(record,site,state) {
 }
 export async function bookingBalance(store,record) {
   // Old paid bookings do not contain a frozen full price. Never infer it from today's catalog.
-  const total=record.bookingTotalCents??(record.paymentStatus==='due'?record.amountTotal:null);
+  const total=record.bookingTotalCents??(['due','cancelled'].includes(record.paymentStatus)?record.amountTotal:null);
   if(!Number.isSafeInteger(total)||total<0) return {known:false,total:null,paid:null,due:null};
   const taxTotal=record.bookingTaxCents??(record.paymentStatus==='due'?Number(record.tax||0):null);
   let paidTax=['paid','paid_in_person'].includes(record.paymentStatus)?Math.max(0,Math.round(Number(record.tax||0)*(1-Number(record.refundedAmount||0)/Math.max(1,Number(record.amountTotal))))):0;
   let paid=['paid','paid_in_person'].includes(record.paymentStatus)?Number(record.amountTotal||0)-Number(record.refundedAmount||0):0;
-  if(!['due','paid','paid_in_person'].includes(record.paymentStatus))return {known:false,total:null,paid:null,due:null};
+  if(!['due','paid','paid_in_person',...(record.status==='cancelled'?['cancelled']:[])].includes(record.paymentStatus))return {known:false,total:null,paid:null,due:null};
   for(const id of Object.keys(record.balancePayments||{})) {
     const payment=await store.get(commerceKey(record.siteId,'transactions',id),{type:'json'});
     if(payment?.siteId!==record.siteId||payment.source!=='booking_balance'||payment.bookingTransactionId!==record.transactionId||!['paid','paid_in_person','partially_refunded','refunded'].includes(payment.paymentStatus)) return {known:false,total:null,paid:null,due:null};
@@ -64,6 +64,7 @@ export async function bookingBalance(store,record) {
     paidTax+=Math.max(0,Math.round(Number(payment.tax||0)*(1-Number(payment.refundedAmount||0)/Math.max(1,Number(payment.amountTotal)))));
   }
   if(!Number.isSafeInteger(paid)||paid<0||paid>total)return {known:false,total:null,paid:null,due:null};
+  if(record.status==="cancelled")return {known:true,total,paid,due:0,taxDue:0};
   return {known:true,total,paid,due:total-paid,...(Number.isSafeInteger(taxTotal)&&taxTotal>=0?{taxDue:Math.min(total-paid,Math.max(0,taxTotal-paidTax))}:{})};
 }
 export async function applyBookingBalance(store,payment) {

@@ -11,6 +11,10 @@ import {bookingPolicy} from './booking-policy.mjs';
 import {offerWaitlist} from './booking-waitlist.mjs';
 
 const failure=(message,status=409)=>Object.assign(new Error(message),{status});
+export function cancelledBookingPayment(record) {
+  // A receipt or deposit already collected retains its original payment status.
+  return record.paymentStatus === 'due' ? {...record, paymentStatus: 'cancelled'} : record;
+}
 export function bookingVersion(record) {
   return crypto.createHash("sha256").update(`${record.updatedAt || record.createdAt || ""}:${record.start}:${record.status}:${record.managementRevision || ""}`).digest("hex");
 }
@@ -82,7 +86,7 @@ export async function changePrivateBooking(token,{action,start,version,acknowled
         hold=await createBookingHold(site,{serviceId:record.serviceId,employeeId:record.employeeId,start,locationId:record.locationId || ""},{strictGoogle:true});
       }
       const now=new Date().toISOString();
-      const next={...record,managementRevision:crypto.randomUUID(),managementChange:action==="cancel"?"cancelled":"rescheduled",changeCustomerEmailSent:false,changeBusinessEmailSent:false,updatedAt:now,
+      const next={...(action==="cancel"?cancelledBookingPayment(record):record),managementRevision:crypto.randomUUID(),managementChange:action==="cancel"?"cancelled":"rescheduled",changeCustomerEmailSent:false,changeBusinessEmailSent:false,updatedAt:now,
         ...(action==="cancel"?{status:"cancelled",cancelledAt:now,calendarCancellationPending:Boolean(record.googleEventId),calendarUpdatePending:false}:{start:hold.start,end:hold.end,bufferMinutes:hold.bufferMinutes,bufferBeforeMinutes:hold.bufferBeforeMinutes,rescheduledAt:now,previousStart:record.start,calendarUpdatePending:Boolean(record.googleEventId),calendarSyncPending:true,calendarSyncStatus:"pending"})};
       const result=await store.setJSON(key,next,{onlyIfMatch:etag});
       if(!result.modified) throw failure("Booking changed. Reload the page. / La reservación cambió. Actualiza la página.");

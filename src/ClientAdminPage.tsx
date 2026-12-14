@@ -77,7 +77,15 @@ type CatalogItem={id:string;type:'product'|'service';name:string;nameEn?:string;
 type Employee={id:string;name:string;role:string;roleEn?:string;roleEs?:string;active:boolean;serviceIds:string[];locationIds?:string[];calendarId:string;dailyLimit:number;schedule:Record<string,DayHours>;timeOff:Array<{start:string;end:string;note:string}>}
 type DayHours={enabled:boolean;open:string;close:string}
 type ClientSite={music?:unknown;siteId:string;slug:string;status:string;revision:number;business:Record<string,any>;design:{mode?:'template_base'|'custom';templateSlug?:string;templateCategory?:string;templateName?:string;templateRoute?:string;preserveTemplateStructure?:boolean;style:string;primary:string;secondary:string};catalog:CatalogItem[];employees:Employee[];members?:Array<{email:string;role:string}>;hours:Record<string,DayHours>;paymentRules:any;googleCalendar:any;businessEmail?:{provider:string;connected:boolean;connectedEmail:string;connectedAt?:string;disconnectedAt?:string};taxConfig?:any;reviewSettings?:any;settings:{locale:string;timezone:string;currency:string;teamBookingEnabled?:boolean;teamBookingCalendarId?:string};servicePlan?:{tier?:string;trialPolicyVersion?:string;code:string;name:string;billingModel:'subscription'|'complimentary';billingStatus:string;subscriptionStatus:string;migrationEligible:boolean;activatedAt:string;trialStartedAt?:string;trialEndsAt?:string;currentPeriodEnd:string;cancelAtPeriodEnd:boolean}}
-type Transaction={balanceAttempt?:{attempt:string};balanceReconciliation?:{state:string;reason?:string};transactionId:string;kind:'order'|'booking';paymentProvider?:string;customer:{name:string;email:string;phone:string};items:Array<{name:string;quantity:number;unitAmount:number}>;amountTotal:number;refundedAmount?:number;paymentStatus:string;status:string;createdAt:string;paidAt?:string;start?:string;queueNumber?:string;kitchenStatus?:string;locationName?:string;locationId?:string}
+type Transaction={updatedAt?:string;balanceAttempt?:{attempt:string};balanceReconciliation?:{state:string;reason?:string};transactionId:string;kind:'order'|'booking';paymentProvider?:string;customer:{name:string;email:string;phone:string};items:Array<{name:string;quantity:number;unitAmount:number}>;amountTotal:number;refundedAmount?:number;paymentStatus:string;status:string;createdAt:string;paidAt?:string;start?:string;queueNumber?:string;kitchenStatus?:string;locationName?:string;locationId?:string}
+function pendingNotice(r:Transaction, es:boolean) {
+ if (['cancelled','failed','refunded','expired','completed','no_show'].includes(r.status)) return ''
+ if (r.status==='pending_approval') return es?'Aprobar reserva':'Approve booking'
+ if (r.status==='payment_review_required') return es?'Revisar pago':'Review payment'
+ if (r.paymentStatus==='due') return es?'Cobro pendiente':'Payment due'
+ return ''
+}
+
 type BillingInfo={readiness:{enabled:boolean;webhookConfigured:boolean;ready:boolean};entitlement:{public:boolean;reason:string;trialEndsAt?:string};servicePlan:ClientSite['servicePlan']}
 type Tab='audience'|'messages'|'profile'|'appearance'|'overview'|'training'|'website'|'redesign'|'locations'|'share'|'kitchen'|'orders'|'bookings'|'customers'|'catalog'|'team'|'payments'|'pos'|'marketing'|'reviews'|'analytics'|'integrations'|'security'|'settings'|'billing'
 type Language='es'|'en'
@@ -272,7 +280,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
          {id:'bookings',amount:commerce.bookings.filter(b=>b.status==='confirmed').length,total:commerce.bookings.length,caption:lang==='es'?'Confirmadas':'Confirmed'},
          {id:'catalog',amount:site.catalog.filter(c=>c.active).length,total:site.catalog.length,caption:lang==='es'?'Visibles':'Visible'}
        ],
-       activity:[...commerce.orders,...commerce.bookings].map(r=>({id:r.transactionId,module:r.kind==='booking'?'bookings':'orders',title:r.customer?.name||r.transactionId,description:r.kind==='booking'?(lang==='es'?'Reservación':'Booking'):(lang==='es'?'Orden':'Order'),noticeDate:r.createdAt,date:r.start||r.createdAt}))
+       activity:[...commerce.orders,...commerce.bookings].map(r=>({id:r.transactionId,module:r.kind==='booking'?'bookings':'orders',title:r.customer?.name||r.transactionId,description:r.kind==='booking'?(lang==='es'?'Reservación':'Booking'):(lang==='es'?'Orden':'Order'),actionable:Boolean(pendingNotice(r,lang==='es')),noticeDate:r.updatedAt||r.createdAt,date:r.start||r.createdAt}))
      }} lang={lang} activeItem={tab} name={displayBusinessName||site.slug} email={user.email||""} isExpanded={menuOpen} onExpandedChange={setMenuOpen} navigationId="ca-business-menu" mobileToggleClass="ca-mobile-menu-toggle" primaryItemIds={["overview","pos","bookings","team","website"]}
       groups={navGroups.map(group=>({title:group.title,items:group.items.map(([id,label])=>({id,label}))}))}
       loadNotifications={async signal=>{
@@ -280,9 +288,9 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
         const fresh=await api('/.netlify/functions/client-commerce-admin?siteId='+encodeURIComponent(site.siteId),{signal});
         if(signal.aborted||!currentWorkspace(scope))return [];
         if(tab!=='kitchen'){reads.current.commerce++;setCommerce({orders:fresh.orders,bookings:fresh.bookings})}
-        return [...fresh.orders,...fresh.bookings].map((r:Transaction)=>({
+        return [...fresh.orders,...fresh.bookings].filter(r=>pendingNotice(r,lang==='es')).map((r:Transaction)=>({
           id:r.transactionId,module:r.kind==='booking'?'bookings':'orders',title:r.customer?.name||r.transactionId,
-          description:r.kind==='booking'?(lang==='es'?'Reservación':'Booking'):(lang==='es'?'Orden':'Order'),date:r.createdAt
+          description:pendingNotice(r,lang==='es'),date:r.updatedAt||r.createdAt
         }));
       }}
       onNavigate={value=>{const id=value as Tab;if(id!==tab&&!confirmLeaveDrafts())return false;setTab(id);try{sessionStorage.setItem('wf-section:'+site.siteId,id)}catch{}if(matchMedia('(max-width:820px)').matches)setMenuOpen(false);setMessage('');setError('')}}

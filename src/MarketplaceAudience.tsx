@@ -1,13 +1,15 @@
 import {useEffect,useState} from 'react'
+import RevenueChart from './RevenueChart'
 import {PortalPanel} from './PortalPanel'
 import {marketplaceRequest} from './marketplace-api'
 
 type Counts={starts:number;visits:number;chats:number;calls:number;directions:number;whatsapp:number;bookings:number;orders:number;gained:number;lost:number;likes:number;saved:number}
 type Breakdown=Counts&{id:string;label:string}
-type Report={prior:{gained:number;lost:number};since:number;days:string[];totals:Counts;followers:number;favorites:number;sources:Record<string,number>;promotions:Breakdown[];locations:Breakdown[]}
+type Report={daily:Record<string,Counts>;prior:{gained:number;lost:number};since:number;days:string[];totals:Counts;followers:number;favorites:number;sources:Record<string,number>;promotions:Breakdown[];locations:Breakdown[]}
 type Props={siteId:string;lang:'es'|'en';detail:boolean;navigate:(section:'messages'|'reviews'|'audience')=>void}
 export default function MarketplaceAudience({siteId,lang,detail,navigate}:Props){
  const es=lang==='es',t=(en:string,sp:string)=>es?sp:en
+ const [metric,setMetric]=useState('visits')
  const [week,setWeek]=useState('current'),[retry,setRetry]=useState(0)
  const [data,setData]=useState<Report|null>(null),[failed,setFailed]=useState(false)
  useEffect(()=>{
@@ -30,6 +32,13 @@ export default function MarketplaceAudience({siteId,lang,detail,navigate}:Props)
  {data.days[6]<new Date(data.since-14400000).toISOString().slice(0,10)?<p>{t('Measurement had not started during this week.','La medición todavía no había comenzado esa semana.')}</p>:<>
  {stats([[t('Business visits','Visitas al negocio'),c.visits],[t('Conversations started','Conversaciones iniciadas'),c.chats],[t('Confirmed bookings and orders','Reservas y órdenes confirmadas'),c.bookings+c.orders]])}
  {detail&&<>
+ <label>{t('Daily activity','Actividad diaria')} <select value={metric} onChange={e=>setMetric(e.target.value)}>
+   <option value="visits">{t('Visits','Visitas')}</option><option value="chats">{t('Chats','Chats')}</option><option value="confirmed">{t('Confirmed bookings and orders','Reservas y órdenes confirmadas')}</option>
+ </select></label>
+ {data.daily && <RevenueChart lang={lang} countLabel={metric==='visits'?t('Visits','Visitas'):metric==='chats'?t('Chats','Chats'):t('Confirmed','Confirmadas')} days={data.days.filter(day=>day>=new Date(data.since-14400000).toISOString().slice(0,10)).map(day=>{
+   const values=data.daily[day]
+   return {key:day,label:day.slice(8),dateLabel:date(day),amount:metric==='visits'?values.visits:metric==='chats'?values.chats:values.bookings+values.orders,upcoming:day>new Date(Date.now()-14400000).toISOString().slice(0,10)}
+ })}/>}
  <h3>{t('Audience today','Audiencia actual')}</h3>
  {stats([[t('Followers','Seguidores'),data.followers],[t('Business saves','Negocio guardado'),data.favorites]])}
  <h3>{t('Follower changes this week','Cambios de seguidores en la semana')}</h3>

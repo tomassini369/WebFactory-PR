@@ -11,7 +11,7 @@ import { withBookingLock } from '../lib/booking-lock.mjs';
 import { findStockOperation } from '../lib/inventory-archive.mjs';
 import { applyStockOperation,projectStockMovements } from '../lib/inventory-operations.mjs';
 import {renderBookingEmail} from "../lib/booking-email-template.mjs";
-import {finishBookingChange} from "../lib/booking-management.mjs";
+import {finishBookingChange,cancelledBookingPayment} from "../lib/booking-management.mjs";
 import { syncBookingCalendar, bookingCanSync } from "../lib/booking-calendar.mjs";
 import { assertSameOrigin, errorResponse, requireSiteAccess, requireSiteCapability, membershipHasCapability } from "../lib/client-auth.mjs";
 import {indexedOrderTurnKeys} from "../lib/order-turn-index.mjs";
@@ -72,7 +72,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       const mergedOrders=[...new Map([...orders,...pendingPos].map(record=>[record.transactionId,record])).values()];
       const visible = records => records.filter(record => canAccessCommerce(site,membership,record));
       const visibleBookings=await Promise.all(visible(bookings).map(async row=>row.bookingTotalCents!=null||row.balanceAttempt?{...row,bookingBalance:await bookingBalance(getStore(),row)}:row));
-      return Response.json({ ok: true, orders: visible(mergedOrders).map(row=>({...employeeCommerceRecord(row,membership),canCancelStorefrontCheckout:isBusinessOwner(membership)&&isStorefrontStripeOrder(row)&&row.paymentStatus==='pending'})), bookings: visibleBookings.map(row=>employeeCommerceRecord(row,membership)) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ ok: true, orders: visible(mergedOrders).map(row=>({...employeeCommerceRecord(row,membership),canCancelStorefrontCheckout:isBusinessOwner(membership)&&isStorefrontStripeOrder(row)&&row.paymentStatus==='pending'})), bookings: visibleBookings.map(row=>employeeCommerceRecord(row.status==="cancelled"?cancelledBookingPayment(row):row,membership)) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (req.method !== "POST") return Response.json({ ok: false, message: "Method not allowed." }, { status: 405 });
     assertSameOrigin(req);
@@ -144,7 +144,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
         try { await deleteGoogleEvent(site.siteId, record.googleCalendarId, record.googleEventId); record.calendarCancellationPending = false; }
         catch { record.calendarCancellationPending = true; }
       }
-      record = { ...record, ...(record.calendarToken?{managementRevision:crypto.randomUUID(),managementChange:"cancelled",changeCustomerEmailSent:false,changeBusinessEmailSent:false,calendarCancellationPending:Boolean(record.googleEventId),calendarUpdatePending:false}:{}), status: "cancelled", cancelledAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      record = { ...cancelledBookingPayment(record), ...(record.calendarToken?{managementRevision:crypto.randomUUID(),managementChange:"cancelled",changeCustomerEmailSent:false,changeBusinessEmailSent:false,calendarCancellationPending:Boolean(record.googleEventId),calendarUpdatePending:false}:{}), status: "cancelled", cancelledAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     } else if (payload.action === "invite_customer" && kind === "bookings") {
       if (!bookingCanSync(record) || Date.parse(record.end) <= Date.now()) throw Object.assign(new Error("Only active appointments can send invitations."), { status: 409 });
       record = await syncBookingCalendar(site, { ...record, customerCalendarInviteRequested: true });
