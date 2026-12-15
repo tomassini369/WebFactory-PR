@@ -34,7 +34,7 @@ test('image transfer validates and optimizes bytes; finalize changes only one ca
  const status=await imageUploadStatus(f.grant,f.user,{uploadId:p.uploadId});assert.equal(status.status,'uploaded');assert(!JSON.stringify(status).includes('capability'));
  const args={uploadId:p.uploadId,requestId:crypto.randomUUID(),target:{kind:'catalog',itemId:'cut'}};
  const r=await finalizeImageUpload(f.grant,f.user,args,'https://webfactorypr.com',new Request('https://webfactorypr.com/mcp'),{});assert.equal(r.verified,true);
- const site=await getClientSite(f.site.siteId);assert.match(site.catalog[0].imageAssetKey,/^sites\/tenant-a\/mcp-/);assert.equal(site.catalog[0].price,25);assert.equal(site.catalog[1].imageAssetKey,'');assert.equal(site.slug,'old-link');
+ const site=await getClientSite(f.site.siteId);assert.match(site.catalog[0].imageAssetKey,/^sites\/tenant-a\/mcp-/);assert.equal(site.catalog[0].price,25);assert.deepEqual(site.catalog[1],f.site.catalog[1]);assert.equal(site.slug,'old-link');
  await finalizeImageUpload(f.grant,f.user,args,'https://webfactorypr.com',new Request('https://webfactorypr.com/mcp'),{});assert.equal((await getClientSite(f.site.siteId)).revision,site.revision);
  await assert.rejects(finalizeImageUpload(f.grant,f.user,{...args,target:{kind:'catalog',itemId:'beard'}},'https://webfactorypr.com',new Request('https://webfactorypr.com/mcp'),{}),{status:409});
 });
@@ -63,4 +63,78 @@ test('MCP lists image writers and slug writer only for Execute connections and r
  const listed=await rpc(f.grant,'tools/list',{});const names=listed.result.tools.map(x=>x.name);for(const n of ['wf_prepare_image_upload','wf_finalize_image_upload','wf_update_slug'])assert(names.includes(n));
  const read=await rpc({...f.grant,scopes:['webfactory.read']},'tools/list',{});assert(!read.result.tools.some(x=>['wf_prepare_image_upload','wf_finalize_image_upload','wf_update_slug'].includes(x.name)));
  const injected=await rpc(f.grant,'tools/call',{name:'wf_prepare_image_upload',arguments:{...f.args,url:'https://untrusted.invalid/image.png'}});assert(injected.error||injected.result?.isError);
+});
+
+import {publicClientSite} from './client-store.mjs';
+import asset from '../functions/client-asset.mjs';
+import {importChatImage} from './chatgpt-assets.mjs';
+import {reportPage} from './chatgpt-merchant.mjs';
+import {requestDirectAction} from './chatgpt-direct.mjs';
+const origin='https://webfactorypr.com';
+const request=()=>new Request(origin+'/mcp');
+test('employee image travels from connector stream to public WebP and preserves schedule and identity',async t=>{
+ const f=await fixture(t);
+ const employees=[{id:'alex',name:'Alex Rivera',schedule:{sun:[]},calendarId:'private',active:true}];
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,employees});
+ const args={kind:'employee',requestId:crypto.randomUUID(),file:{download_url:'https://files.oaiusercontent.com/example',file_id:'example'}};
+ const deps={download:async(url,options)=>{
+  assert.equal(options.redirect,'error');assert.equal(options.credentials,'omit');
+  return new Response(f.bytes,{headers:{'content-type':'image/png'}});
+ },getUser:async()=>f.user};
+ await assert.rejects(importChatImage(f.grant,f.user,{...args,file:{...args.file,download_url:'https://files.oaiusercontent.com.example.org/f'}},origin,deps));
+ const upload=await importChatImage(f.grant,f.user,args,origin,deps);
+ assert.equal(upload.status,'uploaded');
+ const target={kind:'employee',employeeId:'alex'};
+ const apply=opts=>finalizeImageUpload(f.grant,f.user,{uploadId:upload.uploadId,target,requestId:crypto.randomUUID(),...opts},origin,request(),{});
+ await assert.rejects(apply({revision:0}),{status:409});
+ await assert.rejects(apply({target:{kind:'cover'}}),{status:409});
+ await assert.rejects(apply({target:{kind:'employee',employeeId:'other'}}),{status:409});
+ assert.equal((await apply({revision:1})).verified,true);
+ const site=await getClientSite(f.site.siteId);
+ assert.deepEqual(site.employees,[{...employees[0],photoAssetKey:'sites/tenant-a/team/'+upload.uploadId+'.webp'}]);
+ const publicMember=publicClientSite(site).employees[0];
+ assert(!('calendarId' in publicMember));
+ const get=()=>asset(new Request(new URL(publicMember.photoUrl,origin)));
+ const response=await get();assert.equal(response.status,200);
+ assert.equal((await sharp(Buffer.from(await response.arrayBuffer())).metadata()).format,'webp');
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...site,employees:[{...site.employees[0],active:false}]});
+ assert.equal(publicClientSite(await getClientSite(site.siteId)).employees.length,0);
+ assert.notEqual((await get()).status,200);
+});
+for(const [kind,field] of [['cover','heroAssetKey'],['logo','logoAssetKey'],['gallery','galleryAssetKeys']]){
+ test('verified image attachment to '+kind,async t=>{
+  const f=await fixture(t);
+  const p=await prepareImageUpload(f.grant,f.user,{...f.args,kind},origin);
+  assert.equal((await f.put(p)).status,200);
+  const result=await finalizeImageUpload(f.grant,f.user,{uploadId:p.uploadId,requestId:crypto.randomUUID(),target:{kind}},origin,request(),{});
+  assert.equal(result.verified,true);
+  const site=await getClientSite(f.site.siteId);
+  const key='sites/tenant-a/mcp-'+p.uploadId+'.webp';
+  assert.deepEqual(site.business,{...f.site.business,[field]:kind==='gallery'?[key]:key});
+ });
+}
+test('bounded accounting pages traverse 1103 rows and reject a changed report',()=>{
+ const report={sales:Array.from({length:1103},(_,id)=>({id})),expenses:[1],summary:{total:1103}};
+ let page,ids=[];
+ do{
+  page=reportPage(report,{offset:page?.nextOffset||0,limit:100,snapshot:page?.snapshot});
+  ids.push(...page.report.sales);
+ }while(page.nextOffset!==null);
+ assert.deepEqual(ids,report.sales);
+ assert.throws(()=>reportPage({...report,expenses:[]},{offset:100,snapshot:page.snapshot}),{status:409});
+});
+test('atomic catalog patch rejects partial failure and stale revisions and deduplicates retries',async t=>{
+ const f=await fixture(t);
+ const update=(changes,requestId=crypto.randomUUID())=>requestDirectAction(f.grant,f.user,{operation:'patch_catalog',requestId,input:{changes,revision:1}},origin,request());
+ const changes=[{itemId:'cut',fields:{price:27.5}},{itemId:'beard',fields:{price:16.5}}];
+ await assert.rejects(update([...changes,{itemId:'unknown',fields:{active:false}}]));
+ await assert.rejects(update([...changes,changes[0]]));
+ assert.equal((await getClientSite(f.site.siteId)).revision,1);
+ const id=crypto.randomUUID();
+ assert.equal((await update(changes,id)).verified,true);
+ assert.equal((await update(changes,id)).verified,true);
+ await assert.rejects(update(changes),{status:409});
+ const site=await getClientSite(f.site.siteId);
+ assert.equal(site.revision,2);
+ assert.deepEqual(site.catalog,f.site.catalog.map((x,i)=>({...x,price:changes[i].fields.price})));
 });

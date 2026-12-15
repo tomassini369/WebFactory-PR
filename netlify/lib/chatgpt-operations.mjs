@@ -1,3 +1,4 @@
+import {batchFields,imageFields,mediaCapability} from './chatgpt-merchant.mjs';
 import {z} from 'zod';
 import {isPlatformAdmin,authorizeSiteUser,siteRoleCapabilities} from './client-auth.mjs';
 import {getClientSite,publicClientSite,clientCommerceStore,clientSiteStore} from './client-store.mjs';
@@ -20,6 +21,9 @@ const redesignInput=z.object({
 }).strict();
 export const operations={};
 function add(name,capability,endpoint,fields,{action,method='POST',platform=false,owner=false,description='',confirmation='none'}={}){operations[name]={name,capability,endpoint,fields,action,method,platform,owner,description,confirmation};}
+add('assign_uploaded_image','website','client-admin',imageFields,{method:'PATCH'});
+operations.assign_uploaded_image.internal=true;
+add('patch_catalog','catalog','client-admin',batchFields,{method:'PATCH',description:'Atomically edit up to 100 existing products/services by ID at the exact wf_business revision. Price in USD. Omitted fields are preserved. Never repeat with a different requestId after a timeout.'});
 add('update_slug','website','client-admin',z.object({value:z.string().min(3).max(64)}).strict(),{method:'PATCH',description:'Change this business public website address. Validates availability and preserves old shared links as aliases. Does not rename the business or create a new site.'});
 for(const [section,capability] of Object.entries({business:'website',design:'website',features:'website',catalog:'catalog',employees:'employees',hours:'employees',paymentRules:'payments',settings:'settings',taxConfig:'settings',reviewSettings:'marketing'}))add('update_'+section,capability,'client-admin',z.object({value:['catalog','employees','members'].includes(section)?z.array(value).max(100):value}).strict(),{method:'PATCH',owner:['members','paymentRules'].includes(section),confirmation:section==='members'?'sensitive':'none',description:`Replace the ${section} settings. Lists replace the complete list; preserve existing items.`});
 for(const action of ['complete','cancel','mark_paid','refund','recover_pos','recover_ath','kitchen_status','invite_customer','sync_calendar'])add(action,action==='refund'?'refunds':action==='kitchen_status'?'kitchen':action==='recover_pos'?'pos':'orders','client-commerce-admin',z.object({kind:z.enum(['order','booking']),transactionId:z.string().min(1).max(120),kitchenStatus:z.enum(['received','preparing','ready','completed']).optional(),amount:z.number().positive().describe('Refund amount in USD dollars, e.g. 12.50.').optional()}).strict(),{action,confirmation:['complete','cancel','mark_paid','refund','recover_pos','recover_ath'].includes(action)?'sensitive':'none',description:`${action} one existing order or booking. May affect payments, inventory or send notifications.`});
@@ -53,7 +57,7 @@ export async function authorizeGrant(grant,user,siteId='',capability='overview',
  return access;
 }
 export function parseOperation(name,input){const op=Object.hasOwn(operations,name)&&operations[name];if(!op)throw oauthError('Operation not available.');assertSafeInput(input);const parsed=op.fields.safeParse(input);if(!parsed.success)throw oauthError('Invalid operation fields: '+parsed.error.issues.map(i=>i.path.join('.')+': '+i.message).join('; ').slice(0,600));return {op,input:parsed.data};}
-export function operationCapability(op,input){if(['complete','cancel','mark_paid','recover_ath','invite_customer','sync_calendar'].includes(op.name))return input.kind==='booking'?'bookings':'orders';if(op.name==='create_checkout'&&input.booking)return 'bookings';return op.capability;}
+export function operationCapability(op,input){if(op.internal)return mediaCapability(input.target.kind);if(['complete','cancel','mark_paid','recover_ath','invite_customer','sync_calendar'].includes(op.name))return input.kind==='booking'?'bookings':'orders';if(op.name==='create_checkout'&&input.booking)return 'bookings';return op.capability;}
 export function redesignSite(site,input){
  const proposal=sanitizeFactoryProposal({business:{...site.business,nameEn:site.business?.nameEn||site.business?.name,descriptionEn:site.business?.descriptionEn||site.business?.description,...input.business},design:{...site.design,...input.design},features:{...site.features,...input.features}});
  const {templateSlug,style,primary,secondary}=proposal.design;
