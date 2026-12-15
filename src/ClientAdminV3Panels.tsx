@@ -42,19 +42,28 @@ export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='
 export function CustomersPanel({siteId,lang,onChat}:{siteId:string;lang:Language;onChat?:(id:string)=>void}){
   const api=useWorkspaceApi()
 
-  const [links,setLinks]=useState<{site:string;byIdentity:Record<string,string>}>({site:'',byIdentity:{}})
-  const chatEnabled=Boolean(onChat)
-  useEffect(()=>{
-    if(!chatEnabled)return
-    const abort=new AbortController()
-    api('/.netlify/functions/marketplace-messages?'+new URLSearchParams({scope:'owner',siteId}),{signal:abort.signal}).then(data=>{
-      if(!abort.signal.aborted)setLinks({site:siteId,byIdentity:Object.fromEntries((data.conversations||[]).filter((r:{customerIdentity?:string})=>r.customerIdentity).map((r:{customerIdentity:string;id:string})=>[r.customerIdentity,r.id]))})
-    }).catch(()=>{})
-    return ()=>abort.abort()
-  },[api,siteId,chatEnabled])
+  const [opening,setOpening]=useState('')
+  const [notice,setNotice]=useState({id:'',text:''})
+  const request=useRef<AbortController|null>(null)
+  useEffect(()=>()=>{request.current?.abort()},[siteId])
+  async function openCustomer(customerId:string){
+    if(!onChat||opening)return
+    const controller=new AbortController()
+    request.current=controller
+    setOpening(customerId)
+    setNotice({id:'',text:''})
+    try{
+      const result=await api('/.netlify/functions/marketplace-messages',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'owner',siteId,action:'open_customer',customerId})})
+      if(controller.signal.aborted)return
+      if(result.available&&result.id)onChat(result.id)
+      else setNotice({id:customerId,text:es?'Chat de Marketplace no disponible para este cliente.':'Marketplace chat is unavailable for this customer.'})
+    }catch{
+      if(!controller.signal.aborted)setNotice({id:customerId,text:es?'No se pudo abrir el chat. Inténtalo de nuevo.':'Unable to open chat. Please retry.'})
+    }finally{if(!controller.signal.aborted)setOpening('')}
+  }
   const es=lang==='es',history=useV3Records<Customer>(siteId,'customers')
   const {rows,loading}=history
-  return <PortalPanel className="ca-panel" data-training="customers"><header><h2>{es?'Clientes':'Customers'}</h2><p>{es?'Los clientes se crean automáticamente desde ventas y reservaciones confirmadas.':'Customer profiles are created automatically from confirmed sales and bookings.'}</p></header><V3RecordsControls {...history} onReload={history.reload} onMore={history.loadMore} lang={lang}/>{loading?<p>{es?'Cargando clientes…':'Loading customers…'}</p>:<div className="ca-v3-table">{rows.length===0&&!history.error?<p>{es?'Aún no hay clientes registrados.':'No customers have been recorded yet.'}</p>:rows.map(customer=><article key={customer.customerId}>{onChat&&links.site===siteId&&customer.identityKey&&links.byIdentity[customer.identityKey]&&<button type="button" onClick={()=>onChat(links.byIdentity[customer.identityKey!])}>{es?'Abrir chat':'Open chat'}</button>}<div><strong>{customer.name||customer.email||customer.phone||customer.customerId}</strong><span>{customer.email}{customer.phone&&` · ${customer.phone}`}</span></div><div><b>{money(customer.totalSpent)}</b><span>{es?'Valor total':'Lifetime value'}</span></div><div><b>{customer.orderCount}</b><span>{es?'Órdenes':'Orders'}</span></div><div><b>{customer.bookingCount}</b><span>{es?'Citas':'Bookings'}</span></div></article>)}</div>}</PortalPanel>
+  return <PortalPanel className="ca-panel" data-training="customers"><header><h2>{es?'Clientes':'Customers'}</h2><p>{es?'Los clientes se crean automáticamente desde ventas y reservaciones confirmadas.':'Customer profiles are created automatically from confirmed sales and bookings.'}</p></header><V3RecordsControls {...history} onReload={history.reload} onMore={history.loadMore} lang={lang}/>{loading?<p>{es?'Cargando clientes…':'Loading customers…'}</p>:<div className="ca-v3-table">{rows.length===0&&!history.error?<p>{es?'Aún no hay clientes registrados.':'No customers have been recorded yet.'}</p>:rows.map(customer=><article key={customer.customerId}>{onChat&&customer.email&&<div><button type="button" disabled={!!opening} onClick={()=>void openCustomer(customer.customerId)}>{opening===customer.customerId?(es?'Abriendo…':'Opening…'):(es?'Abrir chat':'Open chat')}</button>{notice.id===customer.customerId&&<small role="status">{notice.text}</small>}</div>}<div><strong>{customer.name||customer.email||customer.phone||customer.customerId}</strong><span>{customer.email}{customer.phone&&` · ${customer.phone}`}</span></div><div><b>{money(customer.totalSpent)}</b><span>{es?'Valor total':'Lifetime value'}</span></div><div><b>{customer.orderCount}</b><span>{es?'Órdenes':'Orders'}</span></div><div><b>{customer.bookingCount}</b><span>{es?'Citas':'Bookings'}</span></div></article>)}</div>}</PortalPanel>
 }
 
 export function PaymentLinksPanel({siteId,siteSlug,lang}:{siteId:string;siteSlug:string;lang:Language}){
