@@ -52,8 +52,17 @@ MIT License, Copyright (c) zjssun (SamRol)
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
-.wf-connect__card img {
+.wf-connect__admin {
   width: min(100%, 7rem);
+  border-radius: 22%;
+}
+.wf-connect__admin:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 5px;
+}
+.wf-connect__admin img {
+  display: block;
+  width: 100%;
   height: auto;
   aspect-ratio: 1;
   border-radius: 22%;
