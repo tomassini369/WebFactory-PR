@@ -31,8 +31,8 @@ function fixture(){
  };
  return {stores,opened,writes,store,loadAsset:async()=>Buffer.from('illustrative-webp-fixture')};
 }
-test('preview seed cannot run in production, branch deploys, other PRs or without explicit enablement',async()=>{
- for(const change of [{CONTEXT:'production'},{CONTEXT:'branch-deploy'},{CONTEXT:'dev'},{CONTEXT:''},{HEAD:'main'},{REVIEW_ID:'124'},{WF_PREVIEW_TEST_BUSINESS:''}]){
+test('preview seed cannot run in production, branch deploys, invalid reviews or without a configured owner',async()=>{
+ for(const change of [{CONTEXT:'production'},{CONTEXT:'branch-deploy'},{CONTEXT:'dev'},{CONTEXT:''},{REVIEW_ID:'local'},{REVIEW_ID:''},{WF_PREVIEW_TEST_OWNER_EMAIL:''}]){
   const f=fixture();assert.equal((await seedPreviewBarber({env:{...env,...change},...f})).seeded,false);assert.equal(f.opened.length,0);assert.equal(f.writes.length,0);
  }
 });
@@ -62,7 +62,7 @@ test('reseed preserves edits and orders on same deploy, while a new deploy recei
  const next=fixture();await seedPreviewBarber({env,...next});assert.equal((await next.stores.get('webfactory-client-sites').get(key)).catalog[0].price,25);assert.equal(next.stores.get('webfactory-client-commerce').rows.size,1);
 });
 test('seed rejects invalid owner, invalid account and existing tenant/slug conflicts without replacing records',async()=>{
- for(const change of [{WF_PREVIEW_TEST_OWNER_EMAIL:''},{WF_PREVIEW_TEST_OWNER_EMAIL:'sample@example.invalid'},{WF_PREVIEW_STRIPE_ACCOUNT:'not-an-account'}]){const f=fixture();await assert.rejects(seedPreviewBarber({env:{...env,...change},...f}));assert.equal(f.writes.length,0);}
+ for(const change of [{WF_PREVIEW_TEST_OWNER_EMAIL:'sample@example.invalid'},{WF_PREVIEW_STRIPE_ACCOUNT:'not-an-account'}]){const f=fixture();await assert.rejects(seedPreviewBarber({env:{...env,...change},...f}));assert.equal(f.writes.length,0);}
  for(const [key,data] of [[`sites/${fixtureSiteId}.json`,{members:[]}],['slugs/faro-norte-preview.json',{siteId:'another-tenant'}]]){const f=fixture();await f.store('webfactory-client-sites').setJSON(key,data);const writes=f.writes.length;await assert.rejects(seedPreviewBarber({env,...f}),/conflict/);assert.equal(f.writes.length,writes);}
 });
 test('business recipe contains no invented credentials, paid transactions or connected Google state',async()=>{
@@ -73,9 +73,19 @@ test('business recipe contains no invented credentials, paid transactions or con
  assert.equal(configuration.appearance.imageBlur,0);assert.equal(configuration.appearance.glassOpacity,70);
 });
 
-test('deploy preview selects source HEAD over base BRANCH and fails closed for a different source',async()=>{
- const f=fixture();assert.equal((await seedPreviewBarber({env,...f})).seeded,true);
- const other=fixture();assert.equal((await seedPreviewBarber({env:{...env,HEAD:'untrusted-source',BRANCH:'feat/kiosk-skin-engine'},...other})).seeded,false);assert.equal(other.opened.length,0);
+test('new reviews reuse the configured owner in isolated stores without inheriting Stripe',async()=>{
+ for (const review of ['164','205']) {
+   const f=fixture();
+   const owner='qa@example.test';
+   const result=await seedPreviewBarber({...f,env:{...env,HEAD:'feature/new',REVIEW_ID:review,WF_PREVIEW_QA_OWNER_EMAIL:owner}});
+   assert.equal(result.seeded,true);
+   const sites=f.store('webfactory-client-sites');
+   const linked=await currentIndexedSites(sites,owner);
+   assert.equal(linked.length,1);
+   assert.equal(linked[0].siteId,fixtureSiteId);
+   assert.equal(linked[0].paymentRules.stripeConnectedAccountId,'');
+   assert.equal((await currentIndexedSites(sites,env.WF_PREVIEW_TEST_OWNER_EMAIL)).length,0);
+ }
 });
 
 test('Faro Norte IVU uses its actual walk-in catalog in cashier, kiosk and server calculation',async()=>{

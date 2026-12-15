@@ -26,7 +26,7 @@ function validSignature(rawBody, header, secret) {
   });
 }
 
-export async function finalizeStripeCheckout({session = {}, account, created}) {
+export async function finalizeStripeCheckout({session = {}, account, created, collection}) {
   const siteId = session.metadata?.site_id;
   const transactionId = session.metadata?.transaction_id;
   if (!siteId || !transactionId) throw new Error("Client commerce metadata is missing.");
@@ -41,7 +41,7 @@ export async function finalizeStripeCheckout({session = {}, account, created}) {
   if(record.stripePaymentIntentId&&session.payment_intent&&record.stripePaymentIntentId!==session.payment_intent)throw new Error('PaymentIntent does not match the transaction.');
   if(record.source==='tap_to_pay'&&!record.stripePaymentIntentId&&session.payment_intent){record={...record,stripePaymentIntentId:session.payment_intent};await clientCommerceStore().setJSON(key,record);}
   if (session.payment_status !== "paid") return { record, pending: record.paymentStatus!=='failed' };
-  if (Number(session.amount_total) !== Number(record.amountTotal) || String(session.currency).toLowerCase() !== "usd") throw new Error("Stripe amount or currency does not match the server record.");
+  if (Number(session.amount_total) !== Number(record.stripeCents ?? record.amountTotal) || String(session.currency).toLowerCase() !== "usd") throw new Error("Stripe amount or currency does not match the server record.");
   if(record.paymentStatus==='failed'){
     record={...record,status:'payment_review_required',inventoryNeedsReview:true,inventoryIssue:'PAYMENT_AFTER_FAILED_CHECKOUT',updatedAt:new Date().toISOString()};
     await clientCommerceStore().setJSON(key,record);
@@ -49,6 +49,24 @@ export async function finalizeStripeCheckout({session = {}, account, created}) {
     throw Object.assign(new Error('Payment after a failed checkout requires reconciliation.'),{status:409});
   }
 
+  if (record.splitMethod && record.paymentStatus !== 'paid') {
+    if (!session.id || session.id !== record.stripeSessionId || !session.payment_intent ||
+        record.manualCents + record.stripeCents !== record.amountTotal) {
+      throw new Error('Invalid split checkout.');
+    }
+    if (!collection) {
+      record = {...record, stripePaymentIntentId:session.payment_intent, paymentStatus:'partial',
+        status:'manual_balance_due', updatedAt:new Date().toISOString()};
+      await clientCommerceStore().setJSON(key,record);
+      await clientCommerceStore().setJSON(commerceKey(siteId,'orders',transactionId),record);
+      return {record,pending:false};
+    }
+    if (record.paymentStatus !== 'partial' || collection.method !== record.splitMethod ||
+        collection.amount !== record.manualCents || !collection.actor) {
+      throw Object.assign(new Error('Review the pending balance.'), {status:409});
+    }
+    record = {...record, manualConfirmedBy:collection.actor};
+  }
   if(record.kind==='order'&&record.paymentStatus==='paid'&&!record.inventoryProtocol&&!record.inventoryAppliedAt){
     if(record.v3ArtifactsCreatedAt)record={...record,inventoryAppliedAt:record.v3ArtifactsCreatedAt,inventoryLegacyAssumed:true};
     else{
@@ -133,7 +151,7 @@ export default async (req) => {
       const siteId=object.metadata.site_id,transactionId=object.metadata.transaction_id;
       const transactionKey=commerceKey(siteId,'transactions',transactionId);
       const record=await clientCommerceStore().get(transactionKey,{type:'json'});
-      if(!record||record.siteId!==siteId||record.transactionId!==transactionId||!['order','booking'].includes(record.kind)||record.stripeAccountId!==event.account||!record.stripeSessionId||record.stripeSessionId!==object.id||Number(object.amount_total)!==Number(record.amountTotal)||object.currency!=='usd'||object.status!=='complete'||object.payment_status!=='unpaid'||(record.stripePaymentIntentId&&record.stripePaymentIntentId!==object.payment_intent))throw new Error('Failure does not match the checkout.');
+      if(!record||record.siteId!==siteId||record.transactionId!==transactionId||!['order','booking'].includes(record.kind)||record.stripeAccountId!==event.account||!record.stripeSessionId||record.stripeSessionId!==object.id||Number(object.amount_total)!==Number(record.stripeCents ?? record.amountTotal)||object.currency!=='usd'||object.status!=='complete'||object.payment_status!=='unpaid'||(record.stripePaymentIntentId&&record.stripePaymentIntentId!==object.payment_intent))throw new Error('Failure does not match the checkout.');
       if(['pending','failed'].includes(record.paymentStatus)){
         if(record.inventoryAppliedAt||record.v3ArtifactsCreatedAt||record.inventoryNeedsReview)throw Object.assign(new Error('Checkout requires reconciliation.'),{status:409});
         if(record.inventoryReservationRequired){
@@ -154,7 +172,7 @@ export default async (req) => {
     if(event.type==='payment_intent.canceled'&&object.metadata?.flow==='webfactory_terminal'){
       const siteId=object.metadata.site_id,transactionId=object.metadata.transaction_id,transactionKey=commerceKey(siteId,'transactions',transactionId);
       const record=await clientCommerceStore().get(transactionKey,{type:'json'});
-      if(!record||record.source!=='tap_to_pay'||record.stripeAccountId!==event.account||(record.stripePaymentIntentId&&record.stripePaymentIntentId!==object.id)||typeof object.id!=='string'||Number(object.amount)!==Number(record.amountTotal)||object.currency!=='usd'||object.status!=='canceled'||Number(object.amount_received)!==0)throw new Error('Cancellation does not match the Terminal payment.');
+      if(!record||record.source!=='tap_to_pay'||record.stripeAccountId!==event.account||(record.stripePaymentIntentId&&record.stripePaymentIntentId!==object.id)||typeof object.id!=='string'||Number(object.amount)!==Number(record.stripeCents ?? record.amountTotal)||object.currency!=='usd'||object.status!=='canceled'||Number(object.amount_received)!==0)throw new Error('Cancellation does not match the Terminal payment.');
       if(record.inventoryReservationRequired&&record.paymentStatus==='pending'){
         await releaseInventory(siteId,transactionId);
         const cancelled={...record,stripePaymentIntentId:object.id,paymentStatus:'cancelled',status:'cancelled',updatedAt:new Date().toISOString()};
@@ -168,7 +186,7 @@ export default async (req) => {
       const siteId=object.metadata.site_id,transactionId=object.metadata.transaction_id;
       const transactionKey=commerceKey(siteId,'transactions',transactionId);
       const record=await clientCommerceStore().get(transactionKey,{type:'json'});
-      if(!record||record.stripeAccountId!==event.account||(record.stripeSessionId&&record.stripeSessionId!==object.id)||typeof object.id!=='string'||Number(object.amount_total)!==Number(record.amountTotal)||object.status!=='expired'||object.payment_status!=='unpaid')throw new Error('Expiration does not match the checkout.');
+      if(!record||record.stripeAccountId!==event.account||(record.stripeSessionId&&record.stripeSessionId!==object.id)||typeof object.id!=='string'||Number(object.amount_total)!==Number(record.stripeCents ?? record.amountTotal)||object.status!=='expired'||object.payment_status!=='unpaid')throw new Error('Expiration does not match the checkout.');
       if(record.inventoryReservationRequired&&record.paymentStatus==='pending'){
         await releaseInventory(siteId,transactionId);
         const expired={...record,stripeSessionId:object.id,paymentStatus:'expired',status:'expired',updatedAt:new Date().toISOString()};

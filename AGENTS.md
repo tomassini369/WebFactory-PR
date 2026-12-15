@@ -115,3 +115,9 @@ plus the commercial-access, training, POS/kiosk and booking security suites.
 - Preserve required heartbeats, server payment confirmation, tenant permissions,
   and training isolation. Return only the records the view needs. Compare the
   same scenario before and after in a browser and in the matching Deploy Preview.
+
+## Pull request previews
+Keep the configured QA account linked to the isolated test business on every
+deploy preview. Verify the existing account can open the business portal before
+sign-off. Never create a replacement identity or copy production memberships,
+credentials or transactions into a preview.

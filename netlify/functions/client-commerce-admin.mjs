@@ -1,3 +1,5 @@
+import {stripeClient} from '../lib/reserved-stripe-checkout.mjs';
+import {finalizeStripeCheckout} from './stripe-connect-webhook.mjs';
 import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {cancelPendingCheckout,isStorefrontStripeOrder} from "../lib/cancel-pending-checkout.mjs";
 import {canAccessCommerce, assertCommerceAction, employeeCommerceRecord, isBusinessOwner} from "../lib/commercial-access.mjs";
@@ -11,7 +13,7 @@ import { withBookingLock } from '../lib/booking-lock.mjs';
 import { findStockOperation } from '../lib/inventory-archive.mjs';
 import { applyStockOperation,projectStockMovements } from '../lib/inventory-operations.mjs';
 import {renderBookingEmail} from "../lib/booking-email-template.mjs";
-import {finishBookingChange} from "../lib/booking-management.mjs";
+import {finishBookingChange,cancelledBookingPayment} from "../lib/booking-management.mjs";
 import { syncBookingCalendar, bookingCanSync } from "../lib/booking-calendar.mjs";
 import { assertSameOrigin, errorResponse, requireSiteAccess, requireSiteCapability, membershipHasCapability } from "../lib/client-auth.mjs";
 import {indexedOrderTurnKeys} from "../lib/order-turn-index.mjs";
@@ -72,7 +74,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       const mergedOrders=[...new Map([...orders,...pendingPos].map(record=>[record.transactionId,record])).values()];
       const visible = records => records.filter(record => canAccessCommerce(site,membership,record));
       const visibleBookings=await Promise.all(visible(bookings).map(async row=>row.bookingTotalCents!=null||row.balanceAttempt?{...row,bookingBalance:await bookingBalance(getStore(),row)}:row));
-      return Response.json({ ok: true, orders: visible(mergedOrders).map(row=>({...employeeCommerceRecord(row,membership),canCancelStorefrontCheckout:isBusinessOwner(membership)&&isStorefrontStripeOrder(row)&&row.paymentStatus==='pending'})), bookings: visibleBookings.map(row=>employeeCommerceRecord(row,membership)) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ ok: true, orders: visible(mergedOrders).map(row=>({...employeeCommerceRecord(row,membership),canCancelStorefrontCheckout:isBusinessOwner(membership)&&isStorefrontStripeOrder(row)&&row.paymentStatus==='pending'})), bookings: visibleBookings.map(row=>employeeCommerceRecord(row.status==="cancelled"?cancelledBookingPayment(row):row,membership)) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (req.method !== "POST") return Response.json({ ok: false, message: "Method not allowed." }, { status: 405 });
     assertSameOrigin(req);
@@ -123,6 +125,21 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       await getStore().setJSON(commerceKey(site.siteId,'transactions',record.transactionId),record);
       return Response.json({ok:true,record:employeeCommerceRecord(record,membership)},{headers:{'Cache-Control':'no-store'}});
     }
+    if (kind === 'orders' && record.splitMethod && payload.action === 'mark_paid') {
+      if (record.paymentStatus !== 'partial' || record.siteId !== site.siteId ||
+          record.transactionId !== payload.transactionId || payload.manualCents !== record.manualCents ||
+          payload.splitMethod !== record.splitMethod) {
+        throw Object.assign(new Error('Refresh the order and check the balance.'), {status:409});
+      }
+      const session = await stripeClient().checkout.sessions.retrieve(record.stripeSessionId, {}, {stripeAccount:record.stripeAccountId});
+      if (session.metadata?.site_id !== site.siteId || session.metadata?.transaction_id !== record.transactionId ||
+          session.payment_status !== 'paid' || session.payment_intent !== record.stripePaymentIntentId) {
+        throw Object.assign(new Error('Stripe payment could not be verified.'), {status:409});
+      }
+      await finalizeStripeCheckout({session, account:record.stripeAccountId,
+        collection:{actor:displayActor(user),method:payload.splitMethod,amount:payload.manualCents}});
+      return Response.json({ok:true});
+    }
     if(kind==='orders'&&['mark_paid','cancel_in_person'].includes(payload.action))return Response.json({ok:true,record:await manageInPersonOrder(site.siteId,record.transactionId,payload.action,{lockHeld:true,...(payload.cash===true?{cashActor:displayActor(user)}:{})})},{headers:{'Cache-Control':'no-store'}});
     if(payload.action==='recover_ath'){
       const {recoverAthOrder}=await import('../lib/ath-recovery.mjs');
@@ -144,7 +161,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
         try { await deleteGoogleEvent(site.siteId, record.googleCalendarId, record.googleEventId); record.calendarCancellationPending = false; }
         catch { record.calendarCancellationPending = true; }
       }
-      record = { ...record, ...(record.calendarToken?{managementRevision:crypto.randomUUID(),managementChange:"cancelled",changeCustomerEmailSent:false,changeBusinessEmailSent:false,calendarCancellationPending:Boolean(record.googleEventId),calendarUpdatePending:false}:{}), status: "cancelled", cancelledAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      record = { ...cancelledBookingPayment(record), ...(record.calendarToken?{managementRevision:crypto.randomUUID(),managementChange:"cancelled",changeCustomerEmailSent:false,changeBusinessEmailSent:false,calendarCancellationPending:Boolean(record.googleEventId),calendarUpdatePending:false}:{}), status: "cancelled", cancelledAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     } else if (payload.action === "invite_customer" && kind === "bookings") {
       if (!bookingCanSync(record) || Date.parse(record.end) <= Date.now()) throw Object.assign(new Error("Only active appointments can send invitations."), { status: 409 });
       record = await syncBookingCalendar(site, { ...record, customerCalendarInviteRequested: true });
@@ -200,11 +217,12 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       assertStripeWriteAllowed({ requestUrl: req.url });
       if (!record.stripePaymentIntentId || record.paymentStatus !== "paid") throw Object.assign(new Error("This transaction cannot be refunded through Stripe."), { status: 409 });
       const refundMath = refundState({
-        amountTotal: record.amountTotal,
+        amountTotal: record.stripeCents ?? record.amountTotal,
         refundedAmount: record.refundedAmount,
         requestedAmount: payload.amount ? Math.round(Number(payload.amount) * 100) : null,
       });
-      const { amount, existingRefunded, newRefundedAmount, fullRefund } = refundMath;
+      const { amount, existingRefunded, newRefundedAmount } = refundMath;
+      const fullRefund = refundMath.fullRefund && !record.splitMethod;
       const refundReason = String(payload.reason || "").trim().slice(0, 300);
       const params = new URLSearchParams({
         payment_intent: record.stripePaymentIntentId,

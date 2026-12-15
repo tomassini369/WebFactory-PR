@@ -44,7 +44,7 @@ export async function securityState(user,context,store=mfaStore(),mandatory=mfaR
   const verified=Boolean(validSession&&enrolled&&session.verifiedAt&&session.version===profile.version);
   const policyRequired=Boolean(mandatory||mfaRequiredForUser(user)||profile?.forceMfa);
   const previewBypass=previewMfaBypass();
-  return {required:previewBypass?!validSession:Boolean(policyRequired||enrolled),policyRequired:previewBypass?false:policyRequired,enrolled,verified,previewBypass,needsLogin:!validSession,authenticatorEnrolled:Boolean(profile?.totp),authenticatorAvailable:totpAvailable(),credentials:(profile?.credentials||[]).map(({id,label,createdAt})=>({id,label,createdAt})),recoveryCodesRemaining:profile?.codes?.length||0};
+  return {required:previewBypass?!validSession:Boolean(policyRequired||enrolled||(profile?.resetEpoch&&!validSession)),policyRequired:previewBypass?false:policyRequired,enrolled,verified,previewBypass,needsLogin:!validSession,authenticatorEnrolled:Boolean(profile?.totp),authenticatorAvailable:totpAvailable(),credentials:(profile?.credentials||[]).map(({id,label,createdAt})=>({id,label,createdAt})),recoveryCodesRemaining:profile?.codes?.length||0};
 }
 
 // Renew only an already valid POS operator session; never mint a login or MFA proof.
@@ -143,7 +143,7 @@ export function createMfaService(store,webAuthn,now=()=>Date.now(),{totpKey=totp
         const info=result.registrationInfo,credential=info.credential;
         if(profile?.credentials?.some(c=>c.id===credential.id))throw reject('Passkey already registered.',400);
         if((profile?.credentials?.length||0)>=5)throw reject('Up to five passkeys are supported.',400);
-        if(!profile){codes=Array.from({length:10},()=>crypto.randomBytes(16).toString('hex'));profile={version:crypto.randomUUID(),origin,credentials:[],codes:codes.map(hash)};}
+        if(!profile?.credentials?.length&&!profile?.totp){codes=Array.from({length:10},()=>crypto.randomBytes(16).toString('hex'));profile={...profile,version:crypto.randomUUID(),origin,credentials:[],codes:codes.map(hash)};}
         if(!profile.credentials.length&&!profile.totp&&!profile.codes?.length){codes=Array.from({length:10},()=>crypto.randomBytes(16).toString('hex'));profile.codes=codes.map(hash);}
         profile.credentials.push({id:credential.id,publicKey:Buffer.from(credential.publicKey).toString('base64url'),counter:credential.counter,transports:credential.transports,label:String(payload.label||'Passkey').slice(0,80),createdAt:new Date(now()).toISOString()});
       }else{
@@ -235,7 +235,7 @@ export function createMfaService(store,webAuthn,now=()=>Date.now(),{totpKey=totp
       if((profile?.version||null)!==pending.record.version||profile?.totp)throw reject('Security settings changed. Try again.',409);
       const secret=decryptTotp(pending.record.encrypted,user.id,origin,totpKey()),step=await checkTotp(user,secret,code);
       let codes;
-      if(!profile){codes=Array.from({length:10},()=>crypto.randomBytes(16).toString('hex'));profile={origin,credentials:[],codes:codes.map(hash)};}
+      if(!profile?.credentials?.length&&!profile?.totp){codes=Array.from({length:10},()=>crypto.randomBytes(16).toString('hex'));profile={...profile,origin,credentials:[],codes:codes.map(hash)};}
       if(!profile.credentials?.length&&!profile.codes?.length){codes=Array.from({length:10},()=>crypto.randomBytes(16).toString('hex'));profile.codes=codes.map(hash);}
       profile.version=crypto.randomUUID();profile.totp={encrypted:pending.record.encrypted,lastUsedStep:step,createdAt:new Date(now()).toISOString()};
       // Save the factor/replay marker before granting the session. An uncertain
@@ -277,4 +277,31 @@ export function createMfaService(store,webAuthn,now=()=>Date.now(),{totpKey=totp
     });
   }
   return {options,verify,recover,remove,rotateCodes,beginTotp,confirmTotp,authenticateTotp,cancelTotp,removeTotp,disableMfa};
+}
+
+export async function revokePortalSessions(user,store=mfaStore()){
+ if(!user?.id)throw reject()
+ return withBookingLock(store,userPrefix(user)+'lock',async()=>{
+  const key=profileKey(user)
+  const profile=await store.get(key,{type:'json'})
+  await store.setJSON(key,{credentials:[],codes:[],...profile,resetEpoch:crypto.randomUUID()})
+ })
+}
+
+export async function checkLoginBudget(email,store=mfaStore(),now=Date.now()){
+ const prefix=userPrefix({id:'login:'+normalizeEmail(email)})
+ const key=prefix+'login-attempts.json'
+ try{
+  await withBookingLock(store,prefix+'lock',async()=>{
+   const old=await store.get(key,{type:'json'})
+   const active=old?.expiresAt>now
+   if(active&&old.count>=10)throw Object.assign(new Error('Try again later'),{status:429})
+   const expiresAt=active?old.expiresAt:now+60000
+   if(!active)await indexAuthExpiry(store,key,expiresAt)
+   await store.setJSON(key,{expiresAt,count:active?old.count+1:1})
+  })
+ }catch(error){
+  if(error.status===409)error.status=429
+  throw error
+ }
 }

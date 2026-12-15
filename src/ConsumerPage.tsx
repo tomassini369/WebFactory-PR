@@ -87,7 +87,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
    setMessage(es?'Revisa tu correo si estás registrando una cuenta nueva. Si ya tienes cuenta, inicia sesión o recupera tu contraseña.':'Check your email if you are registering a new account. If you already have an account, sign in or reset your password.')
   }
   else{
-   try{await login(email,password,'marketplace');setPassword('')}
+   try{await login(email,password,emailToken?undefined:'marketplace');setPassword('')}
    catch(error){
     const {status,code}=error as {status?:number,code?:string}
     if(code==='MARKETPLACE_REGISTRATION_REQUIRED'){
@@ -105,6 +105,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  async function follow(slug:string,saved:boolean){if(!profile)return;await run(async()=>{const r=await marketplaceRequest('profile',{action:'follow',slug,saved,revision:profile.revision});setProfile(r.profile);setMessage(es?'Seguimiento actualizado.':'Following updated.')})}
  function switchMode(){const url=new URL(window.location.href);if(signup)url.searchParams.delete('modo');else url.searchParams.set('modo','crear');setSignup(!signup);setSurname('');setRepeatPassword('');setRepeatEmail('');setCompleting(false);setName('');setAccepted(false);setAdult(false);setPassword('');setMessage('');setError('');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
  if(checkingProfile)return <ProfileSkeleton lang={lang} setLang={setLang}/>
+ if(user?.email&&emailToken)return <main className="mk-root"><section className="mk-account-grid"><AccountSecurity email={user.email} es={es} token={emailToken}/></section></main>
  if(user&&profileReady&&resolvedUser===user.id&&view==='mensajes'){
    return <main className="mk-root mc-messages">
      <header className="mc-messages-head">

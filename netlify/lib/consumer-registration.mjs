@@ -14,7 +14,7 @@ export function consumerRegistration(identity){return async(req,context)=>{
   }
   const consent=consumerConsent(p);
   const email=typeof p.email==='string'?p.email.trim().toLowerCase():'';
-  if(!validEmail(email)||email.length>320||typeof p.password!=='string'||Array.from(p.password).length<(p.action==='complete'?1:15)||p.password.length>1024||typeof p.name!=='string'||!p.name.trim()||p.name.length>100||p.acceptedTerms!==true)return authJson({ok:false,message:'Check the registration fields.'},400);
+  if(!validEmail(email)||email.length>320||typeof p.password!=='string'||Array.from(p.password).length<(p.action==='complete'?1:8)||p.password.length>1024||typeof p.name!=='string'||!p.name.trim()||p.name.length>100||p.acceptedTerms!==true)return authJson({ok:false,message:'Check the registration fields.'},400);
   const settings=await identity.settings();
   if(settings.disableSignup)return authJson({ok:false,message:'Registration is currently unavailable.'},503);
   let user;

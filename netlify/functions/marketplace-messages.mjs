@@ -1,3 +1,5 @@
+import {admin} from '@netlify/identity';
+import {getV3Record} from '../lib/webfactory-v3-store.mjs';
 import {chatStart} from '../lib/marketplace-audience.mjs';
 import {consumerPushScope,ownerPushScope,notifyMarketplacePush} from '../lib/marketplace-push.mjs';
 import {chatExpiresAt as expiresAt,chatExpired as expired} from '../lib/marketplace-chat-policy.mjs';
@@ -35,7 +37,8 @@ async function unread(db,row,sender,through){
 
 export function createMessagesHandler({
  store=clientCommerceStore,profileStore=clientSiteStore,consumer=requireMarketplaceUser,
- accessSite=requireSiteAccess,siteById=getClientSite,siteBySlug=getClientSiteBySlug,clock=Date.now,notify=notifyMarketplacePush
+ accessSite=requireSiteAccess,siteById=getClientSite,siteBySlug=getClientSiteBySlug,clock=Date.now,notify=notifyMarketplacePush,
+ customerById=getV3Record,lookupUsers=email=>admin.listUsers({filter:email})
 }={}){
  return async function handler(req){try{
  if(!['GET','POST'].includes(req.method))return new Response(null,{status:405});
@@ -48,6 +51,31 @@ export function createMessagesHandler({
   const access=await accessSite(input.siteId,['owner']);
   if(access.membership.role!=='owner')throw fail('Owner required.',403);
   site=access.site;id=input.id;
+  if(req.method==='POST'&&input.action==='open_customer'){
+   if(!discoverableSite(site)||typeof input.customerId!=='string'||!/^[-a-zA-Z0-9_.]{1,180}$/.test(input.customerId))return authJson({ok:true,available:false});
+   const customer=await customerById(site.siteId,'customers',input.customerId);
+   const email=customer?.email?.trim().toLowerCase();
+   if(!email||customer.siteId!==site.siteId||customer.customerId!==input.customerId)return authJson({ok:true,available:false});
+   const matches=(await lookupUsers(email)).filter(u=>u.id&&u.confirmedAt&&u.email?.trim().toLowerCase()===email);
+   if(matches.length!==1)return authJson({ok:true,available:false});
+   const actor=matches[0];
+   authorKey=consumerKey(actor.id);
+   profile=await profiles.get(authorKey,{type:'json'});
+   if(profile?.status!=='active'||publicConsumer(profile,actor).needsAcceptance)return authJson({ok:true,available:false});
+   const epoch=Number(profile.reviewEpoch||0);
+   id=hash(site.siteId+':'+actor.id+':'+epoch);
+   const key='marketplace-chat/'+site.siteId+'/threads/'+id+'.json';
+   const saved=await db.getWithMetadata(key,{type:'json'});
+   const prior=saved?.data;
+   if(prior&&(prior.siteId!==site.siteId||prior.authorKey!==authorKey||prior.id!==id||prior.epoch!==epoch))throw fail('Conversation unavailable.',404);
+   if(prior?.purging||(!prior?.purged&&expired(prior,clock())))throw fail('Cleanup pending.',409);
+   if(!prior||prior.purged){
+    if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
+    const empty={id,siteId:site.siteId,authorKey,epoch,generation:crypto.randomUUID(),updatedAt:clock(),messages:[],...(prior?.retentionEvents?{retentionEvents:prior.retentionEvents}:{})};
+    if(!(await db.setJSON(key,empty,saved?{onlyIfMatch:saved.etag}:{onlyIfNew:true})).modified)throw fail('Conversation changed; retry.',409);
+   }
+   return authJson({ok:true,available:true,id});
+  }
  }else{
   const actor=await consumer();
   if(!actor.confirmedAt)throw fail('Confirm email.',403);
@@ -64,7 +92,7 @@ export function createMessagesHandler({
     const row=await db.get('marketplace-chat/'+pointer.siteId+'/threads/'+pointer.id+'.json',{type:'json'});
     if(row?.authorKey!==authorKey||row.epoch!==Number(profile.reviewEpoch||0)||row.siteId!==pointer.siteId||row.id!==pointer.id)continue;
     const business=await siteById(row.siteId);
-    if(!discoverableSite(business)||expired(row,clock())||row.purging||row.purged)continue;
+    if(!row.messages?.length||!discoverableSite(business)||expired(row,clock())||row.purging||row.purged)continue;
     if(row.consumerClearedThrough>=row.updatedAt)continue;
     conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,preview:visibleMessage(row,row.messages?.at(-1))?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
     if(conversations.length>=100)break outer;
@@ -82,7 +110,7 @@ export function createMessagesHandler({
   outer:for await(const page of db.list({prefix:prefix+'threads/',paginate:true}))for(const blob of page.blobs||[]){
    if(++scanned>2000)break outer;
    const row=await db.get(blob.key,{type:'json'});
-   if(!row||expired(row,clock())||row.purging||row.purged||row.siteId!==site.siteId||!valid(row.id)||blob.key!==prefix+'threads/'+row.id+'.json'||typeof row.authorKey!=='string'||!Number.isSafeInteger(row.epoch))continue;
+   if(!row?.messages?.length||expired(row,clock())||row.purging||row.purged||row.siteId!==site.siteId||!valid(row.id)||blob.key!==prefix+'threads/'+row.id+'.json'||typeof row.authorKey!=='string'||!Number.isSafeInteger(row.epoch))continue;
    const p=await profiles.get(row.authorKey,{type:'json'});
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
@@ -161,8 +189,8 @@ export function createMessagesHandler({
   return authJson({ok:true});
  }
  if(input.action!=='send'||typeof input.text!=='string'||!input.text.trim()||input.text.length>2000||! /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.messageId||''))throw fail('Invalid message.');
- if(!owner&&!row){
-  await db.setJSON('marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/'+id+'.json',{id,siteId:site.siteId},{onlyIfNew:true});
+ if(owner||!row){
+  await db.setJSON('marketplace-chat-index/'+(owner?row.authorKey:authorKey)+'/'+(owner?row.epoch:Number(profile.reviewEpoch||0))+'/'+id+'.json',{id,siteId:site.siteId},{onlyIfNew:true});
  }
  const messages=row?.messages||[];
  let duplicate=messages.find(m=>m.id===input.messageId&&m.sender===sender);

@@ -1,3 +1,4 @@
+import {qrSplit} from '../lib/manual-split.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
 import {verifyMerchantCapability} from '../lib/stripe-merchant-capability.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
@@ -81,11 +82,12 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
     params.set("metadata[transaction_id]",transactionId);
     params.set("metadata[kind]","order");
     params.set("metadata[source]","pos_remote");
-    appendLine(params,0,{name:`WebFactory POS sale · ${items.length} item${items.length===1?"":"s"}`,unitAmount:total,quantity:1});
+    const split = qrSplit(payload, total);
+    appendLine(params,0,{name:`WebFactory POS sale · ${items.length} item${items.length===1?"":"s"}`,unitAmount:split.stripeCents ?? total,quantity:1});
 
     const now=new Date().toISOString();
     const record={
-      transactionId,siteId:site.siteId,kind:"order",source:"pos_remote",customer,
+      ...split,transactionId,siteId:site.siteId,kind:"order",source:"pos_remote",customer,
       items:items.map(({taxable,taxRateOverride,...item})=>item),
       subtotal,discounts:discount,tax,tip,amountTotal:total,currency:"usd",
       paymentStatus:"pending",status:"payment_pending",createdAt:now,updatedAt:now,

@@ -118,7 +118,7 @@ export default function Workspace(p) {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [seenKey]);
-  const unseen = new Set(records.map(activityKey).filter(key => !seen.has(key))).size;
+  const unseen = new Set(records.filter(row => row.actionable !== false).map(activityKey).filter(key => !seen.has(key))).size;
   const badge = count => count > 99 ? "99+" : count || undefined;
   const notificationDialog = useRef(null);
   const notificationRequest = useRef(null);

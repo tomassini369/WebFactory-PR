@@ -26,7 +26,7 @@ export function bookingDetails(site, record) {
     website:`${publicBaseUrl()}/sites/${encodeURIComponent(site.slug || "")}`,
     reference:record.bookingCode || record.transactionId,
     price:new Intl.NumberFormat(locale,{style:"currency",currency:"USD"}).format(Number(record.amountTotal || 0)/100),
-    payment:record.paymentStatus === "due" ? (es ? "Pago al llegar" : "Payment due at appointment") : ["paid","paid_in_person"].includes(record.paymentStatus) ? (es ? "Pago confirmado" : "Payment confirmed") : (es ? "Contacta al negocio" : "Contact the business"),
+    payment:record.status==="cancelled" && ["due","cancelled"].includes(record.paymentStatus) ? (es ? "Cobro anulado" : "Charge cancelled") : record.paymentStatus === "due" ? (es ? "Pago al llegar" : "Payment due at appointment") : ["paid","paid_in_person"].includes(record.paymentStatus) ? (es ? "Pago confirmado" : "Payment confirmed") : (es ? "Contacta al negocio" : "Contact the business"),
   };
 }
 export function renderBookingEmail(site, record, {audience="customer",change="confirmed",hours,receipt}={}) {

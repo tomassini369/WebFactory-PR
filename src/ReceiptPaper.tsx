@@ -12,7 +12,7 @@ export type ReceiptRecord = {
   customer: { name: string; email: string }
   businessName?: string; logoUrl?: string; demo?: boolean
   items?: Array<{ name: string; quantity: number; unitAmount: number; amount: number }>
-  subtotal?: number; discounts?: number; tax?: number; tip?: number; paymentMethod?: string
+  subtotal?: number; discounts?: number; tax?: number; tip?: number; manualCents?: number; stripeCents?: number; splitMethod?: string; cashCents?: number; athCents?: number; paymentMethod?: string
 }
 
 export type ReceiptColors = { primary?: string; secondary?: string }

@@ -2,18 +2,25 @@
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {getDeployStore} from '@netlify/blobs';
-import {memberIndexKey} from '../netlify/lib/member-index.mjs';
+import {memberIndexKey, currentIndexedSites, repairMemberIndex} from '../netlify/lib/member-index.mjs';
 import {validateKioskAppearance} from '../netlify/lib/kiosk-skins.mjs';
 
 export const fixtureSiteId='site-preview-faro-norte';
 const fixtureRoot=new URL('../preview/fixtures/faro-norte/',import.meta.url);
-function connectionsPreview(env) {
-  return env.CONTEXT === 'deploy-preview' && env.REVIEW_ID === '160' && (env.HEAD || env.BRANCH) === 'feat/portal-chatgpt-connection';
+function previewOwner(env) {
+  if (env.CONTEXT !== 'deploy-preview' || !/^[1-9]\d*$/.test(env.REVIEW_ID || '')) return '';
+  // Reuse the existing QA identity while migrating older Netlify configuration.
+  return env.WF_PREVIEW_QA_OWNER_EMAIL || env.WF_PR160_QA_OWNER_EMAIL ||
+    env.WF_PREVIEW_TEST_OWNER_EMAIL || env.WF_PR154_MARKETPLACE_FIXTURE_OWNER_EMAIL || '';
 }
-export function previewBarberEnabled(env){
-  if (connectionsPreview(env)) return Boolean(env.WF_PR160_QA_OWNER_EMAIL);
-  return env.CONTEXT==='deploy-preview'&&(env.HEAD||env.BRANCH)==='feat/kiosk-skin-engine'
-    &&env.REVIEW_ID==='125'&&env.WF_PREVIEW_TEST_BUSINESS==='faro-norte-v1';
+
+function legacySandbox(env) {
+  return env.REVIEW_ID === '125' && (env.HEAD || env.BRANCH) === 'feat/kiosk-skin-engine'
+    && env.WF_PREVIEW_TEST_BUSINESS === 'faro-norte-v1';
+}
+
+export function previewBarberEnabled(env) {
+  return Boolean(previewOwner(env));
 }
 export async function previewBarberData(ownerEmail,accountId='',now=new Date()){
   const email=String(ownerEmail||'').trim().toLowerCase();
@@ -50,7 +57,8 @@ export async function previewBarberData(ownerEmail,accountId='',now=new Date()){
 
 export async function seedPreviewBarber({env=process.env,store=getDeployStore,loadAsset=name=>readFile(new URL(`images/${name}.webp`,fixtureRoot)),now=new Date()}={}){
   if(!previewBarberEnabled(env))return {seeded:false,reason:'disabled'};
-  const {site,configuration,assetKey,backgroundKey,email}=await previewBarberData(connectionsPreview(env)?env.WF_PR160_QA_OWNER_EMAIL:env.WF_PREVIEW_TEST_OWNER_EMAIL,connectionsPreview(env)?'':env.WF_PREVIEW_STRIPE_ACCOUNT||'',now);
+  const {site,configuration,assetKey,backgroundKey,email}=await previewBarberData(
+    previewOwner(env), legacySandbox(env) ? env.WF_PREVIEW_STRIPE_ACCOUNT || '' : '', now);
   // No getStore, Identity creation, OAuth tokens, payments or seeded paid bookings.
   const sites=store('webfactory-client-sites',{consistency:'strong'});
   const assets=store('webfactory-client-assets',{consistency:'strong'});
@@ -75,6 +83,11 @@ export async function seedPreviewBarber({env=process.env,store=getDeployStore,lo
   }
   await sites.setJSON(slugKey,{siteId:fixtureSiteId,slug:site.slug},{onlyIfNew:true});
   await sites.setJSON(memberIndexKey(email,fixtureSiteId),{siteId:fixtureSiteId,email,revision:Number(existing?.revision||1),active:true,role:'owner'},{onlyIfNew:true});
+  const isLinked = async () => (await currentIndexedSites(sites,email)).some(row=>row.siteId===fixtureSiteId);
+  if (!await isLinked()) {
+    await repairMemberIndex(sites,fixtureSiteId,email);
+    if (!await isLinked()) throw new Error('Preview owner membership unavailable.');
+  }
   return {seeded:!existing,siteId:fixtureSiteId,slug:site.slug,services:site.catalog.length,appearance:configuration.appearance.skinId};
 }
 

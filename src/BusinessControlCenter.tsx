@@ -19,10 +19,10 @@ function ActionIcon({ name }: { name: string }) {
  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={actionPaths[name]} /></svg>
 }
 
-type RecordEntry = { transactionId: string; kind: string; customer?: {name?: string;email?: string}; amountTotal: number; refundedAmount?: number; paymentStatus: string; status: string; createdAt: string; start?: string }
+type RecordEntry = { transactionId: string; kind: string; customer?: {name?: string;email?: string}; amountTotal: number; refundedAmount?: number; paymentStatus: string; status: string; createdAt: string; updatedAt?: string; start?: string }
 type Props = { site: {catalog: unknown[];employees: {active:boolean}[];settings:{timezone:string};business:Record<string,string>}; commerce:{orders:RecordEntry[];bookings:RecordEntry[]}; lang:'en'|'es'; role:string; onNavigate:(tab:string)=>void; canNavigate:(tab:string)=>boolean; reportsOnly?:boolean; attendance?:ReactNode }
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)
-const statusCopy:Record<string,[string,string]>={confirmed:['Confirmada','Confirmed'],pending:['Pendiente','Pending'],completed:['Completada','Completed'],scheduled:['Programada','Scheduled'],paid:['Pagado','Paid'],paid_in_person:['Pagado en persona','Paid in person'],partially_refunded:['Reembolso parcial','Partially refunded'],due:['Pago pendiente','Payment due'],refunded:['Reembolsado','Refunded'],failed:['Fallido','Failed']}
+const statusCopy:Record<string,[string,string]>={cancelled:['Cancelado','Cancelled'],confirmed:['Confirmada','Confirmed'],pending:['Pendiente','Pending'],completed:['Completada','Completed'],scheduled:['Programada','Scheduled'],paid:['Pagado','Paid'],paid_in_person:['Pagado en persona','Paid in person'],partially_refunded:['Reembolso parcial','Partially refunded'],due:['Pago pendiente','Payment due'],refunded:['Reembolsado','Refunded'],failed:['Fallido','Failed']}
 export default function BusinessControlCenter({site,commerce,lang,role,onNavigate,canNavigate,attendance,reportsOnly}:Props){
  const [salesKind,setSalesKind]=useState('all');
  const es=lang==='es';const all=[...commerce.orders,...commerce.bookings];const paid=all.filter(x=>['paid','paid_in_person','partially_refunded'].includes(x.paymentStatus));
@@ -41,7 +41,7 @@ export default function BusinessControlCenter({site,commerce,lang,role,onNavigat
    return {key,label:weekdayFormat.format(day),dateLabel:dateFormat.format(day),amount,upcoming};
  });
  const upcoming=commerce.bookings.filter(r=>r.start&&new Date(r.start)>=now&&!['cancelled','canceled','refunded'].includes(r.status)).sort((a,b)=>Date.parse(a.start!)-Date.parse(b.start!)).slice(0,3);
- const recent=all.slice().sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,3);
+ const recent=all.slice().sort((a,b)=>Date.parse(b.updatedAt||b.createdAt)-Date.parse(a.updatedAt||a.createdAt)).slice(0,3);
  const orderFollowUps=commerce.orders.filter(r=>['processing','payment_review_required'].includes(r.status)||(r.paymentStatus==='due'&&!['cancelled','canceled','refunded','expired','completed'].includes(r.status))).length;
  const bookingFollowUps=commerce.bookings.filter(r=>r.paymentStatus==='due'&&['confirmed','scheduled'].includes(r.status)).length;
  const customers=new Set(all.map(r=>r.customer?.email?.trim().toLowerCase()).filter(Boolean)).size;

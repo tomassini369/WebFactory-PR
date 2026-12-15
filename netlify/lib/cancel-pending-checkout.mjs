@@ -18,7 +18,7 @@ export async function cancelPendingCheckout(site,id,{authorize,requestUrl,store=
   assertStripeWriteAllowed({requestUrl});
   const stripe=client||stripeClient(),options={stripeAccount:row.stripeAccountId};
   let session=await stripe.checkout.sessions.retrieve(row.stripeSessionId,{},options);
-  const matches=s=>s.id===row.stripeSessionId&&s.metadata?.site_id===site.siteId&&s.metadata?.transaction_id===id&&s.amount_total===row.amountTotal&&s.payment_status==='unpaid';
+  const matches=s=>s.id===row.stripeSessionId&&s.metadata?.site_id===site.siteId&&s.metadata?.transaction_id===id&&s.amount_total===(row.stripeCents ?? row.amountTotal)&&s.payment_status==='unpaid';
   if(!matches(session))throw fail('Provider payment does not match or is already paid.');
   if(session.status==='open')session=await stripe.checkout.sessions.expire(session.id,{},options);
   if(!matches(session)||session.status!=='expired')throw fail('Payment is processing or completed. Cancellation unavailable.');
