@@ -28,7 +28,10 @@ export function PortalDestination({es}:{es:boolean}) {
     <main className="wf-connect">
       <div className="wf-connect__sky" aria-hidden="true"><span/><span/><span/></div>
       <section className="wf-connect__card">
-        <img src={connectionIcon} width="112" height="112" alt="WebFactory PR"/>
+        <a className="wf-connect__admin" href={choose ? url(true) : undefined}
+          aria-label={choose ? (es ? 'Abrir portal administrativo de WebFactory PR' : 'Open WebFactory PR admin portal') : undefined}>
+          <img src={connectionIcon} width="112" height="112" alt="WebFactory PR"/>
+        </a>
         <h1>{es ? 'Conectar con ChatGPT' : 'Connect with ChatGPT'}</h1>
         {choose ? (
           <a className="wf-connect__button" href={url(false)}>
