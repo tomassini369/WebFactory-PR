@@ -20,7 +20,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Web y Factory AI | Datos, slug, secciones, diseño, horarios y rediseño | Logo, portada y orden de galería con revisión | SEO completo, paridad visual por template, vista previa, historial y restauración |
 | Medios | Preparación, estado y finalización de catálogo | Archivo de ChatGPT, empleado, galería, música, portada y medios publicitarios. Foto, audio y video procesados localmente | Transferencia firmada del cliente real, vistas públicas, archivos grandes, transcodificación general y recolección segura de huérfanos |
 | Catálogo | Actualización de catálogo e inventario | Edición de 1 a 100 elementos existentes por ID con precio, activación y textos bilingües, rechazo conjunto de cambios inválidos | Importar y exportar, variantes, categorías, descuentos, validación de márgenes y cambios de más de 100 |
-| Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia y lista de espera limitada | Alta integral, recurrencia, reasignación, bloqueos y vacaciones completos, comunicaciones y lotes con recuperación |
+| Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia, lista de espera y reprogramación de hasta cinco citas | Alta integral, recurrencia, reasignación, bloqueos y vacaciones completos, comunicaciones y recuperación automática de lotes |
 | Personal y sucursales | Equipo, invitación y revocación | Edición parcial con servicios, ubicaciones, límites y ausencias. Pruebas de preservación de calendario | Alta y baja completas en QA, productividad, inventario entre sedes y delegación por rol. Escrituras de nómina archivadas en origen |
 | CRM | Clientes, pedidos, citas, recibos | Búsqueda acotada y conversación directa con cliente elegible | Segmentación, saldos consolidados, exportación autorizada, seguimiento y fidelización |
 | POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Ajustes de cajero, Display y kiosco, consulta de sesiones, latido y ventas en proceso con control por plan | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
@@ -30,8 +30,8 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Reputación | Solicitudes de reseña y configuración | Lectura, respuesta y resolución por revisión | Solicitudes, denuncias, análisis y reportes completos |
 | Integraciones | Google, correo comercial, Stripe y ATH | Consulta de estado. Los indicadores guardados por sí solos no verifican entrega ni conectividad | Entrega, remitente, plantillas, diagnósticos externos y reautorización por proveedor |
 | Administración | Directorio, reportes, invitaciones, Complimentary y revocación | Filtros, auditoría de cambios y totales paginados de almacenamiento de sitio y autorizaciones por negocio | Soporte, suscripciones y piloto completos, categorías, templates, configuración global, moderación y salud de servicios |
-| Automatización | Funciones programadas de Netlify | Resumen del período cerrado, existencias bajas y banderas de conexión. Alta, pausa, cambio, consulta y baja con revisión | Ejecución real, alertas salientes, productividad, recordatorios, pagos pendientes, seguimiento y diagnóstico activo |
-| Operaciones compuestas | Acciones con identificador y confirmación | Lote de catálogo atómico, consulta de estado, control de revisiones y reintentos | Coordinación durable entre módulos, compensación y resultados parciales de reprogramaciones múltiples |
+| Automatización | Funciones programadas de Netlify | Resumen del período cerrado, existencias bajas, productividad, próximos turnos, saldos pendientes, incidencias e indicadores de conexión. Alta, pausa, cambio, consulta y baja con revisión | Ejecución real, alertas salientes y recordatorios externos, seguimiento y diagnóstico activo |
+| Operaciones compuestas | Acciones con identificador y confirmación | Lote de catálogo atómico, consulta de estado, control de revisiones y reintentos | Coordinación durable entre módulos, compensación y recuperación tras interrupción del servidor |
 
 ## Cambios técnicos y límites
 
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-64 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+70 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -80,7 +80,19 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - wf_storefront_pending muestra referencias de pagos pendientes o vencidos de la tienda en línea. No muestra sesiones de proveedor ni datos de cliente. Los importes están en unidades monetarias menores. Seguir nextOffset hasta null, incluso si una página no incluye resultados. El registro local no confirma el estado del proveedor.
 - wf_cancel_storefront_checkout exige confirmación explícita después de identificar la orden y su importe. Verifica la versión durante el bloqueo del comercio, usa cancelPendingCheckout y comprueba ambas copias. Los casos con pago ya realizado o cambio de sesión se detuvieron antes de contactar a Stripe. Se probó la verificación de copias completas e incompletas de forma aislada. Queda pendiente el ciclo de cancelación con Stripe de prueba. No ejecutar cancelaciones reales para QA.
 
+## Tercera fase · Agenda y automatizaciones
+
+- wf_preview_reschedule verifica de una a cinco citas distintas en el motor de disponibilidad. Presenta horas actuales y nuevas en ISO, zona horaria e identificador de versión. No reserva espacios. No intentar permutas que dependan de liberar otros turnos.
+- wf_reschedule_batch solicita confirmación explícita. El sistema vuelve a validar el conjunto, revalida permisos, revisa cada ficha, usa la función de cambio del portal y comprueba la hora guardada. Las notificaciones normales pueden salir por cada cambio. Se detiene si surge una duda o falta tiempo. Nunca invierte automáticamente una cita que ya pudo generar avisos.
+- wf_reschedule_status recibe el identificador de confirmación en actionId. Distingue cambios guardados, casos por revisar y citas no iniciadas. Ante una interrupción del servidor releer las fichas antes de pedir otra operación. Los indicadores de entrega pendientes no son pruebas de recepción. La ejecución secuencial no es una transacción atómica.
+- wf_operations_report y wf_save_schedule comparten cuatro consultas. Productivity agrupa citas por empleado y localidad para un período cerrado. Upcoming cubre las próximas 24 horas desde la ejecución. Unpaid y exceptions resumen estados internos en el momento de lectura. No envían avisos externos. Se conserva el total con hasta 100 detalles y una bandera de truncamiento. Rigen el máximo de 10,000 registros de entrada y el plazo del lector contable compartido.
+- Pruebas aisladas con almacenamiento en memoria. Se comprobó el cambio de dos citas con una confirmación, reintento sin duplicación, solapamiento por margen, rechazo de enlaces cruzados, cancelación concurrente, cuatro informes programados, cambio de plan y protección de datos. No hubo llamadas a Google Calendar ni envíos externos. Falta ejecución programada real.
+- En una cuenta aislada pedir «Revisa la agenda de las próximas 24 horas», luego «Comprueba estos dos cambios de hora sin ejecutarlos». Comparar el resultado con el portal y revisar las comunicaciones previstas antes de confirmar. La conexión principal sigue en producción.
+
 ## Archivos del PR
+
+- `netlify/lib/chatgpt-agenda.mjs`
+- `netlify/lib/chatgpt-reporting.mjs`
 
 - `netlify/lib/chatgpt-pos.mjs`
 - `netlify/lib/kiosk.mjs`
@@ -102,7 +114,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ## Inventario SDK · ejecución
 
-83 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+87 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas 
 
@@ -180,11 +192,15 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - `wf_item_promotion`
 - `wf_messages`
 - `wf_open_customer_chat`
+- `wf_operations_report`
 - `wf_pos_pending`
 - `wf_pos_status`
+- `wf_preview_reschedule`
 - `wf_publish_item_promotion`
 - `wf_remove_schedule`
 - `wf_reply_review`
+- `wf_reschedule_batch`
+- `wf_reschedule_status`
 - `wf_resolve_review`
 - `wf_reviews`
 - `wf_save_schedule`

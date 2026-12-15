@@ -1,3 +1,4 @@
+import {applyMoves,checkBookingLink} from './chatgpt-agenda.mjs';
 import {executableOperations,proposalSnapshot,proposalDigest} from './chatgpt-execution.mjs';
 import crypto from 'node:crypto';
 import {bookingVersion,changePrivateBooking} from './booking-management.mjs';
@@ -79,7 +80,10 @@ export async function executeProposal(id,user,request,context,confirmation){
  const claim=await store.setJSON(k,{...p,status:'processing',approvedAt:Date.now(),approvedBy:user.email},{onlyIfMatch:stored.etag});if(!claim.modified)throw oauthError('Proposal already being processed.',409);
  let result,status;
  try{
-  if(op.endpoint==='storefront-cancellation'){
+  if(op.endpoint==='agenda-batch'){
+   if(grant.platform)throw oauthError('Owner connection required.',403);
+   result=await applyMoves(site,grant,user,input,authorizeGrant);
+  }else if(op.endpoint==='storefront-cancellation'){
    if(grant.platform)throw oauthError('Owner connection required.',403);
    const {membership}=await authorizeGrant(grant,user,p.siteId,'orders',op);
    const {cancelStorefront}=await import('./chatgpt-pos.mjs');
@@ -90,7 +94,11 @@ export async function executeProposal(id,user,request,context,confirmation){
   }else if(p.operation==='reschedule_booking'){
    const booking=await clientCommerceStore().get(`${p.siteId}/bookings/${input.transactionId}.json`,{type:'json'});
    if(!booking||booking.siteId!==p.siteId||bookingVersion(booking)!==p.bookingVersion)throw oauthError('Booking changed. Prepare a fresh proposal.',409);
-   result=safeOutput(await changePrivateBooking(booking.calendarToken,{action:'reschedule',start:input.start,version:p.bookingVersion,acknowledged:'yes'}));
+   await checkBookingLink(site,booking,input.transactionId);
+   const moved=await changePrivateBooking(booking.calendarToken,{action:'reschedule',start:input.start,version:p.bookingVersion,acknowledged:'yes'});
+   const saved=await clientCommerceStore().get(site.siteId+'/bookings/'+input.transactionId+'.json',{type:'json'});
+   if(saved?.siteId!==site.siteId||saved.transactionId!==input.transactionId||saved.managementRevision!==moved.managementRevision||Date.parse(saved.start)!==Date.parse(input.start))throw oauthError('Review booking.',409);
+   result={ok:true,verified:true};
   }else if(p.operation==='redesign'){
    if(!['active','trialing','trial','complimentary'].includes(site.servicePlan?.subscriptionStatus))throw oauthError('An active plan is required for redesign.',403);
    const next=redesignSite(site,input);
@@ -176,7 +184,7 @@ export async function executeProposal(id,user,request,context,confirmation){
     result={ok:true,verified:true};
    }else if(op.endpoint!=='client-kiosk')result=safeOutput(output);
   }
-  status='completed';
+  status=op.endpoint==='agenda-batch'&&!result.verified?'review_required':'completed';
  }catch(error){status='review_required';result={ok:false,message:error.status&&error.status<500?error.message:'The outcome needs review in the portal. Do not retry automatically.'};}
  await store.setJSON(k,{...p,status,approvedAt:Date.now(),approvedBy:user.email,finishedAt:Date.now(),result});
  return {ok:status==='completed',status,result,...(result?.verified===true?{verified:true}:{})};

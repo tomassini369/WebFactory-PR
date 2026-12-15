@@ -1,3 +1,4 @@
+import { operationReport, reportCapabilities } from './chatgpt-reporting.mjs';
 import { admin } from '@netlify/identity';
 import { clientOAuthStore } from './client-store.mjs';
 import { getGrant, hash, oauthError } from './chatgpt-oauth.mjs';
@@ -6,7 +7,7 @@ import { localDay } from './business-accounting.mjs';
 import { siteEntitlement } from './subscription-billing.mjs';
 
 const prefix = 'chatgpt/schedules/';
-const capability = { summary: 'analytics', inventory: 'catalog', integrations: 'integrations' };
+const capability = { ...reportCapabilities, summary: 'analytics', inventory: 'catalog', integrations: 'integrations' };
 const jobKey = (grant, kind, frequency) =>
   prefix + hash(JSON.stringify([grant.id, grant.siteId, kind, frequency])) + '.json';
 const day = (date) => date.toISOString().slice(0, 10);
@@ -23,17 +24,18 @@ export async function listSchedules(grant, user) {
   if (grant.platform) throw oauthError('Merchant grant required.', 403);
   const db = clientOAuthStore(),
     jobs = [];
-  for (const kind of Object.keys(capability)) {
-    for (const frequency of ['daily', 'weekly', 'monthly']) {
-      const row = await db.get(jobKey(grant, kind, frequency), { type: 'json' });
-      if (!row || row.grantId !== grant.id || row.siteId !== grant.siteId) continue;
-      await authorizeGrant(grant, user, row.siteId, capability[kind]);
-      const { revision, paused, threshold, lastRun, latest } = row;
-      jobs.push(
-        row.removed
-          ? { kind, frequency, revision, removed: true }
-          : { kind, frequency, revision, paused, threshold, lastRun, latest },
-      );
+  const {site}=await authorizeGrant(grant,user,grant.siteId,'overview');
+  const {membershipAllowsCapability}=await import('../../shared/membership-plans.mjs');
+  for(const kind of Object.keys(capability)){
+    if(!membershipAllowsCapability(site,capability[kind]))continue;
+    const rows=await Promise.all(['daily','weekly','monthly'].map(frequency=>
+      db.get(jobKey(grant,kind,frequency),{type:'json'})));
+    if(!rows.some(Boolean))continue;
+    await authorizeGrant(grant,user,grant.siteId,capability[kind]);
+    for(const row of rows){
+      if(!row||row.grantId!==grant.id||row.siteId!==grant.siteId||row.kind!==kind)continue;
+      const {frequency,revision,paused,threshold,lastRun,latest}=row;
+      jobs.push(row.removed?{kind,frequency,revision,removed:true}:{kind,frequency,revision,paused,threshold,lastRun,latest});
     }
   }
   return { jobs };
@@ -68,8 +70,8 @@ export async function changeSchedule(grant, user, input, remove) {
   };
   if (!remove)
     Object.assign(next, {
-      threshold: input.threshold ?? 5,
-      latest: saved?.data?.latest ?? null,
+      threshold: input.threshold ?? saved?.data?.threshold ?? 5,
+      latest: input.threshold!==undefined&&input.threshold!==saved?.data?.threshold ? null : saved?.data?.latest ?? null,
       lastRun: saved?.data?.lastRun ?? null,
     });
   const result = await db.setJSON(key, next, saved ? { onlyIfMatch: saved.etag } : { onlyIfNew: true });
@@ -111,6 +113,9 @@ export async function runJob(key, now = Date.now(), lookup = (id) => admin.getUs
     if (row.latest?.to === period.to && row.lastRun?.status === 'completed') return 'skipped';
     let summary;
     if (row.kind === 'summary') summary = (await accountingForSite(site, period)).summary;
+    else if(Object.hasOwn(reportCapabilities,row.kind)) {
+      summary=await operationReport(site,row.kind,period,now);
+    }
     else if (row.kind === 'inventory') {
       const low = (site.catalog || []).filter(
         (x) =>

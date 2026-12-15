@@ -594,3 +594,135 @@ test('order verification rejects incomplete cancellation or missing receipt evid
  await write('transactions',recovered);await write('orders',recovered);
  await assert.rejects(verifyOrder(siteId,transactionId,true),{status:409});
 });
+
+async function bookingFixture(t){
+ const f=await posFixture(t),db=clientCommerceStore(),siteId=f.site.siteId;
+ const hours=Object.fromEntries(['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(d=>[d,{enabled:true,open:'08:00',close:'18:00'}]));
+ const site={...await getClientSite(siteId),settings:{timezone:'America/Puerto_Rico'},hours,employees:[{id:'staff',active:true,serviceIds:['cut']}],catalog:[{id:'cut',type:'service',duration:30,bufferMinutes:15,requiresAppointment:true,active:true}]};
+ await clientSiteStore().setJSON('sites/tenant-a.json',site);
+ const date=days=>new Date(Date.now()+86400000*days).toISOString().slice(0,10);
+ const moves=[];
+ for(const [i,transactionId] of ['booking_one','booking_two'].entries()){
+  const calendarToken=crypto.randomBytes(32).toString('base64url');
+  const row={kind:'booking',siteId,transactionId,status:'confirmed',start:date(i+4)+'T13:00:00.000Z',end:date(i+4)+'T13:30:00.000Z',employeeId:'staff',serviceId:'cut',calendarToken};
+  await db.setJSON('calendar/'+crypto.createHash('sha256').update(calendarToken).digest('hex')+'.json',{siteId,transactionId});
+  for(const kind of ['transactions','bookings'])await db.setJSON(siteId+'/'+kind+'/'+transactionId+'.json',row);
+  moves.push({transactionId,start:date(8)+'T'+(14+i)+':00:00.000Z'});
+ }
+ const preview=()=>f.call('wf_preview_reschedule',{moves});
+ const batch=planVersion=>f.call('wf_reschedule_batch',{requestId:crypto.randomUUID(),input:{planVersion,moves}});
+ const approve=x=>f.call('wf_confirm_action',{confirmationId:x.confirmationId,confirmationText:x.requiredConfirmation});
+ const status=x=>f.call('wf_reschedule_status',{actionId:x.confirmationId});
+ return {...f,db,moves,preview,batch,approve,status};
+}
+test('owner batch checks real booking rules, verifies both records and avoids duplicate changes',async t=>{
+ const f=await bookingFixture(t);
+ const preview=await f.preview();
+ assert.equal(preview.items?.length,2);
+ const change=await f.batch(preview.planVersion);
+ assert.equal(change.status,'confirmation_required');
+ assert.equal((await f.status(change)).status,'pending');
+ const result=await f.approve(change);
+ const status=await f.status(change);
+ assert.deepEqual(status.results.map(r=>r.state),['moved','moved']);
+ assert.equal(result.verified,true);
+ const revisions=async()=>Promise.all(f.moves.map(async m=>{
+  const booking=await f.db.get('tenant-a/bookings/'+m.transactionId+'.json',{type:'json'});
+  const mirror=await f.db.get('tenant-a/transactions/'+m.transactionId+'.json',{type:'json'});
+  assert.equal(booking.start,m.start);assert.equal(mirror.start,m.start);
+  return booking.managementRevision;
+ }));
+ const saved=await revisions();
+ await f.approve(change);
+ assert.deepEqual(await revisions(),saved);
+});
+test('batch rejects overlapping buffers, repeated appointments and a stale confirmation',async t=>{
+ const f=await bookingFixture(t);
+ const start=f.moves[1].start;
+ f.moves[1].start=f.moves[0].start.replace('14:00','14:30');
+ assert((await f.preview()).error);
+ f.moves[1].start=start;
+ const plan=await f.preview();
+ const change=await f.batch(plan.planVersion);
+ const key='tenant-a/bookings/booking_two.json';
+ await f.db.setJSON(key,{...await f.db.get(key,{type:'json'}),status:'cancelled'});
+ assert.equal((await f.approve(change)).status,'review_required');
+ assert.equal((await f.db.get('tenant-a/bookings/booking_one.json',{type:'json'})).start,plan.items[0].previous);
+});
+test('batch stops after intervening cancellation, returns item states and protects tenant link',async t=>{
+ const f=await bookingFixture(t),plan=await f.preview();
+ const change=await f.batch(plan.planVersion);
+ const store=Object.getPrototypeOf(f.db);
+ const original=store.setJSON;
+ let interrupted=false;
+ t.mock.method(store,'setJSON',async function(k,row,options){
+  const saved=await original.call(this,k,row,options);
+  if(k==='tenant-a/bookings/booking_one.json'&&row.managementChange==='rescheduled'&&!interrupted){
+   interrupted=true;
+   const other='tenant-a/bookings/booking_two.json';
+   await original.call(this,other,{...await this.get(other,{type:'json'}),status:'cancelled'});
+  }
+  return saved;
+ });
+ const result=await f.approve(change);
+ assert.equal(result.status,'review_required');
+ assert.deepEqual((await f.status(change)).results.map(x=>x.state),['moved','not_started']);
+ const id=f.grant.id;
+ f.grant.id=crypto.randomUUID();
+ assert((await f.status(change)).error);
+ f.grant.id=id;
+});
+test('agenda preview rejects duplicate and foreign booking pointers',async t=>{
+ const f=await bookingFixture(t);
+ const {moves}=await import('./chatgpt-agenda.mjs');
+ assert.equal(moves.safeParse([f.moves[0],f.moves[0]]).success,false);
+ const booking=await f.db.get('tenant-a/bookings/booking_one.json',{type:'json'});
+ const pointer='calendar/'+crypto.createHash('sha256').update(booking.calendarToken).digest('hex')+'.json';
+ await f.db.setJSON(pointer,{siteId:'another',transactionId:'booking_one'});
+ assert((await f.preview()).error);
+});
+
+test('operational snapshots and scheduled reports use real ledger reads with bounded data and no personal fields',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),siteId=f.site.siteId;
+ const now=Date.now(),period=closedPeriod(now,'America/Puerto_Rico','weekly');
+ async function write(transactionId,fields){
+  const row={siteId,transactionId,kind:'booking',status:'confirmed',customer:{name:'excluded'},employeeId:'one',locationId:'north',...fields};
+  await db.setJSON(siteId+'/'+row.kind+'s/'+transactionId+'.json',row);
+ }
+ await write('tomorrow',{start:new Date(now+3600000).toISOString(),paymentStatus:'partial',balancePaymentStatus:'due',calendarSyncPending:true});
+ await write('last-sunday',{start:period.from+'T12:00:00Z',status:'completed'});
+ await write('last-saturday',{start:period.to+'T12:00:00Z',status:'no_show'});
+ await write('void',{kind:'order',status:'cancelled',paymentStatus:'pending'});
+ const expected={upcoming:1,unpaid:1,exceptions:1,productivity:1};
+ for(const [kind,count] of Object.entries(expected)){
+  const live=await f.call('wf_operations_report',{kind});
+  assert.equal(live.count??live.groupCount,count);
+  assert.equal(live.truncated,false);
+  assert(!JSON.stringify(live).includes('excluded'));
+  if(kind==='productivity')assert.deepEqual(live.groups,[{employeeId:'one',locationId:'north',total:2,completed:1,noShows:1,cancelled:0}]);
+  if(kind==='exceptions')assert.deepEqual(live.items[0].flags,['calendarSyncPending']);
+  const saved=await f.call('wf_save_schedule',{requestId:crypto.randomUUID(),input:{kind,frequency:'weekly',revision:0,paused:false}});
+  assert.equal(saved.verified,true);
+ }
+ for(const path of [...f.rows.keys()].filter(k=>k.includes('chatgpt/schedules/'))){
+  assert.equal(await runJob(path.split('/').slice(1).join('/'),now,async()=>f.user),'completed');
+ }
+ const {jobs}=await f.call('wf_schedules');
+ assert.equal(jobs.length,4);
+ assert(jobs.every(j=>j.latest.summary.truncated===false));
+ assert(!JSON.stringify(jobs).includes('excluded'));
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{subscriptionStatus:'active',tier:'basic'}});
+ assert((await f.call('wf_operations_report',{kind:'unpaid'})).error);
+ assert.deepEqual((await f.call('wf_schedules')).jobs.map(j=>j.kind),['upcoming']);
+});
+test('operational reports mark truncation and reject foreign ledger rows',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore();
+ for(let i=0;i<101;i++)await db.setJSON('tenant-a/orders/'+i+'.json',{siteId:'tenant-a',kind:'order',paymentStatus:'pending',transactionId:String(i)});
+ const pending=()=>f.call('wf_operations_report',{kind:'unpaid'});
+ const report=await pending();
+ assert.equal(report.count,101);
+ assert.equal(report.items.length,100);
+ assert.equal(report.truncated,true);
+ await db.setJSON('tenant-a/orders/invalid.json',{siteId:'other',kind:'order',paymentStatus:'pending'});
+ assert((await pending()).error);
+});
