@@ -17,9 +17,9 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Área | Base | Cambios y pruebas | Pendientes para aceptación |
 |---|---|---|---|
 | Conexión y roles | /mcp HTTP Streamable, SDK oficial, OAuth, sin sesión de transporte, dueño o administrador | Control adicional por plan, separación del catálogo, pruebas de lectura, propuesta y ejecución | Autenticación E2E, empleados con permisos delegados, reconexión, 2FA y revocación con clientes reales de QA |
-| Web y Factory AI | Datos, slug, secciones, diseño, horarios y rediseño | Logo, portada y orden de galería con revisión | SEO completo, paridad visual por template, vista previa, historial y restauración |
+| Web y Factory AI | Datos, slug, secciones, diseño, horarios y rediseño | Logo, portada y orden de galería, vista previa de configuración, historial y recuperación de tema | SEO completo, paridad visual por template, vista previa renderizada, restauración de contenido y versiones del portal |
 | Medios | Preparación, estado y finalización de catálogo | Archivo de ChatGPT, empleado, galería, música, portada y medios publicitarios. Foto, audio y video procesados localmente | Transferencia firmada del cliente real, vistas públicas, archivos grandes, transcodificación general y recolección segura de huérfanos |
-| Catálogo | Actualización de catálogo e inventario | Edición de 1 a 100 elementos existentes por ID con precio, activación y textos bilingües, rechazo conjunto de cambios inválidos | Importar y exportar, variantes, categorías, descuentos, validación de márgenes y cambios de más de 100 |
+| Catálogo | Actualización de catálogo e inventario | Edición de 1 a 100 elementos existentes por ID con precio, activación, duración, SKU, alertas y textos bilingües. Importación y exportación estructuradas, cálculo de precios, rechazo conjunto de cambios inválidos | Archivos CSV, variantes, categorías, descuentos y márgenes. El portal limita el catálogo a 100, contando inactivos |
 | Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia, lista de espera y reprogramación de hasta cinco citas | Alta integral, recurrencia, reasignación, bloqueos y vacaciones completos, comunicaciones y recuperación automática de lotes |
 | Personal y sucursales | Equipo, invitación y revocación | Edición parcial con servicios, ubicaciones, límites y ausencias. Pruebas de preservación de calendario | Alta y baja completas en QA, productividad, inventario entre sedes y delegación por rol. Escrituras de nómina archivadas en origen |
 | CRM | Clientes, pedidos, citas, recibos | Búsqueda, conversación directa, etiquetas, frecuencia, inactividad e historial vinculado | Saldos consolidados, exportación autorizada, seguimiento y fidelización |
@@ -27,7 +27,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Finanzas | Libro, ingresos y costos | Paginación con huella del informe, prueba de 1,103 filas y rechazo si cambia. Semana de domingo a sábado, comparación de períodos, desglose de ventas por sucursal, impuestos registrados y descargas CSV, XLSX y resumen PDF | Prueba en navegador autenticado, conciliación de IVU y rentabilidad por artículo. Permanece el límite de cálculo síncrono de origen, sin índice de gran volumen |
 | Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, consulta de campañas y borrador patrocinado sin cobro | Ciclo de pago externo, edición y renovación de anuncios, métricas completas y distribución |
 | Mensajes | Conversaciones directas y retención por inactividad de siete días | Filtrar por nombre y no leídos, marcar lectura parcial, consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, avisos push, abuso y bloqueos E2E |
-| Reputación | Solicitudes de reseña y configuración | Lectura, respuesta y resolución por revisión | Solicitudes, denuncias, análisis y reportes completos |
+| Reputación | Solicitudes de reseña y configuración | Lectura, respuesta, resolución y análisis por puntuación, sede, período y estado | Solicitudes, denuncias y exportación de reportes |
 | Integraciones | Google, correo comercial, Stripe y ATH | Consulta de estado. Los indicadores guardados por sí solos no verifican entrega ni conectividad | Entrega, remitente, plantillas, diagnósticos externos y reautorización por proveedor |
 | Administración | Directorio, reportes, invitaciones, Complimentary y revocación | Filtros, auditoría de cambios y totales paginados de almacenamiento de sitio y autorizaciones por negocio | Soporte, suscripciones y piloto completos, categorías, templates, configuración global y salud de servicios |
 | Automatización | Funciones programadas de Netlify | Resumen del período cerrado, existencias bajas, productividad, próximos turnos, saldos pendientes, incidencias e indicadores de conexión. Alta, pausa, cambio, consulta y baja con revisión | Ejecución real, alertas salientes y recordatorios externos, seguimiento y diagnóstico activo |
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-81 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+90 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -115,7 +115,18 @@ wf_notifications comparte con el portal la función bilingüe de avisos de pedid
 
 wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro de la bandeja actual. Respeta el indicador truncated. wf_mark_messages_read necesita permiso de ejecución, identificador de solicitud, generación de la conversación y una marca de tiempo recibida. Se verifica la posición guardada sin marcar mensajes posteriores. Las conversaciones continúan siendo directas.
 
+## Catálogo, reseñas y presentación del sitio
+
+- wf_export_catalog devuelve datos estructurados y separa las cantidades de inventario. Continuar con la misma revisión. wf_import_catalog añade filas nuevas tras confirmación, inactivas por defecto. Se excluyen fotos, contadores y cambios tributarios. No es una copia de respaldo. Los identificadores y SKU duplicados detienen el lote.
+- wf_preview_prices calcula en centavos y excluye inactivos salvo indicación explícita. Revisar los precios y pasar changes y revision a wf_patch_catalog. Para una misma operación conservar el requestId. Se valida que duración y tiempo entre citas correspondan a servicios y los umbrales de existencias a productos.
+- wf_reviews calcula el promedio, distribución, respuestas y resoluciones antes de paginar. Los límites de fecha en milisegundos usan la última actualización, inicio incluido y fin excluido.
+- wf_preview_redesign describe las diferencias de configuración y las plantillas disponibles. Aplicar con wf_redesign y la revisión observada. Para recuperar tema, localizar la acción verificada en wf_design_history y pasar actionId, revisión actual y before como design a wf_restore_design. Se exige confirmación y se verifica de nuevo el origen antes de escribir. Solo cubre plantilla, estilo y colores de esta conexión. No restaura archivos, textos ni ajustes específicos de la plantilla.
+- Las pruebas aisladas detectaron falsos fallos de verificación por campos sin valor. Se usa la representación JSON antes de comparar la propuesta con el registro guardado. La edición parcial de Factory AI conserva los campos omitidos.
+
 ## Archivos del PR
+
+- `netlify/lib/chatgpt-catalog.mjs`
+- `netlify/lib/chatgpt-design-history.mjs`
 
 - `shared/commerce-notices.mjs`
 - `shared/commerce-notices.d.mts`
@@ -159,7 +170,7 @@ wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro d
 
 ## Inventario SDK · ejecución
 
-94 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+100 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas 
 
@@ -236,7 +247,10 @@ wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro d
 - `wf_customer_history`
 - `wf_customer_segment`
 - `wf_delete_message`
+- `wf_design_history`
 - `wf_edit_message`
+- `wf_export_catalog`
+- `wf_import_catalog`
 - `wf_import_promotion_media`
 - `wf_item_promotion`
 - `wf_mark_messages_read`
@@ -246,6 +260,8 @@ wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro d
 - `wf_operations_report`
 - `wf_pos_pending`
 - `wf_pos_status`
+- `wf_preview_prices`
+- `wf_preview_redesign`
 - `wf_preview_reschedule`
 - `wf_public_identity_check`
 - `wf_publish_item_promotion`
@@ -254,6 +270,7 @@ wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro d
 - `wf_reschedule_batch`
 - `wf_reschedule_status`
 - `wf_resolve_review`
+- `wf_restore_design`
 - `wf_reviews`
 - `wf_save_schedule`
 - `wf_schedules`

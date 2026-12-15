@@ -958,3 +958,156 @@ test('notice source window is disclosed and read-only scopes cannot change chat 
  assert.equal(result.rows.length,1);
  assert.equal(result.nextOffset,null);
 });
+test('catalog import is confirmed, append-only and idempotent with explicit inactive defaults',async t=>{
+ const f=await posFixture(t),items=[{id:'gel',type:'product',nameEn:'Gel',price:12.95,sku:'A-01',lowStockThreshold:2},
+   {id:'trim',type:'service',nameEn:'Trim',price:20,duration:45,bufferMinutes:10,requiresAppointment:true}];
+ const args={requestId:crypto.randomUUID(),input:{revision:1,items}};
+ const challenge=await f.call('wf_import_catalog',args);
+ assert.equal(challenge.status,'confirmation_required');
+ assert.equal((await getClientSite('tenant-a')).catalog.length,2);
+ const result=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ assert.equal(result.verified,true);
+ assert.equal((await f.call('wf_import_catalog',args)).verified,true);
+ const after=await getClientSite('tenant-a');
+ assert.deepEqual(after.catalog.slice(0,2),f.site.catalog);
+ assert.equal(after.catalog.length,4);
+ assert.equal(after.catalog[2].active,false);
+ assert.equal(after.catalog[3].duration,45);
+ assert.equal(after.catalog[3].bufferMinutes,10);
+ assert.equal(after.catalog[3].requiresAppointment,true);
+});
+test('catalog rejects stale, duplicate, over-limit and incompatible batches before any save',async t=>{
+ const f=await posFixture(t),row={id:'gel',type:'product',nameEn:'Gel',price:12,sku:'gel'};
+ for(const items of [[row,{...row,id:'cut'}],[row,{...row,id:'fresh',sku:'GEL'}],[row,row],
+   Array.from({length:99},(_,i)=>({...row,id:'a'+i,sku:'s'+i}))]){
+  assert((await f.call('wf_import_catalog',{requestId:crypto.randomUUID(),input:{revision:1,items}})).error);
+ }
+ assert((await f.call('wf_import_catalog',{requestId:crypto.randomUUID(),input:{revision:0,items:[row]}})).error);
+ assert((await f.call('wf_patch_catalog',{requestId:crypto.randomUUID(),input:{revision:1,changes:[{itemId:'cut',fields:{lowStockThreshold:5}}]}})).error);
+ assert.equal((await getClientSite('tenant-a')).revision,1);
+});
+test('catalog export is scoped, revision pinned and separated from inventory edits',async t=>{
+ const f=await posFixture(t),site=await getClientSite('tenant-a');
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...site,catalog:[...site.catalog,
+   {id:'gel',name:'Gel',type:'product',trackInventory:true,lowStockThreshold:3,inventory:2,price:6,internalNote:'private'}]});
+ const first=await f.call('wf_export_catalog',{limit:1});
+ assert.equal(first.nextOffset,1);
+ assert.equal((await f.call('wf_export_catalog',{offset:1,revision:first.revision})).items.length,2);
+ assert((await f.call('wf_export_catalog',{offset:1})).error);
+ assert((await f.call('wf_export_catalog',{siteId:'tenant-b'})).error);
+ const report=await f.call('wf_export_catalog',{lowStockOnly:true});
+ assert.equal(report.total,1);
+ assert.equal(report.inventory[0].quantity,2);
+ assert(!('inventory' in report.items[0]));
+ assert(!JSON.stringify(report).includes('private'));
+ const change=await f.call('wf_patch_catalog',{requestId:crypto.randomUUID(),input:{revision:1,changes:[
+   {itemId:'cut',fields:{duration:40,bufferMinutes:5}},{itemId:'gel',fields:{lowStockThreshold:1,sku:'Gel-01'}}]}});
+ assert.equal(change.verified,true);
+ assert((await f.call('wf_export_catalog',{offset:1,revision:first.revision})).error);
+ assert.equal((await f.call('wf_export_catalog',{lowStockOnly:true})).total,0);
+ const updated=await getClientSite('tenant-a');
+ assert.equal(updated.catalog[0].duration,40);
+ assert.equal(updated.catalog[2].inventory,2);
+});
+test('price preview rounds half cents, skips inactive and applies the returned changes once',async t=>{
+ const f=await posFixture(t),site=await getClientSite('tenant-a');
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...site,catalog:[{...site.catalog[0],price:10.05},{...site.catalog[1],active:false}]});
+ const {revision,prices,changes}=await f.call('wf_preview_prices',{type:'service',percent:10});
+ assert.equal(prices.length,1);
+ assert.equal(changes[0].fields.price,11.06);
+ assert.equal((await getClientSite('tenant-a')).catalog[0].price,10.05);
+ assert.equal((await f.call('wf_patch_catalog',{input:{revision,changes},requestId:crypto.randomUUID()})).verified,true);
+ assert.equal((await getClientSite('tenant-a')).catalog[0].price,11.06);
+ assert.equal((await getClientSite('tenant-a')).catalog[1].price,15);
+});
+test('review analysis filters by branch, time and reply before pagination and excludes foreign reviews',async t=>{
+ const f=await marketFixture(t),db=clientCommerceStore(),prefix='marketplace-reviews/'+f.site.slug+'/',row=await db.get(prefix+f.id+'.json',{type:'json'});
+ for(const [index,siteId] of ['tenant-a','tenant-b'].entries()){
+  const id=String(index).repeat(64);
+  await db.setJSON(prefix+id+'.json',{...row,id,siteId,updatedAt:12345,rating:5,reply:'Thanks',resolved:true,locationId:'north'});
+ }
+ const all=await f.call('wf_reviews',{limit:1});
+ assert.equal(all.total,2);
+ assert.equal(all.answered,1);
+ assert.equal(all.resolved,1);
+ assert.equal(all.average,3.5);
+ assert.equal(all.distribution[4].count,1);
+ const filtered=await f.call('wf_reviews',{locationId:'north',rating:5,answered:true,from:12345,until:12346});
+ assert.equal(filtered.total,1);
+ assert.equal((await f.call('wf_reviews',{until:12345})).total,0);
+ assert.equal((await f.call('wf_reviews',{answered:false})).average,2);
+});
+test('website preview, revision check and verified theme rollback preserve non-design records',async t=>{
+ const f=await posFixture(t),site=await getClientSite('tenant-a');
+ const design={...site.design,primary:'#112233',secondary:'#345678',style:'Modern',templateOverrides:{preserve:true}};
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...site,design});
+ const input={design:{primary:'#abcdef',style:'Bold',templateSlug:'northline-barber'}};
+ const preview=await f.call('wf_preview_redesign',{input});
+ assert.equal(preview.design.style,'Bold');
+ assert(preview.templates.includes('northline-barber'));
+ assert.equal((await getClientSite('tenant-a')).design.style,'Modern');
+ const apply=()=>f.call('wf_redesign',{input:{...input,revision:preview.revision},requestId:crypto.randomUUID()});
+ assert.equal((await apply()).verified,true);
+ assert((await apply()).error);
+ const beforeRestore=await getClientSite('tenant-a');
+ const history=await f.call('wf_design_history');
+ assert.equal(history.rows.length,1);
+ const [{actionId,before}]=history.rows;
+ assert.equal(before.primary,'#112233');
+ const restore=patch=>f.call('wf_restore_design',{requestId:crypto.randomUUID(),input:{actionId,design:before,revision:history.revision,...patch}});
+ assert((await restore({design:{...before,primary:'#111111'}})).error);
+ assert((await restore({actionId:crypto.randomUUID()})).error);
+ const challenge=await restore({});
+ assert.equal(challenge.status,'confirmation_required');
+ assert.equal((await getClientSite('tenant-a')).design.style,'Bold');
+ const result=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ assert.equal(result.verified,true);
+ const restored=await getClientSite('tenant-a');
+ assert.deepEqual(restored.design,design);
+ assert.deepEqual(restored.business,beforeRestore.business);
+ assert.deepEqual(restored.catalog,beforeRestore.catalog);
+ assert.equal((await f.call('wf_design_history')).rows.length,2);
+ assert((await f.call('wf_design_history',{siteId:'tenant-b'})).error);
+});
+test('history belongs to the originating grant and restore cannot overwrite concurrent edits',async t=>{
+ const f=await posFixture(t);
+ assert.equal((await f.call('wf_update_design',{requestId:crypto.randomUUID(),input:{value:{primary:'#334455'}}})).verified,true);
+ const {rows,revision}=await f.call('wf_design_history');
+ const second=client({...f,grant:{...f.grant,id:crypto.randomUUID()}});
+ assert.equal((await second.call('wf_design_history')).rows.length,0);
+ const input={actionId:rows[0].actionId,design:rows[0].before,revision};
+ const challenge=await f.call('wf_restore_design',{input,requestId:crypto.randomUUID()});
+ assert.equal(challenge.status,'confirmation_required');
+ await f.call('wf_update_design',{requestId:crypto.randomUUID(),input:{value:{primary:'#123456'}}});
+ assert((await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation})).error);
+ assert.equal((await getClientSite('tenant-a')).design.primary,'#123456');
+});
+test('new merchant tools respect role and scope boundaries',async t=>{
+ const f=await marketFixture(t);
+ const reads=['wf_design_history','wf_preview_redesign','wf_preview_prices','wf_export_catalog'];
+ const writes=['wf_restore_design','wf_import_catalog'];
+ f.grant.scopes=['webfactory.read','webfactory.propose'];
+ const names=(await f.list()).map(x=>x.name);
+ assert(reads.every(n=>names.includes(n)));
+ assert(writes.every(n=>!names.includes(n)&&!names.includes(n.replace('wf_','wf_prepare_'))));
+ f.grant.platform=true;
+ f.grant.siteId='';
+ f.user.roles=['admin'];
+ f.grant.scopes=['webfactory.read','webfactory.execute'];
+ const admin=(await f.list()).map(x=>x.name);
+ assert([...reads,...writes].every(n=>!admin.includes(n)));
+});
+test('a color preview and application leave omitted bilingual fields and feature flags unchanged',async t=>{
+ const f=await posFixture(t),site=await getClientSite('tenant-a');
+ site.business={name:'Shop',descriptionEs:'Hola',category:'Local'};
+ site.features={products:true,calendar:false};
+ await clientSiteStore().setJSON('sites/tenant-a.json',site);
+ const input={design:{primary:'#223344'}};
+ const preview=await f.call('wf_preview_redesign',{input});
+ assert.deepEqual(preview.changes.map(x=>x.field),['primary']);
+ assert((await f.call('wf_redesign',{input,requestId:crypto.randomUUID()})).verified);
+ const after=await getClientSite('tenant-a');
+ assert.deepEqual(after.business,site.business);
+ assert.deepEqual(after.features,site.features);
+ assert.equal(after.design.templateSlug,site.design.templateSlug);
+});

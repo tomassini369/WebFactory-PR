@@ -1,3 +1,5 @@
+import {restorePatch,checkRestore} from './chatgpt-design-history.mjs';
+import {appendCatalog} from './chatgpt-catalog.mjs';
 import {professionalPatch,catalogPatch,imagePatch,galleryPatch,playlistPatch} from './chatgpt-merchant.mjs';
 import crypto from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
@@ -9,14 +11,20 @@ import {normalizeClientSection,validateTeamPhotos} from '../functions/client-adm
 
 // Only explicit, existing configuration operations have a direct MCP writer.
 // Money, integration disconnection and account deletion retain their portal flows.
-export const executableOperations=['patch_employee','arrange_gallery','arrange_playlist','assign_uploaded_image','patch_catalog','update_slug','update_business','update_hours','update_catalog','update_employees','update_paymentRules','update_design','update_features','update_settings','redesign'];
+export const executableOperations=['restore_design','import_catalog','patch_employee','arrange_gallery','arrange_playlist','assign_uploaded_image','patch_catalog','update_slug','update_business','update_hours','update_catalog','update_employees','update_paymentRules','update_design','update_features','update_settings','redesign'];
 const proposalKey=id=>{if(!/^[a-f0-9-]{36}$/.test(id||''))throw oauthError('Invalid proposal.');return 'chatgpt/proposals/'+hash(id)+'.json'};
 export function configurationPatch(site,operation,input,user,membership){
+ // Use the same JSON representation for proposal, persistence and read-back.
+ return JSON.parse(JSON.stringify(buildPatch(site,operation,input,user,membership)));
+}
+function buildPatch(site,operation,input,user,membership){
  if(!executableOperations.includes(operation))throw oauthError('This operation requires its existing WebFactory portal flow.',403);
  if(operation==='patch_employee')return professionalPatch(site,input,user,membership);
  if(operation==='arrange_gallery')return galleryPatch(site,input);
  if(operation==='arrange_playlist')return playlistPatch(site,input);
  if(operation==='assign_uploaded_image')return imagePatch(site,input);
+ if(operation==='restore_design')return restorePatch(site,input);
+ if(operation==='import_catalog')return appendCatalog(site,input,user,membership);
  if(operation==='patch_catalog')return catalogPatch(site,input,user,membership);
  if(operation==='update_slug')return {slug:validatePublicSiteSlug(input.value)};
  if(operation==='redesign'){
@@ -88,6 +96,7 @@ export async function executeConfirmedProposal(id,user,connection){
   const live=await getGrant(store,p.grantId);
   if(!live.scopes.includes('webfactory.execute'))throw oauthError('Execute permission revoked.',403);
   await authorizeGrant(live,user,p.siteId,operationCapability(parseOperation(p.operation,p.input).op,p.input));
+  if(p.operation==='restore_design')await checkRestore(live,user,site,p.input);
   const patch=configurationPatch(site,p.operation,p.input,user,membership);
   if(patch.employees)await validateTeamPhotos(site,patch.employees);
   if(p.operation==='update_slug')await renameClientSiteSlug(p.siteId,patch.slug,p.siteRevision);

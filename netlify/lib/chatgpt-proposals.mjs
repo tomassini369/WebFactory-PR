@@ -1,3 +1,4 @@
+import {checkRestore} from './chatgpt-design-history.mjs';
 import {applyMoves,checkBookingLink} from './chatgpt-agenda.mjs';
 import {executableOperations,proposalSnapshot,proposalDigest} from './chatgpt-execution.mjs';
 import crypto from 'node:crypto';
@@ -44,6 +45,7 @@ export async function prepareProposal(grant,user,{operation,siteId,input,request
  if(!grant.scopes.includes('webfactory.propose')&&!grant.scopes.includes('webfactory.execute'))throw oauthError('This connection is read-only.',403);
  if(!/^[a-f0-9-]{36}$/.test(requestId||''))throw oauthError('A UUID requestId is required for safe retries.');
  const {op,input:parsed}=parseOperation(operation,input),target=grant.platform?siteId:grant.siteId;
+ if(op.merchantOnly&&grant.platform)throw oauthError('Owner connection required.',403);
  if(!grant.platform&&siteId&&siteId!==target)throw oauthError('Cross-business access denied.',403);
  if(!target&&!['invite_trial','invite_complimentary'].includes(operation))throw oauthError('Select a business siteId.');
  const {site,membership}=await authorizeGrant(grant,user,target,operationCapability(op,parsed),op);
@@ -51,6 +53,7 @@ export async function prepareProposal(grant,user,{operation,siteId,input,request
  const fingerprint=hash(JSON.stringify({operation,siteId:target,input:parsed}));
  const old=await store.get(proposalKey(id),{type:'json'});
  if(old){if(old.fingerprint!==fingerprint)throw oauthError('Use a new requestId for changed instructions.',409);return {id:old.id,status:old.status,approvalUrl:origin+'/chatgpt?proposal='+old.id};}
+ if(operation==='restore_design')await checkRestore(grant,user,site,parsed);
  const preview=operation==='redesign'?publicClientSite(redesignSite(site,parsed)):null;
  const ledger=operation==='accounting_entry'?await clientCommerceStore().get(`${target}/accounting/ledger.json`,{type:'json'}):null;
  const checksBooking=['reschedule_booking','mark_no_show','confirm_attendance'].includes(operation);

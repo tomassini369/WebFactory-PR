@@ -182,13 +182,24 @@ export function registerMarketplace({ tool, grant, user, origin, access, siteId 
   });
   tool(
     'wf_reviews',
-    'Published experience reviews and rating summary for this business.' + untrusted,
-    z.object({ siteId, ...page }).strict(),
+    'Published reviews. Rating distribution, average and response counts refer to the entire filtered set before pagination.' + untrusted,
+    z.object({ siteId, ...page, rating: z.number().int().min(1).max(5).optional(),
+      locationId: z.string().min(1).max(120).optional(), answered: z.boolean().optional(),
+      resolved: z.boolean().optional(), from: sent.optional(), until: sent.optional() }).strict(),
     async (args) => {
       const { site } = await access(args, 'marketing');
-      const { reviews: rows } = await call(site, reviews);
+      if (args.from && args.until && args.from >= args.until) throw oauthError('Invalid period.');
+      const { reviews: published } = await call(site, reviews);
+      const rows = published.filter(r => (!args.rating || r.rating === args.rating) &&
+        (!args.locationId || r.locationId === args.locationId) &&
+        (args.answered === undefined || !!r.reply === args.answered) &&
+        (args.resolved === undefined || !!r.resolved === args.resolved) &&
+        (!args.from || r.date >= args.from) && (!args.until || r.date < args.until));
       return {
         ...paged(rows, args),
+        distribution: [1,2,3,4,5].map(rating => ({rating,count:rows.filter(r=>r.rating===rating).length})),
+        resolved: rows.filter(r=>r.resolved).length,
+        answered: rows.filter(r=>r.reply).length,
         average: rows.length ? rows.reduce((a, r) => a + r.rating, 0) / rows.length : null,
         unanswered: rows.filter((r) => !r.reply).length,
       };

@@ -1,3 +1,4 @@
+import { timing, stock } from './chatgpt-catalog.mjs';
 import { siteCanPublishMusic, normalizeSiteMusic } from '../../shared/site-music.mjs';
 import { z } from 'zod';
 import { oauthError, hash } from './chatgpt-oauth.mjs';
@@ -95,7 +96,7 @@ export const batchFields = z
             itemId: id,
             fields: z
               .object({
-                ...localized,
+                ...localized, ...timing, ...stock, sku: z.string().trim().max(120).optional(),
                 active: z.boolean().optional(),
                 price: z.number().nonnegative().max(1000000).multipleOf(0.01).optional(),
               })
@@ -115,6 +116,8 @@ export function catalogPatch(site, input, user, membership) {
   for (const { itemId, fields } of input.changes) {
     if (changes.has(itemId) || !Object.keys(fields).length) throw oauthError('Duplicate or empty edit.');
     const item = unique(catalog, itemId);
+    const incompatible = item.type === 'product' ? timing : stock;
+    if (Object.keys(fields).some(k=>Object.hasOwn(incompatible,k))) throw oauthError('Incompatible catalog fields.');
     const normalized = normalizeClientSection(site, 'catalog', [{ ...item, ...fields }], user, membership)[0];
     if (!normalized || normalized.id !== itemId) throw oauthError('Invalid catalog edit.');
     const next = { ...item };
@@ -123,7 +126,12 @@ export function catalogPatch(site, input, user, membership) {
     if (fields.descriptionEn !== undefined) next.description = normalized.description;
     changes.set(itemId, next);
   }
-  return { catalog: catalog.map((x) => changes.get(x.id) || x) };
+  const result = catalog.map(x => changes.get(x.id) || x);
+  for (const {itemId,fields} of input.changes) {
+    if (fields.sku && result.some(x=>x.id!==itemId && String(x.sku||'').trim().toLowerCase()===fields.sku.toLowerCase()))
+      throw oauthError('Duplicate SKU.',409);
+  }
+  return { catalog: result };
 }
 
 export function reportPage(report, { offset = 0, limit = 50, snapshot }) {

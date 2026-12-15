@@ -1,3 +1,5 @@
+import {restoreFields} from './chatgpt-design-history.mjs';
+import {importFields} from './chatgpt-catalog.mjs';
 import {reportCapabilities} from './chatgpt-reporting.mjs';
 import {moves} from './chatgpt-agenda.mjs';
 import {POS_PROFILES} from './pos-capabilities.mjs';
@@ -19,7 +21,8 @@ const accountingEntry=z.discriminatedUnion('type',[
  z.object({...entryBase,type:z.literal('void'),targetId,note:z.string().min(1).max(300)})
 ].map(schema=>schema.strict()));
 const redesignInput=z.object({
- business:z.object({nameEn:z.string().max(180).optional(),nameEs:z.string().max(180).optional(),descriptionEn:z.string().max(1800).optional(),descriptionEs:z.string().max(1800).optional(),category:z.string().max(180).optional()}).strict().optional(),
+ revision:z.number().int().nonnegative().optional(),
+ business:z.object({nameEn:z.string().trim().min(1).max(180).optional(),nameEs:z.string().max(180).optional(),descriptionEn:z.string().max(1800).optional(),descriptionEs:z.string().max(1800).optional(),category:z.string().max(180).optional()}).strict().optional(),
  design:z.object({templateSlug:z.enum(['',...factoryDesignOptions.templates]).optional(),style:z.enum(factoryDesignOptions.styles).optional(),primary:z.string().regex(/^#[a-fA-F0-9]{6}$/).optional(),secondary:z.string().regex(/^#[a-fA-F0-9]{6}$/).optional()}).strict(),
  features:z.object(Object.fromEntries(factoryDesignOptions.features.map(k=>[k,z.boolean().optional()]))).strict().optional()
 }).strict();
@@ -43,6 +46,8 @@ add('arrange_playlist','website','client-admin',playlistFields,{method:'PATCH',d
 add('assign_uploaded_image','website','client-admin',imageFields,{method:'PATCH'});
 operations.assign_uploaded_image.internal=true;
 add('patch_employee','employees','client-admin',professionalFields,{method:'PATCH',description:'Edit one professional at the exact business revision. Preserve their calendar, photo, schedule, and other staff. Supplied timeOff and assignments replace those arrays in full.'});
+add('import_catalog','catalog','client-admin',importFields,{method:'PATCH',owner:true,confirmation:'sensitive',description:'Append new structured products or services at the exact revision. Defaults to inactive. Does not import inventory counts, tax overrides or images. Existing IDs and duplicate SKUs rejected. Confirm once for the batch.'});
+operations.import_catalog.merchantOnly=true;
 add('patch_catalog','catalog','client-admin',batchFields,{method:'PATCH',description:'Atomically edit up to 100 existing products/services by ID at the exact wf_business revision. Price in USD. Omitted fields are preserved. Never repeat with a different requestId after a timeout.'});
 const offerFields={itemId:z.string().min(1).max(160),offerRevision:z.number().int().nonnegative()};
 add('publish_item_promotion','marketing','marketplace-promotions',z.object({...offerFields,title:z.string().trim().min(1).max(90),terms:z.string().trim().min(1).max(500),start:z.number().int().positive(),end:z.number().int().positive()}).strict(),{action:'publish',description:'Publish an expressly authorized organic catalog offer, using the real item price and Unix milliseconds. Future start schedules visibility.'});
@@ -83,6 +88,8 @@ add('reschedule_booking','bookings','reschedule',z.object({transactionId:z.strin
 add('create_checkout','orders','create-client-checkout',z.object({customer:value,items:z.array(value).optional(),booking:value.optional(),locationId:z.string().optional(),paymentMethod:z.enum(['stripe','ath','in_person']).optional(),lang:z.enum(['en','es']).optional()}).strict(),{confirmation:'sensitive',description:'Create an order/booking using current price, availability and payment rules. External checkout remains manual.'});
 add('cancel_subscription_renewal','billing','cancel-subscription-renewal',z.object({}).strict(),{owner:true,confirmation:'sensitive'});
 add('accounting_entry','analytics','client-business-accounting',z.object({entry:accountingEntry}).strict(),{owner:true,confirmation:'accounting',description:'Record operating costs or commercial allocations. Salary and workforce writes are archived.'});
+add('restore_design','website','client-admin',restoreFields,{method:'PATCH',owner:true,confirmation:'sensitive',description:'Restore only the earlier template, style and colors from wf_design_history using its exact before values as design. Requires confirmation. Content, overrides and business records are preserved.'});
+operations.restore_design.merchantOnly=true;
 add('redesign','website','redesign',redesignInput,{description:'Apply Factory AI-compatible website configuration. Never replace catalog, employees, transactions or integrations.'});
 for(const [name,endpoint] of [['invite_trial','create-trial-invite'],['invite_complimentary','create-complimentary-invite']])add(name,'platform',endpoint,z.object({email:z.string().email(),language:z.enum(['en','es']).optional()}).strict(),{platform:true,description:'Send a platform invitation email.'});
 add('revoke_complimentary','platform','manage-complimentary-access',z.object({}).strict(),{platform:true,action:'revoke',confirmation:'sensitive'});
@@ -104,10 +111,20 @@ export async function authorizeGrant(grant,user,siteId='',capability='overview',
 export function parseOperation(name,input){const op=Object.hasOwn(operations,name)&&operations[name];if(!op)throw oauthError('Operation not available.');assertSafeInput(input);const parsed=op.fields.safeParse(input);if(!parsed.success)throw oauthError('Invalid operation fields: '+parsed.error.issues.map(i=>i.path.join('.')+': '+i.message).join('; ').slice(0,600));return {op,input:parsed.data};}
 export function operationCapability(op,input){if(op.internal)return mediaCapability(input.target.kind);if(['complete','cancel','mark_paid','recover_ath','invite_customer','sync_calendar'].includes(op.name))return input.kind==='booking'?'bookings':'orders';if(op.name==='create_checkout'&&input.booking)return 'bookings';return op.capability;}
 export function redesignSite(site,input){
+ if(input.revision!==undefined && input.revision!==site.revision)throw oauthError('Refresh design preview.',409);
  const proposal=sanitizeFactoryProposal({business:{...site.business,nameEn:site.business?.nameEn||site.business?.name,descriptionEn:site.business?.descriptionEn||site.business?.description,...input.business},design:{...site.design,...input.design},features:{...site.features,...input.features}});
- const {templateSlug,style,primary,secondary}=proposal.design;
- // Deliberately leave all operational entities and integration settings untouched.
- return {...site,business:{...site.business,...proposal.business,name:proposal.business.nameEn||site.business.name,description:proposal.business.descriptionEn||site.business.description},design:{...site.design,templateSlug,templateRoute:templateSlug?`/templates/${templateSlug}`:'',mode:templateSlug?'template_base':'custom',preserveTemplateStructure:Boolean(templateSlug),style,primary,secondary},features:{...site.features,...proposal.features}};
+ const business={...site.business},design={...site.design},features={...site.features};
+ for(const field of Object.keys(input.business||{}))business[field]=proposal.business[field];
+ if(input.business?.nameEn!==undefined)business.name=business.nameEn||site.business.name;
+ if(input.business?.descriptionEn!==undefined)business.description=business.descriptionEn;
+ for(const field of Object.keys(input.features||{}))features[field]=proposal.features[field];
+ for(const field of Object.keys(input.design||{}))design[field]=proposal.design[field];
+ if(input.design?.templateSlug!==undefined && design.templateSlug!==site.design?.templateSlug){
+  const slug=design.templateSlug;
+  Object.assign(design,{templateRoute:slug?'/templates/'+slug:'',mode:slug?'template_base':'custom',
+    preserveTemplateStructure:Boolean(slug),templateName:'',templateCategory:''});
+ }
+ return {...site,business,design,features};
 }
 export const readCollections={kitchen:'kitchen',waitlist:'bookings',orders:'orders',bookings:'bookings',customers:'customers',receipts:'payments','payment-links':'payments','inventory-movements':'catalog','review-requests':'marketing'};
 export async function listRecords(siteId,collection,{limit=50,offset=0,query='',includeCompleted=false,locationId:locationFilter}={},timezone='America/Puerto_Rico'){

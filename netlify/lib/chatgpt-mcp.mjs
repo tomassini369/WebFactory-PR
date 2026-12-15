@@ -1,5 +1,7 @@
 import {reportCapabilities,operationReport,comparePeriods,branchSales,customerSegment,customerHistory} from './chatgpt-reporting.mjs';
 import {moves,previewMoves} from './chatgpt-agenda.mjs';
+import {registerDesignHistory} from './chatgpt-design-history.mjs';
+import {registerCatalog} from './chatgpt-catalog.mjs';
 import {registerMarketplace} from './chatgpt-marketplace.mjs';
 import {destination,reportPage,adminResourcePage} from './chatgpt-merchant.mjs';
 import {getExecutableProposal,cancelExecutableProposal} from './chatgpt-execution.mjs';
@@ -11,7 +13,7 @@ import Stripe from 'stripe';
 import {loadPlatformRevenue} from './platform-revenue.mjs';
 import {bookingAvailabilityForDate,bookingAvailabilityForMonth} from './booking-engine.mjs';
 import {createAdminOverviewHandler} from '../functions/webfactory-admin-overview.mjs';
-import {operations,authorizeGrant,businessView,listRecords,readCollections,platformBusinesses,accountingForSite,safeOutput} from './chatgpt-operations.mjs';
+import {operations,redesignSite,authorizeGrant,businessView,listRecords,readCollections,platformBusinesses,accountingForSite,safeOutput} from './chatgpt-operations.mjs';
 import {prepareProposal,proposalKey} from './chatgpt-proposals.mjs';
 import {clientOAuthStore,clientAssetStore} from './client-store.mjs';
 import {oauthError} from './chatgpt-oauth.mjs';
@@ -127,6 +129,8 @@ export async function serveMcp(request,grant,user,context={}){
   const {listSchedules}=await import('./chatgpt-schedules.mjs');
   return safeOutput(await listSchedules(grant,user));
  });
+ if(!grant.platform) registerDesignHistory({tool,siteId,access,user,grant,preview:redesignSite,fields:operations.redesign.fields});
+ if(!grant.platform) registerCatalog({tool,access,siteId});
  registerMarketplace({tool,grant,user,origin,access,siteId});
  tool('wf_connection','Show the authorized connection scope, expiry and management portal.',z.object({}),async()=>({...(grant.platform?{email:user.email,siteId:grant.siteId}:{}),platform:grant.platform,scopes:grant.scopes,expiresAt:grant.expiresAt,reviewUrl:origin+'/chatgpt',manualPortal:origin+(grant.platform?'/webfactory-admin':'/client-admin')}));
  tool('wf_business','Read the selected business configuration. Platform administrators must specify siteId.',z.object({siteId}),async args=>{const a=await access(args);return businessView(a.site,a.membership);});
@@ -234,7 +238,8 @@ export async function serveMcp(request,grant,user,context={}){
  }
  if(!grant.scopes.includes('webfactory.execute')&&grant.scopes.includes('webfactory.propose'))for(const [name,op] of Object.entries(operations)){
   if(op.internal||(op.platform&&!grant.platform)||(op.merchantOnly&&grant.platform))continue;
-  if(["schedule","agenda-batch"].includes(op.endpoint))continue; // Jobs require a live execution grant even after approval.
+  // These operations have no standalone portal executor.
+  if(["schedule","agenda-batch"].includes(op.endpoint)||['restore_design','import_catalog'].includes(name))continue;
   tool('wf_prepare_'+name,(op.description||name)+' Preview-only connection: prepare a proposal without applying it.',z.object({siteId,requestId:z.string().uuid().describe('New UUID for a new instruction; reuse exactly for retries.'),input:op.fields}),args=>prepareProposal(grant,user,{...args,operation:name},origin),true);
  }
  if(grant.scopes.includes('webfactory.execute'))tool('wf_confirm_action','Execute one sensitive action only after the user typed the exact required confirmation phrase in this chat. Pass the unchanged confirmationId returned by the original direct tool and the exact text provided by the user. Never fabricate confirmation text.',z.object({confirmationId:z.string().regex(/^[a-f0-9-]{36}$/),confirmationText:z.string().min(1).max(160)}).strict(),args=>confirmDirectAction(grant,user,args,request,context),true,true);
