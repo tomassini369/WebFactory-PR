@@ -22,9 +22,9 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Catálogo | Actualización de catálogo e inventario | Edición de 1 a 100 elementos existentes por ID con precio, activación y textos bilingües, rechazo conjunto de cambios inválidos | Importar y exportar, variantes, categorías, descuentos, validación de márgenes y cambios de más de 100 |
 | Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia, lista de espera y reprogramación de hasta cinco citas | Alta integral, recurrencia, reasignación, bloqueos y vacaciones completos, comunicaciones y recuperación automática de lotes |
 | Personal y sucursales | Equipo, invitación y revocación | Edición parcial con servicios, ubicaciones, límites y ausencias. Pruebas de preservación de calendario | Alta y baja completas en QA, productividad, inventario entre sedes y delegación por rol. Escrituras de nómina archivadas en origen |
-| CRM | Clientes, pedidos, citas, recibos | Búsqueda acotada y conversación directa con cliente elegible | Segmentación, saldos consolidados, exportación autorizada, seguimiento y fidelización |
+| CRM | Clientes, pedidos, citas, recibos | Búsqueda, conversación directa, etiquetas, frecuencia, inactividad e historial vinculado | Saldos consolidados, exportación autorizada, seguimiento y fidelización |
 | POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Ajustes de cajero, Display y kiosco, consulta de sesiones, latido y ventas en proceso con control por plan | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
-| Finanzas | Libro, ingresos y costos | Paginación con huella del informe, prueba de 1,103 filas y rechazo si cambia. Semana de domingo a sábado | Exportaciones PDF, CSV y Excel, IVU, rentabilidad y comparativas. Permanece el límite de cálculo síncrono de origen, sin índice de gran volumen |
+| Finanzas | Libro, ingresos y costos | Paginación con huella del informe, prueba de 1,103 filas y rechazo si cambia. Semana de domingo a sábado, comparación de períodos, desglose de ventas por sucursal, impuestos registrados y descargas CSV, XLSX y resumen PDF | Prueba en navegador autenticado, conciliación de IVU y rentabilidad por artículo. Permanece el límite de cálculo síncrono de origen, sin índice de gran volumen |
 | Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, consulta de campañas y borrador patrocinado sin cobro | Ciclo de pago externo, edición y renovación de anuncios, métricas completas, distribución y moderación |
 | Mensajes | Conversaciones directas y retención por inactividad de siete días | Consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, notificaciones, abuso y bloqueos E2E |
 | Reputación | Solicitudes de reseña y configuración | Lectura, respuesta y resolución por revisión | Solicitudes, denuncias, análisis y reportes completos |
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-70 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+73 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -89,7 +89,18 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - Pruebas aisladas con almacenamiento en memoria. Se comprobó el cambio de dos citas con una confirmación, reintento sin duplicación, solapamiento por margen, rechazo de enlaces cruzados, cancelación concurrente, cuatro informes programados, cambio de plan y protección de datos. No hubo llamadas a Google Calendar ni envíos externos. Falta ejecución programada real.
 - En una cuenta aislada pedir «Revisa la agenda de las próximas 24 horas», luego «Comprueba estos dos cambios de hora sin ejecutarlos». Comparar el resultado con el portal y revisar las comunicaciones previstas antes de confirmar. La conexión principal sigue en producción.
 
+## Cuarta fase · Clientes e informes contables
+
+- wf_customer_segment filtra frecuencia combinada, días sin actividad y etiquetas. wf_customer_history solo incluye movimientos vinculados por identificador de cliente o marca de aplicación al cliente. No atribuye compras por nombre ni muestra notas privadas. El plan controla la exposición de pagos y órdenes. Probar con «Busca clientes con cuatro o más visitas y al menos 60 días sin actividad».
+- wf_compare_periods reutiliza un solo conjunto de datos para calcular ambos intervalos y su diferencia. wf_branch_sales separa empleado, ubicación y moneda. El impuesto es el registrado y los reembolsos se distribuyen proporcionalmente para estimar ingresos, según las reglas del portal. No atribuye gastos generales a sucursales.
+- wf_accounting incluye enlaces para descargar el detalle en CSV o Excel y un resumen de una página en PDF. Las descargas requieren sesión válida en el portal y permisos del negocio. El identificador del informe detecta cambios y no otorga acceso. Se rechazan archivos de más de 4,000,000 bytes y se debe reducir el período. La descarga directa dentro de ChatGPT sin sesión del portal no se ha habilitado.
+- Se usaron pdf-lib y las funciones de compresión de Node 22 sin nuevas dependencias. Validación local con 1,103 ventas de prueba. openpyxl verificó filas, totales y texto literal en lugar de fórmulas. PyMuPDF verificó importe y recuento en el resumen y permitió inspección visual. El primer archivo de Excel tenía un error en el tipo de contenido. Se corrigió y se agregó cobertura de regresión. Falta validar la descarga en sesión real y abrirla en Excel y Safari.
+- Probar con «Compara los últimos dos meses cerrados. Separa las ventas por sucursal y dame los tres enlaces del último mes». No reenviar enlaces privados.
+
 ## Archivos del PR
+
+- `netlify/functions/client-business-accounting.mjs`
+- `netlify/lib/accounting-files.mjs`
 
 - `netlify/lib/chatgpt-agenda.mjs`
 - `netlify/lib/chatgpt-reporting.mjs`
@@ -114,7 +125,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ## Inventario SDK · ejecución
 
-87 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+91 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas 
 
@@ -182,10 +193,14 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ### Solo comerciante 
 
+- `wf_branch_sales`
 - `wf_cancel_storefront_checkout`
+- `wf_compare_periods`
 - `wf_configure_kiosk`
 - `wf_configure_pos`
 - `wf_create_ad_draft`
+- `wf_customer_history`
+- `wf_customer_segment`
 - `wf_delete_message`
 - `wf_edit_message`
 - `wf_import_promotion_media`

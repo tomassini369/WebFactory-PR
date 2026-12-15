@@ -726,3 +726,85 @@ test('operational reports mark truncation and reject foreign ledger rows',async 
  await db.setJSON('tenant-a/orders/invalid.json',{siteId:'other',kind:'order',paymentStatus:'pending'});
  assert((await pending()).error);
 });
+
+test('period comparisons use the portal estimates, keep branches separate and invalidate changed pages',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),siteId=f.site.siteId;
+ const sale=(id,locationId,amountTotal,extra={})=>db.setJSON(siteId+'/orders/'+id+'.json',{transactionId:id,siteId,kind:'order',locationId,employeeId:'staff',paymentStatus:'paid',amountTotal,tax:100,tip:50,createdAt:'2026-11-10T16:00:00Z',...extra});
+ await sale('a','north',1150);
+ await sale('b','south',2300,{paymentStatus:'partially_refunded',refundedAmount:1150,tax:200,tip:100});
+ await sale('c','south',650,{createdAt:'2026-10-03T15:00:00Z'});
+ const current={from:'2026-11-01',to:'2026-11-30'},previous={from:'2026-10-01',to:'2026-10-31'};
+ const result=await f.call('wf_compare_periods',{current,previous});
+ assert.equal(result.current.summary.estimatedRevenueCents,2000);
+ assert.equal(result.delta.estimatedRevenueCents,1500);
+ assert.equal(result.delta.taxCents,200);
+ const first=await f.call('wf_branch_sales',{...current,limit:1});
+ assert.equal(first.report.rows[0].locationId,'north');
+ assert.equal(first.nextOffset,1);
+ const next=()=>f.call('wf_branch_sales',{...current,limit:1,snapshot:first.snapshot,offset:first.nextOffset});
+ assert.equal((await next()).report.rows[0].refundCents,1150);
+ await sale('b','south',3200);
+ assert((await next()).error);
+});
+test('CRM filters and linked history exclude private notes, fuzzy matches and unauthorized order amounts',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),siteId=f.site.siteId,customerId='cust-one';
+ const marker=crypto.createHash('sha256').update('a').digest('hex');
+ const customer={siteId,customerId,name:'Example',bookingCount:1,orderCount:3,lastActivityAt:'2020-01-01T12:00:00Z',notes:'excluded',tags:['VIP'],appliedTransactions:{[marker]:'excluded'}};
+ await db.setJSON(siteId+'/v3/customers/'+customerId+'.json',customer);
+ await db.setJSON(siteId+'/v3/customers/cust-two.json',{...customer,customerId:'cust-two',lastActivityAt:new Date().toISOString()});
+ const selected=await f.call('wf_customer_segment',{minVisits:4,tag:'vip',inactiveDays:60});
+ assert.equal(selected.customers.length,1);
+ assert(!JSON.stringify(selected).includes('excluded'));
+ for(const [id,kind,link] of [['a','order',null],['b','booking',customerId],['c','order','another'],['d','booking',null]]){
+  await db.setJSON(siteId+'/'+kind+'s/'+id+'.json',{siteId,transactionId:id,kind,customerId:link,customer:{name:'Example'},amountTotal:1000,notes:'excluded'});
+ }
+ const history=()=>f.call('wf_customer_history',{customerId});
+ const report=await history();
+ assert.deepEqual(report.report.rows.map(x=>x.transactionId),['a','b']);
+ assert(!JSON.stringify(report).includes('excluded'));
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{subscriptionStatus:'active',tier:'basic'}});
+ const limited=await history();
+ assert.deepEqual(limited.report.rows,[{kind:'booking',transactionId:'b'}]);
+ assert((await f.call('wf_branch_sales',{from:'2026-01-01',to:'2026-01-31'})).error);
+});
+
+test('accounting exports share the snapshot, require owner access and reject changed reports',async t=>{
+ const f=await posFixture(t),siteId=f.site.siteId,db=clientCommerceStore();
+ const {createAccountingHandler}=await import('../functions/client-business-accounting.mjs');
+ const {PDFDocument}=await import('pdf-lib');
+ const handler=createAccountingHandler({authorize:async(id,roles)=>{
+  assert.equal(id,siteId);assert.deepEqual(roles,['owner']);
+  return {site:await getClientSite(id),user:f.user};
+ }});
+ const write=amountTotal=>db.setJSON(siteId+'/orders/order.json',{siteId,kind:'order',transactionId:'order',createdAt:'2026-12-11T12:00:00Z',paymentStatus:'paid',amountTotal,tax:100});
+ await write(1234);
+ const response=await f.call('wf_accounting',{from:'2026-12-01',to:'2026-12-31',lang:'es'});
+ assert.equal(response.report.summary.estimatedRevenueCents,1134);
+ const files=[response.completeExportUrl,response.workbookUrl,response.summaryPdfUrl];
+ for(const url of files){
+  const res=await handler(new Request(url));
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get('cache-control'),'private, no-store');
+  const data=Buffer.from(await res.arrayBuffer());
+  if(url===files[0])assert(data.toString().includes('11.34'));
+  if(url===files[1]){
+   const {inflateRawSync,crc32}=await import('node:zlib'),parts=new Map();
+   let offset=0;
+   while(data.readUInt32LE(offset)===0x04034b50){
+    const length=data.readUInt32LE(offset+18),start=offset+30+data.readUInt16LE(offset+26);
+    const raw=inflateRawSync(data.subarray(start,start+length));
+    assert.equal(crc32(raw),data.readUInt32LE(offset+14));
+    parts.set(data.subarray(offset+30,start).toString(),raw.toString());
+    offset=start+length;
+   }
+   assert(parts.get('[Content_Types].xml').includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'));
+   assert(parts.get('xl/worksheets/sheet1.xml').includes('<v>11.34</v>'));
+   assert(parts.get('xl/workbook.xml').includes('name="Ventas"'));
+  }
+  if(url===files[2])assert.equal((await PDFDocument.load(data)).getPageCount(),1);
+ }
+ const denied=createAccountingHandler({authorize:async()=>{throw Object.assign(new Error('Denied'),{status:403})}});
+ assert.equal((await denied(new Request(files[1]))).status,403);
+ await write(900);
+ for(const url of files)assert.equal((await handler(new Request(url))).status,409);
+});

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { membershipAllowsCapability } from '../../shared/membership-plans.mjs';
 import { assertSameOrigin, errorResponse, requireSiteAccess } from '../lib/client-auth.mjs';
 import { clientCommerceStore } from '../lib/client-store.mjs';
 import {importApprovedShift} from '../lib/workforce-accounting.mjs';
@@ -52,7 +54,23 @@ export function createAccountingHandler({authorize=requireSiteAccess,getStore=cl
     }
     const transactions=await loadAccountingTransactions(store,site.siteId);
     const report=accountingReport(ledger,transactions,site,url.searchParams.get('from'),url.searchParams.get('to'),url.searchParams.get('employeeId')||'');
-    if(url.searchParams.get('format')==='csv')return new Response(reportCsv(report,ledger),{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="business-accounting.csv"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+    const format=url.searchParams.get('format'),snapshot=url.searchParams.get('snapshot');
+    if(['csv','xlsx','pdf'].includes(format)){
+      if(!membershipAllowsCapability(site,'analytics'))throw fail('Report unavailable for this plan.',403);
+      if(snapshot!==null&&snapshot!==createHash('sha256').update(JSON.stringify(report)).digest('hex'))
+        throw fail('Report changed. Request a fresh link. / El informe cambió. Solicita otro enlace.',409);
+      const es=url.searchParams.get('lang')==='es';
+      const types={csv:'text/csv; charset=utf-8',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pdf:'application/pdf'};
+      if(format!=='csv'&&report.sales.some(r=>r.currency!=='usd'))throw fail('Review currencies separately.',409);
+      let content;
+      if(format==='csv')content=reportCsv(report,ledger);
+      else{
+        const {accountingPdf,accountingWorkbook}=await import('../lib/accounting-files.mjs');
+        content=format==='pdf'?await accountingPdf(report,es):accountingWorkbook(report,ledger,es);
+      }
+      if(Buffer.byteLength(content)>4000000)throw fail('Select a shorter period. / Selecciona un período más corto.',413);
+      return new Response(content,{headers:{'Content-Type':types[format],'Content-Disposition':'attachment; filename="business-accounting-'+report.from+'-'+report.to+'.'+format+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
+    }
     return Response.json({ok:true,revision:ledger.revision,report},{headers:{'Cache-Control':'private, no-store'}});
   }catch(error){if(error instanceof SyntaxError)return errorResponse(fail('Invalid JSON request.'));return errorResponse(error);}
 };
