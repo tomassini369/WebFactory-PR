@@ -9,8 +9,8 @@ import {clientAssetStore,clientCommerceStore,clientSiteStore,getClientSiteBySlug
 import {publicClientSite} from '../lib/client-store.mjs';
 import {discoverableSite,consumerKey,publicConsumer} from '../lib/marketplace.mjs';
 import {stripeRuntimeState} from '../lib/stripe-runtime.mjs';
-import {mediaView,adKey,adId,adFail,adText,saveAd,adRows,publicAds,adCheckout,settleAdEvent,validOffer,offerKey} from '../lib/marketplace-ads.mjs';
-const view=(row,admin)=>({media:mediaView(row,admin?'&review=1':'&own=1'),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,slug:row.slug,brand:row.brand,municipality:row.municipality,category:row.category,siteId:row.siteId,title:row.title,body:row.body,status:row.status,moderation:row.moderation,reason:row.reason||'',createdAt:row.createdAt,hasSession:Boolean(row.checkoutId),paidAt:row.paidAt||null,endsAt:row.endsAt||null,revision:row.revision,offer:row.offer});
+import {campaignState,discardablePlacement,mediaView,adKey,adId,adFail,adText,saveAd,adRows,publicAds,adCheckout,settleAdEvent,validOffer,offerKey} from '../lib/marketplace-ads.mjs';
+const view=(row,admin)=>({media:mediaView(row,admin?'&review=1':'&own=1'),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,slug:row.slug,brand:row.brand,municipality:row.municipality,category:row.category,siteId:row.siteId,title:row.title,body:row.body,status:campaignState(row),createdAt:row.createdAt,hasSession:Boolean(row.checkoutId),paidAt:row.paidAt||null,endsAt:row.endsAt||null,revision:row.revision,offer:row.offer});
 const env=k=>globalThis.Netlify?.env?.get(k)||'';
 // The cross-preview fixture is supplemental; an outage must not hide native campaigns.
 async function readPilot(lookup){
@@ -65,7 +65,7 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
   if(isAdmin)throw adFail('Use the business owner portal.');if(!validOffer(offer)||input.offerVersion!==offer.version||input.accepted!==true)throw adFail('An approved offer and explicit acceptance are required.',409);
   if(!external){const business=await site(input.slug);if(!discoverableSite(business)||business.siteId!==input.siteId)throw adFail('Published business required.',409);}
   if(external&&(!municipalities.includes(input.municipality)||!marketplaceCategories.some(c=>c.id===input.category)))throw adFail('Select a valid municipality and business category.');
-  const row={id:uuid(),siteId:accountId,...(external?{kind:"external",municipality:input.municipality,category:input.category,brand:adText(input.brand,2,80)}:{slug:input.slug}),title:adText(input.title,5,80),body:adText(input.body,10,350),status:'draft',moderation:'approved',createdAt:clock(),createdBy:actor.id,offer:{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms,acceptedAt:clock(),acceptedBy:actor.id}};
+  const row={id:uuid(),siteId:accountId,...(external?{kind:"external",municipality:input.municipality,category:input.category,brand:adText(input.brand,2,80)}:{slug:input.slug}),title:adText(input.title,5,80),body:adText(input.body,10,350),status:'draft',campaignVersion:2,createdAt:clock(),createdBy:actor.id,offer:{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms,acceptedAt:clock(),acceptedBy:actor.id}};
   if(input.destination){
    let target;try{target=new URL(input.destination)}catch{throw adFail('Invalid destination.')}
    if(target.protocol!=='https:'||target.username||target.password||target.port||target.href.length>1500)throw adFail('Use an HTTPS destination.');
@@ -107,7 +107,7 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
   return authJson({ok:true,pending:true});
  }
  if(input.action==='cancel_unpaid'){
-  if(!['draft','pending_review','approved'].includes(row.status)||row.checkoutParameters||row.checkoutId)throw adFail('Verify the existing payment before canceling.',409);await saveAd(db,{...row,status:'cancelled',cancelledAt:clock(),cancelledBy:actor.id},saved,input.revision);return authJson({ok:true});
+  if(!discardablePlacement(row))throw adFail('Verify the existing payment before canceling.',409);await saveAd(db,{...row,status:'cancelled',cancelledAt:clock(),cancelledBy:actor.id},saved,input.revision);return authJson({ok:true});
  }
  if(input.action==='pause'){
   if(row.status!=='paid')throw adFail('Only a paid placement can be paused.',409);await saveAd(db,{...row,status:'paused',pausedAt:clock(),pauseRequestedBy:actor.id},saved,input.revision);return authJson({ok:true});

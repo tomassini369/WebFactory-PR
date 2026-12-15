@@ -25,11 +25,11 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | CRM | Clientes, pedidos, citas, recibos | Búsqueda, conversación directa, etiquetas, frecuencia, inactividad e historial vinculado | Saldos consolidados, exportación autorizada, seguimiento y fidelización |
 | POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Ajustes de cajero, Display y kiosco, consulta de sesiones, latido y ventas en proceso con control por plan | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
 | Finanzas | Libro, ingresos y costos | Paginación con huella del informe, prueba de 1,103 filas y rechazo si cambia. Semana de domingo a sábado, comparación de períodos, desglose de ventas por sucursal, impuestos registrados y descargas CSV, XLSX y resumen PDF | Prueba en navegador autenticado, conciliación de IVU y rentabilidad por artículo. Permanece el límite de cálculo síncrono de origen, sin índice de gran volumen |
-| Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, consulta de campañas y borrador patrocinado sin cobro | Ciclo de pago externo, edición y renovación de anuncios, métricas completas, distribución y moderación |
+| Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, consulta de campañas y borrador patrocinado sin cobro | Ciclo de pago externo, edición y renovación de anuncios, métricas completas y distribución |
 | Mensajes | Conversaciones directas y retención por inactividad de siete días | Consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, notificaciones, abuso y bloqueos E2E |
 | Reputación | Solicitudes de reseña y configuración | Lectura, respuesta y resolución por revisión | Solicitudes, denuncias, análisis y reportes completos |
 | Integraciones | Google, correo comercial, Stripe y ATH | Consulta de estado. Los indicadores guardados por sí solos no verifican entrega ni conectividad | Entrega, remitente, plantillas, diagnósticos externos y reautorización por proveedor |
-| Administración | Directorio, reportes, invitaciones, Complimentary y revocación | Filtros, auditoría de cambios y totales paginados de almacenamiento de sitio y autorizaciones por negocio | Soporte, suscripciones y piloto completos, categorías, templates, configuración global, moderación y salud de servicios |
+| Administración | Directorio, reportes, invitaciones, Complimentary y revocación | Filtros, auditoría de cambios y totales paginados de almacenamiento de sitio y autorizaciones por negocio | Soporte, suscripciones y piloto completos, categorías, templates, configuración global y salud de servicios |
 | Automatización | Funciones programadas de Netlify | Resumen del período cerrado, existencias bajas, productividad, próximos turnos, saldos pendientes, incidencias e indicadores de conexión. Alta, pausa, cambio, consulta y baja con revisión | Ejecución real, alertas salientes y recordatorios externos, seguimiento y diagnóstico activo |
 | Operaciones compuestas | Acciones con identificador y confirmación | Lote de catálogo atómico, consulta de estado, control de revisiones y reintentos | Coordinación durable entre módulos, compensación y recuperación tras interrupción del servidor |
 
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-75 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+78 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -103,7 +103,20 @@ wf_public_identity_check examina la proyección pública y las etiquetas SEO gen
 
 Para verificar en QA pedir «Comprueba si mi identidad de propietario aparece en la ficha pública o en los correos de esta cita sin enviarlos». Los indicadores de riesgo no cambian las conexiones. El registro de operaciones omite campos internos de seguimiento, credenciales de emparejamiento y referencias de proveedor. Prueba negativa de almacenamiento y de consulta entre negocios incluida.
 
+## Publicidad sin aprobación manual
+
+Las campañas nuevas de comerciantes y anunciantes externos nacen como borrador sin campo de aprobación. Al confirmarse el pago del proveedor pueden aparecer durante la vigencia contratada. El feed y los archivos comparten la misma comprobación. Mis campañas verifica estado y fechas. No se añadió un flujo MCP de aprobación. La confirmación del dueño para crear su propio anuncio es independiente de la administración de la plataforma.
+
+La compatibilidad de lectura en marketplace-ads conserva campañas antiguas pagadas y mantiene archivadas las restringidas. No se modificaron registros históricos, condiciones, importes, permisos ni la restricción de Stripe de prueba. Se preservan la revisión de reseñas denunciadas y la pausa de campañas pagadas. Las pruebas de eventos y reutilización de sesión son locales, sin conexión con el proveedor.
+
 ## Archivos del PR
+
+- `netlify/lib/marketplace-ads.mjs`
+- `netlify/functions/marketplace-ads.mjs`
+- `netlify/functions/marketplace-ad-media.mjs`
+- `src/MarketplaceAdvertising.tsx`
+- `src/MarketplaceModeration.tsx`
+- `src/AdCenter.tsx`
 
 - `netlify/lib/chatgpt-privacy.mjs`
 

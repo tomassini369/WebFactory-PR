@@ -14,8 +14,28 @@ export async function adRows(store){const rows=[];let n=0;for await(const page o
 export function mediaView(row,query=''){
  return (row.media||[]).map(({type,coverTime},index)=>({type,coverTime,url:'/.netlify/functions/marketplace-ad-media?id='+row.id+'&index='+index+query}));
 }
+// Interpret old records only at the read boundary. Never republish a formerly
+// restricted campaign or rewrite a historical payment as part of a read.
+export function campaignState(row){
+ if(!row)return 'unavailable';
+ if(row.campaignVersion===2 && !Object.hasOwn(row,'moderation'))return row.status;
+ if(row.status==='pending_review'||row.status==='rejected')return 'archived';
+ if(row.moderation!=='approved'){
+  return ['paused','payment_reversed','cancelled'].includes(row.status)?row.status:'archived';
+ }
+ if(row.status==='approved')return row.checkoutId||row.checkoutParameters?'checkout_pending':'draft';
+ return row.status;
+}
+export function activePlacement(row,now=Date.now()){
+ return campaignState(row)==='paid'&&Number.isFinite(row.paidAt)&&row.paidAt>0&&
+   row.paidAt<=now&&Number.isFinite(row.endsAt)&&now<row.endsAt;
+}
+export function discardablePlacement(row){
+ return (campaignState(row)==='draft'||row.status==='pending_review')&&
+   !row.paidAt&&!row.checkoutId&&!row.checkoutParameters&&!row.paymentIntentId;
+}
 export async function publicAds(store=clientCommerceStore(),getSite=getClientSiteBySlug,now=Date.now(),all=false){
- const rows=await adRows(store),ads=[];for(const row of rows){if(row.status!=='paid'||row.moderation!=='approved'||!row.paidAt||!row.endsAt||now>=row.endsAt)continue;if(row.kind==="external"){ads.push({advertiserKey:crypto.createHash("sha256").update(String(row.siteId||row.brand||row.id)).digest("hex"),media:mediaView(row),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,title:row.title,body:row.body,brand:row.brand,category:row.category,municipalities:row.municipality?[row.municipality]:[],sponsored:true,endsAt:row.endsAt});continue}const site=await getSite(row.slug);if(!discoverableSite(site)||site.siteId!==row.siteId)continue;const business=directoryEntry(site);
+ const rows=await adRows(store),ads=[];for(const row of rows){if(!activePlacement(row,now))continue;if(row.kind==="external"){ads.push({advertiserKey:crypto.createHash("sha256").update(String(row.siteId||row.brand||row.id)).digest("hex"),media:mediaView(row),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,title:row.title,body:row.body,brand:row.brand,category:row.category,municipalities:row.municipality?[row.municipality]:[],sponsored:true,endsAt:row.endsAt});continue}const site=await getSite(row.slug);if(!discoverableSite(site)||site.siteId!==row.siteId)continue;const business=directoryEntry(site);
  const linkedItem=row.destination?.startsWith('/sites/')?new URLSearchParams(row.destination.split('?')[1]).get('item'):null;
  const item=linkedItem&&publicClientSite(site).catalog.find(i=>i.id===linkedItem);
  ads.push({...(item?{catalogItem:{id:item.id,type:item.type,price:item.price}}:{}),keywords:item?[item.name,item.nameEs,item.nameEn].join(' '):'',media:mediaView(row),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,title:row.title,body:row.body,sponsored:true,endsAt:row.endsAt,business})}if(all||!ads.length)return ads;const offset=Math.floor(now/60000)%ads.length;return [...ads.slice(offset),...ads.slice(0,offset)].slice(0,3)
@@ -23,7 +43,7 @@ export async function publicAds(store=clientCommerceStore(),getSite=getClientSit
 export async function adCheckout({store,row,stripe,origin,clock=Date.now}){
  // Persist exact request parameters before Stripe. Recovery reuses the same key/parameters.
  return withBookingLock(store,`locks/marketplace-ad/${row.id}`,async()=>{
-  let saved=await store.getWithMetadata(adKey(row.id),{type:'json'}),current=saved?.data;if(!current||current.moderation!=='approved'||!['draft','approved','checkout_pending'].includes(current.status))throw adFail('Campaign is not ready for payment.',409);
+  let saved=await store.getWithMetadata(adKey(row.id),{type:'json'}),current=saved?.data;if(!current||!['draft','checkout_pending'].includes(campaignState(current)))throw adFail('Campaign is not ready for payment.',409);
   if(current.checkoutId){const session=await stripe.checkout.sessions.retrieve(current.checkoutId);if(session.status==='open')return session;if(session.payment_status==='paid'||session.status==='complete')throw adFail('Payment awaiting server confirmation.',409);throw adFail('Checkout expired; request administrative review.',409)}
   if(current.checkoutCreatedAt&&clock()-current.checkoutCreatedAt>=23*3600000)throw adFail('Uncertain checkout requires review.',409);
   if(!current.checkoutParameters){
@@ -49,10 +69,9 @@ export async function settleAdEvent(event,store=clientCommerceStore(),now=Date.n
   const saved=await store.getWithMetadata(adKey(id),{type:'json'}),row=saved?.data;if(!row)throw adFail('Campaign unavailable.',503);
   if(session.client_reference_id!==id||session.metadata.webfactory_site_id!==row.siteId||session.currency!=='usd'||session.amount_total!==row.offer.amount||session.mode!=='payment'||row.checkoutId&&row.checkoutId!==session.id)throw adFail('Campaign payment mismatch.',409);
   if(row.status==='paid'||row.status==='paused'||row.status==='payment_reversed')return {id,status:row.status};
-  if(!['approved','checkout_pending','payment_failed','expired'].includes(row.status))throw adFail('Campaign payment needs review.',409);
+  if(!['checkout_pending','payment_failed','expired'].includes(campaignState(row)))throw adFail('Campaign payment needs review.',409);
   if(session.payment_status==='paid'&&session.status==='complete'){
    const paymentIntent=typeof session.payment_intent==='string'?session.payment_intent:session.payment_intent?.id;if(typeof paymentIntent!=='string'||!paymentIntent.startsWith('pi_'))throw adFail('Payment reference unavailable.',409);
-   if(row.moderation!=='approved')throw adFail('Campaign approval unavailable.',409);
    const next=await saveAd(store,{...row,status:'paid',checkoutId:session.id,paymentIntentId:typeof session.payment_intent==='string'?session.payment_intent:session.payment_intent?.id,paidAt:now,endsAt:now+row.offer.days*86400000},saved,row.revision);return{id,status:next.status};
   }
   if(event.type==='checkout.session.async_payment_failed'||event.type==='checkout.session.expired'){

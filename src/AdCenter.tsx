@@ -109,10 +109,11 @@ export default function AdCenter({account,es,rows,offer,external,siteId,slug,lin
  function state(entry:Entry){
   if('files' in entry)return 'draft'
   if(!('status' in entry))return entry.endsAt<=now?'expired':'published'
-  if(entry.status==='paid'&&entry.moderation==='approved'&&Number(entry.endsAt)>now)return 'published'
+  if(entry.status==='archived')return 'archived'
+  if(entry.status==='paid'&&Number(entry.paidAt)>0&&Number(entry.paidAt)<=now&&Number(entry.endsAt)>now)return 'published'
   return entry.paidAt||['paid','paused','payment_reversed'].includes(entry.status)?'expired':'draft'
  }
- const states={draft:tr('Borrador','Draft'),published:tr('Publicado','Published'),expired:tr('Expirado','Expired')}
+ const states={draft:tr('Borrador','Draft'),published:tr('Publicado','Published'),expired:tr('Expirado','Expired'),archived:tr('Archivado','Archived')}
  const entries:Entry[]=[...drafts,...(linked?[linked]:[]),...rows]
  const visible=entries.filter(entry=>filter==='all'||filter===state(entry))
  async function start(entry:Entry,publish=false){
@@ -137,6 +138,7 @@ export default function AdCenter({account,es,rows,offer,external,siteId,slug,lin
   finally{setSaving(false)}
  }
  function controls(entry:Entry){
+  if('status' in entry&&entry.status==='archived')return null
   const resume='status' in entry&&['checkout_pending','draft'].includes(entry.status)
   const open=(publish=false)=>{viewer.current?.close();void start(entry,publish)}
   return <div className="mc-actions">
@@ -162,7 +164,7 @@ export default function AdCenter({account,es,rows,offer,external,siteId,slug,lin
   </div>
   {filters&&<select value={filter} aria-label={tr('Estado','Status')} onChange={e=>setFilter(e.target.value)}>
    <option value="all">{tr('Todas','All')}</option>
-   {Object.entries(states).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+   {Object.entries(states).filter(([key])=>key!=='archived'||rows.some(row=>row.status==='archived')).map(([key,label])=><option key={key} value={key}>{label}</option>)}
   </select>}
   {visible.map(entry=><article key={entry.id} className="mc-campaign-row">
    <button type="button" className="mc-campaign-item" onClick={()=>setPreview(entry)}>

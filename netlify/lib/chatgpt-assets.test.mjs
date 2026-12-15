@@ -327,7 +327,7 @@ test('organic offer uses server price, scheduled window and revisioned withdrawa
  assert.equal((await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation})).verified,true);
  assert.equal((await read()).offer.withdrawn,true);
 });
-test('sponsored draft requires explicit approval, keeps current offer and never checks out',async t=>{
+test('sponsored draft requires owner confirmation, keeps current offer and never checks out',async t=>{
  const f=await marketFixture(t),version=crypto.randomUUID();
  await clientSiteStore().setJSON('slugs/old-link.json',{siteId:f.site.siteId});
  await clientCommerceStore().setJSON(offerKey,{enabled:true,approved:true,taxReviewed:true,version,days:7,amount:1000,terms:'A controlled test with no external payment.'});
@@ -342,6 +342,9 @@ test('sponsored draft requires explicit approval, keeps current offer and never 
  const saved=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
  assert.equal(saved.verified,true);
  const {rows,offer}=await f.call('wf_ad_campaigns');assert.equal(rows[0].status,'draft');assert.equal(offer.version,version);
+ const draft=await clientCommerceStore().get('marketplace-ads/'+rows[0].id+'.json',{type:'json'});
+ assert.equal(draft.campaignVersion,2);
+ assert(!Object.hasOwn(draft,'moderation'));
 });
 test('configuration audit and directory search only return selected business records for administrators',async t=>{
  const f=await marketFixture(t);
@@ -837,4 +840,80 @@ test('record projections strip internal provider, pairing and customer tracking 
  await clientCommerceStore().setJSON('tenant-a/bookings/test.json',{siteId:'tenant-a',transactionId:'test',calendarToken:'internal',customer:{identityKey:'internal',appliedTransactions:{x:'internal'}},stripeSessionId:'internal',checkoutUrl:'internal',kioskPin:'internal',pairHash:'internal'});
  const page=await f.call('wf_records',{collection:'bookings'});
  assert.deepEqual(page.records,[{siteId:'tenant-a',transactionId:'test',customer:{}}]);
+});
+
+import {adKey,publicAds,adCheckout,settleAdEvent,campaignState,discardablePlacement} from './marketplace-ads.mjs';
+import adMedia from '../functions/marketplace-ad-media.mjs';
+import {assetKey as placementAssetKey} from './promotion-media.mjs';
+import {clientAssetStore as placementAssets} from './client-store.mjs';
+
+test('new sponsored placement follows payment, expiry and pause, with no manual review field',async t=>{
+ const f=await marketFixture(t),db=clientCommerceStore(),id=crypto.randomUUID(),now=Date.now()-1000;
+ const row={campaignVersion:2,status:'draft',revision:1,siteId:f.site.siteId,id,kind:'external',brand:'Local',title:'Campaign',media:[{type:'image/png'}],offer:{amount:1000,days:7,terms:'Isolated test of the existing offer.'}};
+ await db.setJSON(adKey(id),row);
+ await placementAssets().set(placementAssetKey(id,0),f.bytes,{});
+ const get=()=>adMedia(new Request(origin+'/.netlify/functions/marketplace-ad-media?id='+id+'&index=0'));
+ const visible=()=>publicAds(db,undefined,Date.now(),true);
+ assert.equal((await get()).status,404);
+ assert.equal((await visible()).length,0);
+ let calls=0;
+ const session={id:'local-session',url:'https://checkout.stripe.com/',status:'open'};
+ const stripe={checkout:{sessions:{create:async(params,opts)=>{
+  calls++;assert.equal(params.line_items[0].price_data.unit_amount,1000);
+  assert.equal(opts.idempotencyKey,'marketplace-ad-'+id);return session;
+ },retrieve:async()=>session}}};
+ for(let i=0;i<2;i++)await adCheckout({store:db,row,stripe,origin});
+ assert.equal(calls,1);
+ assert.equal((await visible()).length,0);
+ const event={type:'checkout.session.completed',livemode:false,data:{object:{id:session.id,metadata:{webfactory_ad_id:id,webfactory_site_id:row.siteId},client_reference_id:id,currency:'usd',mode:'payment',amount_total:1000,payment_status:'paid',status:'complete',payment_intent:'pi_fixture'}}};
+ await assert.rejects(settleAdEvent({...event,livemode:true},db,now));
+ await settleAdEvent(event,db,now);
+ await settleAdEvent(event,db,now+500);
+ const paid=await db.get(adKey(id),{type:'json'});
+ assert.equal(paid.paidAt,now);
+ assert.equal(paid.endsAt,now+7*86400000);
+ assert(!Object.hasOwn(paid,'moderation'));
+ assert.equal((await visible()).length,1);
+ assert.equal((await get()).status,200);
+ assert.equal((await publicAds(db,undefined,paid.endsAt,true)).length,0);
+ for(const status of ['paused','payment_reversed','cancelled']){
+  await db.setJSON(adKey(id),{...paid,status});
+  assert.equal((await visible()).length,0);
+  assert.equal((await get()).status,404);
+ }
+});
+test('compatibility keeps previous paid ads live without reactivating restricted records',async t=>{
+ await marketFixture(t);
+ const db=clientCommerceStore(),id=crypto.randomUUID(),now=Date.now();
+ const row={id,siteId:'tenant-a',kind:'external',brand:'Legacy',status:'paid',paidAt:now-1000,endsAt:now+60000,media:[{type:'image/png'}],revision:1};
+ await placementAssets().set(placementAssetKey(id,0),new Uint8Array([1]),{});
+ for(const [mode,expected] of [['approved',1],['rejected',0],['pending',0],[undefined,0]]){
+  await db.setJSON(adKey(id),{...row,moderation:mode});
+  assert.equal((await publicAds(db,undefined,now,true)).length,expected);
+  assert.equal((await adMedia(new Request(origin+'/.netlify/functions/marketplace-ad-media?id='+id+'&index=0'))).status,expected?200:404);
+ }
+ assert.equal(campaignState({status:'approved',moderation:'approved'}),'draft');
+ assert.equal(campaignState({status:'approved',moderation:'approved',checkoutId:'existing'}),'checkout_pending');
+ assert.equal(campaignState({status:'pending_review'}),'archived');
+ assert.equal(discardablePlacement({status:'pending_review'}),true);
+ assert.equal(discardablePlacement({...row,status:'pending_review'}),false);
+});
+test('external advertiser gets a draft without approval or an exposed legacy field',async t=>{
+ await marketFixture(t);
+ const db=clientCommerceStore(),version=crypto.randomUUID();
+ await db.setJSON(offerKey,{enabled:true,approved:true,taxReviewed:true,version,days:7,amount:1000,terms:'Current business terms for an isolated test.'});
+ const {createAdsHandler}=await import('../functions/marketplace-ads.mjs');
+ const handler=createAdsHandler({consumer:async()=>({id:'customer',confirmedAt:new Date().toISOString()}),admin:async()=>assert.fail('No administrator required')});
+ const payload={scope:'advertiser',action:'apply',brand:'Local Brand',category:'barberias',municipality:'Arecibo',title:'Open today',body:'Appointment hours available',offerVersion:version,accepted:true};
+ const create=await handler(new Request(origin+'/.netlify/functions/marketplace-ads',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(payload)}));
+ assert.equal(create.status,200);
+ const {id}=await create.json();
+ const row=await db.get(adKey(id),{type:'json'});
+ assert.equal(row.campaignVersion,2);
+ assert.equal(row.status,'draft');
+ assert(!Object.hasOwn(row,'moderation'));
+ const {campaigns}=await (await handler(new Request(origin+'/.netlify/functions/marketplace-ads?scope=advertiser'))).json();
+ assert.equal(campaigns.length,1);
+ assert(!Object.hasOwn(campaigns[0],'moderation'));
+ assert.equal(campaigns[0].offer.amount,1000);
 });
