@@ -1,3 +1,4 @@
+import {manualSplit} from '../lib/manual-split.mjs';
 import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
@@ -85,7 +86,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
 
     const total = Math.max(0, discountedBase + (site.taxConfig?.pricesIncludeTax ? 0 : tax) + tip);
     if (!Number.isSafeInteger(total)) throw Object.assign(new Error('Sale total is invalid.'), {status:400});
-    const paymentMethod = ["cash","manual_ath","other"].includes(payload.paymentMethod) ? payload.paymentMethod : "cash";
+    const paymentMethod = ["cash","manual_ath","other","cash_ath"].includes(payload.paymentMethod) ? payload.paymentMethod : "cash";
     const transactionId = `txn_${crypto.randomUUID()}`;
     const now = new Date().toISOString();
     const customer = {
@@ -101,7 +102,8 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       transactionId,
       inventoryProtocol:1,
       posAttemptId:cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,''),
-      posAttemptFingerprint:crypto.createHash('sha256').update(JSON.stringify({items:payload.items,customer:payload.customer,discountCents:payload.discountCents,tipCents:payload.tipCents,paymentMethod:payload.paymentMethod})).digest('hex'),
+      posAttemptFingerprint:crypto.createHash('sha256').update(JSON.stringify({items:payload.items,customer:payload.customer,discountCents:payload.discountCents,tipCents:payload.tipCents,paymentMethod:payload.paymentMethod,
+        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {})})).digest('hex'),
       siteId: site.siteId,
       locationId:cleanText(payload.locationId,120),
       kind: "order",
@@ -116,6 +118,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       amountTotal: total,
       currency: "usd",
       paymentMethod,
+      ...manualSplit(payload, total),
       paymentStatus: "paid_in_person",
       status: "completed",
       paidAt: now,

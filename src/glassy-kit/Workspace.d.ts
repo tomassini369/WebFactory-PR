@@ -13,6 +13,7 @@ export interface Activity {
   description: string;
   date: string;
   noticeDate?: string;
+  actionable?: boolean;
 }
 export interface WorkspaceProps {
   noticeScope: string;

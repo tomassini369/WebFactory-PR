@@ -46,4 +46,12 @@ test('omitted resource binds authorization, exchange and refresh to this MCP', a
  assert.equal(authorized.id, grant.id);
 });
 
-
+test('Directory callback cannot create a platform grant', async () => {
+ const {directoryRedirect}=await import('./chatgpt-oauth.mjs');
+ const {store,args}=await setup();
+ const client=await registerClient(store,{redirect_uris:[directoryRedirect]});
+ const id=await beginAuthorization(store,{...args,client_id:client.client_id,redirect_uri:directoryRedirect},origin);
+ await assert.rejects(consent(store,id,{id:'admin',email:'admin@example.invalid'},{platform:true}),{status:403});
+ const {grant}=await consent(store,id,{id:'owner',email:'owner@example.invalid'},{siteId:'tenant-a'});
+ assert.equal(grant.platform,false);
+});

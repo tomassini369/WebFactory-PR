@@ -45,7 +45,11 @@ export function kioskCheckoutPayload(site, state, input) {
   const customer = { name: cleanText(input.customer?.name, 180), email: cleanText(input.customer?.email, 320), phone: cleanText(input.customer?.phone, 80), reviewOptIn: false };
   if (!customer.name || !validEmail(customer.email)) throw kioskFail('Name and valid email required / Nombre y email válido requeridos.');
   if (!kioskProviders(site).includes(input.paymentProvider)) throw kioskFail('Payment method unavailable / Método de pago no disponible.', 409);
-  return { siteId: site.siteId, items, customer, lang: input.lang === 'es' ? 'es' : 'en', locationId: state.locationId, paymentProvider: input.paymentProvider };
+  return { siteId: site.siteId, items, customer, lang: input.lang === 'es' ? 'es' : 'en', locationId: state.locationId, paymentProvider: input.paymentProvider,
+    ...(input.paymentProvider === 'in_person' && input.paymentMethod === 'cash_ath'
+      ? {paymentMethod:'cash_ath',cashCents:input.cashCents,athCents:input.athCents} : {}),
+    ...(input.paymentProvider === 'stripe' && input.splitMethod !== undefined
+      ? {splitMethod:input.splitMethod,manualCents:input.manualCents,stripeCents:input.stripeCents} : {}) };
 }
 export async function kioskSaleView(store, state) {
   const active = state.active;
@@ -61,9 +65,13 @@ export async function kioskSaleView(store, state) {
   const booking = kind==='booking' ? await store.get(commerceKey(state.siteId,'bookings',transactionId),{type:'json'}) : null;
   const record = await store.get(commerceKey(state.siteId, 'transactions', transactionId), { type: 'json' }) || booking;
   if (!record || record.siteId !== state.siteId || record.transactionId !== transactionId || record.kind !== kind || record.channel !== 'kiosk' || record.locationId !== state.locationId) return { status: 'review', saleId: state.saleId, canReset: false };
+  if (record.paymentStatus === 'partial' && record.splitMethod) {
+    return {kind,status:'partial',saleId:state.saleId,transactionId,canReset:false,canResume:false,
+      total:record.amountTotal,manualCents:record.manualCents,splitMethod:record.splitMethod};
+  }
   const paid = ['paid', 'paid_in_person'].includes(record.paymentStatus) && ['confirmed', 'completed'].includes(record.status) && Boolean(record.receiptId && (kind==='booking'||record.inventoryAppliedAt)) && !record.inventoryNeedsReview && !record.athFulfillmentNeedsReview;
   const checkoutCancelled=record.status==='cancelled'&&record.paymentStatus==='cancelled'&&Boolean(record.cancelledByCustomerAt)&&!record.inventoryAppliedAt;
-  const cashClosed=checkoutCancelled||active.checkoutMode==='qr'&&record.status==='cancelled'&&((record.source==='in_person_order'&&record.paymentStatus==='cancelled'&&!record.inventoryAppliedAt)||(kind==='booking'&&record.paymentStatus==='due'));
+  const cashClosed=checkoutCancelled||active.checkoutMode==='qr'&&record.status==='cancelled'&&((record.source==='in_person_order'&&record.paymentStatus==='cancelled'&&!record.inventoryAppliedAt)||(kind==='booking'&&['due','cancelled'].includes(record.paymentStatus)&&!record.inventoryNeedsReview&&!record.athFulfillmentNeedsReview));
   const terminal = Boolean(record.inventoryNeedsReview || record.athFulfillmentNeedsReview) || ['paid', 'paid_in_person'].includes(record.paymentStatus) && !paid || ['failed', 'cancelled', 'expired', 'refunded', 'partially_refunded'].includes(record.paymentStatus) || ['failed', 'cancelled', 'expired', 'payment_failed'].includes(record.status);
   const due = (record.source === 'in_person_order'||kind==='booking') && record.paymentStatus === 'due' && record.status === 'confirmed' && !terminal;
   // Delivery retries update the canonical booking before its transaction mirror.

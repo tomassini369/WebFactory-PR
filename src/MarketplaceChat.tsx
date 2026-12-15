@@ -8,8 +8,8 @@ import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {marketplaceRequest,businessName,type DirectoryBusiness} from './marketplace-api'
 type Message={id:string;sender:'business'|'consumer';text:string;sent:number;edited?:boolean;deleted?:boolean}
 type Thread={id:string;name:string;updatedAt:number;slug?:string;preview?:string;unread?:number}
-export default function MarketplaceChat({slug,siteId,businesses,lang}:{businesses?:DirectoryBusiness[];slug?:string;siteId?:string;lang:'es'|'en'}){
- const es=lang==='es',owner=!!siteId,[threads,setThreads]=useState<Thread[]>([]),[id,setId]=useState(''),[selected,setSelected]=useState(''),[messages,setMessages]=useState<Message[]>([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false)
+export default function MarketplaceChat({slug,siteId,businesses,lang,initialThread}:{initialThread?:string;businesses?:DirectoryBusiness[];slug?:string;siteId?:string;lang:'es'|'en'}){
+ const es=lang==='es',owner=!!siteId,[threads,setThreads]=useState<Thread[]>([]),[id,setId]=useState(initialThread||''),[selected,setSelected]=useState(''),[messages,setMessages]=useState<Message[]>([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false)
  const [before,setBefore]=useState<number|null>(null),[olderBusy,setOlderBusy]=useState(false)
  const [editing,setEditing]=useState<Message|null>(null)
  const [correction,setCorrection]=useState('')

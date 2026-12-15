@@ -38,3 +38,14 @@ test('email and password changes require a fresh password and the same identity'
   }
  }
 });
+
+test('logout across devices requires correct identity and does not update credentials',async()=>{
+ let revoked=0;
+ const send=async(endpoint,options)=>{
+  if(endpoint.endsWith('/token'))return Response.json({access_token:'fixture'});
+  assert.equal(options.method,undefined);
+  return Response.json(user);
+ };
+ await changeCredential(user,{...data,action:'sessions'},url,send,async()=>{revoked++});
+ assert.equal(revoked,1);
+});

@@ -1,7 +1,7 @@
 import {confirmExecutableProposal,cancelExecutableProposal} from '../lib/chatgpt-execution.mjs';
 import {requireClientUser,assertSameOrigin,isPlatformAdmin,requireSiteAccess} from '../lib/client-auth.mjs';
 import {clientOAuthStore,sitesForEmail} from '../lib/client-store.mjs';
-import {consent,key,hash,oauthError,revokeGrant,revokeExecute} from '../lib/chatgpt-oauth.mjs';
+import {consent,directoryRedirect,key,hash,oauthError,revokeGrant,revokeExecute} from '../lib/chatgpt-oauth.mjs';
 import {proposalKey,executeProposal} from '../lib/chatgpt-proposals.mjs';
 import {safeOutput} from '../lib/chatgpt-operations.mjs';
 const json={type:'json'};
@@ -13,12 +13,12 @@ export default async function handler(req,context){
   if(req.method==='GET'){
    const requestId=url.searchParams.get('authorize'),proposalId=url.searchParams.get('proposal');
    let authorization=null,proposal=null;
-   if(requestId){const r=await store.get(key('requests',requestId),json);if(!r||r.used||r.expiresAt<Date.now()||r.origin!==url.origin)throw oauthError('Authorization expired. Start again from ChatGPT.',409);authorization={scopes:r.scopes,expiresAt:r.expiresAt};}
+   if(requestId){const r=await store.get(key('requests',requestId),json);if(!r||r.used||r.expiresAt<Date.now()||r.origin!==url.origin)throw oauthError('Authorization expired. Start again from ChatGPT.',409);authorization={businessOnly:r.redirectUri===directoryRedirect,scopes:r.scopes,expiresAt:r.expiresAt};}
    if(proposalId){proposal=await store.get(proposalKey(proposalId),json);if(!proposal||proposal.userId!==user.id)throw oauthError('Proposal unavailable.',404);}
    const sites=(await sitesForEmail(user.email)).filter(s=>s.status!=='deleted'&&(isPlatformAdmin(user)||s.members?.some(m=>m.email?.toLowerCase()===user.email.toLowerCase()&&m.role==='owner'))).map(s=>({siteId:s.siteId,name:s.business?.name||s.slug}));
    const grants=(await indexed(store,`chatgpt/users/${hash(user.id)}/`,'grantId','grants')).map(g=>({id:g.id,siteId:g.siteId,platform:g.platform,scopes:g.scopes,createdAt:g.createdAt,expiresAt:g.expiresAt,revoked:g.revoked}));
    const proposals=(await indexed(store,`chatgpt/proposal-users/${hash(user.id)}/`,'id','proposals')).map(p=>({id:p.id,businessName:p.businessName,operation:p.operation,status:p.status,createdAt:p.createdAt}));
-   return respond({ok:true,email:user.email,platformAdmin:isPlatformAdmin(user),sites,grants,proposals,authorization,proposal:safeOutput(proposal)});
+   return respond({ok:true,email:user.email,platformAdmin:isPlatformAdmin(user)&&!authorization?.businessOnly,sites,grants,proposals,authorization,proposal:safeOutput(proposal)});
   }
   if(req.method!=='POST')return respond({ok:false,message:'Method not allowed.'},405);
   const raw=await req.text();if(raw.length>12000)throw oauthError('Request too large.',413);const body=JSON.parse(raw);

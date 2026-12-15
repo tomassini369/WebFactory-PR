@@ -102,3 +102,16 @@ test('paired booking email status is canonical, tenant bound and independent of 
  await f.save({...record,paymentStatus:'pending',status:'payment_pending'});
  assert.equal((await kioskSaleView(f.store,state)).confirmationEmailStatus,undefined);
 });
+
+test('cancelled unpaid QR appointments release the kiosk for current and legacy payment states', async () => {
+  const f = await fixture();
+  const state = await f.store.get(kioskDeviceKey(f.p.id));
+  state.active = {kind: 'booking', checkoutMode: 'qr', response: {transactionId: f.record.transactionId}};
+  for (const paymentStatus of ['cancelled', 'due']) {
+    await f.save({...f.record, status: 'cancelled', paymentStatus});
+    const view = await kioskSaleView(f.store, state);
+    assert.equal(view.status, 'cancelled');
+    assert.equal(view.canReset, true);
+    assert.equal(view.receipt, null);
+  }
+});

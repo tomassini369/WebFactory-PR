@@ -32,3 +32,23 @@ html body #root :is(.mk-header,.ca-login,.wfa-login) .wf-adaptive-logo-slot{aspe
 html body #root :is(.mk-header,.ca-login,.wfa-login) .wf-adaptive-logo-slot>.wf-adaptive-logo{width:100%;height:100%}
 /* This radius previously arrived with the lazy portal CSS. */
 html body #root :is(.ca-login,.wfa-login) .portal-password-field button{border-radius:12px}
+
+/* Safari paints AutoFill behind the field even when background-color is set.
+   Cover only that paint layer, keeping native suggestions and focus outlines. */
+@media (forced-colors: none) {
+  html[data-wf-theme] body #root :is(.wf-login-form,.mk-auth-form,.ca-login,.wfa-login,.ca-activate,.wf-account-secret)
+  input:not([type=checkbox]):is(:-webkit-autofill,:autofill) {
+    --wf-fill-bg: var(--mk-raised,var(--pg-solid,#fff));
+    --wf-fill-ink: var(--mk-text,var(--pg-text,#18202c));
+    --wf-fill-ring: 0 0 0 transparent;
+    -webkit-text-fill-color: var(--wf-fill-ink) !important;
+    color: var(--wf-fill-ink) !important;
+    caret-color: var(--wf-fill-ink) !important;
+    box-shadow: var(--wf-fill-ring), inset 0 2px 4px #0003, inset 0 0 0 100vmax var(--wf-fill-bg) !important;
+    transition-property: border-color !important;
+  }
+  html body #root :is(.wf-login-form,.mk-auth-form,.ca-login,.wfa-login,.ca-activate,.wf-account-secret)
+  input:not([type=checkbox]):is(:-webkit-autofill,:autofill):focus {
+    --wf-fill-ring: 0 0 15px color-mix(in srgb,var(--login-focus,var(--pg-accent,#2867b2)) 45%,transparent);
+  }
+}
