@@ -1,3 +1,4 @@
+import {registerPlatform} from './chatgpt-platform.mjs';
 import {reportCapabilities,operationReport,comparePeriods,branchSales,customerSegment,customerHistory} from './chatgpt-reporting.mjs';
 import {moves,previewMoves} from './chatgpt-agenda.mjs';
 import {registerDesignHistory} from './chatgpt-design-history.mjs';
@@ -131,6 +132,7 @@ export async function serveMcp(request,grant,user,context={}){
  });
  if(!grant.platform) registerDesignHistory({tool,siteId,access,user,grant,preview:redesignSite,fields:operations.redesign.fields});
  if(!grant.platform) registerCatalog({tool,access,siteId});
+ registerPlatform({tool,grant,user});
  registerMarketplace({tool,grant,user,origin,access,siteId});
  tool('wf_connection','Show the authorized connection scope, expiry and management portal.',z.object({}),async()=>({...(grant.platform?{email:user.email,siteId:grant.siteId}:{}),platform:grant.platform,scopes:grant.scopes,expiresAt:grant.expiresAt,reviewUrl:origin+'/chatgpt',manualPortal:origin+(grant.platform?'/webfactory-admin':'/client-admin')}));
  tool('wf_business','Read the selected business configuration. Platform administrators must specify siteId.',z.object({siteId}),async args=>{const a=await access(args);return businessView(a.site,a.membership);});

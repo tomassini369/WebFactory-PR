@@ -69,12 +69,15 @@ export async function prepareProposal(grant,user,{operation,siteId,input,request
  await store.setJSON(`chatgpt/proposal-users/${hash(user.id)}/${id}.json`,{id,userId:user.id});
  return {id,status:'pending',approvalUrl:origin+'/chatgpt?proposal='+id,requiresHumanConfirmation:proposal.requiresChatConfirmation,requiresChatConfirmation:proposal.requiresChatConfirmation,summary:op.description||operation,proposalId:id,currentState:proposal.currentState,proposedState:proposal.proposedState,diff:proposal.diff,executeViaMcp:proposal.executeViaMcp,requiredConfirmation:proposal.requiredConfirmation||'CONFIRM'};
 }
-export async function executeProposal(id,user,request,context,confirmation){
+export async function executeProposal(id,user,request,context,confirmation,connection){
  const store=clientOAuthStore(),k=proposalKey(id),stored=await store.getWithMetadata(k,{type:'json'}),p=stored?.data;
  if(!p||p.userId!==user.id)throw oauthError('Proposal unavailable.',404);
  if(p.status!=='pending')return {ok:p.status==='completed',status:p.status,result:p.result||null};
  if(p.expiresAt<Date.now())throw oauthError('Proposal expired. Request a new proposal.',409);
  const grant=await getGrant(store,p.grantId);
+ if(connection && (connection.id!==grant.id || connection.siteId!==grant.siteId ||
+    connection.platform!==grant.platform || !grant.scopes.includes('webfactory.read') ||
+    !grant.scopes.includes('webfactory.execute')))throw oauthError('Connection permissions changed.',403);
  const {op,input}=parseOperation(p.operation,p.input);
  const {site}=await authorizeGrant(grant,user,p.siteId,operationCapability(op,input),op);
  if(site&&site.revision!==p.siteRevision)throw oauthError('Business changed since this proposal. Generate a fresh preview.',409);
@@ -142,6 +145,13 @@ export async function executeProposal(id,user,request,context,confirmation){
    const response=await withAuthorizedAction({user,siteId:p.siteId,platform:grant.platform},()=>handler(new Request(origin+'/.netlify/functions/'+op.endpoint,{method:op.method,headers:{'Content-Type':'application/json',origin},body:JSON.stringify(body)}),context));
    const output=await response.json();
    if(!response.ok||output.ok===false)throw oauthError(output.message||'Operation requires review.',response.status);
+   if(op.endpoint==='manage-complimentary-access'){
+    const current=await getClientSite(p.siteId);
+    if(current?.siteId!==p.siteId || current.revision!==p.siteRevision+1 ||
+       current.status!=='subscription_required' || current.servicePlan?.billingModel!=='subscription' ||
+       current.servicePlan?.subscriptionStatus!=='subscription_required')throw oauthError('Review subscription status.',409);
+    output.verified=true;
+   }
    if(op.endpoint==='client-kiosk'){
     const {kioskConfigKey,kioskOperationSettings}=await import('./kiosk.mjs');
     const saved=await clientCommerceStore().get(kioskConfigKey(site.siteId),{type:'json'});

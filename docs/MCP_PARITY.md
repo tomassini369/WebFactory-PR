@@ -29,7 +29,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Mensajes | Conversaciones directas y retención por inactividad de siete días | Filtrar por nombre y no leídos, marcar lectura parcial, consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, avisos push, abuso y bloqueos E2E |
 | Reputación | Solicitudes de reseña y configuración | Lectura, respuesta, resolución y análisis por puntuación, sede, período y estado | Solicitudes, denuncias y exportación de reportes |
 | Integraciones | Google, correo comercial, Stripe y ATH | Consulta de estado. Los indicadores guardados por sí solos no verifican entrega ni conectividad | Entrega, remitente, plantillas, diagnósticos externos y reautorización por proveedor |
-| Administración | Directorio, reportes, invitaciones, Complimentary y revocación | Filtros, auditoría de cambios y totales paginados de almacenamiento de sitio y autorizaciones por negocio | Soporte, suscripciones y piloto completos, categorías, templates, configuración global y salud de servicios |
+| Administración | Directorio, reportes, invitaciones, Complimentary y revocación | Estado de invitaciones y suscripciones registradas, revocación verificada de Complimentary, auditoría de cambios y totales paginados de almacenamiento de sitio y autorizaciones por negocio | Soporte, suscripciones y piloto completos, categorías, templates, configuración global y salud de servicios |
 | Automatización | Funciones programadas de Netlify | Resumen del período cerrado, existencias bajas, productividad, próximos turnos, saldos pendientes, incidencias e indicadores de conexión. Alta, pausa, cambio, consulta y baja con revisión | Ejecución real, alertas salientes y recordatorios externos, seguimiento y diagnóstico activo |
 | Operaciones compuestas | Acciones con identificador y confirmación | Lote de catálogo atómico, consulta de estado, control de revisiones y reintentos | Coordinación durable entre módulos, compensación y recuperación tras interrupción del servidor |
 
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-90 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+96 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -123,7 +123,21 @@ wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro d
 - wf_preview_redesign describe las diferencias de configuración y las plantillas disponibles. Aplicar con wf_redesign y la revisión observada. Para recuperar tema, localizar la acción verificada en wf_design_history y pasar actionId, revisión actual y before como design a wf_restore_design. Se exige confirmación y se verifica de nuevo el origen antes de escribir. Solo cubre plantilla, estilo y colores de esta conexión. No restaura archivos, textos ni ajustes específicos de la plantilla.
 - Las pruebas aisladas detectaron falsos fallos de verificación por campos sin valor. Se usa la representación JSON antes de comparar la propuesta con el registro guardado. La edición parcial de Factory AI conserva los campos omitidos.
 
+## Invitaciones y suscripciones de plataforma
+
+wf_invitations permite filtrar por tipo, estado y correo exacto, sin revelar el destinatario, el remitente, el enlace ni los identificadores de almacenamiento. Continuar con nextOffset aunque la página esté vacía. Las nuevas invitaciones de prueba y Complimentary requieren confirmación en MCP. El portal y MCP comparten el envío y comprueban la respuesta SMTP. La aceptación no demuestra llegada al buzón. Los registros anteriores sin evidencia de envío se indican como desconocidos. Un resultado incierto requiere revisión antes de volver a enviar.
+
+wf_subscription_status consulta el plan registrado y la regla de acceso público del portal, sin consultar al proveedor de pagos. La revocación exige confirmación, valida la revisión y verifica el estado posterior. También se vuelven a comprobar los permisos efectivos al ejecutar una acción directa. Se usó transporte de correo aislado, sin enviar correo ni cambiar suscripciones de producción.
+
 ## Archivos del PR
+
+- `netlify/lib/chatgpt-platform.mjs`
+- `netlify/lib/invitation-dispatch.mjs`
+- `netlify/lib/chatgpt-direct.mjs`
+- `netlify/functions/create-complimentary-invite.mjs`
+- `netlify/functions/create-trial-invite.mjs`
+- `netlify/functions/manage-complimentary-access.mjs`
+
 
 - `netlify/lib/chatgpt-catalog.mjs`
 - `netlify/lib/chatgpt-design-history.mjs`
@@ -170,7 +184,7 @@ wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro d
 
 ## Inventario SDK · ejecución
 
-100 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+100 herramientas en el escenario propietario y 82 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas 
 
@@ -288,6 +302,7 @@ wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro d
 - `wf_configuration_audit`
 - `wf_design_status`
 - `wf_dev_workflow`
+- `wf_invitations`
 - `wf_invite_complimentary`
 - `wf_invite_trial`
 - `wf_platform_report`
@@ -299,4 +314,5 @@ wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro d
 - `wf_shadcn_status`
 - `wf_stitch_design`
 - `wf_stitch_read`
+- `wf_subscription_status`
 

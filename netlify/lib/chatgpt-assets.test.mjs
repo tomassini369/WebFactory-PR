@@ -1111,3 +1111,99 @@ test('a color preview and application leave omitted bilingual fields and feature
  assert.deepEqual(after.features,site.features);
  assert.equal(after.design.templateSlug,site.design.templateSlug);
 });
+async function platformFixture(t){
+ const f=await marketFixture(t);
+ f.grant.platform=true;
+ f.grant.siteId='';
+ f.user.roles=['admin'];
+ await clientOAuthStore().setJSON(key('grants',f.grant.id),f.grant);
+ return f;
+}
+async function isolateMailer(t,sendMail){
+ const nodemailer=(await import('nodemailer')).default;
+ t.mock.method(nodemailer,'createTransport',()=>({sendMail}));
+ globalThis.Netlify.env.get=name=>({WEBFACTORY_GMAIL_USER:'sender@example.invalid',WEBFACTORY_GMAIL_APP_PASSWORD:'isolated-test-only'}[name]||'');
+}
+test('admin invitations are confirmed once, dispatched via isolated transport and listed without private fields',async t=>{
+ const f=await platformFixture(t);
+ let sent=0;
+ await isolateMailer(t,async ({to})=>{sent++;return {accepted:to,rejected:[]}});
+ for(const kind of ['trial','complimentary']){
+  const email='person@example.invalid',args={requestId:crypto.randomUUID(),input:{email,language:'es'}};
+  const challenge=await f.call('wf_invite_'+kind,args);
+  assert.equal(challenge.status,'confirmation_required');
+  const result=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+  assert.equal(result.verified,true);
+  await f.call('wf_invite_'+kind,args);
+  const list=await f.call('wf_invitations',{kind,email:email.toUpperCase(),status:'pending'});
+  assert.equal(list.rows.length,1);
+  assert.equal(list.rows[0].smtp,'accepted');
+  assert.equal(list.rows[0].delivery,'unknown');
+  assert(!JSON.stringify(list).includes('@'));
+  assert(!JSON.stringify(list).includes('builder'));
+  assert.equal((await f.call('wf_invitations',{kind,email:'other@example.invalid'})).rows.length,0);
+ }
+ assert.equal(sent,2);
+});
+test('ambiguous mail failure is never verified or automatically resent',async t=>{
+ const f=await platformFixture(t);
+ let sends=0;
+ await isolateMailer(t,async()=>{sends++;throw Error('connection interrupted')});
+ const args={requestId:crypto.randomUUID(),input:{email:'person@example.invalid'}};
+ const challenge=await f.call('wf_invite_trial',args);
+ const result=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ assert.equal(result.status,'review_required');
+ assert.equal(result.ok,false);
+ await f.call('wf_invite_trial',args);
+ assert.equal(sends,1);
+ assert.equal((await f.call('wf_invitations',{kind:'trial'})).rows[0].smtp,'unknown');
+});
+test('admin reports page through expired records and recheck current platform role',async t=>{
+ const f=await platformFixture(t);
+ for(let i=0;i<2;i++)await clientSiteStore().setJSON('trial-invites/'+String(i).repeat(64)+'.json',{status:'pending',expiresAt:'2020-01-01T00:00:00Z',email:'private@example.invalid'});
+ const page=await f.call('wf_invitations',{kind:'trial',status:'expired',limit:1});
+ assert.equal(page.rows.length,1);
+ assert.equal(page.nextOffset,1);
+ assert.equal((await f.call('wf_invitations',{kind:'trial',offset:1})).nextOffset,null);
+ f.user.roles=[];
+ await assert.rejects(f.call('wf_invitations',{kind:'trial'}),{status:403});
+ await assert.rejects(f.call('wf_subscription_status',{siteId:'tenant-a'}),{status:403});
+});
+test('complimentary revocation verifies the stored plan with no provider IDs and requires confirmation',async t=>{
+ const f=await platformFixture(t),siteId='tenant-a';
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{billingModel:'complimentary',subscriptionStatus:'complimentary',stripeCustomerId:'not-for-chat'}});
+ const before=await f.call('wf_subscription_status',{siteId});
+ assert.equal(before.entitled,true);
+ assert(!JSON.stringify(before).includes('not-for-chat'));
+ const challenge=await f.call('wf_revoke_complimentary',{siteId,requestId:crypto.randomUUID(),input:{}});
+ assert.equal(challenge.status,'confirmation_required');
+ const result=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ assert.equal(result.verified,true);
+ const after=await f.call('wf_subscription_status',{siteId});
+ assert.equal(after.entitled,false);
+ assert.equal(after.subscriptionStatus,'subscription_required');
+ assert.equal(after.revision,before.revision+1);
+});
+test('a platform confirmation cannot outlive execute permission',async t=>{
+ const f=await platformFixture(t);
+ let sends=0;
+ await isolateMailer(t,async()=>{sends++;return {accepted:[]}});
+ const challenge=await f.call('wf_invite_trial',{requestId:crypto.randomUUID(),input:{email:'person@example.invalid'}});
+ await clientOAuthStore().setJSON(key('grants',f.grant.id),{...f.grant,scopes:['webfactory.read']});
+ assert((await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation})).error);
+ assert.equal(sends,0);
+});
+test('mail outcome does not overwrite a simultaneous redemption',async t=>{
+ const f=await platformFixture(t),db=clientSiteStore();
+ await isolateMailer(t,async ({to})=>{
+  for await(const page of db.list({prefix:'trial-invites/',paginate:true})){
+   const path=page.blobs[0].key;
+   await db.setJSON(path,{...await db.get(path,{type:'json'}),status:'redeemed',redeemedAt:new Date().toISOString()});
+  }
+  return {accepted:to};
+ });
+ const challenge=await f.call('wf_invite_trial',{requestId:crypto.randomUUID(),input:{email:'person@example.invalid'}});
+ const result=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ assert.equal(result.status,'review_required');
+ assert.equal((await f.call('wf_invitations',{kind:'trial'})).rows[0].status,'redeemed');
+});

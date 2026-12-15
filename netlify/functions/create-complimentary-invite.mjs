@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { assertSameOrigin, errorResponse, requirePlatformAdmin } from "../lib/client-auth.mjs";
 import { clientSiteStore, emailHash, normalizeEmail } from "../lib/client-store.mjs";
 import { cleanText, validEmail } from "../lib/platform-utils.mjs";
-import { sendEmail } from "../lib/email.mjs";
+import { dispatchInvitation } from "../lib/invitation-dispatch.mjs";
 import { renderInvitationEmail } from "../lib/platform-email-template.mjs";
 
 const hashToken=(token)=>crypto.createHash("sha256").update(String(token||"")).digest("hex");
@@ -31,16 +31,16 @@ export default async(req)=>{
       redeemedAt:"",
       siteId:"",
     };
-    await clientSiteStore().setJSON(inviteKey(token),record);
+
 
     const origin=new URL(req.url).origin;
     const builderUrl=`${origin}/builder?complimentary_invite=${encodeURIComponent(token)}`;
-    await sendEmail({
+    const smtp=await dispatchInvitation(clientSiteStore(),inviteKey(token),record,{
       category:"team",
       to:email,
       ...renderInvitationEmail({kind:"complimentary",builderUrl,language:payload.language === "es" || payload.lang === "es" ? "es" : "en"}),
     });
 
-    return Response.json({ok:true,status:"pending",email,invitationSent:true,expiresAt:record.expiresAt},{headers:{"Cache-Control":"no-store"}});
+    return Response.json({ok:true,status:"pending",email,smtp,verified:true,invitationSent:true,expiresAt:record.expiresAt},{headers:{"Cache-Control":"no-store"}});
   }catch(error){return errorResponse(error);}
 };

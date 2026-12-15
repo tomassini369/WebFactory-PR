@@ -29,7 +29,7 @@ async function executeStored(p,user,grant,request,context){
   return executeConfirmedProposal(p.id,user,grant);
  }
  if(finished.has(p.status))return priorResult(p);
- return executeProposal(p.id,user,request,context,p.requiredConfirmation);
+ return executeProposal(p.id,user,request,context,p.requiredConfirmation,grant);
 }
 
 export async function requestDirectAction(grant,user,{operation,siteId,input,requestId},origin,request,context={}){
