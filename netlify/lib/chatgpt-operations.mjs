@@ -1,3 +1,4 @@
+import {POS_PROFILES} from './pos-capabilities.mjs';
 import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
 import {professionalFields,batchFields,imageFields,mediaCapability,playlistFields,galleryFields} from './chatgpt-merchant.mjs';
 import {z} from 'zod';
@@ -22,6 +23,15 @@ const redesignInput=z.object({
 }).strict();
 export const operations={};
 function add(name,capability,endpoint,fields,{action,method='POST',platform=false,owner=false,description='',confirmation='none'}={}){operations[name]={name,capability,endpoint,fields,action,method,platform,owner,description,confirmation};}
+add('configure_kiosk','pos','client-kiosk',z.object({
+ settingsVersion:z.string().regex(/^[a-f0-9]{64}$/),enabled:z.boolean(),checkoutMode:z.enum(['screen','qr']).optional(),
+ touchKeyboard:z.boolean().optional(),bookingModes:z.object({newBookings:z.boolean(),existingBookings:z.boolean()}).strict().optional()
+}).strict(),{owner:true,action:'configure',confirmation:'sensitive',description:'Read wf_pos_status first. Use kiosk.settingsVersion and retain the current enabled value unless instructed. Configure touch keyboard, checkout or booking modes after confirmation. Does not pair devices or process payments.'});
+operations.configure_kiosk.merchantOnly=true;
+add('configure_pos','pos','client-pos-settings',z.object({
+ posRevision:z.number().int().nonnegative(),cashierEnabled:z.boolean(),displayEnabled:z.boolean(),profile:z.enum(POS_PROFILES)
+}).strict(),{owner:true,confirmation:'sensitive',description:'Owner only. Read wf_pos_status first and preserve fields the owner did not request. Use operations.revision as posRevision. Confirm before changing cashier, display or profile. Never use to cancel a sale.'});
+operations.configure_pos.merchantOnly=true;
 add('arrange_gallery','website','client-admin',galleryFields,{method:'PATCH',description:'Order existing gallery photos using the complete list of zero-based indexes from wf_business. Omission detaches photos after confirmation.'});
 add('arrange_playlist','website','client-admin',playlistFields,{method:'PATCH',description:'Edit music titles, autoplay, welcome track, or order on artist and DJ sites. List all track IDs. Omitted tracks are detached after confirmation.'});
 add('assign_uploaded_image','website','client-admin',imageFields,{method:'PATCH'});

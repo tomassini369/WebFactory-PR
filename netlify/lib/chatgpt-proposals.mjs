@@ -6,6 +6,8 @@ import {authorizeGrant,parseOperation,operationCapability,redesignSite,safeOutpu
 import {key,oauthError,hash,getGrant} from './chatgpt-oauth.mjs';
 import {withAuthorizedAction} from './internal-action-auth.mjs';
 const handlers={
+ 'client-kiosk':()=>import('../functions/client-kiosk.mjs'),
+ 'client-pos-settings':()=>import('../functions/client-pos-settings.mjs'),
  'marketplace-promotions':()=>import('../functions/marketplace-promotions.mjs'),
  'marketplace-ads':()=>import('../functions/marketplace-ads.mjs'),
  'marketplace-messages':()=>import('../functions/marketplace-messages.mjs'),
@@ -99,7 +101,14 @@ export async function executeProposal(id,user,request,context,confirmation){
    if(p.operation==='adjust_inventory')body.adjustmentId=p.id;
    if(p.operation==='record_pos_sale')body.saleAttemptId=p.id;
    if(p.operation==='accounting_entry')body={...input.entry,siteId:p.siteId,id:p.id,revision:p.ledgerRevision};
-   if(op.merchantOnly){
+   if(op.endpoint==='client-kiosk'){
+    if(grant.platform)throw oauthError('Owner connection required.',403);
+    body={...input,siteId:p.siteId,action:'configure'};
+   }else if(op.endpoint==='client-pos-settings'){
+    if(grant.platform)throw oauthError('Owner connection required.',403);
+    const {posRevision,...settings}=input;
+    body={...settings,siteId:p.siteId,revision:posRevision};
+   }else if(op.merchantOnly){
     if(grant.platform)throw oauthError('Business owner required.',403);
     const {limitMarketplaceAction}=await import('./chatgpt-marketplace.mjs');
     await limitMarketplaceAction(p.siteId,op.endpoint);
@@ -117,7 +126,18 @@ export async function executeProposal(id,user,request,context,confirmation){
    const response=await withAuthorizedAction({user,siteId:p.siteId,platform:grant.platform},()=>handler(new Request(origin+'/.netlify/functions/'+op.endpoint,{method:op.method,headers:{'Content-Type':'application/json',origin},body:JSON.stringify(body)}),context));
    const output=await response.json();
    if(!response.ok||output.ok===false)throw oauthError(output.message||'Operation requires review.',response.status);
-   if(op.endpoint==='marketplace-promotions'){
+   if(op.endpoint==='client-kiosk'){
+    const {kioskConfigKey,kioskOperationSettings}=await import('./kiosk.mjs');
+    const saved=await clientCommerceStore().get(kioskConfigKey(site.siteId),{type:'json'});
+    if(!saved||kioskOperationSettings(saved).settingsVersion!==kioskOperationSettings(output).settingsVersion)
+      throw oauthError('Verify kiosk settings before retrying.',409);
+    result={ok:true,verified:true};
+   }else if(op.endpoint==='client-pos-settings'){
+    const {readPosOperations}=await import('./pos-operations.mjs');
+    const current=await readPosOperations(site.siteId);
+    if(current.revision!==output.operations?.revision||['cashierEnabled','displayEnabled','profile'].some(k=>current[k]!==input[k]))throw oauthError('Verify POS settings before retrying.',409);
+    output.verified=true;
+   }else if(op.endpoint==='marketplace-promotions'){
     const offer=await clientCommerceStore().get('marketplace/organic/'+encodeURIComponent(site.siteId)+'/'+encodeURIComponent(input.itemId),{type:'json'});
     if(offer?.siteId!==site.siteId||offer.itemId!==input.itemId||offer.revision!==input.offerRevision+1||JSON.stringify(offer)!==JSON.stringify(output.offer))throw oauthError('Verify offer before retrying.',409);
     output.verified=true;
@@ -140,7 +160,7 @@ export async function executeProposal(id,user,request,context,confirmation){
     const booking=await clientCommerceStore().get(p.siteId+'/bookings/'+input.transactionId+'.json',{type:'json'});
     if(booking?.siteId!==p.siteId||!(p.operation==='mark_no_show'?booking.status==='no_show':booking.attendanceConfirmedAt))throw oauthError('Booking needs review.',409);
     result={ok:true,verified:true};
-   }else result=safeOutput(output);
+   }else if(op.endpoint!=='client-kiosk')result=safeOutput(output);
   }
   status='completed';
  }catch(error){status='review_required';result={ok:false,message:error.status&&error.status<500?error.message:'The outcome needs review in the portal. Do not retry automatically.'};}

@@ -23,7 +23,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia y lista de espera limitada | Alta integral, recurrencia, reasignación, bloqueos y vacaciones completos, comunicaciones y lotes con recuperación |
 | Personal y sucursales | Equipo, invitación y revocación | Edición parcial con servicios, ubicaciones, límites y ausencias. Pruebas de preservación de calendario | Alta y baja completas en QA, productividad, inventario entre sedes y delegación por rol. Escrituras de nómina archivadas en origen |
 | CRM | Clientes, pedidos, citas, recibos | Búsqueda acotada y conversación directa con cliente elegible | Segmentación, saldos consolidados, exportación autorizada, seguimiento y fidelización |
-| POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Pruebas de permisos de plan. Se mantienen flujos externos | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
+| POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Ajustes de cajero, Display y kiosco, consulta de sesiones, latido y ventas en proceso con control por plan | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
 | Finanzas | Libro, ingresos y costos | Paginación con huella del informe, prueba de 1,103 filas y rechazo si cambia. Semana de domingo a sábado | Exportaciones PDF, CSV y Excel, IVU, rentabilidad y comparativas. Permanece el límite de cálculo síncrono de origen, sin índice de gran volumen |
 | Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, consulta de campañas y borrador patrocinado sin cobro | Ciclo de pago externo, edición y renovación de anuncios, métricas completas, distribución y moderación |
 | Mensajes | Conversaciones directas y retención por inactividad de siete días | Consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, notificaciones, abuso y bloqueos E2E |
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-54 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+59 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -60,7 +60,19 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 4. Repetir en QA con propietario, empleado, administrador, dos negocios y cada plan, incluido Complimentary. Probar conexión anterior, pérdida de red, reintento y confirmación denegada. Comparar portal, MCP y vista pública. No usar datos de clientes ni cobros reales.
 5. Probar Safari en iPhone, escritorio, ambos temas, texto y voz. Ejecutar manualmente la función programada en un entorno aislado y comprobar resultados y revocación. Bloquear publicación hasta completar estas verificaciones y obtener autorización expresa.
 
+## Segunda fase · POS, kiosco y Customer Display
+
+- wf_pos_status lee las opciones de cajero, el perfil, las sesiones de kiosco vigentes y su estado de venta. Para consultar una pantalla propia ya vinculada necesita su identificador sin enlace ni credencial. Muestra el estado que calcula el portal. El latido del cajero no demuestra que el monitor haya renderizado el cobro.
+- wf_pos_pending usa la cola de recuperación de hasta 50 ventas del portal. No incluye carritos locales del navegador. Nunca repetir un cobro a partir de esta consulta. La prueba detuvo una recuperación sin evidencia suficiente, queda pendiente la recuperación positiva en un entorno autorizado.
+- wf_configure_pos y wf_configure_kiosk requieren confirmación del propietario y releen la configuración guardada. Se conservan los handlers de ambos portales. En el kiosco se verifica la versión de los ajustes dentro de la escritura condicional. Los clientes del portal que omiten el nuevo campo conservan su comportamiento anterior.
+- Cinco pruebas adicionales de ajustes, concurrencia, aislamiento de pantallas, cola de ventas y planes. Validar todavía sincronización real entre dispositivos, confirmación de pago en sandbox, recuperación tras desconexión y sesiones de caja. No se conectaron dispositivos físicos.
+- En QA pedir «Lee la configuración de mi cajero y kiosco y revisa si hay ventas en proceso». Probar un cambio reversible de teclado táctil, confirmar, releer y restaurar. Nunca facilitar claves de emparejamiento en el chat.
+
 ## Archivos del PR
+
+- `netlify/lib/chatgpt-pos.mjs`
+- `netlify/lib/kiosk.mjs`
+- `netlify/functions/client-kiosk.mjs`
 
 - `netlify/lib/chatgpt-assets.mjs`
 - `netlify/lib/chatgpt-assets.test.mjs`
@@ -78,7 +90,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ## Inventario SDK · ejecución
 
-77 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+81 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas 
 
@@ -146,6 +158,8 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ### Solo comerciante 
 
+- `wf_configure_kiosk`
+- `wf_configure_pos`
 - `wf_create_ad_draft`
 - `wf_delete_message`
 - `wf_edit_message`
@@ -153,6 +167,8 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - `wf_item_promotion`
 - `wf_messages`
 - `wf_open_customer_chat`
+- `wf_pos_pending`
+- `wf_pos_status`
 - `wf_publish_item_promotion`
 - `wf_remove_schedule`
 - `wf_reply_review`

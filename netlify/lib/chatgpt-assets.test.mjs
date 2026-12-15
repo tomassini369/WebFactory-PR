@@ -390,3 +390,97 @@ test('admin resource totals paginate without leaking foreign assets or grant det
  assert.deepEqual(await page('assets',first.nextOffset),{counts:{files:1,knownBytes:2,unknownSizes:0},nextOffset:null});
  assert.deepEqual(await page('grants'),{counts:{unexpired:1,expired:1,revoked:1},nextOffset:null});
 });
+
+async function posFixture(t){
+ const f=await marketFixture(t);
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{subscriptionStatus:'active',tier:'premium'}});
+ return f;
+}
+test('POS settings require confirmation, honor revision and verify portal state',async t=>{
+ const f=await posFixture(t);
+ const status=()=>f.call('wf_pos_status');
+ const before=await status();
+ assert.equal(before.operations.revision,0);
+ const request={requestId:crypto.randomUUID(),input:{posRevision:0,cashierEnabled:true,displayEnabled:false,profile:'retail'}};
+ const change=await f.call('wf_configure_pos',request);
+ assert.equal(change.status,'confirmation_required');
+ assert.equal((await status()).operations.displayEnabled,true);
+ const confirm=challenge=>f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ assert.equal((await confirm(change)).verified,true);
+ assert.deepEqual((await status()).operations,{revision:1,cashierEnabled:true,displayEnabled:false,profile:'retail'});
+ await f.call('wf_configure_pos',request);
+ const stale=await f.call('wf_configure_pos',{...request,requestId:crypto.randomUUID(),input:{...request.input,displayEnabled:true}});
+ assert.equal((await confirm(stale)).status,'review_required');
+ assert.equal((await status()).operations.revision,1);
+});
+test('POS status limits device data to current site and omits cart, payment and pairing secrets',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),now=Date.now(),displayId='c'.repeat(32);
+ const devices=['a','b'].map(x=>({id:x.repeat(32),expiresAt:now+60000}));
+ await db.setJSON('tenant-a/pos-kiosk/config.json',{enabled:true,devices});
+ for(const row of devices)await db.setJSON('pos-kiosk-devices/'+row.id+'.json',{...row,siteId:row===devices[0]?'tenant-a':'tenant-b',deviceHash:'excluded',label:'Counter'});
+ const state={id:displayId,actor:f.user.id,email:f.user.email,siteId:'tenant-a',deviceHash:'excluded',persistent:true,updatedAt:now-60000,draft:{customer:'excluded'}};
+ const read=()=>f.call('wf_pos_status',{displayId});
+ await db.setJSON('pos-displays/'+displayId+'.json',state);
+ const report=await read();
+ assert.equal(report.kiosk.sessions.length,1);
+ assert.equal(report.display.stale,true);
+ assert(!JSON.stringify(report).includes('excluded'));
+ for(const changed of [{actor:'other'},{siteId:'tenant-b'},{revoked:true}]){
+  await db.setJSON('pos-displays/'+displayId+'.json',{...state,...changed});
+  assert(!(await read()).operations);
+ }
+});
+test('POS review queue filters foreign records, hides customer fields and stops unsafe recovery',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore();
+ for(const siteId of ['tenant-a','tenant-b']){
+  const transactionId='txn_pos_'+siteId;
+  await db.setJSON('tenant-a/pos-processing/'+transactionId+'.json',{transactionId});
+  await db.setJSON('tenant-a/transactions/'+transactionId+'.json',{siteId,transactionId,status:'processing',kind:'order',source:'pos',customer:{email:'private@example.invalid'}});
+ }
+ const pending=await f.call('wf_pos_pending');
+ assert.deepEqual(pending,{atPortalLimit:false,items:[{transactionId:'txn_pos_tenant-a',status:'processing',recoveryNeeded:false}]});
+ const change=await f.call('wf_recover_pos',{requestId:crypto.randomUUID(),input:{kind:'order',transactionId:pending.items[0].transactionId}});
+ assert.equal(change.status,'confirmation_required');
+ const result=await f.call('wf_confirm_action',{confirmationId:change.confirmationId,confirmationText:change.requiredConfirmation});
+ assert.equal(result.status,'review_required');
+ assert.deepEqual(await f.call('wf_pos_pending'),pending);
+});
+test('kiosk configuration shares portal rules, preserves untouched fields and detects competing updates',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),key='tenant-a/pos-kiosk/config.json';
+ await db.setJSON(key,{enabled:true,devices:[],checkoutMode:'qr',appearance:{},bookingModes:{newBookings:true,existingBookings:false}});
+ const status=async()=>(await f.call('wf_pos_status')).kiosk;
+ const before=await status();
+ const request=()=>f.call('wf_configure_kiosk',{requestId:crypto.randomUUID(),input:{settingsVersion:before.settingsVersion,enabled:true,touchKeyboard:true}});
+ const confirm=change=>f.call('wf_confirm_action',{confirmationId:change.confirmationId,confirmationText:change.requiredConfirmation});
+ const first=await request(),second=await request();
+ assert.equal(first.status,'confirmation_required');
+ assert.equal((await status()).touchKeyboard,false);
+ assert.equal((await confirm(first)).verified,true);
+ const after=await status();
+ assert.equal(after.touchKeyboard,true);
+ assert.equal(after.checkoutMode,'qr');
+ assert.deepEqual(after.bookingModes,before.bookingModes);
+ assert.notEqual(after.settingsVersion,before.settingsVersion);
+ assert.equal((await confirm(second)).status,'review_required');
+ assert.deepEqual(await status(),after);
+});
+test('POS and kiosk tools enforce subscription, grant role and read-only boundaries',async t=>{
+ const f=await posFixture(t);
+ const controls=['wf_configure_pos','wf_configure_kiosk'];
+ const reads=['wf_pos_pending','wf_pos_status'];
+ for(const tier of ['basic','standard']){
+  await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{subscriptionStatus:'complimentary',tier}});
+  for(const name of reads)assert((await f.call(name)).error);
+  const action=await f.call('wf_configure_pos',{requestId:crypto.randomUUID(),input:{posRevision:0,cashierEnabled:true,displayEnabled:false,profile:'barber'}});
+  assert(action.error);
+ }
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{subscriptionStatus:'complimentary',tier:'premium'}});
+ f.grant.scopes=['webfactory.read'];
+ const merchant=(await f.list()).map(x=>x.name);
+ assert(controls.every(n=>!merchant.includes(n))&&reads.every(n=>merchant.includes(n)));
+ assert((await f.call('wf_pos_status')).operations);
+ f.grant.scopes.push('webfactory.execute');
+ f.grant.platform=true;f.grant.siteId='';f.user.roles=['admin'];
+ const platform=(await f.list()).map(x=>x.name);
+ assert([...controls,...reads].every(n=>!platform.includes(n)));
+});

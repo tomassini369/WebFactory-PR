@@ -14,7 +14,7 @@ import { clientCommerceStore, getClientSite, commerceKey } from '../lib/client-s
 import { cleanText, validEmail } from '../lib/platform-utils.mjs';
 import { siteEntitlement } from '../lib/subscription-billing.mjs';
 import { displayActor, validDisplayId, hashDisplayToken, matchesDisplayToken } from '../lib/customer-display.mjs';
-import { kioskFail, kioskConfigKey, kioskDeviceKey, kioskHash, mutateKiosk, kioskCheckoutPayload, kioskView, kioskSaleView, kioskBookingProviders } from '../lib/kiosk.mjs';
+import { kioskOperationSettings, kioskFail, kioskConfigKey, kioskDeviceKey, kioskHash, mutateKiosk, kioskCheckoutPayload, kioskView, kioskSaleView, kioskBookingProviders } from '../lib/kiosk.mjs';
 import { createCheckoutAttemptHandler } from '../lib/checkout-attempt.mjs';
 import { performCheckout } from './create-client-checkout.mjs';
 const cookieName = '__Host-wf-kiosk';
@@ -62,7 +62,15 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
           if(input.touchKeyboard!==undefined&&typeof input.touchKeyboard!=='boolean')throw kioskFail('Invalid touch keyboard setting.');
           if(input.checkoutMode!==undefined&&!['screen','qr'].includes(input.checkoutMode))throw kioskFail('Invalid checkout mode.');
           if(input.bookingModes && (typeof input.bookingModes.newBookings!=="boolean"||typeof input.bookingModes.existingBookings!=="boolean"))throw kioskFail("Invalid booking modes.");
-          configuration = await mutateKiosk(store, configKey, current => ({ ...(current || {}), enabled: input.enabled, ...(input.touchKeyboard!==undefined?{touchKeyboard:input.touchKeyboard}:{}), ...(input.checkoutMode?{checkoutMode:input.checkoutMode}:{}), ...(input.bookingModes?{bookingModes:input.bookingModes}:{}), devices: current?.devices || [], updatedAt: now, updatedBy: actor }));
+          configuration = await mutateKiosk(store, configKey, current => {
+            if(input.settingsVersion!==undefined && input.settingsVersion!==kioskOperationSettings(current).settingsVersion)
+              throw kioskFail('Kiosk settings changed. Reload before saving.',409);
+            return { ...(current || {}), enabled: input.enabled,
+              ...(input.touchKeyboard!==undefined?{touchKeyboard:input.touchKeyboard}:{}),
+              ...(input.checkoutMode?{checkoutMode:input.checkoutMode}:{}),
+              ...(input.bookingModes?{bookingModes:input.bookingModes}:{}),
+              devices: current?.devices || [], updatedAt: now, updatedBy: actor };
+          });
         }
         if (input.action === 'create') {
           if (!configuration.enabled || !isAvailable(site)) throw kioskFail('Enable kiosk first / Habilita el kiosco primero.', 409);
