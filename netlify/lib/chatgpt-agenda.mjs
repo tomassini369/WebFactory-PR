@@ -1,3 +1,9 @@
+import { absenceWindow } from './booking-engine.mjs';
+import { reservationBlocks } from './booking-reservation-cache.mjs';
+import { bookingSlotLockKey } from './booking-date-index.mjs';
+import { withBookingLock } from './booking-lock.mjs';
+import { basicProfessional, isBasicMembership } from '../../shared/membership-plans.mjs';
+
 import { z } from 'zod';
 import { teamBookingId } from '../../shared/team-booking.mjs';
 import { availabilityForDate } from './booking-engine.mjs';
@@ -83,4 +89,57 @@ export async function applyMoves(site,grant,user,input,authorize){
   }
   const verified=results.every(r=>r.state==='moved');
   return {ok:verified,verified,results};
+}
+
+const boundary=z.union([z.string().date(),z.string().datetime({offset:true}).max(40)]);
+export const absenceFields=z.object({
+  employeeId:z.string().min(1).max(120),start:boundary,end:boundary,
+  action:z.enum(['add','remove']),revision:z.number().int().nonnegative(),
+}).strict();
+
+function absencePlan(site,input){
+  if(site.revision!==input.revision || site.settings?.teamBookingEnabled || input.employeeId===teamBookingId ||
+    (isBasicMembership(site)&&basicProfessional(site)!==input.employeeId))throw oauthError('Check agenda and revision.',409);
+  const staff=(site.employees||[]).filter(e=>e.id===input.employeeId);
+  if(staff.length!==1 || staff[0].active===false)throw oauthError('Employee unavailable.',409);
+  const employee=staff[0], timeZone=site.settings?.timezone||'America/Puerto_Rico';
+  const window=absenceWindow(input,timeZone);
+  const {start,end}=window;
+  if((input.start.length===10)!==(input.end.length===10) || !Number.isFinite(start) || !Number.isFinite(end) ||
+    end<=start || end-start>366*86400000)throw oauthError('Invalid time off.');
+  const rows=employee.timeOff||[];
+  const ranges=rows.map(entry=>absenceWindow(entry,timeZone));
+  const overlap=ranges.filter(r=>r.start<end&&r.end>start);
+  const matches=ranges.filter(r=>r.start===start&&r.end===end);
+  if(input.action==='add' && (overlap.length||rows.length>=365||ranges.some(r=>!Number.isFinite(r.start)||!Number.isFinite(r.end))))
+    throw oauthError('Review existing time off.',409);
+  if(input.action==='remove' && matches.length!==1)throw oauthError('Select one exact existing interval.',409);
+  const timeOff=input.action==='add'?[...rows,{start:input.start,end:input.end,note:''}]:
+    rows.filter((_,i)=>ranges[i]!==matches[0]);
+  return {employee,timeOff,start,end,timeZone};
+}
+
+export function absencePatch(site,input){
+  const {employee,timeOff}=absencePlan(site,input);
+  return {employees:site.employees.map(e=>e===employee?{...e,timeOff}:e)};
+}
+
+export async function previewAbsence(site,input){
+  const {start,end,timeZone}=absencePlan(site,input);
+  const result={revision:site.revision,timeZone,start:new Date(start).toISOString(),endExclusive:new Date(end).toISOString()};
+  if(input.action==='remove')return {...result,allowed:true,conflictCount:0,conflicts:[]};
+  const query={store:clientCommerceStore(),siteId:site.siteId,startDay:start,endDay:end,catalog:site.catalog||[],fresh:true};
+  const blocks=(await Promise.all([input.employeeId,teamBookingId].map(employeeId=>reservationBlocks({...query,employeeId})))).flat();
+  const conflicts=blocks.slice(0,50).map(b=>({start:new Date(b.start).toISOString(),end:new Date(b.end).toISOString()}));
+  return {...result,allowed:blocks.length===0,conflictCount:blocks.length,conflicts,truncated:blocks.length>50};
+}
+
+export function saveAbsence(site,input,write){
+  const db=clientCommerceStore();
+  const lock=id=>bookingSlotLockKey(site.siteId,id);
+  return withBookingLock(db,lock(teamBookingId),()=>
+    withBookingLock(db,lock(input.employeeId),async()=>{
+      if(!(await previewAbsence(site,input)).allowed)throw oauthError('Agenda changed. Check conflicts.',409);
+      return write();
+    }));
 }

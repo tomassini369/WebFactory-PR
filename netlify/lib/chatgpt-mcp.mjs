@@ -1,6 +1,6 @@
 import {registerPlatform} from './chatgpt-platform.mjs';
 import {reportCapabilities,operationReport,comparePeriods,branchSales,customerSegment,customerHistory} from './chatgpt-reporting.mjs';
-import {moves,previewMoves} from './chatgpt-agenda.mjs';
+import {moves,previewMoves,previewAbsence,absenceFields} from './chatgpt-agenda.mjs';
 import {registerDesignHistory} from './chatgpt-design-history.mjs';
 import {registerCatalog} from './chatgpt-catalog.mjs';
 import {registerMarketplace} from './chatgpt-marketplace.mjs';
@@ -100,6 +100,11 @@ export async function serveMcp(request,grant,user,context={}){
    if(args.offset && (!args.asOf || !args.snapshot))throw oauthError('Resume with snapshot and asOf.');
    const now=args.offset?args.asOf:Date.now(),period=closedPeriod(now,site.settings?.timezone||'America/Puerto_Rico',args.frequency);
    return safeOutput(await operationReport(site,args.kind,period,now,args));
+  });
+  tool('wf_preview_absence','Check an individual employee absence against internal bookings, buffers and holds. No changes. Use current revision from wf_business. Whole dates are inclusive, timed intervals require UTC offsets. Does not query external calendars.',absenceFields,async args=>{
+   const {site}=await access(args,'employees');
+   await access(args,'bookings');
+   return previewAbsence(site,args);
   });
   tool('wf_preview_reschedule','Validate up to five different bookings against current policy, buffers and calendars without reserving or notifying. Use ISO times with offset. Review all changes before using wf_reschedule_batch.',z.object({moves}).strict(),async args=>{
    const {site}=await access(args,'bookings');
@@ -243,7 +248,7 @@ export async function serveMcp(request,grant,user,context={}){
  if(!grant.scopes.includes('webfactory.execute')&&grant.scopes.includes('webfactory.propose'))for(const [name,op] of Object.entries(operations)){
   if(op.internal||(op.platform&&!grant.platform)||(op.merchantOnly&&grant.platform))continue;
   // These operations have no standalone portal executor.
-  if(["schedule","agenda-batch"].includes(op.endpoint)||['restore_design','import_catalog'].includes(name))continue;
+  if(["schedule","agenda-batch"].includes(op.endpoint)||['restore_design','import_catalog','change_absence'].includes(name))continue;
   tool('wf_prepare_'+name,(op.description||name)+' Preview-only connection: prepare a proposal without applying it.',z.object({siteId,requestId:z.string().uuid().describe('New UUID for a new instruction; reuse exactly for retries.'),input:op.fields}),args=>prepareProposal(grant,user,{...args,operation:name},origin),true);
  }
  if(grant.scopes.includes('webfactory.execute'))tool('wf_confirm_action','Execute one sensitive action only after the user typed the exact required confirmation phrase in this chat. Pass the unchanged confirmationId returned by the original direct tool and the exact text provided by the user. Never fabricate confirmation text.',z.object({confirmationId:z.string().regex(/^[a-f0-9-]{36}$/),confirmationText:z.string().min(1).max(160)}).strict(),args=>confirmDirectAction(grant,user,args,request,context),true,true);

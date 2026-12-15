@@ -1,5 +1,5 @@
 import {checkRestore} from './chatgpt-design-history.mjs';
-import {applyMoves,checkBookingLink} from './chatgpt-agenda.mjs';
+import {applyMoves,checkBookingLink,previewAbsence} from './chatgpt-agenda.mjs';
 import {executableOperations,proposalSnapshot,proposalDigest} from './chatgpt-execution.mjs';
 import crypto from 'node:crypto';
 import {bookingVersion,changePrivateBooking} from './booking-management.mjs';
@@ -61,6 +61,10 @@ export async function prepareProposal(grant,user,{operation,siteId,input,request
  const old=await store.get(proposalKey(id),{type:'json'});
  if(old){if(old.fingerprint!==fingerprint)throw oauthError('Use a new requestId for changed instructions.',409);return {id:old.id,status:old.status,approvalUrl:origin+'/chatgpt?proposal='+old.id};}
  if(['pause_ad','cancel_ad_draft'].includes(operation))await checkCampaign(target,operation,parsed);
+ if(operation==='change_absence'){
+   await authorizeGrant(grant,user,target,'bookings');
+   if(!(await previewAbsence(site,parsed)).allowed)throw oauthError('Review agenda conflicts.',409);
+ }
  if(operation==='restore_design')await checkRestore(grant,user,site,parsed);
  const preview=operation==='redesign'?publicClientSite(redesignSite(site,parsed)):null;
  const ledger=operation==='accounting_entry'?await clientCommerceStore().get(`${target}/accounting/ledger.json`,{type:'json'}):null;

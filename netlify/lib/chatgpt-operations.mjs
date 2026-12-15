@@ -1,7 +1,7 @@
 import {restoreFields} from './chatgpt-design-history.mjs';
 import {importFields} from './chatgpt-catalog.mjs';
 import {reportCapabilities} from './chatgpt-reporting.mjs';
-import {moves} from './chatgpt-agenda.mjs';
+import {moves,absenceFields} from './chatgpt-agenda.mjs';
 import {POS_PROFILES} from './pos-capabilities.mjs';
 import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
 import {professionalFields,batchFields,imageFields,mediaCapability,playlistFields,galleryFields} from './chatgpt-merchant.mjs';
@@ -45,6 +45,8 @@ add('arrange_gallery','website','client-admin',galleryFields,{method:'PATCH',des
 add('arrange_playlist','website','client-admin',playlistFields,{method:'PATCH',description:'Edit music titles, autoplay, welcome track, or order on artist and DJ sites. List all track IDs. Omitted tracks are detached after confirmation.'});
 add('assign_uploaded_image','website','client-admin',imageFields,{method:'PATCH'});
 operations.assign_uploaded_image.internal=true;
+add('change_absence','employees','client-admin',absenceFields,{owner:true,method:'PATCH',confirmation:'sensitive',description:'Add one conflict-free absence or remove an exact period. Preview first. Date ranges include the last local day. Timed intervals require offsets. No cancellations or notices.'});
+operations.change_absence.merchantOnly=true;
 add('patch_employee','employees','client-admin',professionalFields,{method:'PATCH',description:'Edit one professional at the exact business revision. Preserve their calendar, photo, schedule, and other staff. Supplied timeOff and assignments replace those arrays in full.'});
 add('import_catalog','catalog','client-admin',importFields,{method:'PATCH',owner:true,confirmation:'sensitive',description:'Append new structured products or services at the exact revision. Defaults to inactive. Does not import inventory counts, tax overrides or images. Existing IDs and duplicate SKUs rejected. Confirm once for the batch.'});
 operations.import_catalog.merchantOnly=true;

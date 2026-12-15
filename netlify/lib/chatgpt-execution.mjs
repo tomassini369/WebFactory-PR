@@ -1,3 +1,4 @@
+import {absencePatch,saveAbsence} from './chatgpt-agenda.mjs';
 import {restorePatch,checkRestore} from './chatgpt-design-history.mjs';
 import {appendCatalog} from './chatgpt-catalog.mjs';
 import {professionalPatch,catalogPatch,imagePatch,galleryPatch,playlistPatch} from './chatgpt-merchant.mjs';
@@ -11,7 +12,7 @@ import {normalizeClientSection,validateTeamPhotos} from '../functions/client-adm
 
 // Only explicit, existing configuration operations have a direct MCP writer.
 // Money, integration disconnection and account deletion retain their portal flows.
-export const executableOperations=['restore_design','import_catalog','patch_employee','arrange_gallery','arrange_playlist','assign_uploaded_image','patch_catalog','update_slug','update_business','update_hours','update_catalog','update_employees','update_paymentRules','update_design','update_features','update_settings','redesign'];
+export const executableOperations=['change_absence','restore_design','import_catalog','patch_employee','arrange_gallery','arrange_playlist','assign_uploaded_image','patch_catalog','update_slug','update_business','update_hours','update_catalog','update_employees','update_paymentRules','update_design','update_features','update_settings','redesign'];
 const proposalKey=id=>{if(!/^[a-f0-9-]{36}$/.test(id||''))throw oauthError('Invalid proposal.');return 'chatgpt/proposals/'+hash(id)+'.json'};
 export function configurationPatch(site,operation,input,user,membership){
  // Use the same JSON representation for proposal, persistence and read-back.
@@ -23,6 +24,7 @@ function buildPatch(site,operation,input,user,membership){
  if(operation==='arrange_gallery')return galleryPatch(site,input);
  if(operation==='arrange_playlist')return playlistPatch(site,input);
  if(operation==='assign_uploaded_image')return imagePatch(site,input);
+ if(operation==='change_absence')return absencePatch(site,input);
  if(operation==='restore_design')return restorePatch(site,input);
  if(operation==='import_catalog')return appendCatalog(site,input,user,membership);
  if(operation==='patch_catalog')return catalogPatch(site,input,user,membership);
@@ -100,7 +102,10 @@ export async function executeConfirmedProposal(id,user,connection){
   const patch=configurationPatch(site,p.operation,p.input,user,membership);
   if(patch.employees)await validateTeamPhotos(site,patch.employees);
   if(p.operation==='update_slug')await renameClientSiteSlug(p.siteId,patch.slug,p.siteRevision);
-  else await patchClientSite(p.siteId,patch,{expectedRevision:p.siteRevision});
+  else if(p.operation==='change_absence'){
+    await authorizeGrant(live,user,p.siteId,'bookings');
+    await saveAbsence(site,p.input,()=>patchClientSite(p.siteId,patch,{expectedRevision:p.siteRevision}));
+  }else await patchClientSite(p.siteId,patch,{expectedRevision:p.siteRevision});
   const read=await getClientSite(p.siteId);
   after=safeOutput(Object.fromEntries(Object.keys(patch).map(k=>[k,read?.[k]??null])));
   verified=isDeepStrictEqual(after,p.proposedState)&&Object.keys(patch).every(k=>isDeepStrictEqual(read?.[k],JSON.parse(JSON.stringify(patch[k]))));

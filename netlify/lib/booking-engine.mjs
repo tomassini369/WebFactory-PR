@@ -58,6 +58,7 @@ function localDayEnd(date,timeZone) {
   const next=new Date(date+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);
   return zonedToUtc(next.toISOString().slice(0,10),'00:00',timeZone).getTime();
 }
+export function absenceWindow(entry,timeZone){return {start: /^\d{4}-\d{2}-\d{2}$/.test(entry.start)?zonedToUtc(entry.start,'00:00',timeZone).getTime():Date.parse(entry.start),end:/^\d{4}-\d{2}-\d{2}$/.test(entry.end)?localDayEnd(entry.end,timeZone):Date.parse(entry.end)};}
 function ruleSlots({date,timeZone,service,employee,site,blocks,locationId='',clock=Date.now}) {
   const midday=zonedToUtc(date,'12:00',timeZone);
   const day=DAY_NAMES[new Intl.DateTimeFormat('en-US',{timeZone,weekday:'short'}).format(midday)];
@@ -65,7 +66,7 @@ function ruleSlots({date,timeZone,service,employee,site,blocks,locationId='',clo
   if(!schedule)return [];
   const dayStart=zonedToUtc(date,'00:00',timeZone).getTime(),dayEnd=localDayEnd(date,timeZone);
   if (Number(employee.dailyLimit)>0 && blocks.filter(block=>block.reservationId && block.start>=dayStart && block.start<dayEnd).length>=Number(employee.dailyLimit)) return [];
-  const off=(employee.timeOff || []).map(entry=>({start: /^\d{4}-\d{2}-\d{2}$/.test(entry.start)?zonedToUtc(entry.start,'00:00',timeZone).getTime():Date.parse(entry.start),end:/^\d{4}-\d{2}-\d{2}$/.test(entry.end)?localDayEnd(entry.end,timeZone):Date.parse(entry.end)}));
+  const off=(employee.timeOff || []).map(entry=>absenceWindow(entry,timeZone));
   const breaks=(schedule.breaks || []).map(entry=>({start:zonedToUtc(date,entry.start,timeZone).getTime(),end:zonedToUtc(date,entry.end,timeZone).getTime()}));
   return slotsForSchedule({date,schedule,service,site,blocks:[...blocks,...off,...breaks],timeZone,clock});
 }
@@ -217,7 +218,10 @@ export async function createBookingHold(site, { serviceId, employeeId, start, lo
   const store=clientCommerceStore();
   const lockKey=bookingSlotLockKey(site.siteId,teamBookingId);
   return withBookingLock(store,lockKey,async()=>{
-  const slots = await availabilityForDate(site, serviceId, employeeId, localDate, locationId,{strictGoogle,ignoreReservationId,fresh:true});
+  // A reschedule may have loaded the site before the slot lock was acquired.
+  const latest=await getClientSite(site.siteId);
+  if(!latest || latest.revision!==Number(site.revision||0))throw Object.assign(new Error('Agenda changed. Refresh availability.'),{status:409});
+  const slots = await availabilityForDate(latest, serviceId, employeeId, localDate, locationId,{strictGoogle,ignoreReservationId,fresh:true});
   const selected = slots.find((slot) => slot.start === isoStart);
   if (!selected) throw Object.assign(new Error("That time is no longer available."), { status: 409 });
   const holdId = `hold_${crypto.randomUUID()}`;

@@ -20,7 +20,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Web y Factory AI | Datos, slug, secciones, diseño, horarios y rediseño | Logo, portada y orden de galería, vista previa de configuración, historial y recuperación de tema | SEO completo, paridad visual por template, vista previa renderizada, restauración de contenido y versiones del portal |
 | Medios | Preparación, estado y finalización de catálogo | Archivo de ChatGPT, empleado, galería, música, portada y medios publicitarios. Foto, audio y video procesados localmente | Transferencia firmada del cliente real, vistas públicas, archivos grandes, transcodificación general y recolección segura de huérfanos |
 | Catálogo | Actualización de catálogo e inventario | Edición de 1 a 100 elementos existentes por ID con precio, activación, duración, SKU, alertas y textos bilingües. Importación y exportación estructuradas, cálculo de precios, rechazo conjunto de cambios inválidos | Archivos CSV, variantes, categorías, descuentos y márgenes. El portal limita el catálogo a 100, contando inactivos |
-| Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia, lista de espera y reprogramación de hasta cinco citas | Alta integral, recurrencia, reasignación, bloqueos y vacaciones completos, comunicaciones y recuperación automática de lotes |
+| Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia individual con comprobación de conflictos, lista de espera y reprogramación de hasta cinco citas | Alta integral, recurrencia, reasignación, cierres de agenda compartida y vacaciones por sucursal, comunicaciones y recuperación automática de lotes |
 | Personal y sucursales | Equipo, invitación y revocación | Edición parcial con servicios, ubicaciones, límites y ausencias. Pruebas de preservación de calendario | Alta y baja completas en QA, productividad, inventario entre sedes y delegación por rol. Escrituras de nómina archivadas en origen |
 | CRM | Clientes, pedidos, citas, recibos | Búsqueda, conversación directa, etiquetas, frecuencia, inactividad e historial vinculado y saldos conocidos por moneda | Exportación autorizada, seguimiento y fidelización |
 | POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Ajustes de cajero, Display y kiosco, consulta de sesiones, latido y ventas en proceso con control por plan | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-104 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+107 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -141,7 +141,15 @@ wf_ad_campaigns permite consultar una campaña por campaignId. Para propietarios
 
 wf_pause_ad permite pausar una campaña pagada vigente del negocio seleccionado. El propietario puede usar wf_cancel_ad_draft si el borrador no inició un pago. Usar el id y la revisión devuelta como campaignRevision. Ambas acciones exigen confirmación y comprueban la versión antes y después de escribir. No extienden el anuncio ni efectúan reembolsos. El administrador selecciona un negocio concreto y puede pausar sin recibir las estadísticas privadas del propietario. No se reintroduce aprobación previa.
 
+## Ausencias individuales y concurrencia
+
+wf_preview_absence consulta citas y retenciones internas, incluyendo márgenes de preparación, sin exponer datos de clientes. wf_change_absence exige confirmación para añadir una ausencia sin conflictos o retirar un intervalo exacto. Para días completos, ambas fechas son inclusivas en la zona del negocio. Los intervalos con hora requieren un desplazamiento UTC. Se conserva el resto de la ficha y se vuelve a consultar la agenda bajo los bloqueos compartidos antes de guardar. No se crean eventos de Google ni se cancelan citas. Las agendas de equipo requieren un flujo distinto.
+
+En ChatGPT, pedir «Comprueba si Alex puede tomar vacaciones del lunes al miércoles, sin modificar citas». Confirmar las fechas, revisar conflictos y solicitar el bloqueo solo si la consulta lo permite. Verificar la disponibilidad antes y después. En las pruebas se recuperaron las horas originales al retirar la ausencia y se rechazó una retención nueva con configuración antigua.
+
 ## Archivos del PR
+
+- `netlify/lib/booking-engine.mjs`
 
 - `netlify/lib/chatgpt-platform.mjs`
 - `netlify/lib/invitation-dispatch.mjs`
@@ -196,7 +204,7 @@ wf_pause_ad permite pausar una campaña pagada vigente del negocio seleccionado.
 
 ## Inventario SDK · ejecución
 
-102 herramientas en el escenario propietario y 83 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+104 herramientas en el escenario propietario y 83 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas
 
@@ -268,6 +276,7 @@ wf_pause_ad permite pausar una campaña pagada vigente del negocio seleccionado.
 - `wf_branch_sales`
 - `wf_cancel_ad_draft`
 - `wf_cancel_storefront_checkout`
+- `wf_change_absence`
 - `wf_compare_periods`
 - `wf_configure_kiosk`
 - `wf_configure_pos`
@@ -288,6 +297,7 @@ wf_pause_ad permite pausar una campaña pagada vigente del negocio seleccionado.
 - `wf_operations_report`
 - `wf_pos_pending`
 - `wf_pos_status`
+- `wf_preview_absence`
 - `wf_preview_prices`
 - `wf_preview_redesign`
 - `wf_preview_reschedule`
