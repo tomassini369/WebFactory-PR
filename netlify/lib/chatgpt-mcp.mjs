@@ -27,6 +27,12 @@ import {importPromotionMedia,importChatImage,prepareImageUpload,finalizeImageUpl
 // Keep nested portal records, snapshots, notes and provider error text out of business chat.
 export function businessActionResult(value,origin){
  const output={};
+ if(value?.result?.verified===true){
+  for(const key of ['customerId','paymentLinkId']){
+   const id=value.result[key];
+   if(typeof id==='string' && /^(?:cust-[a-f0-9-]{24,36}|plink-[a-f0-9-]{36})$/.test(id))output[key]=id;
+  }
+ }
  if(typeof value?.available==='boolean')output.available=value.available;
  if(/^[a-f0-9]{64}$/.test(value?.conversationId||''))output.conversationId=value.conversationId;
  for(const key of ['ok','verified','expired','requiresHumanConfirmation','requiresChatConfirmation','executeViaMcp']){

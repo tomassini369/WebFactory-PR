@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-107 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+112 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -147,7 +147,16 @@ wf_preview_absence consulta citas y retenciones internas, incluyendo márgenes d
 
 En ChatGPT, pedir «Comprueba si Alex puede tomar vacaciones del lunes al miércoles, sin modificar citas». Confirmar las fechas, revisar conflictos y solicitar el bloqueo solo si la consulta lo permite. Verificar la disponibilidad antes y después. En las pruebas se recuperaron las horas originales al retirar la ausencia y se rechazó una retención nueva con configuración antigua.
 
+## Verificación de clientes, inventario y enlaces
+
+wf_upsert_customer acepta datos de contacto, etiquetas y notas. Para editar se exige el identificador existente. Al crear, una identidad duplicada no sustituye el registro anterior. Se preservan los importes, contadores e historial de transacciones y se comprueba la versión al guardar.
+
+wf_adjust_inventory contrasta la operación persistida y el movimiento correspondiente. Las pruebas incluyen repetición con el mismo requestId y la restricción del plan Básico. wf_create_payment_link requiere título e importe positivo en centavos USD. El servidor genera los identificadores. La creación y activación se confirman, se releen y devuelven el identificador sin el token de cobro. El enlace para compartir permanece en el portal. No se cobraron transacciones externas.
+
 ## Archivos del PR
+
+- `netlify/functions/client-v3-admin.mjs`
+- `netlify/lib/webfactory-v3-store.mjs`
 
 - `netlify/lib/booking-engine.mjs`
 

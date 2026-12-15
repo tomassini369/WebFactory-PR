@@ -1397,3 +1397,76 @@ test('a hold created after confirmation was requested stops the absence without 
  assert.equal((await getClientSite('tenant-a')).revision,1);
  assert.equal((await f.call('wf_preview_absence',input)).conflictCount,1);
 });
+test('CRM create and patch verify stored identity and preserve purchase history',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore();
+ const save=value=>f.call('wf_upsert_customer',{requestId:crypto.randomUUID(),input:{value}});
+ const value={email:'qa@example.invalid',name:'QA'};
+ const first=await save(value);
+ assert.equal(first.verified,true);
+ assert(first.customerId);
+ assert(!JSON.stringify(first).includes(value.email));
+ const path='tenant-a/v3/customers/'+first.customerId+'.json';
+ const original=await db.get(path,{type:'json'});
+ await db.setJSON(path,{...original,totalSpent:9500,appliedTransactions:{linked:true}});
+ assert.equal((await save(value)).status,'review_required');
+ assert.equal((await save({customerId:first.customerId,tags:['VIP']})).verified,true);
+ const after=await db.get(path,{type:'json'});
+ assert.equal(after.totalSpent,9500);
+ assert.equal(after.email,value.email);
+ assert.deepEqual(after.tags,['VIP']);
+ assert.deepEqual(after.appliedTransactions,{linked:true});
+ assert.equal((await save({customerId:'unknown',name:'New'})).status,'review_required');
+});
+test('payment links verify cent amount and activation after confirmation without disclosing checkout secrets',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore();
+ const args={requestId:crypto.randomUUID(),input:{value:{title:'Test payment',amount:1250}}};
+ const approve=async(name,params)=>{
+  const c=await f.call(name,params);
+  assert.equal(c.status,'confirmation_required');
+  return f.call('wf_confirm_action',{confirmationId:c.confirmationId,confirmationText:c.requiredConfirmation});
+ };
+ const first=await approve('wf_create_payment_link',args);
+ assert(first.verified);
+ assert(first.paymentLinkId);
+ const get=()=>db.get('tenant-a/v3/payment-links/'+first.paymentLinkId+'.json',{type:'json'});
+ const saved=await get();
+ assert.equal(saved.amount,1250);
+ assert(!JSON.stringify(first).includes(saved.token));
+ assert.equal((await f.call('wf_create_payment_link',args)).paymentLinkId,first.paymentLinkId);
+ const change=await approve('wf_set_payment_link_active',{requestId:crypto.randomUUID(),input:{paymentLinkId:first.paymentLinkId,active:false}});
+ assert(change.verified);
+ assert.equal((await get()).active,false);
+});
+test('stock adjustment reads journal and movement once and respects Basic',async t=>{
+ const f=await posFixture(t),path='sites/tenant-a.json',site=await getClientSite('tenant-a');
+ await clientSiteStore().setJSON(path,{...site,catalog:[{id:'gel',type:'product',trackInventory:true,inventory:10}]});
+ const adjust=(requestId=crypto.randomUUID())=>f.call('wf_adjust_inventory',{requestId,input:{itemId:'gel',quantityDelta:-2,reason:'count'}});
+ const id=crypto.randomUUID();
+ assert.equal((await adjust(id)).verified,true);
+ await adjust(id);
+ const after=await getClientSite('tenant-a');
+ assert.equal(after.catalog[0].inventory,8);
+ await clientSiteStore().setJSON(path,{...after,servicePlan:{tier:'basic',subscriptionStatus:'active'}});
+ assert.equal((await adjust()).status,'review_required');
+ assert.equal((await getClientSite('tenant-a')).catalog[0].inventory,8);
+});
+test('typed CRM and payment link inputs reject forged identifiers, amounts and ledger fields',async()=>{
+ const {parseOperation}=await import('./chatgpt-operations.mjs');
+ for(const fields of [{totalSpent:100},{bookingCount:10},{appliedTransactions:{}},{customerId:'../id'}]){
+  assert.throws(()=>parseOperation('upsert_customer',{value:{name:'Test',...fields}}));
+ }
+ for(const fields of [{amount:1.25},{amount:-10},{paymentLinkId:'override'},{currency:'eur'}]){
+  assert.throws(()=>parseOperation('create_payment_link',{value:{title:'Test',amount:500,...fields}}));
+ }
+});
+test('concurrent customer edits cannot overwrite a newer saved record',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore();
+ const {putV3Record}=await import('./webfactory-v3-store.mjs');
+ const siteId='tenant-a',customerId='one',row={customerId,siteId,name:'Example'};
+ await putV3Record(siteId,'customers',customerId,row,{onlyIfNew:true});
+ const path=siteId+'/v3/customers/'+customerId+'.json';
+ const {etag}=await db.getWithMetadata(path,{type:'json'});
+ await db.setJSON(path,{...row,tags:['current']});
+ await assert.rejects(putV3Record(siteId,'customers',customerId,row,{onlyIfMatch:etag}),{status:409});
+ assert.deepEqual((await db.get(path,{type:'json'})).tags,['current']);
+});

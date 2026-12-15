@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {checkRestore} from './chatgpt-design-history.mjs';
 import {applyMoves,checkBookingLink,previewAbsence} from './chatgpt-agenda.mjs';
 import {executableOperations,proposalSnapshot,proposalDigest} from './chatgpt-execution.mjs';
@@ -162,6 +163,39 @@ export async function executeProposal(id,user,request,context,confirmation,conne
    const response=await withAuthorizedAction({user,siteId:p.siteId,platform:grant.platform},()=>handler(new Request(origin+'/.netlify/functions/'+op.endpoint,{method:op.method,headers:{'Content-Type':'application/json',origin},body:JSON.stringify(body)}),context));
    const output=await response.json();
    if(!response.ok||output.ok===false)throw oauthError(output.message||'Operation requires review.',response.status);
+   if(op.endpoint==='client-v3-admin'&&p.operation!=='resend_receipt'){
+    const {getV3Record}=await import('./webfactory-v3-store.mjs');
+    if(p.operation==='adjust_inventory'){
+     const {stockOperationId}=await import('./inventory-operations.mjs');
+     const id=stockOperationId('adjustment',p.id);
+     const current=await getClientSite(site.siteId);
+     const journal=current?.stockOperations?.[id];
+     const delta=journal?.deltas?.[0];
+     const movementId='stock-'+id+'-'+hash(input.itemId).slice(0,16);
+     const movement=await getV3Record(site.siteId,'inventory-movements',movementId);
+     if(current?.siteId!==site.siteId || output.operationId!==id || journal?.referenceId!==p.id ||
+        journal.deltas?.length!==1 || delta?.itemId!==input.itemId || delta.quantityDelta!==input.quantityDelta ||
+        delta.after-delta.before!==input.quantityDelta || movement?.siteId!==site.siteId ||
+        movement.operationId!==id || movement.itemId!==input.itemId || movement.after!==delta.after ||
+        movement.before!==delta.before || movement.quantityDelta!==input.quantityDelta)
+       throw oauthError('Review stock history before retrying.',409);
+     delete output.site;
+    }else{
+     const customer=p.operation==='upsert_customer',field=customer?'customerId':'paymentLinkId';
+     const id=output.record?.[field];
+     if(!id || (input.paymentLinkId && input.paymentLinkId!==id) ||
+        (customer && input.value.customerId && input.value.customerId!==id))throw oauthError('Unexpected record.',409);
+     const saved=await getV3Record(site.siteId,customer?'customers':'payment-links',id);
+     if(saved?.siteId!==site.siteId || saved[field]!==id ||
+        !isDeepStrictEqual(saved,output.record) ||
+        (p.operation==='create_payment_link' && (saved.amount!==input.value.amount || saved.currency!=='usd')) ||
+        (p.operation==='set_payment_link_active' && saved.active!==input.active))
+       throw oauthError('Review the stored record.',409);
+     output[field]=id;
+     delete output.record;
+    }
+    output.verified=true;
+   }
    if(op.endpoint==='manage-complimentary-access'){
     const current=await getClientSite(p.siteId);
     if(current?.siteId!==p.siteId || current.revision!==p.siteRevision+1 ||

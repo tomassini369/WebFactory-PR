@@ -20,10 +20,13 @@ export async function getV3Record(siteId, collection, id) {
   return clientCommerceStore().get(v3Key(siteId, collection, id), { type: "json" });
 }
 
-export async function putV3Record(siteId, collection, id, value) {
+export async function putV3Record(siteId, collection, id, value, condition) {
   const record = { ...value, siteId: safeSiteId(siteId) };
   const store=clientCommerceStore(),key=v3Key(siteId,collection,id);
-  if(collection==='customers'){
+  if(condition){
+    const result=await store.setJSON(key,record,condition);
+    if(!result.modified)throw Object.assign(new Error('Record changed. Refresh before editing.'),{status:409});
+  }else if(collection==='customers'){
     const previous=await store.getWithMetadata(key,{type:'json'});
     if(previous&&(!previous.etag||JSON.stringify(previous.data.appliedTransactions||{})!==JSON.stringify(record.appliedTransactions||{})))throw Object.assign(new Error('Customer totals changed. Reload before editing.'),{status:409});
     const result=await store.setJSON(key,record,previous?{onlyIfMatch:previous.etag}:{onlyIfNew:true});

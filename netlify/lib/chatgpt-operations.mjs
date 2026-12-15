@@ -79,10 +79,22 @@ for(const action of ['complete','cancel','mark_paid','refund','recover_pos','rec
 for(const [name,action] of [['confirm_attendance','confirm'],['mark_no_show','no_show']]){
  add(name,'bookings','client-commerce-admin',z.object({kind:z.literal('booking'),transactionId:z.string().regex(/^[a-zA-Z0-9_.-]{1,120}$/)}).strict(),{action,confirmation:action==='no_show'?'sensitive':'none',description:action==='confirm'?'Acknowledge attendance on an already confirmed booking, not approval of a pending appointment.':'Mark one eligible confirmed booking as a no-show after its start.'});
 }
-add('adjust_inventory','catalog','client-v3-admin',z.object({itemId:z.string().max(120),quantityDelta:z.number().int(),reason:z.string().max(80)}).strict(),{action:'adjust_inventory',description:'Adjust physical inventory; this does not record an accounting cost.'});
-add('upsert_customer','customers','client-v3-admin',z.object({value}).strict(),{action:'upsert_customer'});
-add('create_payment_link','payments','client-v3-admin',z.object({value}).strict(),{action:'create_payment_link',confirmation:'sensitive'});
-add('set_payment_link_active','payments','client-v3-admin',z.object({paymentLinkId:z.string().max(180),active:z.boolean()}).strict(),{action:'set_payment_link_active',confirmation:'sensitive'});
+add('adjust_inventory','catalog','client-v3-admin',z.object({itemId:z.string().trim().min(1).max(120),quantityDelta:z.number().int().min(-1000000).max(1000000).refine(v=>v!==0),reason:z.string().trim().max(80)}).strict(),{action:'adjust_inventory',description:'Adjust physical inventory; this does not record an accounting cost.'});
+const v3Id=z.string().regex(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,179}$/);
+const contact=z.object({
+ customerId:v3Id.optional(),name:z.string().trim().min(1).max(220).optional(),
+ email:z.string().trim().email().max(320).optional(),phone:z.string().trim().min(7).max(40).optional(),
+ tags:z.array(z.string().trim().min(1).max(80)).max(50).optional(),notes:z.string().max(4000).optional()
+}).strict().refine(v=>v.customerId?Object.keys(v).length>1:!!(v.name||v.email||v.phone));
+add('upsert_customer','customers','client-v3-admin',z.object({value:contact}).strict(),{action:'upsert_customer',description:'Create a customer or patch one exact customerId. Search first. Tags replace all tags. Never supply totals or transaction history.'});
+const link=z.object({
+ title:z.string().trim().min(1).max(220),amount:z.number().int().positive().describe('USD cents, e.g. 1250 for $12.50'),
+ currency:z.literal('usd').optional(),description:z.string().max(2000).optional(),
+ catalogItemId:z.string().trim().min(1).max(120).optional(),allowQuantity:z.boolean().optional(),
+ active:z.boolean().optional(),expiresAt:z.string().datetime({offset:true}).optional()
+}).strict();
+add('create_payment_link','payments','client-v3-admin',z.object({value:link}).strict(),{action:'create_payment_link',confirmation:'sensitive',description:'Create a USD payment link in the portal. Specify amount in whole cents. Confirm the amount and title. No card entry or charging.'});
+add('set_payment_link_active','payments','client-v3-admin',z.object({paymentLinkId:v3Id,active:z.boolean()}).strict(),{action:'set_payment_link_active',confirmation:'sensitive'});
 add('resend_receipt','payments','client-v3-admin',z.object({receiptId:z.string().max(180)}).strict(),{action:'resend_receipt',description:'Send one receipt through the connected business email.'});
 for(const action of ['invite','revoke'])add('member_'+action,'settings','client-member-access',z.object({email:z.string().email(),role:z.literal('employee').optional(),employeeId:z.string().max(120).optional()}).strict(),{action,owner:true,confirmation:action==='revoke'?'sensitive':'none',description:'Change membership in this business only. Invitation recipients set their own credentials.'});
 for(const action of ['disconnect_business_email','disconnect_google','disconnect_stripe','disconnect_ath','enable_stripe'])add(action,'integrations','client-integration-management',z.object({}).strict(),{action,owner:true,confirmation:action.startsWith('disconnect_')?'sensitive':'none'});
