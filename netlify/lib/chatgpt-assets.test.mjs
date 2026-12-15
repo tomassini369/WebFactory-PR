@@ -1497,3 +1497,44 @@ test('catalog CSV pages preserve bilingual text and guard spreadsheet cells with
  assert.deepEqual(schema.properties.format.enum,['json','csv']);
  assert.equal((await getClientSite('tenant-a')).catalog[1].name,' =1+2');
 });
+
+test('CSV import uses the same confirmation, revision and retry rules as structured rows',async t=>{
+ const f=await posFixture(t);
+ const header=(await f.call('wf_export_catalog',{format:'csv'})).csv.split('\r\n')[0];
+ const csv='\uFEFF'+header+'\r\n'+
+  'gel,product,"Gel, ""A""",Gel,"Line 1\nLine 2",,001,12.95,,,,,2,false\r\n'+
+  'trim,service,Trim,Corte,,,,20,true,45,0,true,,';
+ const args={requestId:crypto.randomUUID(),input:{revision:1,csv}};
+ const challenge=await f.call('wf_import_catalog',args);
+ assert.equal(challenge.status,'confirmation_required');
+ assert.equal((await getClientSite('tenant-a')).catalog.length,2);
+ assert.equal((await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation})).verified,true);
+ assert.equal((await f.call('wf_import_catalog',args)).verified,true);
+ const rows=(await getClientSite('tenant-a')).catalog;
+ assert.equal(rows.length,4);
+ assert.equal(rows[2].nameEn,'Gel, "A"');
+ assert.equal(rows[2].sku,'001');
+ assert.equal(rows[2].active,false);
+ assert.equal(rows[2].price,12.95);
+ assert.equal(rows[3].duration,45);
+ assert.equal(rows[3].requiresAppointment,true);
+ assert((await f.call('wf_import_catalog',{...args,requestId:crypto.randomUUID(),input:{revision:1,csv:csv.replace('gel,','newgel,').replace('trim,','newtrim,').replace('001','002')}})).error);
+ assert.match(JSON.stringify((await f.list()).find(x=>x.name==='wf_import_catalog').inputSchema),/"csv"/);
+});
+test('CSV import rejects malformed, ambiguous or invalid batches without partial writes',async t=>{
+ const f=await posFixture(t);
+ const header=(await f.call('wf_export_catalog',{format:'csv'})).csv.split('\r\n')[0];
+ const row='gel,product,Gel,,,,001,12,false,,,,2,false';
+ const {parseOperation}=await import('./chatgpt-operations.mjs');
+ const good=header+'\n'+row;
+ const next=good+'\n'+row.replace('gel','soap').replace('001','002');
+ for(const csv of [header,good.replace('nameEn','id'),good+',',good.slice(0,-6),good.replace('Gel','"Gel'),
+  good.replace('Gel','"Gel"x'),good.replace('Gel','Ge"l'),good.replace('12','1e3'),good.replace('12',''),
+  good.replace('false','0'),good.replace(',,,,2',',45,,,2'),next.replace('002,12','002,12.345'),
+  header+'\n'+Array(101).fill(row).join('\n')]){
+  assert.throws(()=>parseOperation('import_catalog',{revision:1,csv}),/Invalid operation fields/);
+ }
+ assert.throws(()=>parseOperation('import_catalog',{revision:1,csv:good,items:[{id:'new',type:'product',price:1,nameEn:'New'}]}),/Invalid operation fields/);
+ assert((await f.call('wf_import_catalog',{requestId:crypto.randomUUID(),input:{revision:1,csv:good+'\n'+row}})).error);
+ assert.deepEqual((await getClientSite('tenant-a')).catalog,f.site.catalog);
+});
