@@ -1,4 +1,4 @@
-import {qrSplit} from '../lib/manual-split.mjs';
+import {manualSplit, qrSplit} from '../lib/manual-split.mjs';
 import {audienceDay,linkedVisit} from '../lib/marketplace-audience.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import {isBasicMembership,membershipAllowsCapability} from "../../shared/membership-plans.mjs";
@@ -206,6 +206,9 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     }
     if (inPerson) {
       if(kind==='order'){
+        if (kiosk && payload.paymentMethod === 'cash_ath') {
+          Object.assign(record, manualSplit(payload,record.amountTotal), {paymentMethod:'cash_ath'});
+        }
         record=await createInPersonOrder(site,record);
         return Response.json({ok:true,paymentRequired:false,transactionId,status:record.status,...(trackingToken?{trackingUrl:`${publicBaseUrl()}/track/${trackingToken}`}:{})},{headers:{'Cache-Control':'no-store'}});
       }

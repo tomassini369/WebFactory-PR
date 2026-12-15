@@ -46,6 +46,8 @@ export function kioskCheckoutPayload(site, state, input) {
   if (!customer.name || !validEmail(customer.email)) throw kioskFail('Name and valid email required / Nombre y email válido requeridos.');
   if (!kioskProviders(site).includes(input.paymentProvider)) throw kioskFail('Payment method unavailable / Método de pago no disponible.', 409);
   return { siteId: site.siteId, items, customer, lang: input.lang === 'es' ? 'es' : 'en', locationId: state.locationId, paymentProvider: input.paymentProvider,
+    ...(input.paymentProvider === 'in_person' && input.paymentMethod === 'cash_ath'
+      ? {paymentMethod:'cash_ath',cashCents:input.cashCents,athCents:input.athCents} : {}),
     ...(input.paymentProvider === 'stripe' && input.splitMethod !== undefined
       ? {splitMethod:input.splitMethod,manualCents:input.manualCents,stripeCents:input.stripeCents} : {}) };
 }
