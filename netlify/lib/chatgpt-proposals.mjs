@@ -41,6 +41,13 @@ function chatConfirmation(op,operation,input,site,snapshot){
  if(op.confirmation==='sensitive'||accountingSensitive)return {requiresChatConfirmation:true,requiredConfirmation:'CONFIRM SENSITIVE ACTION'};
  return {requiresChatConfirmation:false,requiredConfirmation:'CONFIRM'};
 }
+async function checkCampaign(siteId,operation,input){
+ const {adKey,campaignState,discardablePlacement,activePlacement}=await import('./marketplace-ads.mjs');
+ const row=await clientCommerceStore().get(adKey(input.id),{type:'json'});
+ if(row?.siteId!==siteId || row.id!==input.id || row.kind==='external' || row.revision!==input.campaignRevision ||
+    (operation==='pause_ad' ? !activePlacement(row) : campaignState(row)!=='draft'||!discardablePlacement(row)))
+   throw oauthError('Refresh the campaign before changing it.',409);
+}
 export async function prepareProposal(grant,user,{operation,siteId,input,requestId},origin){
  if(!grant.scopes.includes('webfactory.propose')&&!grant.scopes.includes('webfactory.execute'))throw oauthError('This connection is read-only.',403);
  if(!/^[a-f0-9-]{36}$/.test(requestId||''))throw oauthError('A UUID requestId is required for safe retries.');
@@ -53,6 +60,7 @@ export async function prepareProposal(grant,user,{operation,siteId,input,request
  const fingerprint=hash(JSON.stringify({operation,siteId:target,input:parsed}));
  const old=await store.get(proposalKey(id),{type:'json'});
  if(old){if(old.fingerprint!==fingerprint)throw oauthError('Use a new requestId for changed instructions.',409);return {id:old.id,status:old.status,approvalUrl:origin+'/chatgpt?proposal='+old.id};}
+ if(['pause_ad','cancel_ad_draft'].includes(operation))await checkCampaign(target,operation,parsed);
  if(operation==='restore_design')await checkRestore(grant,user,site,parsed);
  const preview=operation==='redesign'?publicClientSite(redesignSite(site,parsed)):null;
  const ledger=operation==='accounting_entry'?await clientCommerceStore().get(`${target}/accounting/ledger.json`,{type:'json'}):null;
@@ -127,6 +135,11 @@ export async function executeProposal(id,user,request,context,confirmation,conne
     if(grant.platform)throw oauthError('Owner connection required.',403);
     const {posRevision,...settings}=input;
     body={...settings,siteId:p.siteId,revision:posRevision};
+   }else if(['pause_ad','cancel_ad_draft'].includes(p.operation)){
+    const {limitMarketplaceAction}=await import('./chatgpt-marketplace.mjs');
+    await limitMarketplaceAction(site.siteId,op.endpoint);
+    await checkCampaign(site.siteId,p.operation,input);
+    body={siteId:site.siteId,id:input.id,revision:input.campaignRevision,action:op.action,scope:grant.platform?'admin':'owner'};
    }else if(op.merchantOnly){
     if(grant.platform)throw oauthError('Business owner required.',403);
     const {limitMarketplaceAction}=await import('./chatgpt-marketplace.mjs');
@@ -166,6 +179,12 @@ export async function executeProposal(id,user,request,context,confirmation,conne
    }else if(op.endpoint==='marketplace-promotions'){
     const offer=await clientCommerceStore().get('marketplace/organic/'+encodeURIComponent(site.siteId)+'/'+encodeURIComponent(input.itemId),{type:'json'});
     if(offer?.siteId!==site.siteId||offer.itemId!==input.itemId||offer.revision!==input.offerRevision+1||JSON.stringify(offer)!==JSON.stringify(output.offer))throw oauthError('Verify offer before retrying.',409);
+    output.verified=true;
+   }else if(['pause_ad','cancel_ad_draft'].includes(p.operation)){
+    const {adKey}=await import('./marketplace-ads.mjs');
+    const ad=await clientCommerceStore().get(adKey(input.id),{type:'json'});
+    if(ad?.siteId!==site.siteId || ad.id!==input.id || ad.revision!==input.campaignRevision+1 ||
+       ad.status!==(p.operation==='pause_ad'?'paused':'cancelled'))throw oauthError('Verify the campaign before retrying.',409);
     output.verified=true;
    }else if(op.endpoint==='marketplace-ads'){
     const {adKey}=await import('./marketplace-ads.mjs');

@@ -57,6 +57,10 @@ add('create_ad_draft','marketing','marketplace-ads',z.object({
  itemId:z.string().max(160).optional(),destination:z.string().url().max(1500).optional(),
  files:z.array(z.object({slot:z.number().int().min(0).max(3),id:z.string().uuid(),coverTime:z.number().min(0).max(60).optional()}).strict()).max(4).optional()
 }).strict(),{action:'apply',confirmation:'sensitive',description:'Create a sponsored draft only. Show current offer terms, duration and price from wf_ad_campaigns first. Only after explicit acceptance. No checkout or payment.'});
+const campaignChange=z.object({id:z.string().uuid(),campaignRevision:z.number().int().positive()}).strict();
+add('pause_ad','marketing','marketplace-ads',campaignChange,{action:'pause',confirmation:'sensitive',description:'Pause one paid ad for the selected site at its exact campaignRevision from wf_ad_campaigns. Does not issue a refund or extend the term.'});
+add('cancel_ad_draft','marketing','marketplace-ads',campaignChange,{action:'cancel_unpaid',confirmation:'sensitive',description:'Cancel one unpaid draft without checkout, using its exact revision from wf_ad_campaigns. Cannot cancel a payment.'});
+operations.cancel_ad_draft.merchantOnly=true;
 for(const name of ['publish_item_promotion','withdraw_item_promotion','create_ad_draft'])operations[name].merchantOnly=true;
 const threadId=z.string().regex(/^[a-f0-9]{64}$/);
 add('delete_message','marketing','marketplace-messages',z.object({id:threadId,messageId:z.string().uuid(),sent:z.number().int().positive(),generation:z.union([z.literal('legacy'),z.string().uuid()])}).strict(),{action:'delete',confirmation:'sensitive',description:'Delete one own Marketplace message after explicit confirmation.'});

@@ -93,7 +93,7 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
   });
   return authJson({ok:true,id:row.id,revision:1});
  }
- if(!adId(input.id))throw adFail('Invalid campaign.');const saved=await db.getWithMetadata(adKey(input.id),{type:'json'}),row=saved?.data;if(!row||!isAdmin&&!owns(row))throw adFail('Campaign unavailable.',404);
+ if(!adId(input.id))throw adFail('Invalid campaign.');const saved=await db.getWithMetadata(adKey(input.id),{type:'json'}),row=saved?.data;if(!row||row.id!==input.id||isAdmin&&input.siteId&&row.siteId!==input.siteId||!isAdmin&&!owns(row))throw adFail('Campaign unavailable.',404);
  if(input.action==='checkout'){
   if(isAdmin)throw adFail('Owner payment required.',403);if(input.revision!==row.revision)throw adFail('Campaign changed; reload.',409);safe(req.url);if(!external){const business=await site(row.slug);if(!discoverableSite(business)||business.siteId!==row.siteId)throw adFail('Business unavailable.',409);}
   if(!row.checkoutParameters&&(!validOffer(offer)||row.offer.version!==offer.version))throw adFail('Price changed. Reopen the draft before paying.',409);

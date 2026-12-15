@@ -1270,3 +1270,75 @@ test('unpaid work list discovers deposits and avoids a second collection after s
  await write({balancePayments:{final:true}});
  assert.equal((await read()).count,0);
 });
+async function adFixture(t,platform=false){
+ const f=await (platform?platformFixture:marketFixture)(t),db=clientCommerceStore(),siteId=f.site.siteId;
+ const save=async(fields={})=>{
+  const row={campaignVersion:2,id:crypto.randomUUID(),siteId,revision:1,title:'Local ad',status:'paid',paidAt:Date.now()-1000,endsAt:Date.now()+86400000,...fields};
+  await db.setJSON(adKey(row.id),row);
+  return row;
+ };
+ const confirm=challenge=>f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ const args=row=>({siteId,requestId:crypto.randomUUID(),input:{id:row.id,campaignRevision:row.revision}});
+ return {...f,db,siteId,save,confirm,args};
+}
+test('sponsored performance uses Puerto Rico Sunday to Saturday over all owned campaigns before pagination',async t=>{
+ const f=await adFixture(t);
+ const week=(await f.call('wf_ad_campaigns',{week:'previous'})).performance;
+ assert.equal(week.days.length,7);
+ assert.equal(new Date(week.days[0].date).getUTCDay(),0);
+ assert.equal(new Date(week.days[6].date).getUTCDay(),6);
+ const a=await f.save(),b=await f.save({status:'paused'}),foreign=await f.save({siteId:'other'});
+ for(const row of [a,b,foreign])await f.db.setJSON('marketplace-ad-stats/'+row.id+'.json',{
+  [week.days[0].date]:{views:9,likes:3,saves:2,internal:'hidden'},private:'hidden',[week.days[6].date]:{clicks:1,shares:2}
+ });
+ const report=await f.call('wf_ad_campaigns',{limit:1,week:'previous'});
+ assert.equal(report.total,2);
+ assert.equal(report.rows.length,1);
+ assert(!JSON.stringify(report).includes('hidden'));
+ assert.deepEqual(report.performance.totals,{views:18,clicks:2,likes:6,saves:4,shares:4});
+ assert.equal((await f.call('wf_ad_campaigns',{campaignId:b.id,week:'previous'})).performance.totals.likes,3);
+ assert.equal((await f.call('wf_ad_campaigns')).performance.totals.views,0);
+ assert((await f.call('wf_ad_campaigns',{campaignId:foreign.id})).error);
+});
+test('confirmed merchant pause affects only one placement and cannot be replayed',async t=>{
+ const f=await adFixture(t),row=await f.save(),args=f.args(row);
+ const challenge=await f.call('wf_pause_ad',args);
+ assert.equal(challenge.status,'confirmation_required');
+ const read=()=>f.db.get(adKey(row.id),{type:'json'});
+ assert.equal((await read()).status,'paid');
+ assert.equal((await f.confirm(challenge)).verified,true);
+ assert.equal((await read()).status,'paused');
+ await f.call('wf_pause_ad',args);
+ assert.equal((await read()).revision,2);
+ assert.equal((await read()).endsAt,row.endsAt);
+ assert((await f.call('wf_pause_ad',f.args(await f.save({siteId:'other'})))).error);
+ assert((await f.call('wf_pause_ad',f.args(await f.save({endsAt:1})))).error);
+});
+test('admin can pause a specified tenant ad without exposing owner stats or cancelling drafts',async t=>{
+ const f=await adFixture(t,true),row=await f.save(),siteId=f.siteId;
+ const other=await f.save({siteId:'other'});
+ const report=await f.call('wf_ad_campaigns',{siteId});
+ assert.equal(report.total,1);
+ assert.equal(report.performance,undefined);
+ assert.equal(report.rows[0].days,undefined);
+ assert(!(await f.list()).some(x=>x.name==='wf_cancel_ad_draft'));
+ assert((await f.call('wf_pause_ad',f.args(other))).error);
+ const challenge=await f.call('wf_pause_ad',f.args(row));
+ assert.equal((await f.confirm(challenge)).verified,true);
+ assert.equal((await f.db.get(adKey(other.id),{type:'json'})).status,'paid');
+});
+test('cancelling an unpaid draft refuses changed checkout state and requires a separate confirmation',async t=>{
+ const f=await adFixture(t),draft={status:'draft',paidAt:null,endsAt:null};
+ const row=await f.save(draft);
+ const challenge=await f.call('wf_cancel_ad_draft',f.args(row));
+ assert.equal(challenge.status,'confirmation_required');
+ await f.save({...row,checkoutId:'isolated',revision:2});
+ assert.equal((await f.confirm(challenge)).status,'review_required');
+ for(const extra of [{paymentIntentId:'isolated'},{checkoutParameters:{}},{status:'paid',paidAt:1}]){
+  assert((await f.call('wf_cancel_ad_draft',f.args(await f.save({...draft,...extra})))).error);
+ }
+ const clean=await f.save(draft);
+ const result=await f.confirm(await f.call('wf_cancel_ad_draft',f.args(clean)));
+ assert.equal(result.verified,true);
+ assert.equal((await f.db.get(adKey(clean.id),{type:'json'})).status,'cancelled');
+});

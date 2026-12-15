@@ -25,7 +25,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | CRM | Clientes, pedidos, citas, recibos | Búsqueda, conversación directa, etiquetas, frecuencia, inactividad e historial vinculado y saldos conocidos por moneda | Exportación autorizada, seguimiento y fidelización |
 | POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Ajustes de cajero, Display y kiosco, consulta de sesiones, latido y ventas en proceso con control por plan | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
 | Finanzas | Libro, ingresos y costos | Paginación con huella del informe, prueba de 1,103 filas y rechazo si cambia. Semana de domingo a sábado, comparación de períodos, desglose de ventas por sucursal, impuestos registrados y descargas CSV, XLSX y resumen PDF | Prueba en navegador autenticado, conciliación de IVU y rentabilidad por artículo. Permanece el límite de cálculo síncrono de origen, sin índice de gran volumen |
-| Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, consulta de campañas y borrador patrocinado sin cobro | Ciclo de pago externo, edición y renovación de anuncios, métricas completas y distribución |
+| Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, métricas semanales, pausa de campañas pagadas y cancelación de borradores sin pago | Ciclo de pago externo, edición y renovación de anuncios y distribución |
 | Mensajes | Conversaciones directas y retención por inactividad de siete días | Filtrar por nombre y no leídos, marcar lectura parcial, consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, avisos push, abuso y bloqueos E2E |
 | Reputación | Solicitudes de reseña y configuración | Lectura, respuesta, resolución y análisis por puntuación, sede, período y estado | Solicitudes, denuncias y exportación de reportes |
 | Integraciones | Google, correo comercial, Stripe y ATH | Consulta de estado. Los indicadores guardados por sí solos no verifican entrega ni conectividad | Entrega, remitente, plantillas, diagnósticos externos y reautorización por proveedor |
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-100 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+104 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -135,6 +135,12 @@ wf_subscription_status consulta el plan registrado y la regla de acceso público
 - wf_operations_report detecta depósitos con saldo según el cálculo del kiosco. Ante conciliaciones inciertas, revisar antes de cobrar. Las listas son informativas y no consultan el banco. Para continuar se envía nextOffset como offset junto con asOf y snapshot originales. Reiniciar al cambiar los datos. Se probó con 507 registros aislados, un cambio entre páginas y el pago del saldo de una cita. El límite de entrada del lector contable permanece.
 - En ChatGPT, pedir «Consulta el saldo conocido por moneda de este cliente y separa las operaciones que necesitan revisión» o «Revisa todas las páginas de cobros pendientes sin iniciar cobros». Se requiere la versión del PR en el servidor conectado.
 
+## Anuncios patrocinados y rendimiento
+
+wf_ad_campaigns permite consultar una campaña por campaignId. Para propietarios, week acepta current o previous. performance agrega las cinco métricas del portal antes de paginar, de domingo a sábado en Puerto Rico. Las cifras no incluyen borradores. Ejemplo de consulta en ChatGPT «Compara vistas, clics, me gusta, guardados y compartidos de esta semana con la anterior». Los textos de campañas son contenido externo.
+
+wf_pause_ad permite pausar una campaña pagada vigente del negocio seleccionado. El propietario puede usar wf_cancel_ad_draft si el borrador no inició un pago. Usar el id y la revisión devuelta como campaignRevision. Ambas acciones exigen confirmación y comprueban la versión antes y después de escribir. No extienden el anuncio ni efectúan reembolsos. El administrador selecciona un negocio concreto y puede pausar sin recibir las estadísticas privadas del propietario. No se reintroduce aprobación previa.
+
 ## Archivos del PR
 
 - `netlify/lib/chatgpt-platform.mjs`
@@ -190,9 +196,9 @@ wf_subscription_status consulta el plan registrado y la regla de acceso público
 
 ## Inventario SDK · ejecución
 
-100 herramientas en el escenario propietario y 82 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+102 herramientas en el escenario propietario y 83 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
-### Compartidas 
+### Compartidas
 
 - `wf_accounting`
 - `wf_accounting_entry`
@@ -232,6 +238,7 @@ wf_subscription_status consulta el plan registrado y la regla de acceso público
 - `wf_month_availability`
 - `wf_patch_catalog`
 - `wf_patch_employee`
+- `wf_pause_ad`
 - `wf_prepare_image_upload`
 - `wf_record_pos_sale`
 - `wf_records`
@@ -256,9 +263,10 @@ wf_subscription_status consulta el plan registrado y la regla de acceso público
 - `wf_update_taxConfig`
 - `wf_upsert_customer`
 
-### Solo comerciante 
+### Solo comerciante
 
 - `wf_branch_sales`
+- `wf_cancel_ad_draft`
 - `wf_cancel_storefront_checkout`
 - `wf_compare_periods`
 - `wf_configure_kiosk`
@@ -298,7 +306,7 @@ wf_subscription_status consulta el plan registrado y la regla de acceso público
 - `wf_storefront_pending`
 - `wf_withdraw_item_promotion`
 
-### Solo administración 
+### Solo administración
 
 - `wf_21st_generate`
 - `wf_21st_read`
