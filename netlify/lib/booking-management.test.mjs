@@ -29,8 +29,9 @@ function fixture(t){
  const site={siteId:'manage-business',slug:'manage-business',status:'active',business:{name:'Nova <Fade>',logoUrl:'https://example.invalid/logo.png',email:'business@example.invalid',address:'Arecibo',phone:'7875551234',locations:[{id:'one',address:'Camuy',name:'Local 1'}]},businessEmail:{provider:'google',connected:true,connectedEmail:'sender@example.invalid'},settings:{timezone:'America/Puerto_Rico'},hours:{Lunes:{enabled:true,open:'09:00',close:'17:00'}},employees:[{id:'alex',name:'Alex Rivera',active:true,serviceIds:['haircut'],locationIds:['one'],schedule:{}}],catalog:[{id:'haircut',type:'service',name:'Haircut',requiresAppointment:true,active:true,duration:30,price:25}],googleCalendar:{connected:false}};
  const record={siteId:site.siteId,transactionId:'txn-manage',bookingCode:'ABC12345',calendarToken:token,language:'es',kind:'booking',status:'confirmed',paymentStatus:'paid',amountTotal:2500,serviceId:'haircut',employeeId:'alex',start:`${date}T13:00:00.000Z`,end:`${date}T13:30:00.000Z`,locationId:'one',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),customer:{name:'Test',email:'customer@example.invalid'},items:[{name:'Haircut',unitAmount:2500,quantity:1}],customerEmailSent:true,businessEmailSent:true};
  const key=commerceKey(site.siteId,'bookings',record.transactionId),store=clientCommerceStore();
- const prepare=async()=>{await clientSiteStore().setJSON(`sites/${site.siteId}.json`,site);await clientOAuthStore().setJSON(`business-email/tokens/${site.siteId}.json`,{encrypted:encryptToken({access_token:'mail-token',expires_at:Date.now()+3600000})});await store.setJSON(key,record);await store.setJSON(commerceKey(site.siteId,'transactions',record.transactionId),record);await store.setJSON(`calendar/${crypto.createHash('sha256').update(token).digest('hex')}.json`,{siteId:site.siteId,transactionId:record.transactionId})};
- return {site,record,token,date,key,store,rows,mails,calls,prepare};
+ const saveSite=()=>clientSiteStore().setJSON(`sites/${site.siteId}.json`,site);
+ const prepare=async()=>{await saveSite();await clientOAuthStore().setJSON(`business-email/tokens/${site.siteId}.json`,{encrypted:encryptToken({access_token:'mail-token',expires_at:Date.now()+3600000})});await store.setJSON(key,record);await store.setJSON(commerceKey(site.siteId,'transactions',record.transactionId),record);await store.setJSON(`calendar/${crypto.createHash('sha256').update(token).digest('hex')}.json`,{siteId:site.siteId,transactionId:record.transactionId})};
+ return {site,record,token,date,key,store,rows,mails,calls,prepare,saveSite};
 }
 const get=token=>new Request(`https://webfactorypr.com/.netlify/functions/manage-booking?token=${token}`);
 const post=(token,data,origin='https://webfactorypr.com')=>new Request('https://webfactorypr.com/.netlify/functions/manage-booking',{method:'POST',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token,...data})});
@@ -83,17 +84,20 @@ test('Google-invited customer rescheduling does not attach a second standalone c
 
 test('daily, monthly and locked confirmation enforce daily caps, time off, appointment breaks, buffers and cancelled capacity',async t=>{
  const f=fixture(t);await f.prepare();f.site.employees[0].dailyLimit=1;
+ await f.saveSite();
  assert.deepEqual(await availabilityForDate(f.site,'haircut','alex',f.date,'one'),[]);
  assert.equal((await availabilityForMonth(f.site,'haircut','alex',f.date.slice(0,7),'one'))[f.date],undefined);
  await assert.rejects(createBookingHold(f.site,{serviceId:'haircut',employeeId:'alex',locationId:'one',start:f.date+'T15:00:00Z'}),{status:409});
  await f.store.setJSON(f.key,{...f.record,status:'cancelled'});
  assert((await availabilityForDate(f.site,'haircut','alex',f.date,'one')).length>0);
  f.site.employees[0].timeOff=[{start:f.date,end:f.date}];
+ await f.saveSite();
  assert.equal((await availabilityForDate(f.site,'haircut','alex',f.date,'one')).length,0);
  await assert.rejects(createBookingHold(f.site,{serviceId:'haircut',employeeId:'alex',locationId:'one',start:f.date+'T15:00:00Z'}),{status:409});
  f.site.employees[0].timeOff=[];f.site.employees[0].dailyLimit=8;
  f.site.employees[0].schedule={Monday:{enabled:true,open:'10:00',close:'18:00',breaks:[{start:'12:00',end:'13:00'}]}};
  f.site.catalog[0].bufferMinutes=30;
+ await f.saveSite();
  const slots=await availabilityForDate(f.site,'haircut','alex',f.date,'one');
  assert.equal(slots[0].start,f.date+'T14:00:00.000Z');assert(slots.every(slot=>Date.parse(slot.end)+30*60000<=Date.parse(f.date+'T21:00:00Z')));
  assert(!slots.some(slot=>slot.start===f.date+'T16:00:00.000Z'));
@@ -102,6 +106,7 @@ test('daily, monthly and locked confirmation enforce daily caps, time off, appoi
 });
 test('Google failure blocks daily, monthly and final confirmation equally',async t=>{
  const f=fixture(t);await f.prepare();f.site.googleCalendar={connected:true};f.site.employees[0].calendarId='external-calendar';
+ await f.saveSite();
  for(const operation of [()=>availabilityForDate(f.site,'haircut','alex',f.date,'one'),()=>availabilityForMonth(f.site,'haircut','alex',f.date.slice(0,7),'one'),()=>createBookingHold(f.site,{serviceId:'haircut',employeeId:'alex',locationId:'one',start:f.date+'T15:00:00Z'},{strictGoogle:false})])await assert.rejects(operation(),{status:503});
 });
 
@@ -181,4 +186,25 @@ test('confirmed team bookings sync to the shared Google Calendar',async t=>{
  const synced=await syncBookingCalendar(f.site,{...f.record,employeeId:teamBookingId});
  assert.equal(synced.googleCalendarId,'band');
  assert.equal(synced.googleEventId,'team-event');
+});
+
+test('a hold uses stored buffers under lock and rejects stale or missing agendas',async t=>{
+ const f=fixture(t);
+ const payload={serviceId:'haircut',employeeId:'alex',locationId:'one',start:f.date+'T15:10:00Z'};
+ await assert.rejects(createBookingHold(f.site,payload),{status:409});
+ f.site.revision=2;
+ f.site.catalog[0].bufferMinutes=20;
+ f.site.catalog[0].bufferBeforeMinutes=10;
+ await f.prepare();
+ await assert.rejects(createBookingHold({...f.site,revision:1},payload),{status:409});
+ assert.equal((await f.store.list({prefix:f.site.siteId+'/holds/'})).blobs.length,0);
+ const snapshot=structuredClone(f.site);
+ snapshot.settings.timezone='Asia/Tokyo'; // The same instant falls on Tuesday there.
+ snapshot.catalog[0].bufferMinutes=0;
+ snapshot.catalog[0].bufferBeforeMinutes=0;
+ const hold=await createBookingHold(snapshot,payload);
+ assert.equal(hold.bufferMinutes,20);
+ assert.equal(hold.bufferBeforeMinutes,10);
+ await assert.rejects(createBookingHold(f.site,{...payload,start:f.date+'T15:55:00Z'}),{status:409});
+ await createBookingHold(f.site,{...payload,start:f.date+'T16:10:00Z'});
 });

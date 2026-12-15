@@ -44,6 +44,12 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
+### Consistencia de reservas · 15 de diciembre de 2026
+
+Al retener un turno, el motor comprueba el negocio y la revisión dentro del bloqueo. Usa el mismo registro actualizado para la fecha local, la disponibilidad y los márgenes antes y después de la cita. Las pruebas guardan la agenda simulada antes de confirmar, incluidos cambios de límite diario, ausencias y calendario externo.
+
+Se reprodujeron cuatro fallos de agenda del CI anterior. Una prueba adicional reprodujo un margen de 0 en lugar de 20 minutos al usar una copia divergente. Después del cambio pasaron 21 pruebas de reservas en tres ejecuciones consecutivas y 146 pruebas en total en seis archivos locales. Incluyen 25 intentos simultáneos sobre un turno y rechazo de una revisión obsoleta. Falta comprobar los flujos autenticados en QA.
+
 ### Descarga de catálogo como archivo · 15 de diciembre de 2026
 
 Al pedir `format: "csv"`, `wf_export_catalog` devuelve también `completeExportUrl` y `exportRequiresPortalSignIn: true`. Abrir el enlace en un navegador con sesión del portal. Descarga catalog.csv en UTF-8 con BOM, encabezado único y todas las filas de la revisión y filtros elegidos, sin cantidades de inventario ni notas internas. El límite de archivo es de 4 000 000 bytes. Para archivos mayores se puede filtrar o usar las páginas de texto.

@@ -212,26 +212,26 @@ async function reserveIndividualSlot(site, booking) {
 export async function createBookingHold(site, { serviceId, employeeId, start, locationId = "" }, {strictGoogle=true,ignoreReservationId=''} = {}) {
   if (!Number.isFinite(Date.parse(start))) throw Object.assign(new Error('Invalid booking time.'),{status:400});
   const isoStart = new Date(start).toISOString();
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: site.settings?.timezone || "America/Puerto_Rico", year: "numeric", month: "2-digit", day: "2-digit" })
-    .formatToParts(new Date(isoStart)).reduce((acc, part) => ({ ...acc, [part.type]: part.value }), {});
-  const localDate = `${parts.year}-${parts.month}-${parts.day}`;
   const store=clientCommerceStore();
   const lockKey=bookingSlotLockKey(site.siteId,teamBookingId);
   return withBookingLock(store,lockKey,async()=>{
-  // A reschedule may have loaded the site before the slot lock was acquired.
-  const latest=await getClientSite(site.siteId);
-  if(!latest || latest.revision!==Number(site.revision||0))throw Object.assign(new Error('Agenda changed. Refresh availability.'),{status:409});
-  const slots = await availabilityForDate(latest, serviceId, employeeId, localDate, locationId,{strictGoogle,ignoreReservationId,fresh:true});
-  const selected = slots.find((slot) => slot.start === isoStart);
-  if (!selected) throw Object.assign(new Error("That time is no longer available."), { status: 409 });
-  const holdId = `hold_${crypto.randomUUID()}`;
-  const buffers=bookingBuffers(site,(site.catalog || []).find(item=>item.id===serviceId));
-  const hold = {
-    holdId, bufferMinutes:buffers.after, bufferBeforeMinutes:buffers.before, siteId: site.siteId, serviceId, employeeId, locationId, start: selected.start, end: selected.end,
-    status: "held", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
-  };
-  await clientCommerceStore().setJSON(commerceKey(site.siteId, "holds", holdId), hold);
-  return hold;
+    // A reschedule may have loaded the site before the slot lock was acquired.
+    const latest=await getClientSite(site.siteId);
+    if(!latest || latest.siteId!==site.siteId || latest.revision!==Number(site.revision||0))throw Object.assign(new Error('Agenda changed. Refresh availability.'),{status:409});
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: latest.settings?.timezone || "America/Puerto_Rico", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(new Date(isoStart)).reduce((acc, part) => ({ ...acc, [part.type]: part.value }), {});
+    const localDate = `${parts.year}-${parts.month}-${parts.day}`;
+    const slots = await availabilityForDate(latest, serviceId, employeeId, localDate, locationId,{strictGoogle,ignoreReservationId,fresh:true});
+    const selected = slots.find((slot) => slot.start === isoStart);
+    if (!selected) throw Object.assign(new Error("That time is no longer available."), { status: 409 });
+    const holdId = `hold_${crypto.randomUUID()}`;
+    const buffers=bookingBuffers(latest,(latest.catalog || []).find(item=>item.id===serviceId));
+    const hold = {
+      holdId, bufferMinutes:buffers.after, bufferBeforeMinutes:buffers.before, siteId: site.siteId, serviceId, employeeId, locationId, start: selected.start, end: selected.end,
+      status: "held", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    };
+    await clientCommerceStore().setJSON(commerceKey(site.siteId, "holds", holdId), hold);
+    return hold;
   });
 }
 
