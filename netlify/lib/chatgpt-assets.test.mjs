@@ -1207,3 +1207,66 @@ test('mail outcome does not overwrite a simultaneous redemption',async t=>{
  assert.equal(result.status,'review_required');
  assert.equal((await f.call('wf_invitations',{kind:'trial'})).rows[0].status,'redeemed');
 });
+test('customer balances use frozen totals and verified linked payments without summing currencies or pending amounts',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),siteId='tenant-a',customerId='cust-1';
+ await db.setJSON(siteId+'/v3/customers/'+customerId+'.json',{siteId,customerId});
+ const write=async(transactionId,kind,fields)=>db.setJSON(siteId+'/'+kind+'s/'+transactionId+'.json',{siteId,customerId,kind,transactionId,status:'confirmed',amountTotal:2000,paymentStatus:'paid',...fields});
+ await write('cut','booking',{bookingTotalCents:6000,balancePayments:{part:true}});
+ await db.setJSON(siteId+'/transactions/part.json',{siteId,transactionId:'part',source:'booking_balance',bookingTransactionId:'cut',paymentStatus:'paid',amountTotal:1200});
+ await write('old','booking',{});
+ await write('sale','order',{currency:'EUR',paymentStatus:'due'});
+ await write('cancel','booking',{paymentStatus:'due',status:'cancelled'});
+ await write('other','order',{paymentStatus:'due',customerId:'other'});
+ await write('pending','order',{paymentStatus:'pending'});
+ const args={customerId,includeBalances:true,limit:2};
+ const first=await f.call('wf_customer_history',args);
+ assert.deepEqual(first.report.balances,{knownDueMinor:{eur:2000,usd:2800},reviewCount:2,complete:false});
+ assert.equal(first.counts.rows,5);
+ const next={...args,snapshot:first.snapshot,offset:first.nextOffset};
+ assert.deepEqual((await f.call('wf_customer_history',next)).report.balances,first.report.balances);
+ await write('sale','order',{paymentStatus:'paid'});
+ assert((await f.call('wf_customer_history',next)).error);
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{tier:'basic',subscriptionStatus:'active'}});
+ assert((await f.call('wf_customer_history',args)).error);
+});
+test('pending attempts and invalid balance links remain unresolved',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),siteId='tenant-a',customerId='cust-2';
+ await db.setJSON(siteId+'/v3/customers/'+customerId+'.json',{siteId,customerId});
+ for(const [transactionId,extra] of Object.entries({a:{balanceAttempt:{attempt:1}},b:{balancePayments:{foreign:true}},c:{balancePayments:{missing:true}},d:{balancePayments:{refund:true}}})){
+  await db.setJSON(siteId+'/bookings/'+transactionId+'.json',{siteId,customerId,transactionId,kind:'booking',status:'confirmed',paymentStatus:'paid',amountTotal:500,bookingTotalCents:5000,...extra});
+ }
+ for(const [transactionId,other] of Object.entries({foreign:{siteId:'tenant-b',bookingTransactionId:'b'},refund:{bookingTransactionId:'d',refundedAmount:100}})){
+  await db.setJSON(siteId+'/transactions/'+transactionId+'.json',{siteId,transactionId,source:'booking_balance',amountTotal:500,paymentStatus:'paid',...other});
+ }
+ const result=await f.call('wf_customer_history',{customerId,includeBalances:true});
+ assert.deepEqual(result.report.balances,{knownDueMinor:{},reviewCount:4,complete:false});
+});
+test('operational paging returns every entry past 500 and rejects stale or incomplete cursors',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),siteId='tenant-a';
+ for(let i=0;i<507;i++)await db.setJSON(siteId+'/orders/'+i+'.json',{siteId,transactionId:String(i),kind:'order',paymentStatus:'due'});
+ const read=cursor=>f.call('wf_operations_report',{kind:'unpaid',...cursor});
+ const first=await read({}),ids=new Set(first.items.map(x=>x.transactionId));
+ let page=first;
+ while(page.nextOffset!==null){
+  page=await read({offset:page.nextOffset,asOf:first.asOf,snapshot:first.snapshot});
+  for(const row of page.items)ids.add(row.transactionId);
+ }
+ assert.equal(ids.size,507);
+ assert.equal(page.truncated,false);
+ assert((await read({offset:100})).error);
+ await db.delete(siteId+'/orders/1.json');
+ assert((await read({offset:100,asOf:first.asOf,snapshot:first.snapshot})).error);
+});
+test('unpaid work list discovers deposits and avoids a second collection after settlement',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),siteId='tenant-a',transactionId='deposit';
+ const saved={siteId,transactionId,kind:'booking',status:'confirmed',paymentStatus:'paid',amountTotal:1000,bookingTotalCents:4000};
+ const write=fields=>db.setJSON(siteId+'/bookings/deposit.json',{...saved,...fields});
+ const read=()=>f.call('wf_operations_report',{kind:'unpaid'});
+ await write({});
+ assert.equal((await read()).items[0].balance,'due');
+ await write({balanceAttempt:{attempt:1}});
+ assert.equal((await read()).items[0].balance,'review_required');
+ await db.setJSON(siteId+'/transactions/final.json',{siteId,transactionId:'final',bookingTransactionId:transactionId,source:'booking_balance',paymentStatus:'paid',amountTotal:3000});
+ await write({balancePayments:{final:true}});
+ assert.equal((await read()).count,0);
+});

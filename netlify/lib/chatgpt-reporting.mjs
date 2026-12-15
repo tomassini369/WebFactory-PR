@@ -1,3 +1,4 @@
+import { bookingBalance } from './kiosk-bookings.mjs';
 import { clientCommerceStore } from './client-store.mjs';
 import { loadAccountingTransactions } from '../functions/client-business-accounting.mjs';
 import { accountingReport, emptyLedger, localDay } from './business-accounting.mjs';
@@ -12,9 +13,14 @@ export const reportCapabilities = Object.freeze({
 const byTime=(a,b)=>Date.parse(a.start)-Date.parse(b.start);
 
 // Only explicit projections can go to the recurring report store.
-export async function operationReport(site,kind,period,now=Date.now()){
+export async function operationReport(site,kind,period,now=Date.now(),paging){
   if(!Object.hasOwn(reportCapabilities,kind))throw oauthError('Unknown report.');
-  const rows=await loadAccountingTransactions(clientCommerceStore(),site.siteId);
+  const db=clientCommerceStore(),rows=await loadAccountingTransactions(db,site.siteId);
+  const project=(meta,field,items)=>{
+    if(!paging)return {...meta,[field]:items.slice(0,100),truncated:items.length>100};
+    const {report,snapshot,nextOffset}=reportPage({kind,asOf:now,...meta,[field]:items},paging);
+    return {...report,snapshot,nextOffset,truncated:nextOffset!==null};
+  };
   const timezone=site.settings?.timezone||'America/Puerto_Rico';
   if(kind==='productivity'){
     const groups=new Map();
@@ -32,16 +38,16 @@ export async function operationReport(site,kind,period,now=Date.now()){
       groups.set(id,item);
     }
     const all=[...groups.values()].sort((a,b)=>b.completed-a.completed);
-    return {from:period.from,to:period.to,groups:all.slice(0,100),groupCount:all.length,truncated:all.length>100};
+    return project({from:period.from,to:period.to,groupCount:all.length},'groups',all);
   }
   if(kind==='upcoming'){
     const until=now+24*3600000;
     const items=rows.filter(r=>r.kind==='booking'&&['confirmed','pending_approval'].includes(r.status)&&
       Date.parse(r.start)>=now&&Date.parse(r.start)<until).sort(byTime);
-    return {asOf:now,until,count:items.length,truncated:items.length>100,
-      items:items.slice(0,100).map(({transactionId,start,status,employeeId,locationId})=>({transactionId,start,status,employeeId,locationId}))};
+    return project({asOf:now,until,count:items.length},'items',items.map(({transactionId,start,status,employeeId,locationId})=>({transactionId,start,status,employeeId,locationId})));
   }
   const items=[];
+  const deadline=Date.now()+8000;
   for(const row of rows){
     const {kind:recordKind,transactionId}=row;
     if(kind==='unpaid'){
@@ -49,12 +55,18 @@ export async function operationReport(site,kind,period,now=Date.now()){
       const payment=['pending','due','partial'].includes(row.paymentStatus);
       const balance=['pending','due','partial'].includes(row.balancePaymentStatus);
       if(payment||balance)items.push({recordKind,transactionId,payment:payment?row.paymentStatus:null,balance:balance?row.balancePaymentStatus:null});
+      else if(recordKind==='booking' && ['paid','paid_in_person'].includes(row.paymentStatus) &&
+              row.bookingTotalCents!=null && row.status!=='no_show'){
+        if(Date.now()>deadline)throw oauthError('Balance review timed out.',503);
+        const due=await outstanding(db,row,deadline);
+        if(due!==0)items.push({recordKind,transactionId,payment:null,balance:due===null?'review_required':'due'});
+      }
     }else{
       const flags=['calendarSyncPending','calendarUpdatePending','calendarCancellationPending','commerceEmailNeedsReview','inventoryNeedsReview','athFulfillmentNeedsReview'].filter(key=>row[key]===true);
       if(flags.length)items.push({recordKind,transactionId,flags});
     }
   }
-  return {asOf:now,count:items.length,truncated:items.length>100,items:items.slice(0,100)};
+  return project({asOf:now,count:items.length},'items',items);
 }
 
 
@@ -122,16 +134,69 @@ export async function customerHistory(site,options){
   if(customer?.siteId!==site.siteId||customer.customerId!==customerId)throw oauthError('Customer unavailable.',404);
   const db=clientCommerceStore(),transactions=await loadAccountingTransactions(db,site.siteId);
   const payments=membershipAllowsCapability(site,'payments');
-  const rows=transactions.filter(row=>{
+  const linked=transactions.filter(row=>{
     const capability=row.kind==='booking'?'bookings':row.kind==='order'?'orders':null;
     if(!capability||!row.transactionId||!membershipAllowsCapability(site,capability))return false;
     return row.customerId?row.customerId===customerId:Object.hasOwn(customer.appliedTransactions||{},hash(row.transactionId));
-  }).map(row=>{
+  });
+  const rows=linked.map(row=>{
     const {kind,transactionId,status,createdAt,start,serviceId,employeeId,locationId}=row;
     const item={kind,transactionId,status,createdAt,start,serviceId,employeeId,locationId};
     if(payments)Object.assign(item,{paymentStatus:row.paymentStatus,balancePaymentStatus:row.balancePaymentStatus,
       amountTotal:row.amountTotal,currency:row.currency||'usd',refundedAmount:row.refundedAmount});
     return item;
-  }).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))||a.transactionId.localeCompare(b.transactionId));
-  return reportPage({customerId,rows},options);
+  });
+  const totals=new Map(), seen=new Set();
+  let reviewCount=0;
+  if(options.includeBalances){
+    if(!payments)throw oauthError('Payment access required.',403);
+    const deadline=Date.now()+8000;
+    for(let i=0;i<linked.length;i+=12){
+      if(Date.now()>deadline)throw oauthError('Balance review timed out.',503);
+      await Promise.all(linked.slice(i,i+12).map(async(row,j)=>{
+        const id=row.kind+':'+row.transactionId;
+        if(seen.has(id))throw oauthError('Duplicate transaction.',409);
+        seen.add(id);
+        const item=rows[i+j], currency=String(item.currency).toLowerCase();
+        const due=await outstanding(db,row,deadline);
+        if(due===null || !/^[a-z]{3}$/.test(currency)){
+          item.balanceState='review_required';
+          reviewCount++;
+          return;
+        }
+        item.dueMinor=due;
+        item.balanceState=due?'due':'closed';
+        const total=(totals.get(currency)||0)+due;
+        if(!Number.isSafeInteger(total))throw oauthError('Invalid balance.',409);
+        totals.set(currency,total);
+      }));
+    }
+  }
+  rows.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))||a.transactionId.localeCompare(b.transactionId));
+  const balances=options.includeBalances?{knownDueMinor:Object.fromEntries([...totals].sort()),reviewCount,complete:reviewCount===0}:undefined;
+  return reportPage({customerId,balances,rows},options);
+}
+
+// A pending checkout, refund or reconciliation is not evidence of a collectible debt.
+async function outstanding(db,row,deadline){
+  if(['cancelled','expired','failed','refunded'].includes(row.status))return 0;
+  if(row.source==='booking_balance')return null;
+  if(!['confirmed','completed','received','preparing','ready'].includes(row.status) ||
+     row.balanceAttempt || row.paymentReviewRequired || row.athFulfillmentNeedsReview ||
+     ['pending','partial'].includes(row.balancePaymentStatus) || row.refundedAmount>0)return null;
+  if(row.kind==='order'){
+    if(['paid','paid_in_person'].includes(row.paymentStatus))return 0;
+    return row.paymentStatus==='due'&&!row.splitMethod&&Number.isSafeInteger(row.amountTotal)&&row.amountTotal>=0?row.amountTotal:null;
+  }
+  const ids=Object.keys(row.balancePayments||{});
+  if(ids.length>100||ids.some(id=>!/^[-a-zA-Z0-9_]{1,160}$/.test(id)))return null;
+  const balance=await bookingBalance({get:async(path,options)=>{
+    if(Date.now()>deadline)throw oauthError('Balance review timed out.',503);
+    const payment=await db.get(path,options);
+    if(!payment || path!==row.siteId+'/transactions/'+payment.transactionId+'.json' ||
+       payment.refundedAmount>0 || !['paid','paid_in_person'].includes(payment.paymentStatus) ||
+       String(payment.currency||'usd').toLowerCase()!==String(row.currency||'usd').toLowerCase())return null;
+    return payment;
+  }},row);
+  return balance.known ? balance.due : null;
 }

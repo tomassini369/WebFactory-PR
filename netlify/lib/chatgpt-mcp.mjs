@@ -89,15 +89,17 @@ export async function serveMcp(request,grant,user,context={}){
    const {site}=await access(args,'customers');
    return safeOutput(await customerSegment(site,args));
   });
-  tool('wf_customer_history','Read explicitly linked transactions for one customer. No fuzzy identity matching. Includes payment flags if permitted. Amounts in minor currency units. Preserve snapshot across pages.',z.object({customerId:z.string().regex(/^[a-zA-Z0-9_-]{1,180}$/),...page,snapshot}).strict(),async args=>{
+  tool('wf_customer_history','Read explicitly linked transactions for one customer. No fuzzy identity matching. Use includeBalances with payments access for known due amounts grouped by currency across all pages. Never collect based on this report. Review uncertain rows. Amounts in minor currency units. Preserve snapshot across pages.',z.object({customerId:z.string().regex(/^[a-zA-Z0-9_-]{1,180}$/),includeBalances:z.boolean().optional(),...page,snapshot}).strict(),async args=>{
    const {site}=await access(args,'customers');
+   if(args.includeBalances)await access(args,'payments');
    return safeOutput(await customerHistory(site,args));
   });
-  tool('wf_operations_report','Internal work list. Upcoming covers 24 hours. Unpaid and exceptions show local flags, not proof of provider status. Productivity counts appointments by employee and location in the last closed local period. No notifications sent. Check truncated before drawing conclusions.',z.object({kind:z.enum(Object.keys(reportCapabilities)),frequency:z.enum(['daily','weekly','monthly']).default('weekly')}).strict(),async args=>{
+  tool('wf_operations_report','Internal work list. Upcoming covers 24 hours. Unpaid and exceptions show local flags, not proof of provider status. Productivity counts appointments by employee and location in the last closed local period. No notifications sent. Follow nextOffset with unchanged snapshot and asOf for remaining rows.',z.object({...page,limit:z.number().int().min(1).max(100).default(100),snapshot,asOf:z.number().int().positive().optional(),kind:z.enum(Object.keys(reportCapabilities)),frequency:z.enum(['daily','weekly','monthly']).default('weekly')}).strict(),async args=>{
    const {site}=await access(args,reportCapabilities[args.kind]);
    const {closedPeriod}=await import('./chatgpt-schedules.mjs');
-   const now=Date.now(),period=closedPeriod(now,site.settings?.timezone||'America/Puerto_Rico',args.frequency);
-   return safeOutput(await operationReport(site,args.kind,period,now));
+   if(args.offset && (!args.asOf || !args.snapshot))throw oauthError('Resume with snapshot and asOf.');
+   const now=args.offset?args.asOf:Date.now(),period=closedPeriod(now,site.settings?.timezone||'America/Puerto_Rico',args.frequency);
+   return safeOutput(await operationReport(site,args.kind,period,now,args));
   });
   tool('wf_preview_reschedule','Validate up to five different bookings against current policy, buffers and calendars without reserving or notifying. Use ISO times with offset. Review all changes before using wf_reschedule_batch.',z.object({moves}).strict(),async args=>{
    const {site}=await access(args,'bookings');
