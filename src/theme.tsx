@@ -11,22 +11,17 @@ type ThemeContextValue = {
   isPlatformSurface: boolean
 }
 
-const THEME_KEY = 'webfactory-theme-v2'
-
-const ThemeContext = createContext<ThemeContextValue | null>(null)
-
-function getSavedTheme(): Theme | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const value = window.localStorage.getItem(THEME_KEY)
-    return value === 'light' || value === 'dark' ? value : null
-  } catch {
-    return null // Use the normal default when optional browser storage is unavailable.
+declare global {
+  interface Window {
+    wfAppearance?: {resolve:(path:string, choice?:Theme)=>Theme; scheduled:(path:string)=>boolean}
   }
 }
 
-function getInitialTheme(): Theme {
-  return getSavedTheme() ?? 'dark'
+const ThemeContext = createContext<ThemeContextValue | null>(null)
+
+function readTheme(path:string): Theme {
+  if (typeof window === 'undefined') return 'light'
+  return window.wfAppearance?.resolve(path) ?? (/^\/client-admin\/?$/.test(path) ? 'dark' : 'light')
 }
 
 function platformSurfaceForPath(pathname: string) {
@@ -58,13 +53,35 @@ function applyDocumentTheme(theme: Theme, isPlatformSurface: boolean) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme)
   const [pathname,setPathname]=useState(()=>typeof window==='undefined'?'/':window.location.pathname)
-  useEffect(()=>{
-    const sync=()=>setPathname(window.location.pathname)
-    window.addEventListener('wf-route-change',sync)
-    return()=>window.removeEventListener('wf-route-change',sync)
+  const [theme,setThemeState]=useState<Theme>(()=>readTheme(pathname))
+  useLayoutEffect(()=>{
+    const sync=()=>{
+      const path=window.location.pathname
+      setPathname(path)
+      if(window.wfAppearance) setThemeState(readTheme(path))
+    }
+    const events=['wf-route-change','popstate','pageshow','focus','storage']
+    events.forEach(event=>window.addEventListener(event,sync))
+    document.addEventListener('visibilitychange',sync)
+    sync()
+    return()=>{
+      events.forEach(event=>window.removeEventListener(event,sync))
+      document.removeEventListener('visibilitychange',sync)
+    }
   },[])
+  useEffect(()=>{
+    if(!window.wfAppearance?.scheduled(pathname))return
+    let timer:number
+    const schedule=()=>{
+      timer=window.setTimeout(()=>{
+        if(window.location.pathname===pathname)setThemeState(readTheme(pathname))
+        schedule()
+      },60000-Date.now()%60000)
+    }
+    schedule()
+    return()=>window.clearTimeout(timer)
+  },[pathname])
   const isPlatformSurface = useMemo(
     () => platformSurfaceForPath(pathname),
     [pathname],
@@ -86,12 +103,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme, isPlatformSurface])
 
   const setTheme = (nextTheme: Theme) => {
-    try { window.localStorage.setItem(THEME_KEY, nextTheme) }
-    catch {
-      setThemeState(nextTheme) // Theme selection still works for this session.
-      return
-    }
-    setThemeState(nextTheme)
+    setThemeState(window.wfAppearance?.resolve(pathname,nextTheme) ?? nextTheme)
   }
 
   const value = useMemo<ThemeContextValue>(() => ({
@@ -99,7 +111,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setTheme,
     toggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     isPlatformSurface,
-  }), [theme, isPlatformSurface])
+  }), [theme, isPlatformSurface, pathname])
 
   return (
     <ThemeContext.Provider value={value}>
