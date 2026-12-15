@@ -84,7 +84,9 @@ export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico
           </div>
           <div className="receipt-row-between">
             <span className="lbl">{es ? "MÉTODO:" : "METHOD:"}</span>
-            <span className="val">{receipt.paymentMethod?.replaceAll("_", " ") || "—"}</span>
+            <span className="val">{receipt.paymentMethod === 'cash_ath' && typeof receipt.cashCents === 'number' && typeof receipt.athCents === 'number'
+              ? <>{es ? 'Efectivo' : 'Cash'} {money(receipt.cashCents)}<br/>ATH Móvil {money(receipt.athCents)}</>
+              : receipt.paymentMethod?.replaceAll("_", " ") || "—"}</span>
           </div>
           <div className="receipt-row-between">
             <span className="lbl">{es ? "ESTADO:" : "STATUS:"}</span>

@@ -142,6 +142,7 @@ export function createReceiptRecord({ siteId, transaction = {}, now = new Date()
     tax,
     tip,
     total,
+    ...(transaction.paymentMethod === 'cash_ath' ? {cashCents:transaction.cashCents, athCents:transaction.athCents} : {}),
     paymentMethod: cleanText(transaction.paymentMethod || transaction.paymentStatus, 80),
     paymentStatus: cleanText(transaction.paymentStatus, 80),
     createdAt: transaction.paidAt || transaction.createdAt || now,
