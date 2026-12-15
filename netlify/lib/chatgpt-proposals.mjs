@@ -6,6 +6,8 @@ import {authorizeGrant,parseOperation,operationCapability,redesignSite,safeOutpu
 import {key,oauthError,hash,getGrant} from './chatgpt-oauth.mjs';
 import {withAuthorizedAction} from './internal-action-auth.mjs';
 const handlers={
+ 'marketplace-promotions':()=>import('../functions/marketplace-promotions.mjs'),
+ 'marketplace-ads':()=>import('../functions/marketplace-ads.mjs'),
  'marketplace-messages':()=>import('../functions/marketplace-messages.mjs'),
  'marketplace-reviews':()=>import('../functions/marketplace-reviews.mjs'),
  'client-admin':()=>import('../functions/client-admin.mjs'),
@@ -102,6 +104,11 @@ export async function executeProposal(id,user,request,context,confirmation){
     const {limitMarketplaceAction}=await import('./chatgpt-marketplace.mjs');
     await limitMarketplaceAction(p.siteId,op.endpoint);
     body.scope='owner';
+    if(op.endpoint==='marketplace-promotions'){body.revision=input.offerRevision;delete body.offerRevision;}
+    if(op.endpoint==='marketplace-ads'){
+     body.slug=site.slug;
+     if(new Set(input.files?.map(x=>x.slot)).size!==(input.files?.length||0)||input.destination&&input.itemId)throw oauthError('Duplicate media slots or destination.');
+    }
     if(op.endpoint==='marketplace-reviews'){body.revision=input.reviewRevision;delete body.reviewRevision;}
    }
    if(destructive)body.confirmation='DELETE PAGE';
@@ -110,7 +117,16 @@ export async function executeProposal(id,user,request,context,confirmation){
    const response=await withAuthorizedAction({user,siteId:p.siteId,platform:grant.platform},()=>handler(new Request(origin+'/.netlify/functions/'+op.endpoint,{method:op.method,headers:{'Content-Type':'application/json',origin},body:JSON.stringify(body)}),context));
    const output=await response.json();
    if(!response.ok||output.ok===false)throw oauthError(output.message||'Operation requires review.',response.status);
-   if(op.merchantOnly){
+   if(op.endpoint==='marketplace-promotions'){
+    const offer=await clientCommerceStore().get('marketplace/organic/'+encodeURIComponent(site.siteId)+'/'+encodeURIComponent(input.itemId),{type:'json'});
+    if(offer?.siteId!==site.siteId||offer.itemId!==input.itemId||offer.revision!==input.offerRevision+1||JSON.stringify(offer)!==JSON.stringify(output.offer))throw oauthError('Verify offer before retrying.',409);
+    output.verified=true;
+   }else if(op.endpoint==='marketplace-ads'){
+    const {adKey}=await import('./marketplace-ads.mjs');
+    const ad=await clientCommerceStore().get(adKey(output.id),{type:'json'});
+    if(ad?.siteId!==site.siteId||ad.status!=='draft'||ad.createdBy!==user.id||ad.offer?.version!==input.offerVersion)throw oauthError('Review draft before retrying.',409);
+    output.verified=true;
+   }else if(op.merchantOnly){
     const params=new URLSearchParams({scope:'owner',siteId:p.siteId});
     const deletion=op.action==='delete';
     if(deletion){params.set('id',input.id);params.set('before',String(input.sent+1));}

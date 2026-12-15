@@ -18,7 +18,7 @@ import {shadcnCatalog} from './chatgpt-shadcn.mjs';
 import {planShadcnComponents} from './shadcn-components.mjs';
 import {shadcnGitHub} from './shadcn-github.mjs';
 import {callDesignTool,designProviderStatus} from './chatgpt-design-tools.mjs';
-import {importChatImage,prepareImageUpload,finalizeImageUpload,imageUploadStatus,MAX_MCP_IMAGE_BYTES} from './chatgpt-assets.mjs';
+import {importPromotionMedia,importChatImage,prepareImageUpload,finalizeImageUpload,imageUploadStatus,MAX_MCP_IMAGE_BYTES} from './chatgpt-assets.mjs';
 // Keep nested portal records, snapshots, notes and provider error text out of business chat.
 export function businessActionResult(value,origin){
  const output={};
@@ -49,7 +49,7 @@ export async function serveMcp(request,grant,user,context={}){
  await authorizeGrant(grant,user,grant.siteId);
  const server=new McpServer({name:'WebFactory PR',version:'1.0.0'});
  const out=value=>({content:[{type:'text',text:JSON.stringify(value)}]});
- function tool(name,description,schema,callback,propose=false,execute=false,external=false){server.registerTool(name,{description,inputSchema:schema,annotations:{readOnlyHint:!propose,destructiveHint:execute,idempotentHint:!propose,openWorldHint:external},_meta:{...(name==='wf_import_chat_image'?{'openai/fileParams':['file']}:{}),securitySchemes:[{type:'oauth2',scopes:execute?['webfactory.read','webfactory.execute']:propose?['webfactory.read','webfactory.propose']:['webfactory.read']}]}},async args=>{try{
+ function tool(name,description,schema,callback,propose=false,execute=false,external=false){server.registerTool(name,{description,inputSchema:schema,annotations:{readOnlyHint:!propose,destructiveHint:execute,idempotentHint:!propose,openWorldHint:external},_meta:{...(['wf_import_chat_image','wf_import_promotion_media'].includes(name)?{'openai/fileParams':['file']}:{}),securitySchemes:[{type:'oauth2',scopes:execute?['webfactory.read','webfactory.execute']:propose?['webfactory.read','webfactory.propose']:['webfactory.read']}]}},async args=>{try{
   const value=await callback(args);
   const actionResult=propose||['wf_action_status','wf_get_proposal','wf_image_upload_status'].includes(name);
   return out(!grant.platform&&actionResult?businessActionResult(value,origin):value);
@@ -70,10 +70,12 @@ export async function serveMcp(request,grant,user,context={}){
  tool('wf_image_upload_status','Read the state of an image upload created by this connection. Never exposes upload capabilities or credentials.',z.object({uploadId:z.string().uuid()}).strict(),args=>imageUploadStatus(grant,user,args));
  if(grant.scopes.includes('webfactory.execute')){
   const kind=z.enum(['catalog','employee','logo','cover','gallery','trackCover','track']);
-  tool('wf_import_chat_image','Transfer one ChatGPT image or artist/DJ MP3 up to 4 MiB into verified staging. Only use a file provided by ChatGPT, never a pasted URL. If unsupported, use prepared PUT. Inspect status before finalizing.',z.object({
-   siteId,kind,requestId:z.string().uuid(),file:z.object({
+  const file=z.object({
     download_url:z.string().max(8192),file_id:z.string().min(1).max(256),file_name:z.string().max(256).optional(),mime_type:z.string().max(100).optional()
-   }).strict()
+   }).strict();
+  if(!grant.platform)tool('wf_import_promotion_media','Stage one image or H.264 MP4 up to 60 seconds and 4 MiB in an empty Marketplace slot. Use returned uploadId as file id. Does not publish or charge.',z.object({file,slot:z.number().int().min(0).max(3),requestId:z.string().uuid()}).strict(),args=>importPromotionMedia(grant,user,args),true,true,true);
+  tool('wf_import_chat_image','Transfer one ChatGPT image or artist/DJ MP3 up to 4 MiB into verified staging. Only use a file provided by ChatGPT, never a pasted URL. If unsupported, use prepared PUT. Inspect status before finalizing.',z.object({
+   siteId,kind,requestId:z.string().uuid(),file
   }).strict(),args=>importChatImage(grant,user,args,origin),true,true,true);
   tool('wf_prepare_image_upload','Prepare a short-lived single-use image or MP3 upload (specify kind, required for employee photos) for this business. Requires file bytes to be transferred by the client outside MCP; never pass base64 or local file paths. Does not assign the image yet.',z.object({siteId,kind:kind.optional(),requestId:z.string().uuid(),fileName:z.string().min(1).max(180),contentType:z.enum(['image/png','image/jpeg','image/webp','audio/mpeg']),size:z.number().int().min(1).max(MAX_MCP_IMAGE_BYTES),sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),args=>prepareImageUpload(grant,user,args,origin),true,true);
   tool('wf_finalize_image_upload','Assign a successfully uploaded image to a catalog item, employee, logo, cover, track, trackCover or gallery. Use kind from preparation and the current business revision. Gallery index replaces a slot, omit to append. Verify returned status; unavailable file-transfer support in the client is a real limitation, not a completed upload.',z.object({uploadId:z.string().uuid(),requestId:z.string().uuid(),target:destination,revision:z.number().int().nonnegative().optional()}).strict(),args=>finalizeImageUpload(grant,user,args,origin,request,context),true,true);
@@ -154,6 +156,7 @@ export async function serveMcp(request,grant,user,context={}){
  }
  if(!grant.scopes.includes('webfactory.execute')&&grant.scopes.includes('webfactory.propose'))for(const [name,op] of Object.entries(operations)){
   if(op.internal||(op.platform&&!grant.platform)||(op.merchantOnly&&grant.platform))continue;
+  if(op.endpoint==="schedule")continue; // Jobs require a live execution grant even after approval.
   tool('wf_prepare_'+name,(op.description||name)+' Preview-only connection: prepare a proposal without applying it.',z.object({siteId,requestId:z.string().uuid().describe('New UUID for a new instruction; reuse exactly for retries.'),input:op.fields}),args=>prepareProposal(grant,user,{...args,operation:name},origin),true);
  }
  if(grant.scopes.includes('webfactory.execute'))tool('wf_confirm_action','Execute one sensitive action only after the user typed the exact required confirmation phrase in this chat. Pass the unchanged confirmationId returned by the original direct tool and the exact text provided by the user. Never fabricate confirmation text.',z.object({confirmationId:z.string().regex(/^[a-f0-9-]{36}$/),confirmationText:z.string().min(1).max(160)}).strict(),args=>confirmDirectAction(grant,user,args,request,context),true,true);

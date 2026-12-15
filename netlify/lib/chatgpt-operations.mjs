@@ -28,6 +28,15 @@ add('assign_uploaded_image','website','client-admin',imageFields,{method:'PATCH'
 operations.assign_uploaded_image.internal=true;
 add('patch_employee','employees','client-admin',professionalFields,{method:'PATCH',description:'Edit one professional at the exact business revision. Preserve their calendar, photo, schedule, and other staff. Supplied timeOff and assignments replace those arrays in full.'});
 add('patch_catalog','catalog','client-admin',batchFields,{method:'PATCH',description:'Atomically edit up to 100 existing products/services by ID at the exact wf_business revision. Price in USD. Omitted fields are preserved. Never repeat with a different requestId after a timeout.'});
+const offerFields={itemId:z.string().min(1).max(160),offerRevision:z.number().int().nonnegative()};
+add('publish_item_promotion','marketing','marketplace-promotions',z.object({...offerFields,title:z.string().trim().min(1).max(90),terms:z.string().trim().min(1).max(500),start:z.number().int().positive(),end:z.number().int().positive()}).strict(),{action:'publish',description:'Publish an expressly authorized organic catalog offer, using the real item price and Unix milliseconds. Future start schedules visibility.'});
+add('withdraw_item_promotion','marketing','marketplace-promotions',z.object(offerFields).strict(),{action:'withdraw',confirmation:'sensitive',description:'Withdraw an existing organic item offer.'});
+add('create_ad_draft','marketing','marketplace-ads',z.object({
+ offerVersion:z.string().min(1).max(180),accepted:z.literal(true),title:z.string().trim().min(5).max(80),body:z.string().trim().min(10).max(350),
+ itemId:z.string().max(160).optional(),destination:z.string().url().max(1500).optional(),
+ files:z.array(z.object({slot:z.number().int().min(0).max(3),id:z.string().uuid(),coverTime:z.number().min(0).max(60).optional()}).strict()).max(4).optional()
+}).strict(),{action:'apply',confirmation:'sensitive',description:'Create a sponsored draft only. Show current offer terms, duration and price from wf_ad_campaigns first. Only after explicit acceptance. No checkout or payment.'});
+for(const name of ['publish_item_promotion','withdraw_item_promotion','create_ad_draft'])operations[name].merchantOnly=true;
 const threadId=z.string().regex(/^[a-f0-9]{64}$/);
 add('delete_message','marketing','marketplace-messages',z.object({id:threadId,messageId:z.string().uuid(),sent:z.number().int().positive(),generation:z.union([z.literal('legacy'),z.string().uuid()])}).strict(),{action:'delete',confirmation:'sensitive',description:'Delete one own Marketplace message after explicit confirmation.'});
 add('reply_review','marketing','marketplace-reviews',z.object({id:threadId,reviewRevision:z.number().int().nonnegative(),text:z.string().trim().min(1).max(2000)}).strict(),{action:'reply',description:'Publish one expressly requested business response on an existing review.'});

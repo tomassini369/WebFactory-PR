@@ -115,6 +115,22 @@ export async function importChatImage(grant,user,args,origin,{download=fetch,get
  const live=await getGrant(clientOAuthStore(),grant.id);
  requireExecute(live);
  await authorizeGrant(live,user,siteId,mediaCapability(args.kind));
+ const {bytes,supplied}=await connectorBytes(args,download);
+ const size=bytes.length;
+ const {default:sharp}=await import('sharp');
+ const meta=args.kind==='track'?{format:'mp3'}:await sharp(bytes,{limitInputPixels:25000000}).metadata();
+ const contentType=Object.keys(types).find(key=>types[key]===meta.format);
+
+ if(!contentType||(contentType==='audio/mpeg'&&args.kind!=='track')||[supplied,args.file.mime_type].some(t=>t&&t!=='application/octet-stream'&&t!==contentType))throw oauthError('Invalid image type.');
+ const prepared=await prepareImageUpload(live,user,{siteId,kind:args.kind,requestId:args.requestId,
+  contentType,size,fileName:'upload.'+meta.format,sha256:crypto.createHash('sha256').update(bytes).digest('hex')},origin);
+ if(!prepared.uploadUrl)return prepared;
+ const result=await receiveImageUpload(new Request(prepared.uploadUrl,{method:'PUT',headers:{'Content-Type':contentType},body:bytes}),{getUser});
+ if(!result.ok)throw oauthError('File could not be verified.',result.status);
+ return imageUploadStatus(live,user,{uploadId:prepared.uploadId});
+}
+
+async function connectorBytes(args,download){
  const url=new URL(args.file.download_url);
  if(url.protocol!=='https:'||url.username||url.password||url.port||url.hash||
     !/^(?:files|sdmntpr[a-z0-9-]*)\.oaiusercontent\.com$/.test(url.hostname))
@@ -133,15 +149,36 @@ export async function importChatImage(grant,user,args,origin,{download=fetch,get
   }
  }finally{reader.releaseLock();}
  const bytes=Buffer.concat(chunks,size);
- const {default:sharp}=await import('sharp');
- const meta=args.kind==='track'?{format:'mp3'}:await sharp(bytes,{limitInputPixels:25000000}).metadata();
- const contentType=Object.keys(types).find(key=>types[key]===meta.format);
- const supplied=response.headers.get('content-type')?.split(';')[0].trim();
- if(!contentType||(contentType==='audio/mpeg'&&args.kind!=='track')||[supplied,args.file.mime_type].some(t=>t&&t!=='application/octet-stream'&&t!==contentType))throw oauthError('Invalid image type.');
- const prepared=await prepareImageUpload(live,user,{siteId,kind:args.kind,requestId:args.requestId,
-  contentType,size,fileName:'upload.'+meta.format,sha256:crypto.createHash('sha256').update(bytes).digest('hex')},origin);
- if(!prepared.uploadUrl)return prepared;
- const result=await receiveImageUpload(new Request(prepared.uploadUrl,{method:'PUT',headers:{'Content-Type':contentType},body:bytes}),{getUser});
- if(!result.ok)throw oauthError('File could not be verified.',result.status);
- return imageUploadStatus(live,user,{uploadId:prepared.uploadId});
+ return {bytes,supplied:response.headers.get('content-type')?.split(';')[0].trim()};
+}
+export async function importPromotionMedia(grant,user,args,download=fetch){
+ if(grant.platform)throw oauthError('Merchant access required.',403);
+ const authorize=async()=>{
+  const current=await getGrant(clientOAuthStore(),grant.id);
+  requireExecute(current);
+  await authorizeGrant(current,user,grant.siteId,'marketing');
+ };
+ await authorize();
+ const {prepareMedia,draftKey,maxMedia}=await import('./promotion-media.mjs');
+ const {bytes,supplied}=await connectorBytes(args,download);
+ if(!bytes.length||bytes.length>maxMedia)throw oauthError('Invalid file size.',413);
+ const prepared=await prepareMedia(bytes);
+ const actual=prepared.type==='video/mp4'?prepared.type:bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp';
+ if([supplied,args.file.mime_type].some(v=>v&&v!=='application/octet-stream'&&v!==actual))throw oauthError('File type mismatch.');
+ const key=draftKey(JSON.stringify([user.id,grant.siteId]),args.slot),db=clientAssetStore();
+ const saved=await db.getMetadata(key);
+ const fingerprint=crypto.createHash('sha256').update(bytes).digest('hex');
+ const id=args.requestId;
+ if(saved?.metadata?.id===id){
+  if(saved.metadata.digest!==fingerprint||saved.metadata.expires<=Date.now())throw oauthError('Stale or mismatched draft.',409);
+ }else{
+  if(saved&&(!saved.etag||!Number.isFinite(saved.metadata?.expires)||saved.metadata.expires>Date.now()))throw oauthError('Choose an empty draft slot.',409);
+  await authorize();
+  const metadata={id,expires:Date.now()+3600000,type:prepared.type,digest:fingerprint};
+  const write=await db.set(key,prepared.bytes,{metadata,...(saved?{onlyIfMatch:saved.etag}:{onlyIfNew:true})});
+  if(!write.modified)throw oauthError('Draft changed.',409);
+ }
+ const stored=await db.getWithMetadata(key,{type:'arrayBuffer'});
+ if(stored?.metadata?.id!==id||!prepared.bytes.equals(Buffer.from(stored.data)))throw oauthError('Draft verification failed.',409);
+ return {ok:true,verified:true,status:'uploaded',uploadId:id,expiresAt:stored.metadata.expires};
 }

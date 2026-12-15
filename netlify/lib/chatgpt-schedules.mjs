@@ -162,5 +162,5 @@ export async function runSchedules() {
       }
     }
   }
-  await db.setJSON(cursorKey, { last: null });
+  if (cursor?.last) await db.setJSON(cursorKey, { last: null });
 }

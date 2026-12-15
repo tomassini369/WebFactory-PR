@@ -17,7 +17,12 @@ async function fixture(t){
  t.mock.method(proto,'getWithMetadata',async function(k){return structuredClone(rows.get(this.name+'/'+k)||null)});
  t.mock.method(proto,'getMetadata',async function(k){const v=rows.get(this.name+'/'+k);return v?{metadata:v.metadata}:null});
  t.mock.method(proto,'setJSON',async function(k,data,o={}){const id=this.name+'/'+k,old=rows.get(id);if(o.onlyIfNew&&old||o.onlyIfMatch&&old?.etag!==o.onlyIfMatch)return {modified:false};rows.set(id,{data:structuredClone(data),etag:String(++revision)});return {modified:true}});
- t.mock.method(proto,'set',async function(k,data,{metadata}={}){rows.set(this.name+'/'+k,{data,metadata,etag:String(++revision)});return {modified:true}});
+ t.mock.method(proto,'set',async function(k,data,{metadata,onlyIfNew,onlyIfMatch}={}){
+  const old=rows.get(this.name+'/'+k);
+  if((onlyIfNew&&old)||(onlyIfMatch&&old?.etag!==onlyIfMatch))return {modified:false};
+  rows.set(this.name+'/'+k,{data,metadata,etag:String(++revision)});return {modified:true};
+ });
+ t.mock.method(proto,'delete',async function(k){rows.delete(this.name+'/'+k)});
  const user={id:'owner',email:'owner@example.invalid'},site={siteId:'tenant-a',slug:'old-link',revision:1,status:'active',business:{name:'Shop'},design:{},members:[{email:user.email,role:'owner'}],catalog:[{id:'cut',name:'Cut',type:'service',price:25},{id:'beard',name:'Beard',type:'service',price:15}],servicePlan:{subscriptionStatus:'active'}};
  const grant={id:crypto.randomUUID(),userId:user.id,email:user.email,siteId:site.siteId,platform:false,scopes:['webfactory.read','webfactory.execute'],expiresAt:Date.now()+86400000};
  await clientSiteStore().setJSON('sites/tenant-a.json',site);await clientOAuthStore().setJSON(key('grants',grant.id),grant);
@@ -305,4 +310,67 @@ test('attendance acknowledges confirmed bookings only and no-show needs confirma
  await db.setJSON('tenant-a/bookings/'+transactionId+'.json',{...row,status:'cancelled'});
  const result=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
  assert.equal(result.status,'review_required');
+});
+
+import {importPromotionMedia} from './chatgpt-assets.mjs';
+import {offerKey} from './marketplace-ads.mjs';
+test('organic offer uses server price, scheduled window and revisioned withdrawal',async t=>{
+ const f=await marketFixture(t),itemId='cut',start=Date.now()+3600000,end=start+3600000;
+ const input={itemId,offerRevision:0,start,end,title:'Afternoon',terms:'For appointments only'};
+ const read=()=>f.call('wf_item_promotion',{itemId});
+ assert.equal((await read()).offer,null);
+ assert.equal((await f.call('wf_publish_item_promotion',{requestId:crypto.randomUUID(),input})).verified,true);
+ const {offer}=await read();assert.equal(offer.price,25);assert.equal(offer.start,start);
+ const challenge=await f.call('wf_withdraw_item_promotion',{requestId:crypto.randomUUID(),input:{itemId,offerRevision:offer.revision}});
+ assert.equal(challenge.status,'confirmation_required');
+ assert.equal((await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation})).verified,true);
+ assert.equal((await read()).offer.withdrawn,true);
+});
+test('sponsored draft requires explicit approval, keeps current offer and never checks out',async t=>{
+ const f=await marketFixture(t),version=crypto.randomUUID();
+ await clientSiteStore().setJSON('slugs/old-link.json',{siteId:f.site.siteId});
+ await clientCommerceStore().setJSON(offerKey,{enabled:true,approved:true,taxReviewed:true,version,days:7,amount:1000,terms:'A controlled test with no external payment.'});
+ const options={slot:0,requestId:crypto.randomUUID(),file:{download_url:'https://files.oaiusercontent.com/example',file_id:'demo'}};
+ const upload=await importPromotionMedia(f.grant,f.user,options,async()=>new Response(f.bytes));
+ assert.equal(upload.verified,true);
+ await assert.rejects(importPromotionMedia(f.grant,f.user,{...options,requestId:crypto.randomUUID()},async()=>new Response(f.bytes)),{status:409});
+ const input={title:'Local offer',body:'Appointment times available',offerVersion:version,accepted:true,files:[{slot:0,id:upload.uploadId}]};
+ const challenge=await f.call('wf_create_ad_draft',{requestId:crypto.randomUUID(),input});
+ assert.equal(challenge.status,'confirmation_required');
+ assert.equal((await f.call('wf_ad_campaigns')).total,0);
+ const saved=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ assert.equal(saved.verified,true);
+ const {rows,offer}=await f.call('wf_ad_campaigns');assert.equal(rows[0].status,'draft');assert.equal(offer.version,version);
+});
+test('configuration audit and directory search only return selected business records for administrators',async t=>{
+ const f=await marketFixture(t);
+ assert(!(await f.list()).some(x=>x.name==='wf_configuration_audit'));
+ f.grant.platform=true;f.grant.siteId='';f.user.roles=['admin'];
+ const db=clientOAuthStore();
+ for(const siteId of ['tenant-a','tenant-b'])await db.setJSON('chatgpt/audit/'+siteId+'.json',{siteId,role:'owner',action:'update_business',before:{private:'redacted'}});
+ assert.equal((await f.call('wf_businesses',{query:'old-link'})).businesses.length,1);
+ const audit=await f.call('wf_configuration_audit',{siteId:'tenant-a'});
+ assert.deepEqual(audit.receipts,[{role:'owner',action:'update_business'}]);
+});
+test('catalog boundaries, unique tool names and execution-only schedules',async t=>{
+ const f=await marketFixture(t);
+ const names=async()=>{
+  const tools=await f.list(),set=new Set(tools.map(tool=>tool.name));
+  assert.equal(set.size,tools.length);
+  for(const tool of tools)assert.equal(tool.inputSchema.type,'object');
+  return set;
+ };
+ const merchant=await names();
+ for(const name of ['wf_businesses','wf_configuration_audit','wf_invite_trial','wf_invite_complimentary','wf_dev_workflow','wf_design_status'])assert(!merchant.has(name));
+ assert(![...merchant].some(name=>/^wf_(21st|shadcn|stitch)_/.test(name)));
+ assert(merchant.has('wf_save_schedule'));
+ f.grant.scopes=['webfactory.read','webfactory.propose'];
+ const propose=await names();
+ assert(propose.has('wf_prepare_update_business'));
+ assert(!propose.has('wf_prepare_save_schedule')&&!propose.has('wf_prepare_remove_schedule'));
+ f.grant.scopes=['webfactory.read','webfactory.execute'];
+ f.grant.platform=true;f.grant.siteId='';f.user.roles=['admin'];
+ const platform=await names();
+ assert(platform.has('wf_configuration_audit')&&platform.has('wf_businesses'));
+ for(const name of ['wf_save_schedule','wf_messages','wf_send_message','wf_publish_item_promotion'])assert(!platform.has(name));
 });
