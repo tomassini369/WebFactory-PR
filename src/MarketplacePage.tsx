@@ -18,7 +18,7 @@ import {businessName,matchesBusiness,marketplaceRequest,type DirectoryBusiness} 
 import {matchesCatalog,emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 type Language='es'|'en'
-export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(lang:Language)=>void}){
+export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>void;lang:Language;setLang:(lang:Language)=>void}){
  const [signedIn,setSignedIn]=useState(false)
  useEffect(()=>observePortalUser({onUser:user=>setSignedIn(Boolean(user))}),[])
  const bottomNav=useRef<HTMLElement>(null)
@@ -47,6 +47,7 @@ export default function MarketplacePage({lang,setLang}:{lang:Language;setLang:(l
  const [filters,setFilters]=useState(()=>readMarketplaceFilters(window.location.search)),[draft,setDraft]=useState(filters)
  const [entries,setEntries]=useState<DirectoryBusiness[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(false),[truncated,setTruncated]=useState(false),[attempt,setAttempt]=useState(0)
  const results=useRef<HTMLHeadingElement>(null),queryInput=useRef<HTMLInputElement>(null)
+ useEffect(()=>{if(!loading)onReady?.()},[loading,onReady])
  useEffect(()=>{let active=true;setLoading(true);setError(false);void marketplaceRequest(filters.q||filters.categoria?'directory?'+new URLSearchParams({q:filters.q,categoria:filters.categoria}):'directory').then(r=>{if(active){setEntries(r.entries);setTruncated(r.truncated)}}).catch(()=>{if(active)setError(true)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[attempt,filters.q,filters.categoria])
  useEffect(()=>{const restore=()=>{const value=readMarketplaceFilters(window.location.search);setFilters(value);setDraft(value)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
  function apply(value:MarketplaceFilters,scroll=true){

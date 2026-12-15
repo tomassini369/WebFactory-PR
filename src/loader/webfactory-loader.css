@@ -1,0 +1,329 @@
+/*
+ * From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/popular-owl-27
+ * MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+ *
+ * Pantalla de carga de WebFactory PR: el camión original (mismas formas y
+ * animaciones) con los colores de la marca y el logo en el furgón, rodando
+ * frente a una calle del Viejo San Juan (estilo "Calle Boricua").
+ * Día/noche según html[data-wf-theme="light" | "dark"]. Prefijo .wfl-
+ */
+
+/* ───────────── Pantalla completa ───────────── */
+.wfl-screen {
+  /* NOCHE (por defecto, como el sitio) */
+  --wfl-bg: radial-gradient(ellipse at 50% 35%, #12213d 0, #070d1a 70%);
+  --wfl-text: #eef4ff;
+  --wfl-muted: #9fb1ca;
+  --wfl-ink: #0b1220;          /* contornos del camión */
+  --wfl-road: #9fb1ca;         /* línea de la carretera y poste */
+  --wfl-gap: #070d1a;          /* huecos entre rayas (= fondo) */
+  --wfl-cab: #2f6bb8;
+  --wfl-glass: #2a3a5c;
+  --wfl-box: #ffffff;
+  --wfl-stripe: #285fa6;
+  --wfl-beam-o: 1;
+  --wfl-lamp-o: 1;             /* farol encendido */
+  --wfl-bar: #4da3ff;          /* barra de progreso: azul del logo sobre fondo oscuro */
+  --wfl-town-o: 0.9;
+  --wfl-b1: #1a2138; --wfl-b2: #1e2642; --wfl-b3: #171e33; --wfl-b4: #1c2440; --wfl-b5: #192036;
+  --wfl-win: #ffd27a; --wfl-win2: #0e1324; --wfl-door: #0b1020;
+  --wfl-t1: #232b47; --wfl-t2: #1f2742; --wfl-t3: #262e4b;
+  --wfl-stars: radial-gradient(circle, rgba(255, 255, 255, 0.8) 0 1px, transparent 1.5px);
+
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: clamp(20px, 4vh, 36px);
+  padding: 24px;
+  background: var(--wfl-bg);
+  color: var(--wfl-text);
+  font-family: inherit;
+  text-align: center;
+  transition: opacity 0.5s cubic-bezier(0.22, 0.8, 0.24, 1), visibility 0.5s;
+}
+.wfl-screen::before {               /* estrellas de noche */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--wfl-stars) 0 0 / 97px 71px, var(--wfl-stars) 40px 30px / 151px 113px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* DÍA */
+html[data-wf-theme="light"] .wfl-screen {
+  --wfl-bg: linear-gradient(to bottom, #cfe6f8 0%, #eef5fd 55%, #f6f9fe 100%);
+  --wfl-text: #0f1f36;
+  --wfl-muted: #52647c;
+  --wfl-ink: #0f1f36;
+  --wfl-road: #0f1f36;
+  --wfl-gap: #f6f9fe;
+  --wfl-cab: #285fa6;
+  --wfl-glass: #bcd6ef;
+  --wfl-box: #ffffff;
+  --wfl-stripe: #285fa6;
+  --wfl-beam-o: 0;
+  --wfl-lamp-o: 0;
+  --wfl-bar: #1e80f0;          /* azul del logo */
+  --wfl-town-o: 1;
+  --wfl-b1: #ee7f9a; --wfl-b2: #f6c453; --wfl-b3: #3cbcb4; --wfl-b4: #f28b61; --wfl-b5: #6fa8dc;
+  --wfl-win: #fbf6ea; --wfl-win2: #fbf6ea; --wfl-door: #1f6f78;
+  --wfl-t1: #d64545; --wfl-t2: #2b5e9e; --wfl-t3: #f4f1ea;
+  --wfl-stars: linear-gradient(transparent, transparent);
+}
+
+.wfl-screen.is-done { opacity: 0; visibility: hidden; }
+
+.wfl-label { position: relative; margin: 0; font-size: 1rem; line-height: 1.6; color: var(--wfl-muted); }
+/* nombre con el mismo letrero del logo (plano, sin sombra) */
+.wfl-wordmark { display: block; width: clamp(200px, 30vw, 300px); margin: 0 auto 10px; }
+.wfl-wordmark img { display: block; width: 100%; height: auto; }
+.wfl-wordmark--light { display: none !important; }
+html[data-wf-theme="light"] .wfl-wordmark--light { display: block !important; }
+html[data-wf-theme="light"] .wfl-wordmark--dark { display: none !important; }
+
+/*
+ * Barra de progreso
+ * From Uiverse.io by JaydipPrajapati1910 - https://uiverse.io/JaydipPrajapati1910/curly-monkey-15
+ * MIT License, Copyright (c) JaydipPrajapati1910 (Jaydip Prajapati)
+ * Misma forma y animación; color cambiado al azul de WebFactory.
+ */
+.wfl-progress {
+  position: relative;
+  width: calc(160px / 0.707);
+  height: 28px;
+  background: repeating-linear-gradient(-45deg, var(--wfl-bar) 0 30px, #0000 0 40px) left/200% 100%;
+  animation: wfl-progress 2s infinite linear;
+  border-radius: 10px;
+  border: 1px solid var(--wfl-bar);
+}
+
+@keyframes wfl-progress {
+  100% {
+    background-position: right
+  }
+}
+
+/* ───────────── Escenario: escala el loader de 200×100 px ───────────── */
+.wfl-stage {
+  --wfl-scale: 1.6;
+  position: relative;
+  width: calc(200px * var(--wfl-scale));
+  height: calc(100px * var(--wfl-scale));
+}
+@media (min-width: 600px)  { .wfl-stage { --wfl-scale: 2.3; } }
+@media (min-width: 1024px) { .wfl-stage { --wfl-scale: 2.8; } }
+.wfl-stage > .wfl-loader { transform: scale(var(--wfl-scale)); transform-origin: 0 0; }
+
+/* ───────────── Loader original (adaptado) ───────────── */
+.wfl-loader {
+  width: fit-content;
+  height: fit-content;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wfl-truck-wrapper {
+  width: 200px;
+  height: 100px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  align-items: center;
+  justify-content: flex-end;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  /* los bordes se desvanecen en vez de cortarse */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+/* Calle Boricua en miniatura (nuevo): casitas que pasan detrás, más lentas */
+.wfl-town {
+  position: absolute;
+  left: 0;
+  bottom: 1.5px;
+  width: calc(100% + 120px);
+  height: 62px;
+  opacity: var(--wfl-town-o);
+  animation: wfl-town 2.4s linear infinite;
+  background:
+    /* toldos */
+    linear-gradient(90deg, transparent 4%, var(--wfl-t1) 4% 18%, transparent 0 22%, var(--wfl-t2) 22% 36%,
+      transparent 0 41%, var(--wfl-t3) 41% 53%, transparent 0 59%, var(--wfl-t1) 59% 75%, transparent 0 81%, var(--wfl-t2) 81% 95%, transparent 0)
+      left 0 bottom 12px / 120px 3px repeat-x,
+    /* puertas */
+    linear-gradient(90deg, transparent 5%, var(--wfl-door) 5% 10%, transparent 0 25%, var(--wfl-door) 25% 31%,
+      transparent 0 43%, var(--wfl-door) 43% 50%, transparent 0 63%, var(--wfl-door) 63% 69%, transparent 0 83%, var(--wfl-door) 83% 89%, transparent 0)
+      left 0 bottom 0 / 120px 10px repeat-x,
+    /* ventanas 2do piso */
+    linear-gradient(90deg, transparent 4%, var(--wfl-win) 4% 8%, transparent 0 11%, var(--wfl-win2) 11% 15%,
+      transparent 0 22%, var(--wfl-win2) 22% 26%, transparent 0 30%, var(--wfl-win) 30% 34%,
+      transparent 0 42%, var(--wfl-win) 42% 46%, transparent 0 49%, var(--wfl-win2) 49% 53%,
+      transparent 0 58%, var(--wfl-win) 58% 63%, transparent 0 68%, var(--wfl-win) 68% 73%,
+      transparent 0 80%, var(--wfl-win2) 80% 84%, transparent 0 89%, var(--wfl-win) 89% 93%, transparent 0)
+      left 0 bottom 20px / 120px 8px repeat-x,
+    /* ventanas 3er piso (edificios altos) */
+    linear-gradient(90deg, transparent 22%, var(--wfl-win) 22% 26%, transparent 0 30%, var(--wfl-win2) 30% 34%,
+      transparent 0 58%, var(--wfl-win2) 58% 63%, transparent 0 68%, var(--wfl-win) 68% 73%, transparent 0)
+      left 0 bottom 34px / 120px 8px repeat-x,
+    /* fachadas */
+    linear-gradient(90deg, var(--wfl-b1) 0 19%, transparent 0) left 0 bottom 0 / 120px 36px repeat-x,
+    linear-gradient(90deg, transparent 19%, var(--wfl-b2) 19% 38%, transparent 0) left 0 bottom 0 / 120px 50px repeat-x,
+    linear-gradient(90deg, transparent 38%, var(--wfl-b3) 38% 55%, transparent 0) left 0 bottom 0 / 120px 32px repeat-x,
+    linear-gradient(90deg, transparent 55%, var(--wfl-b4) 55% 77%, transparent 0) left 0 bottom 0 / 120px 46px repeat-x,
+    linear-gradient(90deg, transparent 77%, var(--wfl-b5) 77% 100%) left 0 bottom 0 / 120px 38px repeat-x;
+}
+
+.wfl-truck-body {
+  position: relative;
+  z-index: 1;
+  width: 130px;
+  height: fit-content;
+  margin-bottom: 6px;
+  animation: wfl-motion 1s linear infinite;
+}
+.wfl-truck-body svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* colores de marca sobre el SVG original */
+.wfl-ink   { stroke: var(--wfl-ink); }
+.wfl-cab   { fill: var(--wfl-cab); }
+.wfl-glass { fill: var(--wfl-glass); }
+.wfl-box   { fill: var(--wfl-box); }
+.wfl-stripe { fill: var(--wfl-stripe); }
+.wfl-dark  { fill: var(--wfl-ink); }
+
+/* luz delantera de noche (nuevo) */
+.wfl-beam {
+  position: absolute;
+  left: calc(100% - 3px);
+  top: 39px;
+  width: 46px;
+  height: 14px;
+  background: linear-gradient(to right, rgba(255, 236, 170, 0.7), transparent);
+  clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 60%);
+  opacity: var(--wfl-beam-o);
+  pointer-events: none;
+}
+
+@keyframes wfl-motion {
+  0%   { transform: translateY(0px); }
+  50%  { transform: translateY(3px); }
+  100% { transform: translateY(0px); }
+}
+
+.wfl-truck-tires {
+  z-index: 1;
+  width: 130px;
+  height: fit-content;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0px 10px 0px 15px;
+  position: absolute;
+  bottom: 0;
+  box-sizing: border-box;
+}
+.wfl-truck-tires svg { width: 24px; }
+.wfl-tire { fill: var(--wfl-ink); stroke: var(--wfl-ink); }
+
+.wfl-road {
+  width: 100%;
+  height: 1.5px;
+  background-color: var(--wfl-road);
+  position: relative;
+  bottom: 0;
+  align-self: flex-end;
+  border-radius: 3px;
+}
+.wfl-road::before {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 100%;
+  background-color: var(--wfl-road);
+  right: -50%;
+  border-radius: 3px;
+  animation: wfl-road 1.4s linear infinite;
+  border-left: 10px solid var(--wfl-gap);
+}
+.wfl-road::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 100%;
+  background-color: var(--wfl-road);
+  right: -65%;
+  border-radius: 3px;
+  animation: wfl-road 1.4s linear infinite;
+  border-left: 4px solid var(--wfl-gap);
+}
+
+.wfl-lamp-post {
+  position: absolute;
+  z-index: 0;                 /* pasa detrás del camión para no tapar el logo */
+  bottom: 0;
+  right: -90%;
+  height: 90px;
+  fill: var(--wfl-road);
+  animation: wfl-road 1.4s linear infinite;
+}
+
+/* Luz del farol de noche (nuevo): halo en la linterna, cono de luz y charco
+   en la acera. Misma caja y animación que el poste, así viajan juntos. */
+.wfl-lamp-glow {
+  position: absolute;
+  z-index: 0;
+  bottom: 0;
+  right: -90%;
+  width: 90px;
+  height: 90px;
+  opacity: var(--wfl-lamp-o);
+  pointer-events: none;
+  animation: wfl-road 1.4s linear infinite;
+  /* linterna encendida + halo; el centro del globo está en (42%, 25%) del poste */
+  background: radial-gradient(circle at 42% 25%,
+    #fff3c4 0 6px, rgba(255, 214, 120, 0.85) 8.5px, rgba(255, 196, 90, 0.35) 14px, rgba(255, 190, 80, 0) 26px);
+  transition: opacity 0.6s;
+}
+.wfl-lamp-glow::before {            /* cono de luz hacia la calle */
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 16%;
+  top: 33%;
+  bottom: 0;
+  background: linear-gradient(to bottom, rgba(255, 214, 120, 0.4), rgba(255, 214, 120, 0.06));
+  clip-path: polygon(44% 0, 58% 0, 100% 100%, 0 100%);
+}
+.wfl-lamp-glow::after {             /* charco de luz en el suelo */
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 84%;
+  bottom: -4px;
+  height: 10px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(255, 214, 120, 0.55), rgba(255, 214, 120, 0) 70%);
+}
+
+@keyframes wfl-road {
+  0%   { transform: translateX(0px); }
+  100% { transform: translateX(-350px); }
+}
+@keyframes wfl-town {
+  to { transform: translateX(-120px); }
+}
+
+/* Movimiento reducido: el camión queda quieto */
+@media (prefers-reduced-motion: reduce) {
+  .wfl-screen *, .wfl-screen *::before, .wfl-screen *::after { animation: none !important; }
+  .wfl-screen { transition: none; }
+}
+
+body:has(.wfl-screen:not(.is-done)) { overflow: hidden; }
+.wfl-screen { box-sizing: border-box; overflow: hidden; }
+.wfl-content { display: contents; }
