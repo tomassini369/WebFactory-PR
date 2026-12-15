@@ -8,3 +8,14 @@ export function manualSplit(payload, total) {
   }
   return {cashCents, athCents};
 }
+
+export function qrSplit(input, total) {
+  if (input.splitMethod === undefined) return {};
+  const {splitMethod, manualCents, stripeCents} = input;
+  if (!['cash', 'manual_ath'].includes(splitMethod) ||
+      !Number.isSafeInteger(total) || !Number.isSafeInteger(manualCents) || manualCents <= 0 ||
+      !Number.isSafeInteger(stripeCents) || stripeCents < 50 || stripeCents !== total - manualCents) {
+    throw Object.assign(new Error('Revisa el saldo QR / Check the QR balance.'), {status:400});
+  }
+  return {splitMethod, manualCents, stripeCents, paymentMethod: splitMethod + '_qr'};
+}

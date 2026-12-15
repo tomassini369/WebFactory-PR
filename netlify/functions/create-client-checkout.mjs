@@ -1,3 +1,4 @@
+import {qrSplit} from '../lib/manual-split.mjs';
 import {audienceDay,linkedVisit} from '../lib/marketplace-audience.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import {isBasicMembership,membershipAllowsCapability} from "../../shared/membership-plans.mjs";
@@ -248,8 +249,13 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     params.set("metadata[kind]", kind);
     if (hold?.holdId) params.set("metadata[hold_id]", hold.holdId);
     params.set("integration_identifier", `webfactory_${randomLetters(8)}`);
-    items.forEach((item, index) => appendLine(params, index, item));
+    if (kiosk && kind === 'order' && !balanceBooking && payload.splitMethod !== undefined) {
+      Object.assign(record, qrSplit(payload,record.amountTotal));
+      appendLine(params,0,{name:'WebFactory · QR',quantity:1,unitAmount:record.stripeCents});
+    } else {
+      items.forEach((item, index) => appendLine(params, index, item));
     if (taxCents > 0 && !record.pricesIncludeTax) appendLine(params, items.length, { name: "Puerto Rico IVU", description: "", unitAmount: taxCents, quantity: 1 });
+    }
 
     if(kind==='order'&&!balanceBooking){
       record.stripeAccountId=accountId;

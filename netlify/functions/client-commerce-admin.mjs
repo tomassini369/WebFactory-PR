@@ -1,3 +1,5 @@
+import {stripeClient} from '../lib/reserved-stripe-checkout.mjs';
+import {finalizeStripeCheckout} from './stripe-connect-webhook.mjs';
 import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {cancelPendingCheckout,isStorefrontStripeOrder} from "../lib/cancel-pending-checkout.mjs";
 import {canAccessCommerce, assertCommerceAction, employeeCommerceRecord, isBusinessOwner} from "../lib/commercial-access.mjs";
@@ -123,6 +125,21 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       await getStore().setJSON(commerceKey(site.siteId,'transactions',record.transactionId),record);
       return Response.json({ok:true,record:employeeCommerceRecord(record,membership)},{headers:{'Cache-Control':'no-store'}});
     }
+    if (kind === 'orders' && record.splitMethod && payload.action === 'mark_paid') {
+      if (record.paymentStatus !== 'partial' || record.siteId !== site.siteId ||
+          record.transactionId !== payload.transactionId || payload.manualCents !== record.manualCents ||
+          payload.splitMethod !== record.splitMethod) {
+        throw Object.assign(new Error('Refresh the order and check the balance.'), {status:409});
+      }
+      const session = await stripeClient().checkout.sessions.retrieve(record.stripeSessionId, {}, {stripeAccount:record.stripeAccountId});
+      if (session.metadata?.site_id !== site.siteId || session.metadata?.transaction_id !== record.transactionId ||
+          session.payment_status !== 'paid' || session.payment_intent !== record.stripePaymentIntentId) {
+        throw Object.assign(new Error('Stripe payment could not be verified.'), {status:409});
+      }
+      await finalizeStripeCheckout({session, account:record.stripeAccountId,
+        collection:{actor:displayActor(user),method:payload.splitMethod,amount:payload.manualCents}});
+      return Response.json({ok:true});
+    }
     if(kind==='orders'&&['mark_paid','cancel_in_person'].includes(payload.action))return Response.json({ok:true,record:await manageInPersonOrder(site.siteId,record.transactionId,payload.action,{lockHeld:true,...(payload.cash===true?{cashActor:displayActor(user)}:{})})},{headers:{'Cache-Control':'no-store'}});
     if(payload.action==='recover_ath'){
       const {recoverAthOrder}=await import('../lib/ath-recovery.mjs');
@@ -200,11 +217,12 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       assertStripeWriteAllowed({ requestUrl: req.url });
       if (!record.stripePaymentIntentId || record.paymentStatus !== "paid") throw Object.assign(new Error("This transaction cannot be refunded through Stripe."), { status: 409 });
       const refundMath = refundState({
-        amountTotal: record.amountTotal,
+        amountTotal: record.stripeCents ?? record.amountTotal,
         refundedAmount: record.refundedAmount,
         requestedAmount: payload.amount ? Math.round(Number(payload.amount) * 100) : null,
       });
-      const { amount, existingRefunded, newRefundedAmount, fullRefund } = refundMath;
+      const { amount, existingRefunded, newRefundedAmount } = refundMath;
+      const fullRefund = refundMath.fullRefund && !record.splitMethod;
       const refundReason = String(payload.reason || "").trim().slice(0, 300);
       const params = new URLSearchParams({
         payment_intent: record.stripePaymentIntentId,
