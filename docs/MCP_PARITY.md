@@ -19,7 +19,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | Conexión y roles | /mcp HTTP Streamable, SDK oficial, OAuth, sin sesión de transporte, dueño o administrador | Control adicional por plan, separación del catálogo, pruebas de lectura, propuesta y ejecución | Autenticación E2E, empleados con permisos delegados, reconexión, 2FA y revocación con clientes reales de QA |
 | Web y Factory AI | Datos, slug, secciones, diseño, horarios y rediseño | Logo, portada y orden de galería, vista previa de configuración, historial y recuperación de tema | SEO completo, paridad visual por template, vista previa renderizada, restauración de contenido y versiones del portal |
 | Medios | Preparación, estado y finalización de catálogo | Archivo de ChatGPT, empleado, galería, música, portada y medios publicitarios. Foto, audio y video procesados localmente | Transferencia firmada del cliente real, vistas públicas, archivos grandes, transcodificación general y recolección segura de huérfanos |
-| Catálogo | Actualización de catálogo e inventario | Edición de 1 a 100 elementos existentes por ID con precio, activación, duración, SKU, alertas y textos bilingües. Importación y exportación en CSV y datos estructurados, cálculo de precios, rechazo conjunto de cambios inválidos | Descarga como archivo, variantes, categorías, descuentos y márgenes. El portal limita el catálogo a 100, contando inactivos |
+| Catálogo | Actualización de catálogo e inventario | Edición de 1 a 100 elementos existentes por ID con precio, activación, duración, SKU, alertas y textos bilingües. Importación y exportación en CSV y datos estructurados, cálculo de precios, rechazo conjunto de cambios inválidos | Validar descarga con sesión QA, variantes, categorías, descuentos y márgenes. El portal limita el catálogo a 100, contando inactivos |
 | Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia individual con comprobación de conflictos, lista de espera y reprogramación de hasta cinco citas | Alta integral, recurrencia, reasignación, cierres de agenda compartida y vacaciones por sucursal, comunicaciones y recuperación automática de lotes |
 | Personal y sucursales | Equipo, invitación y revocación | Edición parcial con servicios, ubicaciones, límites y ausencias. Pruebas de preservación de calendario | Alta y baja completas en QA, productividad, inventario entre sedes y delegación por rol. Escrituras de nómina archivadas en origen |
 | CRM | Clientes, pedidos, citas, recibos | Búsqueda, conversación directa, etiquetas, frecuencia, inactividad e historial vinculado y saldos conocidos por moneda | Exportación autorizada, seguimiento y fidelización |
@@ -44,17 +44,23 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
+### Descarga de catálogo como archivo · 15 de diciembre de 2026
+
+Al pedir `format: "csv"`, `wf_export_catalog` devuelve también `completeExportUrl` y `exportRequiresPortalSignIn: true`. Abrir el enlace en un navegador con sesión del portal. Descarga catalog.csv en UTF-8 con BOM, encabezado único y todas las filas de la revisión y filtros elegidos, sin cantidades de inventario ni notas internas. El límite de archivo es de 4 000 000 bytes. Para archivos mayores se puede filtrar o usar las páginas de texto.
+
+El enlace no contiene credenciales ni otorga acceso. El servidor verifica la identidad y los permisos vigentes sobre el negocio en cada descarga. Si cambia la revisión, solicitar otra exportación. Pruebas locales con almacenamiento aislado comparan los bytes del archivo con las páginas MCP y verifican filtros, resultados vacíos, cambio de rol, acceso cruzado y revisión obsoleta. Falta validar la descarga en navegador con sesión QA.
+
 ### Importación CSV de catálogo · 15 de diciembre de 2026
 
 En `wf_import_catalog` se envía la revisión actual y exactamente uno de los campos `items` o `csv`. El segundo acepta texto de hasta 120 000 unidades UTF-16 con las 14 columnas de la exportación en el mismo orden. Admite BOM inicial, LF o CRLF, comillas dobles escapadas y descripciones multilínea. Usar punto decimal y true/false. Las celdas vacías omiten campos y se conservan los apóstrofos de protección como texto literal.
 
-Solo se agregan filas nuevas. Revisar ID y SKU antes de importar. Se conserva la confirmación del propietario, el límite total de 100 y el estado inactivo por defecto. El inventario no se importa. Pruebas aisladas del handler y del esquema cubren confirmación, reintento, revisión obsoleta, duplicados y lotes inválidos. Quedan pendientes la prueba autenticada del preview y la descarga como archivo.
+Solo se agregan filas nuevas. Revisar ID y SKU antes de importar. Se conserva la confirmación del propietario, el límite total de 100 y el estado inactivo por defecto. El inventario no se importa. Pruebas aisladas del handler y del esquema cubren confirmación, reintento, revisión obsoleta, duplicados y lotes inválidos. Queda pendiente la prueba autenticada del preview.
 
 ### Exportación CSV del catálogo · 15 de diciembre de 2026
 
 `wf_export_catalog` conserva JSON por defecto. Con `format: "csv"`, concatenar el campo `csv` de cada página sin separadores adicionales, manteniendo filtros y revisión y siguiendo `nextOffset` hasta null. Solo la primera página incluye encabezado. El inventario queda separado. Las celdas con prefijos de fórmula llevan un apóstrofo de protección. No se modifica el catálogo.
 
-113 pruebas aprobadas en los tres archivos disponibles en la copia parcial con npm test. La prueba del handler MCP con almacenamiento aislado cubrió paginación, comillas, saltos de línea, fórmulas, filtro de inventario bajo, revisión obsoleta y acceso cruzado. Quedan pendientes la descarga en cliente real, la validación de la cuenta QA en el preview.
+113 pruebas aprobadas en los tres archivos disponibles en la copia parcial con npm test. La prueba del handler MCP con almacenamiento aislado cubrió paginación, comillas, saltos de línea, fórmulas, filtro de inventario bajo, revisión obsoleta y acceso cruzado. Quedan pendientes la descarga en cliente real y la validación de la cuenta QA en el preview.
 
 ### Validaciones anteriores
 

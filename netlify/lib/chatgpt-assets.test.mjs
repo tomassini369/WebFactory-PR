@@ -1538,3 +1538,52 @@ test('CSV import rejects malformed, ambiguous or invalid batches without partial
  assert((await f.call('wf_import_catalog',{requestId:crypto.randomUUID(),input:{revision:1,csv:good+'\n'+row}})).error);
  assert.deepEqual((await getClientSite('tenant-a')).catalog,f.site.catalog);
 });
+
+test('catalog file matches every CSV page and preserves the requested filters',async t=>{
+ const f=await posFixture(t);
+ const {default:download}=await import('../functions/client-catalog-export.mjs');
+ const {withAuthorizedAction}=await import('./internal-action-auth.mjs');
+ const get=url=>withAuthorizedAction({user:f.user,siteId:f.site.siteId},()=>download(new Request(url)));
+ const catalog=[...f.site.catalog,
+  {id:'gel',type:'product',name:'=Gel',nameEs:'Niño',price:4,trackInventory:true,inventory:0,internalNote:'private'},
+  {id:'oil',type:'product',name:'Oil',price:5,trackInventory:true,inventory:10}];
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,catalog});
+ for(const filters of [{},{type:'product'},{type:'product',lowStockOnly:true},{type:'service',lowStockOnly:true}]){
+  const args={...filters,format:'csv',limit:1};
+  let page=await f.call('wf_export_catalog',args),csv=page.csv;
+  const url=new URL(page.completeExportUrl);
+  assert.equal(url.origin,origin);
+  assert.equal(page.exportRequiresPortalSignIn,true);
+  assert.deepEqual([...url.searchParams.keys()],['siteId','revision',...Object.keys(filters)]);
+  while(page.nextOffset!==null){
+   page=await f.call('wf_export_catalog',{...args,offset:page.nextOffset,revision:page.revision});
+   assert.equal(page.completeExportUrl,url.href);
+   csv+=page.csv;
+  }
+  const response=await get(url);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.equal(response.headers.get('content-disposition'),'attachment; filename="catalog.csv"');
+  assert.equal(response.headers.get('content-type'),'text/csv; charset=utf-8');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from('\uFEFF'+csv));
+  assert(!csv.includes('private'));
+  if(filters.type==='product')assert(csv.includes("'=Gel") && csv.includes('Niño'));
+ }
+});
+test('catalog file checks current ownership and revision on each request',async t=>{
+ const f=await posFixture(t);
+ const {default:download}=await import('../functions/client-catalog-export.mjs');
+ const {withAuthorizedAction}=await import('./internal-action-auth.mjs');
+ const {completeExportUrl:url}=await f.call('wf_export_catalog',{format:'csv'});
+ const get=(link,user=f.user,method='GET')=>withAuthorizedAction({user,siteId:f.site.siteId},
+   ()=>download(new Request(link,{method})));
+ assert.equal((await get(url,f.user,'POST')).status,405);
+ for(const suffix of ['&siteId=tenant-b','&revision=2','&type=all','&lowStockOnly=yes','&other=1'])
+  assert.equal((await get(url+suffix)).status,400);
+ assert.equal((await get(url.replace('tenant-a','tenant-b'))).status,403);
+ assert.equal((await get(url,{id:'other',email:'other@example.invalid'})).status,403);
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,revision:2});
+ assert.equal((await get(url)).status,409);
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,members:[{email:f.user.email,role:'employee'}]});
+ assert.equal((await get(url)).status,403);
+});

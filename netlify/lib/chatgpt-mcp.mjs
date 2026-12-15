@@ -144,7 +144,7 @@ export async function serveMcp(request,grant,user,context={}){
   return safeOutput(await listSchedules(grant,user));
  });
  if(!grant.platform) registerDesignHistory({tool,siteId,access,user,grant,preview:redesignSite,fields:operations.redesign.fields});
- if(!grant.platform) registerCatalog({tool,access,siteId});
+ if(!grant.platform) registerCatalog({tool,access,siteId,origin});
  registerPlatform({tool,grant,user});
  registerMarketplace({tool,grant,user,origin,access,siteId});
  tool('wf_connection','Show the authorized connection scope, expiry and management portal.',z.object({}),async()=>({...(grant.platform?{email:user.email,siteId:grant.siteId}:{}),platform:grant.platform,scopes:grant.scopes,expiresAt:grant.expiresAt,reviewUrl:origin+'/chatgpt',manualPortal:origin+(grant.platform?'/webfactory-admin':'/client-admin')}));
