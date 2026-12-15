@@ -1,3 +1,4 @@
+import {resumeTransfer} from '../lib/member-email-change.mjs'
 import {consumerKey} from '../lib/marketplace.mjs';
 import {clientSiteStore} from '../lib/client-store.mjs';
 import { login } from "@netlify/identity";
@@ -12,6 +13,7 @@ export default async (req, context) => createAuthGateway("login", {
     if(marketplace&&!await clientSiteStore().get(consumerKey(user.id),{type:'json'})){
       throw Object.assign(new Error('Registration required'),{code:'MARKETPLACE_REGISTRATION_REQUIRED'});
     }
+    await resumeTransfer(user);
     await issuePrimarySession(user, context);
     return user;
   }),
