@@ -1,0 +1,187 @@
+# WebFactory PR · Paridad MCP y registro de validación
+
+15 de diciembre de 2026 · Desarrollo parcial · Sin autorización para publicar
+
+[PR 167](https://github.com/tomassini369/WebFactory-PR/pull/167) · [Portal de preview](https://deploy-preview-167--webfactorypr.netlify.app/chatgpt) · [Producción](https://webfactorypr.com/chatgpt)
+
+## Punto de partida y alcance comprobado
+
+Base main b33e8414efad02d7b2db8901fe19d0659ec6817e, PR 166. Las mejoras de permisos anteriores ya estaban integradas. Rama feat/mcp-merchant-parity. Netlify está enlazado al proyecto webfactorypr. Se consultaron el portal público, la página del negocio y la conexión principal. No se pudo atribuir un SHA exacto al HTML público. El estado del último build se registra en el PR.
+
+Revisión de ClientAdminPage, WebFactoryAdminPage, funciones, modelos compartidos, MCP, OAuth y dependencias del equipo mediante Graphify. Se revisó una copia parcial del repositorio y los handlers necesarios. Falta recorrer todas las pantallas autenticadas y sus combinaciones de permisos. El inventario al final recoge esquemas observados por SDK en pruebas locales. Cada operación todavía requiere comprobación independiente en un entorno autorizado.
+
+## Matriz de paridad
+
+La columna base indica capacidades encontradas en el código. La columna de cambios describe la implementación del PR. Las validaciones son locales salvo mención expresa. Los pendientes incluyen necesidades solicitadas cuya existencia en el portal aún debe confirmarse.
+
+| Área | Base | Cambios y pruebas | Pendientes para aceptación |
+|---|---|---|---|
+| Conexión y roles | /mcp HTTP Streamable, SDK oficial, OAuth, sin sesión de transporte, dueño o administrador | Control adicional por plan, separación del catálogo, pruebas de lectura, propuesta y ejecución | Autenticación E2E, empleados con permisos delegados, reconexión, 2FA y revocación con clientes reales de QA |
+| Web y Factory AI | Datos, slug, secciones, diseño, horarios y rediseño | Logo, portada y orden de galería con revisión | SEO completo, paridad visual por template, vista previa, historial y restauración |
+| Medios | Preparación, estado y finalización de catálogo | Archivo de ChatGPT, empleado, galería, música, portada y medios publicitarios. Foto, audio y video procesados localmente | Transferencia firmada del cliente real, vistas públicas, archivos grandes, transcodificación general y recolección segura de huérfanos |
+| Catálogo | Actualización de catálogo e inventario | Edición de 1 a 100 elementos existentes por ID con precio, activación y textos bilingües, rechazo conjunto de cambios inválidos | Importar y exportar, variantes, categorías, descuentos, validación de márgenes y cambios de más de 100 |
+| Agenda | Calendario, reprogramación individual, cancelación, checkout y horarios | Disponibilidad diaria y mensual, asistencia de cita confirmada, ausencia y lista de espera limitada | Alta integral, recurrencia, reasignación, bloqueos y vacaciones completos, comunicaciones y lotes con recuperación |
+| Personal y sucursales | Equipo, invitación y revocación | Edición parcial con servicios, ubicaciones, límites y ausencias. Pruebas de preservación de calendario | Alta y baja completas en QA, productividad, inventario entre sedes y delegación por rol. Escrituras de nómina archivadas en origen |
+| CRM | Clientes, pedidos, citas, recibos | Búsqueda acotada y conversación directa con cliente elegible | Segmentación, saldos consolidados, exportación autorizada, seguimiento y fidelización |
+| POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Pruebas de permisos de plan. Se mantienen flujos externos | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
+| Finanzas | Libro, ingresos y costos | Paginación con huella del informe, prueba de 1,103 filas y rechazo si cambia. Semana de domingo a sábado | Exportaciones PDF, CSV y Excel, IVU, rentabilidad y comparativas. Permanece el límite de cálculo síncrono de origen, sin índice de gran volumen |
+| Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, consulta de campañas y borrador patrocinado sin cobro | Ciclo de pago externo, edición y renovación de anuncios, métricas completas, distribución y moderación |
+| Mensajes | Conversaciones directas y retención por inactividad de siete días | Consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, notificaciones, abuso y bloqueos E2E |
+| Reputación | Solicitudes de reseña y configuración | Lectura, respuesta y resolución por revisión | Solicitudes, denuncias, análisis y reportes completos |
+| Integraciones | Google, correo comercial, Stripe y ATH | Consulta de estado. Los indicadores guardados por sí solos no verifican entrega ni conectividad | Entrega, remitente, plantillas, diagnósticos externos y reautorización por proveedor |
+| Administración | Directorio, reportes, invitaciones, Complimentary y revocación | Filtros, auditoría de cambios y totales paginados de almacenamiento de sitio y autorizaciones por negocio | Soporte, suscripciones y piloto completos, categorías, templates, configuración global, moderación y salud de servicios |
+| Automatización | Funciones programadas de Netlify | Resumen del período cerrado, existencias bajas y banderas de conexión. Alta, pausa, cambio, consulta y baja con revisión | Ejecución real, alertas salientes, productividad, recordatorios, pagos pendientes, seguimiento y diagnóstico activo |
+| Operaciones compuestas | Acciones con identificador y confirmación | Lote de catálogo atómico, consulta de estado, control de revisiones y reintentos | Coordinación durable entre módulos, compensación y resultados parciales de reprogramaciones múltiples |
+
+## Cambios técnicos y límites
+
+- Nuevas entradas de medios y ajustes en wf_prepare_image_upload, wf_image_upload_status y wf_finalize_image_upload. La asignación interna no se anuncia como herramienta libre. El flujo verifica ámbito, destino, tipo, tamaño y contenido. Los archivos preparados permanecen separados de la asignación. Eliminar una referencia conserva el archivo físico ante la posibilidad de usos compartidos.
+- [Contrato de archivos de OpenAI](https://developers.openai.com/plugins/reference). Se declara openai/fileParams para file, con file_id y download_url. La descarga restringe dominios HTTPS, redirecciones y tamaño. Un host no reconocido o la falta del parámetro puede impedir la carga. Alternativa con PUT temporal por cliente compatible y comprobación posterior. Un identificador o una ruta local no acreditan transferencia. Límite de 4 MiB. MP3 para categorías compatibles. MP4 H.264 de hasta 60 segundos para promociones. La generación corresponde al cliente.
+- wf_records recorre como máximo 150 candidatos por solicitud. Seguir nextOffset aunque la página esté vacía. wf_accounting requiere conservar snapshot y filtros. Paginación de resultados sobre cálculo compartido. Los recorridos con offset pueden cambiar con escrituras simultáneas. wf_business_resources excluye datos de usuario, cuenta tamaños desconocidos aparte y distingue autorizaciones sin vencer de una conexión probada. Los activos de sitio no representan todo el almacenamiento facturado.
+- Se reutilizan acciones y handlers del portal con listas explícitas, permisos, revisión, confirmaciones y requestId. Reintentar la misma instrucción con el mismo identificador. Consultar wf_action_status antes de repetir una operación ambigua. Se mantienen los permisos del plan. No se activan pagos ni planes. No se eliminaron flujos antiguos de propuestas. Los trabajos requieren ejecución vigente.
+- [Programación de Netlify](https://docs.netlify.com/build/functions/scheduled-functions/). merchant-schedules se configura al minuto 17 de cada hora. Solo el deploy publicado dispara automáticamente la programación. En preview se requiere ejecución manual controlada. El proceso revalida autorización y plan, guarda el último resultado y utiliza escrituras condicionales. Inventario muestra hasta 100 IDs e indica truncamiento. No envía mensajes. Medir cuota de ejecución y Blobs antes de activar. No se añadieron dependencias comerciales.
+- No se verificó una implementación completa de proveedores, compras, devoluciones a proveedor, transferencias, cotizaciones, cuentas por cobrar, cupones, tarjetas regalo, paquetes, fidelización ni copias restaurables. Validar primero modelos y contratos existentes. Para compras y transferencias se requieren movimientos conciliables por sucursal. Para saldos y créditos se requiere un libro idempotente con reversos. Para restauración se requiere una vista previa por negocio con validación de referencias. Ninguno se da por entregado.
+
+## Pruebas y evidencia
+
+54 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+
+Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
+
+En Distrito Fade se observó Alex Rivera y alex.rivera@example.com en la página en ES y EN, con cinco servicios. El contacto configurado figura como Alex Rivera. No se verificó una etiqueta separada de contacto en cada vista. Cuenta interna distinta y conexiones de calendario y correo indicadas como activas. No se cambiaron servicios, tarifas, horarios, reservaciones, integraciones ni credenciales. Falta verificar metadatos, respuestas, cachés y comunicaciones de extremo a extremo.
+
+El remitente de business-email puede ser la cuenta conectada. Calendar puede identificar al organizador al invitar asistentes. Para la demostración usar buzón comercial y calendario dedicados o sincronización interna sin invitados y un remitente verificado. Conservar las conexiones originales hasta autorizar una configuración separada. No enviar correos ni invitaciones durante estas comprobaciones.
+
+## Validación pendiente antes de publicar
+
+1. Usar un entorno aislado con cuentas de QA y OAuth autorizado para el origen del preview. La conexión oficial actual apunta a producción. No trasladar tokens entre orígenes ni registrar una segunda conexión sin autorización.
+2. En ChatGPT pedir «Comprueba mi conexión y muestra las herramientas de mi rol». Verificar wf_connection, el negocio y los permisos. Refrescar el catálogo tras desplegar. Reconectar solo si el permiso o la sesión lo requieren.
+3. Pedir «Lee mi negocio y localiza a Alex Rivera». Adjuntar el retrato y solicitar la carga como employee. Verificar wf_import_chat_image o PUT preparado, wf_image_upload_status, wf_finalize_image_upload con employeeId y revisión vigente. Releer el negocio, descargar la imagen, cotejar su contenido y abrir la tarjeta pública en ambas lenguas.
+4. Repetir en QA con propietario, empleado, administrador, dos negocios y cada plan, incluido Complimentary. Probar conexión anterior, pérdida de red, reintento y confirmación denegada. Comparar portal, MCP y vista pública. No usar datos de clientes ni cobros reales.
+5. Probar Safari en iPhone, escritorio, ambos temas, texto y voz. Ejecutar manualmente la función programada en un entorno aislado y comprobar resultados y revocación. Bloquear publicación hasta completar estas verificaciones y obtener autorización expresa.
+
+## Archivos del PR
+
+- `netlify/lib/chatgpt-assets.mjs`
+- `netlify/lib/chatgpt-assets.test.mjs`
+- `netlify/lib/chatgpt-execution.mjs`
+- `netlify/lib/chatgpt-operations.mjs`
+- `netlify/lib/chatgpt-merchant.mjs`
+- `netlify/lib/chatgpt-mcp.mjs`
+- `netlify/lib/chatgpt-audio.mjs`
+- `netlify/lib/chatgpt-marketplace.mjs`
+- `netlify/lib/chatgpt-proposals.mjs`
+- `netlify/lib/chatgpt-schedules.mjs`
+- `netlify/functions/client-asset.mjs`
+- `netlify/functions/merchant-schedules.mjs`
+- `docs/MCP_PARITY.md`
+
+## Inventario SDK · ejecución
+
+77 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+
+### Compartidas 
+
+- `wf_accounting`
+- `wf_accounting_entry`
+- `wf_action_status`
+- `wf_ad_campaigns`
+- `wf_adjust_inventory`
+- `wf_arrange_gallery`
+- `wf_arrange_playlist`
+- `wf_booking_attendance`
+- `wf_booking_availability`
+- `wf_business`
+- `wf_cancel`
+- `wf_cancel_subscription_renewal`
+- `wf_complete`
+- `wf_confirm_action`
+- `wf_confirm_attendance`
+- `wf_connection`
+- `wf_create_checkout`
+- `wf_create_payment_link`
+- `wf_delete_business_page`
+- `wf_disconnect_ath`
+- `wf_disconnect_business_email`
+- `wf_disconnect_google`
+- `wf_disconnect_stripe`
+- `wf_enable_stripe`
+- `wf_finalize_image_upload`
+- `wf_graph_context`
+- `wf_image_upload_status`
+- `wf_import_chat_image`
+- `wf_integration_status`
+- `wf_invite_customer`
+- `wf_kitchen_status`
+- `wf_mark_no_show`
+- `wf_mark_paid`
+- `wf_member_invite`
+- `wf_member_revoke`
+- `wf_month_availability`
+- `wf_patch_catalog`
+- `wf_patch_employee`
+- `wf_prepare_image_upload`
+- `wf_record_pos_sale`
+- `wf_records`
+- `wf_recover_ath`
+- `wf_recover_pos`
+- `wf_redesign`
+- `wf_refund`
+- `wf_reschedule_booking`
+- `wf_resend_receipt`
+- `wf_set_payment_link_active`
+- `wf_sync_calendar`
+- `wf_update_business`
+- `wf_update_catalog`
+- `wf_update_design`
+- `wf_update_employees`
+- `wf_update_features`
+- `wf_update_hours`
+- `wf_update_paymentRules`
+- `wf_update_reviewSettings`
+- `wf_update_settings`
+- `wf_update_slug`
+- `wf_update_taxConfig`
+- `wf_upsert_customer`
+
+### Solo comerciante 
+
+- `wf_create_ad_draft`
+- `wf_delete_message`
+- `wf_edit_message`
+- `wf_import_promotion_media`
+- `wf_item_promotion`
+- `wf_messages`
+- `wf_open_customer_chat`
+- `wf_publish_item_promotion`
+- `wf_remove_schedule`
+- `wf_reply_review`
+- `wf_resolve_review`
+- `wf_reviews`
+- `wf_save_schedule`
+- `wf_schedules`
+- `wf_send_message`
+- `wf_withdraw_item_promotion`
+
+### Solo administración 
+
+- `wf_21st_generate`
+- `wf_21st_read`
+- `wf_admin_delete_business_page`
+- `wf_business_resources`
+- `wf_businesses`
+- `wf_configuration_audit`
+- `wf_design_status`
+- `wf_dev_workflow`
+- `wf_invite_complimentary`
+- `wf_invite_trial`
+- `wf_platform_report`
+- `wf_revoke_complimentary`
+- `wf_shadcn_add`
+- `wf_shadcn_component`
+- `wf_shadcn_prepare`
+- `wf_shadcn_search`
+- `wf_shadcn_status`
+- `wf_stitch_design`
+- `wf_stitch_read`
+

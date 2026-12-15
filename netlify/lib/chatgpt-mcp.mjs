@@ -1,5 +1,5 @@
 import {registerMarketplace} from './chatgpt-marketplace.mjs';
-import {destination,reportPage} from './chatgpt-merchant.mjs';
+import {destination,reportPage,adminResourcePage} from './chatgpt-merchant.mjs';
 import {getExecutableProposal,cancelExecutableProposal} from './chatgpt-execution.mjs';
 import {requestDirectAction,confirmDirectAction} from './chatgpt-direct.mjs';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -11,7 +11,7 @@ import {bookingAvailabilityForDate,bookingAvailabilityForMonth} from './booking-
 import {createAdminOverviewHandler} from '../functions/webfactory-admin-overview.mjs';
 import {operations,authorizeGrant,businessView,listRecords,readCollections,platformBusinesses,accountingForSite,safeOutput} from './chatgpt-operations.mjs';
 import {prepareProposal,proposalKey} from './chatgpt-proposals.mjs';
-import {clientOAuthStore} from './client-store.mjs';
+import {clientOAuthStore,clientAssetStore} from './client-store.mjs';
 import {oauthError} from './chatgpt-oauth.mjs';
 import {graphifyAvailable,queryGraphContext} from './chatgpt-graphify.mjs';
 import {shadcnCatalog} from './chatgpt-shadcn.mjs';
@@ -130,6 +130,10 @@ export async function serveMcp(request,grant,user,context={}){
   const response=await handler(new Request(origin+'/.netlify/functions/webfactory-admin-overview'));
   if(!response.ok)throw oauthError('Platform report unavailable.',response.status);
   return safeOutput(await response.json());
+ });
+ if(grant.platform)tool('wf_business_resources','Admin only. Sum counts across all pages for one business. Assets cover client site files only, sizes from metadata. Grant expiry does not prove connectivity or current membership. Continue until nextOffset is null even on zero counts.',z.object({siteId:z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/),resource:z.enum(['assets','grants']),offset:z.number().int().min(0).default(0)}).strict(),async args=>{
+  await authorizeGrant(grant,user,args.siteId,'overview',{platform:true});
+  return adminResourcePage(args.resource==='assets'?clientAssetStore():clientOAuthStore(),args.siteId,args.resource,args.offset);
  });
  if(grant.platform)tool('wf_configuration_audit','Administrator only. Inspect configuration execution receipts for one business. No raw snapshots, messages or account identifiers.',z.object({siteId:z.string().min(1).max(120),offset:z.number().int().min(0).default(0)}).strict(),async args=>{
   await authorizeGrant(grant,user,args.siteId,'overview',{platform:true});

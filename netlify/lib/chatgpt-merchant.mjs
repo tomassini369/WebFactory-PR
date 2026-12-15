@@ -250,3 +250,39 @@ export function professionalPatch(site, input, user, membership) {
   if (fields.roleEn !== undefined) next.role = result.role;
   return { employees: rows.map((e) => (e === employee ? next : e)) };
 }
+
+// Aggregate one bounded page only. Never serialize asset names, grant IDs or user data.
+export async function adminResourcePage(db,siteId,resource,offset,now=Date.now()){
+  const assets=resource==='assets';
+  const prefix=assets?'sites/'+siteId+'/':'chatgpt/grants/';
+  const counts=assets?{files:0,knownBytes:0,unknownSizes:0}:{unexpired:0,expired:0,revoked:0};
+  let index=0;
+  const batch=[];
+  async function flush(){
+    await Promise.all(batch.splice(0).map(async key=>{
+      if(assets){
+        const size=(await db.getMetadata(key))?.metadata?.size;
+        counts.files++;
+        if(Number.isSafeInteger(size)&&size>=0)counts.knownBytes+=size;
+        else counts.unknownSizes++;
+      }else{
+        const grant=await db.get(key,{type:'json'});
+        if(grant?.siteId!==siteId||grant.platform||!grant.id||key!==prefix+hash(grant.id)+'.json')return;
+        if(grant.revoked)counts.revoked++;
+        else if(grant.expiresAt>now)counts.unexpired++;
+        else counts.expired++;
+      }
+    }));
+  }
+  for await(const page of db.list({prefix,paginate:true})){
+    for(const {key} of page.blobs||[]){
+      if(!key.startsWith(prefix))continue;
+      if(index>=offset+50)return {counts,nextOffset:index};
+      if(index++<offset)continue;
+      batch.push(key);
+      if(batch.length===5)await flush();
+    }
+  }
+  await flush();
+  return {counts,nextOffset:null};
+}

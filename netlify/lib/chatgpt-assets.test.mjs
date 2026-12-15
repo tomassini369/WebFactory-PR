@@ -374,3 +374,19 @@ test('catalog boundaries, unique tool names and execution-only schedules',async 
  assert(platform.has('wf_configuration_audit')&&platform.has('wf_businesses'));
  for(const name of ['wf_save_schedule','wf_messages','wf_send_message','wf_publish_item_promotion'])assert(!platform.has(name));
 });
+test('admin resource totals paginate without leaking foreign assets or grant details',async t=>{
+ const f=await marketFixture(t);
+ assert(!(await f.list()).some(x=>x.name==='wf_business_resources'));
+ const assets=(await import('./client-store.mjs')).clientAssetStore();
+ for(let i=0;i<51;i++)await assets.set('sites/tenant-a/'+i,new Uint8Array(2),{metadata:i?{size:2}:{}});
+ await assets.set('sites/tenant-b/other',new Uint8Array(9),{metadata:{size:9}});
+ for(const row of [{id:'expired',expiresAt:1},{id:'revoked',revoked:true},{id:'foreign',siteId:'tenant-b',revoked:true}]){
+  await clientOAuthStore().setJSON(key('grants',row.id),{siteId:'tenant-a',...row});
+ }
+ f.grant.platform=true;f.grant.siteId='';f.user.roles=['admin'];
+ const page=(resource,offset=0)=>f.call('wf_business_resources',{siteId:'tenant-a',resource,offset});
+ const first=await page('assets');
+ assert.deepEqual(first,{counts:{files:50,knownBytes:98,unknownSizes:1},nextOffset:50});
+ assert.deepEqual(await page('assets',first.nextOffset),{counts:{files:1,knownBytes:2,unknownSizes:0},nextOffset:null});
+ assert.deepEqual(await page('grants'),{counts:{unexpired:1,expired:1,revoked:1},nextOffset:null});
+});
