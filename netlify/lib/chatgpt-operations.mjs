@@ -1,4 +1,5 @@
-import {batchFields,imageFields,mediaCapability} from './chatgpt-merchant.mjs';
+import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
+import {professionalFields,batchFields,imageFields,mediaCapability,playlistFields,galleryFields} from './chatgpt-merchant.mjs';
 import {z} from 'zod';
 import {isPlatformAdmin,authorizeSiteUser,siteRoleCapabilities} from './client-auth.mjs';
 import {getClientSite,publicClientSite,clientCommerceStore,clientSiteStore} from './client-store.mjs';
@@ -21,12 +22,27 @@ const redesignInput=z.object({
 }).strict();
 export const operations={};
 function add(name,capability,endpoint,fields,{action,method='POST',platform=false,owner=false,description='',confirmation='none'}={}){operations[name]={name,capability,endpoint,fields,action,method,platform,owner,description,confirmation};}
+add('arrange_gallery','website','client-admin',galleryFields,{method:'PATCH',description:'Order existing gallery photos using the complete list of zero-based indexes from wf_business. Omission detaches photos after confirmation.'});
+add('arrange_playlist','website','client-admin',playlistFields,{method:'PATCH',description:'Edit music titles, autoplay, welcome track, or order on artist and DJ sites. List all track IDs. Omitted tracks are detached after confirmation.'});
 add('assign_uploaded_image','website','client-admin',imageFields,{method:'PATCH'});
 operations.assign_uploaded_image.internal=true;
+add('patch_employee','employees','client-admin',professionalFields,{method:'PATCH',description:'Edit one professional at the exact business revision. Preserve their calendar, photo, schedule, and other staff. Supplied timeOff and assignments replace those arrays in full.'});
 add('patch_catalog','catalog','client-admin',batchFields,{method:'PATCH',description:'Atomically edit up to 100 existing products/services by ID at the exact wf_business revision. Price in USD. Omitted fields are preserved. Never repeat with a different requestId after a timeout.'});
+const threadId=z.string().regex(/^[a-f0-9]{64}$/);
+add('delete_message','marketing','marketplace-messages',z.object({id:threadId,messageId:z.string().uuid(),sent:z.number().int().positive(),generation:z.union([z.literal('legacy'),z.string().uuid()])}).strict(),{action:'delete',confirmation:'sensitive',description:'Delete one own Marketplace message after explicit confirmation.'});
+add('reply_review','marketing','marketplace-reviews',z.object({id:threadId,reviewRevision:z.number().int().nonnegative(),text:z.string().trim().min(1).max(2000)}).strict(),{action:'reply',description:'Publish one expressly requested business response on an existing review.'});
+add('resolve_review','marketing','marketplace-reviews',z.object({id:threadId,reviewRevision:z.number().int().nonnegative()}).strict(),{action:'resolve',description:'Mark one review resolved.'});
+for(const name of ['delete_message','reply_review','resolve_review'])operations[name].merchantOnly=true;
+const scheduleKey={kind:z.enum(['summary','inventory','integrations']),frequency:z.enum(['daily','weekly','monthly']),revision:z.number().int().nonnegative()};
+add('save_schedule','overview','schedule',z.object({...scheduleKey,paused:z.boolean(),threshold:z.number().int().min(0).max(1000000).optional()}).strict(),{description:'Save or pause one recurring internal report. Use revision 0 to create, otherwise the current revision. No emails or charges. Read results in wf_schedules.'});
+add('remove_schedule','overview','schedule',z.object(scheduleKey).strict(),{confirmation:'sensitive',description:'Remove a recurring report and its saved result after confirmation.'});
+for(const name of ['save_schedule','remove_schedule'])operations[name].merchantOnly=true;
 add('update_slug','website','client-admin',z.object({value:z.string().min(3).max(64)}).strict(),{method:'PATCH',description:'Change this business public website address. Validates availability and preserves old shared links as aliases. Does not rename the business or create a new site.'});
 for(const [section,capability] of Object.entries({business:'website',design:'website',features:'website',catalog:'catalog',employees:'employees',hours:'employees',paymentRules:'payments',settings:'settings',taxConfig:'settings',reviewSettings:'marketing'}))add('update_'+section,capability,'client-admin',z.object({value:['catalog','employees','members'].includes(section)?z.array(value).max(100):value}).strict(),{method:'PATCH',owner:['members','paymentRules'].includes(section),confirmation:section==='members'?'sensitive':'none',description:`Replace the ${section} settings. Lists replace the complete list; preserve existing items.`});
 for(const action of ['complete','cancel','mark_paid','refund','recover_pos','recover_ath','kitchen_status','invite_customer','sync_calendar'])add(action,action==='refund'?'refunds':action==='kitchen_status'?'kitchen':action==='recover_pos'?'pos':'orders','client-commerce-admin',z.object({kind:z.enum(['order','booking']),transactionId:z.string().min(1).max(120),kitchenStatus:z.enum(['received','preparing','ready','completed']).optional(),amount:z.number().positive().describe('Refund amount in USD dollars, e.g. 12.50.').optional()}).strict(),{action,confirmation:['complete','cancel','mark_paid','refund','recover_pos','recover_ath'].includes(action)?'sensitive':'none',description:`${action} one existing order or booking. May affect payments, inventory or send notifications.`});
+for(const [name,action] of [['confirm_attendance','confirm'],['mark_no_show','no_show']]){
+ add(name,'bookings','client-commerce-admin',z.object({kind:z.literal('booking'),transactionId:z.string().regex(/^[a-zA-Z0-9_.-]{1,120}$/)}).strict(),{action,confirmation:action==='no_show'?'sensitive':'none',description:action==='confirm'?'Acknowledge attendance on an already confirmed booking, not approval of a pending appointment.':'Mark one eligible confirmed booking as a no-show after its start.'});
+}
 add('adjust_inventory','catalog','client-v3-admin',z.object({itemId:z.string().max(120),quantityDelta:z.number().int(),reason:z.string().max(80)}).strict(),{action:'adjust_inventory',description:'Adjust physical inventory; this does not record an accounting cost.'});
 add('upsert_customer','customers','client-v3-admin',z.object({value}).strict(),{action:'upsert_customer'});
 add('create_payment_link','payments','client-v3-admin',z.object({value}).strict(),{action:'create_payment_link',confirmation:'sensitive'});
@@ -53,6 +69,7 @@ export async function authorizeGrant(grant,user,siteId='',capability='overview',
  if(platform&&!grant.platform)throw oauthError('Platform access required.',403);
  const site=await getClientSite(siteId);if(!site||site.siteId!==siteId||site.status==='deleted')throw oauthError('Business unavailable.',404);
  const access=authorizeSiteUser(user,site,['owner']);
+ if(!membershipAllowsCapability(site,capability))throw oauthError('Unavailable on current membership.',403);
  if(access.membership.role!=='admin'&&!siteRoleCapabilities(access.membership.role).includes(capability))throw oauthError('This role cannot perform this operation.',403);
  return access;
 }
@@ -64,13 +81,37 @@ export function redesignSite(site,input){
  // Deliberately leave all operational entities and integration settings untouched.
  return {...site,business:{...site.business,...proposal.business,name:proposal.business.nameEn||site.business.name,description:proposal.business.descriptionEn||site.business.description},design:{...site.design,templateSlug,templateRoute:templateSlug?`/templates/${templateSlug}`:'',mode:templateSlug?'template_base':'custom',preserveTemplateStructure:Boolean(templateSlug),style,primary,secondary},features:{...site.features,...proposal.features}};
 }
-export const readCollections={orders:'orders',bookings:'bookings',customers:'customers',receipts:'payments','payment-links':'payments','inventory-movements':'catalog','review-requests':'marketing'};
-export async function listRecords(siteId,collection,{limit=50,offset=0}={}){
+export const readCollections={waitlist:'bookings',orders:'orders',bookings:'bookings',customers:'customers',receipts:'payments','payment-links':'payments','inventory-movements':'catalog','review-requests':'marketing'};
+export async function listRecords(siteId,collection,{limit=50,offset=0,query=''}={}){
  if(!Object.hasOwn(readCollections,collection))throw oauthError('Invalid collection.');
- const prefix=`${siteId}/${['orders','bookings'].includes(collection)?'':'v3/'}${collection}/`,store=clientCommerceStore(),rows=[];let index=0,more=false;
- outer:for await(const page of store.list({prefix,paginate:true}))for(const blob of page.blobs||[]){if(index++<offset)continue;if(rows.length>=limit){more=true;break outer;}const row=await store.get(blob.key,{type:'json'});if(row?.siteId&&row.siteId!==siteId)throw oauthError('Invalid tenant record.',409);if(row)rows.push(safeOutput(row));}
- return {records:rows,nextOffset:more?offset+rows.length:null,order:'storage key order'};
+ const prefix=siteId+'/'+(['orders','bookings','waitlist'].includes(collection)?'':'v3/')+collection+'/';
+ const store=clientCommerceStore(),rows=[];
+ let index=0,scanned=0;
+ const needle=query.trim().toLowerCase(),digits=needle.replace(/\D/g,'');
+ for await(const page of store.list({prefix,paginate:true})){
+  for(const blob of page.blobs||[]){
+   if(index<offset){index++;continue;}
+   if(rows.length>=limit||scanned>=150)return {records:rows,nextOffset:index,order:'storage key order'};
+   index++;scanned++;
+   if(!blob.key.startsWith(prefix)||!blob.key.endsWith('.json'))continue;
+   const row=await store.get(blob.key,{type:'json'});
+   if(!row)continue;
+   if(row.siteId&&row.siteId!==siteId)throw oauthError('Invalid tenant record.',409);
+   const customer=row.customer||row;
+   if(needle&&![customer.name,customer.email,customer.phone,row.transactionId].some(v=>String(v||'').toLowerCase().includes(needle))&&
+      !(digits.length>=4&&String(customer.phone||'').replace(/\D/g,'').includes(digits)))continue;
+   if(collection==='waitlist'){
+    if(row.siteId!==siteId||Date.parse(row.expiresAt)<=Date.now())continue;
+    const {status,serviceId,employeeId,locationId,from,until,deliveryStatus}=row;
+    rows.push({status,serviceId,employeeId,locationId,from,until,deliveryStatus});
+   }else rows.push(safeOutput(row));
+  }
+ }
+ return {records:rows,nextOffset:null,order:'storage key order'};
 }
-export async function platformBusinesses(){const rows=[];for await(const page of clientSiteStore().list({prefix:'sites/',paginate:true})){for(const blob of page.blobs||[]){if(rows.length>=1000)throw oauthError('Too many businesses for this report.',413);const s=await clientSiteStore().get(blob.key,{type:'json'});if(s?.siteId)rows.push({siteId:s.siteId,name:s.business?.name,slug:s.slug,status:s.status,subscriptionStatus:s.servicePlan?.subscriptionStatus,billingModel:s.servicePlan?.billingModel,ownerEmail:s.members?.find(m=>m.role==='owner')?.email});}}return rows;}
+export async function platformBusinesses({query='',status,limit=100,offset=0}={}){
+ const rows=[];let scanned=0;
+ const needle=query.trim().toLowerCase();for await(const page of clientSiteStore().list({prefix:'sites/',paginate:true})){for(const blob of page.blobs||[]){if(scanned++<offset)continue;
+ if(rows.length>=limit||scanned>offset+200)return {businesses:rows,nextOffset:scanned-1};const s=await clientSiteStore().get(blob.key,{type:'json'});if(s?.siteId&&blob.key==='sites/'+s.siteId+'.json'&&(!status||s.status===status)&&[s.siteId,s.business?.name,s.slug].some(v=>String(v||'').toLowerCase().includes(needle)))rows.push({siteId:s.siteId,name:s.business?.name,slug:s.slug,status:s.status,subscriptionStatus:s.servicePlan?.subscriptionStatus,billingModel:s.servicePlan?.billingModel,ownerEmail:s.members?.find(m=>m.role==='owner')?.email});}}return {businesses:rows,nextOffset:null};}
 export async function accountingForSite(site,args){const store=clientCommerceStore();return accountingReport(await store.get(`${site.siteId}/accounting/ledger.json`,{type:'json'})||emptyLedger(),await loadAccountingTransactions(store,site.siteId),site,args.from,args.to,args.employeeId||'');}
-export function businessView(site,membership){const publicSite=publicClientSite(site);return safeOutput({...publicSite,configuration:Object.fromEntries(['business','design','features','catalog','employees','hours','paymentRules','settings','taxConfig','members','reviewSettings'].map(k=>[k,site[k]])),revision:site.revision,role:membership.role,integrationStatus:{googleCalendar:Boolean(site.googleCalendar?.connected),businessEmail:Boolean(site.businessEmail?.connected),stripe:Boolean(site.paymentRules?.stripeConnectedAccountId)},subscription:{status:site.servicePlan?.subscriptionStatus,model:site.servicePlan?.billingModel},portalUrl:'/client-admin',credentials:'Only available manually in WebFactory'});}
+export function businessView(site,membership){const publicSite=publicClientSite(site);return safeOutput({...publicSite,configuration:Object.fromEntries(['business','design','features','catalog','employees','hours','paymentRules','settings','taxConfig','members','reviewSettings','music'].map(k=>[k,site[k]])),revision:site.revision,role:membership.role,integrationStatus:{googleCalendar:Boolean(site.googleCalendar?.connected),businessEmail:Boolean(site.businessEmail?.connected),stripe:Boolean(site.paymentRules?.stripeConnectedAccountId)},subscription:{status:site.servicePlan?.subscriptionStatus,model:site.servicePlan?.billingModel},portalUrl:'/client-admin',credentials:'Only available manually in WebFactory'});}

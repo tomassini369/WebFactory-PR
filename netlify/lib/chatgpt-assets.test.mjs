@@ -138,3 +138,171 @@ test('atomic catalog patch rejects partial failure and stale revisions and dedup
  assert.equal(site.revision,2);
  assert.deepEqual(site.catalog,f.site.catalog.map((x,i)=>({...x,price:changes[i].fields.price})));
 });
+
+import {clientCommerceStore} from './client-store.mjs';
+import {CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
+import {consumerKey} from './marketplace.mjs';
+function client(f){
+ const rpc=async(method,params)=>{
+  const res=await serveMcp(new Request(origin+'/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}),f.grant,f.user);
+  return (await res.json()).result;
+ };
+ return {list:async()=>(await rpc('tools/list',{})).tools,call:async(name,args={})=>{
+  const response=await rpc('tools/call',{name,arguments:args});
+  return JSON.parse(response.content[0].text);
+ }};
+}
+async function marketFixture(t){
+ const f=await fixture(t);
+ const db=clientCommerceStore(),authorKey=consumerKey('customer'),id='a'.repeat(64),siteId=f.site.siteId;
+ t.mock.method(Object.getPrototypeOf(db),'list',async function*({prefix}){
+  const blobs=[...f.rows.keys()].filter(k=>k.startsWith(this.name+'/'+prefix)).map(k=>({key:k.slice(this.name.length+1)}));
+  yield {blobs};
+ });
+ await clientSiteStore().setJSON(authorKey,{status:'active',consent:{version:CONSUMER_POLICY_VERSION},reviewEpoch:0});
+ await db.setJSON('marketplace-chat/'+siteId+'/threads/'+id+'.json',{id,siteId,authorKey,epoch:0,generation:crypto.randomUUID(),updatedAt:Date.now(),messages:[]});
+ await db.setJSON('marketplace-reviews/'+f.site.slug+'/'+id+'.json',{id,siteId,authorKey,authorEpoch:0,status:'published',rating:2,revision:1,updatedAt:Date.now()});
+ return {...f,id,...client(f)};
+}
+test('MCP file metadata, private actions and read scope',async t=>{
+ const f=await fixture(t);
+ const {list}=client(f);
+ const tools=await list(),file=tools.find(x=>x.name==='wf_import_chat_image');
+ assert.deepEqual(file._meta['openai/fileParams'],['file']);
+ assert.deepEqual(file.inputSchema.properties.file.required.sort(),['download_url','file_id']);
+ assert(!tools.some(x=>x.name==='wf_assign_uploaded_image'));
+ f.grant.scopes=['webfactory.read'];
+ assert(!(await list()).some(x=>['wf_send_message','wf_edit_message','wf_delete_message','wf_patch_catalog','wf_import_chat_image','wf_open_customer_chat'].includes(x.name)));
+});
+test('owner chat delegates to portal, verifies send/edit, blocks repeat and requires deletion confirmation',async t=>{
+ const {call,id,rows}=await marketFixture(t);
+ const args={id,text:'Available tomorrow',requestId:crypto.randomUUID()};
+ assert.equal((await call('wf_send_message',args)).verified,true);
+ assert.equal((await call('wf_send_message',args)).verified,true);
+ const history=await call('wf_messages',{id});assert.equal(history.messages.length,1);
+ const ref={id,generation:history.generation,sent:history.messages[0].sent,messageId:args.requestId};
+ assert.equal((await call('wf_edit_message',{...ref,text:'Available Friday',requestId:crypto.randomUUID()})).verified,true);
+ const challenge=await call('wf_delete_message',{requestId:crypto.randomUUID(),input:ref});
+ assert.equal(challenge.status,'confirmation_required');
+ assert.equal((await call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation})).verified,true);
+ assert.equal((await call('wf_messages',{id})).messages[0].deleted,true);
+ for(const [k,row] of rows)if(k.includes('chatgpt/'))assert(!JSON.stringify(row).includes('Available Friday'));
+ assert((await call('wf_messages',{id,siteId:'tenant-b'})).error);
+});
+test('owner portal reviews, attendance and campaign queries use real handlers with isolated stores',async t=>{
+ const {call,id}=await marketFixture(t);
+ assert.equal((await call('wf_reviews')).average,2);
+ const result=await call('wf_reply_review',{requestId:crypto.randomUUID(),input:{id,reviewRevision:1,text:'Thank you for the feedback.'}});
+ assert.equal(result.verified,true);
+ const row=(await call('wf_reviews')).rows[0];assert.equal(row.reply,'Thank you for the feedback.');
+ assert.equal((await call('wf_resolve_review',{requestId:crypto.randomUUID(),input:{id,reviewRevision:row.revision}})).verified,true);
+ assert.equal((await call('wf_booking_attendance',{email:'customer@example.com'})).total,0);
+ assert.equal((await call('wf_ad_campaigns')).total,0);
+});
+
+import {closedPeriod,runJob} from './chatgpt-schedules.mjs';
+import {authorizeGrant} from './chatgpt-operations.mjs';
+test('closed local periods, schedule lifecycle, duplicate workers, and grant revocation',async t=>{
+ const f=await marketFixture(t),now=Date.parse('2026-12-13T05:00:00Z');
+ assert.deepEqual(closedPeriod(now,'America/Puerto_Rico','weekly'),{from:'2026-12-06',to:'2026-12-12'});
+ assert.deepEqual(closedPeriod(now,'America/Puerto_Rico','monthly'),{from:'2026-11-01',to:'2026-11-30'});
+ assert.deepEqual(closedPeriod(now-7200000,'America/Puerto_Rico','daily'),{from:'2026-12-11',to:'2026-12-11'});
+ const save=(revision,paused,kind='inventory')=>f.call('wf_save_schedule',{requestId:crypto.randomUUID(),input:{kind,frequency:'weekly',revision,paused}});
+ assert.equal((await save(0,false)).verified,true);
+ const path=[...f.rows.keys()].find(k=>k.includes('chatgpt/schedules/')).split('/').slice(1).join('/');
+ const run=()=>runJob(path,now,async()=>f.user);
+ assert.deepEqual((await Promise.all([run(),run()])).sort(),['changed','completed']);
+ assert.equal(await run(),'skipped');
+ const read=async()=> (await f.call('wf_schedules')).jobs[0];
+ assert.equal((await read()).latest.to,'2026-12-12');
+ assert.equal((await save(1,true)).verified,true);
+ assert.equal((await read()).paused,true);
+ assert.equal((await save(2,false)).verified,true);
+ const challenge=await f.call('wf_remove_schedule',{requestId:crypto.randomUUID(),input:{kind:'inventory',frequency:'weekly',revision:3}});
+ assert.equal(challenge.status,'confirmation_required');
+ assert.equal((await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation})).verified,true);
+ assert.equal((await read()).removed,true);
+ assert.equal((await save(4,false)).verified,true);
+ await clientOAuthStore().setJSON(key('grants',f.grant.id),{...f.grant,revoked:true});
+ assert.equal(await run(),'failed');
+ assert.equal(await run(),'skipped');
+});
+test('plan restrictions follow shared portal matrix, including standard point of sale',async t=>{
+ const f=await fixture(t);
+ for(const [tier,blocked] of [['basic',['analytics','orders','pos']],['standard',['pos']],['premium',[]]]){
+  await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{tier,subscriptionStatus:'complimentary'}});
+  for(const name of ['analytics','orders','pos','employees']){
+   const check=authorizeGrant(f.grant,f.user,f.site.siteId,name);
+   if(blocked.includes(name))await assert.rejects(check,{status:403});else await check;
+  }
+ }
+});
+test('employee edit preserves private calendar and scheduling and gallery detach waits for confirmation',async t=>{
+ const f=await fixture(t),{call}=client(f);
+ const person={id:'p',name:'P',calendarId:'internal',serviceIds:['cut'],schedule:{},dailyLimit:5};
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,employees:[person],business:{...f.site.business,galleryAssetKeys:['a','b']}});
+ const edit={revision:1,employeeId:'p',fields:{dailyLimit:7}};
+ assert.equal((await call('wf_patch_employee',{input:edit,requestId:crypto.randomUUID()})).verified,true);
+ assert.deepEqual((await getClientSite('tenant-a')).employees,[{...person,dailyLimit:7}]);
+ const arrange=order=>call('wf_arrange_gallery',{input:{revision:2,order},requestId:crypto.randomUUID()});
+ assert.equal((await arrange([1])).status,'confirmation_required');
+ assert.equal((await arrange([1,0])).verified,true);
+ assert.deepEqual((await getClientSite('tenant-a')).business.galleryAssetKeys,['b','a']);
+});
+test('bounded tenant customer search and waitlist hide expiry and invitations',async t=>{
+ const f=await marketFixture(t),db=clientCommerceStore();
+ for(let i=0;i<3;i++)await db.setJSON('tenant-a/v3/customers/'+i+'.json',{siteId:'tenant-a',name:'A '+i,phone:'787-555-010'+i});
+ const result=await f.call('wf_records',{collection:'customers',query:'5550101'});
+ assert.equal(result.records.length,1);
+ assert.equal(result.records[0].name,'A 1');
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,settings:{waitlistEnabled:true}});
+ await db.setJSON('tenant-a/waitlist/a.json',{siteId:'tenant-a',invitationHash:'hidden',status:'invited',expiresAt:new Date(Date.now()+50000).toISOString()});
+ assert.deepEqual((await f.call('wf_records',{collection:'waitlist'})).records,[{status:'invited'}]);
+});
+
+import {cleanMp3} from './chatgpt-audio.mjs';
+test('playlist transfer rejects malformed MP3 and other categories, saves track and art and guards removal',async t=>{
+ const f=await fixture(t);
+ const frame=Buffer.alloc(417);frame.set([255,251,144,0]);
+ const bytes=Buffer.concat([frame,frame]);
+ assert.throws(()=>cleanMp3(Buffer.from('ID3 invalid data')));
+ assert.throws(()=>cleanMp3(bytes.subarray(0,-1)));
+ const args={...f.args,kind:'track',fileName:'track.mp3',contentType:'audio/mpeg',size:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};
+ await assert.rejects(prepareImageUpload(f.grant,f.user,args,origin),{status:403});
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,business:{...f.site.business,category:'DJ Services'}});
+ const p=await prepareImageUpload(f.grant,f.user,args,origin);
+ const uploaded=await receiveImageUpload(new Request(p.uploadUrl,{method:'PUT',headers:{'Content-Type':args.contentType},body:bytes}),{getUser:async()=>f.user});
+ assert.equal(uploaded.status,200);
+ const finish=(uploadId,target)=>finalizeImageUpload(f.grant,f.user,{uploadId,target,requestId:crypto.randomUUID()},origin,request(),{});
+ assert.equal((await finish(p.uploadId,{kind:'track',title:'Track'})).verified,true);
+ const art=await prepareImageUpload(f.grant,f.user,{...f.args,requestId:crypto.randomUUID(),kind:'trackCover'},origin);
+ assert.equal((await f.put(art)).status,200);
+ assert.equal((await finish(art.uploadId,{kind:'trackCover',trackId:p.uploadId})).verified,true);
+ const site=await getClientSite('tenant-a');
+ const song=publicClientSite(site).music.tracks[0];
+ assert.ok(song.coverUrl&&song.audioUrl);
+ assert.equal((await asset(new Request(new URL(song.audioUrl,origin)))).status,200);
+ const {call}=client(f);
+ assert.equal((await call('wf_arrange_playlist',{requestId:crypto.randomUUID(),input:{revision:site.revision,order:[]}})).status,'confirmation_required');
+});
+test('staging does not make an image public before attachment',async t=>{
+ const f=await fixture(t),p=await f.prepare();
+ await f.put(p);
+ const url=new URL('/.netlify/functions/client-asset',origin);
+ url.search=new URLSearchParams({siteId:f.site.siteId,key:'sites/tenant-a/mcp-'+p.uploadId+'.webp'});
+ assert.notEqual((await asset(new Request(url))).status,200);
+ await finalizeImageUpload(f.grant,f.user,{uploadId:p.uploadId,target:{kind:'catalog',itemId:'cut'},requestId:crypto.randomUUID()},origin,request(),{});
+ assert.equal((await asset(new Request(url))).status,200);
+});
+test('attendance acknowledges confirmed bookings only and no-show needs confirmation',async t=>{
+ const f=await marketFixture(t),db=clientCommerceStore(),transactionId='test-appointment';
+ const row={siteId:f.site.siteId,kind:'booking',transactionId,status:'confirmed',start:'2025-01-01T15:00:00Z',end:'2025-01-01T15:30:00Z',updatedAt:'2025-01-01T10:00:00Z'};
+ await db.setJSON('tenant-a/bookings/'+transactionId+'.json',row);
+ const args=()=>({requestId:crypto.randomUUID(),input:{kind:'booking',transactionId}});
+ assert.equal((await f.call('wf_confirm_attendance',args())).verified,true);
+ const challenge=await f.call('wf_mark_no_show',args());
+ assert.equal(challenge.status,'confirmation_required');
+ await db.setJSON('tenant-a/bookings/'+transactionId+'.json',{...row,status:'cancelled'});
+ const result=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+ assert.equal(result.status,'review_required');
+});

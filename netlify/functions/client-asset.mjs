@@ -22,8 +22,13 @@ export default async (req) => {
       const audio=key.startsWith(`sites/${siteId}/music/`);
       if(audio && (!siteCanPublishMusic(site) || !normalizeSiteMusic(site.music,siteId).tracks.some(track=>track.audioKey===key))) throw Object.assign(new Error("Asset not found."),{status:404});
       const teamPhoto=isTeamPhotoKey(siteId,key);
-      const isPublic=siteEntitlement(site).public && (!teamPhoto || publicTeamMembers(site).some(employee=>employee.photoAssetKey===key));
-      if (!isPublic) await requireSiteAccess(siteId,teamPhoto?["owner"]:undefined);
+      // Staging an MCP asset never makes a private upload public.
+      const mcpAsset=key.startsWith(`sites/${siteId}/mcp-`);
+      const attached=!mcpAsset || site.business?.logoAssetKey===key || site.business?.heroAssetKey===key ||
+        site.business?.galleryAssetKeys?.includes(key) || site.catalog?.some(item=>item.active!==false&&item.imageAssetKey===key) ||
+        (siteCanPublishMusic(site)&&normalizeSiteMusic(site.music,siteId).tracks.some(track=>track.coverKey===key));
+      const isPublic=siteEntitlement(site).public && attached && (!teamPhoto || publicTeamMembers(site).some(employee=>employee.photoAssetKey===key));
+      if (!isPublic) await requireSiteAccess(siteId,(teamPhoto||mcpAsset)?["owner"]:undefined);
       const [data, metadata] = await Promise.all([
         clientAssetStore().get(key, { type: "arrayBuffer" }),
         clientAssetStore().getMetadata(key),

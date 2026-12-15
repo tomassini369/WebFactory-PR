@@ -6,6 +6,8 @@ import {authorizeGrant,parseOperation,operationCapability,redesignSite,safeOutpu
 import {key,oauthError,hash,getGrant} from './chatgpt-oauth.mjs';
 import {withAuthorizedAction} from './internal-action-auth.mjs';
 const handlers={
+ 'marketplace-messages':()=>import('../functions/marketplace-messages.mjs'),
+ 'marketplace-reviews':()=>import('../functions/marketplace-reviews.mjs'),
  'client-admin':()=>import('../functions/client-admin.mjs'),
  'client-commerce-admin':()=>import('../functions/client-commerce-admin.mjs'),
  'client-v3-admin':()=>import('../functions/client-v3-admin.mjs'),
@@ -46,8 +48,9 @@ export async function prepareProposal(grant,user,{operation,siteId,input,request
  if(old){if(old.fingerprint!==fingerprint)throw oauthError('Use a new requestId for changed instructions.',409);return {id:old.id,status:old.status,approvalUrl:origin+'/chatgpt?proposal='+old.id};}
  const preview=operation==='redesign'?publicClientSite(redesignSite(site,parsed)):null;
  const ledger=operation==='accounting_entry'?await clientCommerceStore().get(`${target}/accounting/ledger.json`,{type:'json'}):null;
- const booking=operation==='reschedule_booking'?await clientCommerceStore().get(`${target}/bookings/${parsed.transactionId}.json`,{type:'json'}):null;
- if(operation==='reschedule_booking'&&(!booking||booking.siteId!==target||!booking.calendarToken))throw oauthError('Booking unavailable for online rescheduling.',409);
+ const checksBooking=['reschedule_booking','mark_no_show','confirm_attendance'].includes(operation);
+ const booking=checksBooking?await clientCommerceStore().get(`${target}/bookings/${parsed.transactionId}.json`,{type:'json'}):null;
+ if(checksBooking&&(!booking||booking.siteId!==target||(operation==='reschedule_booking'&&!booking.calendarToken)))throw oauthError('Booking unavailable for online rescheduling.',409);
  const proposal={bookingVersion:booking?bookingVersion(booking):null,id,grantId:grant.id,userId:user.id,siteId:target||'',operation,input:parsed,description:op.description,siteRevision:site?.revision??null,ledgerRevision:ledger?.revision||0,businessName:site?.business?.name||'WebFactory PR',createdAt:Date.now(),expiresAt:Date.now()+3600000,status:'pending',fingerprint,preview};
  const executable=executableOperations.includes(operation);
  const snapshot=executable?proposalSnapshot(site,operation,parsed,user,membership):{currentState:null,proposedState:safeOutput(parsed),diff:[],requiresAdditionalConfirmation:false};
@@ -72,7 +75,10 @@ export async function executeProposal(id,user,request,context,confirmation){
  const claim=await store.setJSON(k,{...p,status:'processing',approvedAt:Date.now(),approvedBy:user.email},{onlyIfMatch:stored.etag});if(!claim.modified)throw oauthError('Proposal already being processed.',409);
  let result,status;
  try{
-  if(p.operation==='reschedule_booking'){
+  if(op.endpoint==='schedule'){
+   const {changeSchedule}=await import('./chatgpt-schedules.mjs');
+   result=await changeSchedule(grant,user,input,p.operation==='remove_schedule');
+  }else if(p.operation==='reschedule_booking'){
    const booking=await clientCommerceStore().get(`${p.siteId}/bookings/${input.transactionId}.json`,{type:'json'});
    if(!booking||booking.siteId!==p.siteId||bookingVersion(booking)!==p.bookingVersion)throw oauthError('Booking changed. Prepare a fresh proposal.',409);
    result=safeOutput(await changePrivateBooking(booking.calendarToken,{action:'reschedule',start:input.start,version:p.bookingVersion,acknowledged:'yes'}));
@@ -83,20 +89,45 @@ export async function executeProposal(id,user,request,context,confirmation){
    result={ok:true,siteId:updated.siteId,url:new URL(request.url).origin+'/sites/'+updated.slug};
   }else{
    let body={...input,siteId:p.siteId,revision:p.siteRevision,...(op.action?{action:op.action}:{})};
+   if(['mark_no_show','confirm_attendance'].includes(p.operation)){
+    const booking=await clientCommerceStore().get(p.siteId+'/bookings/'+input.transactionId+'.json',{type:'json'});
+    if(booking?.siteId!==p.siteId||bookingVersion(booking)!==p.bookingVersion)throw oauthError('Booking changed.',409);
+   }
    if(p.operation.startsWith('update_'))body.section=p.operation.slice(7);
    if(p.operation==='adjust_inventory')body.adjustmentId=p.id;
    if(p.operation==='record_pos_sale')body.saleAttemptId=p.id;
    if(p.operation==='accounting_entry')body={...input.entry,siteId:p.siteId,id:p.id,revision:p.ledgerRevision};
+   if(op.merchantOnly){
+    if(grant.platform)throw oauthError('Business owner required.',403);
+    const {limitMarketplaceAction}=await import('./chatgpt-marketplace.mjs');
+    await limitMarketplaceAction(p.siteId,op.endpoint);
+    body.scope='owner';
+    if(op.endpoint==='marketplace-reviews'){body.revision=input.reviewRevision;delete body.reviewRevision;}
+   }
    if(destructive)body.confirmation='DELETE PAGE';
    const handler=(await handlers[op.endpoint]()).default;
    const origin=new URL(request.url).origin;
    const response=await withAuthorizedAction({user,siteId:p.siteId,platform:grant.platform},()=>handler(new Request(origin+'/.netlify/functions/'+op.endpoint,{method:op.method,headers:{'Content-Type':'application/json',origin},body:JSON.stringify(body)}),context));
    const output=await response.json();
    if(!response.ok||output.ok===false)throw oauthError(output.message||'Operation requires review.',response.status);
-   result=safeOutput(output);
+   if(op.merchantOnly){
+    const params=new URLSearchParams({scope:'owner',siteId:p.siteId});
+    const deletion=op.action==='delete';
+    if(deletion){params.set('id',input.id);params.set('before',String(input.sent+1));}
+    const read=await withAuthorizedAction({user,siteId:p.siteId,platform:false},()=>handler(new Request(origin+'/.netlify/functions/'+op.endpoint+'?'+params)));
+    const data=await read.json();
+    const found=deletion?data.messages?.some(m=>m.sender==='business'&&m.sent===input.sent&&m.deleted):data.reviews?.some(r=>r.id===input.id&&(op.action==='resolve'?r.resolved:r.reply===input.text));
+    if(!read.ok||!found)throw oauthError('Verify the change in Marketplace before retrying.',409);
+    output.verified=true;
+   }
+   if(['mark_no_show','confirm_attendance'].includes(p.operation)){
+    const booking=await clientCommerceStore().get(p.siteId+'/bookings/'+input.transactionId+'.json',{type:'json'});
+    if(booking?.siteId!==p.siteId||!(p.operation==='mark_no_show'?booking.status==='no_show':booking.attendanceConfirmedAt))throw oauthError('Booking needs review.',409);
+    result={ok:true,verified:true};
+   }else result=safeOutput(output);
   }
   status='completed';
  }catch(error){status='review_required';result={ok:false,message:error.status&&error.status<500?error.message:'The outcome needs review in the portal. Do not retry automatically.'};}
  await store.setJSON(k,{...p,status,approvedAt:Date.now(),approvedBy:user.email,finishedAt:Date.now(),result});
- return {ok:status==='completed',status,result};
+ return {ok:status==='completed',status,result,...(result?.verified===true?{verified:true}:{})};
 }

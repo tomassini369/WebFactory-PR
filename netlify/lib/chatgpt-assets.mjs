@@ -1,3 +1,5 @@
+import {cleanMp3} from './chatgpt-audio.mjs';
+import {siteCanPublishMusic} from '../../shared/site-music.mjs';
 import {mediaKey,mediaCapability,imagePatch} from './chatgpt-merchant.mjs';
 import crypto from 'node:crypto';
 import {admin} from '@netlify/identity';
@@ -8,7 +10,7 @@ import {requestDirectAction} from './chatgpt-direct.mjs';
 import {safeFileName} from './platform-utils.mjs';
 
 export const MAX_MCP_IMAGE_BYTES=4*1024*1024;
-const types={'image/png':'png','image/jpeg':'jpeg','image/webp':'webp'};
+const types={'audio/mpeg':'mp3','image/png':'png','image/jpeg':'jpeg','image/webp':'webp'};
 const uploadKey=id=>{if(!/^[a-f0-9-]{36}$/.test(id||''))throw oauthError('Invalid upload.');return `chatgpt/image-uploads/${id}.json`;};
 const noStore={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 function requireExecute(grant){if(!grant.scopes.includes('webfactory.read')||!grant.scopes.includes('webfactory.execute'))throw oauthError('Read and Execute scopes are required.',403);}
@@ -24,7 +26,8 @@ async function boundUpload(grant,user,id,write=true){
 export async function prepareImageUpload(grant,user,args,origin){
  requireExecute(grant);
  const siteId=selectedSite(grant,args.siteId);
- const live=await getGrant(clientOAuthStore(),grant.id);requireExecute(live);await authorizeGrant(live,user,siteId,mediaCapability(args.kind||'catalog'));
+ const live=await getGrant(clientOAuthStore(),grant.id);requireExecute(live);const {site}=await authorizeGrant(live,user,siteId,mediaCapability(args.kind||'catalog'));
+ if((args.kind==='track')!==(args.contentType==='audio/mpeg')||(['track','trackCover'].includes(args.kind)&&!siteCanPublishMusic(site)))throw oauthError('Media destination unavailable.',403);
  if(!Object.hasOwn(types,args.contentType)||!Number.isSafeInteger(args.size)||args.size<1||args.size>MAX_MCP_IMAGE_BYTES||!/^[a-f0-9]{64}$/.test(args.sha256)||!/^[-a-f0-9]{36}$/.test(args.requestId))throw oauthError('Invalid image upload metadata.');
  const digest=crypto.createHash('sha256').update(grant.id+args.requestId).digest('hex');
  const uuidHex=digest.slice(0,12)+'4'+digest.slice(13,16)+(8+(parseInt(digest[16],16)&3)).toString(16)+digest.slice(17,32);
@@ -34,7 +37,7 @@ export async function prepareImageUpload(grant,user,args,origin){
  if(p){if(p.fingerprint!==fingerprint)throw oauthError('Use a new requestId for another image.',409);if(p.expiresAt<=Date.now()||p.status!=='prepared')return {uploadId:id,status:p.status,expired:p.expiresAt<=Date.now(),next:'Inspect with wf_image_upload_status. Do not repeat an uncertain upload.'};}
  else {
   const capability=crypto.randomBytes(32).toString('base64url');
-  p={id,kind:args.kind,grantId:grant.id,userId:user.id,siteId,fingerprint,contentType:args.contentType,size:args.size,sha256:args.sha256,fileName:safeFileName(args.fileName,'image'),expiresAt:Date.now()+600000,status:'prepared',capability,capabilityHash:hash(capability),assetKey:mediaKey(siteId,id,args.kind==='employee')};
+  p={id,kind:args.kind,grantId:grant.id,userId:user.id,siteId,fingerprint,contentType:args.contentType,size:args.size,sha256:args.sha256,fileName:safeFileName(args.fileName,'image'),expiresAt:Date.now()+600000,status:'prepared',capability,capabilityHash:hash(capability),assetKey:mediaKey(siteId,id,args.kind)};
   const saved=await store.setJSON(uploadKey(id),p,{onlyIfNew:true});if(!saved.modified)throw oauthError('Upload preparation in progress. Retry with the same requestId.',409);
  }
  // This capability is limited to one exact image for ten minutes. It is never an OAuth bearer.
@@ -61,13 +64,17 @@ export async function receiveImageUpload(req,{getUser=id=>admin.getUser(id)}={})
   const claimed=await store.setJSON(uploadKey(id),{...p,status:'receiving',capability:null},{onlyIfMatch:stored.etag});if(!claimed.modified)throw oauthError('Upload already claimed.',409);
   try{
    const bytes=await limitedBytes(req,p.size);if(crypto.createHash('sha256').update(bytes).digest('hex')!==p.sha256)throw oauthError('Image checksum does not match.');
+   let optimized;
+   if(p.kind==='track')optimized=cleanMp3(bytes);
+   else{
    const {default:sharp}=await import('sharp');
    const image=sharp(bytes,{limitInputPixels:25000000,animated:false});const metadata=await image.metadata();
    if((metadata.pages||1)>1||metadata.format!==types[p.contentType]||!metadata.width||!metadata.height)throw oauthError('Invalid image file.');
-   const optimized=await image.rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true}).webp({quality:85}).toBuffer();
+   optimized=await image.rotate().resize(p.kind==='employee'?{width:720,height:720,fit:'cover',position:'centre',withoutEnlargement:true}:{width:1600,height:1600,fit:'inside',withoutEnlargement:true}).webp({quality:85}).toBuffer();
+   }
    // Re-check revocation immediately before persisting the asset.
    const live=await getGrant(store,p.grantId);requireExecute(live);await authorizeGrant(live,await getUser(live.userId),p.siteId,mediaCapability(p.kind||'catalog'));
-   await clientAssetStore().set(p.assetKey,optimized,{metadata:{contentType:'image/webp',originalName:p.fileName,size:optimized.length,uploadedAt:new Date().toISOString(),source:'chatgpt-mcp'}});
+   await clientAssetStore().set(p.assetKey,optimized,{metadata:{contentType:p.kind==='track'?'audio/mpeg':'image/webp',originalName:p.fileName,size:optimized.length,uploadedAt:new Date().toISOString(),source:'chatgpt-mcp'}});
    const persisted=await clientAssetStore().get(p.assetKey,{type:'arrayBuffer'});
    if(!persisted||!optimized.equals(Buffer.from(persisted)))throw oauthError('Storage verification failed.',409);
    await store.setJSON(uploadKey(id),{...p,capability:null,status:'uploaded',storedSize:optimized.length});
@@ -85,10 +92,10 @@ export async function finalizeImageUpload(grant,user,args,origin,request,context
  if(p.status==='attached'){if(p.targetFingerprint!==fingerprint)throw oauthError('This image was assigned to another target.',409);return {uploadId:p.id,...p.result};}
  if(p.expiresAt<=Date.now()||p.status!=='uploaded')throw oauthError('Image is unavailable for assignment. Inspect its status.',409);
  const capability=mediaCapability(args.target.kind);
- if((p.kind&&p.kind!==args.target.kind)||p.assetKey!==mediaKey(p.siteId,p.id,args.target.kind==='employee'))throw oauthError('Prepare a new upload for this destination.',409);
+ if((p.kind&&p.kind!==args.target.kind)||p.assetKey!==mediaKey(p.siteId,p.id,args.target.kind))throw oauthError('Prepare a new upload for this destination.',409);
  const {site}=await authorizeGrant(live,user,p.siteId,capability);
  const meta=(await clientAssetStore().getMetadata(p.assetKey))?.metadata;
- if(meta?.source!=='chatgpt-mcp'||meta.contentType!=='image/webp'||meta.size!==p.storedSize)throw oauthError('Uploaded image unavailable.',409);
+ if(meta?.source!=='chatgpt-mcp'||meta.contentType!==(p.kind==='track'?'audio/mpeg':'image/webp')||meta.size!==p.storedSize)throw oauthError('Uploaded image unavailable.',409);
  const operation='assign_uploaded_image',input={target:args.target,uploadId:p.id,revision:args.revision??site.revision};
  imagePatch(site,input);
  const claimed=await store.setJSON(uploadKey(p.id),{...p,status:'attaching',targetFingerprint:fingerprint},{onlyIfMatch:stored.etag});if(!claimed.modified)throw oauthError('Image assignment already in progress.',409);
@@ -127,10 +134,10 @@ export async function importChatImage(grant,user,args,origin,{download=fetch,get
  }finally{reader.releaseLock();}
  const bytes=Buffer.concat(chunks,size);
  const {default:sharp}=await import('sharp');
- const meta=await sharp(bytes,{limitInputPixels:25000000}).metadata();
+ const meta=args.kind==='track'?{format:'mp3'}:await sharp(bytes,{limitInputPixels:25000000}).metadata();
  const contentType=Object.keys(types).find(key=>types[key]===meta.format);
  const supplied=response.headers.get('content-type')?.split(';')[0].trim();
- if(!contentType||[supplied,args.file.mime_type].some(t=>t&&t!=='application/octet-stream'&&t!==contentType))throw oauthError('Invalid image type.');
+ if(!contentType||(contentType==='audio/mpeg'&&args.kind!=='track')||[supplied,args.file.mime_type].some(t=>t&&t!=='application/octet-stream'&&t!==contentType))throw oauthError('Invalid image type.');
  const prepared=await prepareImageUpload(live,user,{siteId,kind:args.kind,requestId:args.requestId,
   contentType,size,fileName:'upload.'+meta.format,sha256:crypto.createHash('sha256').update(bytes).digest('hex')},origin);
  if(!prepared.uploadUrl)return prepared;
