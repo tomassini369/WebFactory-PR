@@ -52,6 +52,8 @@ Se reprodujeron cuatro fallos de agenda del CI anterior. Una prueba adicional re
 
 ### Descarga de catálogo como archivo · 15 de diciembre de 2026
 
+En Productos y servicios, el enlace de descarga exporta el catálogo guardado sin incluir cambios locales. Solo se muestra para dueño o administrador fuera de la práctica. La descarga vuelve a verificar el acceso en el servidor. El detector de diseño sobre la copia parcial de src no emitió hallazgos.
+
 Al pedir `format: "csv"`, `wf_export_catalog` devuelve también `completeExportUrl` y `exportRequiresPortalSignIn: true`. Abrir el enlace en un navegador con sesión del portal. Descarga catalog.csv en UTF-8 con BOM, encabezado único y todas las filas de la revisión y filtros elegidos, sin cantidades de inventario ni notas internas. El límite de archivo es de 4 000 000 bytes. Para archivos mayores se puede filtrar o usar las páginas de texto.
 
 El enlace no contiene credenciales ni otorga acceso. El servidor verifica la identidad y los permisos vigentes sobre el negocio en cada descarga. Si cambia la revisión, solicitar otra exportación. Pruebas locales con almacenamiento aislado comparan los bytes del archivo con las páginas MCP y verifican filtros, resultados vacíos, cambio de rol, acceso cruzado y revisión obsoleta. Falta validar la descarga en navegador con sesión QA.
