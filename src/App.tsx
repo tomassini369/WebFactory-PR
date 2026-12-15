@@ -1,3 +1,4 @@
+import WebFactoryIntro from './loader/WebFactoryIntro'
 import {PortalDestination} from './PortalChatgptAuthorization'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import MarketplaceHeader from './MarketplaceHeader'
@@ -123,7 +124,9 @@ function App(){
   if(/^\/crear\/?$/.test(pathname))return <RouteView><HomePage lang={lang} setLang={setLang}/></RouteView>
 
   if(pathname!=='/')return <main className="cs-state"><h1>404 · {lang==='es'?'Página no encontrada':'Page not found'}</h1><p>{lang==='es'?'El enlace no existe o cambió.':'This link does not exist or has changed.'}</p><a className="btn" href="/">{lang==='es'?'Volver a WebFactory PR':'Return to WebFactory PR'}</a></main>
-  return <RouteView marketplace><MarketplacePage lang={lang} setLang={setLang}/></RouteView>
+  return <WebFactoryIntro lang={lang}>{onReady=>(
+    <RouteView marketplace><MarketplacePage lang={lang} setLang={setLang} onReady={onReady}/></RouteView>
+  )}</WebFactoryIntro>
 }
 
 export default App
