@@ -89,7 +89,7 @@ add('revoke_complimentary','platform','manage-complimentary-access',z.object({})
 add('delete_business_page','billing','client-delete-account',z.object({}).strict(),{owner:true,action:'delete_site',confirmation:'delete',description:'Permanently delete the selected business page. Requires explicit in-chat confirmation.'});
 add('admin_delete_business_page','platform','admin-delete-client-site',z.object({}).strict(),{platform:true,confirmation:'delete',description:'Permanently delete the selected business page. Requires explicit in-chat confirmation.'});
 export function assertSafeInput(input,depth=0){if(depth>20)throw oauthError('Input too deeply nested.');if(input&&typeof input==='object')for(const [k,v] of Object.entries(input)){if(/^(?:__proto__|constructor|prototype|password|newPassword|secret|apiKey|accessToken|refreshToken|authorization|command|script|sourceCode|endpoint|urlToFetch)$/i.test(k))throw oauthError('Credentials and executable instructions are not accepted.');if(/(?:password|secret|apikey|accesstoken|refreshtoken|credential|authorization)/i.test(k.replace(/[^a-z]/gi,'')))throw oauthError('Private credentials are not accepted.');assertSafeInput(v,depth+1);}}
-export function safeOutput(value,depth=0){if(depth>15)return null;if(Array.isArray(value))return value.slice(0,500).map(v=>safeOutput(v,depth+1));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(?:token|secret|password|authorization|credential|api[_-]?key|manageUrl|calendarUrl)/i.test(k)).map(([k,v])=>[k,safeOutput(v,depth+1)]));return typeof value==='string'?value.slice(0,12000):value;}
+export function safeOutput(value,depth=0){if(depth>15)return null;if(Array.isArray(value))return value.slice(0,500).map(v=>safeOutput(v,depth+1));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(?:token|secret|password|authorization|credential|api[_-]?key|manageUrl|calendarUrl|^pin$|kioskPin|deviceHash|pairHash|invitationHash|identityKey|appliedTransactions|stripeSessionId|stripeAccountId|clientSecret|privateKey|refreshKey|passcode|^otp$)/i.test(k)).map(([k,v])=>[k,safeOutput(v,depth+1)]));return typeof value==='string'?value.slice(0,12000):value;}
 export async function authorizeGrant(grant,user,siteId='',capability='overview',{owner=false,platform=false}={}){
  if(!user||Date.parse(user.banned_until||'')>Date.now()||user.id!==grant.userId||String(user.email||'').toLowerCase()!==grant.email)throw oauthError('Account unavailable. Reconnect.',401);
  if(grant.platform){if(!isPlatformAdmin(user))throw oauthError('Administrator access revoked.',403);if(!siteId)return {user,membership:{role:'admin'},site:null};}
@@ -149,7 +149,10 @@ export async function listRecords(siteId,collection,{limit=50,offset=0,query='',
     if(row.siteId!==siteId||!(Date.parse(row.expiresAt)>Date.now()))continue;
     const {status,serviceId,employeeId,locationId,from,until,deliveryStatus}=row;
     rows.push({status,serviceId,employeeId,locationId,from,until,deliveryStatus});
-   }else rows.push(safeOutput(row));
+   }else{
+    const {checkoutUrl,...record}=row;
+    rows.push(safeOutput(record));
+   }
   }
  }
  return pageResult(null);

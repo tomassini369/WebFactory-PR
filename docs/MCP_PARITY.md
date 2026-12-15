@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-73 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+75 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -97,7 +97,15 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - Se usaron pdf-lib y las funciones de compresión de Node 22 sin nuevas dependencias. Validación local con 1,103 ventas de prueba. openpyxl verificó filas, totales y texto literal en lugar de fórmulas. PyMuPDF verificó importe y recuento en el resumen y permitió inspección visual. El primer archivo de Excel tenía un error en el tipo de contenido. Se corrigió y se agregó cobertura de regresión. Falta validar la descarga en sesión real y abrirla en Excel y Safari.
 - Probar con «Compara los últimos dos meses cerrados. Separa las ventas por sucursal y dame los tres enlaces del último mes». No reenviar enlaces privados.
 
+## Quinta fase · Privacidad del negocio
+
+wf_public_identity_check examina la proyección pública y las etiquetas SEO generadas en el servidor. Con un identificador de cita del negocio evalúa las plantillas de confirmación, cambio, cancelación y recordatorio en ES y EN, además del adjunto de calendario cuando corresponda. Devuelve indicadores sin incluir nombres privados, destinatarios, PIN ni enlaces de gestión. No envía mensajes. Si faltan nombres de referencia se indica que no se pudo comprobar la coincidencia. Los resultados no cubren fotografías, cachés, cambios del proveedor ni remitentes mostrados al destinatario.
+
+Para verificar en QA pedir «Comprueba si mi identidad de propietario aparece en la ficha pública o en los correos de esta cita sin enviarlos». Los indicadores de riesgo no cambian las conexiones. El registro de operaciones omite campos internos de seguimiento, credenciales de emparejamiento y referencias de proveedor. Prueba negativa de almacenamiento y de consulta entre negocios incluida.
+
 ## Archivos del PR
+
+- `netlify/lib/chatgpt-privacy.mjs`
 
 - `netlify/functions/client-business-accounting.mjs`
 - `netlify/lib/accounting-files.mjs`
@@ -125,7 +133,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ## Inventario SDK · ejecución
 
-91 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+92 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas 
 
@@ -211,6 +219,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - `wf_pos_pending`
 - `wf_pos_status`
 - `wf_preview_reschedule`
+- `wf_public_identity_check`
 - `wf_publish_item_promotion`
 - `wf_remove_schedule`
 - `wf_reply_review`

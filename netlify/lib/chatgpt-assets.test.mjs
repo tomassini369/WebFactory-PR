@@ -808,3 +808,33 @@ test('accounting exports share the snapshot, require owner access and reject cha
  await write(900);
  for(const url of files)assert.equal((await handler(new Request(url))).status,409);
 });
+
+test('identity review checks both languages, SEO, sender and invitation risks without returning secrets',async t=>{
+ const f=await bookingFixture(t);
+ f.user.user_metadata={full_name:'Private Contact'};
+ const site=await getClientSite(f.site.siteId);
+ const saved={...site,business:{name:'Shop',email:'contact@example.invalid',description:'Private Contact'},
+   googleCalendar:{connected:true},businessEmail:{connected:true,connectedEmail:f.user.email}};
+ await clientSiteStore().setJSON('sites/tenant-a.json',saved);
+ const transactionId='booking_one',path='tenant-a/bookings/'+transactionId+'.json';
+ const row=await f.db.get(path,{type:'json'});
+ await f.db.setJSON(path,{...row,customerCalendarInviteRequested:true,bookingCode:'ABCDEF12'});
+ const report=await f.call('wf_public_identity_check',{transactionId});
+ assert.equal(report.senderDiffersFromPublic,true);
+ assert.equal(report.organizerMayBeVisible,true);
+ assert.equal(report.metadata.ownerNameMatch,true);
+ assert.equal(report.publicData.ownerAddressMatch,false);
+ assert.equal(report.booking.inviteRequested,true);
+ assert.equal(report.booking.templates.en.ownerAddressMatch,false);
+ assert.equal(report.booking.templates.es.ownerAddressMatch,false);
+ for(const value of [f.user.email,row.calendarToken,'ABCDEF12','Private Contact'])assert(!JSON.stringify(report).includes(value));
+ await assert.rejects(f.db.setJSON(path,{...row,siteId:'foreign'}),{status:409});
+ await f.db.setJSON('foreign/bookings/elsewhere.json',{...row,transactionId:'elsewhere',siteId:'foreign'});
+ assert((await f.call('wf_public_identity_check',{transactionId:'elsewhere'})).error);
+});
+test('record projections strip internal provider, pairing and customer tracking data recursively',async t=>{
+ const f=await posFixture(t);
+ await clientCommerceStore().setJSON('tenant-a/bookings/test.json',{siteId:'tenant-a',transactionId:'test',calendarToken:'internal',customer:{identityKey:'internal',appliedTransactions:{x:'internal'}},stripeSessionId:'internal',checkoutUrl:'internal',kioskPin:'internal',pairHash:'internal'});
+ const page=await f.call('wf_records',{collection:'bookings'});
+ assert.deepEqual(page.records,[{siteId:'tenant-a',transactionId:'test',customer:{}}]);
+});

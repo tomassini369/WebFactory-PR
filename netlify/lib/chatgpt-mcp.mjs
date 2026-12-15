@@ -68,6 +68,12 @@ export async function serveMcp(request,grant,user,context={}){
   const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
   const period=z.object({from:date,to:date}).strict();
   const employeeId=z.string().min(1).max(120).optional();
+  tool('wf_public_identity_check','Owner only. Look for known account name or email in the server public projection and SEO markup. Optional booking ID checks ES/EN customer templates and calendar attachment locally. No messages sent. Null means unknown. Does not inspect external delivery, image pixels or prove anonymity.',z.object({transactionId:z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/).optional()}).strict(),async args=>{
+   const {site}=await access(args,'website');
+   if(args.transactionId)await access(args,'bookings');
+   const {identityReview}=await import('./chatgpt-privacy.mjs');
+   return identityReview(site,user,args.transactionId);
+  });
   tool('wf_compare_periods','Compare two inclusive periods using one accounting read. Amounts in US cents. Delta is current minus previous. Tax and tips are recorded values. Revenue after refunds is estimated. Use Sunday to Saturday for weekly periods.',z.object({current:period,previous:period,employeeId}).strict(),async args=>{
    const {site}=await access(args,'analytics');
    return safeOutput(await comparePeriods(site,args));
