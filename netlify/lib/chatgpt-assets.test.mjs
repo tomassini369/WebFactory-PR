@@ -262,6 +262,7 @@ test('bounded tenant customer search and waitlist hide expiry and invitations',a
  assert.equal(result.records[0].name,'A 1');
  await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,settings:{waitlistEnabled:true}});
  await db.setJSON('tenant-a/waitlist/a.json',{siteId:'tenant-a',invitationHash:'hidden',status:'invited',expiresAt:new Date(Date.now()+50000).toISOString()});
+ await db.setJSON('tenant-a/waitlist/b.json',{siteId:'tenant-a',status:'expired',expiresAt:'invalid'});
  assert.deepEqual((await f.call('wf_records',{collection:'waitlist'})).records,[{status:'invited'}]);
 });
 
@@ -483,4 +484,52 @@ test('POS and kiosk tools enforce subscription, grant role and read-only boundar
  f.grant.platform=true;f.grant.siteId='';f.user.roles=['admin'];
  const platform=(await f.list()).map(x=>x.name);
  assert([...controls,...reads].every(n=>!platform.includes(n)));
+});
+test('MCP owner prepares, transfers, assigns and reads employee portrait by SDK',async t=>{
+ const f=await marketFixture(t);
+ const bytes=f.bytes;
+ const employee={id:'alex',name:'Alex Rivera',active:true,calendarId:'private-internal',schedule:{sun:[]}};
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,employees:[employee]});
+ const prepared=await f.call('wf_prepare_image_upload',{...f.args,kind:'employee',size:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+ assert.equal(prepared.status,'prepared');
+ const uploadId=prepared.uploadId;
+ const check=()=>f.call('wf_image_upload_status',{uploadId});
+ const finalize={requestId:crypto.randomUUID(),uploadId,revision:1,target:{kind:'employee',employeeId:'alex'}};
+ assert.equal((await check()).status,'prepared');
+ const transfer=(await import('../functions/chatgpt-image-upload.mjs')).default;
+ const put=()=>transfer(new Request(prepared.uploadUrl,{method:'PUT',headers:{'Content-Type':'image/png'},body:bytes}),{getUser:async()=>f.user});
+ assert.equal((await put()).status,200);
+ assert.equal((await put()).status,409);
+ assert.equal((await check()).status,'uploaded');
+ assert.equal((await f.call('wf_finalize_image_upload',finalize)).verified,true);
+ assert.equal((await check()).status,'attached');
+ const after=await getClientSite(f.site.siteId);
+ assert.equal(after.revision,2);
+ assert.equal(after.employees[0].calendarId,employee.calendarId);
+ const member=publicClientSite(after).employees[0];
+ assert(!JSON.stringify(member).includes('private-internal'));
+ const response=await asset(new Request(new URL(member.photoUrl,origin)));
+ assert.equal(response.status,200);
+ const saved=Buffer.from(await response.arrayBuffer()),meta=await sharp(saved).metadata();
+ assert.equal(meta.format,'webp');
+});
+test('kitchen collection keeps active paid tickets, verifies KDS writes and omits customer fields',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore();
+ const paidAt=new Date().toISOString(),locationId='north';
+ for(const [transactionId,extra] of Object.entries({live:{},past:{paidAt:'2020-01-01T12:00:00Z'},voided:{status:'cancelled'},done:{kitchenStatus:'completed'},unpaid:{paymentStatus:'pending'},other:{queueNumber:null}})){
+  const order={paidAt,locationId,transactionId,siteId:f.site.siteId,kind:'order',queueNumber:'Q123',status:'confirmed',paymentStatus:'paid',kitchenStatus:'received',items:[{name:'Coffee',quantity:1,private:'excluded'}],customer:{name:'excluded'},...extra};
+  await db.setJSON('tenant-a/orders/'+transactionId+'.json',order);
+  await db.setJSON('tenant-a/transactions/'+transactionId+'.json',order);
+ }
+ const list=async query=>(await f.call('wf_records',{collection:'kitchen',query})).records;
+ assert.deepEqual(await list('Q123'),[{paidAt,locationId,transactionId:'live',queueNumber:'Q123',kitchenStatus:'received',items:[{name:'Coffee',quantity:1}]}]);
+ assert.deepEqual(await list('excluded'),[]);
+ assert.equal((await f.call('wf_records',{collection:'kitchen',includeCompleted:true,locationId})).records.length,2);
+ assert.deepEqual((await f.call('wf_records',{collection:'kitchen',locationId:'south'})).records,[]);
+ const change=kitchenStatus=>f.call('wf_kitchen_status',{requestId:crypto.randomUUID(),input:{transactionId:'live',kind:'order',kitchenStatus}});
+ assert.equal((await change('preparing')).verified,true);
+ assert.equal((await list())[0].kitchenStatus,'preparing');
+ assert.equal((await change('completed')).verified,true);
+ assert.deepEqual(await list(),[]);
+ assert.equal((await db.get('tenant-a/transactions/live.json',{type:'json'})).kitchenStatus,'completed');
 });

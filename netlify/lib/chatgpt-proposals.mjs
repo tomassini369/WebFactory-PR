@@ -156,7 +156,12 @@ export async function executeProposal(id,user,request,context,confirmation){
     if(!read.ok||!found)throw oauthError('Verify the change in Marketplace before retrying.',409);
     output.verified=true;
    }
-   if(['mark_no_show','confirm_attendance'].includes(p.operation)){
+   if(p.operation==='kitchen_status'){
+    const order=await clientCommerceStore().get(p.siteId+'/orders/'+input.transactionId+'.json',{type:'json'});
+    if(order?.siteId!==p.siteId||order.transactionId!==input.transactionId||order.kind!=='order'||order.kitchenStatus!==input.kitchenStatus)
+      throw oauthError('Verify kitchen status before retrying.',409);
+    result={ok:true,verified:true};
+   }else if(['mark_no_show','confirm_attendance'].includes(p.operation)){
     const booking=await clientCommerceStore().get(p.siteId+'/bookings/'+input.transactionId+'.json',{type:'json'});
     if(booking?.siteId!==p.siteId||!(p.operation==='mark_no_show'?booking.status==='no_show':booking.attendanceConfirmedAt))throw oauthError('Booking needs review.',409);
     result={ok:true,verified:true};

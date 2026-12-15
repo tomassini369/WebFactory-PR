@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-59 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+61 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -67,6 +67,12 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - wf_configure_pos y wf_configure_kiosk requieren confirmación del propietario y releen la configuración guardada. Se conservan los handlers de ambos portales. En el kiosco se verifica la versión de los ajustes dentro de la escritura condicional. Los clientes del portal que omiten el nuevo campo conservan su comportamiento anterior.
 - Cinco pruebas adicionales de ajustes, concurrencia, aislamiento de pantallas, cola de ventas y planes. Validar todavía sincronización real entre dispositivos, confirmación de pago en sandbox, recuperación tras desconexión y sesiones de caja. No se conectaron dispositivos físicos.
 - En QA pedir «Lee la configuración de mi cajero y kiosco y revisa si hay ventas en proceso». Probar un cambio reversible de teclado táctil, confirmar, releer y restaurar. Nunca facilitar claves de emparejamiento en el chat.
+
+## Cocina y transferencia de retrato
+
+- wf_records admite kitchen. Usa la zona horaria comercial para el día, filtros de sucursal, búsqueda por turno y opción includeCompleted. Los resultados se ordenan por hora de pago dentro de cada página. Recorrer hasta nextOffset nulo y combinar por paidAt o createdAt. Se excluyen datos del cliente, órdenes sin pagar, anuladas y reembolsadas. wf_kitchen_status comprueba el estado guardado después de la escritura. La prueba recorre preparación y entrega, incluida la copia de transacción.
+- El flujo alternativo con PUT se probó con el retrato original en el SDK y los handlers locales, identidad y almacenamiento aislados. El segundo PUT fue rechazado. La prueba de regresión incluida utiliza una imagen generada localmente sin datos del negocio. Queda pendiente observar la transferencia directa del cliente ChatGPT. Se conservan las conexiones actuales por decisión del propietario.
+- Se excluyen entradas de lista de espera con vencimiento inválido.
 
 ## Archivos del PR
 

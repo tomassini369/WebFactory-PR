@@ -5,7 +5,7 @@ import {z} from 'zod';
 import {isPlatformAdmin,authorizeSiteUser,siteRoleCapabilities} from './client-auth.mjs';
 import {getClientSite,publicClientSite,clientCommerceStore,clientSiteStore} from './client-store.mjs';
 import {oauthError} from './chatgpt-oauth.mjs';
-import {accountingReport,emptyLedger} from './business-accounting.mjs';
+import {accountingReport,emptyLedger,localDay} from './business-accounting.mjs';
 import {loadAccountingTransactions} from '../functions/client-business-accounting.mjs';
 import {sanitizeFactoryProposal,factoryDesignOptions} from '../functions/builder-ai.mjs';
 const value=z.record(z.string(),z.unknown());
@@ -58,7 +58,7 @@ add('remove_schedule','overview','schedule',z.object(scheduleKey).strict(),{conf
 for(const name of ['save_schedule','remove_schedule'])operations[name].merchantOnly=true;
 add('update_slug','website','client-admin',z.object({value:z.string().min(3).max(64)}).strict(),{method:'PATCH',description:'Change this business public website address. Validates availability and preserves old shared links as aliases. Does not rename the business or create a new site.'});
 for(const [section,capability] of Object.entries({business:'website',design:'website',features:'website',catalog:'catalog',employees:'employees',hours:'employees',paymentRules:'payments',settings:'settings',taxConfig:'settings',reviewSettings:'marketing'}))add('update_'+section,capability,'client-admin',z.object({value:['catalog','employees','members'].includes(section)?z.array(value).max(100):value}).strict(),{method:'PATCH',owner:['members','paymentRules'].includes(section),confirmation:section==='members'?'sensitive':'none',description:`Replace the ${section} settings. Lists replace the complete list; preserve existing items.`});
-for(const action of ['complete','cancel','mark_paid','refund','recover_pos','recover_ath','kitchen_status','invite_customer','sync_calendar'])add(action,action==='refund'?'refunds':action==='kitchen_status'?'kitchen':action==='recover_pos'?'pos':'orders','client-commerce-admin',z.object({kind:z.enum(['order','booking']),transactionId:z.string().min(1).max(120),kitchenStatus:z.enum(['received','preparing','ready','completed']).optional(),amount:z.number().positive().describe('Refund amount in USD dollars, e.g. 12.50.').optional()}).strict(),{action,confirmation:['complete','cancel','mark_paid','refund','recover_pos','recover_ath'].includes(action)?'sensitive':'none',description:`${action} one existing order or booking. May affect payments, inventory or send notifications.`});
+for(const action of ['complete','cancel','mark_paid','refund','recover_pos','recover_ath','kitchen_status','invite_customer','sync_calendar'])add(action,action==='refund'?'refunds':action==='kitchen_status'?'kitchen':action==='recover_pos'?'pos':'orders','client-commerce-admin',z.object({kind:z.enum(['order','booking']),transactionId:z.string().min(1).max(120).regex(/^[^\/\\\x00-\x1f]+$/),kitchenStatus:z.enum(['received','preparing','ready','completed']).optional(),amount:z.number().positive().describe('Refund amount in USD dollars, e.g. 12.50.').optional()}).strict(),{action,confirmation:['complete','cancel','mark_paid','refund','recover_pos','recover_ath'].includes(action)?'sensitive':'none',description:`${action} one existing order or booking. May affect payments, inventory or send notifications.`});
 for(const [name,action] of [['confirm_attendance','confirm'],['mark_no_show','no_show']]){
  add(name,'bookings','client-commerce-admin',z.object({kind:z.literal('booking'),transactionId:z.string().regex(/^[a-zA-Z0-9_.-]{1,120}$/)}).strict(),{action,confirmation:action==='no_show'?'sensitive':'none',description:action==='confirm'?'Acknowledge attendance on an already confirmed booking, not approval of a pending appointment.':'Mark one eligible confirmed booking as a no-show after its start.'});
 }
@@ -100,33 +100,50 @@ export function redesignSite(site,input){
  // Deliberately leave all operational entities and integration settings untouched.
  return {...site,business:{...site.business,...proposal.business,name:proposal.business.nameEn||site.business.name,description:proposal.business.descriptionEn||site.business.description},design:{...site.design,templateSlug,templateRoute:templateSlug?`/templates/${templateSlug}`:'',mode:templateSlug?'template_base':'custom',preserveTemplateStructure:Boolean(templateSlug),style,primary,secondary},features:{...site.features,...proposal.features}};
 }
-export const readCollections={waitlist:'bookings',orders:'orders',bookings:'bookings',customers:'customers',receipts:'payments','payment-links':'payments','inventory-movements':'catalog','review-requests':'marketing'};
-export async function listRecords(siteId,collection,{limit=50,offset=0,query=''}={}){
+export const readCollections={kitchen:'kitchen',waitlist:'bookings',orders:'orders',bookings:'bookings',customers:'customers',receipts:'payments','payment-links':'payments','inventory-movements':'catalog','review-requests':'marketing'};
+export async function listRecords(siteId,collection,{limit=50,offset=0,query='',includeCompleted=false,locationId:locationFilter}={},timezone='America/Puerto_Rico'){
  if(!Object.hasOwn(readCollections,collection))throw oauthError('Invalid collection.');
- const prefix=siteId+'/'+(['orders','bookings','waitlist'].includes(collection)?'':'v3/')+collection+'/';
+ const today=collection==='kitchen'?localDay(new Date().toISOString(),timezone):null;
+ const pageResult=nextOffset=>{
+  if(collection!=='kitchen')return {records:rows,nextOffset,order:'storage key order'};
+  rows.sort((a,b)=>Date.parse(a.paidAt||a.createdAt)-Date.parse(b.paidAt||b.createdAt));
+  return {records:rows,nextOffset,date:today,order:'payment time within each page; merge pages by paidAt or createdAt'};
+ };
+ const prefix=collection==='kitchen'?siteId+'/orders/':siteId+'/'+(['orders','bookings','waitlist'].includes(collection)?'':'v3/')+collection+'/';
  const store=clientCommerceStore(),rows=[];
  let index=0,scanned=0;
  const needle=query.trim().toLowerCase(),digits=needle.replace(/\D/g,'');
  for await(const page of store.list({prefix,paginate:true})){
   for(const blob of page.blobs||[]){
    if(index<offset){index++;continue;}
-   if(rows.length>=limit||scanned>=150)return {records:rows,nextOffset:index,order:'storage key order'};
+   if(rows.length>=limit||scanned>=150)return pageResult(index);
    index++;scanned++;
    if(!blob.key.startsWith(prefix)||!blob.key.endsWith('.json'))continue;
    const row=await store.get(blob.key,{type:'json'});
    if(!row)continue;
    if(row.siteId&&row.siteId!==siteId)throw oauthError('Invalid tenant record.',409);
+   if(collection==='kitchen'){
+    if(row.siteId!==siteId||row.kind!=='order'||!row.queueNumber||!row.transactionId||
+       blob.key!==prefix+row.transactionId+'.json'||!['paid','paid_in_person'].includes(row.paymentStatus)||
+       ['cancelled','refunded','failed'].includes(row.status)||(!includeCompleted&&row.kitchenStatus==='completed'))continue;
+    if(localDay(row.paidAt||row.createdAt,timezone)!==today||(locationFilter&&row.locationId!==locationFilter))continue;
+    if(needle&&![row.queueNumber,row.transactionId,row.locationId].some(v=>String(v||'').toLowerCase().includes(needle)))continue;
+    const {transactionId,queueNumber,kitchenStatus,locationId,paidAt,createdAt,updatedAt}=row;
+    const items=(Array.isArray(row.items)?row.items:[]).map(({id,name,quantity})=>({id,name,quantity}));
+    rows.push(safeOutput({transactionId,queueNumber,kitchenStatus,locationId,paidAt,createdAt,updatedAt,items}));
+    continue;
+   }
    const customer=row.customer||row;
    if(needle&&![customer.name,customer.email,customer.phone,row.transactionId].some(v=>String(v||'').toLowerCase().includes(needle))&&
       !(digits.length>=4&&String(customer.phone||'').replace(/\D/g,'').includes(digits)))continue;
    if(collection==='waitlist'){
-    if(row.siteId!==siteId||Date.parse(row.expiresAt)<=Date.now())continue;
+    if(row.siteId!==siteId||!(Date.parse(row.expiresAt)>Date.now()))continue;
     const {status,serviceId,employeeId,locationId,from,until,deliveryStatus}=row;
     rows.push({status,serviceId,employeeId,locationId,from,until,deliveryStatus});
    }else rows.push(safeOutput(row));
   }
  }
- return {records:rows,nextOffset:null,order:'storage key order'};
+ return pageResult(null);
 }
 export async function platformBusinesses({query='',status,limit=100,offset=0}={}){
  const rows=[];let scanned=0;
