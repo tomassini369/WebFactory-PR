@@ -1470,3 +1470,30 @@ test('concurrent customer edits cannot overwrite a newer saved record',async t=>
  await assert.rejects(putV3Record(siteId,'customers',customerId,row,{onlyIfMatch:etag}),{status:409});
  assert.deepEqual((await db.get(path,{type:'json'})).tags,['current']);
 });
+
+test('catalog CSV pages preserve bilingual text and guard spreadsheet cells within the authorized revision',async t=>{
+ const f=await posFixture(t),site=await getClientSite('tenant-a');
+ const catalog=[
+  {id:'cut',type:'service',name:'Corte, "A"',nameEs:'Niño',description:'a\nb',price:0,active:false,duration:30,bufferMinutes:0},
+  {id:'gel',type:'product',name:' =1+2',nameEs:'\t@x',description:'\u200b-3',sku:'+4',price:6,trackInventory:true,inventory:0,internalNote:'private'}
+ ];
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...site,catalog});
+ const args={format:'csv',limit:1};
+ const first=await f.call('wf_export_catalog',args);
+ assert.equal(first.nextOffset,1);
+ assert.equal(first.items,undefined);
+ assert.equal(first.csv,'id,type,nameEn,nameEs,descriptionEn,descriptionEs,sku,price,active,duration,bufferMinutes,requiresAppointment,lowStockThreshold,allowBackorder\r\n'+
+  '"cut","service","Corte, ""A""","Niño","a\nb","","","0","false","30","0","","",""\r\n');
+ const next={...args,offset:first.nextOffset,revision:first.revision};
+ const last=await f.call('wf_export_catalog',next);
+ assert.equal(last.nextOffset,null);
+ assert.equal(last.csv,`"gel","product","' =1+2","'\t@x","'\u200b-3","","'+4","6","true","","","","",""\r\n`);
+ assert.equal(last.inventory[0].quantity,0);
+ assert.equal(first.csv+last.csv,(await f.call('wf_export_catalog',{format:'csv'})).csv);
+ assert.equal((await f.call('wf_export_catalog',{...args,lowStockOnly:true})).total,1);
+ assert((await f.call('wf_export_catalog',{...args,siteId:'tenant-b'})).error);
+ assert((await f.call('wf_export_catalog',{...next,revision:next.revision+1})).error);
+ const schema=(await f.list()).find(tool=>tool.name==='wf_export_catalog').inputSchema;
+ assert.deepEqual(schema.properties.format.enum,['json','csv']);
+ assert.equal((await getClientSite('tenant-a')).catalog[1].name,' =1+2');
+});
