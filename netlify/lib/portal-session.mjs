@@ -9,7 +9,7 @@ export function createPortalSession(identity, security) {
         const current = await identity.getUser();
         const user = publicIdentityUser(current);
         if (user && security) user.mfa = await security.status(current, context);
-        return authJson({ ok: true, user });
+        return authJson({ ok: true, user: user?.mfa?.needsLogin ? null : user });
       }
       if (req.method !== "POST") return new Response(null, { status: 405, headers: { ...authHeaders, Allow: "GET, POST" } });
       assertSameOrigin(req);

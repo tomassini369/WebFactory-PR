@@ -6,16 +6,19 @@ export default function AccountPassword({es,label,name,value,onChange,fresh=fals
  es:boolean;label:string;name:string;value:string;onChange:(s:string)=>void;fresh?:boolean;hint?:boolean
 }){
  const id=useId(),[visible,show]=useState(false)
+ const length=Array.from(value).length
+ const score=length<8||new Set(value).size<4?1:length<12?2:length<16?3:4
  const action=visible?(es?'Ocultar':'Hide'):(es?'Mostrar':'Show')
  return <div className="wf-account-secret">
   <label htmlFor={id}>{label}</label>
   <div>
    <input id={id} name={name} type={visible?'text':'password'} autoComplete={fresh?'new-password':'current-password'}
-    value={value} required minLength={fresh?15:1} maxLength={1024} onChange={e=>onChange(e.target.value)}/>
+    value={value} required minLength={fresh?8:1} maxLength={1024} onChange={e=>onChange(e.target.value)}/>
    <button type="button" aria-controls={id} aria-label={action+' '+label.toLowerCase()} onClick={()=>show(!visible)}>
     {visible?<EyeOff size={19}/>:<Eye size={19}/>}
    </button>
   </div>
-  {hint&&<small>{es?'Al menos 15 caracteres.':'At least 15 characters.'}</small>}
+  {hint&&<small>{es?'Al menos 8 caracteres.':'At least 8 characters.'}</small>}
+  {hint&&value&&<small aria-live="polite">{es?'Fortaleza estimada':'Estimated strength'} <meter min={0} max={4} low={2} high={3} optimum={4} value={score}/> {(es?['Baja','Media','Buena','Alta']:['Weak','Fair','Good','Strong'])[score-1]}</small>}
  </div>
 }
