@@ -127,18 +127,6 @@ test('Mobile design tools and ECC workflow remain platform-admin only with Execu
  await assert.rejects(serveMcp(new Request('https://webfactorypr.com/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})}),readGrant,f.user),{status:403});
 });
 
-test('Directory record pages allow only counts and known statuses', async () => {
- const {summarizeRecordPage}=await import('./chatgpt-operations.mjs');
- const rows=[{status:'confirmed',notes:'private',customer:{email:'private@example.invalid'}},{status:'private@example.invalid'}];
- assert.deepEqual(summarizeRecordPage(rows,3,true),{count:2,byStatus:{confirmed:1,other:1},nextOffset:5});
-});
-
-test('Portal-only payment operations cannot be parsed for preparation or legacy execution', () => {
- for(const name of ['refund','create_checkout','create_payment_link','set_payment_link_active','recover_pos','recover_ath']){
-  assert.throws(()=>parseOperation(name,{}),/Operation not available/);
- }
-});
-
 test('Business action replies exclude nested records, audit details and user-controlled text', async () => {
  const {businessActionResult}=await import('./chatgpt-mcp.mjs');
  const personal='private@example.invalid';
@@ -146,22 +134,54 @@ test('Business action replies exclude nested records, audit details and user-con
  assert.deepEqual(result,{ok:true,status:'completed'});
 });
 
-test('Business tools return aggregate records and reject payment tools over MCP', async t=>{
+test('Owner can read only their own records and commerce tools require write scopes', async t=>{
  const f=fixture(t);await f.prepare();
  const {clientCommerceStore}=await import('./client-store.mjs');
  const secret='sample-child@example.invalid';
- await clientCommerceStore().setJSON('tenant-a/bookings/test.json',{siteId:'tenant-a',status:'confirmed',email:secret,notes:secret});
+ await clientCommerceStore().setJSON('tenant-a/bookings/test.json',{siteId:'tenant-a',status:'confirmed',email:secret,calendarToken:"redacted-test"});
  const call=async(method,params,scopes)=>{
   const res=await serveMcp(new Request('https://webfactorypr.com/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}),{...f.grant,scopes},f.user);
   return res.json();
  };
- for(const permission of ['webfactory.propose','webfactory.execute']){
-  const scopes=['webfactory.read',permission];
+ await clientCommerceStore().setJSON('tenant-b/bookings/test.json',{siteId:'tenant-b',status:'pending'});
+ for(const permission of [null,'webfactory.propose','webfactory.execute']){
+  const scopes=['webfactory.read',permission].filter(Boolean);
   const listing=await call('tools/list',{},scopes);
-  assert(!listing.result.tools.some(tool=>/refund|create_checkout|payment_link/.test(tool.name)));
+  const names=listing.result.tools.map(tool=>tool.name);
+  assert(!names.includes('wf_businesses'));
+  assert.equal(names.includes('wf_refund'),permission==='webfactory.execute');
+  const foreign=await call('tools/call',{name:'wf_records',arguments:{siteId:'tenant-b',collection:'bookings'}},scopes);
+  assert(foreign.error||foreign.result?.isError);
   const result=await call('tools/call',{name:'wf_records',arguments:{collection:'bookings'}},scopes);
-  assert.deepEqual(JSON.parse(result.result.content[0].text),{count:1,byStatus:{confirmed:1},nextOffset:null});
+  assert.deepEqual(JSON.parse(result.result.content[0].text),{records:[{siteId:'tenant-a',status:'confirmed',email:secret}],nextOffset:null,order:'storage key order'});
   const denied=await call('tools/call',{name:'wf_refund',arguments:{}},scopes);
   assert(denied.error||denied.result?.isError);
+ }
+});
+
+test('Restored financial writes always require confirmation',async()=>{
+ const {operations}=await import('./chatgpt-operations.mjs');
+ for(const name of ['refund','recover_pos','recover_ath','create_checkout','record_pos_sale','create_payment_link','set_payment_link_active']){
+  assert.equal(operations[name].confirmation,'sensitive',name);
+ }
+});
+
+test('Execute owner gets a confirmation challenge before refund or payment link changes',async t=>{
+ const f=fixture(t);
+ f.grant.scopes=['webfactory.read','webfactory.execute'];
+ await f.prepare();
+ for(const [name,input] of [
+  ['refund',{kind:'order',transactionId:'order-a',amount:12}],
+  ['set_payment_link_active',{paymentLinkId:'link-a',active:false}]
+ ]){
+  const params={name:'wf_'+name,arguments:{input,requestId:crypto.randomUUID()}};
+  const req=new Request('https://webfactorypr.com/mcp',{method:'POST',
+   headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},
+   body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params})});
+  const reply=await (await serveMcp(req,f.grant,f.user)).json();
+  const action=JSON.parse(reply.result.content[0].text);
+  assert.equal(action.status,'confirmation_required',name);
+  assert.equal(action.requiredConfirmation,'CONFIRM SENSITIVE ACTION');
+  assert.ok(action.confirmationId);
  }
 });

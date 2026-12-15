@@ -132,16 +132,40 @@ test("recovery and invite verify on the server, require long passwords and expos
   }
 });
 
-test("expired account links and short Unicode passwords do not establish a session", async () => {
-  let calls = 0;
-  const handler = createCompletePortalAccess({getIdentityConfig:()=>({url:"https://example.com/.netlify/identity"}),login:()=>{throw new Error("must not log in");}},async()=>{
-    calls++;return Response.json({msg:"private detail"},{status:400});
+test("seven Unicode code points are rejected before verification, eight reach verification", async () => {
+  for (const action of ["invite", "recovery"]) {
+    const calls = [];
+    const handler = createCompletePortalAccess({
+      getIdentityConfig: () => ({url: "https://example.com/.netlify/identity"}),
+    }, async url => {
+      calls.push(url);
+      return Response.json({}, {status: 400});
+    });
+    const submit = length => handler(req({action, token: "valid-token", password: "😀".repeat(length)}), contextFor());
+    assert.equal((await submit(7)).status, 400);
+    assert.equal(calls.length, 0);
+    await submit(8);
+    assert.deepEqual(calls, ["https://example.com/.netlify/identity/verify"]);
+  }
+});
+
+test("expired recovery links do not establish a session or expose provider details", async () => {
+  const context = contextFor();
+  let logins = 0;
+  let verifications = 0;
+  const handler = createCompletePortalAccess({
+    getIdentityConfig: () => ({url: "https://example.com/.netlify/identity"}),
+    login: () => { logins++; },
+  }, async () => {
+    verifications++;
+    return Response.json({msg: "private detail"}, {status: 400});
   });
-  assert.equal((await handler(req({action:"recovery",token:"valid-token",password:"😀".repeat(8)}),contextFor())).status,400);
-  assert.equal(calls,0);
-  const response = await handler(req({action:"recovery",token:"expired-token",password:"a long password for testing"}),contextFor());
-  assert.equal(response.status,400);
-  assert.equal(JSON.stringify(await response.json()).includes("private"),false);
+  const response = await handler(req({action: "recovery", token: "expired-token", password: "a long password for testing"}), context);
+  assert.equal(response.status, 400);
+  assert.equal(verifications, 1);
+  assert.equal(logins, 0);
+  assert.deepEqual(context.writes, []);
+  assert.equal(JSON.stringify(await response.json()).includes("private"), false);
 });
 
 test("missing or malformed provider users cannot become authenticated UI users", () => {
