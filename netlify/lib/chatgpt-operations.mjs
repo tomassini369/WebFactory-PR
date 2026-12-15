@@ -23,6 +23,10 @@ const redesignInput=z.object({
 }).strict();
 export const operations={};
 function add(name,capability,endpoint,fields,{action,method='POST',platform=false,owner=false,description='',confirmation='none'}={}){operations[name]={name,capability,endpoint,fields,action,method,platform,owner,description,confirmation};}
+add('cancel_storefront_checkout','payments','storefront-cancellation',z.object({
+ transactionId:z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/),checkoutVersion:z.string().regex(/^[a-f0-9]{64}$/)
+}).strict(),{owner:true,confirmation:'sensitive',description:'Cancel one unpaid storefront Stripe checkout after explicit owner confirmation. First read wf_storefront_pending and show the exact order and amount. Does not refund or charge.'});
+operations.cancel_storefront_checkout.merchantOnly=true;
 add('configure_kiosk','pos','client-kiosk',z.object({
  settingsVersion:z.string().regex(/^[a-f0-9]{64}$/),enabled:z.boolean(),checkoutMode:z.enum(['screen','qr']).optional(),
  touchKeyboard:z.boolean().optional(),bookingModes:z.object({newBookings:z.boolean(),existingBookings:z.boolean()}).strict().optional()

@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-61 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+64 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -63,7 +63,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 ## Segunda fase · POS, kiosco y Customer Display
 
 - wf_pos_status lee las opciones de cajero, el perfil, las sesiones de kiosco vigentes y su estado de venta. Para consultar una pantalla propia ya vinculada necesita su identificador sin enlace ni credencial. Muestra el estado que calcula el portal. El latido del cajero no demuestra que el monitor haya renderizado el cobro.
-- wf_pos_pending usa la cola de recuperación de hasta 50 ventas del portal. No incluye carritos locales del navegador. Nunca repetir un cobro a partir de esta consulta. La prueba detuvo una recuperación sin evidencia suficiente, queda pendiente la recuperación positiva en un entorno autorizado.
+- wf_pos_pending usa la cola de recuperación de hasta 50 ventas del portal. No incluye carritos locales del navegador. Nunca repetir un cobro a partir de esta consulta. La prueba detuvo una recuperación sin evidencia suficiente, la recuperación positiva se probó en almacenamiento aislado y queda pendiente en sandbox.
 - wf_configure_pos y wf_configure_kiosk requieren confirmación del propietario y releen la configuración guardada. Se conservan los handlers de ambos portales. En el kiosco se verifica la versión de los ajustes dentro de la escritura condicional. Los clientes del portal que omiten el nuevo campo conservan su comportamiento anterior.
 - Cinco pruebas adicionales de ajustes, concurrencia, aislamiento de pantallas, cola de ventas y planes. Validar todavía sincronización real entre dispositivos, confirmación de pago en sandbox, recuperación tras desconexión y sesiones de caja. No se conectaron dispositivos físicos.
 - En QA pedir «Lee la configuración de mi cajero y kiosco y revisa si hay ventas en proceso». Probar un cambio reversible de teclado táctil, confirmar, releer y restaurar. Nunca facilitar claves de emparejamiento en el chat.
@@ -73,6 +73,12 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - wf_records admite kitchen. Usa la zona horaria comercial para el día, filtros de sucursal, búsqueda por turno y opción includeCompleted. Los resultados se ordenan por hora de pago dentro de cada página. Recorrer hasta nextOffset nulo y combinar por paidAt o createdAt. Se excluyen datos del cliente, órdenes sin pagar, anuladas y reembolsadas. wf_kitchen_status comprueba el estado guardado después de la escritura. La prueba recorre preparación y entrega, incluida la copia de transacción.
 - El flujo alternativo con PUT se probó con el retrato original en el SDK y los handlers locales, identidad y almacenamiento aislados. El segundo PUT fue rechazado. La prueba de regresión incluida utiliza una imagen generada localmente sin datos del negocio. Queda pendiente observar la transferencia directa del cliente ChatGPT. Se conservan las conexiones actuales por decisión del propietario.
 - Se excluyen entradas de lista de espera con vencimiento inválido.
+
+## Conciliación y pagos pendientes
+
+- wf_recover_pos relee orden, transacción y recibo. Una prueba con inventario inicial de ocho unidades y venta aislada de dos dejó seis unidades, un movimiento y un recibo al repetir la instrucción. Sin evidencia de inventario se exige revisión.
+- wf_storefront_pending muestra referencias de pagos pendientes o vencidos de la tienda en línea. No muestra sesiones de proveedor ni datos de cliente. Los importes están en unidades monetarias menores. Seguir nextOffset hasta null, incluso si una página no incluye resultados. El registro local no confirma el estado del proveedor.
+- wf_cancel_storefront_checkout exige confirmación explícita después de identificar la orden y su importe. Verifica la versión durante el bloqueo del comercio, usa cancelPendingCheckout y comprueba ambas copias. Los casos con pago ya realizado o cambio de sesión se detuvieron antes de contactar a Stripe. Se probó la verificación de copias completas e incompletas de forma aislada. Queda pendiente el ciclo de cancelación con Stripe de prueba. No ejecutar cancelaciones reales para QA.
 
 ## Archivos del PR
 
@@ -96,7 +102,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ## Inventario SDK · ejecución
 
-81 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+83 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas 
 
@@ -164,6 +170,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ### Solo comerciante 
 
+- `wf_cancel_storefront_checkout`
 - `wf_configure_kiosk`
 - `wf_configure_pos`
 - `wf_create_ad_draft`
@@ -183,6 +190,7 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 - `wf_save_schedule`
 - `wf_schedules`
 - `wf_send_message`
+- `wf_storefront_pending`
 - `wf_withdraw_item_promotion`
 
 ### Solo administración 

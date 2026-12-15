@@ -79,7 +79,12 @@ export async function executeProposal(id,user,request,context,confirmation){
  const claim=await store.setJSON(k,{...p,status:'processing',approvedAt:Date.now(),approvedBy:user.email},{onlyIfMatch:stored.etag});if(!claim.modified)throw oauthError('Proposal already being processed.',409);
  let result,status;
  try{
-  if(op.endpoint==='schedule'){
+  if(op.endpoint==='storefront-cancellation'){
+   if(grant.platform)throw oauthError('Owner connection required.',403);
+   const {membership}=await authorizeGrant(grant,user,p.siteId,'orders',op);
+   const {cancelStorefront}=await import('./chatgpt-pos.mjs');
+   result=await cancelStorefront(site,membership,input,request.url);
+  }else if(op.endpoint==='schedule'){
    const {changeSchedule}=await import('./chatgpt-schedules.mjs');
    result=await changeSchedule(grant,user,input,p.operation==='remove_schedule');
   }else if(p.operation==='reschedule_booking'){
@@ -156,7 +161,11 @@ export async function executeProposal(id,user,request,context,confirmation){
     if(!read.ok||!found)throw oauthError('Verify the change in Marketplace before retrying.',409);
     output.verified=true;
    }
-   if(p.operation==='kitchen_status'){
+   if(p.operation==='recover_pos'){
+    const {verifyOrder}=await import('./chatgpt-pos.mjs');
+    await verifyOrder(p.siteId,input.transactionId,true);
+    result={ok:true,verified:true};
+   }else if(p.operation==='kitchen_status'){
     const order=await clientCommerceStore().get(p.siteId+'/orders/'+input.transactionId+'.json',{type:'json'});
     if(order?.siteId!==p.siteId||order.transactionId!==input.transactionId||order.kind!=='order'||order.kitchenStatus!==input.kitchenStatus)
       throw oauthError('Verify kitchen status before retrying.',409);

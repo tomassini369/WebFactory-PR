@@ -533,3 +533,64 @@ test('kitchen collection keeps active paid tickets, verifies KDS writes and omit
  assert.deepEqual(await list(),[]);
  assert.equal((await db.get('tenant-a/transactions/live.json',{type:'json'})).kitchenStatus,'completed');
 });
+test('authorized isolated POS recovery keeps one stock movement and receipt on repeat',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),siteId='tenant-a',transactionId='txn_pos_test_recovery';
+ const items=[{id:'coffee',name:'Coffee',quantity:2,unitAmount:500}];
+ const site=await getClientSite(siteId);
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...site,catalog:[{id:'coffee',type:'product',inventory:8,trackInventory:true,price:5}]});
+ const {applyStockOperation}=await import('./inventory-operations.mjs');
+ await applyStockOperation(siteId,{kind:'sale',referenceId:transactionId,items,reason:'pos_sale'});
+ const record={kind:'order',siteId,source:'pos',status:'processing',paymentStatus:'paid_in_person',inventoryProtocol:1,items,transactionId,amountTotal:1000,createdAt:new Date().toISOString()};
+ await db.setJSON(siteId+'/transactions/'+transactionId+'.json',record);
+ await db.setJSON(siteId+'/pos-processing/'+transactionId+'.json',{transactionId});
+ const args={requestId:crypto.randomUUID(),input:{kind:'order',transactionId}};
+ const challenge=await f.call('wf_recover_pos',args);
+ assert.equal(challenge.status,'confirmation_required');
+ const approval={confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation};
+ const result=await f.call('wf_confirm_action',approval);
+ assert.equal(result.status,'completed');
+ assert.equal(result.verified,true);
+ await f.call('wf_recover_pos',args);
+ const after=await getClientSite(siteId);
+ assert.equal(after.catalog[0].inventory,6);
+ assert.equal(Object.keys(after.stockOperations).length,1);
+ assert.deepEqual((await f.call('wf_pos_pending')).items,[]);
+ const saved=await db.get(siteId+'/orders/'+transactionId+'.json',{type:'json'});
+ assert.equal(saved.status,'completed');
+ assert(saved.receiptId);
+ assert.equal([...f.rows.keys()].filter(k=>k.includes('/v3/receipts/')).length,1);
+});
+test('pending checkouts redact provider fields and reject a paid or replaced session after confirmation',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore(),transactionId='storefront_1';
+ const row={siteId:'tenant-a',kind:'order',channel:'storefront',transactionId,stripeSessionId:'excluded',stripeAccountId:'excluded',customer:{email:'excluded'},paymentStatus:'pending',amountTotal:950,currency:'usd'};
+ const key='tenant-a/transactions/'+transactionId+'.json';
+ await db.setJSON(key,row);
+ for(const [id,change] of Object.entries({other:{siteId:'tenant-b'},paid:{paymentStatus:'paid'},channel:{channel:'kiosk'}}))
+  await db.setJSON('tenant-a/transactions/'+id+'.json',{...row,transactionId:id,...change});
+ const page=await f.call('wf_storefront_pending');
+ assert.equal(page.items.length,1);
+ assert(!JSON.stringify(page).includes('excluded'));
+ const input={transactionId,checkoutVersion:page.items[0].checkoutVersion};
+ for(const changed of [{paymentStatus:'paid'},{stripeSessionId:'different'}]){
+  const challenge=await f.call('wf_cancel_storefront_checkout',{requestId:crypto.randomUUID(),input});
+  assert.equal(challenge.status,'confirmation_required');
+  await db.setJSON(key,{...row,...changed});
+  const response=await f.call('wf_confirm_action',{confirmationId:challenge.confirmationId,confirmationText:challenge.requiredConfirmation});
+  assert.equal(response.status,'review_required');
+  assert.deepEqual(await db.get(key,{type:'json'}),{...row,...changed});
+  await db.setJSON(key,row);
+ }
+});
+test('order verification rejects incomplete cancellation or missing receipt evidence',async t=>{
+ const {verifyOrder}=await import('./chatgpt-pos.mjs');
+ const f=await posFixture(t),db=clientCommerceStore(),siteId=f.site.siteId,transactionId='proof';
+ const order={siteId,transactionId,kind:'order',status:'cancelled',paymentStatus:'cancelled',cancelledByCustomerAt:new Date().toISOString(),checkoutUrl:''};
+ const write=(kind,value)=>db.setJSON(siteId+'/'+kind+'/'+transactionId+'.json',value);
+ await write('orders',order);
+ await assert.rejects(verifyOrder(siteId,transactionId,false),{status:409});
+ await write('transactions',order);
+ await verifyOrder(siteId,transactionId,false);
+ const recovered={...order,source:'pos',status:'completed',paymentStatus:'paid_in_person',inventoryOperationId:'inventory',receiptId:'receipt'};
+ await write('transactions',recovered);await write('orders',recovered);
+ await assert.rejects(verifyOrder(siteId,transactionId,true),{status:409});
+});
