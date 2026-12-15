@@ -1,9 +1,12 @@
+import { pendingNotice } from '../../shared/commerce-notices.mjs';
+import { membershipAllowsCapability } from '../../shared/membership-plans.mjs';
+import commerce from '../functions/client-commerce-admin.mjs';
 import promotions from '../functions/marketplace-promotions.mjs';
 import calendar from '../functions/google-calendar-status.mjs';
 import { z } from 'zod';
 import crypto from 'node:crypto';
 import { withAuthorizedAction } from './internal-action-auth.mjs';
-import { clientOAuthStore } from './client-store.mjs';
+import { clientOAuthStore, clientCommerceStore } from './client-store.mjs';
 import { hash, getGrant, oauthError } from './chatgpt-oauth.mjs';
 import { authorizeGrant, safeOutput } from './chatgpt-operations.mjs';
 import messages from '../functions/marketplace-messages.mjs';
@@ -24,7 +27,7 @@ const generation = z.union([z.literal('legacy'), z.string().uuid()]);
 async function consume(siteId, handler) {
   const db = clientOAuthStore();
   const [name, limit] =
-    handler === promotions ? ['promotions',60] : handler === messages
+    handler === commerce ? ['commerce', 15] : handler === promotions ? ['promotions',60] : handler === messages
       ? ['messages', 30]
       : handler === reviews
         ? ['reviews', 20]
@@ -54,7 +57,7 @@ export function registerMarketplace({ tool, grant, user, origin, access, siteId 
     const data = { ...fields, siteId: site.siteId, scope: 'owner' };
     const url = new URL(
       '/.netlify/functions/' +
-        (handler === promotions?'marketplace-promotions':handler === calendar
+        (handler === commerce ? 'client-commerce-admin' : handler === promotions?'marketplace-promotions':handler === calendar
           ? 'google-calendar-status'
           : handler === messages
             ? 'marketplace-messages'
@@ -152,6 +155,25 @@ export function registerMarketplace({ tool, grant, user, origin, access, siteId 
   );
   // The existing handlers deliberately require a merchant owner, even for reads.
   if (grant.platform) return;
+  tool(
+    'wf_notifications',
+    'Actionable booking and order notices from the current dashboard window. Does not change read status.',
+    z.object({ siteId, lang: z.enum(['es', 'en']).default('en'), ...page }).strict(),
+    async args => {
+      const { site } = await access(args, 'overview');
+      const { orders, bookings, sourceMayBeTruncated } = await call(site, commerce);
+      const rows = [];
+      for (const [module, records] of Object.entries({ orders, bookings })) {
+        if (!membershipAllowsCapability(site, module)) continue;
+        for (const row of records) {
+          if (row.siteId !== site.siteId || !row.transactionId || row.kind !== module.slice(0, -1)) continue;
+          const description = pendingNotice(row, args.lang === 'es');
+          if (description) rows.push({ id: row.transactionId, module, description, date: row.updatedAt || row.createdAt });
+        }
+      }
+      return { ...paged(rows, args), scope: 'dashboard_window', sourceMayBeTruncated: sourceMayBeTruncated !== false };
+    },
+  );
   tool('wf_item_promotion','Read current organic catalog offer, its saved price and its revision before publishing or withdrawing.',z.object({siteId,itemId:z.string().min(1).max(160)}).strict(),async args=>{
    const {site}=await access(args,'marketing');
    const {offer}=await call(site,promotions,{action:'read',itemId:args.itemId},true);
@@ -174,12 +196,19 @@ export function registerMarketplace({ tool, grant, user, origin, access, siteId 
   );
   tool(
     'wf_messages',
-    'Owner inbox or one direct conversation. Use nextBefore for history. Does not mark read.' + untrusted,
-    z.object({ siteId, id: thread.optional(), before: sent.optional() }).strict(),
+    'Owner inbox with optional contact name and unread filters within its current window, or one direct conversation. Check truncated and use nextBefore for history. Does not mark read.' + untrusted,
+    z.object({ siteId, id: thread.optional(), before: sent.optional(), query: z.string().trim().min(1).max(100).optional(), unreadOnly: z.boolean().optional() }).strict(),
     async (args) => {
       const { site } = await access(args, 'marketing');
       if (args.before && !args.id) throw oauthError('Choose a conversation.');
-      return safeOutput(await call(site, messages, { id: args.id, before: args.before }));
+      if (args.id && (args.query || args.unreadOnly)) throw oauthError('Filters apply to the inbox only.');
+      const result = await call(site, messages, { id: args.id, before: args.before });
+      if (!args.id && (args.query || args.unreadOnly)) {
+        const query = args.query?.toLowerCase();
+        result.conversations = result.conversations.filter(row =>
+          (!args.unreadOnly || row.unread > 0) && (!query || row.name.toLowerCase().includes(query)));
+      }
+      return safeOutput(result);
     },
   );
   if (!grant.scopes.includes('webfactory.execute')) return;
@@ -217,6 +246,12 @@ export function registerMarketplace({ tool, grant, user, origin, access, siteId 
         throw oauthError('Permission revoked.', 403);
       await authorizeGrant(live, user, site.siteId, 'marketing');
       const result = await call(site, messages, fields, true);
+      if (fields.action === 'read') {
+        const row = await clientCommerceStore().get('marketplace-chat/' + site.siteId + '/threads/' + fields.id + '.json', { type: 'json' });
+        verified = row?.siteId === site.siteId && row.id === fields.id &&
+          (row.generation ?? 'legacy') === fields.generation && row.businessReadAt >= fields.through;
+        return { ok: verified, verified, status: verified ? 'completed' : 'review_required', auditId: audit.auditId };
+      }
       if (fields.action === 'open_customer') {
         if (result.available === true && thread.safeParse(result.id).success) {
           const history = await call(site, messages, { id: result.id });
@@ -247,6 +282,14 @@ export function registerMarketplace({ tool, grant, user, origin, access, siteId 
     }
     return { ok: verified, verified, status: audit.status, auditId: audit.auditId };
   };
+  tool(
+    'wf_mark_messages_read',
+    'Mark one conversation read through an observed sent timestamp and generation from wf_messages. Use the same UUIDv4 for retries.',
+    z.object({ siteId, id: thread, through: sent, generation, requestId: z.string().uuidv4() }).strict(),
+    args => write(args, { action: 'read', id: args.id, through: args.through, generation: args.generation }),
+    true,
+    true,
+  );
   tool(
     'wf_open_customer_chat',
     'Open a direct conversation with an existing customer by customerId. Does not send a message. Use only for the customer explicitly selected.',

@@ -175,6 +175,7 @@ export function createMessagesHandler({
   return authJson({ok:true});
  }
  if(input.action==='read'){
+  if(input.generation!==undefined&&(!row||input.generation!==(row.generation??'legacy')))throw fail('Conversation changed.',409);
   if(!row)return authJson({ok:true});
   const field=owner?'businessReadAt':'consumerReadAt';
   const latest=Number(input.through);

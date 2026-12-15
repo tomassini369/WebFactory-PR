@@ -1,6 +1,6 @@
 # WebFactory PR · Paridad MCP y registro de validación
 
-15 de diciembre de 2026 · Desarrollo parcial · Sin autorización para publicar
+15 de diciembre de 2026 · Desarrollo parcial · Publicación condicionada a completar la validación
 
 [PR 167](https://github.com/tomassini369/WebFactory-PR/pull/167) · [Portal de preview](https://deploy-preview-167--webfactorypr.netlify.app/chatgpt) · [Producción](https://webfactorypr.com/chatgpt)
 
@@ -26,7 +26,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 | POS, KDS y cobros | Checkout, ventas, pagos, recuperación, reembolso, cocina y enlaces | Ajustes de cajero, Display y kiosco, consulta de sesiones, latido y ventas en proceso con control por plan | Caja, terminales, carritos, sesiones, Display, reconexión física, pruebas sandbox y duplicados financieros |
 | Finanzas | Libro, ingresos y costos | Paginación con huella del informe, prueba de 1,103 filas y rechazo si cambia. Semana de domingo a sábado, comparación de períodos, desglose de ventas por sucursal, impuestos registrados y descargas CSV, XLSX y resumen PDF | Prueba en navegador autenticado, conciliación de IVU y rentabilidad por artículo. Permanece el límite de cálculo síncrono de origen, sin índice de gran volumen |
 | Marketplace | Ofertas de artículos y anuncios en portal | Consulta, publicación con fecha futura y retiro de oferta, carga de medios, consulta de campañas y borrador patrocinado sin cobro | Ciclo de pago externo, edición y renovación de anuncios, métricas completas y distribución |
-| Mensajes | Conversaciones directas y retención por inactividad de siete días | Consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, notificaciones, abuso y bloqueos E2E |
+| Mensajes | Conversaciones directas y retención por inactividad de siete días | Filtrar por nombre y no leídos, marcar lectura parcial, consultar, abrir, enviar, editar y borrar mensajes propios mediante handlers del portal. Pruebas de duplicados y confirmación | Búsqueda global de contactos, preferencias, avisos push, abuso y bloqueos E2E |
 | Reputación | Solicitudes de reseña y configuración | Lectura, respuesta y resolución por revisión | Solicitudes, denuncias, análisis y reportes completos |
 | Integraciones | Google, correo comercial, Stripe y ATH | Consulta de estado. Los indicadores guardados por sí solos no verifican entrega ni conectividad | Entrega, remitente, plantillas, diagnósticos externos y reautorización por proveedor |
 | Administración | Directorio, reportes, invitaciones, Complimentary y revocación | Filtros, auditoría de cambios y totales paginados de almacenamiento de sitio y autorizaciones por negocio | Soporte, suscripciones y piloto completos, categorías, templates, configuración global y salud de servicios |
@@ -44,7 +44,7 @@ La columna base indica capacidades encontradas en el código. La columna de camb
 
 ## Pruebas y evidencia
 
-78 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
+81 pruebas aprobadas en los tres archivos de pruebas disponibles localmente mediante npm test. Se usaron SDK y handlers reales con almacenamiento, identidad y transporte aislados según la prueba. No representan la suite completa del repositorio ni operaciones reales de clientes. Cobertura de ámbito, caducidad, permisos, archivos inválidos, concurrencia, duplicados, inventario de herramientas, auditoría, activos, mensajes, reseñas, ofertas, asistencia, agenda de informes, paginación y autenticación.
 
 Se procesó el retrato original de Alex Rivera de 1,803,935 bytes. El handler local sirvió WebP de 720 × 720 y 36,270 bytes. Se probó también audio MP3 y video H.264 locales. No se incluyen datos binarios en Git. El comercio real sigue sin foto asignada en esta intervención.
 
@@ -109,7 +109,20 @@ Las campañas nuevas de comerciantes y anunciantes externos nacen como borrador 
 
 La compatibilidad de lectura en marketplace-ads conserva campañas antiguas pagadas y mantiene archivadas las restringidas. No se modificaron registros históricos, condiciones, importes, permisos ni la restricción de Stripe de prueba. Se preservan la revisión de reseñas denunciadas y la pausa de campañas pagadas. Las pruebas de eventos y reutilización de sesión son locales, sin conexión con el proveedor.
 
+## Avisos y mensajes
+
+wf_notifications comparte con el portal la función bilingüe de avisos de pedidos y citas. El resultado excluye los datos del cliente. Se pagina dentro del conjunto del Dashboard y sourceMayBeTruncated alerta al alcanzar los límites de 250 órdenes, 250 reservaciones o 50 operaciones POS pendientes. La prueba con 251 órdenes comprueba que el límite se declara.
+
+wf_messages permite buscar por nombre y filtrar conversaciones sin leer dentro de la bandeja actual. Respeta el indicador truncated. wf_mark_messages_read necesita permiso de ejecución, identificador de solicitud, generación de la conversación y una marca de tiempo recibida. Se verifica la posición guardada sin marcar mensajes posteriores. Las conversaciones continúan siendo directas.
+
 ## Archivos del PR
+
+- `shared/commerce-notices.mjs`
+- `shared/commerce-notices.d.mts`
+- `src/ClientAdminPage.tsx`
+- `netlify/functions/marketplace-messages.mjs`
+- `netlify/functions/client-commerce-admin.mjs`
+
 
 - `netlify/lib/marketplace-ads.mjs`
 - `netlify/functions/marketplace-ads.mjs`
@@ -146,7 +159,7 @@ La compatibilidad de lectura en marketplace-ads conserva campañas antiguas paga
 
 ## Inventario SDK · ejecución
 
-92 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
+94 herramientas en el escenario propietario y 80 en el administrativo. La visibilidad no implica permiso sobre cada negocio. El catálogo de solo lectura y el de propuestas difieren.
 
 ### Compartidas 
 
@@ -226,7 +239,9 @@ La compatibilidad de lectura en marketplace-ads conserva campañas antiguas paga
 - `wf_edit_message`
 - `wf_import_promotion_media`
 - `wf_item_promotion`
+- `wf_mark_messages_read`
 - `wf_messages`
+- `wf_notifications`
 - `wf_open_customer_chat`
 - `wf_operations_report`
 - `wf_pos_pending`

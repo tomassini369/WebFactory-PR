@@ -1,3 +1,4 @@
+import {pendingNotice} from '../shared/commerce-notices.mjs'
 import AccountSecurity from './AccountSecurity'
 import AccountPassword from './AccountPassword'
 import {marketplaceRequest} from './marketplace-api'
@@ -80,13 +81,7 @@ type Employee={id:string;name:string;role:string;roleEn?:string;roleEs?:string;a
 type DayHours={enabled:boolean;open:string;close:string}
 type ClientSite={music?:unknown;siteId:string;slug:string;status:string;revision:number;business:Record<string,any>;design:{mode?:'template_base'|'custom';templateSlug?:string;templateCategory?:string;templateName?:string;templateRoute?:string;preserveTemplateStructure?:boolean;style:string;primary:string;secondary:string};catalog:CatalogItem[];employees:Employee[];members?:Array<{email:string;role:string}>;hours:Record<string,DayHours>;paymentRules:any;googleCalendar:any;businessEmail?:{provider:string;connected:boolean;connectedEmail:string;connectedAt?:string;disconnectedAt?:string};taxConfig?:any;reviewSettings?:any;settings:{locale:string;timezone:string;currency:string;teamBookingEnabled?:boolean;teamBookingCalendarId?:string};servicePlan?:{tier?:string;trialPolicyVersion?:string;code:string;name:string;billingModel:'subscription'|'complimentary';billingStatus:string;subscriptionStatus:string;migrationEligible:boolean;activatedAt:string;trialStartedAt?:string;trialEndsAt?:string;currentPeriodEnd:string;cancelAtPeriodEnd:boolean}}
 type Transaction={updatedAt?:string;balanceAttempt?:{attempt:string};balanceReconciliation?:{state:string;reason?:string};transactionId:string;kind:'order'|'booking';paymentProvider?:string;customer:{name:string;email:string;phone:string};items:Array<{name:string;quantity:number;unitAmount:number}>;amountTotal:number;refundedAmount?:number;paymentStatus:string;status:string;createdAt:string;paidAt?:string;start?:string;queueNumber?:string;kitchenStatus?:string;locationName?:string;locationId?:string}
-function pendingNotice(r:Transaction, es:boolean) {
- if (['cancelled','failed','refunded','expired','completed','no_show'].includes(r.status)) return ''
- if (r.status==='pending_approval') return es?'Aprobar reserva':'Approve booking'
- if (r.status==='payment_review_required') return es?'Revisar pago':'Review payment'
- if (r.paymentStatus==='due') return es?'Cobro pendiente':'Payment due'
- return ''
-}
+
 
 type BillingInfo={readiness:{enabled:boolean;webhookConfigured:boolean;ready:boolean};entitlement:{public:boolean;reason:string;trialEndsAt?:string};servicePlan:ClientSite['servicePlan']}
 type Tab='audience'|'messages'|'profile'|'appearance'|'overview'|'training'|'website'|'redesign'|'locations'|'share'|'kitchen'|'orders'|'bookings'|'customers'|'catalog'|'team'|'payments'|'pos'|'marketing'|'reviews'|'analytics'|'integrations'|'security'|'settings'|'billing'

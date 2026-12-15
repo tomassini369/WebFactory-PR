@@ -917,3 +917,44 @@ test('external advertiser gets a draft without approval or an exposed legacy fie
  assert(!Object.hasOwn(campaigns[0],'moderation'));
  assert.equal(campaigns[0].offer.amount,1000);
 });
+test('owner read position requires observed generation, preserves later messages and retries',async t=>{
+ const {id,call}=await marketFixture(t),db=clientCommerceStore(),key='marketplace-chat/tenant-a/threads/'+id+'.json';
+ const saved=await db.get(key,{type:'json'}),now=Date.now();
+ await db.setJSON(key,{...saved,updatedAt:now,messages:[now-1000,now].map(sent=>({id:crypto.randomUUID(),sender:'consumer',text:'hello',sent}))});
+ const inbox=async()=> (await call('wf_messages',{unreadOnly:true,query:'consum'})).conversations;
+ assert.equal((await inbox())[0].unread,2);
+ const history=await call('wf_messages',{id});
+ const args={id,through:history.messages[0].sent,generation:history.generation,requestId:crypto.randomUUID()};
+ assert((await call('wf_mark_messages_read',{...args,generation:crypto.randomUUID(),requestId:crypto.randomUUID()})).error);
+ assert.equal((await inbox())[0].unread,2);
+ const first=await call('wf_mark_messages_read',args);
+ assert.equal(first.verified,true);
+ assert.equal((await call('wf_mark_messages_read',args)).auditId,first.auditId);
+ assert.equal((await inbox())[0].unread,1);
+ assert.equal((await call('wf_messages',{query:'unmatched'})).conversations.length,0);
+});
+test('dashboard notices use portal rules with no customer details',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore();
+ for(const [transactionId,status,kind] of [['x','confirmed','order'],['y','completed','order'],['z','pending_approval','booking']]){
+  await db.setJSON('tenant-a/'+kind+'s/'+transactionId+'.json',{siteId:'tenant-a',transactionId,kind,status,paymentStatus:'due',createdAt:new Date().toISOString(),customer:{name:'Private'}});
+ }
+ const result=await f.call('wf_notifications',{lang:'es',limit:1});
+ assert.equal(result.total,2);
+ assert.equal(result.sourceMayBeTruncated,false);
+ assert.equal(result.rows[0].description,'Cobro pendiente');
+ assert.equal((await f.call('wf_notifications',{offset:result.nextOffset})).rows[0].description,'Approve booking');
+ assert(!JSON.stringify(result).includes('Private'));
+ assert((await f.call('wf_notifications',{siteId:'tenant-b'})).error);
+});
+
+test('notice source window is disclosed and read-only scopes cannot change chat state',async t=>{
+ const f=await posFixture(t),db=clientCommerceStore();
+ f.grant.scopes=['webfactory.read'];
+ assert(!(await f.list()).some(tool=>tool.name==='wf_mark_messages_read'));
+ for(let i=0;i<251;i++)await db.setJSON('tenant-a/orders/item'+i+'.json',{siteId:'tenant-a',transactionId:'item'+i,kind:'order',status:'confirmed',paymentStatus:'due',createdAt:new Date(Date.now()-i*1000).toISOString()});
+ const result=await f.call('wf_notifications',{offset:249});
+ assert.equal(result.sourceMayBeTruncated,true);
+ assert.equal(result.total,250);
+ assert.equal(result.rows.length,1);
+ assert.equal(result.nextOffset,null);
+});
