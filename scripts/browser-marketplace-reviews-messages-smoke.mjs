@@ -137,7 +137,7 @@ try{
    const audience=page.locator('.wf-audience')
    await page.getByRole('button',{name:t('Ver audiencia','View audience')}).click()
    await audience.getByText('QA offer',{exact:true}).waitFor()
-   await audience.getByRole('combobox').selectOption('previous')
+   await audience.getByRole('combobox',{name:t('Semana','Week'),exact:true}).selectOption('previous')
    await audience.getByText('Arecibo',{exact:true}).waitFor()
    await noOverflow(page)
    await audience.getByRole('button',{name:t('Reseñas','Reviews')}).click()
