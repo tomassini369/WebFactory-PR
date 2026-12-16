@@ -4,6 +4,12 @@
 
 [PR 167](https://github.com/tomassini369/WebFactory-PR/pull/167) · [Portal de preview](https://deploy-preview-167--webfactorypr.netlify.app/chatgpt) · [Producción](https://webfactorypr.com/chatgpt)
 
+## Validación de acceso y cobros · 15 de diciembre de 2026
+
+- Cuenta mantiene los campos provisionales sin nombre, de solo lectura y sin autocompletado. En Chromium aislado se comprobaron siete anchos entre 320 y 1440 px, ES/EN, claro/oscuro y registro/inicio de sesión. La verificación fallaba en 56 de 56 casos antes del cambio y pasó los 56 después. Se aisló la cabecera. El formulario real conserva el autocompletado y el control de visibilidad.
+- El escenario de arquitectura admite únicamente la consulta de estado de verificación del correo dentro del simulador de credenciales. La prueba del POS comprueba los seis métodos del dueño con Stripe y que los pagos combinados limpian el importe al cambiar de método. Se verificaron cuatro variantes del selector aislado. No se hicieron cobros.
+- Los escenarios de navegador usan el horario local del Marketplace y la preferencia v3 del portal. El detector visual no informó hallazgos en la copia parcial de src. Pasaron 146 pruebas locales en seis archivos. Queda pendiente el resultado de los recorridos completos del CI y la validación en WebKit.
+
 ## Punto de partida y alcance comprobado
 
 Base main b33e8414efad02d7b2db8901fe19d0659ec6817e, PR 166. Las mejoras de permisos anteriores ya estaban integradas. Rama feat/mcp-merchant-parity. Netlify está enlazado al proyecto webfactorypr. Se consultaron el portal público, la página del negocio y la conexión principal. No se pudo atribuir un SHA exacto al HTML público. El estado del último build se registra en el PR.

@@ -53,8 +53,12 @@ async function checkAccessibility(page){
 }
 try{
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
-  const context=await browser.newContext({viewport:{width,height:width===320?740:900},reducedMotion:'reduce',serviceWorkers:'block',...(engine==='webkit'?{hasTouch:true}:{})})
-  await context.addInitScript(({theme,lang})=>{if(window.top!==window)return;localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-language',lang)},{theme,lang})
+  const context=await browser.newContext({viewport:{width,height:width===320?740:900},timezoneId:'UTC',reducedMotion:'reduce',serviceWorkers:'block',...(engine==='webkit'?{hasTouch:true}:{})})
+  // Exercise the scheduled default on both sides of the local 06:00 / 19:00 boundary.
+  const now=new Date()
+  now.setUTCHours(theme==='light'?12:21,0,0,0)
+  await context.clock.setFixedTime(now)
+  await context.addInitScript(lang=>{if(window.top===window)localStorage.setItem('webfactory-language',lang)},lang)
   const page=await context.newPage(),errors=[],functions=[],media=[]
   page.on('pageerror',error=>errors.push(error.message))
   page.on('request',request=>{if(request.url().includes('/.netlify/functions/'))functions.push(request);if(/webfactory-hero|HomePage-[^/]+\.(js|css)/.test(request.url()))media.push(request.url())})
