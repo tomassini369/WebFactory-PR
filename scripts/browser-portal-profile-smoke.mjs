@@ -9,7 +9,8 @@ import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
 import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5356),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const server=process.env.QA_DEV==='1'?await createServer({server:{host:'127.0.0.1',port,strictPort:true}}):await preview({preview:{host:'127.0.0.1',port,strictPort:true}});if(process.env.QA_DEV==='1')await server.listen()
-const isWebKit=process.env.QA_ENGINE==='webkit';const browser=await (isWebKit?webkit:chromium).launch(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})
+const isWebKit=process.env.QA_ENGINE==='webkit';const launchBrowser=()=> (isWebKit?webkit:chromium).launch(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})
+const browser=await launchBrowser()
 const output='/tmp/portal-profile-qa';await mkdir(output,{recursive:true})
 const user={id:'glassy-user',email:'glassy@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:false}}
 const site={siteId:'glassy-site',slug:'glassy-site',status:'published',revision:1,business:{name:'Glassy fixture · QA',category:'Barber',email:'fixture@example.invalid'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
@@ -89,12 +90,13 @@ try{
  // depending on which of two foreground windows a headless engine keeps visible.
  assert(firstState.snapshot,'First editor loaded a profile snapshot');const stale={replay:firstState.snapshot};
  await name.fill('Nombre actualizado');write=profileWrite(page,'PUT');await page.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),200);
- const secondContext=await browser.newContext({viewport:{width:390,height:850},serviceWorkers:'block'});
+ // Keep the stale editor independent of the first window's lifecycle.
+ const secondBrowser=await launchBrowser();
  try{
-  const second=await secondContext.newPage();await second.addInitScript(()=>localStorage.setItem('webfactory-language','es'));await intercept(second,stale);await second.goto(origin+'/client-admin');await openProfile(second,true);await second.waitForFunction(()=>!document.querySelector('.gd-profile-editor fieldset').disabled);
+  const second=await secondBrowser.newPage({viewport:{width:390,height:850},serviceWorkers:'block'});await second.bringToFront();await second.addInitScript(()=>localStorage.setItem('webfactory-language','es'));await intercept(second,stale);await second.goto(origin+'/client-admin');await openProfile(second,true);await second.waitForFunction(()=>!document.querySelector('.gd-profile-editor fieldset').disabled);
   const staleName=second.getByRole('textbox',{name:'Nombre',exact:true});assert(stale.replayed,'Second editor loaded the older response');assert.equal(await staleName.inputValue(),'Empleado personal');
   await staleName.fill('Nombre obsoleto');write=profileWrite(second,'PUT');await second.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),409);assert.equal(await staleName.inputValue(),'Nombre obsoleto');second.once('dialog',d=>d.accept());await second.getByRole('button',{name:'Recargar perfil',exact:true}).click();await second.waitForFunction(()=>document.querySelector('.gd-profile-editor input[autocomplete=name]').value==='Nombre actualizado');
- }finally{await secondContext.close()}
+ }finally{await secondBrowser.close();await page.bringToFront()}
 
  await page.route('**/.netlify/functions/portal-profile*',async route=>route.request().method()==='PUT'?route.fulfill({status:503,json:{ok:false}}):route.fallback(),{times:1});await name.fill('Borrador conservado');write=profileWrite(page,'PUT');await page.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),503);assert.equal(await name.inputValue(),'Borrador conservado');
  write=profileWrite(page,'PUT');await page.getByRole('button',{name:'Guardar perfil',exact:true}).click();assert.equal((await write).status(),200);
