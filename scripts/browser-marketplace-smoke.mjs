@@ -180,7 +180,13 @@ try{
  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())documents++})
  await page.route('**/.netlify/functions/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,user:null,entries:[],truncated:false})}))
  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root').waitFor();const baseline=documents
- await page.keyboard.press('Tab');assert(await page.locator('.mk-skip').evaluate(node=>node===document.activeElement));await page.keyboard.press('Enter');assert(await page.locator('#marketplace-content').evaluate(node=>node===document.activeElement))
+ // The route shell mounts before the intro releases keyboard access.
+ await page.locator('.mk-skip').waitFor({state:'attached'})
+ await page.waitForFunction(()=>document.querySelector('.mk-skip')?.closest('[inert]')===null)
+ await page.keyboard.press('Tab')
+ assert(await page.locator('.mk-skip').evaluate(node=>node===document.activeElement))
+ await page.keyboard.press('Enter')
+ await page.locator('#marketplace-content:focus').waitFor({state:'attached'})
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});

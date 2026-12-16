@@ -28,6 +28,11 @@ async function intercept(page,profileState={}){await page.route('**/.netlify/fun
   return route.fulfill(result)
  }
  if(name==='client-customer-display')return route.fulfill({json:{ok:true,paired:false,sequence:0}});
+ if(name==='marketplace-credentials'){
+  assert.equal(req.method(),'POST')
+  assert.deepEqual(req.postDataJSON(),{action:'status'},'Profile checks cannot change credentials')
+  return route.fulfill({json:{ok:true,verified:true}})
+ }
  if(req.method()!=='GET'&&name!=='portal-session')throw Error('Unexpected operational mutation '+name)
  let data={ok:true,records:[],customers:[],receipts:[],movements:[],adjustments:[],analytics:{},offers:[],campaigns:[],claims:[],cases:[],reviews:[]}
  if(name==='portal-session')data={ok:true,user}
@@ -49,7 +54,7 @@ try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
   user.id=`profile-${width}-${theme}-${lang}`;records.clear();versions.clear();role='owner';
   const es=lang==='es',context=await browser.newContext({viewport:{width,height:850},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage(),errors=[];
-  page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(({lang,theme})=>{localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)},{lang,theme});await intercept(page);
+  page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(({lang,theme})=>{localStorage.setItem('webfactory-language',lang);for(const area of ['business','platform'])localStorage.setItem('webfactory-theme-v3-'+area,theme)},{lang,theme});await intercept(page);
   for(const path of ['/client-admin','/webfactory-admin']){
    await page.goto(origin+path);await page.locator('.gd-root').waitFor();await openProfile(page,es);await page.locator('.gd-profile-editor input[type=file]').waitFor();await page.waitForFunction(()=>!document.querySelector('.gd-profile-editor fieldset').disabled);
    const name=page.getByRole('textbox',{name:es?'Nombre':'Name',exact:true});await name.fill('Personal QA');await page.getByRole('textbox',{name:es?'Teléfono personal':'Personal phone',exact:true}).fill('787-555-0101');let write=profileWrite(page,'PUT');await page.getByRole('button',{name:es?'Guardar perfil':'Save profile',exact:true}).click();assert.equal((await write).status(),200);
