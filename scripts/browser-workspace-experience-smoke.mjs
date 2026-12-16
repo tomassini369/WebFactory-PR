@@ -41,7 +41,7 @@ try{
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   let role='owner',writes=0,emailConnected=false,oauthStarts=0,deliveryReason='',balanceMode=false,balanceReviewed=false,balanceClosed=false,balanceCancelled=false;const balanceActions=[]
   const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:process.env.QA_OPAQUE_REVIEW==='1'?'allow':'block',...(isWebKit?{hasTouch:true}: {})}),page=await context.newPage();const errors=[],consoleErrors=[];page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text().slice(0,1800))});page.setDefaultNavigationTimeout(pageLoadTimeout);page.on('pageerror',e=>errors.push(e.message))
-  await page.addInitScript(theme=>{if(window!==window.top)return;localStorage.setItem('webfactory-theme-v2',theme);sessionStorage.clear()},theme)
+  await page.addInitScript(theme=>{if(window!==window.top)return;for(const area of ['business','platform'])localStorage.setItem('webfactory-theme-v3-'+area,theme);sessionStorage.clear()},theme)
   await page.route('**/.netlify/functions/**',async route=>{
    if(route.request().method()==='POST'&&new URL(route.request().url()).pathname.endsWith('/client-customer-display')&&route.request().postDataJSON()?.action==='keepalive')return route.fulfill({json:{ok:true}});
   const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/').at(-1)
