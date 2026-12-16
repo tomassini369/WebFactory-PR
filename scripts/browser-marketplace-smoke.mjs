@@ -185,7 +185,12 @@ try{
  const settled=request=>pendingSessions.delete(request)
  page.on('requestfinished',settled)
  page.on('requestfailed',settled)
- const waitForSessions=()=>Promise.all([...pendingSessions].map(async request=>(await request.response())?.finished()))
+ const waitForSessions=async()=>{
+  // getUser holds this lock across both refresh POST and session GET.
+  // A snapshot of pending requests can be empty between the two.
+  await page.evaluate(async()=>{if(navigator.locks)await navigator.locks.request('webfactory-auth-refresh',()=>{})})
+  await Promise.all([...pendingSessions].map(async request=>(await request.response())?.finished()))
+ }
  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())documents++})
  await page.route('**/.netlify/functions/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,user:null,entries:[],truncated:false})}))
  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root').waitFor();const baseline=documents
@@ -222,7 +227,7 @@ try{
  await waitForSessions();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-premium-home').waitFor();await noOverflow(page)
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
  assert.equal(await page.locator('.wf-hero-media video').count(),0)
- await page.emulateMedia({reducedMotion:'no-preference'});await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('.wf-hero-media video').waitFor();assert.equal(await page.locator('.wf-hero-media video source').first().getAttribute('src'),'/media/webfactory-hero-original.mp4')
- await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
+ await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('.wf-hero-media video').waitFor();assert.equal(await page.locator('.wf-hero-media video source').first().getAttribute('src'),'/media/webfactory-hero-original.mp4')
+ await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

@@ -13,6 +13,10 @@ for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').spli
  try{for(const route of ['client-admin','webfactory-admin','cuenta']){
  requests=0;await page.goto(`http://127.0.0.1:${port}/${route}`);const form=page.locator('.wf-login-form:not([inert]):visible');await form.waitFor();const email=form.locator('input[type=email]'),password=form.locator('input[type=password]'),button=form.locator(':scope>button');await email.fill('fixture@example.invalid');await password.fill('isolated fixture password');await email.focus();assert.equal(await form.locator('.input-line').count(),0);assert.notEqual(await email.evaluate(e=>getComputedStyle(e).outlineStyle),'none');await page.mouse.move(0,0);await page.evaluate(()=>document.activeElement?.blur());const idleBackground=await button.evaluate(e=>getComputedStyle(e).backgroundColor);assert.equal(idleBackground,'rgb(23, 23, 23)');
  for(const failure of [401,503]){
+  if(route==='cuenta'&&failure===503){
+   assert.equal(await password.inputValue(),'','A rejected consumer password must be cleared');
+   await password.fill('isolated fixture password');
+  }
   gate=new Promise(r=>release=r);
   await Promise.all([page.waitForRequest(r=>new URL(r.url()).pathname.endsWith('/portal-login')),button.click()]);
   assert.equal(await button.getAttribute('aria-busy'),'true');assert(await button.isDisabled());

@@ -85,7 +85,12 @@ try{
  write=profileWrite(page,'PUT');await page.getByRole('combobox',{name:'Idioma',exact:true}).selectOption('en');assert.equal((await write).status(),200);
  write=profileWrite(page,'PUT');await setPortalLanguage(page,'es');assert.equal((await write).status(),200);
  const nextTheme=await page.getByRole('combobox',{name:'Modo de apariencia',exact:true}).inputValue()==='dark'?'light':'dark';write=profileWrite(page,'PUT');await page.getByRole('combobox',{name:'Modo de apariencia',exact:true}).selectOption(nextTheme);assert.equal((await write).status(),200);
- await page.reload();await page.locator('.gd-root').waitFor();await selectPortalSection(page,'Personalización');assert.equal(await page.getByRole('combobox',{name:'Idioma',exact:true}).inputValue(),'es');assert.equal(await page.getByRole('combobox',{name:'Modo de apariencia',exact:true}).inputValue(),nextTheme);await openProfile(page,true);await section(page,true,'Datos personales');
+ await page.reload();await page.locator('.gd-root').waitFor();await selectPortalSection(page,'Personalización');assert.equal(await page.getByRole('combobox',{name:'Idioma',exact:true}).inputValue(),'es');assert.equal(await page.getByRole('combobox',{name:'Modo de apariencia',exact:true}).inputValue(),nextTheme);await openProfile(page,true);
+ const personal=page.locator('.gd-profile-sections').getByRole('button',{name:'Datos personales',exact:true});
+ await personal.waitFor();
+ if(await personal.getAttribute('aria-current')!=='page')await personal.click();
+ await page.waitForFunction(()=>document.querySelector('.gd-profile-editor fieldset')?.disabled===false);
+ assert.equal(await personal.getAttribute('aria-current'),'page');
  // Replay the genuine snapshot already loaded by a stale editor without
  // depending on which of two foreground windows a headless engine keeps visible.
  assert(firstState.snapshot,'First editor loaded a profile snapshot');const stale={replay:firstState.snapshot};
