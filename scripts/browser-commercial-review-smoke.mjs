@@ -9,9 +9,13 @@ try{
  for(const role of ['owner','employee']){
   const browser=await launchBrowser()
   try{
-  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',error=>errors.push(error.message))
+  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'}),errors=[];page.on('pageerror',error=>errors.push(error.message))
+  await page.addInitScript(()=>localStorage.setItem('webfactory-language','es'))
   await page.goto((process.env.QA_ORIGIN||`http://127.0.0.1:${port}`)+'/design-preview/portal/preview.html?role='+role)
-  await page.locator('.gd-client-dashboard').waitFor();await setPortalLanguage(page,'en')
+  await page.locator('.gd-client-dashboard').waitFor()
+  await page.locator('html[lang="es"]').waitFor({state:'attached'})
+  await setPortalLanguage(page,'en')
+  await page.locator('html[lang="en"]').waitFor({state:'attached'})
   assert.equal(await page.locator('.design-review-banner').count(),1)
   assert.equal(await page.locator('.wf-workforce').count(),0)
   if(role==='employee'){

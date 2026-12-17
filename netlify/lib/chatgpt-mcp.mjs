@@ -1,3 +1,4 @@
+import {planFilters} from './chatgpt-business-directory.mjs';
 import {customerPageCsv} from './chatgpt-customer-csv.mjs';
 import {registerPlatform} from './chatgpt-platform.mjs';
 import {reportCapabilities,operationReport,comparePeriods,branchSales,customerSegment,customerHistory} from './chatgpt-reporting.mjs';
@@ -249,7 +250,7 @@ export async function serveMcp(request,grant,user,context={}){
   }
   return {receipts,nextOffset:null};
  });
- if(grant.platform)tool('wf_businesses','List businesses for an explicitly authorized platform administrator.',z.object({query:z.string().max(180).optional(),status:z.string().max(64).optional(),offset:z.number().int().min(0).optional(),limit:z.number().int().min(1).max(100).optional()}).strict(),async args=>{
+ if(grant.platform)tool('wf_businesses','Platform admin only. Filter businesses by stored plan, including trials with a known end in the next seven days. Complimentary includes all free grants, not verified pilot enrollment. No live Stripe or public visibility check. Follow nextOffset even after empty pages.',z.object({planFilter:z.enum(planFilters).optional(),query:z.string().max(180).optional(),status:z.string().max(64).optional(),offset:z.number().int().min(0).optional(),limit:z.number().int().min(1).max(100).optional()}).strict(),async args=>{
   await authorizeGrant(grant,user,'','platform',{platform:true});
   return platformBusinesses(args);
  });

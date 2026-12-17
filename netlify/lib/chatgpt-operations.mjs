@@ -1,3 +1,4 @@
+import {businessDirectory} from './chatgpt-business-directory.mjs';
 import {restoreFields} from './chatgpt-design-history.mjs';
 import {importFields} from './chatgpt-catalog.mjs';
 import {reportCapabilities} from './chatgpt-reporting.mjs';
@@ -192,9 +193,8 @@ export async function listRecords(siteId,collection,{limit=50,offset=0,query='',
  }
  return pageResult(null);
 }
-export async function platformBusinesses({query='',status,limit=100,offset=0}={}){
- const rows=[];let scanned=0;
- const needle=query.trim().toLowerCase();for await(const page of clientSiteStore().list({prefix:'sites/',paginate:true})){for(const blob of page.blobs||[]){if(scanned++<offset)continue;
- if(rows.length>=limit||scanned>offset+200)return {businesses:rows,nextOffset:scanned-1};const s=await clientSiteStore().get(blob.key,{type:'json'});if(s?.siteId&&blob.key==='sites/'+s.siteId+'.json'&&(!status||s.status===status)&&[s.siteId,s.business?.name,s.slug].some(v=>String(v||'').toLowerCase().includes(needle)))rows.push({siteId:s.siteId,name:s.business?.name,slug:s.slug,status:s.status,subscriptionStatus:s.servicePlan?.subscriptionStatus,billingModel:s.servicePlan?.billingModel,ownerEmail:s.members?.find(m=>m.role==='owner')?.email});}}return {businesses:rows,nextOffset:null};}
+export async function platformBusinesses(options){
+ return businessDirectory(clientSiteStore(),options);
+}
 export async function accountingForSite(site,args){const store=clientCommerceStore();return accountingReport(await store.get(`${site.siteId}/accounting/ledger.json`,{type:'json'})||emptyLedger(),await loadAccountingTransactions(store,site.siteId),site,args.from,args.to,args.employeeId||'');}
 export function businessView(site,membership){const publicSite=publicClientSite(site);return safeOutput({...publicSite,configuration:Object.fromEntries(['business','design','features','catalog','employees','hours','paymentRules','settings','taxConfig','members','reviewSettings','music'].map(k=>[k,site[k]])),revision:site.revision,role:membership.role,integrationStatus:{googleCalendar:Boolean(site.googleCalendar?.connected),businessEmail:Boolean(site.businessEmail?.connected),stripe:Boolean(site.paymentRules?.stripeConnectedAccountId)},subscription:{status:site.servicePlan?.subscriptionStatus,model:site.servicePlan?.billingModel},portalUrl:'/client-admin',credentials:'Only available manually in WebFactory'});}
