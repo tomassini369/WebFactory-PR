@@ -147,9 +147,9 @@ export async function serveMcp(request,grant,user,context={}){
    return safeOutput(await pendingSales(site,membership));
   });
  }
- if(!grant.platform)tool('wf_schedules','Read recurring internal reports and revisions. Removed jobs expose only the revision needed for recreation. Weekly periods run Sunday to Saturday.',z.object({}).strict(),async()=>{
+ if(!grant.platform)tool('wf_schedules','Read recurring internal reports and revisions. Removed jobs expose only the revision needed for recreation. Weekly periods run Sunday to Saturday. Set diagnostics=true for counts and period coverage without report contents. Behind means a prior period, not a confirmed failure. Check paused even for failed jobs.',z.object({diagnostics:z.boolean().optional()}).strict(),async args=>{
   const {listSchedules}=await import('./chatgpt-schedules.mjs');
-  return safeOutput(await listSchedules(grant,user));
+  return safeOutput(await listSchedules(grant,user,args));
  });
  if(!grant.platform) registerDesignHistory({tool,siteId,access,user,grant,preview:redesignSite,fields:operations.redesign.fields});
  if(!grant.platform) registerCatalog({tool,access,siteId,origin});

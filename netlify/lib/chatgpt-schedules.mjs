@@ -4,24 +4,15 @@ import { admin } from '@netlify/identity';
 import { clientOAuthStore } from './client-store.mjs';
 import { getGrant, hash, oauthError } from './chatgpt-oauth.mjs';
 import { accountingForSite, authorizeGrant } from './chatgpt-operations.mjs';
-import { localDay } from './business-accounting.mjs';
+import { closedPeriod, scheduleDiagnostics } from './chatgpt-schedule-health.mjs';
+export { closedPeriod };
 import { siteEntitlement } from './subscription-billing.mjs';
 
 const prefix = 'chatgpt/schedules/';
 const capability = { ...reportCapabilities, summary: 'analytics', inventory: 'catalog', integrations: 'integrations' };
 const jobKey = (grant, kind, frequency) =>
   prefix + hash(JSON.stringify([grant.id, grant.siteId, kind, frequency])) + '.json';
-const day = (date) => date.toISOString().slice(0, 10);
-export function closedPeriod(now, timezone, frequency) {
-  const today = new Date(localDay(new Date(now).toISOString(), timezone) + 'T00:00:00Z');
-  if (frequency === 'weekly') today.setUTCDate(today.getUTCDate() - today.getUTCDay());
-  if (frequency === 'monthly') today.setUTCDate(1);
-  const to = day(new Date(+today - 86400000));
-  if (frequency === 'monthly') today.setUTCMonth(today.getUTCMonth() - 1);
-  else today.setUTCDate(today.getUTCDate() - (frequency === 'weekly' ? 7 : 1));
-  return { from: day(today), to };
-}
-export async function listSchedules(grant, user) {
+export async function listSchedules(grant, user, { diagnostics = false } = {}) {
   if (grant.platform) throw oauthError('Merchant grant required.', 403);
   const db = clientOAuthStore(),
     jobs = [];
@@ -29,16 +20,19 @@ export async function listSchedules(grant, user) {
   const {membershipAllowsCapability}=await import('../../shared/membership-plans.mjs');
   for(const kind of Object.keys(capability)){
     if(!membershipAllowsCapability(site,capability[kind]))continue;
-    const rows=await Promise.all(['daily','weekly','monthly'].map(frequency=>
+    const frequencies = ['daily','weekly','monthly'];
+    const rows=await Promise.all(frequencies.map(frequency=>
       db.get(jobKey(grant,kind,frequency),{type:'json'})));
     if(!rows.some(Boolean))continue;
     await authorizeGrant(grant,user,grant.siteId,capability[kind]);
-    for(const row of rows){
+    for(const [index, row] of rows.entries()){
+      if (row?.frequency !== frequencies[index]) continue;
       if(!row||row.grantId!==grant.id||row.siteId!==grant.siteId||row.kind!==kind)continue;
       const {frequency,revision,paused,threshold,lastRun,latest}=row;
       jobs.push(row.removed?{kind,frequency,revision,removed:true}:{kind,frequency,revision,paused,threshold,lastRun,latest});
     }
   }
+  if (diagnostics) return scheduleDiagnostics(jobs, site.settings?.timezone || 'America/Puerto_Rico');
   return { jobs };
 }
 export async function changeSchedule(grant, user, input, remove) {
