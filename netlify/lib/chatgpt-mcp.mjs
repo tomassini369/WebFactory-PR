@@ -1,7 +1,7 @@
 import {customerPageCsv} from './chatgpt-customer-csv.mjs';
 import {registerPlatform} from './chatgpt-platform.mjs';
 import {reportCapabilities,operationReport,comparePeriods,branchSales,customerSegment,customerHistory} from './chatgpt-reporting.mjs';
-import {moves,previewMoves,previewAbsence,absenceFields} from './chatgpt-agenda.mjs';
+import {moves,batchStatus,previewMoves,previewAbsence,absenceFields} from './chatgpt-agenda.mjs';
 import {registerDesignHistory} from './chatgpt-design-history.mjs';
 import {registerCatalog} from './chatgpt-catalog.mjs';
 import {registerMarketplace} from './chatgpt-marketplace.mjs';
@@ -107,7 +107,7 @@ export async function serveMcp(request,grant,user,context={}){
    if(args.includeBalances)await access(args,'payments');
    return safeOutput(await customerHistory(site,args));
   });
-  tool('wf_operations_report','Internal work list. Upcoming covers 24 hours. Unpaid and exceptions show local flags, not proof of provider status. Productivity counts appointments by employee and location in the last closed local period. No notifications sent. Follow nextOffset with unchanged snapshot and asOf for remaining rows.',z.object({...page,limit:z.number().int().min(1).max(100).default(100),snapshot,asOf:z.number().int().positive().optional(),kind:z.enum(Object.keys(reportCapabilities)),frequency:z.enum(['daily','weekly','monthly']).default('weekly')}).strict(),async args=>{
+  tool('wf_operations_report','Internal work list. Upcoming covers 24 hours. Unpaid and exceptions show local flags, not proof of provider status. Productivity counts appointments by employee and location in the last closed local period. Productivity and upcoming accept employeeId and locationId. Productivity totals cover all matching groups before pagination. No notifications sent. Follow nextOffset with unchanged snapshot and asOf for remaining rows.',z.object({...page,limit:z.number().int().min(1).max(100).default(100),snapshot,asOf:z.number().int().positive().optional(),kind:z.enum(Object.keys(reportCapabilities)),employeeId:z.string().trim().min(1).max(120).optional(),locationId:z.string().trim().min(1).max(120).optional(),frequency:z.enum(['daily','weekly','monthly']).default('weekly')}).strict(),async args=>{
    const {site}=await access(args,reportCapabilities[args.kind]);
    const {closedPeriod}=await import('./chatgpt-schedules.mjs');
    if(args.offset && (!args.asOf || !args.snapshot))throw oauthError('Resume with snapshot and asOf.');
@@ -123,11 +123,11 @@ export async function serveMcp(request,grant,user,context={}){
    const {site}=await access(args,'bookings');
    return previewMoves(site,grant,args.moves);
   });
-  tool('wf_reschedule_status','Inspect the per-booking results of this connection’s batch. Supply the confirmationId as actionId. Do not retry uncertain changes until checked.',z.object({actionId:z.string().regex(/^[a-f0-9-]{36}$/)}).strict(),async args=>{
-   await access(args,'bookings');
+  tool('wf_reschedule_status','Read this connection’s batch using confirmationId as actionId. Results are the saved receipt. Current compares live booking times to the request, even after interruption. A match does not prove execution or delivery. Never automatically retry. Review uncertain bookings in the portal.',z.object({actionId:z.string().regex(/^[a-f0-9-]{36}$/)}).strict(),async args=>{
+   const {site}=await access(args,'bookings');
    const p=await clientOAuthStore().get(proposalKey(args.actionId),{type:'json'});
-   if(!p||p.operation!=='reschedule_batch'||p.grantId!==grant.id||p.userId!==user.id||p.siteId!==grant.siteId)throw oauthError('Batch unavailable.',404);
-   return {status:p.status,results:p.result?.results||[]};
+   if(!p||p.id!==args.actionId||p.operation!=='reschedule_batch'||p.grantId!==grant.id||p.userId!==user.id||p.siteId!==grant.siteId)throw oauthError('Batch unavailable.',404);
+   return batchStatus(site,p);
   });
   tool('wf_storefront_pending','Owner only. Local unpaid storefront Stripe checkouts, amountTotal in minor currency units. Follow nextOffset even if items is empty. The provider must verify payment before cancellation. Never repeat payment based on this list.',z.object({offset:z.number().int().min(0).default(0)}).strict(),async args=>{
    const {site,membership}=await access(args,'payments');

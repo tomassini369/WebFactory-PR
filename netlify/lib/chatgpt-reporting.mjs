@@ -15,10 +15,16 @@ const byTime=(a,b)=>Date.parse(a.start)-Date.parse(b.start);
 // Only explicit projections can go to the recurring report store.
 export async function operationReport(site,kind,period,now=Date.now(),paging){
   if(!Object.hasOwn(reportCapabilities,kind))throw oauthError('Unknown report.');
-  const db=clientCommerceStore(),rows=await loadAccountingTransactions(db,site.siteId);
+  const {employeeId,locationId}=paging||{};
+  if((employeeId||locationId)&&!['productivity','upcoming'].includes(kind))
+    throw oauthError('Employee and location filters require productivity or upcoming.');
+  const db=clientCommerceStore(),records=await loadAccountingTransactions(db,site.siteId);
+  const rows=(employeeId||locationId)?records.filter(row=>
+    (!employeeId||row.employeeId===employeeId)&&(!locationId||row.locationId===locationId)):records;
+  const filters=employeeId||locationId?{filters:{employeeId:employeeId||null,locationId:locationId||null}}:{};
   const project=(meta,field,items)=>{
     if(!paging)return {...meta,[field]:items.slice(0,100),truncated:items.length>100};
-    const {report,snapshot,nextOffset}=reportPage({kind,asOf:now,...meta,[field]:items},paging);
+    const {report,snapshot,nextOffset}=reportPage({kind,asOf:now,...filters,...meta,[field]:items},paging);
     return {...report,snapshot,nextOffset,truncated:nextOffset!==null};
   };
   const timezone=site.settings?.timezone||'America/Puerto_Rico';
@@ -38,7 +44,13 @@ export async function operationReport(site,kind,period,now=Date.now(),paging){
       groups.set(id,item);
     }
     const all=[...groups.values()].sort((a,b)=>b.completed-a.completed);
-    return project({from:period.from,to:period.to,groupCount:all.length},'groups',all);
+    const meta={from:period.from,to:period.to,groupCount:all.length};
+    if(paging){
+      const totals={total:0,completed:0,noShows:0,cancelled:0};
+      for(const group of all)for(const field of Object.keys(totals))totals[field]+=group[field];
+      meta.totals=totals;
+    }
+    return project(meta,'groups',all);
   }
   if(kind==='upcoming'){
     const until=now+24*3600000;

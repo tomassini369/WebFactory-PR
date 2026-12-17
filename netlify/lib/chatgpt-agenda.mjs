@@ -1,3 +1,4 @@
+import { inspectBatchTimes } from './chatgpt-batch-status.mjs';
 import { absenceWindow } from './booking-engine.mjs';
 import { reservationBlocks } from './booking-reservation-cache.mjs';
 import { bookingSlotLockKey } from './booking-date-index.mjs';
@@ -19,6 +20,15 @@ export const moves=z.array(z.object({
 }).strict()).min(1).max(5).refine(rows=>new Set(rows.map(r=>r.transactionId)).size===rows.length);
 
 const read=(site,id)=>clientCommerceStore().get(commerceKey(site.siteId,'bookings',id),{type:'json'});
+export async function batchStatus(site, proposal) {
+  const receipt={status:proposal.status,results:proposal.result?.results||[]};
+  if(!['processing','review_required','completed'].includes(proposal.status))return receipt;
+  const parsed=moves.safeParse(proposal.input?.moves);
+  if(!parsed.success||proposal.siteId!==site.siteId)throw oauthError('Batch unavailable.',404);
+  const current=await inspectBatchTimes(site.siteId,parsed.data,id=>read(site,id));
+  return {...receipt,current,automaticRetryAllowed:false};
+}
+
 export async function checkBookingLink(site,row,id){
   if(!row?.calendarToken||row.siteId!==site.siteId||row.transactionId!==id||row.kind!=='booking')
     throw oauthError('Booking unavailable.',409);
