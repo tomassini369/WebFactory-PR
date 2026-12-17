@@ -1,3 +1,4 @@
+import { previewMargins } from './chatgpt-margin.mjs';
 import {csvColumns,catalogCsv,catalogRows,catalogItem} from './catalog-export.mjs';
 import { z } from 'zod';
 import { oauthError } from './chatgpt-oauth.mjs';
@@ -128,13 +129,19 @@ export function registerCatalog({tool,access,siteId,origin}) {
       }
       return {...page,items};
     });
-  tool('wf_preview_prices','Preview a percent price change for one catalog type. No write. Review the exact changes before using wf_patch_catalog. Positive increases, negative reduces.',
-    z.object({siteId,type,percent:z.number().min(-100).max(1000).multipleOf(0.01),includeInactive:z.boolean().default(false)}).strict(),async args=>{
+  tool('wf_preview_prices','Preview a percent price change for one catalog type. Optional itemIds restrict the preview and changes to those items. No write. Review the exact changes before using wf_patch_catalog. Positive increases, negative reduces. Optional unitCosts with costCents per selected item calculate gross profit and margin before and after, excluding tax and fees. Zero revenue has null margin. Omitted costs are not estimated. Costs are not saved to the catalog.',
+    z.object({siteId,type,percent:z.number().min(-100).max(1000).multipleOf(0.01),
+      itemIds:z.array(common.id).min(1).max(100).optional(),
+      unitCosts:z.array(z.object({itemId:common.id,costCents:z.number().int().min(0).max(100000000)}).strict()).min(1).max(100).optional(),
+      includeInactive:z.boolean().default(false)}).strict(),async args=>{
       const {site}=await access(args,'catalog');
       const rows=(site.catalog||[]).filter(row=>row.type===args.type && (args.includeInactive || row.active!==false));
       if (rows.length>100 || new Set(rows.map(row=>row.id)).size!==rows.length) throw oauthError('Review catalog identifiers or size.',409);
+      const selected=args.itemIds ? new Set(args.itemIds) : null;
+      if(selected && (selected.size!==args.itemIds.length || rows.filter(row=>selected.has(row.id)).length!==selected.size))
+        throw oauthError('Select unique items of the requested type and active status.',400);
       const factor=10000+Math.round(args.percent*100);
-      const prices=rows.map(row=>{
+      const prices=rows.filter(row=>!selected || selected.has(row.id)).map(row=>{
         const cents=catalogPriceCents(row.price);
         if (!Number.isSafeInteger(cents*factor) || cents>100000000 || !row.id) throw oauthError('Review catalog price or ID.',409);
         const price=Math.round(cents*factor/10000)/100;
@@ -142,6 +149,8 @@ export function registerCatalog({tool,access,siteId,origin}) {
         return {itemId:row.id,previous:cents/100,price};
       });
       const changes=prices.filter(x=>x.previous!==x.price).map(x=>({itemId:x.itemId,fields:{price:x.price}}));
-      return {revision:site.revision,prices,changes};
+      const result={revision:site.revision,prices,changes};
+      if(args.unitCosts)result.margins=previewMargins(prices,args.unitCosts);
+      return result;
     });
 }
