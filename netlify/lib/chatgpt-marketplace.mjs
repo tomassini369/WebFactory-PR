@@ -234,13 +234,13 @@ export function registerMarketplace({ tool, grant, user, origin, access, siteId 
   );
   tool(
     'wf_messages',
-    'Owner inbox with optional contact name and unread filters within its current window, or one direct conversation. Check truncated and use nextBefore for history. Does not mark read.' + untrusted,
-    z.object({ siteId, id: thread.optional(), before: sent.optional(), query: z.string().trim().min(1).max(100).optional(), unreadOnly: z.boolean().optional() }).strict(),
+    'Owner inbox with optional contact name and unread filters, or one direct conversation. For inbox searches pass nextOffset as inboxOffset until null, even after empty pages. Sort within each page only. For one thread use nextBefore for history. Does not mark read.' + untrusted,
+    z.object({ siteId, id: thread.optional(), before: sent.optional(), inboxOffset: z.number().int().nonnegative().optional(), query: z.string().trim().min(1).max(100).optional(), unreadOnly: z.boolean().optional() }).strict(),
     async (args) => {
       const { site } = await access(args, 'marketing');
       if (args.before && !args.id) throw oauthError('Choose a conversation.');
-      if (args.id && (args.query || args.unreadOnly)) throw oauthError('Filters apply to the inbox only.');
-      const result = await call(site, messages, { id: args.id, before: args.before });
+      if (args.id && (args.query || args.unreadOnly || args.inboxOffset !== undefined)) throw oauthError('Filters apply to the inbox only.');
+      const result = await call(site, messages, { id: args.id, before: args.before, inboxOffset: args.inboxOffset });
       if (!args.id && (args.query || args.unreadOnly)) {
         const query = args.query?.toLowerCase();
         result.conversations = result.conversations.filter(row =>
