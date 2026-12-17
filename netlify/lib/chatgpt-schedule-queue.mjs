@@ -10,7 +10,8 @@ export async function processScheduleQueue(db, prefix, runJob, now = Date.now) {
     for (const { key } of page.blobs) {
       if (cursor?.last && key <= cursor.last) continue;
       try {
-        await runJob(key);
+        // runJob records report failures on the row. Storage errors throw instead.
+        if ((await runJob(key)) === 'failed') failures++;
       } catch {
         // Do not include tenant keys or provider responses in platform logs.
         failures++;
@@ -22,5 +23,5 @@ export async function processScheduleQueue(db, prefix, runJob, now = Date.now) {
     }
   }
   if (resumeAfter || cursor?.last) await db.setJSON(cursorKey, { last: resumeAfter });
-  if (failures) throw new Error('Scheduled jobs with unhandled failures: ' + failures);
+  if (failures) throw new Error('Scheduled jobs with failures: ' + failures);
 }
