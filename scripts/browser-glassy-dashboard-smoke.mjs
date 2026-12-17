@@ -218,7 +218,22 @@ try{
  assert.equal((await appearance(new Request(assetUrl))).status,404);
  await reader.context.close();console.log('PASS upload, optimized private image, concurrent-session conflict, reload and deletion');
  // Employee keeps personal appearance while owner destinations remain absent.
- role='employee';const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();await intercept(page);await page.goto(origin+'/client-admin');await workspaceReady(page);await page.locator('.gd-menu-toggle').click();assert.equal(await page.locator('.gd-navigation').getByRole('button',{name:'Business settings',exact:true}).count(),0);await page.keyboard.press('Escape');await context.close();
+ await browser.close();
+ browser=await launchBrowser();
+ role='employee';
+ const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+ const page=await context.newPage();
+ await page.addInitScript(()=>localStorage.setItem('webfactory-language','en'));
+ await intercept(page);
+ await page.goto(origin+'/client-admin');
+ await workspaceReady(page);
+ await page.locator('.gd-menu-toggle').click();
+ const navigation=page.locator('.gd-navigation');
+ await navigation.getByRole('button',{name:'View appointments',exact:true}).waitFor();
+ assert.equal(await navigation.getByRole('button',{name:'Business settings',exact:true}).count(),0);
+ await page.keyboard.press('Escape');
+ await navigation.waitFor({state:'hidden'});
+ await context.close();
  console.log('PASS employee role-aware navigation')
  }
 }
