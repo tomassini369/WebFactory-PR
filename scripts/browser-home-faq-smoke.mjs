@@ -12,7 +12,7 @@ try {
   try{
    for(const theme of ['dark','light'])for(const lang of ['en','es']){
     const context=await browser.newContext(options);
-    await context.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);
+    await context.addInitScript(t=>localStorage.setItem('webfactory-theme-v3-platform',t),theme);
     const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/crear');await page.locator('.wf-h-header').waitFor();
     const mobile=label.startsWith('mobile'),menu=page.locator('.wf-public-menu > button');
@@ -27,7 +27,15 @@ try {
     assert.equal(await page.locator('#faq').count(),1);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.wfTheme),theme);
-    assert.equal(await page.locator('#faq summary').first().innerText(),lang==='es'?'¿Puedo vender y recibir citas?\n+':'Can I sell and accept bookings?\n+');
+    const first=page.locator('#faq details').first();
+    const summary=first.locator('summary');
+    assert.equal(await summary.evaluate(node=>node.firstChild.textContent.trim()),lang==='es'?'¿Puedo vender y recibir citas?':'Can I sell and accept bookings?');
+    assert.equal(await summary.locator('span[aria-hidden="true"]').innerText(),'+');
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await first.locator('p').waitFor({state:'visible'});
+    await page.keyboard.press('Enter');
+    await first.locator('p').waitFor({state:'hidden'});
     assert.deepEqual(errors,[]);
     console.log(`FAQ verified: ${label}, ${theme}, ${lang}`);await context.close();
    }

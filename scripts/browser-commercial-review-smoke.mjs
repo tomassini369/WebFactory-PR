@@ -4,9 +4,11 @@ import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
 const engine=process.env.QA_ENGINE||'chromium',port=Number(process.env.QA_PORT||5333)
 const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
-const browser=await(engine==='webkit'?webkit:chromium).launch({...(engine==='webkit'?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{})),...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})})
+const launchBrowser=()=>(engine==='webkit'?webkit:chromium).launch({...(engine==='webkit'?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{})),...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})})
 try{
  for(const role of ['owner','employee']){
+  const browser=await launchBrowser()
+  try{
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',error=>errors.push(error.message))
   await page.goto((process.env.QA_ORIGIN||`http://127.0.0.1:${port}`)+'/design-preview/portal/preview.html?role='+role)
   await page.locator('.gd-client-dashboard').waitFor();await setPortalLanguage(page,'en')
@@ -21,6 +23,6 @@ try{
   const blocked=await page.evaluate(async()=>{try{await fetch('/.netlify/functions/client-admin',{method:'PATCH',body:'{}'});return ''}catch(error){return error.message}});assert.match(blocked,/disabled.*Training/);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[])
   console.log('PASS isolated phone review',engine,role)
-  await page.close()
+  }finally{await browser.close()}
  }
-}catch(error){console.error('::error title=Isolated commercial review::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}
+}catch(error){console.error('::error title=Isolated commercial review::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{if(server)await new Promise(resolve=>server.httpServer.close(resolve))}
