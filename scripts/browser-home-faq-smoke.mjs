@@ -17,7 +17,13 @@ try {
     await page.goto(origin+'/crear');await page.locator('.wf-h-header').waitFor();
     const mobile=label.startsWith('mobile'),menu=page.locator('.wf-public-menu > button');
     await menu.click();
-    if(lang==='es')await page.getByRole('button',{name:'ES',exact:true}).click();
+    if(lang==='es'){
+     const language=page.getByRole('switch',{name:'English language',exact:true});
+     await language.focus();
+     await page.keyboard.press('Space');
+     await page.getByRole('switch',{name:'Idioma inglés',exact:true}).waitFor();
+    }
+    assert.equal(await page.locator('html').getAttribute('lang'),lang);
     const link=page.locator('.wf-public-dropdown').getByRole('link',{name:'FAQ',exact:true});
     assert(await link.isVisible());assert.equal(await link.getAttribute('href'),'#faq');
     if(mobile)assert((await link.boundingBox()).height>=44);

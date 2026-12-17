@@ -1,3 +1,4 @@
+import { processScheduleQueue } from './chatgpt-schedule-queue.mjs';
 import { operationReport, reportCapabilities } from './chatgpt-reporting.mjs';
 import { admin } from '@netlify/identity';
 import { clientOAuthStore } from './client-store.mjs';
@@ -151,21 +152,5 @@ export async function runJob(key, now = Date.now(), lookup = (id) => admin.getUs
     : 'changed';
 }
 export async function runSchedules() {
-  const db = clientOAuthStore(),
-    deadline = Date.now() + 20000;
-  const cursorKey = 'chatgpt/job-position.json';
-  const cursor = await db.get(cursorKey, { type: 'json' });
-  let last = null;
-  for await (const page of db.list({ prefix, paginate: true })) {
-    for (const { key } of page.blobs) {
-      if (cursor?.last && key <= cursor.last) continue;
-      await runJob(key);
-      last = key;
-      if (Date.now() >= deadline) {
-        await db.setJSON(cursorKey, { last });
-        return;
-      }
-    }
-  }
-  if (cursor?.last) await db.setJSON(cursorKey, { last: null });
+  await processScheduleQueue(clientOAuthStore(), prefix, runJob);
 }
