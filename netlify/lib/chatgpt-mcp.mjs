@@ -1,3 +1,4 @@
+import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
 import {planFilters} from './chatgpt-business-directory.mjs';
 import {customerPageCsv} from './chatgpt-customer-csv.mjs';
 import {registerPlatform} from './chatgpt-platform.mjs';
@@ -59,10 +60,18 @@ export function businessActionResult(value,origin){
 export async function serveMcp(request,grant,user,context={}){
  if(!grant.scopes.includes('webfactory.read'))throw oauthError('Read scope is required.',403);
  const origin=new URL(request.url).origin;
- await authorizeGrant(grant,user,grant.siteId);
+ const {site:catalogSite}=await authorizeGrant(grant,user,grant.siteId);
+ const allowed=capability=>grant.platform||membershipAllowsCapability(catalogSite,capability);
+ // Mixed reports and record collections still authorize each selection at dispatch.
+ const readCapabilities={
+  wf_pos_status:'pos',wf_pos_pending:'pos',wf_storefront_pending:'payments',
+  wf_compare_periods:'analytics',wf_branch_sales:'analytics',wf_accounting:'analytics'
+ };
  const server=new McpServer({name:'WebFactory PR',version:'1.0.0'});
  const out=value=>({content:[{type:'text',text:JSON.stringify(value)}]});
- function tool(name,description,schema,callback,propose=false,execute=false,external=false){server.registerTool(name,{description,inputSchema:schema,annotations:{readOnlyHint:!propose,destructiveHint:execute,idempotentHint:!propose,openWorldHint:external},_meta:{...(['wf_import_chat_image','wf_import_promotion_media'].includes(name)?{'openai/fileParams':['file']}:{}),securitySchemes:[{type:'oauth2',scopes:execute?['webfactory.read','webfactory.execute']:propose?['webfactory.read','webfactory.propose']:['webfactory.read']}]}},async args=>{try{
+ function tool(name,description,schema,callback,propose=false,execute=false,external=false){
+  if(readCapabilities[name]&&!allowed(readCapabilities[name]))return;
+  server.registerTool(name,{description,inputSchema:schema,annotations:{readOnlyHint:!propose,destructiveHint:execute,idempotentHint:!propose,openWorldHint:external},_meta:{...(['wf_import_chat_image','wf_import_promotion_media'].includes(name)?{'openai/fileParams':['file']}:{}),securitySchemes:[{type:'oauth2',scopes:execute?['webfactory.read','webfactory.execute']:propose?['webfactory.read','webfactory.propose']:['webfactory.read']}]}},async args=>{try{
   const value=await callback(args);
   const actionResult=propose||['wf_action_status','wf_get_proposal','wf_image_upload_status'].includes(name);
   return out(!grant.platform&&actionResult?businessActionResult(value,origin):value);
@@ -163,8 +172,8 @@ export async function serveMcp(request,grant,user,context={}){
   const file=z.object({
     download_url:z.string().max(8192),file_id:z.string().min(1).max(256),file_name:z.string().max(256).optional(),mime_type:z.string().max(100).optional()
    }).strict();
-  if(!grant.platform)tool('wf_import_promotion_media','Stage one image or H.264 MP4 up to 60 seconds and 4 MiB in an empty Marketplace slot. Use returned uploadId as file id. Does not publish or charge.',z.object({file,slot:z.number().int().min(0).max(3),requestId:z.string().uuid()}).strict(),args=>importPromotionMedia(grant,user,args),true,true,true);
-  tool('wf_import_chat_image','Transfer one ChatGPT image or artist/DJ MP3 up to 4 MiB into verified staging. Only use a file provided by ChatGPT, never a pasted URL. If unsupported, use prepared PUT. Inspect status before finalizing.',z.object({
+  if(!grant.platform)tool('wf_import_promotion_media','Stage one attached or generated ChatGPT image or H.264 MP4 up to 60 seconds and 4 MiB in an empty Marketplace slot. Use returned uploadId as file id. Does not publish or charge.',z.object({file,slot:z.number().int().min(0).max(3),requestId:z.string().uuid()}).strict(),args=>importPromotionMedia(grant,user,args),true,true,true);
+  tool('wf_import_chat_image','Transfer one attached or generated ChatGPT image or artist/DJ MP3 up to 4 MiB into verified staging. Only use a file provided by ChatGPT, never a pasted URL. If unsupported, use prepared PUT. Inspect status before finalizing.',z.object({
    siteId,kind,requestId:z.string().uuid(),file
   }).strict(),args=>importChatImage(grant,user,args,origin),true,true,true);
   tool('wf_prepare_image_upload','Prepare a short-lived single-use image or MP3 upload (specify kind, required for employee photos) for this business. Requires file bytes to be transferred by the client outside MCP; never pass base64 or local file paths. Does not assign the image yet.',z.object({siteId,kind:kind.optional(),requestId:z.string().uuid(),fileName:z.string().min(1).max(180),contentType:z.enum(['image/png','image/jpeg','image/webp','audio/mpeg']),size:z.number().int().min(1).max(MAX_MCP_IMAGE_BYTES),sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),args=>prepareImageUpload(grant,user,args,origin),true,true);
@@ -203,9 +212,8 @@ export async function serveMcp(request,grant,user,context={}){
   const {site}=await access(args,'bookings');
   return safeOutput(await bookingAvailabilityForMonth(site,args.serviceId,args.employeeId,args.month,args.locationId||''));
  });
- tool('wf_graph_context','Use only for complex dependency, impact, architecture, conflict or multi-system questions where a compact knowledge-graph answer can avoid broad file/data exploration. Do not call for simple reads or direct CRUD changes; use normal WebFactory tools instead. This tool is always advertised so clients can keep a stable tool catalog, but every call is read-only, re-authorized server-side, and fails closed when graph context is unavailable for the authenticated scope.',z.object({question:z.string().min(4).max(800),mode:z.enum(['bfs','dfs']).default('bfs'),depth:z.number().int().min(1).max(4).default(2),tokenBudget:z.number().int().min(200).max(1600).default(1200)}),async args=>{
-  if(grant.platform)await authorizeGrant(grant,user,'','platform',{platform:true});
-  else throw oauthError('Graph context is available in the private administrator connection.',403);
+ if(grant.platform)tool('wf_graph_context','Use only for complex dependency, impact, architecture, conflict or multi-system questions where a compact knowledge-graph answer can avoid broad file/data exploration. Do not call for simple reads or direct CRUD changes; use normal WebFactory tools instead. Administrator only. Every call is read-only, re-authorized server-side, and fails closed when graph context is unavailable for the authenticated scope.',z.object({question:z.string().min(4).max(800),mode:z.enum(['bfs','dfs']).default('bfs'),depth:z.number().int().min(1).max(4).default(2),tokenBudget:z.number().int().min(200).max(1600).default(1200)}),async args=>{
+  await authorizeGrant(grant,user,'','platform',{platform:true});
   if(!graphifyAvailable({platform:grant.platform}))throw oauthError(grant.platform?'Graph context is temporarily unavailable.':'Graph context is not enabled for this business.',503);
   return queryGraphContext({...args,platform:grant.platform,siteId:grant.siteId,authorization:request.headers.get('authorization')||''});
  });
@@ -270,12 +278,12 @@ export async function serveMcp(request,grant,user,context={}){
   return platformBusinesses(args);
  });
  if(grant.scopes.includes('webfactory.execute'))for(const [name,op] of Object.entries(operations)){
-  if(op.internal||(op.platform&&!grant.platform)||(op.merchantOnly&&grant.platform))continue;
+  if(!allowed(op.capability)||op.internal||(op.platform&&!grant.platform)||(op.merchantOnly&&grant.platform))continue;
   const directDescription=(op.description||name)+' Applies the authorized change directly. Normal actions execute immediately. Sensitive, destructive, access, billing or financial actions return confirmation_required; ask the user for the exact phrase in chat and then call wf_confirm_action. Never send the user to WebFactory to approve a direct action.';
   tool('wf_'+name,directDescription,z.object({siteId,requestId:z.string().uuid().describe('New UUID for a new instruction; reuse exactly for retries.'),input:op.fields}),args=>requestDirectAction(grant,user,{...args,operation:name},origin,request,context),true,true);
  }
  if(!grant.scopes.includes('webfactory.execute')&&grant.scopes.includes('webfactory.propose'))for(const [name,op] of Object.entries(operations)){
-  if(op.internal||(op.platform&&!grant.platform)||(op.merchantOnly&&grant.platform))continue;
+  if(!allowed(op.capability)||op.internal||(op.platform&&!grant.platform)||(op.merchantOnly&&grant.platform))continue;
   // These operations have no standalone portal executor.
   if(["schedule","agenda-batch"].includes(op.endpoint)||['restore_design','import_catalog','change_absence'].includes(name))continue;
   tool('wf_prepare_'+name,(op.description||name)+' Preview-only connection: prepare a proposal without applying it.',z.object({siteId,requestId:z.string().uuid().describe('New UUID for a new instruction; reuse exactly for retries.'),input:op.fields}),args=>prepareProposal(grant,user,{...args,operation:name},origin),true);

@@ -150,10 +150,13 @@ import {consumerKey} from './marketplace.mjs';
 function client(f){
  const rpc=async(method,params)=>{
   const res=await serveMcp(new Request(origin+'/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}),f.grant,f.user);
-  return (await res.json()).result;
+  const body=await res.json();
+  if(body.error && /unknown tool|tool .*not found/i.test(body.error.message))return {isError:true,content:[{text:body.error.message}]};
+  return body.result;
  };
  return {list:async()=>(await rpc('tools/list',{})).tools,call:async(name,args={})=>{
   const response=await rpc('tools/call',{name,arguments:args});
+  if(response.isError && /unknown tool|tool .*not found/i.test(response.content[0].text))return {error:response.content[0].text};
   return JSON.parse(response.content[0].text);
  }};
 }
@@ -365,7 +368,7 @@ test('catalog boundaries, unique tool names and execution-only schedules',async 
   return set;
  };
  const merchant=await names();
- for(const name of ['wf_businesses','wf_configuration_audit','wf_invite_trial','wf_invite_complimentary','wf_dev_workflow','wf_design_status'])assert(!merchant.has(name));
+ for(const name of ['wf_graph_context','wf_businesses','wf_configuration_audit','wf_invite_trial','wf_invite_complimentary','wf_dev_workflow','wf_design_status'])assert(!merchant.has(name));
  assert(![...merchant].some(name=>/^wf_(21st|shadcn|stitch)_/.test(name)));
  assert(merchant.has('wf_save_schedule'));
  f.grant.scopes=['webfactory.read','webfactory.propose'];
@@ -474,6 +477,9 @@ test('POS and kiosk tools enforce subscription, grant role and read-only boundar
  const reads=['wf_pos_pending','wf_pos_status'];
  for(const tier of ['basic','standard']){
   await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,servicePlan:{subscriptionStatus:'complimentary',tier}});
+  const listed=new Set((await f.list()).map(tool=>tool.name));
+  for(const name of [...reads,...controls])assert(!listed.has(name));
+  await assert.rejects(authorizeGrant(f.grant,f.user,f.site.siteId,'pos'),{status:403});
   for(const name of reads)assert((await f.call(name)).error);
   const action=await f.call('wf_configure_pos',{requestId:crypto.randomUUID(),input:{posRevision:0,cashierEnabled:true,displayEnabled:false,profile:'barber'}});
   assert(action.error);
@@ -1586,4 +1592,19 @@ test('catalog file checks current ownership and revision on each request',async 
  assert.equal((await get(url)).status,409);
  await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,members:[{email:f.user.email,role:'employee'}]});
  assert.equal((await get(url)).status,403);
+});
+
+test('merchant media and messaging stay scoped to the connected owner',async t=>{
+ const f=await marketFixture(t);
+ const names=new Set((await f.list()).map(tool=>tool.name));
+ for(const name of ['wf_import_chat_image','wf_import_promotion_media','wf_messages','wf_send_message'])assert(names.has(name),name);
+ assert(!names.has('wf_graph_context'));
+ const foreign={siteId:'tenant-b',id:f.id};
+ assert((await f.call('wf_messages',foreign)).error);
+ assert((await f.call('wf_send_message',{...foreign,text:'Private reply',requestId:crypto.randomUUID()})).error);
+ assert.equal((await f.call('wf_messages',{id:f.id})).messages.length,0);
+ f.grant.scopes=['webfactory.read'];
+ const read=new Set((await f.list()).map(tool=>tool.name));
+ assert(read.has('wf_messages'));
+ for(const name of ['wf_graph_context','wf_import_chat_image','wf_import_promotion_media','wf_send_message','wf_edit_message','wf_delete_message'])assert(!read.has(name),name);
 });

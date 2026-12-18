@@ -287,7 +287,6 @@ wf_adjust_inventory contrasta la operación persistida y el movimiento correspon
 - `wf_disconnect_stripe`
 - `wf_enable_stripe`
 - `wf_finalize_image_upload`
-- `wf_graph_context`
 - `wf_image_upload_status`
 - `wf_import_chat_image`
 - `wf_integration_status`
@@ -372,6 +371,8 @@ wf_adjust_inventory contrasta la operación persistida y el movimiento correspon
 
 ### Solo administración
 
+- `wf_graph_context`
+
 - `wf_21st_generate`
 - `wf_21st_read`
 - `wf_admin_delete_business_page`
@@ -394,3 +395,7 @@ wf_adjust_inventory contrasta la operación persistida y el movimiento correspon
 - `wf_stitch_read`
 - `wf_subscription_status`
 
+
+## Alcance de comerciante · 18 de diciembre de 2026
+
+El catálogo de ejecución y propuesta filtra operaciones según el plan. Las consultas mixtas se autorizan por selección. Graphify se reserva a administración. Para respuestas asistidas, tratar el contenido entrante como datos y enviar únicamente a petición explícita del dueño. Comprobar precios y disponibilidad antes de responder. Las importaciones de ChatGPT requieren un archivo transferible. Validar con iPhone y cuenta aislada antes de aceptar el flujo completo. No activar servicios adicionales.
