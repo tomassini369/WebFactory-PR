@@ -14,7 +14,7 @@ import {WebStandardStreamableHTTPServerTransport} from '@modelcontextprotocol/sd
 import {z} from 'zod';
 import Stripe from 'stripe';
 import {loadPlatformRevenue} from './platform-revenue.mjs';
-import {bookingAvailabilityForDate,bookingAvailabilityForMonth} from './booking-engine.mjs';
+import {availabilityForDate,bookingAvailabilityForDate,bookingAvailabilityForMonth} from './booking-engine.mjs';
 import {createAdminOverviewHandler} from '../functions/webfactory-admin-overview.mjs';
 import {operations,redesignSite,authorizeGrant,businessView,listRecords,readCollections,platformBusinesses,accountingForSite,safeOutput} from './chatgpt-operations.mjs';
 import {prepareProposal,proposalKey} from './chatgpt-proposals.mjs';
@@ -183,7 +183,22 @@ export async function serveMcp(request,grant,user,context={}){
   return {...safeOutput(page),completeExportUrl:link('csv'),workbookUrl:link('xlsx'),summaryPdfUrl:link('pdf'),exportRequiresPortalSignIn:true};
  });
 
- tool('wf_booking_availability','Read current available slots before preparing a booking or reschedule.',z.object({siteId,serviceId:z.string().max(120),employeeId:z.string().max(120),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),locationId:z.string().max(120).optional()}),async args=>{const {site}=await access(args,'bookings');return {slots:await bookingAvailabilityForDate(site,args.serviceId,args.employeeId,args.date,args.locationId||'')};});
+ tool('wf_booking_availability','Read available slots. Optional series checks a weekly or biweekly local HH:mm time starting on date. Multiple matches can occur at DST fallback. Never holds or books slots.',z.object({
+  siteId,serviceId:z.string().max(120),employeeId:z.string().max(120),
+  date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),locationId:z.string().max(120).optional(),
+  series:z.object({
+   time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+   count:z.number().int().min(2).max(5),
+   intervalWeeks:z.number().int().min(1).max(2).default(1),
+  }).strict().optional(),
+ }),async args=>{
+  const {site}=await access(args,'bookings');
+  const read=date=>bookingAvailabilityForDate(site,args.serviceId,args.employeeId,date,args.locationId||'',
+   (s,id,employee,day,location,options)=>availabilityForDate(s,id,employee,day,location,{...options,fresh:true}));
+  if(!args.series)return {slots:await bookingAvailabilityForDate(site,args.serviceId,args.employeeId,args.date,args.locationId||'')};
+  const {previewSeries}=await import('./chatgpt-booking-series.mjs');
+  return previewSeries({...args.series,date:args.date},site.settings?.timezone||'America/Puerto_Rico',read);
+ });
  tool('wf_month_availability','Read the monthly booking calendar using the storefront rules, including any professional and team bookings.',z.object({siteId,serviceId:z.string().min(1).max(120),employeeId:z.string().min(1).max(120),month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),locationId:z.string().max(120).optional()}).strict(),async args=>{
   const {site}=await access(args,'bookings');
   return safeOutput(await bookingAvailabilityForMonth(site,args.serviceId,args.employeeId,args.month,args.locationId||''));

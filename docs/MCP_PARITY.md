@@ -116,6 +116,8 @@ El remitente de business-email puede ser la cuenta conectada. Calendar puede ide
 
 ## Tercera fase · Agenda y automatizaciones
 
+- `wf_booking_availability` acepta `series` con `time` en HH:mm local, `count` de 2 a 5 e `intervalWeeks` de 1 o 2. La primera fecha cuenta. Consultar `matches` por fecha y verificar el profesional, que puede cambiar al usar `any`. Una hora repetida puede producir dos inicios UTC. Solo consulta disponibilidad, sin retener ni confirmar citas. Queda pendiente el alta recurrente.
+
 - `wf_schedules` con `diagnostics: true` devuelve conteos y cobertura del último período cerrado en la zona del negocio. Excluye bajas y contenido de informes. `current` cubre el período, `pending` carece de informe, `behind` conserva uno anterior y `unknown` indica que no se pudo comparar. `failed` tiene prioridad sobre `paused` y conserva el indicador de pausa. Un período pendiente puede estar esperando la siguiente ejecución horaria. La consulta no ejecuta tareas ni prueba la entrega externa.
 
 - wf_preview_reschedule verifica de una a cinco citas distintas en el motor de disponibilidad. Presenta horas actuales y nuevas en ISO, zona horaria e identificador de versión. No reserva espacios. No intentar permutas que dependan de liberar otros turnos.
