@@ -1,4 +1,5 @@
-import {getUser,onAuthChange} from './portal-auth'
+import {getUser} from './portal-auth'
+import {requestJson} from '../shared/http-client.mjs'
 import {useEffect,useRef,useState} from 'react'
 import {marketplaceRequest,type ConsumerProfile} from './marketplace-api'
 
@@ -17,20 +18,17 @@ export function useCatalogLikes(storefront:{siteId:string;slug:string}|undefined
    request.current?.abort()
    const controller=new AbortController()
    request.current=controller
-   void getUser().then(user=>user&&!controller.signal.aborted?marketplaceRequest('profile',undefined,controller.signal):null).then(r=>{
+   // Passive storefront reads must never renew a session or write during receipt display.
+   void requestJson('/.netlify/functions/portal-session',{method:'GET',credentials:'same-origin',cache:'no-store',signal:controller.signal},{requireOk:true})
+    .then(session=>session.user&&!controller.signal.aborted?marketplaceRequest('profile',undefined,controller.signal):null).then(r=>{
     if(!controller.signal.aborted)setProfile(r?.profile||null)
    }).catch(()=>{if(!controller.signal.aborted)setProfile(null)})
   }
-  const stop=onAuthChange(()=>{
-   request.current?.abort()
-   setProfile(null)
-   refresh()
-  })
   refresh()
   document.addEventListener('visibilitychange',refresh)
   const restore=(e:PageTransitionEvent)=>{if(e.persisted)refresh()}
   window.addEventListener('pageshow',restore)
-  return ()=>{stop();request.current?.abort();document.removeEventListener('visibilitychange',refresh);window.removeEventListener('pageshow',restore)}
+  return ()=>{request.current?.abort();document.removeEventListener('visibilitychange',refresh);window.removeEventListener('pageshow',restore)}
  },[siteId])
  const favorites=storefront?(profile?.likedItems||[]).filter(i=>i.siteId===siteId).map(i=>i.itemId):demo
  async function toggleFavorite(itemId:string){
