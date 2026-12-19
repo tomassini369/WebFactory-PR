@@ -68,7 +68,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
         if(!record||record.siteId!==site.siteId||record.kind!==kind||record.transactionId!==id||record.channel!=='kiosk')throw Object.assign(new Error('Kiosk sale unavailable.'),{status:404});
         assertCommerceAction(site,membership,record,'mark_paid');
         if(!membershipHasCapability(membership,'collect'))throw Object.assign(new Error('Collection permission required.'),{status:403});
-        return Response.json({ok:true,record:employeeCommerceRecord(record,membership)},{headers:{'Cache-Control':'private, no-store'}});
+        return Response.json({ok:true,record:{...employeeCommerceRecord(record,membership),...(['manual_ath','cash_ath'].includes(record.paymentMethod)?{paymentMethod:record.paymentMethod}:{})}},{headers:{'Cache-Control':'private, no-store'}});
       }
       const [orders, bookings, pendingPos] = await Promise.all([listRecords(siteId, "orders",getStore,record=>canAccessCommerce(site,membership,record)), listRecords(siteId, "bookings",getStore,record=>canAccessCommerce(site,membership,record)),pendingSales(siteId)]);
       const mergedOrders=[...new Map([...orders,...pendingPos].map(record=>[record.transactionId,record])).values()];

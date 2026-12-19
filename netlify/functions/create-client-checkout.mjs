@@ -130,7 +130,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
 
     const inPerson = balanceBooking ? false : kind === "booking"
       ? site.paymentRules?.bookingPayment === "in_person"
-      : site.paymentRules?.productPayment === "in_person";
+      : kiosk ? payload.paymentProvider === 'in_person' : site.paymentRules?.productPayment === "in_person";
     const subtotal = items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0);
     let taxCents = 0;
     if (balanceBooking) {
@@ -206,6 +206,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     }
     if (inPerson) {
       if(kind==='order'){
+        if(kiosk)record.paymentMethod=payload.paymentMethod==='manual_ath'?'manual_ath':'cash';
         if (kiosk && payload.paymentMethod === 'cash_ath') {
           Object.assign(record, manualSplit(payload,record.amountTotal), {paymentMethod:'cash_ath'});
         }

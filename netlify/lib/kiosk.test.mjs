@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {kioskFixture} from '../../scripts/fixtures/kiosk-fixture.mjs';
-import {kioskDeviceKey,kioskConfigKey,kioskSaleView} from './kiosk.mjs';
+import {kioskCheckoutPayload,kioskDeviceKey,kioskConfigKey,kioskSaleView} from './kiosk.mjs';
 const draft=(view,extra={})=>({action:'checkout',saleId:view.saleId,lang:'es',items:[{id:'product',quantity:1}],customer:{name:'Fixture Buyer',email:'buyer@example.invalid'},paymentProvider:'stripe',...extra});
 
 test('kiosk is disabled by default and requires a business administrator',async()=>{const f=kioskFixture();assert.equal((await (await f.admin('admin')).json()).enabled,false);assert.equal((await f.admin('create',{locationId:'branch'})).status,409);f.setRole('cashier');assert.equal((await f.admin('configure',{enabled:true})).status,403);assert.equal((await f.handler(f.request({action:'configure',siteId:'other',enabled:true}))).status,403);assert.equal(f.rows.size,0)});
@@ -33,4 +33,50 @@ test('touch keyboard is opt-in, boolean-only, owner-controlled and reaches paire
  r=await f.admin('configure',{enabled:true,touchKeyboard:false});assert.equal(r.status,200);const current=await(await f.handler(f.request(null,p.cookie))).json();assert.equal(current.presentation.touchKeyboard,false);assert.equal(current.saleId,saleId);assert.equal((await f.admin('admin')).status,200);
  const config=await f.store.get(kioskConfigKey(f.site.siteId));assert.equal(config.checkoutMode,'qr');f.setRole('employee');assert.equal((await f.admin('configure',{enabled:true,touchKeyboard:true})).status,403);
  const fresh=kioskFixture(),paired=await fresh.paired();assert.equal(paired.view.presentation.touchKeyboard,false);
+});
+
+async function saveMethods(f,orderMethods){
+ const {orderPayments}=await (await f.admin('admin')).json();
+ return f.admin('configure',{enabled:true,orderMethods,settingsVersion:orderPayments.version});
+}
+test('order methods can coexist independently from online store and appointment settings',async()=>{
+ for(const method of ['manual_ath','in_person','stripe','ath_movil']){
+  const f=kioskFixture();
+  if(method==='stripe'||method==='ath_movil')f.setMode('in_person');
+  const methods=['in_person','manual_ath','stripe','ath_movil'];
+  assert.equal((await saveMethods(f,methods)).status,200);
+  const p=await f.paired();
+  assert.deepEqual(p.view.providers,methods);
+  assert.deepEqual(p.view.bookingProviders,['stripe','ath_movil']);
+  const r=await f.handler(f.request(draft(p.view,{paymentProvider:method}),p.cookie));
+  assert.equal(r.status,200);
+  const {sale}=await r.json();
+  assert.equal(sale.status,['in_person','manual_ath'].includes(method)?'due':'pending');
+  assert.equal(sale.receipt,null);
+ }
+});
+test('manual kiosk orders without gateways require opt-in and disabled providers and splits fail closed',async()=>{
+ const f=kioskFixture();
+ f.site.paymentRules.methods={};
+ const p=await f.paired();
+ assert.deepEqual(p.view.providers,[]);
+ for(const methods of [[],['stripe'],['ath_movil'],['cash'],['in_person','in_person']])assert.equal((await saveMethods(f,methods)).status,400);
+ const {orderPayments}=await (await f.admin('admin')).json();
+ assert.equal((await saveMethods(f,['in_person'])).status,200);
+ assert.equal((await f.admin('configure',{enabled:true,orderMethods:['manual_ath'],settingsVersion:orderPayments.version})).status,409);
+ for(const extra of [{paymentProvider:'manual_ath'},{paymentProvider:'stripe'},{paymentProvider:'in_person',paymentMethod:'cash_ath'}])
+  assert.equal((await f.handler(f.request(draft(p.view,extra),p.cookie))).status,409);
+ assert.equal(f.calls(),0);
+ const result=await f.handler(f.request(draft(p.view,{paymentProvider:'in_person'}),p.cookie));
+ assert.equal((await result.json()).sale.status,'due');
+});
+test('only compatible split components reach the checkout',()=>{
+ const f=kioskFixture(),state={locationId:'branch'};
+ const payload=(extra,orderMethods)=>kioskCheckoutPayload(f.site,state,draft({},extra),{orderMethods});
+ const split={splitMethod:'manual_ath',manualCents:500,stripeCents:615};
+ assert.throws(()=>payload(split,['stripe','in_person']),{status:409});
+ assert.equal(payload(split,['stripe','manual_ath']).splitMethod,'manual_ath');
+ assert.equal(payload({...split,splitMethod:'cash'},['stripe','in_person']).splitMethod,'cash');
+ assert.equal(payload({paymentProvider:'manual_ath'},['manual_ath']).paymentMethod,'manual_ath');
+ assert.equal(payload({paymentProvider:'in_person',paymentMethod:'cash_ath',cashCents:500,athCents:615},['in_person','manual_ath']).athCents,615);
 });
