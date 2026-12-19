@@ -10,7 +10,7 @@ import { siteEntitlement } from './subscription-billing.mjs';
 
 const prefix = 'chatgpt/schedules/';
 const capability = { ...reportCapabilities, summary: 'analytics', inventory: 'catalog', integrations: 'integrations' };
-const jobKey = (grant, kind, frequency) =>
+export const jobKey = (grant, kind, frequency) =>
   prefix + hash(JSON.stringify([grant.id, grant.siteId, kind, frequency])) + '.json';
 export async function listSchedules(grant, user, { diagnostics = false } = {}) {
   if (grant.platform) throw oauthError('Merchant grant required.', 403);
@@ -76,6 +76,14 @@ export async function changeSchedule(grant, user, input, remove) {
   return { verified: true, revision: next.revision };
 }
 async function scope(db, row, lookup) {
+  if(row.source==='portal'){
+    const {reportOwner,intervals}=await import('./portal-reports.mjs');
+    const {getClientSite}=await import('./client-store.mjs');
+    if(row.kind!=='summary'||!intervals.includes(row.frequency)||!row.ownerId)throw oauthError('Invalid report.',403);
+    const site=await getClientSite(row.siteId);
+    if(reportOwner(site,await lookup(row.ownerId))!==row.grantId)throw oauthError('Report owner changed.',403);
+    return site;
+  }
   const grant = await getGrant(db, row.grantId);
   if (
     grant.platform ||

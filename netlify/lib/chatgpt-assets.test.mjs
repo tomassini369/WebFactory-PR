@@ -1608,3 +1608,22 @@ test('merchant media and messaging stay scoped to the connected owner',async t=>
  assert(read.has('wf_messages'));
  for(const name of ['wf_graph_context','wf_import_chat_image','wf_import_promotion_media','wf_send_message','wf_edit_message','wf_delete_message'])assert(!read.has(name),name);
 });
+
+test('portal schedules use owner permissions independently of MCP and reject stale edits',async t=>{
+ const f=await marketFixture(t)
+ const {createReportSchedules}=await import('../functions/client-report-schedules.mjs')
+ const handler=createReportSchedules(async()=>({site:await getClientSite(f.site.siteId),user:f.user}))
+ const url='https://webfactorypr.com/.netlify/functions/client-report-schedules?siteId=tenant-a'
+ const change=(action,revision)=>handler(new Request(url,{method:'POST',headers:{origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({action,frequency:'weekly',revision})}))
+ assert.equal((await change('enable',0)).status,200)
+ assert.equal((await change('pause',0)).status,409)
+ assert.equal((await change('pause',1)).status,200)
+ assert.equal((await change('enable',2)).status,200)
+ const path=[...f.rows.keys()].find(k=>k.includes('chatgpt/schedules/')).split('/').slice(1).join('/')
+ assert.equal(await runJob(path,Date.parse('2026-12-13T05:00:00Z'),async()=>f.user),'completed')
+ const {jobs}=await (await handler(new Request(url))).json()
+ assert.equal(jobs.find(j=>j.frequency==='weekly').latest.to,'2026-12-12')
+ await clientSiteStore().setJSON('sites/tenant-a.json',{...f.site,members:[]})
+ assert.equal((await change('enable',3)).status,403)
+ assert.equal(await runJob(path,Date.now(),async()=>f.user),'failed')
+})
