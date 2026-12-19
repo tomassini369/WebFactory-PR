@@ -427,7 +427,7 @@ async function validateMusic(input,siteId) {
 
 async function validatePageImages(site,patch,assetMetadata=key=>clientAssetStore().getMetadata(key)){
   const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
-  const keys=value=>[value.business?.logoAssetKey,value.business?.heroAssetKey,...(value.business?.galleryAssetKeys||[]),...(value.catalog||[]).map(item=>item.imageAssetKey)].filter(Boolean);
+  const keys=value=>[value.business?.logoAssetKey,value.business?.heroAssetKey,...(value.business?.aboutAssetKeys||[]),...(value.business?.galleryAssetKeys||[]),...(value.catalog||[]).map(item=>item.imageAssetKey)].filter(Boolean);
   const oldKeys=new Set(keys(site));
   for(const key of new Set(keys(patch))){
     // Existing legacy Builder assets can be retained, never attached from another draft.
@@ -452,6 +452,10 @@ export async function applyPageContent(site,business,page,assetMetadata){
     else invalid();
   }
   if(new Set(page.gallery).size!==page.gallery.length) invalid();
+  if(page.about!==undefined){
+    if(!Array.isArray(page.about)||page.about.length!==2||page.about.some(key=>typeof key!=='string'||key.length>700))invalid();
+    business.aboutAssetKeys=page.about.slice();
+  }
   business.heroAssetKey=page.hero;
   business.galleryAssetKeys=assets;
   business.galleryLayout={template:site.design?.templateSlug||'',slots};

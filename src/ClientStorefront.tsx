@@ -44,7 +44,7 @@ const formatHours=(hours:any,lang:'es'|'en')=>{
   return `${label(first[0])}–${label(last[0])} · ${first[1].open}–${first[1].close}`
 }
 
-export default function ClientStorefront({slug,previewSite,previewLanguage='en'}:{slug:string;previewSite?:StorefrontSite;previewLanguage?:'es'|'en'}){
+export default function ClientStorefront({slug,previewSite,previewLanguage='en',onPageEdit}:{onPageEdit?:import('./TemplateLayout').PageEdit;slug:string;previewSite?:StorefrontSite;previewLanguage?:'es'|'en'}){
   const flyToCart = useFlyToCart()
   useMarketplaceAudience(previewSite?undefined:slug)
   const [site,setSite]=useState<StorefrontSite|null>(previewSite||null)
@@ -305,7 +305,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en'}
     {!catalog&&!selectedItem&&!booking&&!checkoutOpen&&returnLink}
     {(receiptStatus||returnedFromCheckout)&&<div className="cs-tracking-banner" role="status">{receiptStatus||(lang==='es'?'Volviste de Stripe. Si sales antes de completar el pago, la orden puede seguir pendiente hasta que venza el enlace.':'You returned from Stripe. If you leave before completing payment, the order may stay pending until the link expires.')}</div>}
     {buyerReceipt&&<BuyerReceipt receipt={buyerReceipt} lang={lang} colors={{primary,secondary:accent}} timeZone={receiptTimeZone||site.settings?.timezone} onClose={()=>setBuyerReceipt(null)}/>}
-    <TemplateLayout hideAbout={hidden.includes('about')} config={layoutConfig} ui={layoutUi} language={lang} setLanguage={setLang} startBooking={startLayoutBooking} teamBooking={teamBooking} setCatalogOpen={setCatalog} setCartOpen={open=>{setBooking(null);setCheckoutOpen(open)}} cart={cart} logoUrl={site.business.logoUrl} locationHref={site.features.maps?site.business.mapsUrl:undefined} phoneHref={site.features.calls&&site.business.phone?`tel:${site.business.phone}`:undefined} catalogEnabled={site.features.products!==false||site.features.services!==false}
+    <TemplateLayout aboutUrls={site.business.aboutUrls} onPageEdit={previewSite?onPageEdit:undefined} hideAbout={hidden.includes('about')} config={layoutConfig} ui={layoutUi} language={lang} setLanguage={setLang} startBooking={startLayoutBooking} teamBooking={teamBooking} setCatalogOpen={setCatalog} setCartOpen={open=>{setBooking(null);setCheckoutOpen(open)}} cart={cart} logoUrl={site.business.logoUrl} locationHref={site.features.maps?site.business.mapsUrl:undefined} phoneHref={site.features.calls&&site.business.phone?`tel:${site.business.phone}`:undefined} catalogEnabled={site.features.products!==false||site.features.services!==false}
       social={!hidden.includes('social')&&<TemplateSocialLinks links={socialLinks} lang={lang}/>}
       music={!hidden.includes('music')&&musicEligible&&site.music?.tracks.length?<TemplateMusic key={site.siteId+':'+site.music.welcomeId} music={site.music} artist={businessName} lang={lang} allowAutoplay={!previewSite}/>:undefined}
       map={site.features.maps && (site.business.address || site.business.mapsUrl) ? <TemplateMap location={site.business.address||''} mapsUrl={site.business.mapsUrl} language={lang}/> : undefined}

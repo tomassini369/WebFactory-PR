@@ -10,7 +10,7 @@ import './carousel-original/original.css'
 import './template-spatial-carousel.css'
 
 /** Supplied Glasssy V2 components, bound to business data instead of the movie demonstration. */
-export default function TemplateHighlights({items,language}:{items:TemplateItem[];language:TemplateLanguage}) {
+export default function TemplateHighlights({items,language,onEditItem}:{onEditItem?:(id:string)=>void;items:TemplateItem[];language:TemplateLanguage}) {
   const highlights=items.slice(0,3)
   const [selectedId,setSelectedId]=useState<string|null>(null)
   const [favorites,setFavorites]=useState<string[]>([])
@@ -41,7 +41,14 @@ export default function TemplateHighlights({items,language}:{items:TemplateItem[
   const closeMenu=()=>{setMenu(null);container.current?.querySelector<HTMLButtonElement>('.is-active .card-more-btn')?.focus()}
   if(!total)return null
   const current=movies[activeIndex]
-  return <div ref={container} className="template-highlights template-spatial-highlights">
+  return <div ref={container} onClickCapture={onEditItem?event=>{
+    const target=event.target
+    if(target instanceof Element&&target.closest('.template-spatial-card.is-active')&&!target.closest('button')){
+      event.stopPropagation()
+      onEditItem(current.id)
+    }
+  }:undefined} className="template-highlights template-spatial-highlights">
+    {onEditItem&&<button type="button" className="wf-edit-chip" onClick={()=>onEditItem(current.id)}>{es?'Editar':'Edit'} · {current.title}</button>}
     <GlassCarousel movies={movies} activeIndex={activeIndex} onChangeIndex={index=>setSelectedId(highlights[index].id)} onExpandMovie={setExpanded} onOpenMenu={setMenu}/>
     <BottomControlDock currentMovie={current} activeIndex={activeIndex} total={total} onPrev={()=>move(-1)} onNext={()=>move(1)}
       isPlaying={playing&&!reduced} onTogglePlay={()=>setPlaying(value=>!value)} isFavorite={favorites.includes(current.id)}

@@ -188,6 +188,8 @@ export function publicClientSite(site) {
       heroUrl: site.business?.heroAssetKey
         ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(site.business.heroAssetKey)}`
         : "",
+      aboutUrls: (site.business?.aboutAssetKeys||[]).map(key=>key
+        ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(key)}` : ''),
       galleryLayout: site.business?.galleryLayout,
       hiddenSections: site.business?.hiddenSections || [],
       galleryUrls: Array.isArray(site.business?.galleryAssetKeys)

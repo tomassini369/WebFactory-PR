@@ -22,3 +22,15 @@ test('page content rejects foreign images, invalid slots, unsupported sections a
   await assert.rejects(applyPageContent(site,{},page,async()=>({metadata:{contentType:'audio/mpeg'}})))
   await assert.rejects(applyPageContent({...site,servicePlan:{}},{},page,image),{status:403})
 })
+
+test('independent story images preserve gallery order and enforce ownership',async()=>{
+  const business={}
+  const about=['sites/one/story','']
+  await applyPageContent(site,business,{...page,about},image)
+  assert.deepEqual(business.aboutAssetKeys,about)
+  assert.deepEqual(business.galleryAssetKeys,['sites/one/new'])
+  await applyPageContent(site,business,{...page,gallery:[]},image)
+  assert.deepEqual(business.aboutAssetKeys,about)
+  for(const invalid of [['sites/two/a',''],['a'],['',false],['','sites/one/../b']])
+    await assert.rejects(applyPageContent(site,{}, {...page,about:invalid},image))
+})

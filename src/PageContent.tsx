@@ -16,12 +16,13 @@ type Props={
   site:{siteId:string;revision:number;business:Values;design:{templateSlug?:string};catalog:Values[]}
   Fields:ComponentType<{value:Values;setValue:(v:Values)=>void;lang:'es'|'en'}>
   lang:'es'|'en'
+  onCatalog?:(id:string)=>void
   draftRef:{current:boolean}
   busy:boolean
   save:(value:Values)=>Promise<void>
 }
 
-export function PageContent({site,Fields,lang,busy,save,draftRef}:Props){
+export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Props){
   const es=lang==='es'
   const api=useWorkspaceApi()
   const {business,siteId}=site
@@ -30,17 +31,20 @@ export function PageContent({site,Fields,lang,busy,save,draftRef}:Props){
   const defaults=template?.gallery||[]
   const initialDraft=()=>({
     fields:business,
+    about:[0,1].map(i=>String(business.aboutAssetKeys?.[i]||'')),
     hero:String(business.heroAssetKey||''),
     gallery:pageGallery<Photo>(business.galleryAssetKeys||[],defaults.map((_,i)=>i),business.galleryLayout,slug),
     hidden:(business.hiddenSections||[]) as string[]
   })
   const [draft,setDraft]=useState(initialDraft)
-  const {fields,hero,gallery,hidden}=draft
+  const {fields,hero,gallery,hidden,about}=draft
   const dirty=useUnsavedChanges(draft,site.revision,setDraft,lang)
   useEffect(()=>{draftRef.current=dirty;return ()=>{draftRef.current=false}},[dirty,draftRef])
   const [pending,setPending]=useState(false)
   const [error,setError]=useState('')
   const [preview,setPreview]=useState<StorefrontSite|null>(null)
+  const root=useRef<HTMLDivElement>(null)
+  const [editing,setEditing]=useState(false)
   const dialog=useRef<HTMLDialogElement>(null)
   const local=useRef(new Map<string,string>())
   useEffect(()=>()=>{
@@ -62,12 +66,27 @@ export function PageContent({site,Fields,lang,busy,save,draftRef}:Props){
     const saved=result.publicSite
     if(saved?.siteId!==siteId||saved.revision!==site.revision)throw Error(es?'Recarga la página para ver la versión actual.':'Reload to see the current version.')
     setPreview({...saved,business:{...saved.business,...fields,logoUrl:url(fields.logoAssetKey||''),heroUrl:url(hero),
+      aboutUrls:about.map(url),
       galleryUrls:gallery.filter(key=>typeof key==='string').map(url),
       galleryLayout:{template:slug||'',slots:gallery.map(key=>typeof key==='number'?key:null)},hiddenSections:hidden}})
     dialog.current?.showModal()
   })
-  const file=(label:string,apply:(key:string)=>void)=><label className="wf-page-file">{label}
-    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{
+  const selectField=(field:string,id?:string)=>{
+    if(field==='catalog'){
+      if(id&&onCatalog){dialog.current?.close();onCatalog(id)}
+      return
+    }
+    const input=root.current?.querySelector<HTMLInputElement|HTMLTextAreaElement>('[data-page-field="'+field+'"]')
+    if(!input)return
+    dialog.current?.close()
+    const group=input.closest('details')
+    if(group)group.open=true
+    input.focus({preventScroll:true})
+    input.scrollIntoView({block:'center'})
+    if(input.type==='file')input.click()
+  }
+  const file=(label:string,apply:(key:string)=>void,field?:string)=><label className="wf-page-file">{label}
+    <input data-page-field={field} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{
       const input=event.currentTarget,photo=input.files?.[0]
       input.value=''
       if(photo)void run(async()=>{
@@ -86,27 +105,41 @@ export function PageContent({site,Fields,lang,busy,save,draftRef}:Props){
   }
   const sections=[['about',es?'Acerca de':'About'],['team',es?'Equipo':'Team'],['gallery',es?'Galería':'Gallery'],['social',es?'Redes':'Social links']]
   if(siteCanPublishMusic(site))sections.push(['music',es?'Música':'Music'])
-  return <div className="wf-page-content">
+  return <div ref={root} className="wf-page-content">
     <fieldset disabled={busy||pending}>
       <legend>{es?'Logo y portada':'Logo and cover'}</legend>
       <div className="wf-page-photos">
         <div>{fields.logoAssetKey&&<img className="wf-page-logo" alt="Logo" src={url(fields.logoAssetKey)}/>}
-          {file('Logo',key=>setDraft({...draft,fields:{...fields,logoAssetKey:key}}))}
+          {file(es?'Logo · encabezado':'Logo · header',key=>setDraft({...draft,fields:{...fields,logoAssetKey:key}}),'logo')}
           {fields.logoAssetKey&&<button type="button" className="btn secondary" onClick={()=>setDraft({...draft,fields:{...fields,logoAssetKey:''}})}>{remove} logo</button>}
         </div>
         <div>{cover&&<img alt={es?'Portada':'Cover'} src={cover}/>}
-          {file(es?'Portada':'Cover',key=>setDraft({...draft,hero:key}))}
+          {file(es?'Portada · imagen principal':'Cover · main image',key=>setDraft({...draft,hero:key}),'hero')}
           {hero&&<button type="button" className="btn secondary" onClick={()=>setDraft({...draft,hero:''})}>{es?'Restaurar portada':'Reset cover'}</button>}
         </div>
       </div>
       <details><summary>{es?'Textos y contacto':'Text and contact'}</summary>
         <div className="ca-grid"><Fields value={fields} setValue={fields=>setDraft({...draft,fields})} lang={lang}/></div>
       </details>
+      <details><summary>{es?'Acerca de · fotos':'About · photos'}</summary>
+        <div className="wf-page-photos">{about.map((key,i)=>{
+          const label=es?(i?'Acerca de · derecha':'Acerca de · izquierda'):(i?'About · right':'About · left')
+          const fromGallery=!hidden.includes('gallery')&&gallery[i]!==undefined
+          const src=url(key)||(fromGallery?url(gallery[i]):cover)
+          const update=(next:string)=>setDraft({...draft,about:about.map((old,j)=>i===j?next:old)})
+          return <div key={i}>
+            {src&&<img src={src} alt={label}/>}
+            <small>{key?(es?'Foto independiente':'Separate photo'):fromGallery?(es?'Usa galería ':'Uses gallery ')+(i+1):(es?'Usa portada':'Uses cover')}</small>
+            {file(label,update,'about-'+i)}
+            {key&&<button type="button" className="btn secondary" onClick={()=>update('')}>{es?'Usar foto automática':'Use automatic photo'}</button>}
+          </div>
+        })}</div>
+      </details>
       <details><summary>{es?'Galería':'Gallery'} ({gallery.length}/100)</summary>
         <div className="wf-page-photos">{gallery.map((photo,i)=><div key={photo}>
           <img src={url(photo)} alt={(es?'Foto ':'Photo ')+(i+1)} loading="lazy"/>
-          <small>{i+1} · {typeof photo==='number'?(es?'Plantilla':'Template'):(es?'Del negocio':'Business')}</small>
-          {file((es?'Reemplazar foto ':'Replace photo ')+(i+1),key=>setDraft({...draft,gallery:gallery.map((p,j)=>j===i?key:p)}))}
+          <small>{es?'Galería ':'Gallery '}{i+1} · {typeof photo==='number'?(es?'Plantilla':'Template'):(es?'Del negocio':'Business')}</small>
+          {file((es?'Reemplazar foto ':'Replace photo ')+(i+1),key=>setDraft({...draft,gallery:gallery.map((p,j)=>j===i?key:p)}),'gallery-'+i)}
           <div className="wf-page-actions">
             <button type="button" disabled={!i} aria-label={(es?'Adelantar foto ':'Move photo earlier ')+(i+1)} onClick={()=>move(i,i-1)}>←</button>
             <button type="button" disabled={i===gallery.length-1} aria-label={(es?'Atrasar foto ':'Move photo later ')+(i+1)} onClick={()=>move(i,i+1)}>→</button>
@@ -125,14 +158,18 @@ export function PageContent({site,Fields,lang,busy,save,draftRef}:Props){
       }}>{es?'Descartar cambios':'Discard changes'}</button>}
       <div className="wf-page-actions">
         <button type="button" className="btn secondary" onClick={openPreview}>{es?'Vista previa':'Preview'}</button>
-        <button type="button" className="ca-save" disabled={!dirty} onClick={()=>save({...fields,pageContent:{hero,gallery,hidden}})}>{es?'Guardar y publicar':'Save and publish'}</button>
+        <button type="button" className="ca-save" disabled={!dirty} onClick={()=>save({...fields,pageContent:{hero,gallery,hidden,about}})}>{es?'Guardar y publicar':'Save and publish'}</button>
       </div>
     </fieldset>
     {pending&&<p role="status">{es?'Cargando…':'Loading…'}</p>}
     {error&&<p role="alert">{error}</p>}
-    {createPortal(<dialog ref={dialog} className="wf-page-preview" aria-label={es?'Vista previa':'Preview'} onClose={()=>setPreview(null)}>
-      <button type="button" className="ca-save" onClick={()=>dialog.current?.close()}>{es?'Cerrar vista previa':'Close preview'}</button>
-      {preview&&<Suspense fallback={<p role="status">{es?'Cargando…':'Loading…'}</p>}><Storefront slug={preview.slug} previewSite={preview} previewLanguage={lang}/></Suspense>}
+    {createPortal(<dialog ref={dialog} className="wf-page-preview" aria-label={es?'Vista previa':'Preview'} onClose={()=>{setPreview(null);setEditing(false)}}>
+      <div className="wf-preview-tools">
+        <button type="button" aria-pressed={editing} onClick={()=>setEditing(!editing)}>{editing?(es?'Ver página':'View page'):(es?'Editar aquí':'Edit here')}</button>
+        <button type="button" aria-label={es?'Cerrar vista previa':'Close preview'} onClick={()=>dialog.current?.close()}>{es?'Cerrar':'Close'}</button>
+        {editing&&<small>{es?'Toca una foto, texto o servicio para editarlo.':'Tap a photo, text or service to edit it.'}</small>}
+      </div>
+      {preview&&<Suspense fallback={<p role="status">{es?'Cargando…':'Loading…'}</p>}><Storefront onPageEdit={editing?selectField:undefined} slug={preview.slug} previewSite={preview} previewLanguage={lang}/></Suspense>}
     </dialog>,document.body)}
   </div>
 }
