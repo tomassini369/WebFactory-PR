@@ -33,7 +33,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
   const links=[
     {key:'inicio',label:es?'Para ti':'For you',Icon:Grid3X3},
     {key:'favoritos',label:es?'Guardados':'Saved',Icon:Bookmark,count:profile.favorites.length+(profile.savedPromotions?.length||0)},
-    {key:'me-gusta',label:es?'Me gusta':'Likes',Icon:Heart,count:profile.likedPromotions?.length||0},
+    {key:'me-gusta',label:es?'Me gusta':'Likes',Icon:Heart,count:(profile.likedPromotions?.length||0)+(profile.likedItems?.length||0)},
     {key:'siguiendo',label:es?'Siguiendo':'Following',Icon:Store,count:profile.following.length},
     {key:'mensajes',label:es?'Mensajes':'Messages',Icon:MessageCircle},
     {key:'resenas',label:es?'Mis reseñas':'My reviews',Icon:Star},

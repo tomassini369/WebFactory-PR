@@ -167,3 +167,12 @@ html[data-wf-theme="light"] .mc-shell {
 }
 .mk-edit-profile .mk-auth-form :is(input,select,button):focus-visible {outline:2px solid currentColor;outline-offset:2px}
 .mk-edit-profile .mk-auth-form button:hover:not(:disabled) {text-decoration:underline;text-underline-offset:3px}
+
+.cs-liked-items{margin-block-end:24px;overflow-wrap:anywhere}
+.cs-liked-items article,.cs-liked-items article a,.cs-liked-items nav{display:flex;align-items:center;gap:12px}
+.cs-liked-items article,.cs-liked-items nav{justify-content:space-between;padding-block:12px;border-bottom:1px solid var(--mk-line)}
+.cs-liked-items article a{flex:1;min-width:0;text-decoration:none;color:inherit}
+.cs-liked-items article img{width:clamp(56px,16vw,92px);aspect-ratio:1;object-fit:cover;border-radius:12px}
+.cs-liked-items article strong,.cs-liked-items article small{display:block}
+.cs-liked-items article button{flex:0 0 44px;min-height:44px;padding:0;display:grid;place-items:center}
+.cs-liked-items nav{flex-wrap:wrap}

@@ -52,11 +52,32 @@ export async function readDirectory(store,{maxSites=250,budgetMs=6000,clock=Date
  }
  return {entries:entries.sort((a,b)=>a.name.localeCompare(b.name)),truncated};
 }
+function likedCard(site,itemId){
+ if(!discoverableSite(site))return null;
+ const {business,features,catalog}=publicClientSite(site);
+ const item=catalog.find(row=>row.id===itemId);
+ if(!item||features[item.type==='product'?'products':'services']===false)return null;
+ return {slug:site.slug,business:business.name,businessEs:business.nameEs,businessEn:business.nameEn,
+  name:item.name,nameEn:item.nameEn,nameEs:item.nameEs,image:item.imageUrl,price:Number.isFinite(item.price)?item.price:null,
+  action:item.inventory===0?'view':item.requiresAppointment?(features.bookings!==false?'book':'view'):features.cart===false?'view':'buy'};
+}
+
+// Resolve current public details by stable site ID, even after a slug change.
+export async function likedPage(profile,offset,load){
+ if(!Number.isSafeInteger(offset)||offset<0||offset>=100)throw Object.assign(new Error('Invalid page.'),{status:400});
+ const sites=new Map();
+ return Promise.all((profile.likedItems||[]).slice(offset,offset+10).map(async ref=>{
+  if(!sites.has(ref.siteId))sites.set(ref.siteId,load(ref.siteId));
+  const site=await sites.get(ref.siteId);
+  return {...ref,card:site?.siteId===ref.siteId?likedCard(site,ref.itemId):null};
+ }));
+}
+
 export function publicConsumer(profile,user){
  const restricted=profile?.status==='minor_review',deleted=profile?.status==='deleted';
  const needsAcceptance=profile?.consent?.version!==CONSUMER_POLICY_VERSION||deleted;
  if(restricted||needsAcceptance)return {name:'',municipality:'',favorites:[],following:[],revision:Number(profile?.revision||0),needsAcceptance,restricted};
- return {likedPromotions:Array.isArray(profile?.likedPromotions)?profile.likedPromotions.slice(0,100):[],savedPromotions:Array.isArray(profile?.savedPromotions)?profile.savedPromotions.slice(0,100):[],...(profile?.photo?{photo:profile.photo}:{}),needsAcceptance:false,restricted:false,name:text(profile?.name||user.name,100),municipality:municipalities.includes(profile?.municipality)?profile.municipality:'',following:Array.isArray(profile?.following)?profile.following.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],favorites:Array.isArray(profile?.favorites)?profile.favorites.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],revision:Number(profile?.revision||0)};
+ return {likedItems:Array.isArray(profile?.likedItems)?profile.likedItems.slice(0,100):[],likedPromotions:Array.isArray(profile?.likedPromotions)?profile.likedPromotions.slice(0,100):[],savedPromotions:Array.isArray(profile?.savedPromotions)?profile.savedPromotions.slice(0,100):[],...(profile?.photo?{photo:profile.photo}:{}),needsAcceptance:false,restricted:false,name:text(profile?.name||user.name,100),municipality:municipalities.includes(profile?.municipality)?profile.municipality:'',following:Array.isArray(profile?.following)?profile.following.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],favorites:Array.isArray(profile?.favorites)?profile.favorites.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],revision:Number(profile?.revision||0)};
 }
 export async function updateConsumer(store,user,payload,loadBySlug,onInteraction){
  let interaction;
@@ -95,6 +116,19 @@ export async function updateConsumer(store,user,payload,loadBySlug,onInteraction
   const savedPromotions=(current[field]||[]).filter(value=>value!==id);
   if(payload.saved){if(savedPromotions.length>=100)throw Object.assign(Error('Saved limit reached.'),{status:400});savedPromotions.push(id)}
   next={...current,[field]:savedPromotions};
+ }else if(payload.action==='like_item'){
+  const {siteId,itemId,saved,slug}=payload;
+  if(typeof saved!=='boolean'||![siteId,itemId].every(v=>typeof v==='string'&&v.trim()&&v.length<=256))
+   throw Object.assign(new Error('Invalid catalog reference.'),{status:400});
+  const likedItems=current.likedItems.filter(ref=>ref.siteId!==siteId||ref.itemId!==itemId);
+  if(saved){
+   if(typeof slug!=='string'||slug.length>64||!slugPattern.test(slug))throw Object.assign(new Error('Invalid business.'),{status:400});
+   const site=await loadBySlug(slug);
+   if(site?.siteId!==siteId||site.slug!==slug||!likedCard(site,itemId))throw Object.assign(new Error('Item unavailable.'),{status:404});
+   if(likedItems.length>=100)throw Object.assign(new Error('Catalog like limit reached.'),{status:400});
+   likedItems.unshift({siteId,itemId});
+  }
+  next={...current,likedItems};
  }else if(['favorite','follow'].includes(payload.action)){
   const slug=text(payload.slug,64);
   if(!slugPattern.test(slug)||typeof payload.saved!=='boolean')throw Object.assign(new Error('Invalid favorite.'),{status:400});
