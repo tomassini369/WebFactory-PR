@@ -41,3 +41,5 @@ export function useUnsavedChanges(value: unknown, revision: unknown, discard: (o
   }, [dirty])
   return dirty
 }
+
+export function hasMultipleDrafts(){return drafts.size>1}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {applyPageContent} from './client-admin.mjs'
+import {applyPageContent} from '../functions/client-admin.mjs'
 import {pageGallery} from '../../shared/page-gallery.mjs'
 
 const site={siteId:'one',design:{templateSlug:'a'},business:{},servicePlan:{subscriptionStatus:'active'}}

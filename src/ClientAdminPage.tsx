@@ -46,7 +46,7 @@ import {usePortalLanguage} from './portal-language'
 import {usePortalSession} from './portal-session'
 import PortalLoginProgress from './PortalLoginProgress'
 import PortalReturnHome from './PortalReturnHome'
-import { confirmLeaveDrafts, useUnsavedChanges } from './interaction-state'
+import { confirmLeaveDrafts, useUnsavedChanges, hasMultipleDrafts } from './interaction-state'
 import { BusinessAccountingPanel } from './BusinessAccountingPanel'
 import { MfaSettings } from './MfaAccess'
 import './business-policies.css'
@@ -188,8 +188,12 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
   useEffect(()=>{if(practice&&site)practice.draft(site)},[practice,site])
   useEffect(()=>{if(practice){practice.setUi('portalTab',tab);practice.emit('navigation.changed',{tab})}},[practice,tab])
   useEffect(()=>practice?.subscribe(event=>{if(event.name==='coach.navigate'){setTab(event.detail.tab);setMenuOpen(false)}}),[practice])
-  const save=async(section:string,value:unknown)=>{if(!site||busy)return;const scope=captureWorkspace();setBusy(true);setError('');setMessage('');try{const result=await api('/.netlify/functions/client-admin',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId:site.siteId,section,value,revision:site.revision})});if(!currentWorkspace(scope))return;setSite(result.site);setMessage(practice?(lang==='es'?'Ejemplo guardado. Tu negocio real no cambió.':'Sample saved. Your real business is unchanged.'):(lang==='es'?'Cambios publicados en tiempo real.':'Changes published in real time.'));feedback.success()}catch(e){if(!currentWorkspace(scope))return;setError(e instanceof Error?e.message:(lang==='es'?'No se pudo guardar.':'The changes could not be saved.'));feedback.error()}finally{if(currentWorkspace(scope))setBusy(false)}}
+  const pageDraft=useRef(false)
+  const websiteConflict=()=>tab==='website'&&!practice&&hasMultipleDrafts()&&pageDraft.current
+    ?(lang==='es'?'Hay cambios en varias tarjetas. Descartar los cambios de contenido permite guardar las otras tarjetas por separado.':'Several cards have changes. Discard the page content draft to save other cards separately.'):''
+  const save=async(section:string,value:unknown)=>{if(!site||busy)return;if(websiteConflict()){setError(websiteConflict());return;}const scope=captureWorkspace();setBusy(true);setError('');setMessage('');try{const result=await api('/.netlify/functions/client-admin',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId:site.siteId,section,value,revision:site.revision})});if(!currentWorkspace(scope))return;setSite(result.site);setMessage(practice?(lang==='es'?'Ejemplo guardado. Tu negocio real no cambió.':'Sample saved. Your real business is unchanged.'):(lang==='es'?'Cambios publicados en tiempo real.':'Changes published in real time.'));feedback.success()}catch(e){if(!currentWorkspace(scope))return;setError(e instanceof Error?e.message:(lang==='es'?'No se pudo guardar.':'The changes could not be saved.'));feedback.error()}finally{if(currentWorkspace(scope))setBusy(false)}}
   const saveSlug=async(nextSlug:string):Promise<{ok:boolean;message:string}>=>{
+    if(websiteConflict())return {ok:false,message:websiteConflict()}
     if(!site||busy)return {ok:false,message:lang==='es'?'Espera a que termine el cambio anterior.':'Wait for the previous change to finish.'}
     const scope=captureWorkspace()
     setBusy(true);setError('');setMessage('')
@@ -309,7 +313,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
         {!practice&&membership?.role==='owner'&&allowedNav([['website','']]).length>0&&
           <Panel title={lang==='es'?'Contenido de la página':'Page content'}>
             {['active','trialing','trial','complimentary'].includes(site.servicePlan?.subscriptionStatus||'')&&
-              <PageContent key={site.siteId+':'+site.revision} site={site} lang={lang} busy={busy} save={value=>save('business',value)} Fields={BusinessFields}/>}
+              <PageContent draftRef={pageDraft} key={site.siteId+':'+site.revision} site={site} lang={lang} busy={busy} save={value=>save('business',value)} Fields={BusinessFields}/>}
             <div className="wf-page-actions">
               {allowedNav([['catalog',lang==='es'?'Productos y servicios':'Products and services'],['team',lang==='es'?'Empleados':'Team'],['locations',lang==='es'?'Sucursales':'Locations']]).map(([id,title])=>
                 <button type="button" className="btn secondary" key={id} onClick={()=>{if(confirmLeaveDrafts())setTab(id)}}>{title}</button>)}

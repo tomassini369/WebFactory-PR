@@ -16,25 +16,28 @@ type Props={
   site:{siteId:string;revision:number;business:Values;design:{templateSlug?:string};catalog:Values[]}
   Fields:ComponentType<{value:Values;setValue:(v:Values)=>void;lang:'es'|'en'}>
   lang:'es'|'en'
+  draftRef:{current:boolean}
   busy:boolean
   save:(value:Values)=>Promise<void>
 }
 
-export function PageContent({site,Fields,lang,busy,save}:Props){
+export function PageContent({site,Fields,lang,busy,save,draftRef}:Props){
   const es=lang==='es'
   const api=useWorkspaceApi()
   const {business,siteId}=site
   const slug=site.design?.templateSlug
   const template=templateBySlug(slug||'')
   const defaults=template?.gallery||[]
-  const [draft,setDraft]=useState(()=>({
+  const initialDraft=()=>({
     fields:business,
     hero:String(business.heroAssetKey||''),
     gallery:pageGallery<Photo>(business.galleryAssetKeys||[],defaults.map((_,i)=>i),business.galleryLayout,slug),
     hidden:(business.hiddenSections||[]) as string[]
-  }))
+  })
+  const [draft,setDraft]=useState(initialDraft)
   const {fields,hero,gallery,hidden}=draft
-  useUnsavedChanges(draft,site.revision,setDraft,lang)
+  const dirty=useUnsavedChanges(draft,site.revision,setDraft,lang)
+  useEffect(()=>{draftRef.current=dirty;return ()=>{draftRef.current=false}},[dirty,draftRef])
   const [pending,setPending]=useState(false)
   const [error,setError]=useState('')
   const [preview,setPreview]=useState<StorefrontSite|null>(null)
@@ -116,9 +119,13 @@ export function PageContent({site,Fields,lang,busy,save}:Props){
       <details><summary>{es?'Secciones visibles':'Visible sections'}</summary>
         {sections.map(([key,label])=><label key={key} className="wf-page-check"><input type="checkbox" checked={!hidden.includes(key)} onChange={event=>setDraft({...draft,hidden:event.target.checked?hidden.filter(id=>id!==key):[...hidden,key]})}/>{label}</label>)}
       </details>
+      {dirty&&<button type="button" className="btn secondary" onClick={()=>{
+        if(window.confirm(es?'¿Descartar los cambios del contenido?':'Discard page content changes?'))
+          setDraft(initialDraft())
+      }}>{es?'Descartar cambios':'Discard changes'}</button>}
       <div className="wf-page-actions">
         <button type="button" className="btn secondary" onClick={openPreview}>{es?'Vista previa':'Preview'}</button>
-        <button type="button" className="ca-save" onClick={()=>save({...fields,pageContent:{hero,gallery,hidden}})}>{es?'Guardar y publicar':'Save and publish'}</button>
+        <button type="button" className="ca-save" disabled={!dirty} onClick={()=>save({...fields,pageContent:{hero,gallery,hidden}})}>{es?'Guardar y publicar':'Save and publish'}</button>
       </div>
     </fieldset>
     {pending&&<p role="status">{es?'Cargando…':'Loading…'}</p>}
