@@ -1,3 +1,4 @@
+import {updateCarousels} from '../../shared/page-carousels.mjs';
 import {isTeamPhotoKey} from '../../shared/team-photo.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import {bookingModeLockKey} from '../lib/booking-engine.mjs';
@@ -195,7 +196,14 @@ export function normalizeClientSection(site, section, incoming, user, membership
     }
 
     let value;
-    if (section === "business") value = sanitizeBusiness(payload.value, site.business);
+    if (section === "business") {
+      value = sanitizeBusiness(payload.value, site.business);
+      if(payload.value?.carouselChanges!==undefined){
+        if(membership?.role!=='owner'||!['active','trialing','trial','complimentary'].includes(site.servicePlan?.subscriptionStatus)||
+          !membershipAllowsCapability(site,'website'))throw Object.assign(Error('Active owner website access required.'),{status:403});
+        value.carousels=updateCarousels(site,payload.value.carouselChanges);
+      }
+    }
     if (section === "design") value = {
       ...site.design,
       ...(typeof payload.value?.templateSlug === "string" && /^[a-z0-9-]{1,80}$/.test(payload.value.templateSlug) ? {

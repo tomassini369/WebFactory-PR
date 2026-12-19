@@ -1,3 +1,4 @@
+import {orderedRows} from '../shared/page-carousels.mjs'
 import {useEffect,useRef,useState} from 'react'
 import {motion} from 'framer-motion'
 import {usePrefersReducedMotion} from './usePrefersReducedMotion'
@@ -10,8 +11,8 @@ import './carousel-original/original.css'
 import './template-spatial-carousel.css'
 
 /** Supplied Glasssy V2 components, bound to business data instead of the movie demonstration. */
-export default function TemplateHighlights({items,language,onEditItem}:{onEditItem?:(id:string)=>void;items:TemplateItem[];language:TemplateLanguage}) {
-  const highlights=items.slice(0,3)
+export default function TemplateHighlights({items,language,onEditItem,featured}:{featured?:string[];onEditItem?:(id:string)=>void;items:TemplateItem[];language:TemplateLanguage}) {
+  const highlights=orderedRows(items,featured,3).slice(0,10)
   const [selectedId,setSelectedId]=useState<string|null>(null)
   const [favorites,setFavorites]=useState<string[]>([])
   const [playing,setPlaying]=useState(false)

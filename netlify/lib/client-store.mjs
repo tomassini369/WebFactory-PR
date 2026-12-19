@@ -1,7 +1,8 @@
+import {publicCarousels,eligibleMembers} from '../../shared/page-carousels.mjs';
 import {withReviewExperiences} from './review-experiences.mjs';
 import {withV3RecordIndex} from './v3-record-index.mjs';
 import {teamPhotoUrl} from "../../shared/team-photo.mjs";
-import {basicProfessional,isBasicMembership} from "../../shared/membership-plans.mjs";
+import {isBasicMembership} from "../../shared/membership-plans.mjs";
 import {publicSiteMusic} from "../../shared/site-music.mjs";
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
 import {withOrderTurnIndex} from './order-turn-index.mjs';
@@ -150,9 +151,7 @@ export async function sitesForEmail(email) {
 }
 
 export function publicTeamMembers(site) {
-  const restricted = isBasicMembership(site) && site.settings?.teamBookingEnabled !== true;
-  const professional = restricted ? basicProfessional(site) : null;
-  return (site.employees || []).filter(member => member.active !== false && member.name?.trim() && (!restricted || member.id === professional));
+  return eligibleMembers(site);
 }
 
 export function publicClientSite(site) {
@@ -190,6 +189,7 @@ export function publicClientSite(site) {
         : "",
       aboutUrls: (site.business?.aboutAssetKeys||[]).map(key=>key
         ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(key)}` : ''),
+      carousels:publicCarousels(site),
       galleryLayout: site.business?.galleryLayout,
       hiddenSections: site.business?.hiddenSections || [],
       galleryUrls: Array.isArray(site.business?.galleryAssetKeys)

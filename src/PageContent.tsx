@@ -1,3 +1,5 @@
+import PageCarousel,{type Selection} from './PageCarousel'
+import {eligibleMembers,eligibleProducts} from '../shared/page-carousels.mjs'
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentType} from 'react'
 import {createPortal} from 'react-dom'
 import type {StorefrontSite} from './ClientStorefront'
@@ -13,16 +15,18 @@ const Storefront=lazy(()=>import('./ClientStorefront'))
 type Values=Record<string,any>
 type Photo=number|string
 type Props={
-  site:{siteId:string;revision:number;business:Values;design:{templateSlug?:string};catalog:Values[]}
+  site:{siteId:string;revision:number;business:Values;design:{templateSlug?:string};catalog:(Values&{id:string;name:string})[];employees:(Values&{id:string;name:string})[]}
   Fields:ComponentType<{value:Values;setValue:(v:Values)=>void;lang:'es'|'en'}>
   lang:'es'|'en'
-  onCatalog?:(id:string)=>void
+  onCatalog?:(id?:string)=>void
+  onTeam?:(id?:string)=>void
+  onLocations?:()=>void
   draftRef:{current:boolean}
   busy:boolean
   save:(value:Values)=>Promise<void>
 }
 
-export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Props){
+export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog,onTeam,onLocations}:Props){
   const es=lang==='es'
   const api=useWorkspaceApi()
   const {business,siteId}=site
@@ -31,6 +35,7 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Prop
   const defaults=template?.gallery||[]
   const initialDraft=()=>({
     fields:business,
+    changes:{} as Selection,
     about:[0,1].map(i=>String(business.aboutAssetKeys?.[i]||'')),
     hero:String(business.heroAssetKey||''),
     gallery:pageGallery<Photo>(business.galleryAssetKeys||[],defaults.map((_,i)=>i),business.galleryLayout,slug),
@@ -38,6 +43,7 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Prop
   })
   const [draft,setDraft]=useState(initialDraft)
   const {fields,hero,gallery,hidden,about}=draft
+  const selections:Selection={...business.carousels,...draft.changes}
   const dirty=useUnsavedChanges(draft,site.revision,setDraft,lang)
   useEffect(()=>{draftRef.current=dirty;return ()=>{draftRef.current=false}},[dirty,draftRef])
   const [pending,setPending]=useState(false)
@@ -65,13 +71,26 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Prop
     const result=await api('/.netlify/functions/client-admin?pagePreview=1&siteId='+encodeURIComponent(siteId))
     const saved=result.publicSite
     if(saved?.siteId!==siteId||saved.revision!==site.revision)throw Error(es?'Recarga la página para ver la versión actual.':'Reload to see the current version.')
-    setPreview({...saved,business:{...saved.business,...fields,logoUrl:url(fields.logoAssetKey||''),heroUrl:url(hero),
+    setPreview({...saved,business:{...saved.business,...fields,carousels:selections,logoUrl:url(fields.logoAssetKey||''),heroUrl:url(hero),
       aboutUrls:about.map(url),
       galleryUrls:gallery.filter(key=>typeof key==='string').map(url),
       galleryLayout:{template:slug||'',slots:gallery.map(key=>typeof key==='number'?key:null)},hiddenSections:hidden}})
     dialog.current?.showModal()
   })
   const selectField=(field:string,id?:string)=>{
+    if(field==='team'&&onTeam){dialog.current?.close();onTeam(id);return}
+    if(field==='locations'&&onLocations){dialog.current?.close();onLocations();return}
+    if(['hours','social','music','featured','members','gallery','texts','about','visibility'].includes(field)){
+      const section=root.current?.querySelector<HTMLDetailsElement>('[data-page-group="'+field+'"]')
+      const element=section||document.querySelector<HTMLElement>('[data-page-section="'+field+'"]')
+      if(!element)return
+      dialog.current?.close()
+      if(section)section.open=true
+      const control=section?.querySelector('summary')||element
+      control.focus({preventScroll:true})
+      element.scrollIntoView({block:'start'})
+      return
+    }
     if(field==='catalog'){
       if(id&&onCatalog){dialog.current?.close();onCatalog(id)}
       return
@@ -118,10 +137,15 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Prop
           {hero&&<button type="button" className="btn secondary" onClick={()=>setDraft({...draft,hero:''})}>{es?'Restaurar portada':'Reset cover'}</button>}
         </div>
       </div>
-      <details><summary>{es?'Textos y contacto':'Text and contact'}</summary>
+      <PageCarousel es={es} rows={eligibleProducts(site)} total={site.catalog.length} selected={selections.featured}
+        edit={onCatalog} change={featured=>setDraft({...draft,changes:{...draft.changes,featured}})}/>
+      <PageCarousel team es={es} rows={eligibleMembers(site)} total={site.employees.length} selected={selections.team}
+        hidden={hidden.includes('team')} show={()=>setDraft({...draft,hidden:hidden.filter(id=>id!=='team')})}
+        edit={onTeam} change={team=>setDraft({...draft,changes:{...draft.changes,team}})}/>
+      <details data-page-group="texts"><summary>{es?'Textos y contacto':'Text and contact'}</summary>
         <div className="ca-grid"><Fields value={fields} setValue={fields=>setDraft({...draft,fields})} lang={lang}/></div>
       </details>
-      <details><summary>{es?'Acerca de · fotos':'About · photos'}</summary>
+      <details data-page-group="about"><summary>{es?'Acerca de · fotos':'About · photos'}</summary>
         <div className="wf-page-photos">{about.map((key,i)=>{
           const label=es?(i?'Acerca de · derecha':'Acerca de · izquierda'):(i?'About · right':'About · left')
           const fromGallery=!hidden.includes('gallery')&&gallery[i]!==undefined
@@ -135,7 +159,7 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Prop
           </div>
         })}</div>
       </details>
-      <details><summary>{es?'Galería':'Gallery'} ({gallery.length}/100)</summary>
+      <details data-page-group="gallery"><summary>{es?'Galería':'Gallery'} ({gallery.length}/100)</summary>
         <div className="wf-page-photos">{gallery.map((photo,i)=><div key={photo}>
           <img src={url(photo)} alt={(es?'Foto ':'Photo ')+(i+1)} loading="lazy"/>
           <small>{es?'Galería ':'Gallery '}{i+1} · {typeof photo==='number'?(es?'Plantilla':'Template'):(es?'Del negocio':'Business')}</small>
@@ -149,7 +173,7 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Prop
         {gallery.length<100&&file(es?'Añadir foto':'Add photo',key=>setDraft({...draft,gallery:[...gallery,key]}))}
         {defaults.length>0&&<button type="button" className="btn secondary" onClick={()=>{if(window.confirm(es?'¿Reemplazar la galería del borrador por la de la plantilla?':'Replace the draft gallery with template photos?'))setDraft({...draft,gallery:defaults.map((_,i)=>i)})}}>{es?'Restaurar galería de plantilla':'Restore template gallery'}</button>}
       </details>
-      <details><summary>{es?'Secciones visibles':'Visible sections'}</summary>
+      <details data-page-group="visibility"><summary>{es?'Secciones visibles':'Visible sections'}</summary>
         {sections.map(([key,label])=><label key={key} className="wf-page-check"><input type="checkbox" checked={!hidden.includes(key)} onChange={event=>setDraft({...draft,hidden:event.target.checked?hidden.filter(id=>id!==key):[...hidden,key]})}/>{label}</label>)}
       </details>
       {dirty&&<button type="button" className="btn secondary" onClick={()=>{
@@ -158,7 +182,7 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Prop
       }}>{es?'Descartar cambios':'Discard changes'}</button>}
       <div className="wf-page-actions">
         <button type="button" className="btn secondary" onClick={openPreview}>{es?'Vista previa':'Preview'}</button>
-        <button type="button" className="ca-save" disabled={!dirty} onClick={()=>save({...fields,pageContent:{hero,gallery,hidden,about}})}>{es?'Guardar y publicar':'Save and publish'}</button>
+        <button type="button" className="ca-save" disabled={!dirty} onClick={()=>save({...fields,...(Object.keys(draft.changes).length?{carouselChanges:draft.changes}:{}),pageContent:{hero,gallery,hidden,about}})}>{es?'Guardar y publicar':'Save and publish'}</button>
       </div>
     </fieldset>
     {pending&&<p role="status">{es?'Cargando…':'Loading…'}</p>}
@@ -167,7 +191,14 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog}:Prop
       <div className="wf-preview-tools">
         <button type="button" aria-pressed={editing} onClick={()=>setEditing(!editing)}>{editing?(es?'Ver página':'View page'):(es?'Editar aquí':'Edit here')}</button>
         <button type="button" aria-label={es?'Cerrar vista previa':'Close preview'} onClick={()=>dialog.current?.close()}>{es?'Cerrar':'Close'}</button>
-        {editing&&<small>{es?'Toca una foto, texto o servicio para editarlo.':'Tap a photo, text or service to edit it.'}</small>}
+        {editing&&<select value="" aria-label={es?'Editar sección':'Edit section'} onChange={e=>selectField(e.target.value)}>
+          <option value="">{es?'Editar sección…':'Edit section…'}</option>
+          {Object.entries({logo:'Logo',hero:es?'Portada':'Cover',texts:es?'Textos y contacto':'Text and contact',
+            featured:es?'Destacados':'Highlights',members:es?'Equipo':'Team',gallery:es?'Galería':'Gallery',about:es?'Acerca de':'About',
+            hours:es?'Horarios':'Hours',social:es?'Redes sociales':'Social links',...(siteCanPublishMusic(site)?{music:es?'Música':'Music'}:{}),
+            ...(onLocations?{locations:es?'Sucursales':'Locations'}:{}),visibility:es?'Secciones visibles':'Visible sections'
+          }).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select>}
       </div>
       {preview&&<Suspense fallback={<p role="status">{es?'Cargando…':'Loading…'}</p>}><Storefront onPageEdit={editing?selectField:undefined} slug={preview.slug} previewSite={preview} previewLanguage={lang}/></Suspense>}
     </dialog>,document.body)}

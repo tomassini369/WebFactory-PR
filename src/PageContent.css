@@ -24,3 +24,12 @@
 .wf-page-preview .template-hero:has([data-page-edit]) .template-hero-overlay{pointer-events:none}
 .wf-page-preview .template-highlights>.wf-edit-chip{position:relative;z-index:10;display:block;margin:8px auto}
 [data-page-item]{scroll-margin-top:96px}
+
+.wf-page-choice{padding-block:12px;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent);overflow-wrap:anywhere}
+.wf-page-choice small{display:block}
+.wf-page-choice .wf-page-actions{margin:6px 0 0}
+.wf-page-carousel .wf-page-actions button{width:auto;max-width:100%}
+.wf-page-carousel summary,.wf-page-content details,[data-page-section]{scroll-margin-block-start:100px}
+.wf-preview-tools select{max-width:100%;min-height:44px;background:#fff;color:#0b1529;border-radius:22px;font:inherit;padding-inline:12px}
+.wf-page-preview .wf-edit-chip{display:block;margin:8px auto;position:relative;z-index:2}
+.wf-page-preview .wf-edit-chip:focus-visible,.wf-preview-tools :focus-visible,[data-page-section]:focus{outline:3px solid #4d96f3;outline-offset:2px}

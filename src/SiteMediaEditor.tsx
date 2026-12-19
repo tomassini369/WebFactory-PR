@@ -45,7 +45,7 @@ export function SocialLinksEditor({links,onChange,lang}:{links:SocialLink[];onCh
 export function SiteSocialEditor({business,lang,onSave,busy}:{business:Record<string,unknown>;lang:Language;onSave:(links:SocialLink[])=>void;busy:boolean}) {
   const [links,setLinks]=useState<SocialLink[]>(()=>businessSocialLinks(business))
   useUnsavedChanges(links,business,setLinks,lang)
-  return <div className="wf-media-editor">
+  return <div className="wf-media-editor" data-page-section="social" tabIndex={-1}>
     <SocialLinksEditor links={links} onChange={setLinks} lang={lang}/>
     <button type="button" className="btn primary" disabled={busy} onClick={()=>onSave(links)}>{lang==='es'?'Guardar enlaces':'Save links'}</button>
   </div>
@@ -86,7 +86,7 @@ export function SiteMusicEditor({siteId,value,lang,busy,onSave}:{siteId:string;v
     catch(reason){setError(reason instanceof Error?reason.message:String(reason))}
     finally{setWorking(false)}
   }
-  return <div className="wf-media-editor">
+  return <div className="wf-media-editor" data-page-section="music" tabIndex={-1}>
     <label>{es?'Subir canción · MP3 de hasta 4 MB':'Upload track · MP3 up to 4 MB'}
       <input type="file" accept=".mp3,audio/mpeg" disabled={disabled||music.tracks.length>=musicTrackLimit} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void add(file)}}/>
     </label>
