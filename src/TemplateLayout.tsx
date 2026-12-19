@@ -15,10 +15,10 @@ type Props = {
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
- catalogEnabled?: boolean; mainClass?: string; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
+ catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',sectionOrder,logoUrl,locationHref,phoneHref}: Props) {
+export default function TemplateLayout({config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref}: Props) {
  const [menuOpen,setMenuOpen] = useState(false)
  const sectionStyle = (key:string): CSSProperties | undefined => sectionOrder ? {order:sectionOrder.includes(key)?sectionOrder.indexOf(key)+2:99} : undefined
  return <>      <header className="template-header">
@@ -29,7 +29,7 @@ export default function TemplateLayout({config,ui,language,setLanguage,startBook
         <nav id="template-main-nav" aria-label={ui.menu} className={menuOpen ? 'open' : ''}>
           {catalogEnabled && <a href="#services" onClick={() => setMenuOpen(false)}>{ui.services}</a>}
           {config.employees.length > 0 && <a href="#team" onClick={() => setMenuOpen(false)}>{ui.team}</a>}
-          <a href="#about" onClick={() => setMenuOpen(false)}>{ui.about}</a>
+          {!hideAbout&&<a href="#about" onClick={() => setMenuOpen(false)}>{ui.about}</a>}
           <a href="#contact" onClick={() => setMenuOpen(false)}>{ui.contact}</a>
         </nav>
         <div className="template-header-actions">
@@ -93,7 +93,7 @@ export default function TemplateLayout({config,ui,language,setLanguage,startBook
           </section>
         )}
 
-        <section className="template-story" id="about" style={sectionStyle("about")}>
+        {!hideAbout&&<section className="template-story" id="about" style={sectionStyle("about")}>
           <div className="template-story-copy">
             <small>{ui.aboutTemplate}</small>
             <h2>{config.aboutTitle}</h2>
@@ -106,15 +106,15 @@ export default function TemplateLayout({config,ui,language,setLanguage,startBook
             {(config.gallery[0] || config.heroImage)&&<img src={config.gallery[0] || config.heroImage} alt="" loading="lazy" />}
             {(config.gallery[1] || config.heroImage)&&<img src={config.gallery[1] || config.heroImage} alt="" loading="lazy" />}
           </div>
-        </section>
+        </section>}
 
-        <section className="template-gallery" style={sectionStyle("gallery")}>
+        {config.gallery.length>0&&<section className="template-gallery" style={sectionStyle("gallery")}>
           {config.gallery.map((image, index) => (
             <figure key={image} className={index === 0 ? 'wide' : ''}>
               <img src={image} alt="" loading="lazy" />
             </figure>
           ))}
-        </section>
+        </section>}
 
         {extraSections}
         <section className="template-contact" id="contact" style={sectionStyle("contact")}>
