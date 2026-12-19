@@ -2,8 +2,8 @@ import {useId,useState} from 'react'
 import {Eye,EyeOff} from 'lucide-react'
 import './account-password.css'
 
-export default function AccountPassword({es,label,name,value,onChange,fresh=false,hint=false}:{
- es:boolean;label:string;name:string;value:string;onChange:(s:string)=>void;fresh?:boolean;hint?:boolean
+export default function AccountPassword({es,label,name,value,onChange,fresh=false,hint=false,loading=false}:{
+ es:boolean;label:string;name:string;value:string;onChange:(s:string)=>void;fresh?:boolean;hint?:boolean;loading?:boolean
 }){
  const id=useId(),[visible,show]=useState(false)
  const length=Array.from(value).length
@@ -12,9 +12,11 @@ export default function AccountPassword({es,label,name,value,onChange,fresh=fals
  return <div className="wf-account-secret">
   <label htmlFor={id}>{label}</label>
   <div>
-   <input id={id} name={name} type={visible?'text':'password'} autoComplete={fresh?'new-password':'current-password'}
-    value={value} required minLength={fresh?8:1} maxLength={1024} onChange={e=>onChange(e.target.value)}/>
-   <button type="button" aria-controls={id} aria-label={action+' '+label.toLowerCase()} onClick={()=>show(!visible)}>
+   {loading
+    ? <input id={id} className="consumer-loading-field" type="text" autoComplete="off" readOnly tabIndex={-1}/>
+    : <input id={id} name={name} type={visible?'text':'password'} autoComplete={fresh?'new-password':'current-password'}
+    value={value} required minLength={fresh?8:1} maxLength={1024} onChange={e=>onChange(e.target.value)}/>}
+   <button type="button" disabled={loading} aria-controls={id} aria-label={action+' '+label.toLowerCase()} onClick={()=>show(!visible)}>
     {visible?<EyeOff size={19}/>:<Eye size={19}/>}
    </button>
   </div>

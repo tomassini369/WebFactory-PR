@@ -58,6 +58,7 @@ function localDayEnd(date,timeZone) {
   const next=new Date(date+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);
   return zonedToUtc(next.toISOString().slice(0,10),'00:00',timeZone).getTime();
 }
+export function absenceWindow(entry,timeZone){return {start: /^\d{4}-\d{2}-\d{2}$/.test(entry.start)?zonedToUtc(entry.start,'00:00',timeZone).getTime():Date.parse(entry.start),end:/^\d{4}-\d{2}-\d{2}$/.test(entry.end)?localDayEnd(entry.end,timeZone):Date.parse(entry.end)};}
 function ruleSlots({date,timeZone,service,employee,site,blocks,locationId='',clock=Date.now}) {
   const midday=zonedToUtc(date,'12:00',timeZone);
   const day=DAY_NAMES[new Intl.DateTimeFormat('en-US',{timeZone,weekday:'short'}).format(midday)];
@@ -65,7 +66,7 @@ function ruleSlots({date,timeZone,service,employee,site,blocks,locationId='',clo
   if(!schedule)return [];
   const dayStart=zonedToUtc(date,'00:00',timeZone).getTime(),dayEnd=localDayEnd(date,timeZone);
   if (Number(employee.dailyLimit)>0 && blocks.filter(block=>block.reservationId && block.start>=dayStart && block.start<dayEnd).length>=Number(employee.dailyLimit)) return [];
-  const off=(employee.timeOff || []).map(entry=>({start: /^\d{4}-\d{2}-\d{2}$/.test(entry.start)?zonedToUtc(entry.start,'00:00',timeZone).getTime():Date.parse(entry.start),end:/^\d{4}-\d{2}-\d{2}$/.test(entry.end)?localDayEnd(entry.end,timeZone):Date.parse(entry.end)}));
+  const off=(employee.timeOff || []).map(entry=>absenceWindow(entry,timeZone));
   const breaks=(schedule.breaks || []).map(entry=>({start:zonedToUtc(date,entry.start,timeZone).getTime(),end:zonedToUtc(date,entry.end,timeZone).getTime()}));
   return slotsForSchedule({date,schedule,service,site,blocks:[...blocks,...off,...breaks],timeZone,clock});
 }
@@ -211,23 +212,26 @@ async function reserveIndividualSlot(site, booking) {
 export async function createBookingHold(site, { serviceId, employeeId, start, locationId = "" }, {strictGoogle=true,ignoreReservationId=''} = {}) {
   if (!Number.isFinite(Date.parse(start))) throw Object.assign(new Error('Invalid booking time.'),{status:400});
   const isoStart = new Date(start).toISOString();
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: site.settings?.timezone || "America/Puerto_Rico", year: "numeric", month: "2-digit", day: "2-digit" })
-    .formatToParts(new Date(isoStart)).reduce((acc, part) => ({ ...acc, [part.type]: part.value }), {});
-  const localDate = `${parts.year}-${parts.month}-${parts.day}`;
   const store=clientCommerceStore();
   const lockKey=bookingSlotLockKey(site.siteId,teamBookingId);
   return withBookingLock(store,lockKey,async()=>{
-  const slots = await availabilityForDate(site, serviceId, employeeId, localDate, locationId,{strictGoogle,ignoreReservationId,fresh:true});
-  const selected = slots.find((slot) => slot.start === isoStart);
-  if (!selected) throw Object.assign(new Error("That time is no longer available."), { status: 409 });
-  const holdId = `hold_${crypto.randomUUID()}`;
-  const buffers=bookingBuffers(site,(site.catalog || []).find(item=>item.id===serviceId));
-  const hold = {
-    holdId, bufferMinutes:buffers.after, bufferBeforeMinutes:buffers.before, siteId: site.siteId, serviceId, employeeId, locationId, start: selected.start, end: selected.end,
-    status: "held", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
-  };
-  await clientCommerceStore().setJSON(commerceKey(site.siteId, "holds", holdId), hold);
-  return hold;
+    // A reschedule may have loaded the site before the slot lock was acquired.
+    const latest=await getClientSite(site.siteId);
+    if(!latest || latest.siteId!==site.siteId || latest.revision!==Number(site.revision||0))throw Object.assign(new Error('Agenda changed. Refresh availability.'),{status:409});
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: latest.settings?.timezone || "America/Puerto_Rico", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(new Date(isoStart)).reduce((acc, part) => ({ ...acc, [part.type]: part.value }), {});
+    const localDate = `${parts.year}-${parts.month}-${parts.day}`;
+    const slots = await availabilityForDate(latest, serviceId, employeeId, localDate, locationId,{strictGoogle,ignoreReservationId,fresh:true});
+    const selected = slots.find((slot) => slot.start === isoStart);
+    if (!selected) throw Object.assign(new Error("That time is no longer available."), { status: 409 });
+    const holdId = `hold_${crypto.randomUUID()}`;
+    const buffers=bookingBuffers(latest,(latest.catalog || []).find(item=>item.id===serviceId));
+    const hold = {
+      holdId, bufferMinutes:buffers.after, bufferBeforeMinutes:buffers.before, siteId: site.siteId, serviceId, employeeId, locationId, start: selected.start, end: selected.end,
+      status: "held", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    };
+    await clientCommerceStore().setJSON(commerceKey(site.siteId, "holds", holdId), hold);
+    return hold;
   });
 }
 

@@ -4,6 +4,17 @@ This repository's authoritative visual contract is `DESIGN.md`, together with
 `docs/design/DESIGN-PORTALS.md` and `docs/design/DESIGN-TEMPLATES.md`.
 The product is the existing V3 WebFactory PR SaaS, not a greenfield redesign.
 
+## Modern Web Guidance for every frontend task
+
+Always read `.agents/skills/modern-web-guidance/SKILL.md` before editing
+HTML, CSS, browser JavaScript or TypeScript, including React components.
+Search for the relevant browser capability and retrieve matching guidance
+before implementation. Check the result against the guidance and test Safari
+on iPhone, accessibility and fallbacks alongside the existing design rules.
+Use generic queries only. Keep this development tool out of client bundles
+and tenant MCP tools. If npm is unavailable, retry offline with the pinned
+version and document any unavailable checks. Backend-only tasks are exempt.
+
 ## Required for work on UI, UX, marketing copy, layouts or design tokens
 
 1. Read `DESIGN.md` and the relevant page's existing styles/components first.

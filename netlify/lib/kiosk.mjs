@@ -101,3 +101,13 @@ export async function kioskView(store, state, site) {
     hasAppointments: site.features?.bookings !== false && (site.catalog || []).some(x => x.active !== false && x.requiresAppointment), sale: await kioskSaleView(store, state) };
 }
 
+
+export function kioskOperationSettings(row){
+  const settings={
+    enabled:row?.enabled===true,
+    checkoutMode:row?.checkoutMode==='qr'?'qr':'screen',
+    touchKeyboard:row?.touchKeyboard===true,
+    bookingModes:kioskBookingModes(row)
+  };
+  return {...settings,settingsVersion:kioskHash(JSON.stringify(settings))};
+}

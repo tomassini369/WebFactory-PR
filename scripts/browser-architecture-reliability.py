@@ -1,5 +1,6 @@
 """Fault regressions with synthetic API responses; never calls real providers."""
 import argparse,json,os,re
+from datetime import datetime,timezone
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 from playwright.sync_api import sync_playwright,expect,Error
@@ -23,8 +24,10 @@ def run(args):
      for theme in ['light','dark']:
       for lang in ['es','en']:
        es=lang=='es';state=dict(receipt='pending',null_link=False,directory_error=False,redesign_error=False,history_error=False,index_error=True,hold_a=False,held=[],checkouts=[],trace=[])
-       context=browser.new_context(viewport=dict(width=width,height=950),service_workers='block',reduced_motion='reduce')
-       context.add_init_script('localStorage.setItem("webfactory-language",'+json.dumps(lang)+');localStorage.setItem("webfactory-theme-v2",'+json.dumps(theme)+');')
+       context=browser.new_context(timezone_id='UTC',viewport=dict(width=width,height=950),service_workers='block',reduced_motion='reduce')
+       context.clock.set_fixed_time(datetime.now(timezone.utc).replace(hour=12 if theme=='light' else 21,minute=0))
+       context.add_init_script('localStorage.setItem("webfactory-language",'+json.dumps(lang)+');'+
+        'for(const area of ["business","platform"])localStorage.setItem("webfactory-theme-v3-"+area,'+json.dumps(theme)+');')
        errors=[];page=context.new_page();page.on('pageerror',lambda error:errors.append(str(error)))
        def fulfill(route,body,status=200):route.fulfill(status=status,content_type='application/json',body=json.dumps(body))
        def api(route):
@@ -65,6 +68,10 @@ def run(args):
          body=dict(ok=True,orders=[dict(transactionId=key+'-order',kind='order',customer=dict(name='CUSTOMER-'+key),paymentStatus='paid',status='paid',amountTotal=1000,createdAt='2026-11-16T10:00:00Z',items=[])],bookings=[])
         elif name=='dashboard-appearance':body=dict(ok=True,prefs={},hasCustom=False)
         elif name=='portal-profile':body=dict(ok=True,profile=dict(name='',phone='',theme=None,language=lang),hasPhoto=False,revision=0,version='synthetic')
+        elif name=='marketplace-credentials':
+         # This read uses POST. No credential changes are allowed in this scenario.
+         assert req.method=='POST' and req.post_data_json=={'action':'status'},'Unexpected credential operation'
+         body=dict(ok=True,verified=True)
         elif name=='marketplace-profile':body=dict(ok=True,profile=dict(name='Synthetic consumer',municipality='',favorites=[],following=[],revision=0,needsAcceptance=False,restricted=False))
         elif name=='marketplace-directory':
          if state['directory_error']:return fulfill(route,dict(ok=False),503)

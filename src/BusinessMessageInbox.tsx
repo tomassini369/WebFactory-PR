@@ -1,6 +1,6 @@
 import {elasticList,SwipeThread} from './InboxGestures'
 import {currentVisit} from './marketplace-audience'
-import {useMemo, useRef, useState} from 'react'
+import {type ReactNode, useMemo, useRef, useState} from 'react'
 import {ArrowUp, ListFilter, Plus, Search, SquarePen, X} from 'lucide-react'
 import {marketplaceRequest} from './marketplace-api'
 
@@ -8,7 +8,8 @@ export type BusinessThread = {id:string; name:string; updatedAt:number; preview?
 type Draft = {text:string; messageId:string}
 const normalize = (text:string) => text.trim().normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase()
 
-export default function MessageInbox({threads,recipients,siteId,es,loaded,open,pinned,togglePin}:{
+export default function MessageInbox({threads,recipients,siteId,es,loaded,open,pinned,togglePin,pagination}:{
+  pagination?:ReactNode;
   threads:BusinessThread[]; recipients:{id:string;name:string}[]; siteId?:string; es:boolean; loaded:boolean; open:(id:string)=>void; pinned:string[]; togglePin:(id:string)=>void
 }) {
   const tr=(en:string,sp:string)=>es?sp:en
@@ -53,6 +54,7 @@ export default function MessageInbox({threads,recipients,siteId,es,loaded,open,p
         {!!t.unread&&<b aria-label={t.unread+' '+tr('unread','no leídos')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(t.unread!)}</b>}</span>
         <span aria-hidden="true">{editing?(pinned.includes(t.id)?'✓':'+'):'›'}</span></button></SwipeThread>)}
       {loaded&&!visible.length&&<p role="status">{threads.length?tr('No matching conversations.','Ninguna conversación coincide.'):tr('No conversations.','No hay conversaciones.')}</p>}
+      {pagination}
     </div>
     <div className="wf-inbox-toolbar">
       <label className="wf-contact-input"><Search size={18}/><input type="search" value={query} aria-label={tr('Search contacts','Buscar contactos')} placeholder={tr('Search contacts','Buscar contactos')} onChange={e=>setQuery(e.target.value)}/></label>

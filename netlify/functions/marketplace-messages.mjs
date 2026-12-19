@@ -106,9 +106,16 @@ export function createMessagesHandler({
  }
  const prefix='marketplace-chat/'+site.siteId+'/';
  if(owner&&!id&&req.method==='GET'){
-  const conversations=[];let scanned=0;
+  const offset=Number(input.inboxOffset??0);
+  if(!Number.isSafeInteger(offset)||offset<0)throw fail('Invalid inbox offset.');
+  const conversations=[];
+  let position=0,scanned=0,nextOffset=null;
   outer:for await(const page of db.list({prefix:prefix+'threads/',paginate:true}))for(const blob of page.blobs||[]){
-   if(++scanned>2000)break outer;
+   if(position<offset){position++;continue;}
+   // Count storage entries, including hidden and expired threads, not matches.
+   if(scanned>=2000||conversations.length>=100){nextOffset=position;break outer;}
+   position++;
+   scanned++;
    const row=await db.get(blob.key,{type:'json'});
    if(!row?.messages?.length||expired(row,clock())||row.purging||row.purged||row.siteId!==site.siteId||!valid(row.id)||blob.key!==prefix+'threads/'+row.id+'.json'||typeof row.authorKey!=='string'||!Number.isSafeInteger(row.epoch))continue;
    const p=await profiles.get(row.authorKey,{type:'json'});
@@ -116,9 +123,8 @@ export function createMessagesHandler({
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
     if(row.businessClearedThrough>=row.updatedAt)continue;
     conversations.push({id:row.id,name:p.name||'Consumer',preview:visibleMessage(row,row.messages?.at(-1))?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
-   if(conversations.length>=100)break outer;
   }
-  return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
+  return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:nextOffset!==null,nextOffset});
  }
  if(!valid(id))throw fail('Invalid conversation.');
  const key=prefix+'threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'});let row=saved?.data;
@@ -175,6 +181,7 @@ export function createMessagesHandler({
   return authJson({ok:true});
  }
  if(input.action==='read'){
+  if(input.generation!==undefined&&(!row||input.generation!==(row.generation??'legacy')))throw fail('Conversation changed.',409);
   if(!row)return authJson({ok:true});
   const field=owner?'businessReadAt':'consumerReadAt';
   const latest=Number(input.through);

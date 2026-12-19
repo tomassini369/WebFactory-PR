@@ -36,7 +36,12 @@ export function BookingCalendar({records,lang,timeZone='America/Puerto_Rico',emp
  const move=(direction:number)=>{if(view==='month'){const d=new Date(Date.UTC(year,monthNumber-1+direction,1));setSelected(d.toISOString().slice(0,10))}else setSelected(shift(selected,direction*length))}
  const chosen=rows.find(row=>row.transactionId===detail),visibleDates=view==='month'?[selected]:Array.from({length},(_,i)=>shift(begin,i))
  const activeEmployees=employees.filter(e=>employee==='all'||e.id===employee)
+ const [batchResult,setBatchResult]=useState('')
+ const [picked,setPicked]=useState<string[]>([])
+ useEffect(()=>{setPicked([]);setBatchResult('')},[siteId,begin,end,employee,location])
  const periodRows=rows.filter(row=>dayKey(new Date(row.start!))>=begin&&dayKey(new Date(row.start!))<end)
+ const movable=periodRows.filter(row=>row.status==='confirmed'&&row.calendarToken&&Date.parse(row.start!)>Date.now())
+ const queue=movable.filter(row=>picked.includes(row.transactionId))
  const approve=async(row:Booking)=>{setLoading(true);try{await api('/.netlify/functions/client-booking-approval',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId,transactionId:row.transactionId})});setRevision(x=>x+1);setDetail(null)}catch(e){setError(e instanceof Error?e.message:'Error')}finally{setLoading(false)}}
  return <PortalPanel className="ca-panel ca-booking-calendar" solidWhenExpanded>
  <header><h2>{es?'Calendario de citas':'Appointment calendar'}</h2><p>{es?'Agenda del negocio. Los pagos y Google Calendar se verifican por separado.':'Business schedule. Payments and Google Calendar are verified separately.'}</p><small>{timeZone}</small></header>
@@ -45,7 +50,67 @@ export function BookingCalendar({records,lang,timeZone='America/Puerto_Rico',emp
  {loading&&<p role="status">{es?'Cargando agenda…':'Loading schedule…'}</p>}{error&&<div role="alert"><p>{error}</p><button onClick={()=>setRevision(x=>x+1)}>{es?'Reintentar':'Retry'}</button></div>}
  {!loading&&!error&&<><p className="bp-metrics">{es?'Citas en el período':'Appointments in period'}: {periodRows.length} · {es?'Canceladas':'Cancelled'}: {periodRows.filter(r=>r.status==='cancelled').length} · {es?'Ausencias':'No-shows'}: {periodRows.filter(r=>r.status==='no_show').length}</p>
  {view==='month'&&<div className="ca-booking-month" role="group" aria-label={es?'Días del mes':'Days of the month'}>{Array.from({length:7},(_,i)=><small key={i}>{new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,4+i)))}</small>)}{Array.from({length:first},(_,i)=><span key={'empty'+i}/>)}{Array.from({length:count},(_,i)=>{const key=month+'-'+String(i+1).padStart(2,'0'),n=days.get(key)?.length||0;return <button key={key} aria-pressed={key===selected} aria-label={dateLabel(key)+', '+n+' '+(es?'citas':'appointments')} onClick={()=>setSelected(key)}><b>{i+1}</b>{n>0&&<span>{n}</span>}</button>})}</div>}
+ {owner&&!practice&&movable.length>0&&<details className="ca-batch">
+ <summary>{es?'Preparar reprogramaciones':'Plan rescheduling'} ({queue.length}/5)</summary>
+ <p>{es?'Selecciona hasta cinco citas de este período. Revisa los horarios antes de confirmar.':'Select up to five appointments in this period. Review times before confirming.'}</p>
+ {movable.map(row=><label key={row.transactionId} className="check">
+  <input type="checkbox" checked={picked.includes(row.transactionId)} disabled={queue.length>=5&&!picked.includes(row.transactionId)}
+   onChange={e=>setPicked(e.target.checked?[...queue.map(r=>r.transactionId),row.transactionId]:picked.filter(id=>id!==row.transactionId))}/>
+  {dateLabel(dayKey(new Date(row.start!)))} · {time(row.start!)} · {row.customer?.name||row.transactionId}
+ </label>)}
+ {siteId&&queue.length>0&&<BatchReview key={JSON.stringify([siteId,queue.map(r=>[r.transactionId,r.start])])} siteId={siteId} rows={queue} es={es} done={text=>{
+   setBatchResult(text);setPicked([]);setRevision(n=>n+1)
+ }}/>}
+ </details>}
+ {batchResult&&<p role="status">{batchResult}</p>}
  <div className="bp-days">{visibleDates.map(date=><section key={date}><h3>{dateLabel(date)}</h3><details><summary>{es?'Horarios y bloqueos':'Hours and blocks'}</summary>{activeEmployees.map(person=>{const weekday=new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));const spanish=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][new Date(date+'T12:00:00Z').getUTCDay()];const schedule=effectiveBusinessSchedule({hours,business:{locations}},person,location==='all'?'':location,spanish);return <div key={person.id}><strong>{person.name}</strong><p>{schedule?.enabled?schedule.open+' – '+schedule.close:es?'Sin horario disponible':'No scheduled hours'}</p>{schedule?.breaks?.map((b:any,i:number)=><p key={i}>{es?'Descanso':'Break'}: {b.start} – {b.end}</p>)}{person.timeOff?.filter(b=>b.start.slice(0,10)<=date&&b.end.slice(0,10)>=date).map((b,i)=><p key={i}>{es?'Ausencia':'Time off'}: {b.start} – {b.end}</p>)}</div>})}</details><div className="bp-appointments">{!days.get(date)?.length?<p>{es?'No hay citas para este día.':'No appointments for this day.'}</p>:days.get(date)!.map(row=><button className="bp-appointment" key={row.transactionId} onClick={()=>setDetail(row.transactionId)}><time>{time(row.start!)}{row.end&&' – '+time(row.end)}</time><strong>{row.customer?.name||row.transactionId}</strong><span>{row.items?.[0]?.name}</span><span>{employees.find(e=>e.id===row.employeeId)?.name} {row.locationName&&' · '+row.locationName}</span><small>{status(row.status)} · {status(row.paymentStatus)}</small></button>)}</div></section>)}</div></>}
  <dialog ref={dialog} className="bp-detail" onCancel={()=>setDetail(null)} onClose={()=>setDetail(null)} aria-label={es?'Detalle de cita':'Appointment details'}>{chosen&&<><h2>{chosen.customer?.name||chosen.transactionId}</h2><p>{chosen.items?.[0]?.name}</p><p>{dateLabel(dayKey(new Date(chosen.start!)))} · {time(chosen.start!)}{chosen.end&&' – '+time(chosen.end)}</p>{chosen.end&&<p>{Math.round((Date.parse(chosen.end)-Date.parse(chosen.start!))/60000)} min</p>}<p>{status(chosen.status)} · {status(chosen.paymentStatus)}</p><p>{chosen.locationName}</p><p>{chosen.transactionId}</p><div className="bp-actions">{owner&&chosen.status==='pending_approval'&&<><button disabled={busy||loading} onClick={()=>void approve(chosen)}>{es?'Aprobar cita':'Approve appointment'}</button><button disabled={busy} onClick={()=>onAction?.(chosen,'cancel')}>{es?'Rechazar solicitud':'Decline request'}</button></>}{onAction&&chosen.status==='confirmed'&&<><button disabled={busy} onClick={()=>onAction(chosen,'confirm')}>{es?'Confirmar asistencia':'Confirm attendance'}</button>{['paid','paid_in_person'].includes(chosen.paymentStatus||'')&&<button disabled={busy} onClick={()=>onAction(chosen,'complete')}>{es?'Completar':'Complete'}</button>}{owner&&<><button disabled={busy} onClick={()=>onAction(chosen,'cancel')}>{es?'Cancelar cita':'Cancel appointment'}</button>{Date.parse(chosen.start!)<=Date.now()&&<button disabled={busy} onClick={()=>onAction(chosen,'no_show')}>{es?'Marcar ausente':'Mark no-show'}</button>}{chosen.calendarToken&&<a href={'/.netlify/functions/manage-booking?token='+encodeURIComponent(chosen.calendarToken)} target="_blank" rel="noopener noreferrer">{es?'Reprogramar con validación':'Reschedule with validation'}</a>}</>}</>}<button onClick={()=>setDetail(null)}>{es?'Cerrar':'Close'}</button></div></>}</dialog>
  </PortalPanel>
+}
+
+type Move={transactionId:string;start:string}
+type Plan={planVersion:string;timezone:string;items:(Move&{previous:string})[];moves:Move[]}
+function BatchReview({siteId,rows,es,done}:{siteId:string;rows:Booking[];es:boolean;done:(text:string)=>void}){
+ const api=useWorkspaceApi()
+ const [plan,setPlan]=useState<Plan|null>(null)
+ const [error,setError]=useState('')
+ const [busy,setBusy]=useState(false)
+ const lock=useRef(false)
+ const t=(a:string,b:string)=>es?a:b
+ const local=Intl.DateTimeFormat().resolvedOptions().timeZone
+ const show=(date:string,zone:string)=>new Intl.DateTimeFormat(es?'es-PR':'en-US',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(date))
+ const name=(id:string)=>rows.find(row=>row.transactionId===id)?.customer?.name||id
+ async function submit(form:HTMLFormElement){
+  if(lock.current)return
+  const data=new FormData(form)
+  lock.current=true;setBusy(true);setError('')
+  try{
+   const moves=plan?.moves??rows.map((row,i)=>({transactionId:row.transactionId,start:new Date(String(data.get('slot'+i))).toISOString()}))
+   const result=await api('/.netlify/functions/client-booking-batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId,moves,planVersion:plan?.planVersion})})
+   if(!plan){
+    if(!result.planVersion||!result.items?.length)throw Error()
+    setPlan({...result,moves})
+   }else{
+    done(result.results.map((r:{transactionId:string;state:string;calendarPending?:boolean;emailPending?:boolean})=>
+     name(r.transactionId)+' · '+(r.state==='moved'?t('Reprogramada','Moved'):r.state==='not_started'?t('Sin cambios','Not started'):t('Revisar','Review'))+
+     (r.calendarPending||r.emailPending?t(' (sincronización o correo pendiente)',' (sync or email pending)'):'')).join(' / '))
+   }
+  }catch{
+   if(plan)done(t('Resultado incierto. Verifica las citas antes de repetir.','Outcome uncertain. Verify bookings before retrying.'))
+   else setError(t('No se pudo validar. Revisa la disponibilidad y las fechas.','Could not validate. Check availability and dates.'))
+  }finally{lock.current=false;setBusy(false)}
+ }
+ return <form onSubmit={e=>{e.preventDefault();if(!plan)void submit(e.currentTarget)}}>
+  <fieldset disabled={busy}>
+   {!plan?<><p>{t('Introduce horas en la zona de tu dispositivo','Enter times in your device time zone')} · {local}</p>
+   {rows.map((row,i)=><label key={row.transactionId}>{name(row.transactionId)} · {show(row.start!,local)}
+    <input required type="datetime-local" name={'slot'+i}/></label>)}
+    <button type="submit">{t('Validar disponibilidad','Check availability')}</button></>:
+    <><p>{plan.timezone} · {t('Se enviarán avisos. Si una cita falla, las anteriores pueden quedar cambiadas.','Notifications will be sent. If a move fails, earlier changes may remain.')}</p>
+     {plan.items.map(row=><p key={row.transactionId}>{name(row.transactionId)} · {show(row.previous,plan.timezone)} → {show(row.start,plan.timezone)}</p>)}
+     <button type="button" onClick={()=>setPlan(null)}>{t('Volver','Back')}</button>
+     <button type="button" onClick={e=>{if(e.currentTarget.form)void submit(e.currentTarget.form)}}>{t('Confirmar cambios','Confirm changes')}</button></>}
+   {error&&<p role="alert">{error}</p>}
+  </fieldset>
+ </form>
 }

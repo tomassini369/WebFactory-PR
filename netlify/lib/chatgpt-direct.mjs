@@ -11,7 +11,7 @@ function priorResult(p){
   const receipt=p.result||{};
   return {ok:Boolean(receipt.success),status:p.status,verified:Boolean(receipt.verified),auditId:p.auditId||receipt.auditId||null,actionId:p.id,result:safeOutput(receipt)};
  }
- return {ok:p.status==='completed',status:p.status,actionId:p.id,result:safeOutput(p.result||null)};
+ return {ok:p.status==='completed',...(p.status==='completed'&&p.result?.verified===true?{verified:true}:{}),status:p.status,actionId:p.id,result:safeOutput(p.result||null)};
 }
 
 async function storedAction(id,user,grant){
@@ -29,7 +29,7 @@ async function executeStored(p,user,grant,request,context){
   return executeConfirmedProposal(p.id,user,grant);
  }
  if(finished.has(p.status))return priorResult(p);
- return executeProposal(p.id,user,request,context,p.requiredConfirmation);
+ return executeProposal(p.id,user,request,context,p.requiredConfirmation,grant);
 }
 
 export async function requestDirectAction(grant,user,{operation,siteId,input,requestId},origin,request,context={}){
