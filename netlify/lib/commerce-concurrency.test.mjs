@@ -649,9 +649,47 @@ test('cashier cannot bypass POS adjustment permissions in direct or idempotent s
  assert.equal((await getClientSite('shop')).catalog[0].inventory,5);assert.equal([...f.rows.keys()].filter(key=>/pos-attempts|transactions|receipts/.test(key)).length,0);
 });
 
+async function placeKioskCounterOrder(site, paymentProvider, configuration) {
+ const {kioskCheckoutPayload}=await import('./kiosk.mjs');
+ const {performCheckout}=await import('../functions/create-client-checkout.mjs');
+ const request=inPersonCheckoutRequest();
+ const payload=kioskCheckoutPayload(site,{}, {...await request.json(),paymentProvider},configuration);
+ const placed=await performCheckout(new Request(request.url,{
+   method:'POST',headers:request.headers,body:JSON.stringify(payload)
+ }),{kiosk:true,kioskQr:true});
+ assert.equal(placed.status,200);
+ return (await placed.json()).transactionId;
+}
+
+test('manual ATH kiosk orders stay unpaid until collection and retain their method after retry',async t=>{
+ const f=fixture(t,2);
+ f.site.servicePlan={billingModel:'complimentary'};
+ f.site.paymentRules.productPayment='online';
+ await f.prepare();
+ const id=await placeKioskCounterOrder(f.site,'manual_ath',{orderMethods:['manual_ath']});
+ const read=()=>clientCommerceStore().get(commerceKey('shop','orders',id));
+ const pending=await read();
+ assert.equal(pending.paymentMethod,'manual_ath');
+ assert.equal(pending.paymentStatus,'due');
+ assert(!pending.receiptId);
+ for(let attempt=0;attempt<2;attempt++){
+   const request=orderAction(id,'mark_paid');
+   const body={...await request.json(),cash:true};
+   const result=await commerceAdmin(new Request(request.url,{method:'POST',headers:request.headers,body:JSON.stringify(body)}));
+   assert.equal(result.status,200);
+ }
+ const paid=await read();
+ assert.equal(paid.paymentMethod,'manual_ath');
+ assert.equal(paid.paymentStatus,'paid_in_person');
+ assert(paid.cashConfirmedBy);
+ assert(paid.receiptId);
+ assert.equal((await getClientSite('shop')).catalog[0].inventory,1);
+ assert.equal([...f.rows.keys()].filter(key=>key.includes('/v3/receipts/')).length,1);
+});
+
 test('authorized kiosk cash confirmation audits the collector and settles the original stock and receipt only once',async t=>{
- const f=fixture(t,2);await preparePayAtBusiness(f);const {performCheckout}=await import('../functions/create-client-checkout.mjs');
- const placed=await performCheckout(inPersonCheckoutRequest(),{kiosk:true,kioskQr:true});assert.equal(placed.status,200);const id=(await placed.json()).transactionId;
+ const f=fixture(t,2);await preparePayAtBusiness(f);
+ const id=await placeKioskCounterOrder(f.site,'in_person');
  const request=()=>new Request('https://webfactorypr.com/.netlify/functions/client-commerce-admin',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',kind:'order',transactionId:id,action:'mark_paid',cash:true})});
  const results=await Promise.all([commerceAdmin(request()),commerceAdmin(request())]);assert(results.some(r=>r.status===200));assert(results.every(r=>[200,409].includes(r.status)));assert.equal((await commerceAdmin(request())).status,200);const record=await clientCommerceStore().get(commerceKey('shop','orders',id));assert.equal(record.paymentStatus,'paid_in_person');assert.equal(record.paymentMethod,'cash');assert(record.cashConfirmedBy);assert(record.receiptId);assert(record.inventoryAppliedAt);assert.equal((await getClientSite('shop')).catalog[0].inventory,1);assert.equal([...f.rows.keys()].filter(key=>key.includes('/v3/receipts/')).length,1);
 });
