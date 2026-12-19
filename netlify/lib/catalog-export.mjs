@@ -1,6 +1,5 @@
-export const csvColumns = ['id','type','nameEn','nameEs','descriptionEn','descriptionEs','sku',
-  'price','active','duration','bufferMinutes','requiresAppointment','lowStockThreshold','allowBackorder'];
-
+import {csvColumns} from '../../shared/catalog-import.mjs';
+export {csvColumns};
 function csvCell(value) {
   let text = String(value ?? '');
   // Quoting alone does not prevent spreadsheet formula interpretation.

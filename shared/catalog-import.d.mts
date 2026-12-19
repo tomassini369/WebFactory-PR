@@ -1,0 +1,1 @@
+export const importFields: { parse(input: {csv:string;revision:number}): {items: Array<{id:string;type:'product'|'service';price:number;active:boolean;nameEn:string;nameEs?:string;descriptionEn?:string;descriptionEs?:string;sku?:string;duration?:number;bufferMinutes?:number;requiresAppointment?:boolean}>} }
