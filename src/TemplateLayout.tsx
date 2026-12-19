@@ -96,7 +96,7 @@ export default function TemplateLayout({featured,musicAvailable,aboutUrls,onPage
         {!catalogEnabled && music}
         {musicAvailable&&manage('music',es?'Editar música':'Edit music')}
         {!catalogEnabled&&manage('featured',es?'Administrar destacados':'Manage highlights')}
-        {manage('members',(es?'Administrar equipo':'Manage team')+' · '+config.employees.length+(es?' visibles':' visible'))}
+        {manage('members',(es?'Administrar equipo':'Manage team')+' · '+config.employees.length+(es && config.employees.length !== 1 ? ' visibles' : ' visible'))}
         {config.employees.length > 0 && (
           <section className="template-section template-team-section" id="team" style={sectionStyle("team")}>
             <div className="template-section-heading">
