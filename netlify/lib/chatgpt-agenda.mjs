@@ -68,6 +68,14 @@ export async function previewMoves(site,grant,changes,signatures=[]){
 
 // Stop after an uncertain outcome. A second automatic move would send a second notification.
 export async function applyMoves(site,grant,user,input,authorize){
+  return executeCheckedMoves(site,grant,input,async()=>{
+    const live=await getGrant(clientOAuthStore(),grant.id);
+    if(live.platform||live.siteId!==site.siteId||!['webfactory.read','webfactory.execute'].every(s=>live.scopes.includes(s)))return null;
+    return (await authorize(live,user,site.siteId,'bookings')).site;
+  });
+}
+
+export async function executeCheckedMoves(site,grant,input,recheck){
   const deadline=Date.now()+16000;
   const signatures=[];
   const plan=await previewMoves(site,grant,input.moves,signatures);
@@ -77,9 +85,8 @@ export async function applyMoves(site,grant,user,input,authorize){
     if(Date.now()>=deadline)break;
     const result=results[index],id=item.transactionId;
     try {
-      const live=await getGrant(clientOAuthStore(),grant.id);
-      if(live.platform||live.siteId!==site.siteId||!['webfactory.read','webfactory.execute'].every(s=>live.scopes.includes(s)))break;
-      const {site:current}=await authorize(live,user,site.siteId,'bookings');
+      const current=await recheck();
+      if(!current)break;
       if(current.revision!==site.revision)break;
       const row=await read(site,id);
       await checkBookingLink(current,row,id);

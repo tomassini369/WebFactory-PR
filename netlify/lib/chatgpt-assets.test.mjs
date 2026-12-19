@@ -1627,3 +1627,17 @@ test('portal schedules use owner permissions independently of MCP and reject sta
  assert.equal((await change('enable',3)).status,403)
  assert.equal(await runJob(path,Date.now(),async()=>f.user),'failed')
 })
+
+test('portal batch is identity bound and stops on lost authorization',async t=>{
+ const f=await bookingFixture(t)
+ const {previewMoves,executeCheckedMoves}=await import('./chatgpt-agenda.mjs')
+ const site=await getClientSite('tenant-a')
+ const scope={id:'portal:'+f.user.id}
+ const {planVersion}=await previewMoves(site,scope,f.moves)
+ const input={moves:f.moves,planVersion}
+ await assert.rejects(executeCheckedMoves(site,{id:'portal:other'},input,async()=>site),{status:409})
+ let checks=0
+ const result=await executeCheckedMoves(site,scope,input,async()=>++checks===1?site:null)
+ assert.deepEqual(result.results.map(r=>r.state),['moved','not_started'])
+ assert.equal(result.verified,false)
+})
