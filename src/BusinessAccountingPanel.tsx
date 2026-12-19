@@ -10,6 +10,42 @@ export function BusinessAccountingPanel({siteId,lang,canExport}:any){
  const submit=async(event:any)=>{event.preventDefault();setBusy(true);setError('');try{await api('/.netlify/functions/client-business-accounting',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId,revision,id:crypto.randomUUID(),type:'expense',category:'operations',description,amountCents:Math.round(Number(amount)*100),quantity:0,date:new Intl.DateTimeFormat('en-CA',{timeZone:'America/Puerto_Rico',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())})});setDescription('');setAmount('');await load()}catch(error){setError(error instanceof Error?error.message:'Error')}finally{setBusy(false)}}
  return <PortalPanel className="ca-panel wf-accounting"><header><h2>{t('Gastos operacionales','Operating expenses')}</h2><p>{t('Registra los gastos del negocio. Las métricas comerciales son estimaciones y no representan un libro mayor fiscal.','Record business expenses. Commercial metrics are estimates and do not represent a tax ledger.')}</p></header>{error&&<p className="ca-error" role="alert">{error}</p>}
  <form className="ca-grid" onSubmit={submit}><label>{t('Descripción','Description')}<input required maxLength={300} value={description} onChange={e=>setDescription(e.target.value)}/></label><label>{t('Cantidad $','Amount $')}<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label><button className="ca-save" disabled={busy}>{t('Guardar gasto','Save expense')}</button></form>
- {!report&&!error&&<p role="status">{t('Cargando gastos…','Loading expenses…')}</p>}{report&&<>{canExport&&<div className="ca-actions" style={{flexWrap:"wrap"}}>{["csv","xlsx","pdf"].map(format=><a key={format} className="ca-primary-link secondary" target="_blank" rel="noopener noreferrer" href={`/.netlify/functions/client-business-accounting?siteId=${encodeURIComponent(siteId)}&lang=${es?"es":"en"}&format=${format}`}>{t("Descargar","Download")} {format.toUpperCase()}</a>)}</div>}<div className="wf-accounting-scroll"><table><caption>{t('Resultados comerciales por profesional · estimados','Commercial results by professional · estimated')}</caption><thead><tr><th scope="col">{t('Profesional','Professional')}</th><th scope="col">{t('Ventas asignadas','Assigned sales')}</th><th scope="col">{t('Ingresos estimados','Estimated revenue')}</th></tr></thead><tbody>{(report.employees||[]).map((employee:any)=><tr key={employee.employeeId}><th scope="row">{employee.name}</th><td>{(report.sales||[]).filter((sale:any)=>sale.employeeId===employee.employeeId).length}</td><td>{new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(employee.estimatedRevenueCents||0)/100)}</td></tr>)}</tbody></table></div><p>{t('Gastos operacionales registrados','Recorded operating expenses')}: {new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(report.summary?.operatingCents||0)/100)}</p><div className="ca-list">{!(report.expenses||[]).length&&<p>{t('No hay gastos registrados en este período.','No expenses recorded in this period.')}</p>}{report.expenses?.map((entry:any)=><article key={entry.id}><strong>{entry.description}</strong><span>{entry.date} · {new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(entry.amountCents||0)/100)}</span></article>)}</div></>}
+ {!report&&!error&&<p role="status">{t('Cargando gastos…','Loading expenses…')}</p>}{report&&<>{canExport&&<PeriodComparison key={siteId+revision} siteId={siteId} es={es}/>}{canExport&&<div className="ca-actions" style={{flexWrap:"wrap"}}>{["csv","xlsx","pdf"].map(format=><a key={format} className="ca-primary-link secondary" target="_blank" rel="noopener noreferrer" href={`/.netlify/functions/client-business-accounting?siteId=${encodeURIComponent(siteId)}&lang=${es?"es":"en"}&format=${format}`}>{t("Descargar","Download")} {format.toUpperCase()}</a>)}</div>}<div className="wf-accounting-scroll"><table><caption>{t('Resultados comerciales por profesional · estimados','Commercial results by professional · estimated')}</caption><thead><tr><th scope="col">{t('Profesional','Professional')}</th><th scope="col">{t('Ventas asignadas','Assigned sales')}</th><th scope="col">{t('Ingresos estimados','Estimated revenue')}</th></tr></thead><tbody>{(report.employees||[]).map((employee:any)=><tr key={employee.employeeId}><th scope="row">{employee.name}</th><td>{(report.sales||[]).filter((sale:any)=>sale.employeeId===employee.employeeId).length}</td><td>{new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(employee.estimatedRevenueCents||0)/100)}</td></tr>)}</tbody></table></div><p>{t('Gastos operacionales registrados','Recorded operating expenses')}: {new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(report.summary?.operatingCents||0)/100)}</p><div className="ca-list">{!(report.expenses||[]).length&&<p>{t('No hay gastos registrados en este período.','No expenses recorded in this period.')}</p>}{report.expenses?.map((entry:any)=><article key={entry.id}><strong>{entry.description}</strong><span>{entry.date} · {new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(entry.amountCents||0)/100)}</span></article>)}</div></>}
  </PortalPanel>
+}
+
+function PeriodComparison({siteId,es}:{siteId:string;es:boolean}){
+ const api=useWorkspaceApi()
+ const t=(a:string,b:string)=>es?a:b
+ const [busy,setBusy]=useState(false)
+ const [error,setError]=useState(false)
+ const [values,setValues]=useState<number[][]>([])
+ const money=new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'})
+ return <details className="ca-batch"><summary>{t('Comparar períodos','Compare periods')}</summary>
+ <form onChange={()=>{setValues([]);setError(false)}} onSubmit={async e=>{
+  e.preventDefault()
+  if(busy)return
+  const data=new FormData(e.currentTarget)
+  setBusy(true);setError(false);setValues([])
+  try{
+   const result=await Promise.all(['A','B'].map(async label=>{
+    const from=String(data.get(label+'from')),to=String(data.get(label+'to'))
+    if(from>to)throw Error()
+    const {report}=await api('/.netlify/functions/client-business-accounting?'+new URLSearchParams({siteId,from,to}))
+    if(report.from!==from||report.to!==to||report.sales.some((row:{currency:string})=>row.currency!=='usd'))throw Error()
+    const totals=[report.summary.estimatedRevenueCents,report.summary.operatingCents,report.summary.estimatedResultCents]
+    if(!totals.every(Number.isSafeInteger))throw Error()
+    return totals
+   }))
+   setValues(result)
+  }catch{setError(true)}finally{setBusy(false)}
+ }}>
+ <fieldset disabled={busy}>{['A','B'].map(label=><div key={label} className="ca-grid">
+ <label>{label} · {t('Desde','From')}<input type="date" name={label+'from'} required/></label>
+ <label>{label} · {t('Hasta','To')}<input type="date" name={label+'to'} required/></label></div>)}
+ <button type="submit">{busy?t('Calculando…','Calculating…'):t('Comparar','Compare')}</button></fieldset>
+ </form>
+ {error&&<p role="alert">{t('Revisa las fechas, la conexión y que las ventas estén en USD.','Check dates, connectivity and that sales are in USD.')}</p>}
+ {values.length===2&&<div role="status">{[t('Ingresos estimados','Estimated revenue'),t('Gastos operacionales','Operating expenses'),t('Resultado estimado','Estimated result')].map((title,i)=><p key={title}><strong>{title}</strong><br/>A {money.format(values[0][i]/100)} · B {money.format(values[1][i]/100)} · B − A {money.format((values[1][i]-values[0][i])/100)}</p>)}</div>}
+ </details>
 }

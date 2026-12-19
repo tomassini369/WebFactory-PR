@@ -39,7 +39,7 @@ export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='
   return <PortalPanel className="ca-panel" data-training="kitchen"><header><h2>{es?'Pantalla de cocina':'Kitchen display'}</h2><p>{es?'Órdenes pagadas, organizadas por hora de confirmación y localidad.':'Paid orders, sorted by payment confirmation time and location.'}</p></header>{locations.length>0&&<label>{es?'Localidad':'Location'}<select value={locationId} onChange={e=>setLocationId(e.target.value)}><option value="all">{es?'Todas':'All locations'}</option>{locations.map(location=><option value={location.id} key={location.id}>{location.name}</option>)}</select></label>}<div className="ca-list">{rows.length===0?<p>{es?'Aún no hay órdenes pagadas.':'No paid orders yet.'}</p>:rows.map((r,i)=><article key={r.transactionId}><header><strong>{r.queueNumber} · {r.locationName|| (es?'Local principal':'Main location')}</strong><span>{es?'Turno':'Turn'} {i+1}</span></header><p>{r.items.map(x=>`${x.name} × ${x.quantity}`).join(' · ')}</p><small>{labels[r.kitchenStatus||'received']||r.kitchenStatus}</small><nav>{(['received','preparing','ready','completed'] as const).map(status=><button key={status} disabled={busy||r.kitchenStatus===status} onClick={()=>onStatus(r,status)}>{labels[status]}</button>)}</nav></article>)}</div></PortalPanel>
 }
 
-export function CustomersPanel({siteId,lang,onChat}:{siteId:string;lang:Language;onChat?:(id:string)=>void}){
+export function CustomersPanel({siteId,lang,onChat,canExport}:{canExport?:boolean;siteId:string;lang:Language;onChat?:(id:string)=>void}){
   const api=useWorkspaceApi()
 
   const [opening,setOpening]=useState('')
@@ -62,8 +62,36 @@ export function CustomersPanel({siteId,lang,onChat}:{siteId:string;lang:Language
     }finally{if(!controller.signal.aborted)setOpening('')}
   }
   const es=lang==='es',history=useV3Records<Customer>(siteId,'customers')
-  const {rows,loading}=history
-  return <PortalPanel className="ca-panel" data-training="customers"><header><h2>{es?'Clientes':'Customers'}</h2><p>{es?'Los clientes se crean automáticamente desde ventas y reservaciones confirmadas.':'Customer profiles are created automatically from confirmed sales and bookings.'}</p></header><V3RecordsControls {...history} onReload={history.reload} onMore={history.loadMore} lang={lang}/>{loading?<p>{es?'Cargando clientes…':'Loading customers…'}</p>:<div className="ca-v3-table">{rows.length===0&&!history.error?<p>{es?'Aún no hay clientes registrados.':'No customers have been recorded yet.'}</p>:rows.map(customer=><article key={customer.customerId}>{onChat&&customer.email&&<div><button type="button" disabled={!!opening} onClick={()=>void openCustomer(customer.customerId)}>{opening===customer.customerId?(es?'Abriendo…':'Opening…'):(es?'Abrir chat':'Open chat')}</button>{notice.id===customer.customerId&&<small role="status">{notice.text}</small>}</div>}<div><strong>{customer.name||customer.email||customer.phone||customer.customerId}</strong><span>{customer.email}{customer.phone&&` · ${customer.phone}`}</span></div><div><b>{money(customer.totalSpent)}</b><span>{es?'Valor total':'Lifetime value'}</span></div><div><b>{customer.orderCount}</b><span>{es?'Órdenes':'Orders'}</span></div><div><b>{customer.bookingCount}</b><span>{es?'Citas':'Bookings'}</span></div></article>)}</div>}</PortalPanel>
+  const {rows:loadedRows,loading}=history
+  const [group,setGroup]=useState('all')
+  const [search,setSearch]=useState('')
+  const query=search.trim().toLowerCase()
+  const rows=loadedRows.filter(c=>
+    (!query||[c.name,c.email,c.phone].some(x=>x?.toLowerCase().includes(query)))&&
+    (group==='all'||(group==='orders'&&c.orderCount>0)||(group==='bookings'&&c.bookingCount>0)||(group==='repeat'&&c.orderCount+c.bookingCount>1)))
+  function exportRows(){
+    const cell=(value:string|number)=>{
+      const raw=String(value??'')
+      return '"'+(/^[\s\p{Cc}\p{Cf}]*[=+@\-＝＋＠－]/u.test(raw)?"'":'')+raw.replaceAll('"','""')+'"'
+    }
+    const header=es?['Nombre','Correo','Teléfono','Órdenes','Citas','USD']:['Name','Email','Phone','Orders','Bookings','USD']
+    const data=[header,...rows.map(c=>[c.name,c.email,c.phone,c.orderCount,c.bookingCount,(c.totalSpent/100).toFixed(2)])]
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob(['\uFEFF'+data.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+    link.download=es?'clientes.csv':'customers.csv'
+    document.body.append(link);link.click();link.remove()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
+  return <PortalPanel className="ca-panel" data-training="customers"><header><h2>{es?'Clientes':'Customers'}</h2><p>{es?'Los clientes se crean automáticamente desde ventas y reservaciones confirmadas.':'Customer profiles are created automatically from confirmed sales and bookings.'}</p></header><V3RecordsControls {...history} onReload={history.reload} onMore={history.loadMore} lang={lang}/>
+  <div className="ca-grid">
+    <label>{es?'Buscar en clientes cargados':'Search loaded customers'}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+    <label>{es?'Grupo':'Group'}<select value={group} onChange={e=>setGroup(e.target.value)}>
+      <option value="all">{es?'Todos':'All'}</option><option value="orders">{es?'Con órdenes':'With orders'}</option>
+      <option value="bookings">{es?'Con citas':'With bookings'}</option><option value="repeat">{es?'Dos o más órdenes o citas':'Two or more orders or bookings'}</option>
+    </select></label>
+  </div>
+  {canExport&&<button type="button" disabled={loading||!rows.length||!!history.error} onClick={exportRows}>{es?'Exportar resultados cargados':'Export loaded results'} · CSV ({rows.length})</button>}
+  {loading?<p>{es?'Cargando clientes…':'Loading customers…'}</p>:<div className="ca-v3-table">{rows.length===0&&!history.error?<p>{loadedRows.length?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no hay clientes registrados.':'No customers have been recorded yet.')}</p>:rows.map(customer=><article key={customer.customerId}>{onChat&&customer.email&&<div><button type="button" disabled={!!opening} onClick={()=>void openCustomer(customer.customerId)}>{opening===customer.customerId?(es?'Abriendo…':'Opening…'):(es?'Abrir chat':'Open chat')}</button>{notice.id===customer.customerId&&<small role="status">{notice.text}</small>}</div>}<div><strong>{customer.name||customer.email||customer.phone||customer.customerId}</strong><span>{customer.email}{customer.phone&&` · ${customer.phone}`}</span></div><div><b>{money(customer.totalSpent)}</b><span>{es?'Valor total':'Lifetime value'}</span></div><div><b>{customer.orderCount}</b><span>{es?'Órdenes':'Orders'}</span></div><div><b>{customer.bookingCount}</b><span>{es?'Citas':'Bookings'}</span></div></article>)}</div>}</PortalPanel>
 }
 
 export function PaymentLinksPanel({siteId,siteSlug,lang}:{siteId:string;siteSlug:string;lang:Language}){
