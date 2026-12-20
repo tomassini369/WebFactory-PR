@@ -39,10 +39,10 @@ export function matchesText(query:string,...values:(string|undefined)[]){
  return clean(values.join(' ')).includes(clean(query))
 }
 
-export function ExpandSearch({label,value,change}:{label:string;value:string;change:(next:string)=>void}){
+export function ExpandSearch({es,label,value,change,always=false}:{es:boolean;label:string;value:string;change:(next:string)=>void;always?:boolean}){
  const [active,setActive]=useState(false)
  const input=useRef<HTMLInputElement>(null),trigger=useRef<HTMLButtonElement>(null)
- const expanded=active||!!value
+ const expanded=always||active||!!value
  function open(){
   setActive(true)
   input.current?.focus()
@@ -65,6 +65,6 @@ export function ExpandSearch({label,value,change}:{label:string;value:string;cha
   onKeyDown={e=>{if(e.key==='Escape'&&expanded){e.preventDefault();dismiss()}}}>
   <button type="button" ref={trigger} aria-label={label} aria-expanded={expanded} onClick={open}><Search size={19}/></button>
   <input ref={input} aria-label={label} tabIndex={expanded?0:-1} aria-hidden={!expanded} type="search" placeholder={label} value={value} onChange={e=>change(e.target.value)}/>
-  {expanded&&<>{!value&&<kbd>{/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd>}<button type="button" aria-label={/^(Buscar|Filtrar)/.test(label)?(value?'Limpiar':'Cerrar'):(value?'Clear':'Close')} onClick={dismiss}><X size={18}/></button></>}
+  {expanded&&<>{!value&&<kbd>{/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd>}{(!always||!!value)&&<button type="button" aria-label={es?(value?'Limpiar':'Cerrar'):(value?'Clear':'Close')} onClick={dismiss}><X size={18}/></button>}</>}
  </div>
 }

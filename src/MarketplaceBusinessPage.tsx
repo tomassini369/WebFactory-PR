@@ -90,7 +90,7 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  <nav className="mk-profile-tabs" aria-label={es?'Secciones del negocio':'Business sections'}><a href="#servicios">{es?'Servicios y productos':'Services and products'}</a><a href="#informacion">{es?'Información':'Information'}</a></nav>
  <section className="mk-profile-body" id="servicios"><div className="mk-section-heading"><h2>{es?'Servicios y productos':'Services and products'}</h2><a className="mk-catalog-link" href={businessLink(url)}>
   <LayoutGrid aria-hidden="true"/>{es?'Ver catálogo completo':'View full catalog'}<ChevronRight aria-hidden="true"/>
- </a></div>{business.services.length?<><ExpandSearch label={es?'Buscar en el catálogo':'Search catalog'} value={query} change={search}/>
+ </a></div>{business.services.length?<><ExpandSearch es={es} label={es?'Buscar en el catálogo':'Search catalog'} value={query} change={search}/>
  {services.length===0&&<p role="status">{es?'Sin resultados':'No matches'}</p>}<div className="mk-service-grid">
   {services.map(i=><CatalogCard key={i.id} item={i} slug={slug} es={es}/>)}
  </div></>:<p>{es?'El negocio aún no ha publicado su catálogo.':'The business has not published its catalog yet.'}</p>}</section>

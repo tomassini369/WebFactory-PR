@@ -220,6 +220,17 @@ try{
   await page.waitForURL('**/cuenta#mi-perfil')
   const overview=page.locator('.mc-profile[data-overview=true]')
   await overview.waitFor()
+  if(await page.evaluate(()=>document.documentElement.dataset.wfTheme)!==theme)await page.locator('.mk-header .wf-mode-pair').click()
+  await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,theme)
+  for(const section of ['me-gusta','resenas','favoritos']){
+   await page.evaluate(key=>{location.hash=key},section)
+   const tabs=page.locator('.cs-pane .cc-tabs button')
+   await tabs.last().click()
+   assert.equal(await tabs.last().getAttribute('aria-pressed'),'true')
+   await overflow(page)
+   await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
+   await overview.waitFor()
+  }
   const summary=await overview.locator('.mc-profile-summary').boundingBox()
   const settings=await overview.locator('.mc-profile-settings').boundingBox()
   assert(summary&&settings)

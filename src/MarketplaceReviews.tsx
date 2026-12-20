@@ -78,7 +78,7 @@ export default function MarketplaceReviews({slug,lang}:{slug:string;lang:'es'|'e
     </div>
    </div>
    <div className="wf-review-filters">
-    <ExpandSearch label={es?'Buscar reseñas':'Search reviews'} value={query} change={value=>{setOffset(0);setQuery(value)}}/>
+    <ExpandSearch es={es} label={es?'Buscar reseñas':'Search reviews'} value={query} change={value=>{setOffset(0);setQuery(value)}}/>
     <label>
      <select aria-label={es?'Filtrar puntuación':'Filter rating'} value={filter} onChange={e=>{setOffset(0);setFilter(Number(e.target.value))}}>
       <option value={0}>{es?'Todas':'All stars'}</option>

@@ -41,7 +41,7 @@ export default function CatalogLikes({es,profile,busy,onProfile,remove}:{es:bool
  const labels=es?{book:'Reservar',buy:'Comprar',view:'Ver artículo'}:{book:'Book',buy:'Buy',view:'View item'}
  const currency=new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'})
  return <section className="cs-liked-items">
-  {!!count&&<ExpandSearch label={count>10?(es?'Buscar en esta página':'Search this page'):(es?'Buscar artículos':'Search items')} value={query} change={search}/>}
+  {!!count&&<ExpandSearch es={es} label={count>10?(es?'Buscar en esta página':'Search this page'):(es?'Buscar artículos':'Search items')} value={query} change={search}/>}
   {failed?<p role="alert">{es?'No se pudieron cargar tus artículos.':'Could not load your items.'} <button className="mk-account-button" onClick={()=>setRetry(n=>n+1)}>{es?'Reintentar':'Retry'}</button></p>
    :loading?<p role="status">{es?'Cargando artículos…':'Loading items…'}</p>
    :!count?<CollectionEmpty es={es} icon={Heart} title={es?'Aún no hay Me gusta':'No likes yet'}>{es?'Toca el corazón en los destacados de un negocio para verlos aquí.':'Tap the heart on a featured item to see it here.'}</CollectionEmpty>
