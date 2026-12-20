@@ -23,7 +23,22 @@ html[data-wf-theme="light"] .mk-root {
   min-width:0;
   overflow-wrap:anywhere;
 }
+html .mk-root .cs-card:has(.cs-offer) {
+  overflow:visible;background:transparent;border:0;border-radius:0;gap:8px
+}
 .mk-root .cs-card header {padding:0}
+.mk-root .cs-offer {
+  background:var(--mk-surface);border:1px solid var(--mk-line);
+  overflow:hidden;border-radius:0 0 16px 16px;padding-bottom:6px
+}
+.mk-root .cs-card .mk-profile-link {
+  border:1px solid var(--action-edge);border-radius:15px;gap:9px;padding:9px 12px
+}
+.mk-root .mk-name-suffix {
+  display:inline-block;vertical-align:middle;font-size:.625rem;line-height:1.35;
+  border:1px solid currentColor;border-radius:5px;padding:1px 4px;letter-spacing:.01em;
+  font-weight:650;white-space:nowrap
+}
 .mk-root :is(.mk-profile-link,.mk-section-heading .mk-catalog-link) {
   display:flex;gap:12px;align-items:center;justify-content:flex-start;
   padding:12px 14px;min-height:54px;background:var(--action-row);
@@ -31,7 +46,7 @@ html[data-wf-theme="light"] .mk-root {
   white-space:normal;overflow-wrap:anywhere;text-decoration:none;
 }
 .mk-profile-link span {min-width:0}
-.mk-profile-link small {display:block;color:var(--action-detail);font-size:.84rem;font-weight:450;margin-top:3px}
+.mk-profile-link small {display:block;color:var(--action-detail);font-size:.875rem;font-weight:450;margin-top:3px}
 .mk-root .mk-profile-link img {width:44px;height:44px;flex:none;object-fit:contain;border-radius:50%;background:var(--mk-surface)}
 .mk-root :is(.mk-profile-link,.mk-catalog-link) > svg:last-child {
   margin-inline-start:auto;width:30px;height:30px;padding:5px;border-radius:50%;
@@ -40,7 +55,7 @@ html[data-wf-theme="light"] .mk-root {
 .mk-root .mk-profile-body .mk-section-heading {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .mk-root .mk-section-heading .mk-catalog-link {border:1px solid var(--mk-line);border-radius:14px}
 .mk-root .cs-card .cs-feature {background:transparent;margin:0;display:block}
-.mk-root .cs-card .cs-feature img {display:block;width:100%;height:auto;max-height:40dvh;object-fit:contain;background:var(--mk-raised)}
+.mk-root .cs-card .cs-feature img {display:block;width:100%;height:auto;aspect-ratio:auto;max-height:40dvh;object-fit:contain;background:var(--mk-raised)}
 .mk-root .mk-profile-intro {padding:clamp(14px,4vw,26px)}
 .mk-root .mk-profile-intro h1 {font-size:clamp(1.3rem,4vw,2rem)}
 .mk-root .mk-profile-actions {display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
@@ -54,7 +69,7 @@ html[data-wf-theme="light"] .mk-root {
 .mk-root .cs-card .cs-business-caption {padding-bottom:0}
 .mk-root .cs-card .cs-caption-toggle {align-self:flex-start;background:none;border:0;padding:0 16px;font-size:.9rem;font-weight:650}
 .mk-root .cs-card .cs-caption-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
-.mk-root .cs-card {padding-bottom:6px}
+
 .mk-root .mk-service-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
 .mk-root .mk-service-grid article {display:flex;flex-direction:column}
 .mk-root .mk-service-grid article>img {height:auto;aspect-ratio:2;object-fit:cover;max-height:350px}
@@ -85,31 +100,31 @@ html .mk-root .mp-reader:not(:modal) .mp-post>footer a,
 }
 .mk-root .cs-card .cs-feature span {margin:14px 12px 0}
 .mk-root .mp-reader:not(:modal) .mp-post>footer a {width:100%;padding-inline:14px}
-.mk-root .mp-reader:not(:modal) .mp-post .wf-shop-action {color:inherit;white-space:normal}
+.mk-root .mp-reader:not(:modal) .mp-post .wf-shop-action {display:inline-flex;align-items:center;gap:10px;color:inherit;white-space:normal}
 .mk-root .mp-reader:not(:modal) .mp-post .wf-shop-action svg {fill:currentColor}
 .mk-root :is(.cs-feature span,.mk-service-grid .mk-primary-action)>svg {position:absolute;right:14px;width:21px;height:21px}
 .mk-root .mk-profile-actions .mk-primary-action {padding-inline:14px}
 .mk-root .mk-business-tools,
-.mk-root .cs-card>footer.mp-actions,
+.mk-root .cs-card footer.mp-actions,
 .mk-root .mp-reader:not(:modal) .mp-post .mp-actions {
   display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;
   align-items:start;justify-items:stretch
 }
-.mk-root .cs-card>footer.mp-actions,
+.mk-root .cs-card footer.mp-actions,
 .mk-root .mp-reader:not(:modal) .mp-post .mp-actions {padding:16px 8px 12px}
-.mk-root :is(.mk-business-tools,.cs-card>footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions)>:is(button,a) {
+.mk-root :is(.mk-business-tools,.cs-card footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions)>:is(button,a) {
   display:flex;flex-direction:column;align-items:center;justify-content:start;
   gap:6px;min-width:0;min-height:44px;width:100%;height:auto;margin:0;padding:0;
-  border:0;background:none;color:var(--action-text);font-size:clamp(.72rem,3vw,.84rem);
+  border:0;background:none;color:var(--action-text);font-size:clamp(.75rem,3.45vw,.875rem);
   font-weight:550;line-height:1.3;text-align:center;overflow-wrap:anywhere
 }
-.mk-root :is(.cs-card>footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions) button small {font:inherit}
-.mk-root :is(.mk-business-tools,.cs-card>footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions)>:is(button,a)>svg {
-  box-sizing:border-box;width:clamp(46px,13vw,56px);height:clamp(46px,13vw,56px);
+.mk-root :is(.cs-card footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions) button small {font:inherit}
+.mk-root :is(.mk-business-tools,.cs-card footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions)>:is(button,a)>svg {
+  box-sizing:border-box;width:clamp(46px,14vw,56px);height:clamp(46px,14vw,56px);
   padding:11px;border-radius:50%;background:var(--action-disc);border:1px solid var(--action-edge);
   box-shadow:inset 0 1px 0 #ffffff24,0 2px 5px #0002;stroke-width:1.7
 }
-.mk-root :is(.cs-card>footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions) button[aria-pressed=true]>svg {
+.mk-root :is(.cs-card footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions) button[aria-pressed=true]>svg {
   background:var(--action-face);color:var(--action-ink)
 }
 .mk-root :is(.cs-card,.mk-profile-hero,.mk-service-grid,.mp-reader:not(:modal) .mp-post) :is(button,a):focus-visible {
@@ -123,18 +138,20 @@ html .mk-root .mp-reader:not(:modal) .mp-post>footer a,
   .mk-root :is(.mk-profile-link,.mk-catalog-link,.mk-primary-action,.cs-feature,.mk-business-tools>a,.mk-business-tools>button,.mp-actions button):hover {opacity:.9}
 }
 @media (prefers-reduced-motion:no-preference) {
+  /* Replace the global button scale here, so anchors and buttons press equally. */
+  .mk-root :is(.cs-card,.mk-profile-hero,.mp-reader:not(:modal) .mp-actions) button:active {scale:1}
   .mk-root :is(.mk-profile-link,.mk-catalog-link,.mk-primary-action,.cs-feature span,.mk-gallery-open,.mk-business-tools>a,.mk-business-tools>button,.cs-caption-toggle,.mp-reader:not(:modal) .mp-post>footer a,.mp-actions button) {
     transition:transform 230ms cubic-bezier(.22,1.45,.4,1),opacity 120ms ease
   }
   .mk-root :is(.mk-profile-link,.mk-catalog-link,.mk-primary-action,.mk-gallery-open,.cs-caption-toggle,.mp-reader:not(:modal) .mp-post>footer a):active,
   .mk-root .cs-feature:active span {transform:scale(.98);transition-duration:80ms}
-  .mk-root :is(.mk-business-tools,.mp-actions)>:is(button,a):active {transform:scale(.94);transition-duration:80ms}
+  .mk-root :is(.mk-business-tools,.cs-card .mp-actions,.mp-reader:not(:modal) .mp-actions)>:is(button,a):active {transform:scale(.96);transition-duration:80ms}
   .mk-root :is(.mk-profile-link,.mk-catalog-link,.mk-primary-action,.cs-feature,.mk-business-tools,.mp-actions,.cs-caption-toggle) svg,
   .mk-root .mk-profile-tabs a::after {transition:transform 200ms var(--action-ease)}
   .mk-root :is(.mk-profile-link,.mk-catalog-link,.mk-service-grid .mk-primary-action):active svg:last-child {transform:translateX(3px)}
   .mk-root .cs-feature:active svg {transform:translate(2px,-2px)}
-  .mk-root .mk-business-tools a:active .lucide-globe {transform:rotate(16deg)}
-  .mk-root :is(.mk-business-tools,.mp-actions) button:active .lucide-share-2 {transform:translateY(-3px)}
+  .mk-root .mk-business-tools a:active .lucide-globe>* {transform:rotate(16deg)}
+  .mk-root :is(.mk-business-tools,.mp-actions) button:active .lucide-share-2>* {transform:translateY(-2px)}
   .mk-root .mk-profile-actions .mk-primary-action:active svg {transform:scale(1.12)}
   .mk-root .mk-gallery-dialog[open] {animation:mk-gallery-in 240ms var(--action-ease)}
   .mk-root .mk-profile-hero,.mk-root .mk-directory-feed,.mk-root .mk-profile-body:target,
@@ -142,7 +159,7 @@ html .mk-root .mp-reader:not(:modal) .mp-post>footer a,
 }
 @keyframes mk-gallery-in {from {opacity:0;transform:scale(.96)}}
 @keyframes mk-card-in {from {opacity:0;transform:translateY(6px)}}
-.mk-root .mk-profile-link strong {font-size:.95rem}
+.mk-root .mk-profile-link strong {font-size:clamp(.815rem,3.5vw,.98rem)}
 .mk-root .mk-service-grid article .mk-item-title p {color:var(--action-text)}
 .mk-root .mk-service-grid .mk-primary-action:focus-visible,
 .mk-root .mk-profile-actions .mk-primary-action:focus-visible,
@@ -150,6 +167,11 @@ html .mk-root .mp-reader:not(:modal) .mp-post>footer a,
 .mk-root .mp-reader:not(:modal) .mp-post header strong a {display:inline-flex;align-items:center;gap:5px;min-height:44px;color:inherit}
 .mk-root .mp-reader:not(:modal) .mp-post header strong a::after {content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
 @media (prefers-reduced-motion:no-preference) {
-  .mk-root :is(.mk-business-tools,.mp-actions)>:is(a,button):active :is(.lucide-bookmark,.lucide-user-round-plus,.lucide-heart) {transform:scale(.9)}
+  .mk-root :is(.mk-business-tools,.cs-card .mp-actions,.mp-reader:not(:modal) .mp-actions)>:is(a,button)>svg>* {
+    transform-origin:center;transform-box:view-box;transition:transform 180ms var(--action-ease)
+  }
+  .mk-root :is(.mk-business-tools,.mp-actions)>:is(a,button):active :is(.lucide-bookmark,.lucide-user-round-plus,.lucide-heart)>* {transform:scale(.86)}
+  .mk-root .mp-reader:not(:modal) .mp-post .wf-shop-action svg {transition:transform 180ms var(--action-ease)}
+  .mk-root .mp-reader:not(:modal) .mp-post a:active .wf-shop-action svg {transform:translateX(3px)}
   .mk-root .mp-reader:not(:modal) .mp-post header strong a:active {opacity:.75}
 }

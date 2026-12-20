@@ -1,3 +1,4 @@
+import MarketplaceBusinessName from './MarketplaceBusinessName'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
@@ -95,10 +96,11 @@ export function BusinessFeedPost({business:b,items=b.services,lang,profile,busy,
      {b.logoUrl&&failedLogo!==b.logoUrl
       ?<img src={b.logoUrl} loading="lazy" alt="" onError={()=>setFailedLogo(b.logoUrl)}/>
       :<Store aria-hidden="true"/>}
-     <span><strong>{name}</strong><small>{es?'Ver perfil del negocio':'View business profile'}</small></span>
+     <span><strong><MarketplaceBusinessName name={name}/></strong><small>{es?'Ver perfil del negocio':'View business profile'}</small></span>
      <ChevronRight aria-hidden="true"/>
     </a>
    </header>
+   <div className="cs-offer">
    <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}<ArrowUpRight size={18}/></span></a>
    <footer className="mp-actions"><button disabled={busy} aria-pressed={!!following} onClick={()=>onFollow?onFollow(b.slug,!following):location.assign('/cuenta?accion=seguir&negocio='+encodeURIComponent(b.slug))}>{following?<Check size={17}/>:<UserRoundPlus size={17}/>} <small>{following?(es?'Siguiendo':'Following'):(es?'Seguir':'Follow')}</small></button><button type="button" onClick={()=>void shareBusiness()}><Share2 size={22}/><small>{es?'Compartir':'Share'}</small></button><button disabled={busy} aria-pressed={!!saved} onClick={()=>onSave?onSave(b.slug,!saved):location.assign('/cuenta?accion=guardar&negocio='+encodeURIComponent(b.slug))}><Bookmark size={17} fill={saved?'currentColor':'none'}/><small>{saved?(es?'Guardado':'Saved'):(es?'Guardar':'Save')}</small></button></footer>
    <p className="cs-place"><MapPin aria-hidden="true" size={16}/>{[b.categoryLabel,b.municipalities.length?(es?'Ubicado en ':'Located in ')+b.municipalities.join(', '):'',b.serviceMunicipalities?.length?(es?'Atiende en ':'Serves ')+b.serviceMunicipalities.join(', '):''].filter(Boolean).join(' · ')}</p>
@@ -109,5 +111,6 @@ export function BusinessFeedPost({business:b,items=b.services,lang,profile,busy,
     </button>
    </>}
    {shareNotice&&<p role="status">{shareNotice}</p>}
+  </div>
  </article>
 }

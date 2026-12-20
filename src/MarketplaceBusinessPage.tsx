@@ -1,3 +1,4 @@
+import MarketplaceBusinessName from './MarketplaceBusinessName'
 import {useMarketplaceAudience} from './marketplace-audience'
 import {useConsumerReturn} from './ConsumerReturn'
 import {businessLink} from './consumer-navigation'
@@ -67,7 +68,7 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  const url='/sites/'+slug,images=business?[business.heroUrl,...business.galleryUrls].filter(Boolean):[]
  return <div className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page">{returnLink}
  {loading?<p className="mk-account-message" role="status">{es?'Cargando negocio…':'Loading business…'}</p>:error||!business?<section className="mk-empty" role="alert"><h1>{es?'Negocio no disponible':'Business unavailable'}</h1><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></section>:<>
- <section className="mk-profile-hero"><div className="mk-profile-image"><BusinessImage key={JSON.stringify([slug,business.logoUrl,business.heroUrl])} business={business} lang={lang}/>{images.length>0&&<button className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18}/>{es?'Abrir galería':'Open gallery'}</button>}</div><div className="mk-profile-intro"><h1>{businessName(business,lang)}</h1><p className="cs-place"><MapPin size={17} aria-hidden="true"/>{business.categoryLabel}{business.municipalities.length>0&&(es?' · Ubicado en ':' · Located in ')+business.municipalities.join(', ')}</p>{!!business.serviceMunicipalities?.length&&<p>{es?'Atiende en ':'Serves '}{business.serviceMunicipalities.join(', ')}</p>}
+ <section className="mk-profile-hero"><div className="mk-profile-image"><BusinessImage key={JSON.stringify([slug,business.logoUrl,business.heroUrl])} business={business} lang={lang}/>{images.length>0&&<button className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18}/>{es?'Abrir galería':'Open gallery'}</button>}</div><div className="mk-profile-intro"><h1><MarketplaceBusinessName name={businessName(business,lang)}/></h1><p className="cs-place"><MapPin size={17} aria-hidden="true"/>{business.categoryLabel}{business.municipalities.length>0&&(es?' · Ubicado en ':' · Located in ')+business.municipalities.join(', ')}</p>{!!business.serviceMunicipalities?.length&&<p>{es?'Atiende en ':'Serves '}{business.serviceMunicipalities.join(', ')}</p>}
  <div className="mk-profile-actions">
   {user?<button className="mk-primary-action" onClick={()=>{
    setChatOpen(true)
