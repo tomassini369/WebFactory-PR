@@ -1,8 +1,10 @@
 import {oauthError} from './chatgpt-oauth.mjs';
 
-const DEFAULT_TIMEOUT_MS=25000;
+// One budget for the entire handshake and read. A sleeping Render instance
+// can take longer than the old 25s budget just to accept initialize.
+const DEFAULT_TIMEOUT_MS=42000;
 const MIN_TIMEOUT_MS=5000;
-const MAX_TIMEOUT_MS=30000;
+const MAX_TIMEOUT_MS=45000;
 const MAX_REMOTE_BODY=60000;
 const PLATFORM_TOKEN_MAX=1600;
 const TENANT_TOKEN_MAX=1000;
@@ -67,18 +69,17 @@ const RETRY_DELAYS_MS=[750,1500,2500,4000,5000];
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
-async function postMcp(config,body,sessionId,authorization,{allowEmpty=false}={}){
+async function postMcp(config,body,sessionId,authorization,deadline,{allowEmpty=false}={}){
  if(!/^Bearer [^\s]+$/.test(String(authorization||'')))throw oauthError('Graph context authorization is unavailable.',401);
 
- const totalBudget=graphifyRequestTimeoutMs();
- const deadline=Date.now()+totalBudget;
+
  let attempt=0;
  let lastError=null;
 
  while(Date.now()<deadline){
   const remaining=Math.max(1,deadline-Date.now());
   const controller=new AbortController();
-  const perAttemptTimeout=Math.min(8000,remaining);
+  const perAttemptTimeout=Math.min(body.method==='initialize'?32000:8000,remaining);
   const timer=setTimeout(()=>controller.abort(),perAttemptTimeout);
 
   try{
@@ -96,7 +97,8 @@ async function postMcp(config,body,sessionId,authorization,{allowEmpty=false}={}
     if(TRANSIENT_GRAPHIFY_STATUS.has(response.status)){
      lastError=oauthError('Graph context service is unavailable.',502);
     }else{
-     throw oauthError('Graph context service is unavailable.',502);
+     // Do not resend a rejected grant or a malformed request.
+     throw oauthError('Graph context service rejected the request.',502);
     }
    }else{
     if(text.length>MAX_REMOTE_BODY)throw oauthError('Graph context response exceeded the safe limit.',502);
@@ -110,9 +112,10 @@ async function postMcp(config,body,sessionId,authorization,{allowEmpty=false}={}
     return {response,payload};
    }
   }catch(error){
-   if(error?.status&&!TRANSIENT_GRAPHIFY_STATUS.has(error.status))throw error;
+   // HTTP 502/503/504 are handled above. Locally generated 502s (including
+   // invalid payloads and denied requests) are terminal, not network failures.
+   if(error?.status)throw error;
    if(error?.name==='AbortError')lastError=oauthError('Graph context service timed out.',504);
-   else if(error?.status)lastError=error;
    else lastError=oauthError('Graph context service is unavailable.',502);
   }finally{
    clearTimeout(timer);
@@ -125,8 +128,8 @@ async function postMcp(config,body,sessionId,authorization,{allowEmpty=false}={}
   if(delay>0)await sleep(delay);
  }
 
- if(lastError?.status===504)throw lastError;
- throw oauthError('Graph context service is unavailable.',502);
+ const failure=lastError||oauthError('Graph context service timed out.',504);
+ throw Object.assign(failure,{code:'GRAPH_TEMPORARILY_UNAVAILABLE'});
 }
 
 export async function queryGraphContext({question,mode='bfs',depth=2,tokenBudget,platform=false,siteId,authorization}={}){
@@ -144,18 +147,19 @@ export async function queryGraphContext({question,mode='bfs',depth=2,tokenBudget
  const graphMode=mode==='dfs'?'dfs':'bfs';
  const projectPath=graphifyProjectPath({platform,siteId});
 
+ const deadline=Date.now()+graphifyRequestTimeoutMs();
  const init=await postMcp(config,{
   jsonrpc:'2.0',id:1,method:'initialize',
   params:{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'webfactory-graph-gateway',version:'1.0.0'}}
- },'',authorization);
+ },'',authorization,deadline);
  const sessionId=init.response.headers.get('mcp-session-id')||'';
- await postMcp(config,{jsonrpc:'2.0',method:'notifications/initialized'},sessionId,authorization,{allowEmpty:true});
+ await postMcp(config,{jsonrpc:'2.0',method:'notifications/initialized'},sessionId,authorization,deadline,{allowEmpty:true});
  const argumentsValue={question:normalized,mode:graphMode,depth:graphDepth,token_budget:budget};
  if(projectPath)argumentsValue.project_path=projectPath;
  const call=await postMcp(config,{
   jsonrpc:'2.0',id:2,method:'tools/call',
   params:{name:'query_graph',arguments:argumentsValue}
- },sessionId,authorization);
+ },sessionId,authorization,deadline);
  const result=call.payload?.result;
  if(result?.isError)throw oauthError('Graph context could not answer this request.',502);
  const text=(result?.content||[]).filter(x=>x?.type==='text').map(x=>String(x.text||'')).join('\n').trim();

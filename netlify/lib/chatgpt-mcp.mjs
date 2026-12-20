@@ -75,7 +75,11 @@ export async function serveMcp(request,grant,user,context={}){
   const value=await callback(args);
   const actionResult=propose||['wf_action_status','wf_get_proposal','wf_image_upload_status'].includes(name);
   return out(!grant.platform&&actionResult?businessActionResult(value,origin):value);
- }catch(e){return {...out({error:grant.platform&&e.status&&e.status<500?e.message:'Unable to complete operation. Review the business portal.'}),isError:true};}});}
+ }catch(e){
+  if(grant.platform&&name==='wf_graph_context'&&e.code==='GRAPH_TEMPORARILY_UNAVAILABLE'){
+   return {...out({error:'Graph service may be starting. Retry once after 5 seconds, then use direct repository reads.',code:e.code,retryAfterSeconds:5}),isError:true};
+  }
+  return {...out({error:grant.platform&&e.status&&e.status<500?e.message:'Unable to complete operation. Review the business portal.'}),isError:true};}});}
  const siteId=z.string().min(1).max(120).optional();
  const access=async(args,capability='overview')=>{
   if(!grant.platform&&args.siteId&&args.siteId!==grant.siteId)throw oauthError('Cross-business access denied.',403);
