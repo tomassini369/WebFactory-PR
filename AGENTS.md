@@ -113,6 +113,30 @@ without restoring clock/salary controls or using attendance for booking slots.
 Run the existing browser-workforce entry point as the retirement regression,
 plus the commercial-access, training, POS/kiosk and booking security suites.
 
+## Development efficiency (Ponytail principles)
+
+- Start with the requested outcome and a way to verify it. Check whether
+  configuration, an existing feature, a shared component or a standard library
+  already solves it. Prefer the smallest complete change. Avoid unrelated
+  rewrites, speculative abstractions, duplicate paths and needless dependencies.
+- For a focused change, read only the relevant source and tests. For complex
+  cross-system work use `wf_connection` to identify an existing platform-admin
+  connection with `webfactory.read` before using `wf_graph_context`. A display
+  label is not proof of access. Start with a small query and expand only as needed.
+  Verify graph findings against current source and production. If startup times
+  out, wait briefly and retry the read once, then use targeted repository reads.
+  Never retry a denied grant as a transient failure or broaden permissions.
+- Reuse verified findings while their inputs and revision remain current.
+  Request focused diffs and short log excerpts. Report changes, evidence and
+  unresolved risks without repeating prior summaries or exposing private data.
+- Reproduce defects, add a focused regression check and run relevant tests.
+  Expand coverage for shared code and high-impact flows. Preserve all required
+  build, preview, security, accessibility, error handling and authorization
+  checks. Never trade correctness for fewer lines or tokens.
+- Measure efficiency only on comparable completed tasks. Include retries,
+  failures and rework. Distinguish input from output tokens when usage is
+  available. Do not claim savings from shorter code alone.
+
 ## Background refresh and replacing existing code
 
 - Trace the active implementation and its callers before adding a replacement.
