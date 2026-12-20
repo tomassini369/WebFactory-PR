@@ -121,7 +121,6 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 .mk-root .cs-pane>.mp-stream>p[role=status] {color:var(--action-detail);font-size:.94rem}
 .mk-root.mc-messages #mensajes.wf-inbox .wf-chat-bubble[data-own=true] {background:var(--action-face);color:var(--action-ink)}
 .mk-root.mc-messages #mensajes.wf-inbox .wf-chat-bubble[data-own=true] :is(p,strong,small,summary,button) {color:var(--action-ink)}
-.mk-root.mc-messages #mensajes .wf-chat-bubble[data-own=true] .wf-chat-actions>summary>svg {right:8px;top:10px;width:18px;height:18px}
 .mk-root.mc-messages #mensajes .wf-chat-bubble[data-own=true] .wf-chat-actions button {border:1px solid currentColor;max-width:96%;overflow-wrap:anywhere}
 .mk-root.mc-messages #mensajes .wf-chat-bubble[data-own=true] .wf-chat-edit textarea {color:var(--action-text);background:var(--action-row)}
 .mk-root.mc-messages #mensajes .wf-thread-head {grid-template-columns:44px 40px minmax(0,1fr);gap:10px}
