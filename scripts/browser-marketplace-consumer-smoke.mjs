@@ -270,6 +270,13 @@ try{
    assert.equal(await account.getAttribute('href'),'/cuenta#mi-perfil')
   }
   await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'})
+  const query=page.locator('.cs-discovery .mk-query-field input')
+  await query.focus()
+  assert.equal(await query.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
+  assert.equal(await query.evaluate(el=>getComputedStyle(el.closest('.mk-query-field')).outlineStyle),'solid')
+  assert.equal(await page.locator('.mp-stream .mk-skeleton-expanded').count(),0)
+  await page.locator('.cs-discovery .mk-search-button').focus()
+  assert(await page.locator('.cs-discovery .mk-search-button').evaluate(el=>el===document.activeElement&&getComputedStyle(el).outlineStyle!=='none'))
   const linked=page.locator('.mk-linked-business')
   await linked.locator('[data-action="favorite"]').click()
   await linked.locator('[data-action="favorite"][aria-pressed=true]').waitFor()

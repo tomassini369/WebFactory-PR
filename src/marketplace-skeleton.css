@@ -1,5 +1,5 @@
 .mk-skeleton {pointer-events:none;overflow:hidden}
-.mk-skeleton-expanded {max-width:34rem;margin-inline:auto}
+.mk-skeleton-expanded {width:100%;max-width:34rem;margin-inline:auto}
 .mk-skeleton .mk-feed-tile i {display:block;background:var(--mk-line)}
 .mk-skeleton-media {aspect-ratio:4/3}
 .mk-skeleton-expanded .mk-skeleton-media {aspect-ratio:4/5}
@@ -13,3 +13,10 @@
 .mk-route-skeleton {padding-block:2rem;display:grid;gap:2rem}
 .mk-route-skeleton > * {min-width:0}
 .mk-search-placeholder {height:3rem;border-radius:1.5rem;background:var(--mk-line)}
+
+/* Keep the status line in flow, without flashing it on quick responses. */
+@media (prefers-reduced-motion:no-preference) {
+  .mp-stream > .mp-loading {animation:mp-appear 150ms ease 250ms backwards}
+  .mp-stream[data-ready] > :is(.cs-tiles,.mk-sponsor-rail,.mp-reader:not(:modal)) {animation:mp-appear 150ms ease}
+  @keyframes mp-appear {from{opacity:0}to{opacity:1}}
+}
