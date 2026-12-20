@@ -113,7 +113,7 @@ try{
    if(path==='marketplace-ads'&&r.request().method()==='GET'&&new URL(r.request().url()).searchParams.get('scope')==='public')return r.fulfill({json:{ok:true,ads:[]}})
    if(path==='marketplace-promotions'&&r.request().method()==='GET')return r.fulfill({json:{ok:true,offers:[]}})
    if(path==='marketplace-directory')return r.fulfill({json:{ok:true,entries:[fixture],truncated:false}})
-   if(path==='marketplace-reviews'&&r.request().method==='GET'){
+   if(path==='marketplace-reviews'&&r.request().method()==='GET'){
     const params=new URL(r.request().url()).searchParams
     const reviews=params.get('rating')==='1'?[]:[{id:'a'.repeat(64),rating:5,alias:'QA',text:'Test',updatedAt:1700000000000,revision:1}]
     return r.fulfill({json:{ok:true,reviews,average:5,total:1,nextOffset:null,distribution:[0,0,0,0,1]}})
