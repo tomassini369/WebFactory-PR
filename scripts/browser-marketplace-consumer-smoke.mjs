@@ -165,6 +165,7 @@ try{
   assert.equal(await page.locator('.mk-service-grid .mk-item-note').count(),0)
   const reviews=page.locator('#resenas')
   await reviews.locator('.wf-review-card').waitFor()
+  await reviews.locator('.wf-review-login').waitFor()
   assert.equal(await reviews.locator('[role=meter]').count(),5)
   if(width===390){
    const businessUrl=new URL('/negocios/qa-fixture',origin).href
@@ -259,6 +260,15 @@ try{
   await page.keyboard.press('Escape')
 
   await page.locator('#perfil input[autocomplete=name]').fill('Updated QA consumer');await page.locator('#perfil select').selectOption('Arecibo');await page.getByRole('button',{name:lang==='es'?'Guardar perfil':'Save profile',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[role="status"]')?.textContent?.match(/guardado|saved/));assert.equal(profile.name,'Updated QA consumer')
+  await page.goto(origin+'/negocios/qa-fixture#resenas',{waitUntil:'domcontentloaded'})
+  await page.locator('.wf-consumer-return[href="/cuenta#inicio"]').waitFor()
+  await reviews.locator('.wf-review-visits').waitFor()
+  assert.equal(await reviews.locator('.wf-review-login').count(),0)
+  for(const selector of ['.mk-phone-account','.mk-header .mk-login']){
+   const account=page.locator(selector)
+   assert.equal((await account.textContent()).trim(),lang==='es'?'Mi perfil':'My profile')
+   assert.equal(await account.getAttribute('href'),'/cuenta#mi-perfil')
+  }
   await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:lang==='es'?'Guardar negocio':'Save business',exact:true}).click();await page.locator('.mc-tabs a[href="#favoritos"]').click();await page.locator('#favoritos .mk-business-card').waitFor();assert.deepEqual(profile.favorites,['qa-fixture']);await page.locator('#favoritos .mk-view-business').click();const profileReturn=page.locator('.wf-consumer-return');await profileReturn.waitFor();assert.equal(await profileReturn.getAttribute('href'),'/cuenta#favoritos');await profileReturn.click();await page.locator('#favoritos .mk-business-card').waitFor();await page.getByRole('button',{name:lang==='es'?'Quitar de favoritos':'Remove from favorites',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#favoritos .mk-business-card'));assert.deepEqual(profile.favorites,[])
   if(width<=767){await page.locator('.wf-public-menu > button').click();assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false')}
   await page.locator('.mc-tabs a[href="#mi-perfil"]').click()

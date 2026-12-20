@@ -2,10 +2,10 @@ import {ExpandSearch,matchesText} from './ConsumerControls'
 import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
 import MarketplaceBusinessName from './MarketplaceBusinessName'
 import {useMarketplaceAudience} from './marketplace-audience'
-import {useConsumerReturn} from './ConsumerReturn'
+import {useConsumerNavigation} from './ConsumerReturn'
 import {businessLink} from './consumer-navigation'
 import MarketplaceChat from './MarketplaceChat'
-import {usePortalSession} from './portal-session'
+import {PortalSessionContext} from './portal-session'
 import MarketplaceReviews from './MarketplaceReviews'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,Bookmark,ChevronRight,Clock,Globe,LayoutGrid,MessageCircle,UserRoundPlus,Images,MapPin,Share2,X} from 'lucide-react'
@@ -67,10 +67,11 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  useEffect(()=>{if(business){document.title=businessName(business,lang)+' | WebFactory PR';document.querySelector('link[rel="canonical"]')?.setAttribute('href','https://webfactorypr.com/sites/'+business.slug)}},[business,lang])
  const [query,search]=useState('')
  const services=business?.services.filter(i=>matchesText(query,i.name,i.nameEs,i.nameEn))||[]
- const user=usePortalSession(),[chatOpen,setChatOpen]=useState(false)
- const returnLink=useConsumerReturn(lang,true)
+ const {user,returnLink}=useConsumerNavigation(lang,true)
+ const [chatOpen,setChatOpen]=useState(false)
+ useEffect(()=>setChatOpen(false),[user?.id,slug])
  const url='/sites/'+slug,images=business?[business.heroUrl,...business.galleryUrls].filter(Boolean):[]
- return <div className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page">{returnLink}
+ return <div className="mk-root"><MarketplaceHeader signedIn={user===undefined?null:Boolean(user)} lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page">{returnLink}
  {loading?<p className="mk-account-message" role="status">{es?'Cargando negocio…':'Loading business…'}</p>:error||!business?<section className="mk-empty" role="alert"><h1>{es?'Negocio no disponible':'Business unavailable'}</h1><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></section>:<>
  <section className="mk-profile-hero"><div className="mk-profile-image"><BusinessImage key={JSON.stringify([slug,business.logoUrl,business.heroUrl])} business={business} lang={lang}/>{images.length>0&&<button aria-label={es?"Abrir galería":"Open gallery"} title={es?"Abrir galería":"Open gallery"} className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18}/><span>{es?'Abrir galería':'Open gallery'}</span></button>}</div><div className="mk-profile-intro"><h1><MarketplaceBusinessName name={businessName(business,lang)}/></h1><p className="cs-place"><MapPin size={17} aria-hidden="true"/>{business.categoryLabel}{business.municipalities.length>0&&(es?' · Ubicado en ':' · Located in ')+business.municipalities.join(', ')}</p>{!!business.serviceMunicipalities?.length&&<p>{es?'Atiende en ':'Serves '}{business.serviceMunicipalities.join(', ')}</p>}
  <div className="mk-profile-actions">
@@ -95,8 +96,10 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
   {services.map(i=><CatalogCard key={i.id} item={i} slug={slug} es={es}/>)}
  </div></>:<p>{es?'El negocio aún no ha publicado su catálogo.':'The business has not published its catalog yet.'}</p>}</section>
  <section className="mk-profile-body" id="informacion"><h2>{es?'Información del negocio':'Business information'}</h2><p>{(es?business.descriptionEs:business.descriptionEn)||business.description}</p>{business.locations.map((l,i)=><div data-audience-location={l.id} className="mk-location-detail" key={i}><MapPin size={20}/><div><strong>{l.name}</strong><p>{l.address}</p>{l.mapsUrl&&<a href={l.mapsUrl} target="_blank" rel="noopener noreferrer">{es?'Cómo llegar':'Get directions'}</a>}</div></div>)}</section>
- {user&&chatOpen&&<MarketplaceChat slug={slug} lang={lang}/>}
- <MarketplaceReviews key={slug} slug={slug} lang={lang}/>
+ {user&&chatOpen&&<MarketplaceChat key={user.id} slug={slug} lang={lang}/>}
+ <PortalSessionContext.Provider value={user}>
+   <MarketplaceReviews key={JSON.stringify([slug,user?.id])} slug={slug} lang={lang}/>
+ </PortalSessionContext.Provider>
  <dialog className="mk-gallery-dialog" ref={gallery}><button aria-label={es?'Cerrar galería':'Close gallery'} onClick={()=>gallery.current?.close()}><X size={22}/></button><h2>{es?'Galería del negocio':'Business gallery'}</h2>{images.map((src,i)=><img key={src+i} src={src} alt={(es?'Foto del negocio ':'Business photo ')+(i+1)}/>)}</dialog>
  </>}</main></div>
 }

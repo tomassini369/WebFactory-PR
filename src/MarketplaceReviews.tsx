@@ -98,7 +98,7 @@ export default function MarketplaceReviews({slug,lang}:{slug:string;lang:'es'|'e
   <div className="wf-review-visits">
    <a href="/cuenta#resenas"><CalendarDays size={19} aria-hidden="true"/>{es?'Mis visitas y reseñas':'My visits and reviews'}</a>
    {user&&loaded&&mine&&mine.status!=='withdrawn'&&<button disabled={busy} onClick={()=>void act({action:'withdraw',revision:mine.revision})}>{es?'Retirar mi reseña anterior':'Withdraw my previous review'}</button>}
-   {!user&&<a className="wf-review-login" href={'/cuenta?negocio='+slug}><LogIn size={19} aria-hidden="true"/>{es?'Inicia sesión para participar':'Sign in to participate'}</a>}
+   {user===null&&<a className="wf-review-login" href={'/cuenta?negocio='+slug}><LogIn size={19} aria-hidden="true"/>{es?'Inicia sesión para participar':'Sign in to participate'}</a>}
   </div>
   <details className="wf-review-info">
    <summary><Info size={18} aria-hidden="true"/>{es?'Cómo funcionan las reseñas':'How reviews work'}<ChevronDown size={18} aria-hidden="true"/></summary>
