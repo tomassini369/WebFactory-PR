@@ -81,7 +81,8 @@ def run(args):
        context.route('**/.netlify/functions/**',api)
        context.route('**/.netlify/identity/settings',lambda route:fulfill(route,dict(disable_signup=False,external=dict(email=True))))
        def visit(path):
-        response=page.goto(args.base+path,wait_until='networkidle');assert response.status==200
+        response=page.goto(args.base+path,wait_until='networkidle')
+        assert response is not None and response.status==200, f'Navigation {urlparse(path).path}: HTTP {response.status if response else "no response"}'
        def fits():assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
        try:
         for query in ['checkout=success','checkout=cancelled']:

@@ -8,16 +8,22 @@ function envFixture(t,values={}){
  t.after(()=>{if(prior===undefined)delete globalThis.Netlify;else globalThis.Netlify=prior;});
 }
 
-test('Graphify timeout defaults to 25 seconds for Render cold starts',t=>{
+test('Graphify timeout defaults to one 42 second budget for Render cold starts',t=>{
  envFixture(t,{});
- assert.equal(graphifyRequestTimeoutMs(),25000);
+ assert.equal(graphifyRequestTimeoutMs(),42000);
 });
 
 test('Graphify timeout override remains bounded',t=>{
  envFixture(t,{GRAPHIFY_MCP_TIMEOUT_MS:'40000'});
- assert.equal(graphifyRequestTimeoutMs(),30000);
+ assert.equal(graphifyRequestTimeoutMs(),40000);
+ globalThis.Netlify.env.get=name=>name==='GRAPHIFY_MCP_TIMEOUT_MS'?'60000':'';
+ assert.equal(graphifyRequestTimeoutMs(),45000);
  globalThis.Netlify.env.get=name=>name==='GRAPHIFY_MCP_TIMEOUT_MS'?'2000':'';
  assert.equal(graphifyRequestTimeoutMs(),5000);
+ for(const value of ['0','-1','invalid','Infinity','']){
+  globalThis.Netlify.env.get=name=>name==='GRAPHIFY_MCP_TIMEOUT_MS'?value:'';
+  assert.equal(graphifyRequestTimeoutMs(),42000);
+ }
 });
 
 
