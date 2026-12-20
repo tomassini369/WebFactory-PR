@@ -8,6 +8,9 @@
       .public-route-loading,#root>.cs-state{box-sizing:border-box;min-height:100vh;min-height:100dvh}
       .public-route-loading{padding:40px 24px}
       .public-route-loading p{opacity:0}
+      /* Bound both logo variants before the theme and header styles load. */
+      :where(.mk-header .wf-adaptive-logo-slot){display:inline-grid;width:100px}
+      :where(.mk-header .wf-adaptive-logo){grid-area:1/1;max-width:100%;height:auto}
     </style>
     <script src="/theme-bootstrap.js"></script>
     <meta name="theme-color" content="#0B1529" />
