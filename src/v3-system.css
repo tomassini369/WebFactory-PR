@@ -41,7 +41,7 @@ html body #root :is(.wf-login-form,.mk-auth-form,.ca-login,.wfa-login,.mk-auth-c
 }
 /* Keep browser autofill paint and all error colors intact. */
 html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-pay-card,.wf-field,.wf-ai-body,.template-customer-grid)
-  :is(input,select,textarea):focus:not(:where([type=checkbox],[type=radio],[type=range],[type=file],.portal-password-field input,[aria-invalid=true],:user-invalid,[data-invalid=true],:autofill,
+  :is(input,select,textarea):focus:not(:is([type=checkbox],[type=radio],[type=range],[type=file],.portal-password-field input,[aria-invalid=true],:user-invalid,[data-invalid=true],:autofill,
     :is(.wf-login-form,.ca-login,.wfa-login,.mk-auth-card):has([role=alert],.ca-error,.wfa-alert) *)){
   box-shadow:none!important;
   border-color:currentColor!important;
