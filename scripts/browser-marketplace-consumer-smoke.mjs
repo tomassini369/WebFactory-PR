@@ -113,6 +113,11 @@ try{
    if(path==='marketplace-ads'&&r.request().method()==='GET'&&new URL(r.request().url()).searchParams.get('scope')==='public')return r.fulfill({json:{ok:true,ads:[]}})
    if(path==='marketplace-promotions'&&r.request().method()==='GET')return r.fulfill({json:{ok:true,offers:[]}})
    if(path==='marketplace-directory')return r.fulfill({json:{ok:true,entries:[fixture],truncated:false}})
+   if(path==='marketplace-reviews'&&r.request().method==='GET'){
+    const params=new URL(r.request().url()).searchParams
+    const reviews=params.get('rating')==='1'?[]:[{id:'a'.repeat(64),rating:5,alias:'QA',text:'Test',updatedAt:1700000000000,revision:1}]
+    return r.fulfill({json:{ok:true,reviews,average:5,total:1,nextOffset:null,distribution:[0,0,0,0,1]}})
+   }
    if(path==='marketplace-business')return r.fulfill({json:{ok:true,business:fixture}})
    if(path==='marketplace-messages'&&r.request().method()==='GET'){
     const params=new URL(r.request().url()).searchParams
@@ -149,10 +154,43 @@ try{
    const box=await tool.locator('svg').boundingBox()
    assert(box && box.width>=44 && Math.abs(box.width-box.height)<1)
   }
+  if(width===390){
+   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedUrl=data.url}}))
+   await tools.nth(1).click()
+   assert.equal(await page.evaluate(()=>window.sharedUrl),new URL('/negocios/qa-fixture',origin).href)
+  }
   await feedProfile.click();await page.locator('.mk-profile-intro').waitFor();assert.equal(new URL(page.url()).pathname,'/negocios/qa-fixture');const visitorReturn=page.locator('.wf-consumer-return');await visitorReturn.waitFor();assert.equal(await visitorReturn.getAttribute('href'),'/');await overflow(page)
   assert.equal(await page.locator('.mk-business-tools > :is(a,button)').count(),4)
   assert.equal(await page.locator('.mk-service-grid .mk-primary-action').first().innerText(),lang==='es'?'Reservar':'Book')
   assert.equal(await page.locator('.mk-service-grid .mk-item-note').count(),0)
+  const reviews=page.locator('#resenas')
+  await reviews.locator('.wf-review-card').waitFor()
+  assert.equal(await reviews.locator('[role=meter]').count(),5)
+  if(width===390){
+   const businessUrl=new URL('/negocios/qa-fixture',origin).href
+   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedUrl=data.url}}))
+   await page.locator('.mk-business-tools button').click()
+   assert.equal(await page.evaluate(()=>window.sharedUrl),businessUrl)
+   await reviews.locator('.wf-review-actions button').last().click()
+   assert.equal(await page.evaluate(()=>window.sharedUrl),businessUrl+'?review='+'a'.repeat(64)+'#resenas')
+   await page.evaluate(()=>{
+    Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('Cancelled','AbortError')}})
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async url=>{window.copiedUrl=url}}})
+   })
+   await page.locator('.mk-business-tools button').click()
+   assert.equal(await page.evaluate(()=>window.copiedUrl),undefined)
+   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:undefined}))
+   await page.locator('.mk-business-tools button').click()
+   assert.equal(await page.evaluate(()=>window.copiedUrl),businessUrl)
+   const search=reviews.locator('input[type=search]')
+   await search.fill('Test')
+   await reviews.locator('.wf-review-results[aria-busy=false]').waitFor()
+   assert(await search.evaluate(el=>el===document.activeElement))
+   await reviews.locator('.wf-review-filters select').selectOption('1')
+   await reviews.locator('.wf-review-results[aria-busy=false]:empty').waitFor({state:'attached'})
+   await reviews.locator('summary').first().click()
+   await overflow(page)
+  }
   await page.locator('.mk-gallery-open').click();assert(await page.locator('dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('dialog').evaluate(n=>n.open))
   const serviceLink=new URL(await page.locator('.mk-service-grid a').getAttribute('href'),origin);assert.equal(serviceLink.pathname,'/sites/qa-fixture');assert.equal(serviceLink.searchParams.get('item'),'test-service');assert.equal(serviceLink.searchParams.get('desde'),'marketplace');assert(!await page.locator('#servicios').innerText().then(t=>/142|4\.9/.test(t)))
   await page.locator('.mk-profile-actions').getByRole('link',{name:lang==='es'?'Enviar mensaje':'Send message',exact:true}).click();await page.locator('.mk-auth-card input[type=email]').waitFor();

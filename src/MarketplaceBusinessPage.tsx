@@ -1,3 +1,4 @@
+import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
 import MarketplaceBusinessName from './MarketplaceBusinessName'
 import {useMarketplaceAudience} from './marketplace-audience'
 import {useConsumerReturn} from './ConsumerReturn'
@@ -68,7 +69,7 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  const url='/sites/'+slug,images=business?[business.heroUrl,...business.galleryUrls].filter(Boolean):[]
  return <div className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page">{returnLink}
  {loading?<p className="mk-account-message" role="status">{es?'Cargando negocio…':'Loading business…'}</p>:error||!business?<section className="mk-empty" role="alert"><h1>{es?'Negocio no disponible':'Business unavailable'}</h1><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></section>:<>
- <section className="mk-profile-hero"><div className="mk-profile-image"><BusinessImage key={JSON.stringify([slug,business.logoUrl,business.heroUrl])} business={business} lang={lang}/>{images.length>0&&<button className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18}/>{es?'Abrir galería':'Open gallery'}</button>}</div><div className="mk-profile-intro"><h1><MarketplaceBusinessName name={businessName(business,lang)}/></h1><p className="cs-place"><MapPin size={17} aria-hidden="true"/>{business.categoryLabel}{business.municipalities.length>0&&(es?' · Ubicado en ':' · Located in ')+business.municipalities.join(', ')}</p>{!!business.serviceMunicipalities?.length&&<p>{es?'Atiende en ':'Serves '}{business.serviceMunicipalities.join(', ')}</p>}
+ <section className="mk-profile-hero"><div className="mk-profile-image"><BusinessImage key={JSON.stringify([slug,business.logoUrl,business.heroUrl])} business={business} lang={lang}/>{images.length>0&&<button aria-label={es?"Abrir galería":"Open gallery"} title={es?"Abrir galería":"Open gallery"} className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18}/><span>{es?'Abrir galería':'Open gallery'}</span></button>}</div><div className="mk-profile-intro"><h1><MarketplaceBusinessName name={businessName(business,lang)}/></h1><p className="cs-place"><MapPin size={17} aria-hidden="true"/>{business.categoryLabel}{business.municipalities.length>0&&(es?' · Ubicado en ':' · Located in ')+business.municipalities.join(', ')}</p>{!!business.serviceMunicipalities?.length&&<p>{es?'Atiende en ':'Serves '}{business.serviceMunicipalities.join(', ')}</p>}
  <div className="mk-profile-actions">
   {user?<button className="mk-primary-action" onClick={()=>{
    setChatOpen(true)
@@ -78,7 +79,7 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
   <div className="mk-business-tools">
    <a href={'/cuenta?accion=seguir&negocio='+encodeURIComponent(slug)}><UserRoundPlus/>{es?'Seguir':'Follow'}</a>
    <a href={'/cuenta?accion=guardar&negocio='+encodeURIComponent(slug)}><Bookmark/>{es?'Guardar':'Save'}</a>
-   <button onClick={()=>{void navigator.clipboard.writeText(window.location.origin+'/negocios/'+slug).then(()=>setMessage(es?'Enlace copiado.':'Link copied.')).catch(()=>setMessage(es?'No se pudo copiar. Copia el enlace desde tu navegador.':'Could not copy. Copy the link from your browser.'))}}><Share2 size={18}/>{es?'Compartir':'Share'}</button>
+   <button type="button" onClick={()=>void shareMarketplaceLink(businessShareUrl(slug),businessName(business,lang),es,setMessage)}><Share2 size={18}/>{es?'Compartir':'Share'}</button>
    <a href={businessLink(url)}><Globe/>{es?'Sitio web':'Website'}</a>
   </div>
   {message&&<p role="status">{message}</p>}
@@ -91,7 +92,7 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  </div>:<p>{es?'El negocio aún no ha publicado su catálogo.':'The business has not published its catalog yet.'}</p>}</section>
  <section className="mk-profile-body" id="informacion"><h2>{es?'Información del negocio':'Business information'}</h2><p>{(es?business.descriptionEs:business.descriptionEn)||business.description}</p>{business.locations.map((l,i)=><div data-audience-location={l.id} className="mk-location-detail" key={i}><MapPin size={20}/><div><strong>{l.name}</strong><p>{l.address}</p>{l.mapsUrl&&<a href={l.mapsUrl} target="_blank" rel="noopener noreferrer">{es?'Cómo llegar':'Get directions'}</a>}</div></div>)}</section>
  {user&&chatOpen&&<MarketplaceChat slug={slug} lang={lang}/>}
- <MarketplaceReviews slug={slug} lang={lang}/>
+ <MarketplaceReviews key={slug} slug={slug} lang={lang}/>
  <dialog className="mk-gallery-dialog" ref={gallery}><button aria-label={es?'Cerrar galería':'Close gallery'} onClick={()=>gallery.current?.close()}><X size={22}/></button><h2>{es?'Galería del negocio':'Business gallery'}</h2>{images.map((src,i)=><img key={src+i} src={src} alt={(es?'Foto del negocio ':'Business photo ')+(i+1)}/>)}</dialog>
  </>}</main></div>
 }

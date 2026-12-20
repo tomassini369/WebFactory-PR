@@ -1,3 +1,4 @@
+import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
 import MarketplaceBusinessName from './MarketplaceBusinessName'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {businessLink,profileViews} from './consumer-navigation'
@@ -83,7 +84,7 @@ export function BusinessFeedPost({business:b,items=b.services,lang,profile,busy,
  const es=lang==='es'
  const [showCaption,setShowCaption]=useState(false)
  const [shareNotice,setShareNotice]=useState('')
- const shareBusiness=async()=>{const url=new URL('/negocios/'+encodeURIComponent(b.slug),location.origin).href;try{if(navigator.share)await navigator.share({title:businessName(b,lang),url});else{await navigator.clipboard.writeText(url);setShareNotice(es?'Enlace copiado':'Link copied')}}catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setShareNotice(url)}}
+ const shareBusiness=()=>shareMarketplaceLink(businessShareUrl(b.slug),businessName(b,lang),es,setShareNotice)
  const name=businessName(b,lang),following=profile?.following.includes(b.slug),saved=profile?.favorites.includes(b.slug)
  const item=items.find(i=>i.imageUrl)||items[0]
  const photo=item?.imageUrl||b.heroUrl||b.logoUrl

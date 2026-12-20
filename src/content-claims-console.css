@@ -3,4 +3,76 @@
 
 .content-claims-console summary{min-height:44px;cursor:pointer}
 
-.wf-reviews{display:grid;gap:12px;color:var(--mk-text)}.wf-review-summary,.wf-review-card{padding:16px;border:1px solid var(--mk-line);border-radius:14px;background:var(--mk-surface);display:grid;gap:8px;min-width:0}.wf-review-summary>strong{font-size:2rem;line-height:1.1}.wf-review-stars{display:inline-flex;gap:3px;color:var(--mk-text);align-items:center}.wf-review-bar{display:grid;grid-template-columns:34px minmax(0,1fr) 44px;align-items:center;gap:8px;font-size:.85rem}.wf-review-bar progress{width:100%;height:10px;accent-color:var(--mk-text)}.wf-review-bar>span:last-child{text-align:end}.wf-review-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,140px);gap:8px}.wf-review-card small{color:var(--mk-muted)}.wf-review-card blockquote{margin:0;padding:12px;border-inline-start:2px solid var(--mk-line);background:var(--mk-raised)}.wf-reviews details{margin:0}.wf-reviews summary{display:list-item;padding:10px 0}.wf-review-card h3{font-size:1rem}.wf-reviews a{min-height:44px;display:inline-flex;align-items:center}
+.wf-reviews {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--action-text);
+  container-type:inline-size;font-size:.94rem;line-height:1.45
+}
+.wf-review-heading,.wf-review-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wf-review-heading {justify-content:space-between}
+.wf-review-heading h2 {font-size:1.28rem}
+.wf-reviews :is(.wf-review-summary,.wf-review-visits,.wf-review-info,.wf-review-card) {
+  padding:12px;border:1px solid var(--mk-line);border-radius:16px;background:var(--mk-surface);min-width:0
+}
+.wf-reviews .wf-review-summary {display:grid;grid-template-columns:34% minmax(0,1fr);gap:12px;align-items:center}
+.wf-review-score {display:grid;gap:6px;justify-items:center;font-size:.84rem;text-align:center}
+.wf-review-score strong {font-size:1.85rem;line-height:1.1}
+.wf-review-stars {display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.wf-review-score .wf-review-stars svg {width:clamp(13px,4cqi,18px);height:auto}
+.wf-review-summary>div+div {padding-left:12px;border-left:1px solid var(--mk-line)}
+.wf-review-bar {display:grid;grid-template-columns:2em minmax(0,1fr) 3.3em;align-items:center;gap:5px;min-height:22px;font-size:.825rem;font-variant-numeric:tabular-nums}
+.wf-review-bar>span:last-child {text-align:end}
+.wf-review-bar [role=meter] {height:7px;overflow:hidden;background:var(--mk-line);border-radius:8px}
+.wf-review-bar i {display:block;background:currentColor;height:100%;transform-origin:left}
+.wf-review-filters {display:grid;grid-template-columns:minmax(0,1fr) 7rem;gap:8px}
+.wf-review-filters label {position:relative;min-width:0;align-items:center}
+.wf-review-filters svg {position:absolute;left:11px;pointer-events:none}
+.wf-review-filters select+svg {left:auto;right:9px}
+.wf-reviews .wf-review-filters :is(input[type=search],select),.wf-reviews button,.wf-reviews .wf-review-card select {
+  min-height:44px;min-width:0;border:1px solid var(--action-edge);border-radius:13px;
+  background:var(--action-row);color:var(--action-text);padding:8px 12px;font-size:1rem
+}
+.wf-reviews .wf-review-filters input[type=search] {padding-inline:35px 6px}
+.wf-reviews .wf-review-filters input::placeholder {color:var(--action-detail);opacity:1}
+.wf-reviews .wf-review-filters select {appearance:none;padding-inline:10px 28px;cursor:pointer}
+.wf-reviews option {background:var(--mk-surface);color:var(--action-text)}
+.wf-reviews .wf-review-heading button {width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:50%;background:var(--action-disc)}
+.wf-reviews .wf-review-results,.wf-review-card {display:grid;min-width:0;gap:10px}
+.wf-review-results:empty {display:none}
+.wf-review-card h3 {font-size:1rem}
+.wf-review-card small,.wf-review-info p {color:var(--action-detail)}
+.wf-review-card blockquote {margin:0;padding:10px;border-inline-start:2px solid var(--mk-line);background:var(--mk-raised)}
+.wf-reviews details {margin:0}
+.wf-reviews .wf-review-visits,.wf-reviews .wf-review-info {padding:4px 14px}
+.wf-reviews a,.wf-reviews summary {display:flex;align-items:center;gap:9px;min-height:44px;font-weight:650;color:inherit;cursor:pointer;list-style:none}
+.wf-reviews summary::-webkit-details-marker {display:none}
+.wf-reviews summary svg:last-child {margin-left:auto}
+.wf-reviews details[open] summary svg:last-child {transform:rotate(180deg)}
+.wf-reviews .wf-review-info p {margin:0 0 10px;color:var(--action-detail);font-size:.9rem}
+.wf-reviews .wf-review-login {justify-content:center;margin:3px 0 10px;padding:8px 12px;background:var(--action-face);color:var(--action-ink);border-radius:26px;text-align:center}
+.wf-reviews .wf-review-visits button {margin-bottom:9px}
+.wf-reviews :is(button,a,summary):active {opacity:.82}
+@container (max-width:21rem) {
+  .wf-review-filters {grid-template-columns:1fr}
+  .wf-reviews .wf-review-summary {gap:7px;padding:9px}
+  .wf-review-summary>div+div {padding-left:7px}
+}
+@container (max-width:16rem) {
+  .wf-reviews .wf-review-summary {grid-template-columns:1fr}
+  .wf-review-summary>div+div {border:0;padding-left:0}
+}
+@media (min-width:900px) {
+  .wf-reviews {max-width:740px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .wf-reviews :is(button,a,summary) {transition:transform 210ms cubic-bezier(.22,1.35,.4,1),opacity 100ms}
+  .wf-reviews :is(button,a,summary):active {transform:scale(.98);scale:1}
+  .wf-reviews summary svg:last-child,.wf-review-bar i {transition:transform 220ms var(--action-ease)}
+  .wf-review-bar [role=meter] {animation:wf-bar-in 300ms var(--action-ease);transform-origin:left}
+  .wf-review-heading button:disabled svg {animation:wf-review-refresh .65s ease-out}
+  .wf-review-results[aria-busy=false] .wf-review-card,.wf-review-info[open] p {animation:mk-card-in 180ms var(--action-ease)}
+  .wf-review-filters select:focus {animation:wf-stars-in 200ms var(--action-ease)}
+}
+@keyframes wf-bar-in {from {transform:scaleX(0)}}
+@keyframes wf-review-refresh {to {transform:rotate(360deg)}}
+@keyframes wf-stars-in {from {transform:scale(.98)}}
+.wf-reviews .wf-review-card[data-shared] {border-color:var(--action-edge)}
