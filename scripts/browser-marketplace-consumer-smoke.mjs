@@ -141,7 +141,18 @@ try{
   await page.waitForURL('**/#feed-negocios/qa-fixture')
   const feedProfile=page.locator('.mk-directory-feed .cs-card header a')
   assert.equal(await feedProfile.getAttribute('href'),'/negocios/qa-fixture?desde=marketplace')
+  assert.equal(await feedProfile.locator('small').innerText(),lang==='es'?'Ver perfil del negocio':'View business profile')
+  const feedCard=page.locator('.mk-directory-feed .cs-card').first()
+  const tools=feedCard.locator('footer button')
+  assert.equal(await tools.count(),3)
+  for(const tool of await tools.all()){
+   const box=await tool.locator('svg').boundingBox()
+   assert(box && box.width>=44 && Math.abs(box.width-box.height)<1)
+  }
   await feedProfile.click();await page.locator('.mk-profile-intro').waitFor();assert.equal(new URL(page.url()).pathname,'/negocios/qa-fixture');const visitorReturn=page.locator('.wf-consumer-return');await visitorReturn.waitFor();assert.equal(await visitorReturn.getAttribute('href'),'/');await overflow(page)
+  assert.equal(await page.locator('.mk-business-tools > :is(a,button)').count(),4)
+  assert.equal(await page.locator('.mk-service-grid .mk-primary-action').first().innerText(),lang==='es'?'Reservar':'Book')
+  assert.equal(await page.locator('.mk-service-grid .mk-item-note').count(),0)
   await page.locator('.mk-gallery-open').click();assert(await page.locator('dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('dialog').evaluate(n=>n.open))
   const serviceLink=new URL(await page.locator('.mk-service-grid a').getAttribute('href'),origin);assert.equal(serviceLink.pathname,'/sites/qa-fixture');assert.equal(serviceLink.searchParams.get('item'),'test-service');assert.equal(serviceLink.searchParams.get('desde'),'marketplace');assert(!await page.locator('#servicios').innerText().then(t=>/142|4\.9/.test(t)))
   await page.locator('.mk-profile-actions').getByRole('link',{name:lang==='es'?'Enviar mensaje':'Send message',exact:true}).click();await page.locator('.mk-auth-card input[type=email]').waitFor();
