@@ -47,9 +47,5 @@
   .wf-profile-skeleton span:not(.wf-avatar-placeholder),.wf-recovery-skeleton {
     animation:wf-access-pulse .85s ease-in-out infinite alternate;
   }
-  .mc-shell[data-view="mi-perfil"] {
-    animation:wf-access-ready .18s ease-out;
-  }
 }
 @keyframes wf-access-pulse {from{opacity:.09}to{opacity:.18}}
-@keyframes wf-access-ready {from{opacity:.5}to{opacity:1}}

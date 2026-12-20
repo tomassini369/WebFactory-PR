@@ -20,7 +20,84 @@ const overflow=async p=>{
  if(snapshot.scrollWidth>snapshot.width+1){console.error(snapshot);await p.screenshot({path:artifact+'/overflow.png',fullPage:true})}
  assert(snapshot.scrollWidth<=snapshot.width+1,'No horizontal overflow')
 }
+async function checkRegistrationHandoff(browser,origin,reduced){
+ const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:reduced?'reduce':'no-preference'})
+ const page=await context.newPage()
+ page.setDefaultTimeout(12000)
+ const registration=Promise.withResolvers(),authentication=Promise.withResolvers(),profile=Promise.withResolvers()
+ let signedIn=false,submits=0
+ try{
+  await page.addInitScript(lang=>{
+   localStorage.setItem('webfactory-language',lang)
+   window.handoffMotion=[]
+   const animate=Element.prototype.animate
+   Element.prototype.animate=function(frames,options){
+    if(this.closest('.wf-shimmer-handoff'))window.handoffMotion.push(Object.keys(frames)[0])
+    return animate.call(this,frames,options)
+   }
+  },reduced?'es':'en')
+  await page.route('**/.netlify/**',async route=>{
+   const path=new URL(route.request().url()).pathname.split('/').pop()
+   const reply=json=>route.fulfill({json})
+   if(path==='settings')return reply({disable_signup:false,external:{email:true}})
+   if(path==='portal-session')return reply({ok:true,user:signedIn?{id:'handoff-qa',email:'qa@example.invalid',roles:[],mfa:{required:false}}:null})
+   if(path==='marketplace-register'){
+    submits++
+    await registration.promise
+    return reply({ok:true,confirmationRequired:false})
+   }
+   if(path==='portal-login'){
+    await authentication.promise
+    signedIn=true
+    return reply({ok:true})
+   }
+   if(path==='marketplace-profile'){
+    await profile.promise
+    return reply({ok:true,profile:{name:'QA User',municipality:'',favorites:[],following:[],revision:0,needsAcceptance:false,restricted:false}})
+   }
+   return reply({ok:true,entries:[],ads:[],offers:[],truncated:false})
+  })
+  await page.goto(origin+'/cuenta?modo=crear',{waitUntil:'domcontentloaded'})
+  const form=page.locator('.mk-auth-form:not([inert])')
+  for(const [name,value] of Object.entries({name:'QA',surname:'User',email:'qa@example.invalid',repeatEmail:'wrong@example.invalid',password:'isolated test pass',repeatPassword:'isolated test pass'}))
+   await form.locator('input[name='+name+']').fill(value)
+  await form.locator('input[type=checkbox]').nth(0).check()
+  await form.locator('input[type=checkbox]').nth(1).check()
+  const submit=form.locator(':scope > button')
+  await submit.click()
+  await form.locator('input[name=repeatEmail][aria-invalid=true]').waitFor()
+  assert.equal(submits,0)
+  await form.locator('input[name=repeatEmail]').fill('qa@example.invalid')
+  await submit.click()
+  await form.locator('button[aria-busy=true]').waitFor()
+  assert.equal(await form.locator('input:enabled').count(),0)
+  await page.evaluate(()=>{window.sameRegistrationPage=true;window.handoffMotion=[]})
+  registration.resolve()
+  const skeleton=page.locator('.wf-profile-skeleton')
+  await skeleton.waitFor()
+  assert.equal(await form.count(),0)
+  const placeholder=await skeleton.elementHandle()
+  authentication.resolve()
+  await page.waitForURL('**/cuenta#mi-perfil')
+  assert(await placeholder.evaluate(node=>node.isConnected))
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  profile.resolve()
+  await page.locator('.mc-profile[data-overview=true]').waitFor()
+  assert.equal(await skeleton.count(),0)
+  assert(await page.evaluate(()=>window.sameRegistrationPage))
+  const motion=await page.evaluate(()=>window.handoffMotion)
+  if(reduced)assert.deepEqual(motion,[])
+  else assert(motion.includes('maskPosition')&&motion.includes('backgroundPosition'))
+  await page.locator('.wf-shimmer-handoff').waitFor({state:'detached'})
+  assert.equal(submits,1)
+  console.log('PASS registration → profile without invalid fields or reload, reduced motion',reduced)
+ }finally{
+  registration.resolve();authentication.resolve();profile.resolve()
+  await context.close()
+ }
+}
 try{
+ for(const reduced of [false,true])await checkRegistrationHandoff(browser,origin,reduced)
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block',...(engine==='webkit'?{hasTouch:true}:{})})
   await context.addInitScript(({lang,theme})=>{if(window.top===window){localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)}},{lang,theme})

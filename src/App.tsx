@@ -1,3 +1,4 @@
+import {skeletonHandoff} from './skeleton-handoff'
 import WebFactoryIntro from './loader/WebFactoryIntro'
 import {PortalDestination} from './PortalChatgptAuthorization'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
@@ -52,7 +53,7 @@ const TemplateParityReview = __WF_PREVIEW_REVIEW__ ? lazy(() => import('./Templa
 function RouteView({children,portal=false,marketplace=false}:{children:ReactNode;portal?:boolean;marketplace?:boolean}){
   const [lang,setLang]=usePortalLanguage()
   const es=lang==='es'
-  const fallback=marketplace?<div className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-route-skeleton"><div className="mk-search-placeholder" aria-hidden="true"/><MarketplaceSkeleton label={es?'Cargando promociones…':'Loading promotions…'} rail="sponsor"/><MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail="directory"/></main></div>:portal?(/^\/cuenta\/?$/.test(location.pathname)?<ConsumerAccessLoading lang={lang} setLang={setLang}/>:<PortalLoadingCard lang={lang}/>):<div className="public-route-loading" aria-busy="true"><div aria-hidden="true"><span/><span/></div><p role="status">{es?'Cargando página…':'Loading page…'}</p></div>
+  const fallback=marketplace?<div data-skeleton="page" ref={skeletonHandoff} className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-route-skeleton"><div className="mk-search-placeholder" aria-hidden="true"/><MarketplaceSkeleton label={es?'Cargando promociones…':'Loading promotions…'} rail="sponsor"/><MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail="directory"/></main></div>:portal?(/^\/cuenta\/?$/.test(location.pathname)?<ConsumerAccessLoading lang={lang} setLang={setLang}/>:<PortalLoadingCard lang={lang}/>):<div data-skeleton="page" ref={skeletonHandoff} className="public-route-loading" aria-busy="true"><div aria-hidden="true"><span/><span/></div><p role="status">{es?'Cargando página…':'Loading page…'}</p></div>
   return <RouteErrorBoundary key={location.pathname} lang={lang}><Suspense fallback={fallback}>{children}</Suspense></RouteErrorBoundary>
 }
 
