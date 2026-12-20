@@ -1,3 +1,4 @@
+import {CollectionEmpty,ExpandSearch,matchesText} from './ConsumerControls'
 import {useEffect,useState} from 'react'
 import {Heart} from 'lucide-react'
 import {businessLink} from './consumer-navigation'
@@ -7,6 +8,7 @@ type RefItem={siteId:string;itemId:string}
 type Row=RefItem & {card:null|{name:string;nameEn:string;nameEs:string;business:string;businessEn:string;businessEs:string;slug:string;price:number|null;image:string;action:'book'|'buy'|'view'}}
 
 export default function CatalogLikes({es,profile,busy,onProfile,remove}:{es:boolean;profile:ConsumerProfile;busy:boolean;onProfile:(p:ConsumerProfile)=>void;remove:(item:RefItem)=>void}){
+ const [query,search]=useState('')
  const count=profile.likedItems?.length||0
  const [page,setPage]=useState(0)
  const [rows,setRows]=useState<Row[]>([])
@@ -35,14 +37,15 @@ export default function CatalogLikes({es,profile,busy,onProfile,remove}:{es:bool
   }).catch(()=>{if(!controller.signal.aborted)setFailed(true)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)})
   return ()=>{controller.abort();document.removeEventListener('visibilitychange',refresh);window.removeEventListener('pageshow',restore)}
  },[offset,count,profile.revision,retry,onProfile])
+ const results=rows.filter(({card})=>matchesText(query,card?.name,card?.nameEs,card?.nameEn,card?.business,card?.businessEs,card?.businessEn))
  const labels=es?{book:'Reservar',buy:'Comprar',view:'Ver artículo'}:{book:'Book',buy:'Buy',view:'View item'}
  const currency=new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'})
  return <section className="cs-liked-items">
-  <h2>{es?'Productos y servicios que te gustan':'Liked products and services'} · {count}</h2>
+  {!!count&&<ExpandSearch label={count>10?(es?'Buscar en esta página':'Search this page'):(es?'Buscar artículos':'Search items')} value={query} change={search}/>}
   {failed?<p role="alert">{es?'No se pudieron cargar tus artículos.':'Could not load your items.'} <button className="mk-account-button" onClick={()=>setRetry(n=>n+1)}>{es?'Reintentar':'Retry'}</button></p>
    :loading?<p role="status">{es?'Cargando artículos…':'Loading items…'}</p>
-   :!count?<p>{es?'Toca el corazón en los destacados de un negocio para verlos aquí.':'Tap the heart on a featured item to see it here.'}</p>
-   :rows.map(({siteId,itemId,card})=>{
+   :!count?<CollectionEmpty es={es} icon={Heart} title={es?'Aún no hay Me gusta':'No likes yet'}>{es?'Toca el corazón en los destacados de un negocio para verlos aquí.':'Tap the heart on a featured item to see it here.'}</CollectionEmpty>
+   :results.length===0?<p role="status">{es?'Sin resultados':'No matches'}</p>:results.map(({siteId,itemId,card})=>{
     const title=card?((es?card.nameEs:card.nameEn)||card.name):(es?'Artículo no disponible':'Item unavailable')
     const brand=card&&((es?card.businessEs:card.businessEn)||card.business)
     return <article key={JSON.stringify([siteId,itemId])}>

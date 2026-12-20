@@ -1,3 +1,4 @@
+import {ExpandSearch,matchesText} from './ConsumerControls'
 import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
 import MarketplaceBusinessName from './MarketplaceBusinessName'
 import {useMarketplaceAudience} from './marketplace-audience'
@@ -64,6 +65,8 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
   return poll.stop
  },[slug,attempt])
  useEffect(()=>{if(business){document.title=businessName(business,lang)+' | WebFactory PR';document.querySelector('link[rel="canonical"]')?.setAttribute('href','https://webfactorypr.com/sites/'+business.slug)}},[business,lang])
+ const [query,search]=useState('')
+ const services=business?.services.filter(i=>matchesText(query,i.name,i.nameEs,i.nameEn))||[]
  const user=usePortalSession(),[chatOpen,setChatOpen]=useState(false)
  const returnLink=useConsumerReturn(lang,true)
  const url='/sites/'+slug,images=business?[business.heroUrl,...business.galleryUrls].filter(Boolean):[]
@@ -87,9 +90,10 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  <nav className="mk-profile-tabs" aria-label={es?'Secciones del negocio':'Business sections'}><a href="#servicios">{es?'Servicios y productos':'Services and products'}</a><a href="#informacion">{es?'Información':'Information'}</a></nav>
  <section className="mk-profile-body" id="servicios"><div className="mk-section-heading"><h2>{es?'Servicios y productos':'Services and products'}</h2><a className="mk-catalog-link" href={businessLink(url)}>
   <LayoutGrid aria-hidden="true"/>{es?'Ver catálogo completo':'View full catalog'}<ChevronRight aria-hidden="true"/>
- </a></div>{business.services.length?<div className="mk-service-grid">
-  {business.services.map(i=><CatalogCard key={i.id} item={i} slug={slug} es={es}/>)}
- </div>:<p>{es?'El negocio aún no ha publicado su catálogo.':'The business has not published its catalog yet.'}</p>}</section>
+ </a></div>{business.services.length?<><ExpandSearch label={es?'Buscar en el catálogo':'Search catalog'} value={query} change={search}/>
+ {services.length===0&&<p role="status">{es?'Sin resultados':'No matches'}</p>}<div className="mk-service-grid">
+  {services.map(i=><CatalogCard key={i.id} item={i} slug={slug} es={es}/>)}
+ </div></>:<p>{es?'El negocio aún no ha publicado su catálogo.':'The business has not published its catalog yet.'}</p>}</section>
  <section className="mk-profile-body" id="informacion"><h2>{es?'Información del negocio':'Business information'}</h2><p>{(es?business.descriptionEs:business.descriptionEn)||business.description}</p>{business.locations.map((l,i)=><div data-audience-location={l.id} className="mk-location-detail" key={i}><MapPin size={20}/><div><strong>{l.name}</strong><p>{l.address}</p>{l.mapsUrl&&<a href={l.mapsUrl} target="_blank" rel="noopener noreferrer">{es?'Cómo llegar':'Get directions'}</a>}</div></div>)}</section>
  {user&&chatOpen&&<MarketplaceChat slug={slug} lang={lang}/>}
  <MarketplaceReviews key={slug} slug={slug} lang={lang}/>

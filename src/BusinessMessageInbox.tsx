@@ -1,3 +1,5 @@
+import {ExpandSearch} from './ConsumerControls'
+import {MessagesSquare} from 'lucide-react'
 import {elasticList,SwipeThread} from './InboxGestures'
 import {currentVisit} from './marketplace-audience'
 import {type ReactNode, useMemo, useRef, useState} from 'react'
@@ -35,11 +37,19 @@ export default function MessageInbox({threads,recipients,siteId,es,loaded,open,p
     }catch{setError(tr('Could not send. Try again.','No se pudo enviar. Intenta de nuevo.'))}
     finally{sending.current=false;setBusy(false)}
   }
+  const toolbar=<div className="wf-inbox-toolbar">
+      <label className="wf-contact-input"><Search size={18}/><input type="search" value={query} aria-label={tr('Search contacts','Buscar contactos')} placeholder={tr('Search contacts','Buscar contactos')} onChange={e=>setQuery(e.target.value)}/></label>
+      <button className="wf-message-icon" type="button" aria-label={newMessage} onClick={()=>{setError('');dialog.current?.showModal()}}><SquarePen size={20}/></button>
+    </div>
   return <>
-    <div className="wf-inbox-actions">
+    {!siteId&&<div className="cc-mail">
+     <ExpandSearch label={tr('Search contacts','Buscar contactos')} value={query} change={setQuery}/>
+     {threads.length>0&&<button className="wf-message-icon" type="button" aria-label={newMessage} onClick={()=>{setError('');dialog.current?.showModal()}}><SquarePen size={20}/></button>}
+    </div>}
+    {(siteId||threads.length>0||filter!=='all')&&<div className="wf-inbox-actions">
       <button type="button" aria-pressed={editing} onClick={()=>setEditing(!editing)}>{editing?tr('Done','Listo'):tr('Edit','Editar')}</button>
       <button className="wf-message-icon" type="button" aria-label={tr('Filter conversations','Filtrar conversaciones')} aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}><ListFilter size={18}/></button>
-    </div>
+    </div>}
     {showFilters&&<div className="wf-inbox-filters">{[['all',tr('All','Todas')],['unread',tr('Unread','Sin leer')],['pinned',tr('Pinned','Fijadas')]].map(([key,label])=><button key={key} aria-pressed={filter===key} onClick={()=>{setFilter(key);setShowFilters(false)}}>{label}</button>)}</div>}
     {editing&&<small>{tr('Select conversations to pin or unpin during this visit.','Selecciona conversaciones para fijarlas o soltarlas durante esta visita.')}</small>}
     {editing&&pins.length>0&&<div className="wf-pin-stack" role="status">
@@ -53,13 +63,13 @@ export default function MessageInbox({threads,recipients,siteId,es,loaded,open,p
         <span className="wf-inbox-meta"><time>{new Date(t.updatedAt).toLocaleDateString(es?'es-PR':'en-US',{month:'short',day:'numeric'})}</time>
         {!!t.unread&&<b aria-label={t.unread+' '+tr('unread','no leídos')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(t.unread!)}</b>}</span>
         <span aria-hidden="true">{editing?(pinned.includes(t.id)?'✓':'+'):'›'}</span></button></SwipeThread>)}
-      {loaded&&!visible.length&&<p role="status">{threads.length?tr('No matching conversations.','Ninguna conversación coincide.'):tr('No conversations.','No hay conversaciones.')}</p>}
+      {loaded&&!siteId&&!threads.length?<div className="cc-empty">
+       <MessagesSquare/><strong>{tr('No conversations yet','Aún no hay conversaciones')}</strong><p>{tr('Start a chat with a business.','Inicia un chat con un negocio.')}</p>
+       <button type="button" onClick={()=>{setError('');dialog.current?.showModal()}}><SquarePen size={18}/>{newMessage}</button>
+      </div>:loaded&&!visible.length&&<p role="status">{threads.length?tr('No matching conversations.','Ninguna conversación coincide.'):tr('No conversations.','No hay conversaciones.')}</p>}
       {pagination}
     </div>
-    <div className="wf-inbox-toolbar">
-      <label className="wf-contact-input"><Search size={18}/><input type="search" value={query} aria-label={tr('Search contacts','Buscar contactos')} placeholder={tr('Search contacts','Buscar contactos')} onChange={e=>setQuery(e.target.value)}/></label>
-      <button className="wf-message-icon" type="button" aria-label={newMessage} onClick={()=>{setError('');dialog.current?.showModal()}}><SquarePen size={20}/></button>
-    </div>
+    {siteId&&toolbar}
     <dialog ref={dialog} className="wf-compose" aria-label={newMessage} onCancel={e=>{if(sending.current)e.preventDefault()}}>
       <header><h2>{newMessage}</h2><button className="wf-message-icon" type="button" disabled={busy} aria-label={tr('Close','Cerrar')} onClick={()=>dialog.current?.close()}><X size={16}/></button></header>
       <div className="wf-contact-input"><label htmlFor="wf-chat-to">{tr('To','Para')}</label>

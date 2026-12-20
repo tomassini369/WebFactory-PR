@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+
+import { useLayoutEffect, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Menu, X } from 'lucide-react'
 import { ThemeToggle } from './theme'
 import './public-header-menu.css'
@@ -37,6 +38,19 @@ export default function PublicHeaderMenu({ lang, setLang, children }: {
     }
   }, [open])
 
+  useLayoutEffect(()=>{
+    const button=trigger.current,menu=document.getElementById(id)
+    if(!open||!button||!menu||!button.closest('.mk-header'))return
+    const align=()=>{
+      const box=button.getBoundingClientRect()
+      const anchor=menu.offsetParent?.getBoundingClientRect()
+      if(!anchor)return
+      menu.style.transformOrigin=(box.right-anchor.left-menu.offsetLeft)+'px '+(box.bottom-anchor.top-menu.offsetTop)+'px'
+    }
+    align()
+    window.addEventListener('resize',align)
+    return()=>window.removeEventListener('resize',align)
+  },[id,open])
   return <>
     <ThemeToggle segmented lang={lang} />
     <div className="wf-public-menu" ref={root}>

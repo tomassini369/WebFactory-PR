@@ -1,9 +1,10 @@
+import {ExpandSearch} from './ConsumerControls'
 import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
 import {useEffect,useRef,useState} from 'react'
 import {usePortalSession} from './portal-session'
 import {marketplaceRequest} from './marketplace-api'
 import './content-claims-console.css'
-import {CalendarDays,ChevronDown,Info,LogIn,RefreshCw,Search,Star} from 'lucide-react'
+import {CalendarDays,ChevronDown,Info,LogIn,RefreshCw,Star} from 'lucide-react'
 type Review={helpfulCount?:number;kind?:string;reply?:string;id:string;alias:string;rating:number;text:string;updatedAt:number;revision:number;status?:string;reason?:string}
 export default function MarketplaceReviews({slug,lang}:{slug:string;lang:'es'|'en'}){
  const es=lang==='es',user=usePortalSession(),[rows,setRows]=useState<Review[]>([]),[mine,setMine]=useState<Review|null>(null),[total,setTotal]=useState(0),[average,setAverage]=useState<number|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[loaded,setLoaded]=useState(false),[reload,setReload]=useState(0),[offset,setOffset]=useState(0),[nextOffset,setNextOffset]=useState<number|null>(null)
@@ -77,9 +78,7 @@ export default function MarketplaceReviews({slug,lang}:{slug:string;lang:'es'|'e
     </div>
    </div>
    <div className="wf-review-filters">
-    <label><Search size={17} aria-hidden="true"/>
-     <input type="search" aria-label={es?'Buscar reseñas':'Search reviews'} placeholder={es?'Buscar reseñas':'Search reviews'} value={query} onChange={e=>{setOffset(0);setQuery(e.target.value)}}/>
-    </label>
+    <ExpandSearch label={es?'Buscar reseñas':'Search reviews'} value={query} change={value=>{setOffset(0);setQuery(value)}}/>
     <label>
      <select aria-label={es?'Filtrar puntuación':'Filter rating'} value={filter} onChange={e=>{setOffset(0);setFilter(Number(e.target.value))}}>
       <option value={0}>{es?'Todas':'All stars'}</option>
