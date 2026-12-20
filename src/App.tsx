@@ -1,3 +1,4 @@
+import './press-motion.css'
 import './confirmation.css'
 import {skeletonHandoff} from './skeleton-handoff'
 import WebFactoryIntro from './loader/WebFactoryIntro'
