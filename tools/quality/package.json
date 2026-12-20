@@ -1,0 +1,24 @@
+{
+  "name": "wf-quality",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@storybook/react-vite": "10.6.11",
+    "axe-core": "4.14.1",
+    "knip": "6.57.0",
+    "lighthouse": "13.9.1",
+    "pixelmatch": "7.2.0",
+    "pngjs": "7.0.0",
+    "storybook": "10.6.11",
+    "vitest": "4.1.12"
+  },
+  "scripts": {
+    "test": "vitest run checks.test.mjs",
+    "stories": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build --disable-telemetry --output-dir .reports/stories",
+    "lint": "cd ../.. && tools/quality/node_modules/.bin/biome lint",
+    "unused": "cd ../.. && tools/quality/node_modules/.bin/knip --config tools/quality/knip.json --no-progress",
+    "audit": "node audit.mjs",
+    "performance": "node audit.mjs lighthouse"
+  }
+}

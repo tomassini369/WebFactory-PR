@@ -1,3 +1,4 @@
+import {workflowInput,developmentWorkflow} from './development-workflow.mjs';
 import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
 import {planFilters} from './chatgpt-business-directory.mjs';
 import {customerPageCsv} from './chatgpt-customer-csv.mjs';
@@ -224,14 +225,10 @@ export async function serveMcp(request,grant,user,context={}){
  if(grant.platform){
   const admin=()=>authorizeGrant(grant,user,'','platform',{platform:true});
   const designArgs=z.record(z.string(),z.unknown()).default({});
-  tool('wf_dev_workflow','Administrator only: return the ECC-inspired engineering workflow used for substantial WebFactory changes. Read-only process guidance; does not modify code or provider state.',z.object({}).strict(),async()=>{await admin();return {
-   workflow:['plan','test-current-state','implement','review','verify','improve'],
-   plan:'Review current main and production; use wf_graph_context for complex dependency or impact analysis.',
-   design:'Use Stitch for visual/UX direction, 21st.dev for expressive UI references or drafts, and Shadcn for solid reusable functional components.',
-   implement:'Use GitHub branch/PR for meaningful changes; preserve contracts, tenant isolation, data and integrations.',
-   verify:'Run tests/build, Netlify Deploy Preview, and validate desktop/mobile, iPhone/Safari, Light/Dark, ES/EN, accessibility and regressions.',
-   improve:'Turn recurring defects into permanent tests, rules or reusable components. Publish production only when explicitly authorized.'
-  };});
+  tool('wf_dev_workflow','Administrator only. Read-only engineering guidance for WebFactory (default) or an independent project. Does not run commands or grant access.',workflowInput,async args=>{
+   await admin();
+   return developmentWorkflow(args);
+  });
   tool('wf_design_status','Administrator only: show whether private Stitch and 21st.dev provider credentials are configured and which bounded operations WebFactory exposes. Never returns provider credentials.',z.object({}).strict(),async()=>{await admin();return designProviderStatus();},false,false,true);
   tool('wf_stitch_read','Administrator only: call an allowlisted read-only Google Stitch MCP tool through WebFactory. Provider credentials remain server-side and are never returned.',z.object({tool:z.enum(['list_projects','get_project','list_screens','get_screen','list_design_systems']),input:designArgs}).strict(),async args=>{await admin();return callDesignTool({provider:'stitch',toolName:args.tool,args:args.input,write:false});},false,false,true);
   tool('wf_21st_read','Administrator only: call an allowlisted read-only 21st.dev MCP tool for usage, component discovery, inspiration, logos or existing draft retrieval. Provider credentials remain server-side.',z.object({tool:z.enum(['get_usage','search','get_component','get_inspiration','search_logo','get_generation','get_take']),input:designArgs}).strict(),async args=>{await admin();return callDesignTool({provider:'21st',toolName:args.tool,args:args.input,write:false});},false,false,true);

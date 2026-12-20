@@ -156,3 +156,14 @@ Keep the configured QA account linked to the isolated test business on every
 deploy preview. Verify the existing account can open the business portal before
 sign-off. Never create a replacement identity or copy production memberships,
 credentials or transactions into a preview.
+
+## On-demand quality checks
+Use the selection guide in tools/quality/README.md for relevant development
+requests. Reuse the existing Node tests, Playwright and design checks. When
+investigating a defect, reproduce first, add a regression check, fix the cause
+and rerun the same scenario. Review React rendering and accessibility for UI
+changes. Compare screenshots only against approved references. Treat unused
+code reports as leads. Do not remove code or weaken tests to silence a tool.
+Keep these checks local and on demand. Do not schedule agents, add paid services
+or ship development tools to tenants. Separate projects use their own rules
+and authorization. Independent MCP guidance grants no repository access.
