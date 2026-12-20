@@ -5,6 +5,9 @@ import {colorPalettes} from '../shared/color-palettes.mjs';
 import {mkdir} from 'node:fs/promises';
 const parse=value=>{const n=value.match(/[\d.]+/g)?.map(Number)||[];return [...n.slice(0,3),n[3]??1]};
 export async function measureReadingPixels(page,selector,elements='h2,h3,p,dt,dd,.ca-note,.gd-month-grid>span'){
+ // A transient confirmation is intentionally painted over the page. Let it finish
+ // naturally before sampling the actual card pixels; do not hide or restyle it.
+ await page.locator('.wf-confirmation').waitFor({state:'hidden'});
  const card=typeof selector==='string'?page.locator(selector):selector;await card.scrollIntoViewIfNeeded();
  const samples=await card.evaluate((card,elements)=>{
   let id=0;const rows=[];
@@ -40,7 +43,7 @@ export async function verifyNeutralGlass({browser,origin,intercept,appearance,si
  for(const width of (process.env.QA_WIDTHS||'390,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const background of ['room','black','white'])for(const alpha of [.2,.96]){
   if(background!=='room'){const image=await sharp({create:{width:128,height:128,channels:3,background:background==="black"?'#000000':'#ffffff'}}).png().toBuffer();await write('POST',image,'image/png')}
   await write('PUT',{background:background==='room'?'room':'custom',backgroundNatural:true,glassStyle:'liquid',alpha,blur:34,motion:0,paletteId:width===1440&&background==='room'?colorPalettes[0].id:''});
-  const context=await browser.newContext({viewport:{width,height:950},deviceScaleFactor:1,reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',dialog=>dialog.accept());await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.gd-calendar').waitFor();await page.waitForFunction(()=>document.querySelector('.gd-root')?.dataset.glassStyle==='liquid'&&document.querySelector('.gd-root')?.dataset.backgroundNatural==='true');await page.evaluate(async()=>{const match=getComputedStyle(document.querySelector('.gd-wallpaper')).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/);if(match){const image=new Image();image.src=match[1];await image.decode()}});
+  const context=await browser.newContext({viewport:{width,height:950},deviceScaleFactor:1,reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',dialog=>dialog.accept());await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v3-business',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.gd-calendar').waitFor();await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,theme);await page.waitForFunction(()=>document.querySelector('.gd-root')?.dataset.glassStyle==='liquid'&&document.querySelector('.gd-root')?.dataset.backgroundNatural==='true');await page.evaluate(async()=>{const match=getComputedStyle(document.querySelector('.gd-wallpaper')).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/);if(match){const image=new Image();image.src=match[1];await image.decode()}});
   const fill=parse(await page.locator('.gd-calendar>.wf-neutral-reading-layer').evaluate(el=>getComputedStyle(el).backgroundColor));assert(fill[3]>=.82);assert.equal(await page.locator('.gd-shade').evaluate(el=>getComputedStyle(el).opacity),'0');
   let minimum=Infinity;
   for(const panel of ['.gd-profile','.gd-calendar','.gd-activity'])for(const row of await measureReadingPixels(page,panel)){assert(row.ratio>=4.5,`${theme}/${background}/${alpha}/${width} ${panel}: ${JSON.stringify(row)}`);minimum=Math.min(minimum,row.ratio);measured++}
@@ -81,3 +84,4 @@ export async function verifyKioskNeutral(page,lang,{custom=false}={}){
  }
  console.log('PASS kiosk neutral reading pixels and connected opacity/blur; custom:',custom,'minimum',Math.round(minimum*100)/100);
 }
+
