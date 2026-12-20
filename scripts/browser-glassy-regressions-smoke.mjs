@@ -7,7 +7,7 @@ import sharp from 'sharp'
 import {chromium,webkit} from 'playwright'
 import {createDashboardAppearanceHandler} from '../netlify/functions/dashboard-appearance.mjs'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
-import {selectPortalSection,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage,setPortalTheme,savePortalSection} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5339),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const server=process.env.QA_DEV==='1'?await createServer({server:{host:'127.0.0.1',port,strictPort:true}}):await preview({preview:{host:'127.0.0.1',port,strictPort:true}});if(process.env.QA_DEV==='1')await server.listen()
 const isWebKit=process.env.QA_ENGINE==='webkit';const browser=await (isWebKit?webkit:chromium).launch(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})
@@ -37,25 +37,11 @@ async function intercept(page){await page.route('**/.netlify/functions/**',async
  if(name==='client-inventory-health')data={ok:true,checkedAt:new Date().toISOString(),heldCount:0,reviewCount:0,hiddenReviewCount:0,reservations:[],journal:{operationCount:0,reservationCount:0,bytes:0,nearCapacity:false,atCapacity:false},pos:{pointerCount:0,cleanupEligibleCount:0,reviewCount:0,hiddenCount:0,rows:[]}}
  return route.fulfill({json:data})
 })}
-// Portal saves now display a transient, accessible confirmation rather than a
-// persistent ca-success banner. Wait for this specific save and check persisted
-// fixture data too; a toast from a previous save cannot satisfy the check.
 async function saveTaxSettings(page,settings,lang,expected){
- const status=page.locator('.wf-confirmation[data-surface="portal"][role="status"]');
- await status.waitFor({state:'hidden'});
  const revision=site.revision;
- const responsePromise=page.waitForResponse(response=>{
-  const request=response.request();
-  return new URL(response.url()).pathname.endsWith('/client-admin')&&request.method()==='PATCH'&&request.postDataJSON()?.section==='taxConfig';
- });
- await settings.getByRole('button',{name:lang==='es'?'Guardar configuración':'Save settings',exact:true}).click();
- const response=await responsePromise;
- assert.equal(response.status(),200,'IVU settings save must succeed');
- const saved=await response.json();
- assert.equal(saved.ok,true);
- assert.equal(saved.site.revision,revision+1);
- for(const [key,value] of Object.entries(expected))assert.equal(saved.site.taxConfig[key],value,`Saved tax field ${key}`);
- await status.filter({hasText:lang==='es'?'Cambios publicados':'Changes published'}).waitFor();
+ const saved=await savePortalSection(page,settings.getByRole('button',{name:lang==='es'?'Guardar configuración':'Save settings',exact:true}),'taxConfig',lang);
+ assert.equal(saved.revision,revision+1);
+ for(const [key,value] of Object.entries(expected))assert.equal(saved.taxConfig[key],value,`Saved tax field ${key}`);
 }
 const noOverflow=async(page)=>{const info=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width}))}));if(info.scroll>info.width+1){console.error('OVERFLOW',JSON.stringify(info));await page.screenshot({path:output+'/overflow.png',fullPage:true})}assert(info.scroll<=info.width+1,'No page overflow')}
 

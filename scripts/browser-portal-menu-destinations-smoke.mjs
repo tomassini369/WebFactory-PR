@@ -1,4 +1,4 @@
-import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage,savePortalSection} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
@@ -44,8 +44,10 @@ try {
   assert.equal(await nav.getByRole('button',{name:lang==='es'?'Sucursales':'Locations',exact:true,includeHidden:true}).getAttribute('aria-current'),'page')
   assert.equal(await work.getByLabel(lang==='es'?'Nombre':'Name',{exact:true}).inputValue(),'Branch fixture')
   if(await page.locator('.gd-navigation').isVisible())await page.keyboard.press('Escape')
-  await work.getByRole('button',{name:lang==='es'?'Guardar cambios':'Save changes',exact:true}).click()
-  await work.getByRole('status').filter({hasText:lang==='es'?'Cambios publicados':'Changes published'}).waitFor()
+  const revisionBefore=site.revision
+  const saved=await savePortalSection(page,work.getByRole('button',{name:lang==='es'?'Guardar cambios':'Save changes',exact:true}),'business',lang)
+  assert.equal(saved.revision,revisionBefore+1)
+  assert.equal(saved.business.locations[0].name,'Branch fixture')
   assert.equal(writes,1)
   await select(lang==='es'?'Personalización':'Personalization')
   assert.equal(await nav.getByRole('button',{name:lang==='es'?'Personalización':'Personalization',exact:true,includeHidden:true}).getAttribute('aria-current'),'page')

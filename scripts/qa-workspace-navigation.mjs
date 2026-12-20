@@ -55,3 +55,24 @@ export async function showBuilderPreview(page){
   if(await preview.getAttribute('aria-pressed')!=='true')await preview.click();
  }
 }
+
+/** Confirm a real portal save through a fresh response and its accessible result.
+ * The confirmation is attached to body (or the active dialog), not the workspace.
+ * Waiting for the previous notice to disappear prevents false positive reuse.
+ */
+export async function savePortalSection(page,button,section,lang){
+ const status=page.locator('.wf-confirmation[data-surface="portal"][role="status"]');
+ await status.waitFor({state:'hidden'});
+ const [response]=await Promise.all([
+  page.waitForResponse(response=>{
+   const request=response.request();
+   return new URL(response.url()).pathname.endsWith('/client-admin')&&request.method()==='PATCH'&&request.postDataJSON()?.section===section;
+  }),
+  button.click(),
+ ]);
+ if(response.status()!==200)throw Error(`Portal ${section} save returned HTTP ${response.status()}`);
+ const saved=await response.json();
+ if(saved.ok!==true||!saved.site)throw Error(`Portal ${section} save did not return the saved site`);
+ await status.filter({hasText:lang==='es'?'Cambios publicados':'Changes published'}).waitFor();
+ return saved.site;
+}
