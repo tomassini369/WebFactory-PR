@@ -1,3 +1,4 @@
+import './confirmation.css'
 import {skeletonHandoff} from './skeleton-handoff'
 import WebFactoryIntro from './loader/WebFactoryIntro'
 import {PortalDestination} from './PortalChatgptAuthorization'

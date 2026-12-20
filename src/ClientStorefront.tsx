@@ -1,3 +1,4 @@
+import {confirmAction} from './confirmation'
 import {orderedRows} from '../shared/page-carousels.mjs'
 import {pageGallery} from '../shared/page-gallery.mjs'
 import {currentVisit,trackBookingStart,useMarketplaceAudience} from './marketplace-audience'
@@ -160,7 +161,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     setCart(current=>{const found=current.find(row=>row.id===line.id);if(found)return current.map(row=>row.id===line.id?{...row,quantity:Math.min(20,row.quantity+line.quantity)}:row);const next=[...current];next.splice(Math.min(index,next.length),0,line);return next})
     setRemoved(null)
   }
-  const copyTracking=async()=>{try{await navigator.clipboard.writeText(trackingUrl);setCopyStatus(lang==='es'?'Copiado':'Copied')}catch{setCopyStatus(lang==='es'?'No se pudo copiar. Mantén pulsado el enlace para copiarlo.':'Could not copy. Press and hold the link to copy it.')}}
+  const copyTracking=async()=>{try{await navigator.clipboard.writeText(trackingUrl);setCopyStatus('');confirmAction('link',lang==='es','storefront')}catch{setCopyStatus(lang==='es'?'No se pudo copiar. Mantén pulsado el enlace para copiarlo.':'Could not copy. Press and hold the link to copy it.')}}
   const teamBooking=site?.settings?.teamBookingEnabled===true
   const beginBooking=(item:Item,employeeId='')=>{
     if(site?.features.bookings===false)return
@@ -259,7 +260,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
       setContact({name:'',email:'',phone:'',message:'',website:''})
-      setContactStatus(lang==='es'?'Mensaje enviado.':'Message sent.')
+      setContactStatus('');confirmAction('contact',lang==='es','storefront')
     }catch(e){setContactStatus(e instanceof Error?e.message:(lang==='es'?'No se pudo enviar.':'Could not send.'))}
   }
 

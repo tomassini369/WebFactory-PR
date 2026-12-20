@@ -1,3 +1,4 @@
+import {confirmAction} from './confirmation'
 // Share the public destination only. Never carry the caller's session or search parameters.
 export function businessShareUrl(slug:string,reviewId?:string){
  const url=new URL('/negocios/'+encodeURIComponent(slug),location.origin)
@@ -20,7 +21,7 @@ export async function shareMarketplaceLink(url:URL,title:string,es:boolean,notif
  }
  try{
   await navigator.clipboard.writeText(url.href)
-  notify(es?'Enlace copiado.':'Link copied.')
+  confirmAction('link',es)
   return true
  }catch{
   notify((es?'Copia este enlace: ':'Copy this link: ')+url.href)

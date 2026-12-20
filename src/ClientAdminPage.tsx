@@ -1,3 +1,4 @@
+import {confirmAction} from './confirmation'
 import {usePageTarget,type PageTarget} from './usePageTarget'
 import {PageContent} from './PageContent'
 import {uploadPortalPhoto} from './portal-photo'
@@ -194,7 +195,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
   const pageDraft=useRef(false)
   const websiteConflict=()=>tab==='website'&&!practice&&hasMultipleDrafts()&&pageDraft.current
     ?(lang==='es'?'Hay cambios en varias tarjetas. Descartar los cambios de contenido permite guardar las otras tarjetas por separado.':'Several cards have changes. Discard the page content draft to save other cards separately.'):''
-  const save=async(section:string,value:unknown)=>{if(!site||busy)return;if(websiteConflict()){setError(websiteConflict());return;}const scope=captureWorkspace();setBusy(true);setError('');setMessage('');try{const result=await api('/.netlify/functions/client-admin',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId:site.siteId,section,value,revision:site.revision})});if(!currentWorkspace(scope))return;setSite(result.site);setMessage(practice?(lang==='es'?'Ejemplo guardado. Tu negocio real no cambió.':'Sample saved. Your real business is unchanged.'):(lang==='es'?'Cambios publicados en tiempo real.':'Changes published in real time.'));feedback.success()}catch(e){if(!currentWorkspace(scope))return;setError(e instanceof Error?e.message:(lang==='es'?'No se pudo guardar.':'The changes could not be saved.'));feedback.error()}finally{if(currentWorkspace(scope))setBusy(false)}}
+  const save=async(section:string,value:unknown)=>{if(!site||busy)return;if(websiteConflict()){setError(websiteConflict());return;}const scope=captureWorkspace();setBusy(true);setError('');setMessage('');try{const result=await api('/.netlify/functions/client-admin',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId:site.siteId,section,value,revision:site.revision})});if(!currentWorkspace(scope))return;setSite(result.site);if(practice)setMessage(lang==='es'?'Ejemplo guardado. Tu negocio real no cambió.':'Sample saved. Your real business is unchanged.');else confirmAction('publish',lang==='es','portal');feedback.success()}catch(e){if(!currentWorkspace(scope))return;setError(e instanceof Error?e.message:(lang==='es'?'No se pudo guardar.':'The changes could not be saved.'));feedback.error()}finally{if(currentWorkspace(scope))setBusy(false)}}
   const saveSlug=async(nextSlug:string):Promise<{ok:boolean;message:string}>=>{
     if(websiteConflict())return {ok:false,message:websiteConflict()}
     if(!site||busy)return {ok:false,message:lang==='es'?'Espera a que termine el cambio anterior.':'Wait for the previous change to finish.'}
