@@ -167,3 +167,9 @@ code reports as leads. Do not remove code or weaken tests to silence a tool.
 Keep these checks local and on demand. Do not schedule agents, add paid services
 or ship development tools to tenants. Separate projects use their own rules
 and authorization. Independent MCP guidance grants no repository access.
+
+## Private independent development
+Keep this repository in WebFactory mode. Only use independent development in
+an explicitly selected external project with separate GitHub authorization.
+Follow the independent instructions in tools/quality/README.md. Never use a
+WebFactory grant as proof of repository access or forward it to providers.

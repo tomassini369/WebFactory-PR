@@ -43,3 +43,41 @@ Use the relevant practices selectively, with no external installers or backgroun
 - [Vercel Agent Skills](https://github.com/vercel-labs/agent-skills) for React rendering and UI review when relevant.
 
 Preserve project rules and existing component behavior. Record the failure, isolate the cause, fix the smallest affected path, repeat the same checks and inspect the preview. Report outstanding risks. Production requires explicit authorization.
+
+## Independent projects
+
+The administrative OAuth link remains unchanged. This is a per-call context,
+not a global switch. Other WebFactory tools retain their original permissions.
+Use only wf_project_* for external work. Do not combine business data with
+external projects. If the client cannot see these tools, stop and report
+the missing capability rather than routing through the platform tools.
+
+1. Check the requested repository via the user's existing GitHub connector.
+   Confirm the canonical owner/repo and full commit. Stop if access is missing.
+   Check its project rules. Never copy WebFactory instructions, assets or keys.
+2. Call wf_project_select with repository and revision. Bind each reference or
+   design request to the returned contextId and identical repository and SHA.
+   Reselect after changing revisions. The ID prevents accidental context mixups.
+   It neither verifies GitHub rights nor grants access to code.
+3. wf_project_reference supports shadcn_search, shadcn_component, 21st public
+   search and stitch screens. Send only generic search terms. Use the project's
+   GitHub access to integrate approved components. Never run wf_shadcn_add
+   on behalf of another repository. No paid 21st generation.
+4. wf_project_design requires execute and specific user approval for provider
+   usage. Create a fresh Stitch project before generating screens. The link is
+   scoped to admin, OAuth grant and repository across revisions. Reuse the
+   UUID for retries. If a request remains pending after an error, reconcile
+   with the provider before another write. Do not blindly clear pending records.
+5. For complex questions run Graphify offline in an authorized local Git
+   checkout with a matching GitHub origin and HEAD. Use a trusted copy of the
+   helper outside that checkout. With Python 3.12 in an isolated environment,
+   install graphifyy==0.9.132 on demand. From the external checkout run
+   python -I /trusted/path/project_graph.py owner/repo FULL_SHA symbol.
+   Only committed, supported code is extracted in temporary storage. No
+   uncommitted files, credentials, remote platform graph or model keys.
+   Origin validation guards against mixups, not a replacement for GitHub
+   authorization. If no checkout exists, use targeted GitHub reads and
+   disclose that no external graph was built.
+6. Perform the permitted work through the external project’s own authorized
+   connectors. Verify its tests, review a diff and request explicit release
+   permission. No scheduled jobs or independent deployment rights.

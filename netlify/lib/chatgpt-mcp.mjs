@@ -1,3 +1,4 @@
+import {registerIndependent} from './independent-project.mjs';
 import {workflowInput,developmentWorkflow} from './development-workflow.mjs';
 import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
 import {planFilters} from './chatgpt-business-directory.mjs';
@@ -224,6 +225,7 @@ export async function serveMcp(request,grant,user,context={}){
  });
  if(grant.platform){
   const admin=()=>authorizeGrant(grant,user,'','platform',{platform:true});
+  registerIndependent({tool,grant,admin});
   const designArgs=z.record(z.string(),z.unknown()).default({});
   tool('wf_dev_workflow','Administrator only. Read-only engineering guidance for WebFactory (default) or an independent project. Does not run commands or grant access.',workflowInput,async args=>{
    await admin();
