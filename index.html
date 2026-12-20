@@ -3,7 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, shrink-to-fit=no" />
-    <style>html{background:#070b14;color-scheme:dark}html[data-wf-theme="light"]{background:#f3f6fb;color-scheme:light}body{margin:0}</style>
+    <style>html{background:#070b14;color-scheme:dark}html[data-wf-theme="light"]{background:#f3f6fb;color-scheme:light}body{margin:0}
+      /* Keep the first route frame full-height even before the stylesheet arrives. */
+      .public-route-loading,#root>.cs-state{box-sizing:border-box;min-height:100vh;min-height:100dvh}
+      .public-route-loading{padding:40px 24px}
+      .public-route-loading p{opacity:0}
+    </style>
     <script src="/theme-bootstrap.js"></script>
     <meta name="theme-color" content="#0B1529" />
     <meta id="application-name" name="application-name" content="WebFactory PR" />
