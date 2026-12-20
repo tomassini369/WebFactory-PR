@@ -1,3 +1,4 @@
+import {BusinessToggle,useBusinessActions} from './BusinessActions'
 import {ExpandSearch,matchesText} from './ConsumerControls'
 import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
 import MarketplaceBusinessName from './MarketplaceBusinessName'
@@ -8,7 +9,7 @@ import MarketplaceChat from './MarketplaceChat'
 import {PortalSessionContext} from './portal-session'
 import MarketplaceReviews from './MarketplaceReviews'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowRight,Bookmark,ChevronRight,Clock,Globe,LayoutGrid,MessageCircle,UserRoundPlus,Images,MapPin,Share2,X} from 'lucide-react'
+import {ArrowRight,ChevronRight,Clock,Globe,LayoutGrid,MessageCircle,Images,MapPin,Share2,X} from 'lucide-react'
 import MarketplaceHeader from './MarketplaceHeader'
 import {businessName,catalogItemUrl,type DirectoryBusiness} from './marketplace-api'
 import {startVisiblePolling} from './visible-polling'
@@ -68,6 +69,7 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  const [query,search]=useState('')
  const services=business?.services.filter(i=>matchesText(query,i.name,i.nameEs,i.nameEn))||[]
  const {user,returnLink}=useConsumerNavigation(lang,true)
+ const {controls,notice}=useBusinessActions(user===undefined?undefined:user?.id??null,es)
  const [chatOpen,setChatOpen]=useState(false)
  useEffect(()=>setChatOpen(false),[user?.id,slug])
  const url='/sites/'+slug,images=business?[business.heroUrl,...business.galleryUrls].filter(Boolean):[]
@@ -81,11 +83,12 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
   }}><MessageCircle/>{es?"Enviar mensaje":"Send message"}</button>
   :<a className="mk-primary-action" href={"/cuenta?negocio="+encodeURIComponent(slug)+"#mensajes"}><MessageCircle/>{es?"Enviar mensaje":"Send message"}</a>}
   <div className="mk-business-tools">
-   <a href={'/cuenta?accion=seguir&negocio='+encodeURIComponent(slug)}><UserRoundPlus/>{es?'Seguir':'Follow'}</a>
-   <a href={'/cuenta?accion=guardar&negocio='+encodeURIComponent(slug)}><Bookmark/>{es?'Guardar':'Save'}</a>
-   <button type="button" onClick={()=>void shareMarketplaceLink(businessShareUrl(slug),businessName(business,lang),es,setMessage)}><Share2 size={18}/>{es?'Compartir':'Share'}</button>
+   <BusinessToggle action="follow" slug={slug} es={es} active={!!controls.profile?.following.includes(slug)} busy={controls.busy} change={controls.onFollow}/>
+   <BusinessToggle action="favorite" slug={slug} es={es} active={!!controls.profile?.favorites.includes(slug)} busy={controls.busy} change={controls.onSave}/>
+   <button type="button" data-action="share" onClick={()=>void shareMarketplaceLink(businessShareUrl(slug),businessName(business,lang),es,setMessage)}><Share2 size={18}/>{es?'Compartir':'Share'}</button>
    <a href={businessLink(url)}><Globe/>{es?'Sitio web':'Website'}</a>
   </div>
+  {notice&&<p role="status">{notice}</p>}
   {message&&<p role="status">{message}</p>}
  </div></div></section>
  <nav className="mk-profile-tabs" aria-label={es?'Secciones del negocio':'Business sections'}><a href="#servicios">{es?'Servicios y productos':'Services and products'}</a><a href="#informacion">{es?'Información':'Information'}</a></nav>

@@ -1,9 +1,10 @@
+import {BusinessToggle} from './BusinessActions'
 import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
 import MarketplaceBusinessName from './MarketplaceBusinessName'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
-import {MessageCircle,Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,ChevronRight,Store,UserRoundPlus,Check,ChevronDown,ArrowUpRight,Share2} from 'lucide-react'
+import {MessageCircle,Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,ChevronRight,Store,ChevronDown,ArrowUpRight,Share2} from 'lucide-react'
 import {marketplaceRequest,businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
 import './consumer-social.css'
@@ -103,7 +104,11 @@ export function BusinessFeedPost({business:b,items=b.services,lang,profile,busy,
    </header>
    <div className="cs-offer">
    <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}<ArrowUpRight size={18}/></span></a>
-   <footer className="mp-actions"><button disabled={busy} aria-pressed={!!following} onClick={()=>onFollow?onFollow(b.slug,!following):location.assign('/cuenta?accion=seguir&negocio='+encodeURIComponent(b.slug))}>{following?<Check size={17}/>:<UserRoundPlus size={17}/>} <small>{following?(es?'Siguiendo':'Following'):(es?'Seguir':'Follow')}</small></button><button type="button" onClick={()=>void shareBusiness()}><Share2 size={22}/><small>{es?'Compartir':'Share'}</small></button><button disabled={busy} aria-pressed={!!saved} onClick={()=>onSave?onSave(b.slug,!saved):location.assign('/cuenta?accion=guardar&negocio='+encodeURIComponent(b.slug))}><Bookmark size={17} fill={saved?'currentColor':'none'}/><small>{saved?(es?'Guardado':'Saved'):(es?'Guardar':'Save')}</small></button></footer>
+   <footer className="mp-actions">
+    <BusinessToggle action="follow" slug={b.slug} active={!!following} busy={busy} change={onFollow} es={es}/>
+    <button type="button" onClick={()=>void shareBusiness()}><Share2 size={22}/><small>{es?'Compartir':'Share'}</small></button>
+    <BusinessToggle action="favorite" slug={b.slug} active={!!saved} busy={busy} change={onSave} es={es}/>
+   </footer>
    <p className="cs-place"><MapPin aria-hidden="true" size={16}/>{[b.categoryLabel,b.municipalities.length?(es?'Ubicado en ':'Located in ')+b.municipalities.join(', '):'',b.serviceMunicipalities?.length?(es?'Atiende en ':'Serves ')+b.serviceMunicipalities.join(', '):''].filter(Boolean).join(' · ')}</p>
    {description&&<>
     <p className="cs-business-caption" data-expanded={showCaption||undefined}>{description}</p>

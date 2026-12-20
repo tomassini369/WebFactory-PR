@@ -2,11 +2,11 @@
 // or live content are copied into the outgoing layer.
 const running = new WeakMap<Element, () => void>()
 const motion = '(prefers-reduced-motion: no-preference)'
-const bars = '.wf-profile-skeleton span, .mk-skeleton i, .mk-search-placeholder, .public-route-loading span'
+const bars = '.wf-profile-skeleton span, .mk-skeleton i, .mk-search-placeholder'
 const fields = '.wf-access-skeleton > :is(h1,p,form), .wf-access-skeleton form > label'
 
 function placeholder(node: HTMLElement) {
-  const area = node.querySelector<HTMLElement>('.wf-profile-skeleton,.wf-access-skeleton,.mk-route-skeleton,.public-route-loading > div') || node
+  const area = node.querySelector<HTMLElement>('.wf-profile-skeleton,.wf-access-skeleton,.mk-route-skeleton') || node
   const rect = area.getBoundingClientRect()
   const x = Math.max(0, rect.left), y = Math.max(0, rect.top)
   const width = Math.min(innerWidth, rect.right) - x
@@ -65,6 +65,9 @@ function placeholder(node: HTMLElement) {
 }
 
 export function skeletonHandoff(node: HTMLElement | null) {
+  // Generic route bars do not match the destination. Replaying their
+  // bounding box over the next screen leaves a horizontal strip.
+  if (node?.classList.contains('public-route-loading')) return
   const parent = node?.parentElement
   if (!node || !parent || parent.closest('[data-skeleton]')) return
   running.get(parent)?.()

@@ -128,7 +128,7 @@ try{
    if(path==='marketplace-profile'){
     if(!signedIn)return r.fulfill({status:401,json:{ok:false}})
     if(!p&&rejectProfile)return r.fulfill({status:403,json:{ok:false}})
-    if(p){assert.equal(p.revision,profile.revision);writes.push(p);profile=p.action==='accept_policy'?{...profile,needsAcceptance:false,revision:profile.revision+1}:p.action==='delete_profile'?{name:'',municipality:'',favorites:[],following:[],revision:profile.revision+1,needsAcceptance:true,restricted:false}:p.action==='minor_review'?{name:'',municipality:'',favorites:[],following:[],revision:profile.revision+1,needsAcceptance:true,restricted:true}:p.action==='profile'?{...profile,name:p.name,municipality:p.municipality,revision:profile.revision+1}:{...profile,favorites:p.saved?[fixture.slug]:[],revision:profile.revision+1}}
+    if(p){assert.equal(p.revision,profile.revision);writes.push(p);profile=p.action==='accept_policy'?{...profile,needsAcceptance:false,revision:profile.revision+1}:p.action==='delete_profile'?{name:'',municipality:'',favorites:[],following:[],revision:profile.revision+1,needsAcceptance:true,restricted:false}:p.action==='minor_review'?{name:'',municipality:'',favorites:[],following:[],revision:profile.revision+1,needsAcceptance:true,restricted:true}:p.action==='profile'?{...profile,name:p.name,municipality:p.municipality,revision:profile.revision+1}:{...profile,[p.action==='follow'?'following':'favorites']:p.saved?[fixture.slug]:[],revision:profile.revision+1}}
     return r.fulfill({json:{ok:true,profile}})
    }
    return r.fulfill({status:500,json:{ok:false,message:'Unexpected private request'}})
@@ -170,7 +170,7 @@ try{
   if(width===390){
    const businessUrl=new URL('/negocios/qa-fixture',origin).href
    await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedUrl=data.url}}))
-   await page.locator('.mk-business-tools button').click()
+   await page.locator('.mk-business-tools [data-action="share"]').click()
    assert.equal(await page.evaluate(()=>window.sharedUrl),businessUrl)
    await reviews.locator('.wf-review-actions button').last().click()
    assert.equal(await page.evaluate(()=>window.sharedUrl),businessUrl+'?review='+'a'.repeat(64)+'#resenas')
@@ -178,10 +178,10 @@ try{
     Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('Cancelled','AbortError')}})
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async url=>{window.copiedUrl=url}}})
    })
-   await page.locator('.mk-business-tools button').click()
+   await page.locator('.mk-business-tools [data-action="share"]').click()
    assert.equal(await page.evaluate(()=>window.copiedUrl),undefined)
    await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:undefined}))
-   await page.locator('.mk-business-tools button').click()
+   await page.locator('.mk-business-tools [data-action="share"]').click()
    assert.equal(await page.evaluate(()=>window.copiedUrl),businessUrl)
    const search=reviews.locator('input[type=search]')
    await reviews.locator('.cc-search button').first().click()
@@ -269,7 +269,27 @@ try{
    assert.equal((await account.textContent()).trim(),lang==='es'?'Mi perfil':'My profile')
    assert.equal(await account.getAttribute('href'),'/cuenta#mi-perfil')
   }
-  await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:lang==='es'?'Guardar negocio':'Save business',exact:true}).click();await page.locator('.mc-tabs a[href="#favoritos"]').click();await page.locator('#favoritos .mk-business-card').waitFor();assert.deepEqual(profile.favorites,['qa-fixture']);await page.locator('#favoritos .mk-view-business').click();const profileReturn=page.locator('.wf-consumer-return');await profileReturn.waitFor();assert.equal(await profileReturn.getAttribute('href'),'/cuenta#favoritos');await profileReturn.click();await page.locator('#favoritos .mk-business-card').waitFor();await page.getByRole('button',{name:lang==='es'?'Quitar de favoritos':'Remove from favorites',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#favoritos .mk-business-card'));assert.deepEqual(profile.favorites,[])
+  await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'})
+  const linked=page.locator('.mk-linked-business')
+  await linked.locator('[data-action="favorite"]').click()
+  await linked.locator('[data-action="favorite"][aria-pressed=true]').waitFor()
+  await linked.locator('[data-action="follow"]').click()
+  await linked.locator('[data-action="follow"][aria-pressed=true]').waitFor()
+  await page.locator('.mc-tabs a[href="#favoritos"]').click()
+  const savedRow=page.locator('#favoritos .mk-collection-row')
+  await savedRow.locator('a').click()
+  const profileReturn=page.locator('.wf-consumer-return')
+  await profileReturn.waitFor()
+  assert.equal(await profileReturn.getAttribute('href'),'/cuenta#favoritos')
+  await page.locator('.mk-business-tools [data-action="favorite"][aria-pressed=true]').waitFor()
+  await page.locator('.mk-business-tools [data-action="follow"][aria-pressed=true]').click()
+  await page.locator('.mk-business-tools [data-action="follow"][aria-pressed=false]').waitFor()
+  assert.deepEqual(profile.following,[])
+  assert.deepEqual(profile.favorites,[fixture.slug])
+  await profileReturn.click()
+  await savedRow.locator('[data-action="favorite"][aria-pressed=true]').click()
+  await savedRow.waitFor({state:'detached'})
+  assert.deepEqual(profile.favorites,[])
   if(width<=767){await page.locator('.wf-public-menu > button').click();assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false')}
   await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
   await page.locator('.mc-cover .cb-scene').waitFor()
