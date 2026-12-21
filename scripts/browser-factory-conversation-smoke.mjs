@@ -4,8 +4,7 @@ import {png,mp3} from './fixtures/factory-media.mjs'
 const base=process.env.QA_BASE||'http://127.0.0.1:5444'
 const browser=await (process.env.QA_ENGINE==='webkit'?webkit:chromium).launch()
 try{
- for(const width of [320,375,390,430,768,1024,1440]){
-  const lang=width===390?'es':'en',theme=width===375||width===1440?'light':'dark'
+ for(const width of [320,375,390,430,768,1024,1440])for(const lang of ['en','es'])for(const theme of ['light','dark']){
   const page=await browser.newPage({viewport:{width,height:820}})
   try{
    await page.addInitScript(({lang,theme})=>{if(window===window.top){localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)}},{lang,theme})
@@ -25,8 +24,25 @@ try{
    const composerBox=await composer.boundingBox();assert.ok(composerBox&&composerBox.y>=0&&composerBox.y+composerBox.height<=821,'composer must be visible inside viewport')
    assert.equal(await page.locator('.builder-head').count(),0)
    assert.equal(await page.locator('.wf-builder-nav').count(),0)
+    const header=page.locator('.factory-top'),trigger=header.locator('.wf-public-menu > button'),menu=header.locator('.wf-public-dropdown')
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+    assert.equal(await menu.isVisible(),false)
+    const target=await trigger.boundingBox();assert.ok(target.width>=44&&target.height>=44)
+    assert.equal(await page.locator('.factory-workspace .factory-logo').count(),1)
+    assert.equal(await page.locator('.factory-preview-empty img,.factory-preview-empty .factory-logo').count(),0)
+    const mark=page.locator('.factory-wordmark');await mark.waitFor({state:'visible'})
+    await mark.evaluate(img=>img.decode())
+    assert.ok(await mark.evaluate(img=>img.complete&&img.naturalWidth>=1000&&img.naturalHeight>=600),'Original high-resolution artwork must load')
+    await trigger.focus();await page.keyboard.press('Enter');assert.equal(await menu.isVisible(),true)
+    await page.keyboard.press('Escape');assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+    assert.ok(await trigger.evaluate(el=>document.activeElement===el),'Escape returns focus to the menu trigger')
+    await trigger.click();await menu.getByRole('button',{name:/^(Preview|Vista previa)$/}).click()
+    assert.equal(await page.locator('.factory-workspace').getAttribute('data-view'),'preview')
+    await trigger.click();await menu.getByRole('button',{name:/^(Chat and preview|Chat y vista previa)$/}).click()
+    assert.equal(await page.locator('.factory-workspace').getAttribute('data-view'),'split')
+
    assert.ok(await page.locator('.factory-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth+2))
-   if(width===390||width===1440){
+   if((width===390||width===1440)&&theme==='dark'){
     await composer.locator('textarea').fill('Create a restaurant')
     await composer.locator('textarea').press('Enter')
     await page.getByText('What else?',{exact:true}).waitFor()

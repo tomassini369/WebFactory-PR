@@ -6,16 +6,18 @@ import './public-header-menu.css'
 
 type Language = 'es' | 'en'
 
-export default function PublicHeaderMenu({ lang, setLang, children }: {
+export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, menuLabel }: {
   lang: Language
-  setLang: (language: Language) => void
+  setLang?: (language: Language) => void
+  preferences?: boolean
+  menuLabel?: string
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const label = lang === 'es' ? 'Menú' : 'Menu'
+  const label = menuLabel || (lang === 'es' ? 'Menú' : 'Menu')
 
   useEffect(() => {
     if (!open) return
@@ -52,15 +54,18 @@ export default function PublicHeaderMenu({ lang, setLang, children }: {
     return()=>window.removeEventListener('resize',align)
   },[id,open])
   return <>
-    <ThemeToggle segmented lang={lang} />
+    {preferences && <ThemeToggle segmented lang={lang} />}
     <div className="wf-public-menu" ref={root}>
       <button type="button" ref={trigger} aria-label={label} aria-expanded={open} aria-controls={id}
         onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
       <div id={id} hidden={!open} className="wf-public-dropdown">
         <div role="navigation" aria-label={label} onClick={event => {
-          if (event.target instanceof Element && event.target.closest('a,button')) setOpen(false)
+          if (event.target instanceof Element && event.target.closest('a,button')) {
+            setOpen(false)
+            if (event.target.closest('button')) trigger.current?.focus()
+          }
         }}>{children}</div>
-        <LanguageSwitch lang={lang} setLang={setLang} />
+        {preferences && setLang && <LanguageSwitch lang={lang} setLang={setLang} />}
       </div>
     </div>
   </>

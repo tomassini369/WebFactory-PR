@@ -111,3 +111,9 @@ connections. Existing editing and isolated training workspaces are preserved.
   in-person-only preferences and non-authoritative reply language. 24 targeted
   tests pass, including missing/contradictory method toggles and preserving
   unconfirmed default payment choices. Recheck the corrected preview.
+
+## CI migration and compact workspace follow-up
+- Baseline `1fd80db`: Netlify deploy ready and real Gateway retest returned HTTP 200, valid terminal SSE, registered template and consistent in-person payment flags. Anti-slop passed. GitHub run 50815810946 failed at the old public manual-wizard selectors in workspace, onboarding, auth locale and template tests. The core suite and both kiosk-bookings engines passed. Architecture reliability was cancelled and not considered passed.
+- The public creation header reuses the existing Marketplace disclosure-menu component for Chat, Preview, Chat and preview, and Reset. The original full-resolution brand artwork is used unaltered in the welcome; the workspace header retains its icon and the redundant preview mark is removed. Group hours have Mon–Fri, Mon–Sat and all-days presets.
+- Browser tests now drive the native `vs-prompt` through a deterministic terminal SSE fixture. They verify invitation email lock, onboarding payload/consent, localized trial duration, collective hours, real template capabilities and renderer parity, preserved preview/cart state, removal of links, in-session catalog/employee preservation, expired local draft rejection, and menu keyboard/focus/44px targets. Existing protected edit and training tests are unchanged; no manual public wizard or QA-only production route is restored. No metered provider calls or real merchant writes are required for these browser fixtures.
+- Full CI and exact-commit Deploy Preview QA are required before release. Do not merge while any required check is failed, cancelled or unverified.

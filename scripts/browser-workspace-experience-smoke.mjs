@@ -1,9 +1,10 @@
+import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
-import {selectPortalSection,openPanelTools,showBuilderPreview,setPortalLanguage,withWorkspaceMenu} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,openPanelTools,setPortalLanguage,withWorkspaceMenu} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5280),isWebKit=process.env.QA_ENGINE==='webkit'
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
@@ -117,16 +118,29 @@ try{
   page.once('dialog',dialog=>dialog.accept());await close.click();await page.waitForFunction(()=>!document.querySelector('.ca-balance-review'));assert(await cancel.isEnabled());assert.match(await balanceRow.innerText(),/A0B1C2D3/)
   page.once('dialog',dialog=>dialog.accept());await cancel.click();await page.waitForFunction(()=>[...document.querySelectorAll('.ca-transactions article')].some(el=>el.textContent.includes('Isolated balance recovery')&&el.textContent.includes('cancelled')))
   assert.deepEqual(balanceActions,['review_booking_balance','close_booking_balance','cancel']);assert.match(await balanceRow.innerText(),/due/);await noOverflow(page);balanceMode=false
-  await openPage(page,'/builder','.wf-builder-app');await page.locator('.header .langs button').filter({hasText:new RegExp('^'+lang.toUpperCase()+'$')}).click();assert.equal(await page.locator('html').getAttribute('lang'),lang);await page.locator('.wf-builder-nav button').first().click();assert.equal(await page.locator('.wf-builder-nav button').count(),2,'New business setup uses two steps');await page.locator('.wf-builder-nav button').last().click()
-  const business=page.locator('.wf-simplified-review > details').first();await business.waitFor();if(!await business.evaluate(el=>el.open))await business.locator(':scope>summary').click();
-  const more=business.locator('.wf-builder-disclosure');if(!await more.evaluate(el=>el.open))await more.locator(':scope>summary').click();await more.getByRole('combobox',{name:/^(?:Plataforma|Platform)/}).selectOption('instagram');await more.getByLabel(lang==='es'?'Enlace directo':'Direct link',{exact:true}).fill('https://instagram.com/isolated-qa');await more.getByRole('button',{name:lang==='es'?'Añadir enlace':'Add link',exact:true}).click();const instagram=more.locator('li').filter({has:page.getByText('Instagram',{exact:true})});await instagram.getByRole('button',{name:lang==='es'?'Quitar':'Remove',exact:true}).click();assert.equal(await instagram.count(),0);assert(await more.evaluate(el=>el.open),'Clearing the optional field must not close the section')
-  await page.getByLabel('Business name · English',{exact:true}).fill('Preserved fixture draft')
+  const replies=lang==='es'?['Nombre registrado.','Enlace añadido.','Enlace quitado.','Datos conservados.']:['Business named.','Link added.','Link removed.','Details preserved.']
+  await installFactoryFixture(page,(body,turn)=>{
+   if(turn===1)return {language:lang,reply:replies[0],business:fixtureBusiness('Preserved fixture draft','Retail'),design:{templateSlug:'luna-market'},features:{bookings:false}}
+   assert.equal(body.current.business.name,'Preserved fixture draft')
+   if(turn===2)return {language:lang,reply:replies[1],business:{instagram:'https://instagram.com/isolated-qa'}}
+   if(turn===3){assert.equal(body.current.business.instagram,'https://instagram.com/isolated-qa');return {language:lang,reply:replies[2],clearBusinessFields:['instagram']}}
+   assert.equal(turn,4);assert.equal(body.current.business.instagram,'');return {language:lang,reply:replies[3]}
+  })
+  await openPage(page,'/builder','.factory-workspace');await page.locator('.header .langs button').filter({hasText:new RegExp('^'+lang.toUpperCase()+'$')}).click();assert.equal(await page.locator('html').getAttribute('lang'),lang)
+  await factoryTurn(page,'Name the isolated fixture business',replies[0])
+  await factoryTurn(page,'Add an Instagram link',replies[1])
+  await factoryTurn(page,'Remove the Instagram link',replies[2])
   await page.evaluate(opaque=>{const frame=document.createElement('iframe');frame.hidden=true;frame.title='Isolated review-tool frame';if(opaque){frame.setAttribute('sandbox','allow-scripts');frame.srcdoc='<!doctype html><html><body></body></html>'}document.body.appendChild(frame)},process.env.QA_OPAQUE_REVIEW==='1');
-  await showBuilderPreview(page);await page.frameLocator('.wf-template-preview-frame').locator('.template-site').waitFor({timeout:pageLoadTimeout});const frame=await page.locator('.wf-template-preview-frame').elementHandle()
-  const views=page.locator('.wf-builder-view-switch');if(await views.isVisible()){await views.getByRole('button',{name:/^(Edit|Editar)$/}).click();assert.equal(await page.getByLabel('Business name · English',{exact:true}).inputValue(),'Preserved fixture draft');await showBuilderPreview(page);assert(await frame.evaluate(el=>el.isConnected),'Preview iframe stays mounted');assert.equal(await page.locator('.wf-template-preview-frame').count(),1)}
+  await factoryView(page,'preview')
+  await page.frameLocator('.wf-template-preview-frame').locator('.template-site').waitFor({timeout:pageLoadTimeout});const frame=await page.locator('.wf-template-preview-frame').elementHandle()
+  await factoryView(page,'chat')
+  await factoryTurn(page,'Confirm the preserved fixture configuration',replies[3])
+  await factoryView(page,'preview')
+  assert(await frame.evaluate(el=>el.isConnected),'Preview iframe stays mounted');assert.equal(await page.locator('.wf-template-preview-frame').count(),1)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null,'Public draft does not persist')
   await noOverflow(page)
   if([390,1440].includes(width))await page.screenshot({path:`${output}/builder-${width}-${theme}-${lang}-${isWebKit?'webkit':'chromium'}.png`})
-  role='employee';await openPortal(page);await setPortalLanguage(page,lang);await withWorkspaceMenu(page,async()=>{const menu=page.locator('.gd-navigation');assert.equal(await menu.getByRole('button',{name:'POS',exact:true}).count(),0);assert.equal(await menu.getByRole('button',{name:/Business settings|Ajustes del negocio/}).count(),0)})
+  page.once('dialog',dialog=>dialog.accept());role='employee';await openPortal(page);await setPortalLanguage(page,lang);await withWorkspaceMenu(page,async()=>{const menu=page.locator('.gd-navigation');assert.equal(await menu.getByRole('button',{name:'POS',exact:true}).count(),0);assert.equal(await menu.getByRole('button',{name:/Business settings|Ajustes del negocio/}).count(),0)})
   balanceMode=true;balanceClosed=false;balanceCancelled=false;balanceReviewed=false;await selectPortalSection(page,lang==='es'?'Ver citas':'View appointments');await page.locator('[data-training="employee-agenda"]').waitFor();assert.equal(await page.getByRole('button',{name:/Review balance checkout|Revisar cobro de saldo|Cancel|Cancelar/,exact:true}).count(),0)
 
   assert.equal(writes,0);assert.deepEqual(errors,[]);console.log(`PASS unified hierarchy, balance review/close/cancel, permissions, focus and Builder persistence ${width} ${theme} ${lang}`);await context.close()

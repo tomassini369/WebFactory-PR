@@ -1,3 +1,4 @@
+import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 // QA_ORIGIN=https://deploy-preview-… node scripts/browser-press-motion.mjs
 import assert from 'node:assert/strict'
 import {chromium, webkit} from 'playwright'
@@ -8,10 +9,12 @@ const origin = process.env.QA_ORIGIN || 'http://localhost:4173'
 try {
   for (const path of ['/templates/northline-barber', '/builder?template=northline-barber']) {
     const page = await browser.newPage({viewport:{width:390,height:844}, reducedMotion:'no-preference'})
+    if(path.startsWith('/builder'))await installFactoryFixture(page,()=>({reply:'Barber fixture ready.',business:fixtureBusiness('Barber fixture','Barber'),features:{bookings:true},catalog:[{type:'service',nameEn:'Haircut',nameEs:'Corte',descriptionEn:'Fixture service',descriptionEs:'Servicio de prueba',price:20,requiresAppointment:true,duration:30}]}))
     await page.goto(origin+path, {waitUntil:'domcontentloaded'})
     let scope = page
     if (path.startsWith('/builder')) {
-      await page.locator('.wf-builder-view-switch button').last().click()
+      await factoryTurn(page,'Configure a barber fixture','Barber fixture ready.')
+      await factoryView(page,'preview')
       scope = page.frameLocator('.wf-template-preview-frame')
     }
     const action = scope.locator('.template-hero-actions button').first()
