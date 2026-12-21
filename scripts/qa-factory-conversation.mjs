@@ -22,10 +22,21 @@ export async function factoryTurn(page,prompt,reply,via='keyboard'){
  await input.fill(prompt)
  const send=page.locator('vs-prompt').locator('button.tb__send:not(:disabled)')
  await send.waitFor()
- if(via==='button')await send.click();else await input.press('Enter')
- try{await page.getByText(reply,{exact:true}).waitFor()}catch(error){
-  throw new Error('Fixture reply missing ('+via+'); messages='+await page.locator('.factory-message').count()+', composerEmpty='+(await input.inputValue()==='')+', alert='+await page.locator('.factory-error').count(),{cause:error})
- }
+ // Capture transport metadata only, never a prompt, payload, media, or credential.
+ const network=[]
+ const isFactory=request=>new URL(request.url()).pathname==='/api/builder-ai'&&request.method()==='POST'
+ const onRequest=request=>{if(isFactory(request))network.push('POST')}
+ const onResponse=response=>{if(isFactory(response.request()))network.push('HTTP '+response.status()+' '+(response.headers()['content-type']||'no content-type'))}
+ const onFailure=request=>{if(isFactory(request))network.push('request failed: '+(request.failure()?.errorText||'unknown').slice(0,120))}
+ page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailure)
+ try{
+  if(via==='button')await send.click();else await input.press('Enter')
+  await page.getByText(reply,{exact:true}).waitFor()
+ }catch(error){
+  const alert=page.locator('.factory-error')
+  const alertText=await alert.count()?await alert.first().innerText():'none'
+  throw new Error('Fixture reply missing ('+via+'); messages='+await page.locator('.factory-message').count()+', composerEmpty='+(await input.inputValue()==='')+', alert='+alertText+', network='+JSON.stringify(network),{cause:error})
+ }finally{page.off('request',onRequest);page.off('response',onResponse);page.off('requestfailed',onFailure)}
  assert.equal(await input.inputValue(),'','Successful turn clears the composer')
 }
 export async function factoryView(page,view){

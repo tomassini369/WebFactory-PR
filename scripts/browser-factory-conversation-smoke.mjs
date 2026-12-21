@@ -1,20 +1,22 @@
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
-import {factoryView,factoryLanguage,factoryTheme,factoryTurn} from './qa-factory-conversation.mjs'
+import {factoryView,factoryLanguage,factoryTheme,factoryTurn,installFactoryFixture} from './qa-factory-conversation.mjs'
 import {png,mp3} from './fixtures/factory-media.mjs'
 const base=process.env.QA_BASE||'http://127.0.0.1:5444'
 const browser=await (process.env.QA_ENGINE==='webkit'?webkit:chromium).launch()
 try{
  for(const width of [320,375,390,430,768,1024,1440])for(const lang of ['en','es'])for(const theme of ['light','dark']){
-  const page=await browser.newPage({viewport:{width,height:820}})
+  const page=await browser.newPage({viewport:{width,height:820},serviceWorkers:'block'})
   try{
    await page.addInitScript(({lang,theme})=>{if(window===window.top){localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)}},{lang,theme})
    let turns=0,uploads=0,creates=0,resetDialogs=0,acceptReset=false
-   await page.route('**/api/builder-ai',async route=>{
-    const body=route.request().postDataJSON();turns++
-    assert.equal(body.mode,'conversation')
-    if(turns===2){assert.equal(body.current.business.name,'Factory Fixture');assert.equal(body.history.length,2);assert.equal(body.prompt,'Sí')}
-    await route.fulfill({json:{ok:true,proposal:{language:turns===1?'en':'es',reply:turns===1?'What else?':'¿Algo más?',summaryEn:'Draft',summaryEs:'Borrador',business:turns===1?{nameEn:'Factory Fixture',nameEs:'Factory Fixture',contactName:'Fixture owner',email:'owner@example.invalid',category:'Restaurant'}:{},design:turns===1?{templateSlug:'brisa-cocina',primary:'#112233'}:{},features:{},catalog:[],team:[],questions:[],hours:{},payments:{methods:{}},policies:{}}}})
+   // Use the same terminal SSE contract as the production conversational endpoint.
+   // The shared parser's separate legacy JSON regression remains in the Node suite.
+   await installFactoryFixture(page,(body,turn)=>{
+    turns=turn
+    assert.ok(turn===1||turn===2,'Only the two expected fixture turns are permitted')
+    if(turn===2){assert.equal(body.current.business.name,'Factory Fixture');assert.equal(body.history.length,2);assert.equal(body.prompt,'Sí')}
+    return {language:turn===1?'en':'es',reply:turn===1?'What else?':'¿Algo más?',summaryEn:'Draft',summaryEs:'Borrador',business:turn===1?{nameEn:'Factory Fixture',nameEs:'Factory Fixture',contactName:'Fixture owner',email:'owner@example.invalid',category:'Restaurant'}:{},design:turn===1?{templateSlug:'brisa-cocina',primary:'#112233'}:{}}
    })
    await page.route('**/.netlify/functions/upload-builder-asset',route=>{uploads++;return route.abort()})
    await page.route('**/.netlify/functions/request-saas-site',route=>{creates++;return route.abort()})
@@ -170,6 +172,19 @@ try{
    }
    assert.ok(await page.locator('.factory-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth+2))
    if((width===390||width===1440)&&theme==='dark'){
+    if(width===390&&lang==='en'){
+     // Verify the actual error/retry behavior in the affected mobile WebKit case.
+     // One isolated failure must not apply a draft or consume a conversation turn.
+     await page.route('**/api/builder-ai',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false})}),{times:1})
+     const input=composer.locator('textarea')
+     await input.fill('Create a restaurant')
+     await send.click()
+     await page.locator('.factory-error').filter({hasText:'Factory AI is not available in this environment.'}).waitFor()
+     assert.equal(await input.inputValue(),'Create a restaurant','Failed request preserves the message for retry')
+     assert.equal(await page.locator('.factory-message').count(),0,'Failed request is not treated as conversation history')
+     assert.equal(turns,0)
+     assert.equal(await actions.getByRole('button',{name:'Review and finish',exact:true}).isDisabled(),true,'Failed request does not populate the draft')
+    }
     await factoryTurn(page,'Create a restaurant','What else?',width<768?'button':'keyboard')
     assert.equal(turns,1)
     assert.ok(await send.locator('.tb__icon').evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::after').animationName==='factory-radio-particles'),'Sending by button or keyboard uses shared motion')
@@ -219,7 +234,7 @@ try{
   }finally{await page.close()}
  }
  // The actual UI is exercised with deterministic provider and upload fixtures.
- const page=await browser.newPage({viewport:{width:1440,height:900}})
+ const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'})
  try{
   await page.addInitScript(()=>{if(window===window.top)localStorage.setItem('webfactory-language','en')})
   let turn=0,uploaded=[],finalRequests=0
