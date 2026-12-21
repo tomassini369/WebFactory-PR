@@ -7,7 +7,7 @@ import sharp from 'sharp'
 import {chromium,webkit} from 'playwright'
 import {createDashboardAppearanceHandler} from '../netlify/functions/dashboard-appearance.mjs'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
-import {selectPortalSection,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage,setPortalTheme,savePortalSection} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5339),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const server=process.env.QA_DEV==='1'?await createServer({server:{host:'127.0.0.1',port,strictPort:true}}):await preview({preview:{host:'127.0.0.1',port,strictPort:true}});if(process.env.QA_DEV==='1')await server.listen()
 const isWebKit=process.env.QA_ENGINE==='webkit';const browser=await (isWebKit?webkit:chromium).launch(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})
@@ -37,6 +37,12 @@ async function intercept(page){await page.route('**/.netlify/functions/**',async
  if(name==='client-inventory-health')data={ok:true,checkedAt:new Date().toISOString(),heldCount:0,reviewCount:0,hiddenReviewCount:0,reservations:[],journal:{operationCount:0,reservationCount:0,bytes:0,nearCapacity:false,atCapacity:false},pos:{pointerCount:0,cleanupEligibleCount:0,reviewCount:0,hiddenCount:0,rows:[]}}
  return route.fulfill({json:data})
 })}
+async function saveTaxSettings(page,settings,lang,expected){
+ const revision=site.revision;
+ const saved=await savePortalSection(page,settings.getByRole('button',{name:lang==='es'?'Guardar configuración':'Save settings',exact:true}),'taxConfig',lang);
+ assert.equal(saved.revision,revision+1);
+ for(const [key,value] of Object.entries(expected))assert.equal(saved.taxConfig[key],value,`Saved tax field ${key}`);
+}
 const noOverflow=async(page)=>{const info=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width}))}));if(info.scroll>info.width+1){console.error('OVERFLOW',JSON.stringify(info));await page.screenshot({path:output+'/overflow.png',fullPage:true})}assert(info.scroll<=info.width+1,'No page overflow')}
 
 async function cardContrast(card,theme){
@@ -48,16 +54,16 @@ async function cardContrast(card,theme){
 try {
 for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
  site.taxConfig={enabled:false,stateRate:0,municipalRate:0};site.revision++;
- const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.wf-original-workspace .g-stage').waitFor();await setPortalLanguage(page,lang);
+ const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v3-business',t),theme);await intercept(page);await page.goto(origin+'/client-admin');await page.locator('.wf-original-workspace .g-stage').waitFor();await setPortalLanguage(page,lang);await setPortalTheme(page,theme);await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t&&document.querySelector('.wf-original-workspace')?.dataset.theme===t,theme);
  const section=(es,en)=>selectPortalSection(page,lang==='es'?es:en);
  await section('Ajustes del negocio','Business settings');const settings=page.locator('.ca-panel').filter({has:page.locator('.ca-tax-presets')});
  await settings.getByRole('button',{name:/0%/}).click();const enabled=settings.getByLabel(lang==='es'?'Calcular IVU':'Calculate IVU',{exact:true});await enabled.check();assert.equal(await settings.getByLabel(lang==='es'?'IVU estatal %':'State rate %',{exact:true}).inputValue(),'10.5');
- await settings.getByRole('button',{name:lang==='es'?'Guardar configuración':'Save settings',exact:true}).click();await page.locator('.ca-success').waitFor();
+ await saveTaxSettings(page,settings,lang,{enabled:true,stateRate:10.5,municipalRate:1});
  for(const card of await page.locator('.ca-danger-actions article').all()) {const color=await card.evaluate(e=>({bg:getComputedStyle(e).backgroundColor,ink:getComputedStyle(e.querySelector('strong')||e).color,button:e.querySelector('button').textContent}));assert.notEqual(color.bg,'rgb(255, 255, 255)');assert(color.button.trim());for(const sample of await measureReadingPixels(page,card,'strong,span,p'))assert(sample.ratio>=4.5,`Rendered text contrast: ${JSON.stringify(sample)}`);await cardContrast(card,theme);}
  await noOverflow(page);if(width===390)await page.locator('.ca-danger-actions').screenshot({path:output+'/danger-'+theme+'-'+lang+'.png'});
  await section('POS','POS');await page.locator('.pos-product').first().click();assert.match(await page.locator('.pos-totals').innerText(),/11[.,]50/);assert.match(await page.locator('.pos-grand-total').innerText(),/111[.,]50/);
  await section('Ajustes del negocio','Business settings');
- await settings.getByRole('button',{name:/^4%/}).click();await settings.getByRole('button',{name:/0%/}).click();await enabled.check();assert.equal(await settings.getByLabel(lang==='es'?'IVU estatal %':'State rate %',{exact:true}).inputValue(),'4','Disabling tax must preserve a custom rate');await settings.getByRole('button',{name:lang==='es'?'Guardar configuración':'Save settings',exact:true}).click();await page.locator('.ca-success').waitFor();
+ await settings.getByRole('button',{name:/^4%/}).click();await settings.getByRole('button',{name:/0%/}).click();await enabled.check();assert.equal(await settings.getByLabel(lang==='es'?'IVU estatal %':'State rate %',{exact:true}).inputValue(),'4','Disabling tax must preserve a custom rate');await saveTaxSettings(page,settings,lang,{enabled:true,stateRate:4,municipalRate:0});
  await section('POS','POS');await page.locator('.pos-product').first().click();assert.match(await page.locator('.pos-totals').innerText(),/4[.,]00/);
  await section('Compartir página','Share website');await page.locator('.business-qr-image').waitFor();await page.waitForFunction(()=>document.querySelector('.business-qr-image')?.naturalWidth===900);await noOverflow(page);if(width===390)await page.locator('.business-qr').screenshot({path:output+'/business-qr-'+theme+'-'+lang+'.png'});
  await section('Ver clientes','View customers');await page.locator('.ca-v3-table article').waitFor();for(const card of await page.locator('.ca-v3-table article').all())assert(!/19, 2[0-9], [34][0-9]/.test(await card.evaluate(e=>getComputedStyle(e).backgroundColor)));await noOverflow(page);

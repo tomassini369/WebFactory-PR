@@ -1,3 +1,4 @@
+import {confirmAction} from './confirmation'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AdaptiveLogo } from './theme'
 import { FeedbackPreferences } from './feedback/FeedbackPreferences'
@@ -243,12 +244,14 @@ const sampleQrSvg = (label: string) => `<svg xmlns="http://www.w3.org/2000/svg" 
 
 function QrShareDemo({ t }: { t: Copy }) {
   const [status, setStatus] = useState('')
+  const copied = () => { setStatus(''); confirmAction('sample', t === copy.es) }
   const copyLink = async () => {
-    try { await navigator.clipboard.writeText(SAMPLE_LINK); setStatus(t.qrCopied) }
+    try { await navigator.clipboard.writeText(SAMPLE_LINK); copied() }
     catch {
       const field = document.getElementById('wf-qr-demo-link') as HTMLInputElement | null
       field?.select()
-      setStatus(document.execCommand?.('copy') ? t.qrCopied : t.qrCopyFailed)
+      if (document.execCommand?.('copy')) copied()
+      else setStatus(t.qrCopyFailed)
     }
   }
   const download = () => {
@@ -257,7 +260,7 @@ function QrShareDemo({ t }: { t: Copy }) {
     anchor.href = url; anchor.download = 'webfactory-sample-qr-demo.svg'
     document.body.append(anchor); anchor.click(); anchor.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setStatus(t.qrDownloaded)
+    setStatus(''); confirmAction('download', t === copy.es)
   }
   return <div className="wf-qr-demo">
     <span className="wf-qr-badge">{t.qrDemo}</span>

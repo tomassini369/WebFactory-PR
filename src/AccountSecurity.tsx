@@ -1,10 +1,12 @@
+import {AccountPanel} from './ConsumerControls'
+import {CircleCheck,ShieldCheck} from 'lucide-react'
 import {useEffect,useState,type FormEvent} from 'react'
 import {ChevronDown,LockKeyhole,Mail} from 'lucide-react'
 import AccountPassword from './AccountPassword'
 import {marketplaceRequest} from './marketplace-api'
 import {logout} from './portal-auth'
 
-export default function AccountSecurity({es,email,token='',returnTo='/cuenta'}:{es:boolean;email:string;token?:string;returnTo?:string}){
+export default function AccountSecurity({panel=false,es,email,token='',returnTo='/cuenta'}:{panel?:boolean;es:boolean;email:string;token?:string;returnTo?:string}){
  const [mode,setMode]=useState(token?'confirm-email':''),[busy,setBusy]=useState(false)
  const [password,setPassword]=useState(''),[next,setNext]=useState(''),[repeat,setRepeat]=useState('')
  const [error,setError]=useState(''),[notice,setNotice]=useState('')
@@ -35,10 +37,10 @@ export default function AccountSecurity({es,email,token='',returnTo='/cuenta'}:{
   }catch{setError(es?'No se pudo guardar. Verifica tu contraseña actual y los datos.':'Could not save. Check your current password and details.')}
   finally{setBusy(false)}
  }
- return <div className="mk-security">
+ const content=<div className="mk-security">
   <h3>{es?'Acceso y seguridad':'Sign-in and security'}</h3>
   <p>{email}</p>
-  {verified&&<p>✅ {es?'Correo confirmado':'Email verified'}</p>}
+  {verified&&<p><CircleCheck size={16}/> {es?'Correo confirmado':'Email verified'}</p>}
   {!token&&['email','password','sessions'].map(key=><button type="button" className="mk-security-row" key={key} disabled={busy}
     aria-expanded={mode===key} onClick={()=>reset(mode===key?'':key)}>
     {key==='email'?<Mail size={19}/>:<LockKeyhole size={19}/>}
@@ -61,4 +63,9 @@ export default function AccountSecurity({es,email,token='',returnTo='/cuenta'}:{
   </form>}
   {notice&&<p role="status">{notice}</p>}
  </div>
+ if(!panel||token)return content
+ return <AccountPanel title={es?'Acceso y seguridad':'Sign-in and security'} icon={ShieldCheck} locked={busy} onClose={()=>reset('')}
+  caption={<small>{email.slice(0,1)}••••{email.slice(email.lastIndexOf('@'))} {verified&&<span><CircleCheck size={15}/>{es?'Verificado':'Verified'}</span>}</small>}>
+  {content}
+ </AccountPanel>
 }

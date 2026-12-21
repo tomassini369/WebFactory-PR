@@ -1,7 +1,8 @@
+import {publicCarousels,eligibleMembers} from '../../shared/page-carousels.mjs';
 import {withReviewExperiences} from './review-experiences.mjs';
 import {withV3RecordIndex} from './v3-record-index.mjs';
 import {teamPhotoUrl} from "../../shared/team-photo.mjs";
-import {basicProfessional,isBasicMembership} from "../../shared/membership-plans.mjs";
+import {isBasicMembership} from "../../shared/membership-plans.mjs";
 import {publicSiteMusic} from "../../shared/site-music.mjs";
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
 import {withOrderTurnIndex} from './order-turn-index.mjs';
@@ -80,6 +81,14 @@ export async function getClientSiteBySlug(slug) {
   return pointer?.siteId ? getClientSite(pointer.siteId) : null;
 }
 
+function themeSnapshot(design){
+  if(!design)return null;
+  const {templateSlug='',templateName='',templateCategory='',style='Modern',primary='#0B1529',secondary='#3C86F6'}=design;
+  if(!['Modern','Luxury','Minimal','Bold'].includes(style)||![primary,secondary].every(v=>/^#[a-f0-9]{6}$/i.test(v))||
+     (templateSlug&&!/^[a-z0-9-]{1,80}$/.test(templateSlug)))return null;
+  return {templateSlug,templateName,templateCategory,style,primary,secondary};
+}
+
 export async function saveClientSite(site) {
   if (!site?.siteId || !site?.slug) throw new Error("Client site requires siteId and slug.");
   const store=clientSiteStore();
@@ -87,6 +96,14 @@ export async function saveClientSite(site) {
   if(previous){
     if(!previous.etag)throw Object.assign(new Error('Business concurrency metadata unavailable.'),{status:503});
     if(Number(site.revision)!==Number(previous.data.revision||0)+1)throw Object.assign(new Error('Business changed. Reload before saving.'),{status:409});
+    // A bounded, server-owned history of theme changes, never assets or customer data.
+    const history=previous.data.themeHistory||[];
+    const before=themeSnapshot(previous.data.design);
+    const after=themeSnapshot(site.design);
+    const changed=before&&after&&JSON.stringify(before)!==JSON.stringify(after);
+    if(changed||history.length)site={...site,themeHistory:changed?
+      [{revision:previous.data.revision||0,at:new Date().toISOString(),theme:before},...history].slice(0,10):history};
+    else if(site.themeHistory){site={...site};delete site.themeHistory;}
     // Operation markers are server-owned and cannot be erased by another edit.
     site={...site,...(previous.data.stockOperations?{stockOperations:previous.data.stockOperations}:{})};
     if(previous.data.stockReservations)site={...site,stockReservations:previous.data.stockReservations};
@@ -134,9 +151,7 @@ export async function sitesForEmail(email) {
 }
 
 export function publicTeamMembers(site) {
-  const restricted = isBasicMembership(site) && site.settings?.teamBookingEnabled !== true;
-  const professional = restricted ? basicProfessional(site) : null;
-  return (site.employees || []).filter(member => member.active !== false && member.name?.trim() && (!restricted || member.id === professional));
+  return eligibleMembers(site);
 }
 
 export function publicClientSite(site) {
@@ -172,6 +187,11 @@ export function publicClientSite(site) {
       heroUrl: site.business?.heroAssetKey
         ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(site.business.heroAssetKey)}`
         : "",
+      aboutUrls: (site.business?.aboutAssetKeys||[]).map(key=>key
+        ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(key)}` : ''),
+      carousels:publicCarousels(site),
+      galleryLayout: site.business?.galleryLayout,
+      hiddenSections: site.business?.hiddenSections || [],
       galleryUrls: Array.isArray(site.business?.galleryAssetKeys)
         ? site.business.galleryAssetKeys.map((key) => `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(key)}`)
         : [],

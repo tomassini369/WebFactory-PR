@@ -14,7 +14,7 @@ import { clientCommerceStore, getClientSite, commerceKey } from '../lib/client-s
 import { cleanText, validEmail } from '../lib/platform-utils.mjs';
 import { siteEntitlement } from '../lib/subscription-billing.mjs';
 import { displayActor, validDisplayId, hashDisplayToken, matchesDisplayToken } from '../lib/customer-display.mjs';
-import { kioskFail, kioskConfigKey, kioskDeviceKey, kioskHash, mutateKiosk, kioskCheckoutPayload, kioskView, kioskSaleView, kioskBookingProviders } from '../lib/kiosk.mjs';
+import { kioskPaymentOptions, kioskOperationSettings, kioskFail, kioskConfigKey, kioskDeviceKey, kioskHash, mutateKiosk, kioskCheckoutPayload, kioskView, kioskSaleView, kioskBookingProviders } from '../lib/kiosk.mjs';
 import { createCheckoutAttemptHandler } from '../lib/checkout-attempt.mjs';
 import { performCheckout } from './create-client-checkout.mjs';
 const cookieName = '__Host-wf-kiosk';
@@ -62,7 +62,24 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
           if(input.touchKeyboard!==undefined&&typeof input.touchKeyboard!=='boolean')throw kioskFail('Invalid touch keyboard setting.');
           if(input.checkoutMode!==undefined&&!['screen','qr'].includes(input.checkoutMode))throw kioskFail('Invalid checkout mode.');
           if(input.bookingModes && (typeof input.bookingModes.newBookings!=="boolean"||typeof input.bookingModes.existingBookings!=="boolean"))throw kioskFail("Invalid booking modes.");
-          configuration = await mutateKiosk(store, configKey, current => ({ ...(current || {}), enabled: input.enabled, ...(input.touchKeyboard!==undefined?{touchKeyboard:input.touchKeyboard}:{}), ...(input.checkoutMode?{checkoutMode:input.checkoutMode}:{}), ...(input.bookingModes?{bookingModes:input.bookingModes}:{}), devices: current?.devices || [], updatedAt: now, updatedBy: actor }));
+          if(input.orderMethods!==undefined){
+            if(membership.role!=='owner')throw kioskFail('Owner required / Solo el dueño.',403);
+            const available=kioskPaymentOptions(site).available;
+            const methods=input.orderMethods;
+            if(methods!==null&&(!Array.isArray(methods)||!methods.length||new Set(methods).size!==methods.length||methods.some(m=>!available.includes(m))))
+              throw kioskFail('Choose available methods / Selecciona métodos disponibles.');
+            if(!input.settingsVersion)throw kioskFail('Reload settings / Recarga los ajustes.',409);
+          }
+          configuration = await mutateKiosk(store, configKey, current => {
+            if(input.settingsVersion!==undefined && input.settingsVersion!==kioskOperationSettings(current).settingsVersion)
+              throw kioskFail('Kiosk settings changed. Reload before saving.',409);
+            return { ...(current || {}), enabled: input.enabled,
+              ...(input.orderMethods!==undefined?{orderMethods:input.orderMethods}:{}),
+              ...(input.touchKeyboard!==undefined?{touchKeyboard:input.touchKeyboard}:{}),
+              ...(input.checkoutMode?{checkoutMode:input.checkoutMode}:{}),
+              ...(input.bookingModes?{bookingModes:input.bookingModes}:{}),
+              devices: current?.devices || [], updatedAt: now, updatedBy: actor };
+          });
         }
         if (input.action === 'create') {
           if (!configuration.enabled || !isAvailable(site)) throw kioskFail('Enable kiosk first / Habilita el kiosco primero.', 409);
@@ -90,7 +107,7 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
           });
           configuration = await mutateKiosk(store, configKey, current => ({ ...(current || {}), devices: (current?.devices || []).filter(x => x.id !== input.id) }));
         }
-        return respond({ ok: true, appearance:kioskAppearance(configuration.appearance,site.siteId), presets:kioskPresets(configuration.appearancePresets,site.siteId),backgroundAssets:kioskBackgroundAssets(configuration,site.siteId), enabled: Boolean(configuration.enabled), touchKeyboard:configuration.touchKeyboard===true, checkoutMode:configuration.checkoutMode==='qr'?'qr':'screen', bookingModes:kioskBookingModes(configuration), devices: (configuration.devices || []).filter(x => x.expiresAt > now) }, { headers });
+        return respond({ ok: true, orderPayments:{...kioskPaymentOptions(site,configuration),editable:membership.role==='owner',version:kioskOperationSettings(configuration).settingsVersion}, appearance:kioskAppearance(configuration.appearance,site.siteId), presets:kioskPresets(configuration.appearancePresets,site.siteId),backgroundAssets:kioskBackgroundAssets(configuration,site.siteId), enabled: Boolean(configuration.enabled), touchKeyboard:configuration.touchKeyboard===true, checkoutMode:configuration.checkoutMode==='qr'?'qr':'screen', bookingModes:kioskBookingModes(configuration), devices: (configuration.devices || []).filter(x => x.expiresAt > now) }, { headers });
       }
       const [deviceId, deviceToken] = cookieValue(req).split('.');
       const id = input.action === 'pair' ? input.id : deviceId;
@@ -172,7 +189,7 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
             if(!kioskBookingProviders(site,true).includes(input.paymentProvider))throw kioskFail('Online payment unavailable.',409);
             const record=await withBookingLock(store,`locks/commerce/${site.siteId}`,()=>mutateKiosk(store,key,async current=>{assertKioskBooking(current,site,state);if(current.balanceAttempt)throw kioskFail('A balance checkout is already pending; ask staff.',409);const balance=await bookingBalance(store,current);if(!balance.known||balance.due<=0)throw kioskFail('Balance requires review.',409);return {...current,balanceAttempt:{attempt,deviceId:id,saleId:state.saleId,createdAt:now}};}));
             payload={siteId:site.siteId,locationId:state.locationId,customer:record.customer,lang:input.lang==='es'?'es':'en',paymentProvider:input.paymentProvider,balanceReference:record.transactionId};
-          }else payload=kioskCheckoutPayload(site,state,input);
+          }else payload=kioskCheckoutPayload(site,state,input,configuration);
           const encoded=JSON.stringify(payload),fingerprint=kioskHash(encoded);
           state = await mutateKiosk(store, kioskDeviceKey(id), current => {
             if (!current || current.revoked || now >= current.expiresAt || current.saleId !== input.saleId) throw kioskFail('Device or sale changed.', 409);

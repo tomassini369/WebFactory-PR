@@ -1,3 +1,4 @@
+import {skeletonHandoff} from './skeleton-handoff'
 import AccountPassword from './AccountPassword'
 import PortalReturnHome from './PortalReturnHome'
 import {usePortalLanguage} from './portal-language'
@@ -77,7 +78,7 @@ export default function PasswordRecoveryPage(){
       <div className="portal-language"><PortalReturnHome lang={lang}/><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div>
       <AdaptiveLogo alt="WebFactory PR"/>
       <small>{t.eyebrow}</small><h1>{t.title}</h1><p>{t.text}</p>
-      {!ready&&<div role="status" aria-label={lang==='es'?'Cargando…':'Loading…'} className="wf-recovery-skeleton"/>}
+      {!ready&&<div ref={skeletonHandoff} data-skeleton="inline" role="status" aria-label={lang==='es'?'Cargando…':'Loading…'} className="wf-recovery-skeleton"/>}
       {ready&&!done&&hasRecoveryLink&&<><AccountPassword es={lang==='es'} label={t.password} name="password" fresh value={password} onChange={setPassword}/><AccountPassword es={lang==='es'} label={t.confirm} name="repeatPassword" fresh value={confirm} onChange={setConfirm}/><button onClick={save} disabled={busy}>{busy?t.saving:t.save}</button></>}
       {done&&<><div className="ca-success">{t.success}</div><div className="recovery-actions"><a className="ca-primary-link" href="/cuenta#mi-perfil">{lang==='es'?'Mi perfil':'My profile'}</a><a className="ca-primary-link" href="/webfactory-admin">{t.admin}</a><a className="ca-primary-link secondary" href="/client-admin">{t.client}</a></div></>}
       {error&&<div className="ca-error">{error}</div>}

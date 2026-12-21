@@ -1,3 +1,5 @@
+import {useCatalogLikes} from './useCatalogLikes'
+import {orderedRows} from '../shared/page-carousels.mjs'
 import {useEffect,useRef,useState} from 'react'
 import {motion} from 'framer-motion'
 import {usePrefersReducedMotion} from './usePrefersReducedMotion'
@@ -10,10 +12,10 @@ import './carousel-original/original.css'
 import './template-spatial-carousel.css'
 
 /** Supplied Glasssy V2 components, bound to business data instead of the movie demonstration. */
-export default function TemplateHighlights({items,language}:{items:TemplateItem[];language:TemplateLanguage}) {
-  const highlights=items.slice(0,3)
+export default function TemplateHighlights({storefront,items,language,onEditItem,featured}:{storefront?:{siteId:string;slug:string};featured?:string[];onEditItem?:(id:string)=>void;items:TemplateItem[];language:TemplateLanguage}) {
+  const highlights=orderedRows(items,featured,3).slice(0,10)
   const [selectedId,setSelectedId]=useState<string|null>(null)
-  const [favorites,setFavorites]=useState<string[]>([])
+  const {favorites,toggleFavorite,busy,message}=useCatalogLikes(storefront,language==='es')
   const [playing,setPlaying]=useState(false)
   const [expanded,setExpanded]=useState<Highlight|null>(null)
   const [menu,setMenu]=useState<Highlight|null>(null)
@@ -27,7 +29,6 @@ export default function TemplateHighlights({items,language}:{items:TemplateItem[
     location:item.displayPrice||new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(item.price),
     coordinates:item.badge||'',shortLocation:item.badge||'',subtitle:item.badge||'',es}))
   const move=(direction:number)=>{if(total>1)setSelectedId(highlights[(activeIndex+direction+total)%total].id)}
-  const toggleFavorite=(id:string)=>setFavorites(current=>current.includes(id)?current.filter(v=>v!==id):[...current,id])
   useEffect(()=>{
     // Original 4500ms rotation is opt-in; pause inspection and hidden tabs.
     if(!playing||reduced||total<2||expanded||menu)return
@@ -41,15 +42,23 @@ export default function TemplateHighlights({items,language}:{items:TemplateItem[
   const closeMenu=()=>{setMenu(null);container.current?.querySelector<HTMLButtonElement>('.is-active .card-more-btn')?.focus()}
   if(!total)return null
   const current=movies[activeIndex]
-  return <div ref={container} className="template-highlights template-spatial-highlights">
+  return <div ref={container} onClickCapture={onEditItem?event=>{
+    const target=event.target
+    if(target instanceof Element&&target.closest('.template-spatial-card.is-active')&&!target.closest('button')){
+      event.stopPropagation()
+      onEditItem(current.id)
+    }
+  }:undefined} className="template-highlights template-spatial-highlights">
+    {onEditItem&&<button type="button" className="wf-edit-chip" onClick={()=>onEditItem(current.id)}>{es?'Editar':'Edit'} · {current.title}</button>}
     <GlassCarousel movies={movies} activeIndex={activeIndex} onChangeIndex={index=>setSelectedId(highlights[index].id)} onExpandMovie={setExpanded} onOpenMenu={setMenu}/>
-    <BottomControlDock currentMovie={current} activeIndex={activeIndex} total={total} onPrev={()=>move(-1)} onNext={()=>move(1)}
+    {message&&!expanded&&<p role="alert">{message}</p>}
+    <BottomControlDock favoriteBusy={busy} currentMovie={current} activeIndex={activeIndex} total={total} onPrev={()=>move(-1)} onNext={()=>move(1)}
       isPlaying={playing&&!reduced} onTogglePlay={()=>setPlaying(value=>!value)} isFavorite={favorites.includes(current.id)}
       onToggleFavorite={()=>toggleFavorite(current.id)} onSelectCurrent={()=>setExpanded(current)}/>
     <span className="wf-carousel-status" role="status" aria-live="polite" aria-atomic="true">{activeIndex+1} / {total}: {current.title}</span>
     {menu&&<div ref={menuPanel} className="wf-carousel-menu" role="group" aria-label={es?'Opciones del destacado':'Highlight options'} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();closeMenu()}}}>
       <button type="button" onClick={()=>{setExpanded(menu);setMenu(null)}}>{es?'Ampliar detalles':'Expand details'}</button>
-      <button type="button" aria-pressed={favorites.includes(menu.id)} onClick={()=>toggleFavorite(menu.id)}>{favorites.includes(menu.id)?(es?'Quitar de favoritos':'Remove from favorites'):(es?'Añadir a favoritos':'Add to favorites')}</button>
+      <button type="button" disabled={busy} aria-pressed={favorites.includes(menu.id)} onClick={()=>toggleFavorite(menu.id)}>{favorites.includes(menu.id)?(es?'Quitar de Me gusta':'Unlike'):(es?'Me gusta':'Like')}</button>
       <button type="button" onClick={closeMenu}>{es?'Cerrar':'Close'}</button>
     </div>}
     <dialog ref={dialog} className="wf-carousel-dialog" aria-label={es?'Detalles del destacado':'Highlight details'} onClose={()=>setExpanded(null)} onClick={event=>{if(event.target===event.currentTarget)dialog.current?.close()}}>
@@ -58,7 +67,7 @@ export default function TemplateHighlights({items,language}:{items:TemplateItem[
         <button className="modal-close-btn" type="button" autoFocus aria-label={es?'Cerrar detalles':'Close details'} onClick={()=>dialog.current?.close()}>×</button>
         <div className="modal-content-grid"><div className="modal-poster-col"><div className="modal-poster-frame">{expanded.image&&<img className="modal-poster-img" src={expanded.image} alt={expanded.title}/>}</div></div>
           <div className="modal-info-col"><h2 className="modal-title">{expanded.title}</h2><p className="modal-description">{expanded.description}</p><strong>{expanded.location}</strong>{expanded.coordinates&&<p>{expanded.coordinates}</p>}
-            <div className="modal-actions-row"><button type="button" className="modal-action-primary" aria-pressed={favorites.includes(expanded.id)} onClick={()=>toggleFavorite(expanded.id)}>{favorites.includes(expanded.id)?(es?'Guardado':'Saved'):(es?'Guardar favorito':'Bookmark')}</button></div>
+            {message&&<p role="alert">{message}</p>}<div className="modal-actions-row"><button type="button" className="modal-action-primary" disabled={busy} aria-pressed={favorites.includes(expanded.id)} onClick={()=>toggleFavorite(expanded.id)}>{favorites.includes(expanded.id)?(es?'Quitar de Me gusta':'Unlike'):(es?'Me gusta':'Like')}</button></div>
           </div>
         </div>
       </motion.div>}

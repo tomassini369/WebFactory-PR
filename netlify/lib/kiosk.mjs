@@ -20,18 +20,34 @@ export async function mutateKiosk(store, key, change) {
   }
   throw kioskFail('Device changed; retry / El dispositivo cambió; reintenta.', 409);
 }
-export function kioskProviders(site) {
-  if (site.paymentRules?.productPayment === 'in_person') return ['in_person'];
+function onlineProviders(site) {
   const methods = [];
   if (site.paymentRules?.methods?.stripe && site.paymentRules?.stripeConnectedAccountId) methods.push('stripe');
   if (site.paymentRules?.methods?.ath && site.paymentRules?.ath?.credentialsConfigured && site.paymentRules?.ath?.credentialVersion) methods.push('ath_movil');
   return methods;
 }
+export function kioskPaymentOptions(site,configuration){
+  const online=onlineProviders(site);
+  const available=['in_person','manual_ath',...online];
+  const custom=Array.isArray(configuration?.orderMethods);
+  const selected=custom?configuration.orderMethods:site.paymentRules?.productPayment==='in_person'?['in_person']:online;
+  const providers=selected.filter(method=>available.includes(method));
+  // Existing kiosks retain their previous split options until the owner opts in.
+  const splits=custom?[
+    ...(providers.includes('stripe')&&providers.includes('in_person')?['cash']:[]),
+    ...(providers.includes('stripe')&&providers.includes('manual_ath')?['manual_ath']:[]),
+    ...(providers.includes('in_person')&&providers.includes('manual_ath')?['cash_ath']:[])
+  ]:['cash','manual_ath','cash_ath'];
+  return {available,providers,splits,custom};
+}
+export function kioskProviders(site,configuration){
+  return kioskPaymentOptions(site,configuration).providers;
+}
 export function kioskBookingProviders(site,balance=false){
   if(!balance&&site.paymentRules?.bookingPayment==='in_person')return ['in_person'];
-  return kioskProviders({...site,paymentRules:{...site.paymentRules,productPayment:'online'}});
+  return onlineProviders(site);
 }
-export function kioskCheckoutPayload(site, state, input) {
+export function kioskCheckoutPayload(site, state, input, configuration) {
   if (!Array.isArray(input.items) || !input.items.length || input.items.length > 20) throw kioskFail('Choose 1–20 items / Escoge 1–20 artículos.');
   const ids = new Set();
   const items = input.items.map(line => {
@@ -44,8 +60,12 @@ export function kioskCheckoutPayload(site, state, input) {
   });
   const customer = { name: cleanText(input.customer?.name, 180), email: cleanText(input.customer?.email, 320), phone: cleanText(input.customer?.phone, 80), reviewOptIn: false };
   if (!customer.name || !validEmail(customer.email)) throw kioskFail('Name and valid email required / Nombre y email válido requeridos.');
-  if (!kioskProviders(site).includes(input.paymentProvider)) throw kioskFail('Payment method unavailable / Método de pago no disponible.', 409);
-  return { siteId: site.siteId, items, customer, lang: input.lang === 'es' ? 'es' : 'en', locationId: state.locationId, paymentProvider: input.paymentProvider,
+  const {providers,splits}=kioskPaymentOptions(site,configuration);
+  if(input.splitMethod!==undefined&&(input.paymentProvider!=='stripe'||!['cash','manual_ath'].includes(input.splitMethod)||!splits.includes(input.splitMethod)))throw kioskFail('Split unavailable / División no disponible.',409);
+  if(input.paymentMethod==='cash_ath'&&(input.paymentProvider!=='in_person'||!splits.includes('cash_ath')))throw kioskFail('Split unavailable / División no disponible.',409);
+  if (!providers.includes(input.paymentProvider)) throw kioskFail('Payment method unavailable / Método de pago no disponible.', 409);
+  return { siteId: site.siteId, items, customer, lang: input.lang === 'es' ? 'es' : 'en', locationId: state.locationId, paymentProvider: input.paymentProvider==='manual_ath'?'in_person':input.paymentProvider,
+    ...(input.paymentProvider==='manual_ath'?{paymentMethod:'manual_ath'}:{}),
     ...(input.paymentProvider === 'in_person' && input.paymentMethod === 'cash_ath'
       ? {paymentMethod:'cash_ath',cashCents:input.cashCents,athCents:input.athCents} : {}),
     ...(input.paymentProvider === 'stripe' && input.splitMethod !== undefined
@@ -87,6 +107,7 @@ export async function kioskSaleView(store, state) {
 }
 export async function kioskView(store, state, site) {
   const configuration=await store.get(kioskConfigKey(site.siteId),{type:'json'});
+  const payments=kioskPaymentOptions(site,configuration);
   const capabilities = posCapabilities(site, posOperations(configuration));
   const modes=kioskBookingModes(configuration);if(site.features?.bookings===false)modes.newBookings=false;
   return { business: { siteId: site.siteId, nameEn: site.business?.nameEn || site.business?.name || site.slug, nameEs: site.business?.nameEs || site.business?.nameEn || site.business?.name || site.slug,
@@ -94,10 +115,21 @@ export async function kioskView(store, state, site) {
     teamBookingEnabled:site.settings?.teamBookingEnabled===true, bookingModes:modes, bookingProviders:kioskBookingProviders(site),balanceProviders:kioskBookingProviders(site,true),timezone:site.settings?.timezone||'America/Puerto_Rico',
     appointmentServices:modes.newBookings?(site.catalog||[]).filter(x=>x.active!==false&&x.requiresAppointment&&x.type==='service').map(x=>({id:x.id,nameEn:x.nameEn||x.name,nameEs:x.nameEs||x.name,price:x.price})):[],
     professionals:modes.newBookings?(site.employees||[]).filter(x=>x.active!==false&&(!state.locationId||x.locationIds?.includes(state.locationId))).map(x=>({id:x.id,name:x.name,serviceIds:x.serviceIds||[]})):[],
-    presentation: { touchKeyboard:configuration?.touchKeyboard===true, profile: capabilities.profile, appearance:kioskAppearance(configuration?.appearance,site.siteId) }, saleId: state.saleId, providers: kioskProviders(site), taxConfig: { enabled: site.taxConfig?.enabled !== false, stateRate: site.taxConfig?.stateRate ?? 10.5, municipalRate: site.taxConfig?.municipalRate ?? 1, pricesIncludeTax: Boolean(site.taxConfig?.pricesIncludeTax) },
+    presentation: { touchKeyboard:configuration?.touchKeyboard===true, profile: capabilities.profile, appearance:kioskAppearance(configuration?.appearance,site.siteId) }, saleId: state.saleId, providers: payments.providers, splitOptions:payments.splits, orderQr:configuration?.checkoutMode==='qr', taxConfig: { enabled: site.taxConfig?.enabled !== false, stateRate: site.taxConfig?.stateRate ?? 10.5, municipalRate: site.taxConfig?.municipalRate ?? 1, pricesIncludeTax: Boolean(site.taxConfig?.pricesIncludeTax) },
     catalog: (site.catalog || []).filter(x => x.active !== false && !x.requiresAppointment && Number.isFinite(x.price) && x.price >= 0).map(x => ({ id: x.id, type: x.type, nameEn: x.nameEn || x.name || x.nameEs || x.id, nameEs: x.nameEs || x.nameEn || x.name || x.id,
       price: x.price, imageAssetKey: x.imageAssetKey || '', descriptionEn: x.descriptionEn || x.description || '', descriptionEs: x.descriptionEs || x.descriptionEn || x.description || '', taxable: x.taxable !== false, taxRateOverride: x.taxRateOverride ?? null,
       trackInventory: Boolean(x.trackInventory), inventory: x.type === 'product' && x.trackInventory && x.inventory != null ? availableInventory(site, x) : null, allowBackorder: Boolean(x.allowBackorder) })),
     hasAppointments: site.features?.bookings !== false && (site.catalog || []).some(x => x.active !== false && x.requiresAppointment), sale: await kioskSaleView(store, state) };
 }
 
+
+export function kioskOperationSettings(row){
+  const settings={
+    enabled:row?.enabled===true,
+    checkoutMode:row?.checkoutMode==='qr'?'qr':'screen',
+    touchKeyboard:row?.touchKeyboard===true,
+    ...(Array.isArray(row?.orderMethods)?{orderMethods:row.orderMethods}:{}),
+    bookingModes:kioskBookingModes(row)
+  };
+  return {...settings,settingsVersion:kioskHash(JSON.stringify(settings))};
+}

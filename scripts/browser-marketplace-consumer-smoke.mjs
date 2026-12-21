@@ -20,7 +20,108 @@ const overflow=async p=>{
  if(snapshot.scrollWidth>snapshot.width+1){console.error(snapshot);await p.screenshot({path:artifact+'/overflow.png',fullPage:true})}
  assert(snapshot.scrollWidth<=snapshot.width+1,'No horizontal overflow')
 }
+// A rounded SVG with padding can crop the Lucide glyph in WebKit. The
+// decorative surface must be a separate element with an unclipped SVG.
+async function assertIconDisc(disc,diameter,glyphSize,iconClass){
+ await disc.waitFor({state:'visible'})
+ const glyph=disc.locator(':scope > svg')
+ assert.equal(await glyph.count(),1)
+ if(iconClass)assert(await glyph.evaluate((node,name)=>node.classList.contains(name),iconClass),'Expected '+iconClass)
+ const dimensions=await disc.evaluate(node=>{
+  const svg=node.querySelector(':scope > svg'),outer=node.getBoundingClientRect(),inner=svg.getBoundingClientRect()
+  const circle=getComputedStyle(node),icon=getComputedStyle(svg)
+  return {diameter:outer.width,height:outer.height,glyphWidth:inner.width,glyphHeight:inner.height,
+   dx:inner.x+inner.width/2-outer.x-outer.width/2,dy:inner.y+inner.height/2-outer.y-outer.height/2,
+   discRadius:circle.borderRadius,iconRadius:icon.borderRadius,padding:icon.padding,overflow:icon.overflow,
+   hidden:node.getAttribute('aria-hidden')}
+ })
+ for(const [name,value,expected] of [['disc width',dimensions.diameter,diameter],['disc height',dimensions.height,diameter],['glyph width',dimensions.glyphWidth,glyphSize],['glyph height',dimensions.glyphHeight,glyphSize],['horizontal center',dimensions.dx,0],['vertical center',dimensions.dy,0]]){
+  assert(Math.abs(value-expected)<1,name+': '+JSON.stringify(dimensions))
+ }
+ assert.equal(dimensions.discRadius,'50%')
+ assert.equal(dimensions.iconRadius,'0px')
+ assert.equal(dimensions.padding,'0px')
+ assert.equal(dimensions.overflow,'visible')
+ assert.equal(dimensions.hidden,'true')
+}
+async function checkRegistrationHandoff(browser,origin,reduced){
+ const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:reduced?'reduce':'no-preference'})
+ const page=await context.newPage()
+ page.setDefaultTimeout(12000)
+ const registration=Promise.withResolvers(),authentication=Promise.withResolvers(),profile=Promise.withResolvers()
+ let signedIn=false,submits=0
+ try{
+  await page.addInitScript(lang=>{
+   localStorage.setItem('webfactory-language',lang)
+   window.handoffMotion=[]
+   const animate=Element.prototype.animate
+   Element.prototype.animate=function(frames,options){
+    if(this.closest('.wf-shimmer-handoff'))window.handoffMotion.push(Object.keys(frames)[0])
+    return animate.call(this,frames,options)
+   }
+  },reduced?'es':'en')
+  await page.route('**/.netlify/**',async route=>{
+   const path=new URL(route.request().url()).pathname.split('/').pop()
+   const reply=json=>route.fulfill({json})
+   if(path==='settings')return reply({disable_signup:false,external:{email:true}})
+   if(path==='portal-session')return reply({ok:true,user:signedIn?{id:'handoff-qa',email:'qa@example.invalid',roles:[],mfa:{required:false}}:null})
+   if(path==='marketplace-register'){
+    submits++
+    await registration.promise
+    return reply({ok:true,confirmationRequired:false})
+   }
+   if(path==='portal-login'){
+    await authentication.promise
+    signedIn=true
+    return reply({ok:true})
+   }
+   if(path==='marketplace-profile'){
+    await profile.promise
+    return reply({ok:true,profile:{name:'QA User',municipality:'',favorites:[],following:[],revision:0,needsAcceptance:false,restricted:false}})
+   }
+   return reply({ok:true,entries:[],ads:[],offers:[],truncated:false})
+  })
+  await page.goto(origin+'/cuenta?modo=crear',{waitUntil:'domcontentloaded'})
+  const form=page.locator('.mk-auth-form:not([inert])')
+  for(const [name,value] of Object.entries({name:'QA',surname:'User',email:'qa@example.invalid',repeatEmail:'wrong@example.invalid',password:'isolated test pass',repeatPassword:'isolated test pass'}))
+   await form.locator('input[name='+name+']').fill(value)
+  await form.locator('input[type=checkbox]').nth(0).check()
+  await form.locator('input[type=checkbox]').nth(1).check()
+  const submit=form.locator(':scope > button')
+  await submit.click()
+  await form.locator('input[name=repeatEmail][aria-invalid=true]').waitFor()
+  assert.equal(submits,0)
+  await form.locator('input[name=repeatEmail]').fill('qa@example.invalid')
+  await submit.click()
+  await form.locator('button[aria-busy=true]').waitFor()
+  assert.equal(await form.locator('input:enabled').count(),0)
+  await page.evaluate(()=>{window.sameRegistrationPage=true;window.handoffMotion=[]})
+  registration.resolve()
+  const skeleton=page.locator('.wf-profile-skeleton')
+  await skeleton.waitFor()
+  assert.equal(await form.count(),0)
+  const placeholder=await skeleton.elementHandle()
+  authentication.resolve()
+  await page.waitForURL('**/cuenta#mi-perfil')
+  assert(await placeholder.evaluate(node=>node.isConnected))
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  profile.resolve()
+  await page.locator('.mc-profile[data-overview=true]').waitFor()
+  assert.equal(await skeleton.count(),0)
+  assert(await page.evaluate(()=>window.sameRegistrationPage))
+  const motion=await page.evaluate(()=>window.handoffMotion)
+  if(reduced)assert.deepEqual(motion,[])
+  else assert(motion.includes('maskPosition')&&motion.includes('backgroundPosition'))
+  await page.locator('.wf-shimmer-handoff').waitFor({state:'detached'})
+  assert.equal(submits,1)
+  console.log('PASS registration → profile without invalid fields or reload, reduced motion',reduced)
+ }finally{
+  registration.resolve();authentication.resolve();profile.resolve()
+  await context.close()
+ }
+}
 try{
+ for(const reduced of [false,true])await checkRegistrationHandoff(browser,origin,reduced)
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block',...(engine==='webkit'?{hasTouch:true}:{})})
   await context.addInitScript(({lang,theme})=>{if(window.top===window){localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)}},{lang,theme})
@@ -36,6 +137,11 @@ try{
    if(path==='marketplace-ads'&&r.request().method()==='GET'&&new URL(r.request().url()).searchParams.get('scope')==='public')return r.fulfill({json:{ok:true,ads:[]}})
    if(path==='marketplace-promotions'&&r.request().method()==='GET')return r.fulfill({json:{ok:true,offers:[]}})
    if(path==='marketplace-directory')return r.fulfill({json:{ok:true,entries:[fixture],truncated:false}})
+   if(path==='marketplace-reviews'&&r.request().method()==='GET'){
+    const params=new URL(r.request().url()).searchParams
+    const reviews=params.get('rating')==='1'?[]:[{id:'a'.repeat(64),rating:5,alias:'QA',text:'Test',updatedAt:1700000000000,revision:1}]
+    return r.fulfill({json:{ok:true,reviews,average:5,total:1,nextOffset:null,distribution:[0,0,0,0,1]}})
+   }
    if(path==='marketplace-business')return r.fulfill({json:{ok:true,business:fixture}})
    if(path==='marketplace-messages'&&r.request().method()==='GET'){
     const params=new URL(r.request().url()).searchParams
@@ -46,7 +152,7 @@ try{
    if(path==='marketplace-profile'){
     if(!signedIn)return r.fulfill({status:401,json:{ok:false}})
     if(!p&&rejectProfile)return r.fulfill({status:403,json:{ok:false}})
-    if(p){assert.equal(p.revision,profile.revision);writes.push(p);profile=p.action==='accept_policy'?{...profile,needsAcceptance:false,revision:profile.revision+1}:p.action==='delete_profile'?{name:'',municipality:'',favorites:[],following:[],revision:profile.revision+1,needsAcceptance:true,restricted:false}:p.action==='minor_review'?{name:'',municipality:'',favorites:[],following:[],revision:profile.revision+1,needsAcceptance:true,restricted:true}:p.action==='profile'?{...profile,name:p.name,municipality:p.municipality,revision:profile.revision+1}:{...profile,favorites:p.saved?[fixture.slug]:[],revision:profile.revision+1}}
+    if(p){assert.equal(p.revision,profile.revision);writes.push(p);profile=p.action==='accept_policy'?{...profile,needsAcceptance:false,revision:profile.revision+1}:p.action==='delete_profile'?{name:'',municipality:'',favorites:[],following:[],revision:profile.revision+1,needsAcceptance:true,restricted:false}:p.action==='minor_review'?{name:'',municipality:'',favorites:[],following:[],revision:profile.revision+1,needsAcceptance:true,restricted:true}:p.action==='profile'?{...profile,name:p.name,municipality:p.municipality,revision:profile.revision+1}:{...profile,[p.action==='follow'?'following':'favorites']:p.saved?[fixture.slug]:[],revision:profile.revision+1}}
     return r.fulfill({json:{ok:true,profile}})
    }
    return r.fulfill({status:500,json:{ok:false,message:'Unexpected private request'}})
@@ -64,7 +170,69 @@ try{
   await page.waitForURL('**/#feed-negocios/qa-fixture')
   const feedProfile=page.locator('.mk-directory-feed .cs-card header a')
   assert.equal(await feedProfile.getAttribute('href'),'/negocios/qa-fixture?desde=marketplace')
+  assert.equal(await feedProfile.locator('small').innerText(),lang==='es'?'Ver perfil del negocio':'View business profile')
+  const feedCard=page.locator('.mk-directory-feed .cs-card').first()
+  const tools=feedCard.locator('footer button')
+  assert.equal(await tools.count(),3)
+  for(const tool of await tools.all()){
+   const box=await tool.boundingBox()
+   assert(box && box.width>=44 && box.height>=44)
+   await assertIconDisc(tool.locator(':scope > .mk-icon-disc'),48,22)
+  }
+  await assertIconDisc(tools.nth(1).locator(':scope > .mk-icon-disc'),48,22,'lucide-share-2')
+  await assertIconDisc(feedProfile.locator(':scope > .mk-icon-disc'),30,18,'lucide-chevron-right')
+  if(width===390){
+   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedUrl=data.url}}))
+   await tools.nth(1).click()
+   assert.equal(await page.evaluate(()=>window.sharedUrl),new URL('/negocios/qa-fixture',origin).href)
+  }
   await feedProfile.click();await page.locator('.mk-profile-intro').waitFor();assert.equal(new URL(page.url()).pathname,'/negocios/qa-fixture');const visitorReturn=page.locator('.wf-consumer-return');await visitorReturn.waitFor();assert.equal(await visitorReturn.getAttribute('href'),'/');await overflow(page)
+  assert.equal(await page.locator('.mk-business-tools > :is(a,button)').count(),4)
+  for(const tool of await page.locator('.mk-business-tools > :is(a,button)').all()){
+   await assertIconDisc(tool.locator(':scope > .mk-icon-disc'),48,22)
+  }
+  await assertIconDisc(page.locator('.mk-business-tools [data-action="share"] > .mk-icon-disc'),48,22,'lucide-share-2')
+
+  assert.equal(await page.locator('.mk-service-grid .mk-primary-action').first().innerText(),lang==='es'?'Reservar':'Book')
+  assert.equal(await page.locator('.mk-service-grid .mk-item-note').count(),0)
+  const reviews=page.locator('#resenas')
+  await reviews.locator('.wf-review-card').waitFor()
+  await reviews.locator('.wf-review-login').waitFor()
+  assert.equal(await reviews.locator('[role=meter]').count(),5)
+  const visitsLink=reviews.locator('.wf-review-visits a[href="/cuenta#resenas"]')
+  await visitsLink.locator('svg.lucide-star').waitFor()
+  assert.equal(await visitsLink.locator('svg').count(),1)
+  assert.equal(await visitsLink.locator('svg.lucide-calendar-days').count(),0)
+
+  if(width===390){
+   const businessUrl=new URL('/negocios/qa-fixture',origin).href
+   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedUrl=data.url}}))
+   await page.locator('.mk-business-tools [data-action="share"]').click()
+   assert.equal(await page.evaluate(()=>window.sharedUrl),businessUrl)
+   await reviews.locator('.wf-review-actions button').last().click()
+   assert.equal(await page.evaluate(()=>window.sharedUrl),businessUrl+'?review='+'a'.repeat(64)+'#resenas')
+   await page.evaluate(()=>{
+    Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('Cancelled','AbortError')}})
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async url=>{window.copiedUrl=url}}})
+   })
+   await page.locator('.mk-business-tools [data-action="share"]').click()
+   assert.equal(await page.evaluate(()=>window.copiedUrl),undefined)
+   assert.equal(await page.locator('.wf-confirmation').count(),0)
+   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:undefined}))
+   await page.locator('.mk-business-tools [data-action="share"]').click()
+   assert.equal(await page.evaluate(()=>window.copiedUrl),businessUrl)
+   await page.locator('.wf-confirmation').filter({hasText:/Enlace copiado|Link copied/}).waitFor()
+   await page.locator('.wf-confirmation').waitFor({state:'detached',timeout:6000})
+   const search=reviews.locator('input[type=search]')
+   await reviews.locator('.cc-search button').first().click()
+   await search.fill('Test')
+   await reviews.locator('.wf-review-results[aria-busy=false]').waitFor()
+   assert(await search.evaluate(el=>el===document.activeElement))
+   await reviews.locator('.wf-review-filters select').selectOption('1')
+   await reviews.locator('.wf-review-results[aria-busy=false]:empty').waitFor({state:'attached'})
+   await reviews.locator('summary').first().click()
+   await overflow(page)
+  }
   await page.locator('.mk-gallery-open').click();assert(await page.locator('dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('dialog').evaluate(n=>n.open))
   const serviceLink=new URL(await page.locator('.mk-service-grid a').getAttribute('href'),origin);assert.equal(serviceLink.pathname,'/sites/qa-fixture');assert.equal(serviceLink.searchParams.get('item'),'test-service');assert.equal(serviceLink.searchParams.get('desde'),'marketplace');assert(!await page.locator('#servicios').innerText().then(t=>/142|4\.9/.test(t)))
   await page.locator('.mk-profile-actions').getByRole('link',{name:lang==='es'?'Enviar mensaje':'Send message',exact:true}).click();await page.locator('.mk-auth-card input[type=email]').waitFor();
@@ -93,6 +261,21 @@ try{
   await page.waitForURL('**/cuenta#mi-perfil')
   const overview=page.locator('.mc-profile[data-overview=true]')
   await overview.waitFor()
+  if(await page.evaluate(()=>document.documentElement.dataset.wfTheme)!==theme)await page.locator('.mk-header .wf-mode-pair').click()
+  await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,theme)
+  for(const section of ['me-gusta','resenas','favoritos']){
+   await page.evaluate(key=>{location.hash=key},section)
+   const tabs=page.locator('.cs-pane .cc-tabs button')
+   const emptyDisc=icon=>page.locator('.cs-pane .cc-empty > .mk-icon-disc').filter({has:page.locator('svg.'+icon)})
+   if(section==='resenas')await assertIconDisc(emptyDisc('lucide-message-square-text'),58,26,'lucide-message-square-text')
+   await tabs.last().click()
+   assert.equal(await tabs.last().getAttribute('aria-pressed'),'true')
+   const emptyIcon=section==='resenas'?'lucide-message-square-text':'lucide-tag'
+   await assertIconDisc(emptyDisc(emptyIcon),58,26,emptyIcon)
+   await overflow(page)
+   await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
+   await overview.waitFor()
+  }
   const summary=await overview.locator('.mc-profile-summary').boundingBox()
   const settings=await overview.locator('.mc-profile-settings').boundingBox()
   assert(summary&&settings)
@@ -105,22 +288,65 @@ try{
   const profileExit=page.locator('.cs-pane').getByRole('button',{name:signOutLabel,exact:true})
   const rowStyle=node=>node.evaluate(el=>{const css=getComputedStyle(el);return [css.color,css.backgroundColor,css.borderRadius,css.borderTopWidth,css.borderBottomWidth,css.minHeight,css.fontWeight]})
   const expectedExitStyle=await rowStyle(profileExit)
-  assert.deepEqual(expectedExitStyle.slice(1,4),['rgba(0, 0, 0, 0)','0px','0px'])
+  assert(parseFloat(expectedExitStyle[5])>=44 && parseFloat(expectedExitStyle[2])>0)
   assert.equal(await profileExit.locator('svg').count(),1)
   const nameStyle=await rowStyle(page.locator('#perfil input[autocomplete=name]'))
-  assert.deepEqual(nameStyle.slice(1,4),['rgba(0, 0, 0, 0)','0px','0px'])
+  assert(parseFloat(nameStyle[2])>0&&parseFloat(nameStyle[3])>=1)
+  assert(await page.locator('#perfil input[autocomplete=name]').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16))
+  await page.locator('#perfil .cc-row').click()
+  await page.locator('dialog[open] .mk-security').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog[open]').waitFor({state:'hidden'})
   await page.locator('.wf-public-menu > button').click()
   const menuExit=page.locator('.wf-public-dropdown').getByRole('button',{name:signOutLabel,exact:true})
-  assert.deepEqual(await rowStyle(menuExit),expectedExitStyle,'Both locations share the same sign-out row style')
+  assert((await menuExit.boundingBox()).height>=44)
   assert.equal(await menuExit.locator('svg').count(),1)
   await page.keyboard.press('Escape')
 
-  await page.locator('#perfil input[autocomplete=name]').fill('Updated QA consumer');await page.locator('#perfil select').selectOption('Arecibo');await page.getByRole('button',{name:lang==='es'?'Guardar perfil':'Save profile',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[role="status"]')?.textContent?.match(/guardado|saved/));assert.equal(profile.name,'Updated QA consumer')
-  await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:lang==='es'?'Guardar negocio':'Save business',exact:true}).click();await page.locator('.mc-tabs a[href="#favoritos"]').click();await page.locator('#favoritos .mk-business-card').waitFor();assert.deepEqual(profile.favorites,['qa-fixture']);await page.locator('#favoritos .mk-view-business').click();const profileReturn=page.locator('.wf-consumer-return');await profileReturn.waitFor();assert.equal(await profileReturn.getAttribute('href'),'/cuenta#favoritos');await profileReturn.click();await page.locator('#favoritos .mk-business-card').waitFor();await page.getByRole('button',{name:lang==='es'?'Quitar de favoritos':'Remove from favorites',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#favoritos .mk-business-card'));assert.deepEqual(profile.favorites,[])
+  await page.locator('#perfil input[autocomplete=name]').fill('Updated QA consumer');await page.locator('#perfil select').selectOption('Arecibo');await page.getByRole('button',{name:lang==='es'?'Guardar perfil':'Save profile',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.wf-confirmation[role="status"]')?.textContent?.match(/guardado|saved/));assert.equal(profile.name,'Updated QA consumer')
+  await page.goto(origin+'/negocios/qa-fixture#resenas',{waitUntil:'domcontentloaded'})
+  await page.locator('.wf-consumer-return[href="/cuenta#inicio"]').waitFor()
+  await reviews.locator('.wf-review-visits').waitFor()
+  assert.equal(await reviews.locator('.wf-review-login').count(),0)
+  for(const selector of ['.mk-phone-account','.mk-header .mk-login']){
+   const account=page.locator(selector)
+   assert.equal((await account.textContent()).trim(),lang==='es'?'Mi perfil':'My profile')
+   assert.equal(await account.getAttribute('href'),'/cuenta#mi-perfil')
+  }
+  await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'})
+  const query=page.locator('.cs-discovery .mk-query-field input')
+  await query.focus()
+  assert.equal(await query.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
+  assert.equal(await query.evaluate(el=>getComputedStyle(el.closest('.mk-query-field')).outlineStyle),'solid')
+  assert.equal(await page.locator('.mp-stream .mk-skeleton-expanded').count(),0)
+  await page.locator('.cs-discovery .mk-search-button').focus()
+  assert(await page.locator('.cs-discovery .mk-search-button').evaluate(el=>el===document.activeElement&&getComputedStyle(el).outlineStyle!=='none'))
+  const linked=page.locator('.mk-linked-business')
+  await linked.locator('[data-action="favorite"]').click()
+  await linked.locator('[data-action="favorite"][aria-pressed=true]').waitFor()
+  await linked.locator('[data-action="follow"]').click()
+  await linked.locator('[data-action="follow"][aria-pressed=true]').waitFor()
+  await page.locator('.mc-tabs a[href="#favoritos"]').click()
+  const savedRow=page.locator('#favoritos .mk-collection-row')
+  await savedRow.locator('a').click()
+  const profileReturn=page.locator('.wf-consumer-return')
+  await profileReturn.waitFor()
+  assert.equal(await profileReturn.getAttribute('href'),'/cuenta#favoritos')
+  await page.locator('.mk-business-tools [data-action="favorite"][aria-pressed=true]').waitFor()
+  await page.locator('.mk-business-tools [data-action="follow"][aria-pressed=true]').click()
+  await page.locator('.mk-business-tools [data-action="follow"][aria-pressed=false]').waitFor()
+  assert.deepEqual(profile.following,[])
+  assert.equal(await page.locator('.mk-account-message,.wf-confirmation').count(),0)
+  assert.deepEqual(profile.favorites,[fixture.slug])
+  await profileReturn.click()
+  await savedRow.locator('[data-action="favorite"][aria-pressed=true]').click()
+  await savedRow.waitFor({state:'detached'})
+  assert.equal(await page.locator('.mk-account-message,.wf-confirmation').count(),0)
+  assert.deepEqual(profile.favorites,[])
   if(width<=767){await page.locator('.wf-public-menu > button').click();assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false')}
   await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
   await page.locator('.mc-cover .cb-scene').waitFor()
-  await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();page.on('dialog',d=>d.accept());await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Mi perfil':'My profile';assert.equal(await profileLink.textContent(),label);assert.equal((await page.locator('.mk-phone-account').textContent()).trim(),label);assert.equal((await page.locator('.mk-header .mk-login').textContent()).trim(),label);await page.goto(new URL(await profileLink.getAttribute('href'),origin).href);await page.locator('.mk-account-aside button').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
+  await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();page.on('dialog',d=>d.accept());await page.locator('.cs-pane > .cc-row').click();await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Mi perfil':'My profile';assert.equal(await profileLink.textContent(),label);assert.equal((await page.locator('.mk-phone-account').textContent()).trim(),label);assert.equal((await page.locator('.mk-header .mk-login').textContent()).trim(),label);await page.goto(new URL(await profileLink.getAttribute('href'),origin).href);await page.locator('.mk-account-aside button').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
   await page.goto(origin+'/');await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'});assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0)
   if([390,1440].includes(width))await page.screenshot({path:artifact+'/consumer-'+width+'-'+theme+'-'+lang+'-'+engine+'.png',fullPage:true})
   assert.deepEqual(errors,[]);assert(writes.every(p=>!p.role&&!p.siteId&&!p.userId));await context.close();console.log('PASS consumer signup/login/profile/favorites/logout and business gallery/catalog',width,theme,lang,engine)
@@ -129,3 +355,4 @@ try{
  await page.route('**/.netlify/functions/portal-session',r=>r.fulfill({json:{ok:true,user:null}}));await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:true,external:{}}}));await page.goto(origin+'/cuenta?modo=crear');await page.locator('.mk-auth-card [role="alert"]').waitFor();assert(!await page.locator('.mk-auth-form > button').isEnabled());await context.close()
  console.log('PASS unavailable registration fails closed without changing Identity settings')
 }finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}
+

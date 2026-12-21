@@ -39,7 +39,7 @@ export default function CatalogCard({
         <div className="template-card-actions">
           <button className="template-outline" onClick={onView}>{ui.view}</button>
           {item.appointment && bookEnabled ? (
-            <button className="template-solid" disabled={disabled} onClick={onBook}>{ui.reserve}</button>
+            <button className="template-solid" data-wf-press="primary" disabled={disabled} onClick={onBook}>{ui.reserve}</button>
           ) : !item.appointment && item.purchasable !== false && cartEnabled ? (
             <button className="template-solid" disabled={disabled} onClick={event => onAdd(event.currentTarget)}>{ui.add}</button>
           ) : null}

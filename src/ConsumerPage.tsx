@@ -1,3 +1,7 @@
+import {confirmAction} from './confirmation'
+import {AccountPanel,CollectionEmpty,CollectionTabs,ExpandSearch,matchesText} from './ConsumerControls'
+import {LockKeyhole,RefreshCw} from 'lucide-react'
+import CatalogLikes from './CatalogLikes'
 import AccountSecurity from './AccountSecurity'
 import AccountPassword from './AccountPassword'
 import MarketplaceChat from './MarketplaceChat'
@@ -17,8 +21,8 @@ import {MfaGate} from './MfaAccess'
 import {usePortalSession} from './portal-session'
 import {login,logout,requestPasswordRecovery} from './portal-auth'
 import MarketplaceHeader,{MarketplaceSignOut} from './MarketplaceHeader'
-import MarketplaceBusinessCard from './MarketplaceBusinessCard'
-import {matchesBusiness,businessName,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
+import {BusinessRow} from './BusinessActions'
+import {matchesBusiness,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import MarketplaceSearch,{useMarketplaceAvailability} from './MarketplaceSearch'
 import {emptyMarketplaceFilters,normalizeMarketplaceFilters,municipalities} from './marketplace-model'
 import './marketplace.css'
@@ -30,11 +34,19 @@ function openRegisteredProfile(){
  window.location.reload()
 }
 function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
+ const [savedSearch,setSavedSearch]=useState('')
  const [surname,setSurname]=useState(''),[repeatEmail,setRepeatEmail]=useState(''),[repeatPassword,setRepeatPassword]=useState('')
  const es=lang==='es',user=usePortalSession(),params=new URLSearchParams(window.location.search)
+ const [openingProfile,setOpeningProfile]=useState(false)
+ const [mismatch,setMismatch]=useState<'repeatEmail'|'repeatPassword'|null>(null)
  const [completing,setCompleting]=useState(false)
  const [signup,setSignup]=useState(params.get('modo')==='crear'),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[accepted,setAccepted]=useState(false),[adult,setAdult]=useState(false)
  const [storedProfile,setProfile]=useState<ConsumerProfile|null>(null),[directory,setDirectory]=useState<DirectoryBusiness[]>([]),[town,setTown]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(Boolean(user)),[reload,setReload]=useState(0)
+ useEffect(()=>{
+  const restore=(event:PageTransitionEvent)=>{if(event.persisted)setReload(value=>value+1)}
+  window.addEventListener('pageshow',restore)
+  return ()=>window.removeEventListener('pageshow',restore)
+ },[])
  const [resolvedUser,setResolvedUser]=useState('')
  const profile=resolvedUser===user?.id?storedProfile:null
  const profileReady=Boolean(profile&&!profile.needsAcceptance&&!profile.restricted)
@@ -47,8 +59,10 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  const searching=Boolean(filters.q||filters.municipio||filters.categoria)
 
  const [followingQuery,setFollowingQuery]=useState('')
- const foldName=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
- const followed=(profile?.following||[]).map(slug=>({slug,b:directory.find(business=>business.slug===slug)})).filter(({slug,b})=>foldName([slug,b?.name,b?.nameEs,b?.nameEn].join(' ')).includes(foldName(followingQuery.trim())))
+ const matchingBusinesses=(slugs:string[],query:string)=>slugs.map(slug=>({slug,b:directory.find(business=>business.slug===slug)}))
+  .filter(({slug,b})=>matchesText(query,slug,b?.name,b?.nameEs,b?.nameEn))
+ const followed=matchingBusinesses(profile?.following||[],followingQuery)
+ const savedBusinesses=matchingBusinesses(profile?.favorites||[],savedSearch)
  const [directoryLoading,setDirectoryLoading]=useState(true)
  const accountAction=params.get("accion")
  const target=directory.find(b=>b.slug===params.get('negocio'))
@@ -63,24 +77,47 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
 
  async function run(action:()=>Promise<void>){setBusy(true);setError('');setMessage('');try{await action()}catch(e){setError((e as {status?:number})?.status===409?(es?'Tu perfil cambió. Recarga antes de guardar.':'Your profile changed. Reload before saving.'):(es?'No se pudo completar. Verifica los datos o intenta de nuevo.':'Could not complete. Check your details or try again.'))}finally{setBusy(false)}}
  function signOut(){void run(async()=>{await logout();setDirectory([]);setProfile(null)})}
- async function submit(event:FormEvent){event.preventDefault();await run(async()=>{
+ function clearMismatch(event:FormEvent<HTMLFormElement>){
+  if(!mismatch||!(event.target instanceof HTMLInputElement))return
+  const original=mismatch==='repeatEmail'?'email':'password'
+  if(event.target.name===mismatch||event.target.name===original){
+   setMismatch(null)
+   setError('')
+  }
+ }
+ async function submit(event:FormEvent){
+  event.preventDefault()
+  if(busy)return
+  setMismatch(null)
+  await run(async()=>{
   if(signup&&registrationEnabled!==true)throw new Error('Registration unavailable')
   if(signup){
    if(!name.trim()||!surname.trim()||name.trim().length+surname.trim().length>99)return setError(es?'Verifica el nombre y los apellidos.':'Check first and last names.')
-   if(email.trim().toLowerCase()!==repeatEmail.trim().toLowerCase())return setError(es?'Los correos no coinciden.':'Email addresses do not match.')
-   if(password!==repeatPassword)return setError(es?'Las contraseñas no coinciden.':'Passwords do not match.')
+   if(email.trim().toLowerCase()!==repeatEmail.trim().toLowerCase()){
+    setMismatch('repeatEmail')
+    return setError(es?'Los correos no coinciden.':'Email addresses do not match.')
+   }
+   if(password!==repeatPassword){
+    setMismatch('repeatPassword')
+    return setError(es?'Las contraseñas no coinciden.':'Passwords do not match.')
+   }
    const result=await marketplaceRequest('register',{name:name.trim()+' '+surname.trim(),email,password,language:lang,...(completing?{action:'complete'}:{}),acceptedTerms:accepted,adult,policyVersion:CONSUMER_POLICY_VERSION})
-   setPassword('');setRepeatPassword('')
-   setAccepted(false)
-   setAdult(false)
    if(result.confirmationRequired===false){
+    // Replace the required fields in the same commit that clears them.
+    setOpeningProfile(true)
+    setPassword('');setRepeatPassword('');setAccepted(false);setAdult(false)
     try{
      await login(email,password,'marketplace')
-     openRegisteredProfile()
+     // The mounted MFA gate receives the authenticated session from login().
+     // Keep the profile placeholder mounted while the profile request resolves.
+     history.replaceState(history.state,'','/cuenta#mi-perfil')
+     window.dispatchEvent(new HashChangeEvent('hashchange'))
+     window.scrollTo({top:0,behavior:'instant'})
+     setSignup(false);setCompleting(false);setRepeatEmail('');setSurname('')
     }catch{
      switchMode()
      setMessage(es?'Registro completado. Inicia sesión para continuar.':'Registration complete. Please sign in to continue.')
-    }
+    }finally{setOpeningProfile(false)}
     return
    }
    switchMode()
@@ -101,10 +138,10 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
    }
   }
  })}
- async function favorite(slug:string,saved:boolean){if(!profile)return;await run(async()=>{const r=await marketplaceRequest('profile',{action:'favorite',slug,saved,revision:profile.revision});setProfile(r.profile);setMessage(es?'Favoritos actualizados.':'Favorites updated.')})}
- async function follow(slug:string,saved:boolean){if(!profile)return;await run(async()=>{const r=await marketplaceRequest('profile',{action:'follow',slug,saved,revision:profile.revision});setProfile(r.profile);setMessage(es?'Seguimiento actualizado.':'Following updated.')})}
- function switchMode(){const url=new URL(window.location.href);if(signup)url.searchParams.delete('modo');else url.searchParams.set('modo','crear');setSignup(!signup);setSurname('');setRepeatPassword('');setRepeatEmail('');setCompleting(false);setName('');setAccepted(false);setAdult(false);setPassword('');setMessage('');setError('');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
- if(checkingProfile)return <ProfileSkeleton lang={lang} setLang={setLang}/>
+ async function favorite(slug:string,saved:boolean){if(!profile)return;await run(async()=>{const r=await marketplaceRequest('profile',{action:'favorite',slug,saved,revision:profile.revision});setProfile(r.profile)})}
+ async function follow(slug:string,saved:boolean){if(!profile)return;await run(async()=>{const r=await marketplaceRequest('profile',{action:'follow',slug,saved,revision:profile.revision});setProfile(r.profile)})}
+ function switchMode(){setMismatch(null);const url=new URL(window.location.href);if(signup)url.searchParams.delete('modo');else url.searchParams.set('modo','crear');setSignup(!signup);setSurname('');setRepeatPassword('');setRepeatEmail('');setCompleting(false);setName('');setAccepted(false);setAdult(false);setPassword('');setMessage('');setError('');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
+ if(openingProfile||checkingProfile)return <ProfileSkeleton lang={lang} setLang={setLang}/>
  if(user?.email&&emailToken)return <main className="mk-root"><section className="mk-account-grid"><AccountSecurity email={user.email} es={es} token={emailToken}/></section></main>
  if(user&&profileReady&&resolvedUser===user.id&&view==='mensajes'){
    return <main className="mk-root mc-messages">
@@ -118,26 +155,38 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  return <div className={user?'mk-root':'mk-root mk-consumer-access'}><MarketplaceHeader signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
  {!user?<section className="mk-auth-card"><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Cuenta':'Account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
  {signup&&registrationEnabled===false&&<p role="alert" className="mk-account-message">{es?'El registro de cuentas no está disponible actualmente. Puedes seguir explorando sin cuenta.':'Account registration is currently unavailable. You can continue exploring without an account.'}</p>}
- <form className="mk-auth-form wf-login-form" onSubmit={event=>void submit(event)}>
+ <form key={signup?"register":"login"} className="mk-auth-form wf-login-form" onChange={clearMismatch} onSubmit={event=>void submit(event)}>
  {signup&&<div className="mk-account-names">
-  <label>{es?'Nombre':'First name'}<input name="name" value={name} maxLength={98} autoComplete="given-name" onChange={e=>setName(e.target.value)} required/></label>
-  <label>{es?'Apellidos':'Last name'}<input name="surname" value={surname} maxLength={98} autoComplete="family-name" onChange={e=>setSurname(e.target.value)} required/></label>
+  <label>{es?'Nombre':'First name'}<input name="name" disabled={busy} value={name} maxLength={98} autoComplete="given-name" onChange={e=>setName(e.target.value)} required/></label>
+  <label>{es?'Apellidos':'Last name'}<input name="surname" disabled={busy} value={surname} maxLength={98} autoComplete="family-name" onChange={e=>setSurname(e.target.value)} required/></label>
  </div>}
- <label>{es?'Correo electrónico':'Email'}<input name="email" type="email" value={email} maxLength={320} autoComplete="email" onChange={e=>setEmail(e.target.value)} required/></label>
- {signup&&<label>{es?'Confirmar correo electrónico':'Confirm email'}<input name="repeatEmail" type="email" value={repeatEmail} maxLength={320} autoComplete="off" onChange={e=>setRepeatEmail(e.target.value)} required/></label>}
- <AccountPassword key={String(signup)} es={es} name="password" label={es?'Contraseña':'Password'} value={password} onChange={setPassword} fresh={signup&&!completing} hint={signup&&!completing}/>
- {signup&&<AccountPassword es={es} name="repeatPassword" label={es?'Confirmar contraseña':'Confirm password'} value={repeatPassword} onChange={setRepeatPassword} fresh={!completing}/>}
- {signup&&<label className="mk-terms"><input type="checkbox" checked={adult} required onChange={e=>setAdult(e.target.checked)}/><span>{es?'Tengo 18 años o más. Puedes explorar sin cuenta si eres menor.':'I am 18 or older. Younger visitors may browse without an account.'}</span></label>}{signup&&<label className="mk-terms"><input type="checkbox" checked={accepted} required onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms" target="_blank" rel="noreferrer">{es?'Términos':'Terms'}</a>{es?' y la ':' and the '}<a href="/privacy" target="_blank" rel="noreferrer">{es?'Privacidad':'Privacy Policy'}</a>.</span></label>}<button aria-busy={busy} disabled={busy||(signup&&registrationEnabled!==true)}>{busy?<PortalLoginProgress label={signup?(es?'Procesando…':'Processing…'):(es?'Verificando…':'Checking…')}/>:signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Iniciar sesión':'Sign in')}</button></form>
+ <label>{es?'Correo electrónico':'Email'}<input name="email" disabled={busy} type="email" value={email} maxLength={320} autoComplete="email" onChange={e=>setEmail(e.target.value)} required/></label>
+ {signup&&<label>{es?'Confirmar correo electrónico':'Confirm email'}<input name="repeatEmail" disabled={busy} aria-invalid={mismatch==="repeatEmail"||undefined} type="email" value={repeatEmail} maxLength={320} autoComplete="off" onChange={e=>setRepeatEmail(e.target.value)} required/></label>}
+ <AccountPassword key={String(signup)} es={es} name="password" disabled={busy} label={es?'Contraseña':'Password'} value={password} onChange={setPassword} fresh={signup&&!completing} hint={signup&&!completing}/>
+ {signup&&<AccountPassword es={es} name="repeatPassword" disabled={busy} invalid={mismatch==="repeatPassword"} label={es?'Confirmar contraseña':'Confirm password'} value={repeatPassword} onChange={setRepeatPassword} fresh={!completing}/>}
+ {signup&&<label className="mk-terms"><input type="checkbox" checked={adult} disabled={busy} required onChange={e=>setAdult(e.target.checked)}/><span>{es?'Tengo 18 años o más. Puedes explorar sin cuenta si eres menor.':'I am 18 or older. Younger visitors may browse without an account.'}</span></label>}{signup&&<label className="mk-terms"><input type="checkbox" checked={accepted} disabled={busy} required onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms" target="_blank" rel="noreferrer">{es?'Términos':'Terms'}</a>{es?' y la ':' and the '}<a href="/privacy" target="_blank" rel="noreferrer">{es?'Privacidad':'Privacy Policy'}</a>.</span></label>}<button aria-busy={busy} disabled={busy||(signup&&registrationEnabled!==true)}>{busy?<PortalLoginProgress label={signup?(es?'Procesando…':'Processing…'):(es?'Verificando…':'Checking…')}/>:signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Iniciar sesión':'Sign in')}</button></form>
  <div className="mk-auth-links"><button type="button" disabled={busy} onClick={switchMode}>{signup?(es?'Ya tengo cuenta. Iniciar sesión':'I have an account. Sign in'):(es?'Crear cuenta':'Create account')}</button>{!signup&&<a href="/cuenta?modo=recuperar">{es?'¿Olvidaste tu contraseña?':'Forgot your password?'}</a>}<a href="/client-admin"><Store size={17}/>&nbsp;{es?'Acceso para dueños y empleados':'Owner and employee access'}</a><a href="/">{es?'Continuar explorando sin cuenta':'Continue exploring without an account'}</a></div>
  </section>:<div data-view={view} className={profileReady?"cs-shell mc-shell":"mk-account-grid"}>{profileReady&&profile?<ConsumerIdentity lang={lang} profile={profile} view={view}/>:<aside className="mk-account-aside"><UserRound size={30}/><h1>{profileReady?(es?'Cuenta':'Account'):(es?'Acceso pendiente':'Access pending')}</h1><p>{user.email}</p>{profileReady&&<><a href="#perfil"><UserRound size={18}/>{es?'Mi perfil':'My profile'}</a><a href="#favoritos"><Bookmark size={18}/>{es?'Mis favoritos':'My favorites'}</a><a href="#siguiendo"><Store size={18}/>{es?'Negocios que sigo':'Businesses I follow'}</a></>}<a href="/">{es?'Explorar Marketplace':'Explore Marketplace'}</a><button className="mk-account-button" disabled={busy} onClick={signOut}><LogOut size={18}/>{es?'Cerrar sesión':'Sign out'}</button></aside>}<section className={profileReady?"cs-pane":"mk-account-content"}>
- {!profile&&<p>{es?'Tu acceso de WebFactory está autenticado, pero el perfil del Marketplace aún no se ha validado.':'Your WebFactory login is authenticated, but your Marketplace profile has not been validated yet.'}</p>}{profile?.restricted&&<p role="alert">{es?'Este perfil está restringido por revisión de elegibilidad. Contacta info@webfactorypr.com para revisión o eliminación. No envíes documentos de identidad.':'This profile is restricted for eligibility review. Contact info@webfactorypr.com for review or deletion. Do not send identity documents.'}</p>}{profile?.needsAcceptance&&!profile.restricted&&<form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const r=await marketplaceRequest('profile',{action:'accept_policy',revision:profile.revision,adult,acceptedTerms:accepted,policyVersion:CONSUMER_POLICY_VERSION});setProfile(r.profile);setAdult(false);setAccepted(false)})}}><h2>{es?'Completa tu cuenta':'Complete your account'}</h2><p>{es?'Tu acceso de WebFactory no crea automáticamente un perfil del Marketplace. Confirma tu elegibilidad y acepta los términos para activarlo.':'Your WebFactory login does not automatically create a Marketplace profile. Confirm eligibility and accept the terms to activate it.'}</p><label className="mk-terms"><input type="checkbox" required checked={adult} onChange={e=>setAdult(e.target.checked)}/>{es?'Tengo 18 años o más.':'I am 18 or older.'}</label><label className="mk-terms"><input type="checkbox" required checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms">{es?'Términos':'Terms'}</a>{es?' y la ':' and '}<a href="/privacy">{es?'Privacidad':'Privacy Policy'}</a>.</span></label><button disabled={busy}>{es?'Continuar':'Continue'}</button><a href="/">{es?'Explorar sin perfil':'Browse without a profile'}</a></form>}{loading?<p role="status">{es?'Cargando tu perfil…':'Loading your profile…'}</p>:profile&&!profile.needsAcceptance&&!profile.restricted&&<>{target&&<section className="mk-account-target"><h3>{businessName(target,lang)}</h3>{accountAction!=="seguir"&&<button className="mk-account-button" disabled={busy} onClick={()=>void favorite(target.slug,!profile.favorites.includes(target.slug))}><Bookmark size={18}/>{profile.favorites.includes(target.slug)?(es?'Quitar de favoritos':'Remove from favorites'):(es?'Guardar negocio':'Save business')}</button>}{accountAction!=="guardar"&&<button className="mk-account-button" disabled={busy} onClick={()=>void follow(target.slug,!profile.following.includes(target.slug))}>{profile.following.includes(target.slug)?(es?'Dejar de seguir':'Unfollow'):(es?'Seguir negocio':'Follow business')}</button>}<a href={businessLink('/sites/'+target.slug)}>{es?'Visitar negocio':'Visit business'}</a></section>}
+ {!profile&&<p>{es?'Tu acceso de WebFactory está autenticado, pero el perfil del Marketplace aún no se ha validado.':'Your WebFactory login is authenticated, but your Marketplace profile has not been validated yet.'}</p>}{profile?.restricted&&<p role="alert">{es?'Este perfil está restringido por revisión de elegibilidad. Contacta info@webfactorypr.com para revisión o eliminación. No envíes documentos de identidad.':'This profile is restricted for eligibility review. Contact info@webfactorypr.com for review or deletion. Do not send identity documents.'}</p>}{profile?.needsAcceptance&&!profile.restricted&&<form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const r=await marketplaceRequest('profile',{action:'accept_policy',revision:profile.revision,adult,acceptedTerms:accepted,policyVersion:CONSUMER_POLICY_VERSION});setProfile(r.profile);setAdult(false);setAccepted(false)})}}><h2>{es?'Completa tu cuenta':'Complete your account'}</h2><p>{es?'Tu acceso de WebFactory no crea automáticamente un perfil del Marketplace. Confirma tu elegibilidad y acepta los términos para activarlo.':'Your WebFactory login does not automatically create a Marketplace profile. Confirm eligibility and accept the terms to activate it.'}</p><label className="mk-terms"><input type="checkbox" required checked={adult} onChange={e=>setAdult(e.target.checked)}/>{es?'Tengo 18 años o más.':'I am 18 or older.'}</label><label className="mk-terms"><input type="checkbox" required checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms">{es?'Términos':'Terms'}</a>{es?' y la ':' and '}<a href="/privacy">{es?'Privacidad':'Privacy Policy'}</a>.</span></label><button disabled={busy}>{es?'Continuar':'Continue'}</button><a href="/">{es?'Explorar sin perfil':'Browse without a profile'}</a></form>}{loading?<p role="status">{es?'Cargando tu perfil…':'Loading your profile…'}</p>:profile&&!profile.needsAcceptance&&!profile.restricted&&<>{target&&view==='inicio'&&<section className="mk-linked-business">
+  <BusinessRow business={target} slug={target.slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action={accountAction==='seguir'?'follow':accountAction==='guardar'?'favorite':undefined}/>
+  <a href={businessLink('/sites/'+target.slug)}>{es?'Visitar negocio':'Visit business'}</a>
+ </section>}
  {view==="inicio"&&<><section className="cs-discovery"><h2>Marketplace</h2><MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>{const next=normalizeMarketplaceFilters(value);setDraft(next);setFilters(next)}} submit={e=>{e.preventDefault();setFilters(normalizeMarketplaceFilters(draft))}}/><div className="cs-discovery-options">{searching&&<button onClick={()=>{setFilters(emptyMarketplaceFilters);setDraft(emptyMarketplaceFilters)}}>{es?'Limpiar filtros':'Clear filters'}</button>}</div></section><h2>{es?'Promociones':'Promotions'}</h2>{availability.available?<PromotionStream es={es} filters={filters} accountProfile={profile} onProfile={setProfile}/>:availability.notice}</>}
  {view==="inicio"&&availability.available&&!directoryError&&<ConsumerFeed searching={searching} lang={lang} profile={profile} directory={searching?directory.filter(b=>matchesBusiness(filters,b)):directory} busy={busy} loading={directoryLoading} onFollow={follow} onSave={favorite}/>}
- {view==="siguiendo"&&<section id="siguiendo"><h2>{es?'Negocios que sigo':'Businesses I follow'}</h2><input className="cs-search" type="search" aria-label={es?'Buscar negocios seguidos':'Search followed businesses'} placeholder={es?'Buscar negocio':'Search businesses'} value={followingQuery} onChange={e=>setFollowingQuery(e.target.value)}/>{!followed.length&&<p role="status">{followingQuery?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no sigues negocios.':'You are not following any businesses yet.')}</p>}{followed.map(({slug,b})=><div key={slug} className="cs-follow"><a href={businessLink('/negocios/'+encodeURIComponent(slug))}>{b?.logoUrl?<img src={b.logoUrl} alt="" loading="lazy"/>:<Store size={36}/>}<span><strong>{b?businessName(b,lang):slug}</strong><small>{b?.municipalities.join(' · ')}</small></span></a><button disabled={busy} onClick={()=>void follow(slug,false)}>{es?'Dejar de seguir':'Unfollow'}</button></div>)}</section>}{view==="perfil"&&<section id="perfil" className="mk-edit-profile"><h2>{es?'Cuenta':'Account'}</h2><form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const changes=photo===undefined?{}:{photo:photo?await prepareConsumerPhoto(photo):''};const r=await marketplaceRequest(photo?'profile?photo=1':'profile',{action:'profile',name,municipality:town,revision:profile.revision,...changes});setProfile(r.profile);setPhoto(undefined);setMessage(es?'Perfil guardado.':'Profile saved.')})}}><ConsumerPhotoField lang={lang} saved={profile.photo} draft={photo} onChange={setPhoto} disabled={busy}/><label>{es?'Nombre':'Name'}<input value={name} maxLength={100} autoComplete="name" onChange={e=>setName(e.target.value)} required/></label><label>{es?'Municipio':'Municipality'}<select value={town} onChange={e=>setTown(e.target.value)}><option value="">{es?'Sin seleccionar':'Not selected'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label><button disabled={busy}>{es?'Guardar perfil':'Save profile'}</button></form>{user.email&&<AccountSecurity email={user.email} es={es} token={emailToken}/>}</section>}{view==="me-gusta" &&<section id="me-gusta"><PromotionStream es={es} collection="likedPromotions" accountProfile={profile} onProfile={setProfile}/></section>}{view==="favoritos"&&<section id="favoritos" className="mk-account-favorites"><PromotionStream es={es} collection="savedPromotions" accountProfile={profile} onProfile={setProfile}/><h2>{es?'Mis favoritos':'My favorites'}</h2>{profile.favorites.length===0?<p>{es?'Usa el icono de guardar en un negocio para añadirlo aquí.':'Use the save icon on a business to add it here.'}</p>:<>{profile.favorites.map(slug=>{const b=directory.find(b=>b.slug===slug);return <div className="mk-account-target" key={slug}>{b?<MarketplaceBusinessCard business={b} lang={lang}/>:<p>{es?'Negocio no disponible en esta selección del directorio.':'Business unavailable in this directory selection.'}</p>}<button className="mk-account-button" disabled={busy} onClick={()=>void favorite(slug,false)}>{es?'Quitar de favoritos':'Remove from favorites'}</button></div>})}</>}</section>}</>}
+ {view==="siguiendo"&&<section id="siguiendo"><h2>{es?'Negocios que sigo':'Businesses I follow'}</h2><ExpandSearch es={es} label={es?'Buscar negocios seguidos':'Search followed businesses'} value={followingQuery} change={setFollowingQuery}/>{!followed.length&&<p role="status">{followingQuery?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no sigues negocios.':'You are not following any businesses yet.')}</p>}{followed.map(({slug,b})=><BusinessRow key={slug} business={b} slug={slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action="follow"/>)}</section>}{view==="perfil"&&<section id="perfil" className="mk-edit-profile"><h2 className="cc-title"><a className="cc-back" href="#mi-perfil"><ArrowLeft/>{es?'Cuenta':'Account'}</a>
+ <button type="button" disabled={busy} aria-label={es?'Recargar perfil':'Reload profile'} onClick={()=>setReload(reload+1)}><RefreshCw size={19}/></button></h2><form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const changes=photo===undefined?{}:{photo:photo?await prepareConsumerPhoto(photo):''};const r=await marketplaceRequest(photo?'profile?photo=1':'profile',{action:'profile',name,municipality:town,revision:profile.revision,...changes});setProfile(r.profile);setPhoto(undefined);confirmAction('profile',es)})}}><ConsumerPhotoField name={name} lang={lang} saved={profile.photo} draft={photo} onChange={setPhoto} disabled={busy}/><label>{es?'Nombre':'Name'}<input value={name} maxLength={100} autoComplete="name" onChange={e=>setName(e.target.value)} required/></label><label>{es?'Municipio':'Municipality'}<select value={town} onChange={e=>setTown(e.target.value)}><option value="">{es?'Sin seleccionar':'Not selected'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label><button disabled={busy}>{es?'Guardar perfil':'Save profile'}</button></form>{user.email&&<AccountSecurity panel email={user.email} es={es} token={emailToken}/>}</section>}{view==="me-gusta" &&<section id="me-gusta">
+ <CollectionTabs es={es} title={es?'Me gusta':'My likes'} first={es?'Productos y servicios':'Products & services'} counts={[profile.likedItems?.length||0,profile.likedPromotions?.length||0]}>
+ <CatalogLikes key={user.id} es={es} profile={profile} busy={busy} onProfile={setProfile} remove={ref=>void run(async()=>{const r=await marketplaceRequest('profile',{action:'like_item',...ref,saved:false,revision:profile.revision});setProfile(r.profile)})}/><PromotionStream es={es} collection="likedPromotions" accountProfile={profile} onProfile={setProfile}/></CollectionTabs></section>}{view==="favoritos"&&<section id="favoritos" className="mk-account-favorites"><CollectionTabs es={es} title={es?'Guardados':'Saved'} first={es?'Negocios':'Businesses'} counts={[profile.favorites.length,profile.savedPromotions?.length||0]}>
+ <div>{profile.favorites.length===0?<CollectionEmpty icon={Bookmark} es={es} title={es?'Sin negocios guardados':'No saved businesses'}>{es?'Usa el icono de guardar en un negocio para añadirlo aquí.':'Use the save icon on a business to add it here.'}</CollectionEmpty>:<>
+ <ExpandSearch es={es} label={es?'Buscar guardados':'Search saved businesses'} value={savedSearch} change={setSavedSearch}/>
+ {!savedBusinesses.length&&<p role="status">{es?'Sin resultados':'No matches'}</p>}
+ {savedBusinesses.map(({slug,b})=><BusinessRow key={slug} business={b} slug={slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action="favorite"/>)}</>}</div>
+ <PromotionStream es={es} collection="savedPromotions" accountProfile={profile} onProfile={setProfile}/>
+ </CollectionTabs></section>}</>}
 
  {profileReady&&view==='resenas'&&profile&&<ExperienceReviews key={user?.id} es={es} alias={profile.name}/>}
  {profileReady&&view==="publicidad"&&<section id="mc-campaigns"><MarketplaceAdvertising key={user?.id} external account={user.id} lang={lang}/></section>}
- {((profileReady&&view==="perfil")||profile?.restricted)&&profile&&<section className={profileReady?"mk-profile-privacy":undefined}><h2>{es?'Privacidad del perfil':'Profile privacy'}</h2><p>{es?'Eliminar el perfil borra tu nombre de perfil, municipio, favoritos y seguimiento del Marketplace. No elimina tu cuenta compartida de acceso, negocios, reservas o registros de pagos.':'Deleting the profile erases your Marketplace profile name, municipality, favorites and following. It does not delete your shared login account, businesses, bookings or payment records.'}</p>{['delete_profile','minor_review'].map(action=><button key={action} className={profileReady?"mk-profile-row":"mk-account-button"} disabled={busy} onClick={()=>{if(!confirm(es?'¿Confirmar esta solicitud de privacidad?':'Confirm this privacy request?'))return;void run(async()=>{const r=await marketplaceRequest('profile',{action,revision:profile.revision,confirmation:action==='minor_review'?'REVIEW MINOR':'DELETE PROFILE'});setProfile(r.profile);setName('');setTown('');setMessage(es?'Solicitud registrada. Los datos del perfil fueron retirados.':'Request recorded. Profile data was removed.')})}}>{action==='delete_profile'?(es?'Eliminar perfil del Marketplace':'Delete Marketplace profile'):(es?'Reportar perfil de menor':'Report underage profile')}</button>)}</section>}{profileReady&&view==="perfil"&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={signOut}/>}{(!profileReady||view==="perfil"||error)&&<button className={profileReady&&view==="perfil"?"mk-profile-row":"mk-create-link"} disabled={busy} onClick={()=>setReload(reload+1)}>{es?'Recargar perfil':'Reload profile'}</button>}</section></div>}
+ {((profileReady&&view==="perfil")||profile?.restricted)&&profile&&<AccountPanel key={profile.restricted?"restricted":"privacy"} locked={busy} title={es?'Privacidad del perfil':'Profile privacy'} icon={LockKeyhole}><section className="mk-profile-privacy">{error&&<p role="alert">{error}</p>}<h2>{es?'Privacidad del perfil':'Profile privacy'}</h2><p>{es?'Eliminar el perfil borra tu nombre de perfil, municipio, favoritos y seguimiento del Marketplace. No elimina tu cuenta compartida de acceso, negocios, reservas o registros de pagos.':'Deleting the profile erases your Marketplace profile name, municipality, favorites and following. It does not delete your shared login account, businesses, bookings or payment records.'}</p>{['delete_profile','minor_review'].map(action=><button key={action} className={profileReady?"mk-profile-row":"mk-account-button"} disabled={busy} onClick={()=>{if(!confirm(action==='delete_profile'?(es?'¿Eliminar tu perfil del Marketplace? Tu cuenta de acceso se conservará.':'Delete your Marketplace profile? Your login account will be kept.'):(es?'¿Reportar este perfil como menor de edad?':'Report this profile as underage?')))return;void run(async()=>{const r=await marketplaceRequest('profile',{action,revision:profile.revision,confirmation:action==='minor_review'?'REVIEW MINOR':'DELETE PROFILE'});setProfile(r.profile);setName('');setTown('');setMessage(es?'Solicitud registrada. Los datos del perfil fueron retirados.':'Request recorded. Profile data was removed.')})}}>{action==='delete_profile'?(es?'Eliminar perfil del Marketplace':'Delete Marketplace profile'):(es?'Reportar perfil de menor':'Report underage profile')}</button>)}</section></AccountPanel>}{profileReady&&view==="perfil"&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={signOut}/>}{(!profileReady||(view!=="perfil"&&error))&&<button className={profileReady&&view==="perfil"?"mk-profile-row":"mk-create-link"} disabled={busy} onClick={()=>setReload(reload+1)}>{es?'Recargar perfil':'Reload profile'}</button>}</section></div>}
  {directoryError&&view!=='publicidad'&&<div className="mk-account-message" role="alert"><p>{es?'No pudimos cargar los negocios. Tus favoritos se conservan.':'We could not load businesses. Your favorites are preserved.'}</p><button type="button" onClick={()=>setDirectoryRetry(value=>value+1)}>{es?'Reintentar directorio':'Retry directory'}</button></div>}{message&&<p className="mk-account-message" role="status">{message}</p>}{error&&<p className="mk-account-message" role="alert">{error}</p>}
  </main></div>
 }

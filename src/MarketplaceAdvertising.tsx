@@ -8,7 +8,7 @@ import {PortalPanel} from './PortalPanel'
 import './content-claims-console.css'
 type Daily=Record<string,{views:number;clicks:number;likes?:number;saves?:number;shares?:number}>
 export type LinkedPromotion={days?:Daily;brand?:string;destination?:string;category?:string;id:string;title:string;municipalities:string[];body:string;media:PostMedia[];endsAt:number}
-export type Campaign={hasSession?:boolean;municipality?:string;category?:string;paidAt?:number;days?:Daily;promotion?:string;destination?:string;media?:PostMedia[];id:string;siteId:string;slug:string;brand?:string;title:string;body:string;status:string;moderation:string;revision:number;offer:{amount:number;days:number;terms:string};endsAt:number|null;reason:string}
+export type Campaign={hasSession?:boolean;municipality?:string;category?:string;paidAt?:number;days?:Daily;promotion?:string;destination?:string;media?:PostMedia[];id:string;siteId:string;slug:string;brand?:string;title:string;body:string;status:string;revision:number;offer:{amount:number;days:number;terms:string};endsAt:number|null}
 export async function adRequest(query:string,body?:Record<string,unknown>){return requestJson('/.netlify/functions/marketplace-ads'+query,{method:body?'POST':'GET',...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})},{requireOk:true})}
 
 export default function MarketplaceAdvertising({siteId='',slug='',external=false,account,lang}:{account?:string;siteId?:string;slug?:string;external?:boolean;lang:'es'|'en'}){

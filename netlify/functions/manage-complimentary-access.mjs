@@ -20,6 +20,8 @@ export default async (req) => {
       throw Object.assign(new Error("This client does not currently have complimentary access."), { status: 409 });
     }
 
+    if (payload.revision !== undefined && payload.revision !== site.revision)
+      throw Object.assign(new Error("Business changed. Review the current plan."), {status:409});
     const servicePlan = createSubscriptionRequiredServicePlan({
       revokedBy: administrator.email,
       previousPlan: site.servicePlan,
@@ -27,7 +29,7 @@ export default async (req) => {
     const updated = await patchClientSite(siteId, {
       status: "subscription_required",
       servicePlan,
-    });
+    }, {expectedRevision:site.revision});
     return Response.json({
       ok: true,
       siteId: updated.siteId,

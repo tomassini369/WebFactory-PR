@@ -1,7 +1,7 @@
 import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {consumerKey,directoryEntry,discoverableSite,publicConsumer,readDirectory,updateConsumer,recordConsumerConsent} from './marketplace.mjs';
+import {consumerKey,likedPage,directoryEntry,discoverableSite,publicConsumer,readDirectory,updateConsumer,recordConsumerConsent} from './marketplace.mjs';
 import {consumerRegistration} from './consumer-registration.mjs';
 import {authorizeSiteUser} from './client-auth.mjs';
 const site=(patch={})=>({siteId:'test-business',slug:'test-business',status:'active',business:{name:'Directory test business',category:'Barbería',locations:[{name:'Local',address:'Arecibo, PR',mapsUrl:'https://maps.google.com/?q=Arecibo'}]},servicePlan:{billingModel:'complimentary'},members:[{email:'private@example.invalid',role:'owner'}],googleCalendar:{refreshToken:'SECRET'},businessEmail:{refreshToken:'SECRET'},catalog:[{id:'service',name:'Published service',price:20,active:true},{id:'hidden',active:false}],...patch});
@@ -187,4 +187,24 @@ test('verified shared accounts enter the profile only after successful registrat
  assert.deepEqual(await result.json(),{ok:true,confirmationRequired:false});
  assert.equal(sent.length,1);
  assert.match(sent[0].subject,/bienvenida/);
+});
+
+test('catalog likes are private, tenant scoped, revision checked and removable after unpublishing',async()=>{
+ const store=memory(),user={id:'consumer'},key=consumerKey(user.id);
+ await store.setJSON(key,{consent:{version:CONSUMER_POLICY_VERSION},revision:0,likedPromotions:['promo']},{onlyIfNew:true});
+ const like=(patch={},business=site())=>updateConsumer(store,user,{action:'like_item',siteId:'test-business',slug:'test-business',itemId:'service',saved:true,revision:0,...patch},async()=>business);
+ await assert.rejects(like({siteId:'foreign'}),{status:404});
+ await assert.rejects(like({itemId:'hidden'}),{status:404});
+ await assert.rejects(like({},site({features:{services:false}})),{status:404});
+ await like();
+ await assert.rejects(like(),{status:409});
+ const p=await like({revision:1});
+ assert.deepEqual(p.likedItems,[{siteId:'test-business',itemId:'service'}]);
+ assert.deepEqual(p.likedPromotions,['promo']);
+ assert.equal(await store.get(consumerKey('other')),null);
+ const cards=await likedPage(p,0,async()=>site({slug:'changed'}));
+ assert.equal(cards[0].card.slug,'changed');
+ assert(!JSON.stringify(cards).includes('SECRET'));
+ assert.equal((await likedPage(p,0,async()=>null))[0].card,null);
+ assert.deepEqual((await like({revision:2,saved:false},null)).likedItems,[]);
 });

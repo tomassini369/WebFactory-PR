@@ -18,8 +18,69 @@ body{overflow-x:hidden;background:
   radial-gradient(ellipse at 8% 0%,rgba(60,134,246,.055),transparent 32rem),
   var(--wf-page)}
 button,a,input,select,textarea{ -webkit-tap-highlight-color:transparent }
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{
-  outline:3px solid rgba(60,134,246,.46)!important;outline-offset:3px!important
+/* Match focus to the control surface. Keep selection, training and validation
+   independent of ordinary focus. Inset outlines do not move adjacent fields. */
+:is(button,a,summary):focus-visible{
+  outline:2px solid currentColor;
+  outline-offset:-3px;
+}
+html body #root :is(input,select,textarea):focus:not(:where(
+  [type=checkbox],[type=radio],[type=range],[type=file],
+  [aria-invalid=true],:user-invalid,[data-invalid=true],
+  .wf-training *,.wf-training-session *,[data-page-field],[data-page-edit],
+  :is(.wf-login-form,.mk-auth-form,.ca-login,.wfa-login,.mk-auth-card):has([role=alert],.ca-error,.wfa-alert) *
+)){
+  outline:2px solid currentColor!important;
+  outline-offset:-3px!important;
+  caret-color:currentColor;
+}
+html body #root :is(input,select,textarea):is([aria-invalid=true],:user-invalid,[data-invalid=true]):focus-visible,
+html body #root :is(.wf-login-form,.mk-auth-form,.ca-login,.wfa-login,.mk-auth-card):has([role=alert],.ca-error,.wfa-alert) input:focus-visible{
+  outline:3px solid rgba(60,134,246,.46)!important;
+  outline-offset:3px!important;
+}
+/* Keep browser autofill paint and all error colors intact. */
+html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-pay-card,.wf-field,.wf-ai-body,.template-customer-grid)
+  :is(input,select,textarea):focus:not(:is([type=checkbox],[type=radio],[type=range],[type=file],.portal-password-field input,[aria-invalid=true],:user-invalid,[data-invalid=true],:autofill,
+    :is(.wf-login-form,.ca-login,.wfa-login,.mk-auth-card):has([role=alert],.ca-error,.wfa-alert) *)){
+  box-shadow:none!important;
+  border-color:currentColor!important;
+}
+@supports selector(:has(input:focus)){
+  /* The public search is one pill. In the profile its grid uses display:contents
+     and each of its three labels forms its own control. */
+  html body #root :is(
+    .mk-search:not(.cs-discovery *):has(.mk-query-field input:focus),
+    .cs-discovery :is(.mk-query-field,.mk-search-category):has(:is(input,select):focus),
+    .mk-municipality:has(select:focus),.cc-search:has(input:focus),
+    .wf-contact-input:has(input:focus),.portal-password-field:has(input:focus),
+    .ca-public-site-field:has(input:focus)
+  ):not(:has([aria-invalid=true],:user-invalid,[data-invalid=true])):not(:where(
+    :is(.wf-login-form,.mk-auth-card,.ca-login,.wfa-login):has([role=alert],.ca-error,.wfa-alert) *
+  )){
+    outline:2px solid var(--wf-field-outline,currentColor)!important;
+    outline-offset:-2px!important;
+  }
+  .cs-discovery .mk-query-field{
+    --wf-field-outline:var(--action-text);
+  }
+  html body #root :is(.mk-query-field,.cs-discovery .mk-search-category,.mk-municipality,
+    .cc-search,.wf-contact-input,.portal-password-field,.ca-public-site-field)
+    :is(input,select):focus:not(:where([aria-invalid=true],:user-invalid,[data-invalid=true],
+      :is(.wf-login-form,.mk-auth-card,.ca-login,.wfa-login):has([role=alert],.ca-error,.wfa-alert) *)){
+    outline:none!important;
+  }
+  html body #root :is(.portal-password-field,.ca-public-site-field):has(input:focus):not(:has([aria-invalid=true],:user-invalid,[data-invalid=true])):not(:where(
+    :is(.wf-login-form,.mk-auth-card,.ca-login,.wfa-login):has([role=alert],.ca-error,.wfa-alert) *
+  )){
+    border-color:currentColor!important;
+    box-shadow:none!important;
+  }
+}
+@media (prefers-reduced-motion:no-preference){
+  :where(.mk-query-field,.mk-search,.mk-search-category,.mk-municipality,.wf-contact-input,.portal-password-field){
+    transition:outline-color 150ms ease;
+  }
 }
 .route-loading{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--wf-muted)}
 .route-loading span{width:34px;height:34px;border:3px solid rgba(60,134,246,.16);border-top-color:var(--wf-blue);border-radius:50%;animation:wf-route-spin .8s linear infinite}

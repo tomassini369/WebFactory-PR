@@ -1,3 +1,4 @@
+import {useBusinessActions} from './BusinessActions'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {trackDirectoryDirections} from './marketplace-audience'
 import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
@@ -19,8 +20,13 @@ import {matchesCatalog,emptyMarketplaceFilters,marketplaceCategories,marketplace
 import './marketplace.css'
 type Language='es'|'en'
 export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>void;lang:Language;setLang:(lang:Language)=>void}){
- const [signedIn,setSignedIn]=useState(false)
- useEffect(()=>observePortalUser({onUser:user=>setSignedIn(Boolean(user))}),[])
+ const [userId,setUserId]=useState<string|null>()
+ const signedIn=Boolean(userId)
+ useEffect(()=>observePortalUser({
+  onUser:user=>setUserId(user?.mfa?.required&&!user.mfa.verified?null:user?.id??null),
+  onError:()=>setUserId(null)
+ }),[])
+ const {controls,notice}=useBusinessActions(userId,lang==='es')
  const bottomNav=useRef<HTMLElement>(null)
  useLayoutEffect(()=>{
   const nav=bottomNav.current
@@ -84,7 +90,8 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
     </section>
     <section hidden={offers} className="mk-featured" aria-labelledby="descubrir"><div className="mk-section-heading"><h2 ref={results} id="descubrir" tabIndex={-1}>{es?'Negocios':'Businesses'}</h2>{!businesses&&<a href="#feed-negocios" aria-label={es?'Ver negocios':'View businesses'}><ChevronRight/></a>}</div>
 
-    {loading?<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail={businesses?undefined:'directory'}/>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:!availability.available?availability.notice:visible.length?(businesses?<div className="mk-directory-feed">{visible.map(b=><div key={b.slug}><BusinessFeedPost business={b} lang={lang} items={b.services.filter(i=>matchesCatalog(filters,b.slug,i))}/>
+    {notice&&<p role="status">{notice}</p>}
+    {loading?<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail={businesses?undefined:'directory'}/>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:!availability.available?availability.notice:visible.length?(businesses?<div className="mk-directory-feed">{visible.map(b=><div key={b.slug}><BusinessFeedPost {...controls} business={b} lang={lang} items={b.services.filter(i=>matchesCatalog(filters,b.slug,i))}/>
       {eligibleOffers.filter(p=>p.slug===b.slug).map(p=><a className="mk-organic-link" key={p.id} href={'/?promo='+encodeURIComponent(p.id)+'#promociones'}>{p.title}<ChevronRight size={18}/></a>)}</div>)}</div>:
      <div className="mk-feed-rail mk-directory-rail">{visible.map(b=>{
       const img=b.heroUrl||b.services.find(i=>i.imageUrl)?.imageUrl||b.logoUrl

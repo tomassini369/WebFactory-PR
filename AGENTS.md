@@ -4,6 +4,17 @@ This repository's authoritative visual contract is `DESIGN.md`, together with
 `docs/design/DESIGN-PORTALS.md` and `docs/design/DESIGN-TEMPLATES.md`.
 The product is the existing V3 WebFactory PR SaaS, not a greenfield redesign.
 
+## Modern Web Guidance for every frontend task
+
+Always read `.agents/skills/modern-web-guidance/SKILL.md` before editing
+HTML, CSS, browser JavaScript or TypeScript, including React components.
+Search for the relevant browser capability and retrieve matching guidance
+before implementation. Check the result against the guidance and test Safari
+on iPhone, accessibility and fallbacks alongside the existing design rules.
+Use generic queries only. Keep this development tool out of client bundles
+and tenant MCP tools. If npm is unavailable, retry offline with the pinned
+version and document any unavailable checks. Backend-only tasks are exempt.
+
 ## Required for work on UI, UX, marketing copy, layouts or design tokens
 
 1. Read `DESIGN.md` and the relevant page's existing styles/components first.
@@ -102,6 +113,30 @@ without restoring clock/salary controls or using attendance for booking slots.
 Run the existing browser-workforce entry point as the retirement regression,
 plus the commercial-access, training, POS/kiosk and booking security suites.
 
+## Development efficiency (Ponytail principles)
+
+- Start with the requested outcome and a way to verify it. Check whether
+  configuration, an existing feature, a shared component or a standard library
+  already solves it. Prefer the smallest complete change. Avoid unrelated
+  rewrites, speculative abstractions, duplicate paths and needless dependencies.
+- For a focused change, read only the relevant source and tests. For complex
+  cross-system work use `wf_connection` to identify an existing platform-admin
+  connection with `webfactory.read` before using `wf_graph_context`. A display
+  label is not proof of access. Start with a small query and expand only as needed.
+  Verify graph findings against current source and production. If startup times
+  out, wait briefly and retry the read once, then use targeted repository reads.
+  Never retry a denied grant as a transient failure or broaden permissions.
+- Reuse verified findings while their inputs and revision remain current.
+  Request focused diffs and short log excerpts. Report changes, evidence and
+  unresolved risks without repeating prior summaries or exposing private data.
+- Reproduce defects, add a focused regression check and run relevant tests.
+  Expand coverage for shared code and high-impact flows. Preserve all required
+  build, preview, security, accessibility, error handling and authorization
+  checks. Never trade correctness for fewer lines or tokens.
+- Measure efficiency only on comparable completed tasks. Include retries,
+  failures and rework. Distinguish input from output tokens when usage is
+  available. Do not claim savings from shorter code alone.
+
 ## Background refresh and replacing existing code
 
 - Trace the active implementation and its callers before adding a replacement.
@@ -121,3 +156,20 @@ Keep the configured QA account linked to the isolated test business on every
 deploy preview. Verify the existing account can open the business portal before
 sign-off. Never create a replacement identity or copy production memberships,
 credentials or transactions into a preview.
+
+## On-demand quality checks
+Use the selection guide in tools/quality/README.md for relevant development
+requests. Reuse the existing Node tests, Playwright and design checks. When
+investigating a defect, reproduce first, add a regression check, fix the cause
+and rerun the same scenario. Review React rendering and accessibility for UI
+changes. Compare screenshots only against approved references. Treat unused
+code reports as leads. Do not remove code or weaken tests to silence a tool.
+Keep these checks local and on demand. Do not schedule agents, add paid services
+or ship development tools to tenants. Separate projects use their own rules
+and authorization. Independent MCP guidance grants no repository access.
+
+## Private independent development
+Keep this repository in WebFactory mode. Only use independent development in
+an explicitly selected external project with separate GitHub authorization.
+Follow the independent instructions in tools/quality/README.md. Never use a
+WebFactory grant as proof of repository access or forward it to providers.

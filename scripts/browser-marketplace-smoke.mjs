@@ -53,8 +53,12 @@ async function checkAccessibility(page){
 }
 try{
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
-  const context=await browser.newContext({viewport:{width,height:width===320?740:900},reducedMotion:'reduce',serviceWorkers:'block',...(engine==='webkit'?{hasTouch:true}:{})})
-  await context.addInitScript(({theme,lang})=>{if(window.top!==window)return;localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-language',lang)},{theme,lang})
+  const context=await browser.newContext({viewport:{width,height:width===320?740:900},timezoneId:'UTC',reducedMotion:'reduce',serviceWorkers:'block',...(engine==='webkit'?{hasTouch:true}:{})})
+  // Exercise the scheduled default on both sides of the local 06:00 / 19:00 boundary.
+  const now=new Date()
+  now.setUTCHours(theme==='light'?12:21,0,0,0)
+  await context.clock.setFixedTime(now)
+  await context.addInitScript(lang=>{if(window.top===window)localStorage.setItem('webfactory-language',lang)},lang)
   const page=await context.newPage(),errors=[],functions=[],media=[]
   page.on('pageerror',error=>errors.push(error.message))
   page.on('request',request=>{if(request.url().includes('/.netlify/functions/'))functions.push(request);if(/webfactory-hero|HomePage-[^/]+\.(js|css)/.test(request.url()))media.push(request.url())})
@@ -173,10 +177,30 @@ try{
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'})
  await context.addInitScript(()=>{if(window.top!==window)return;localStorage.setItem('webfactory-language','es')})
  const page=await context.newPage(),errors=[];let documents=0
+ // Let mocked session reads finish before WebKit leaves the route.
+ const pendingSessions=new Set()
+ page.on('request',request=>{
+  if(new URL(request.url()).pathname==='/.netlify/functions/portal-session')pendingSessions.add(request)
+ })
+ const settled=request=>pendingSessions.delete(request)
+ page.on('requestfinished',settled)
+ page.on('requestfailed',settled)
+ const waitForSessions=async()=>{
+  // getUser holds this lock across both refresh POST and session GET.
+  // A snapshot of pending requests can be empty between the two.
+  await page.evaluate(async()=>{if(navigator.locks)await navigator.locks.request('webfactory-auth-refresh',()=>{})})
+  await Promise.all([...pendingSessions].map(async request=>(await request.response())?.finished()))
+ }
  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())documents++})
  await page.route('**/.netlify/functions/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,user:null,entries:[],truncated:false})}))
  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root').waitFor();const baseline=documents
- await page.keyboard.press('Tab');assert(await page.locator('.mk-skip').evaluate(node=>node===document.activeElement));await page.keyboard.press('Enter');assert(await page.locator('#marketplace-content').evaluate(node=>node===document.activeElement))
+ // The route shell mounts before the intro releases keyboard access.
+ await page.locator('.mk-skip').waitFor({state:'attached'})
+ await page.waitForFunction(()=>document.querySelector('.mk-skip')?.closest('[inert]')===null)
+ await page.keyboard.press('Tab')
+ assert(await page.locator('.mk-skip').evaluate(node=>node===document.activeElement))
+ await page.keyboard.press('Enter')
+ await page.locator('#marketplace-content:focus').waitFor({state:'attached'})
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
@@ -197,13 +221,13 @@ try{
  await page.locator('.wf-membership-toggle').click();assert.equal(await page.locator('.wf-membership-toggle').getAttribute('aria-expanded'),'false')
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/crear')
  await page.getByRole('tab').first().click();await page.locator('.wf-demo-product button').click();assert.match(await page.locator('.wf-demo-total').innerText(),/29/)
- await page.locator('.wf-public-login').click();await page.locator('input[type="email"]').waitFor();await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor();assert.equal(documents,baseline)
+ await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor();assert.equal(documents,baseline)
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
- await page.goBack();await page.locator('input[type="email"]').waitFor();await page.goBack();await page.locator('.wf-premium-home').waitFor();await page.goBack();await page.locator('.mk-root').waitFor()
- await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-premium-home').waitFor();await noOverflow(page)
+ await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.goBack();await page.locator('.wf-premium-home').waitFor();await page.goBack();await page.locator('.mk-root').waitFor()
+ await waitForSessions();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-premium-home').waitFor();await noOverflow(page)
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
  assert.equal(await page.locator('.wf-hero-media video').count(),0)
- await page.emulateMedia({reducedMotion:'no-preference'});await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('.wf-hero-media video').waitFor();assert.equal(await page.locator('.wf-hero-media video source').first().getAttribute('src'),'/media/webfactory-hero-original.mp4')
- await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
+ await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('.wf-hero-media video').waitFor();assert.equal(await page.locator('.wf-hero-media video source').first().getAttribute('src'),'/media/webfactory-hero-original.mp4')
+ await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

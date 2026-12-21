@@ -1,3 +1,6 @@
+import {confirmAction} from './confirmation'
+import {orderedRows} from '../shared/page-carousels.mjs'
+import {pageGallery} from '../shared/page-gallery.mjs'
 import {currentVisit,trackBookingStart,useMarketplaceAudience} from './marketplace-audience'
 import {useConsumerReturn} from './ConsumerReturn'
 import BuyerReceipt, { demoReceipt } from './BuyerReceipt'
@@ -43,7 +46,7 @@ const formatHours=(hours:any,lang:'es'|'en')=>{
   return `${label(first[0])}–${label(last[0])} · ${first[1].open}–${first[1].close}`
 }
 
-export default function ClientStorefront({slug,previewSite,previewLanguage='en'}:{slug:string;previewSite?:StorefrontSite;previewLanguage?:'es'|'en'}){
+export default function ClientStorefront({slug,previewSite,previewLanguage='en',onPageEdit}:{onPageEdit?:import('./TemplateLayout').PageEdit;slug:string;previewSite?:StorefrontSite;previewLanguage?:'es'|'en'}){
   const flyToCart = useFlyToCart()
   useMarketplaceAudience(previewSite?undefined:slug)
   const [site,setSite]=useState<StorefrontSite|null>(previewSite||null)
@@ -158,7 +161,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en'}
     setCart(current=>{const found=current.find(row=>row.id===line.id);if(found)return current.map(row=>row.id===line.id?{...row,quantity:Math.min(20,row.quantity+line.quantity)}:row);const next=[...current];next.splice(Math.min(index,next.length),0,line);return next})
     setRemoved(null)
   }
-  const copyTracking=async()=>{try{await navigator.clipboard.writeText(trackingUrl);setCopyStatus(lang==='es'?'Copiado':'Copied')}catch{setCopyStatus(lang==='es'?'No se pudo copiar. Mantén pulsado el enlace para copiarlo.':'Could not copy. Press and hold the link to copy it.')}}
+  const copyTracking=async()=>{try{await navigator.clipboard.writeText(trackingUrl);setCopyStatus('');confirmAction('link',lang==='es','storefront')}catch{setCopyStatus(lang==='es'?'No se pudo copiar. Mantén pulsado el enlace para copiarlo.':'Could not copy. Press and hold the link to copy it.')}}
   const teamBooking=site?.settings?.teamBookingEnabled===true
   const beginBooking=(item:Item,employeeId='')=>{
     if(site?.features.bookings===false)return
@@ -257,7 +260,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en'}
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
       setContact({name:'',email:'',phone:'',message:'',website:''})
-      setContactStatus(lang==='es'?'Mensaje enviado.':'Message sent.')
+      setContactStatus('');confirmAction('contact',lang==='es','storefront')
     }catch(e){setContactStatus(e instanceof Error?e.message:(lang==='es'?'No se pudo enviar.':'Could not send.'))}
   }
 
@@ -281,38 +284,40 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en'}
   const musicEligible=siteCanPublishMusic(site)
   const templateCopy=template?localizeTemplate(template,lang):undefined
   const heroImage=site.business.heroUrl||template?.heroImage||visibleCatalog.find(item=>item.imageUrl)?.imageUrl||''
-  const galleryImages:string[]=site.business.galleryUrls?.length?site.business.galleryUrls:(template?.gallery||[])
+  const hidden:string[]=site.business.hiddenSections||[]
+  const galleryImages=hidden.includes('gallery')?[]:pageGallery<string>(site.business.galleryUrls||[],template?.gallery||[],site.business.galleryLayout,site.design?.templateSlug)
   const hours=formatHours(site.hours,lang)
   const initials=(name:string)=>name.split(/\s+/).slice(0,2).map((part:string)=>part[0]||'').join('').toUpperCase()
   const {styles,visualStyle,primary,accent,accent2,cream}=templateAppearance(template,site.design)
 
+  const linkEditor=(field:string)=>previewSite&&onPageEdit?{'data-page-edit':field,onClick:(event:React.MouseEvent)=>{event.preventDefault();onPageEdit(field)}}:undefined
   const layoutConfig: TemplateConfig = {
     slug: template?.slug || 'custom', category: businessCategory || '', name: businessName, shortName: businessName,
     kicker: site.business.kicker || businessCategory || '', headline: site.business.headline || businessName,
     description: businessDescription || '', heroImage, gallery: galleryImages, location: site.business.address || '', phone: site.features.calls ? site.business.phone || '' : '', hours,
     accent, accent2, dark:primary, cream,
     features: [], items: visibleCatalog.map(item=>({id:item.id,type:item.type,name:itemName(item),description:itemDescription(item),price:item.price,image:item.imageUrl,appointment:item.requiresAppointment,employeeIds:site.employees.filter(employee=>employee.serviceIds.includes(item.id)).map(employee=>employee.id)})),
-    employees: site.employees.filter(employee=>employee.active!==false&&employee.name.trim()).map(employee=>({photoUrl:employee.photoUrl,id:employee.id,name:employee.name,role:employeeRole(employee),initials:initials(employee.name),services:employee.serviceIds.map(id=>site.catalog.find(item=>item.id===id)).filter((item):item is Item=>Boolean(item)).map(itemName)})),
+    employees: hidden.includes("team")?[]:orderedRows(site.employees.filter(employee=>employee.active!==false&&employee.name.trim()),site.business.carousels?.team,100).map(employee=>({photoUrl:employee.photoUrl,id:employee.id,name:employee.name,role:employeeRole(employee),initials:initials(employee.name),services:employee.serviceIds.map(id=>site.catalog.find(item=>item.id===id)).filter((item):item is Item=>Boolean(item)).map(itemName)})),
     bookingLabel: templateCopy?.bookingLabel||t.book, bookingEnabled: Boolean(site.features.bookings && visibleCatalog.some(item=>item.requiresAppointment)), cartEnabled: site.features.cart!==false,
     aboutTitle: site.business.aboutTitle || businessName, aboutText: site.business.aboutText || businessDescription || '', trust: [],
   }
   const layoutUi = {...templateUi[lang], catalogIntro:businessDescription, teamIntro:lang==='es'?'Conoce a nuestro equipo y sus servicios.':'Meet our team and explore their services.', aboutTemplate: t.about, livePreview: lang==='es'?'RESERVACIONES Y COMPRAS':'BOOKINGS AND SHOPPING', templateMode: businessName, bookingPreview:lang==='es'?'Reserva tu próxima visita':'Book your next visit', commercePreview: t.catalog, interactHint:businessDescription, availabilityReady:lang==='es'?'Consulta los horarios disponibles':'Explore available times', commerceReady:t.catalog}
   const startLayoutBooking=(item?:TemplateItem,employeeId?:string)=>{const service=item?visibleCatalog.find(entry=>entry.id===item.id):visibleCatalog.find(entry=>entry.requiresAppointment);if(service)beginBooking(service,employeeId)}
 
-  return <div className={`template-site client-template template-${site.design?.templateSlug||'custom'} visual-${visualStyle}`} style={styles}>
+  return <div data-wf-editing={previewSite && onPageEdit ? true : undefined} className={`template-site client-template template-${site.design?.templateSlug||'custom'} visual-${visualStyle}`} style={styles}>
     {!catalog&&!selectedItem&&!booking&&!checkoutOpen&&returnLink}
     {(receiptStatus||returnedFromCheckout)&&<div className="cs-tracking-banner" role="status">{receiptStatus||(lang==='es'?'Volviste de Stripe. Si sales antes de completar el pago, la orden puede seguir pendiente hasta que venza el enlace.':'You returned from Stripe. If you leave before completing payment, the order may stay pending until the link expires.')}</div>}
     {buyerReceipt&&<BuyerReceipt receipt={buyerReceipt} lang={lang} colors={{primary,secondary:accent}} timeZone={receiptTimeZone||site.settings?.timezone} onClose={()=>setBuyerReceipt(null)}/>}
-    <TemplateLayout config={layoutConfig} ui={layoutUi} language={lang} setLanguage={setLang} startBooking={startLayoutBooking} teamBooking={teamBooking} setCatalogOpen={setCatalog} setCartOpen={open=>{setBooking(null);setCheckoutOpen(open)}} cart={cart} logoUrl={site.business.logoUrl} locationHref={site.features.maps?site.business.mapsUrl:undefined} phoneHref={site.features.calls&&site.business.phone?`tel:${site.business.phone}`:undefined} catalogEnabled={site.features.products!==false||site.features.services!==false}
-      social={<TemplateSocialLinks links={socialLinks} lang={lang}/>}
-      music={musicEligible&&site.music?.tracks.length?<TemplateMusic key={site.siteId+':'+site.music.welcomeId} music={site.music} artist={businessName} lang={lang} allowAutoplay={!previewSite}/>:undefined}
+    <TemplateLayout storefront={previewSite?undefined:{siteId:site.siteId,slug:site.slug}} featured={site.business.carousels?.featured} musicAvailable={musicEligible} aboutUrls={site.business.aboutUrls} onPageEdit={previewSite?onPageEdit:undefined} hideAbout={hidden.includes('about')} config={layoutConfig} ui={layoutUi} language={lang} setLanguage={setLang} startBooking={startLayoutBooking} teamBooking={teamBooking} setCatalogOpen={setCatalog} setCartOpen={open=>{setBooking(null);setCheckoutOpen(open)}} cart={cart} logoUrl={site.business.logoUrl} locationHref={site.features.maps?site.business.mapsUrl:undefined} phoneHref={site.features.calls&&site.business.phone?`tel:${site.business.phone}`:undefined} catalogEnabled={site.features.products!==false||site.features.services!==false}
+      social={!hidden.includes('social')&&<TemplateSocialLinks links={socialLinks} lang={lang}/>}
+      music={!hidden.includes('music')&&musicEligible&&site.music?.tracks.length?<TemplateMusic key={site.siteId+':'+site.music.welcomeId} music={site.music} artist={businessName} lang={lang} allowAutoplay={!previewSite}/>:undefined}
       map={site.features.maps && (site.business.address || site.business.mapsUrl) ? <TemplateMap location={site.business.address||''} mapsUrl={site.business.mapsUrl} language={lang}/> : undefined}
       extraSections={locations.length>0&&<section className="template-section cs-locations" id="locations"><div className="template-section-heading"><div><small>{lang==='es'?'VISÍTANOS':'VISIT US'}</small><h2>{lang==='es'?'Nuestras localidades':'Our locations'}</h2></div></div><div className="cs-location-grid">{locations.map(location=><article data-audience-location={location.id} key={location.id}><h3>{location.name}</h3>{location.address&&<p>{location.address}</p>}{location.phone&&<a href={`tel:${location.phone}`}>{location.phone}</a>}{location.mapsUrl&&<p><a href={location.mapsUrl} target="_blank" rel="noreferrer">Google Maps ↗</a></p>}</article>)}</div></section>}
       contact={<div className="cs-contact-grid">
           <div className="cs-contact-links">
-            {site.features.calls&&site.business.phone&&<a href={`tel:${site.business.phone}`}>☎ {site.business.phone}</a>}
-            {site.business.email&&<a href={`mailto:${site.business.email}`}>✉ {site.business.email}</a>}
-            {site.features.maps&&site.business.mapsUrl&&<a href={site.business.mapsUrl} target="_blank" rel="noreferrer">Google Maps ↗</a>}
+            {site.features.calls&&site.business.phone&&<a {...linkEditor('phone')} href={`tel:${site.business.phone}`}>☎ {site.business.phone}</a>}
+            {site.business.email&&<a {...linkEditor('email')} href={`mailto:${site.business.email}`}>✉ {site.business.email}</a>}
+            {site.features.maps&&site.business.mapsUrl&&<a {...linkEditor('mapsUrl')} href={site.business.mapsUrl} target="_blank" rel="noreferrer">Google Maps ↗</a>}
           </div>
           {site.features.form&&<form className="cs-contact-form" onSubmit={submitContact}>
             <input aria-label={lang==='es'?'Nombre':'Name'} autoComplete="name" maxLength={180} placeholder={lang==='es'?'Nombre':'Name'} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})} required/>
@@ -329,7 +334,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en'}
       footer={<footer className="template-footer"><div><strong>{businessName}</strong><span>{businessCategory}</span></div><nav><a href="#template-top">{lang==='es'?'Inicio':'Home'}</a><a href="#contact">{t.contact}</a><BusinessPolicies policies={site.business.policies} lang={lang} businessName={businessName}/></nav></footer>}
     />
 
-    <AnimatedOverlay open={Boolean(catalog)}>{catalog&&<div className="template-modal-backdrop" style={{visibility:selectedItem || booking || checkoutOpen ? 'hidden' : undefined}} aria-hidden={Boolean(selectedItem || booking || checkoutOpen)} onMouseDown={()=>setCatalog(false)}><section className="template-catalog-modal" role="dialog" aria-modal="true" onMouseDown={e=>e.stopPropagation()}>{!selectedItem&&!booking&&!checkoutOpen&&returnLink}<header><div><small>CATALOG</small><h2>{t.available}</h2></div><button className="template-modal-close catalog-close" onClick={()=>setCatalog(false)}>×</button></header>{visibleCatalog.length===0?<p>{t.empty}</p>:<div className="template-catalog-modal-grid">{visibleCatalog.map(item=><CatalogCard key={item.id} item={layoutConfig.items.find(entry=>entry.id===item.id)!} accent={layoutConfig.accent} language={lang} ui={templateUi[lang]} disabled={item.inventory===0} bookEnabled={site.features.bookings} cartEnabled={site.features.cart!==false} onView={()=>setSelectedItem(item)} onBook={()=>beginBooking(item)} onAdd={source=>add(item,source)}/>)}</div>}</section></div>}</AnimatedOverlay>
+    <AnimatedOverlay open={Boolean(catalog)}>{catalog&&<div className="template-modal-backdrop" style={{visibility:selectedItem || booking || checkoutOpen ? 'hidden' : undefined}} aria-hidden={Boolean(selectedItem || booking || checkoutOpen)} onMouseDown={()=>setCatalog(false)}><section className="template-catalog-modal" role="dialog" aria-modal="true" onMouseDown={e=>e.stopPropagation()}>{!selectedItem&&!booking&&!checkoutOpen&&returnLink}<header><div><small>CATALOG</small><h2>{t.available}</h2></div><button className="template-modal-close catalog-close" onClick={()=>setCatalog(false)}>×</button></header>{visibleCatalog.length===0?<p>{t.empty}</p>:<div className="template-catalog-modal-grid">{visibleCatalog.map(item=><CatalogCard key={item.id} item={layoutConfig.items.find(entry=>entry.id===item.id)!} accent={layoutConfig.accent} language={lang} ui={templateUi[lang]} disabled={item.inventory===0} bookEnabled={site.features.bookings} cartEnabled={site.features.cart!==false} onView={()=>previewSite&&onPageEdit?onPageEdit('catalog',item.id):setSelectedItem(item)} onBook={()=>beginBooking(item)} onAdd={source=>add(item,source)}/>)}</div>}</section></div>}</AnimatedOverlay>
 
     <AnimatedOverlay open={Boolean(selectedItem)}>{selectedItem&&<div className="template-modal-backdrop" onMouseDown={()=>setSelectedItem(null)}><article className="template-detail-modal" role="dialog" aria-modal="true" onMouseDown={event=>event.stopPropagation()}>{returnLink}<button className="template-modal-close" onClick={()=>setSelectedItem(null)}>×</button><div className="template-detail-image">{selectedItem.imageUrl&&<img src={selectedItem.imageUrl} alt=""/>}</div><div className="template-detail-copy"><small>{selectedItem.type==='service'?templateUi[lang].serviceType:templateUi[lang].product}</small><h2>{itemName(selectedItem)}</h2><strong>{money(selectedItem.price)}</strong><p>{itemDescription(selectedItem)}</p>{selectedItem.requiresAppointment&&<span>{selectedItem.duration} min</span>}<div className="template-detail-actions">{selectedItem.inventory===0?<span>{lang==='es'?'Agotado':'Sold out'}</span>:selectedItem.requiresAppointment&&site.features.bookings?<button className="template-solid" onClick={()=>beginBooking(selectedItem)}>{t.book}</button>:!selectedItem.requiresAppointment&&site.features.cart!==false?<button className="template-solid" onClick={event=>{add(selectedItem,event.currentTarget);setSelectedItem(null);setCheckoutOpen(true)}}>{t.shop}</button>:null}<button className="template-outline" onClick={()=>setSelectedItem(null)}>{templateUi[lang].close}</button></div></div></article></div>}</AnimatedOverlay>
 

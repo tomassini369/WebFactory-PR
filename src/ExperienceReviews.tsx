@@ -1,3 +1,5 @@
+import {CollectionEmpty} from './ConsumerControls'
+import {ArrowLeft,Clock,CheckCircle,MessageSquareText} from 'lucide-react'
 import {useEffect,useState} from 'react'
 import {startVisiblePolling} from './visible-polling'
 import {marketplaceRequest} from './marketplace-api'
@@ -21,13 +23,16 @@ export default function ExperienceReviews({es,siteId,alias=''}:Props){
  const labels=siteId?[t('Resumen','Overview'),t('Requieren atención','Need attention'),t('Conversaciones','Conversations')]:[t('Pendientes','Pending'),t('Publicadas','Published')]
  const visit=visits.find(v=>v.id===selected),review=siteId?reviews.find(r=>r.id===selected):visit?.review
  const verified=(kind:string)=>kind==='booking'?t('Servicio verificado','Verified service'):t('Compra verificada','Verified purchase')
- return <section className="wf-reviews"><h2>{siteId?t('Reseñas del negocio','Business reviews'):t('Mis reseñas','My reviews')}</h2>
+ return <section className="wf-reviews"><h2>{!siteId&&<a href="#mi-perfil" aria-label={t('Volver al perfil','Back to profile')}><ArrowLeft/></a>}{siteId?t('Reseñas del negocio','Business reviews'):t('Mis reseñas','My reviews')}</h2>
  {siteId&&!loading&&!failed&&<div className="wr-stats"><div><strong>☆ {reviews.length?(reviews.reduce((sum,r)=>sum+r.rating,0)/reviews.length).toFixed(1):'—'} / 5</strong>{reviews.length} {t('reseñas','reviews')}</div><div><strong>{low.length}</strong>{labels[1]}</div></div>}
- <nav>{labels.map((label,i)=><button key={label} aria-pressed={i===tab} onClick={()=>{setTab(i);select('')}}>{label}</button>)}</nav>
+ <nav className={siteId?undefined:"cc-tabs"}>{labels.map((label,i)=><button key={label} aria-pressed={i===tab} onClick={()=>{setTab(i);select('')}}>{!siteId&&(i?<CheckCircle size={17}/>:<Clock size={17}/>)}{label}</button>)}</nav>
  {failed?<button onClick={()=>refresh(v=>v+1)}>{t('Error al cargar. Reintentar','Could not load. Retry')}</button>:loading?<p role="status">{t('Cargando…','Loading…')}</p>:<>
  {siteId?(tab===1?low:tab===2?reviews.filter(r=>r.kind):reviews).map(r=><article key={r.id}><strong>{r.alias} · {r.rating}/5</strong><p>{r.text}</p>{r.reply&&<blockquote>{r.reply}</blockquote>}{r.kind&&<button onClick={()=>select(r.id)}>{t('Abrir reseña','Open review')}</button>}</article>):
  visits.filter(v=>tab===0?!v.review:v.review?.status==='published').map(v=><article className="wr-visit" key={v.id}>{v.photo&&<img src={v.photo} alt="" loading="lazy"/>}<div><small>{verified(v.kind)}</small><h3>{v.name}</h3><p>{v.item} · {new Date(v.date).toLocaleDateString(es?'es-PR':'en-US')}</p><button onClick={()=>select(v.id)}>{v.review?t('Ver reseña','View review'):t('Reseñar mi visita','Review my visit')}</button></div></article>)}
- {(siteId?(tab===1?low:tab===2?reviews.filter(r=>r.kind):reviews).length===0:!visits.some(v=>tab===0?!v.review:v.review?.status==='published'))&&<p>{t('No hay reseñas en esta sección.','No reviews in this section.')}</p>}
+ {(siteId?(tab===1?low:tab===2?reviews.filter(r=>r.kind):reviews).length===0:!visits.some(v=>tab===0?!v.review:v.review?.status==='published'))&&(siteId?<p>{t('No hay reseñas en esta sección.','No reviews in this section.')}</p>:
+ <CollectionEmpty es={es} icon={MessageSquareText} title={tab?t('Sin reseñas publicadas','No published reviews'):t('Sin reseñas pendientes','No pending reviews')}>
+ {tab?t('Tus reseñas publicadas aparecerán aquí.','Your published reviews will appear here.'):t('Aquí verás las visitas y compras que puedes reseñar.','Visits and purchases you can review will appear here.')}
+ </CollectionEmpty>)}
  {(visit||review?.kind)&&<ReviewDetail key={selected} {...{es,siteId,alias,visit,review,url}} id={selected} onSaved={()=>{if(!siteId)setTab(1);refresh(v=>v+1)}}/>}</>}
  </section>
 }

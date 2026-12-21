@@ -7,12 +7,12 @@ export function BottomControlDock({
   currentMovie,
   onPrev,
   onNext,
-  isFavorite,
+  favoriteBusy, isFavorite,
   onToggleFavorite,
   isPlaying,
   onTogglePlay,
   onSelectCurrent, total, activeIndex,
-}: {currentMovie:Highlight; onPrev:()=>void; onNext:()=>void; isFavorite:boolean; onToggleFavorite:()=>void; isPlaying:boolean; onTogglePlay:()=>void; onSelectCurrent:()=>void; total:number; activeIndex:number}) {
+}: {currentMovie:Highlight; onPrev:()=>void; onNext:()=>void; favoriteBusy?:boolean; isFavorite:boolean; onToggleFavorite:()=>void; isPlaying:boolean; onTogglePlay:()=>void; onSelectCurrent:()=>void; total:number; activeIndex:number}) {
   const reduced=usePrefersReducedMotion()
   return (
     <div className="glass-dock-bottom template-spatial-dock" aria-label="Carousel Controls">
@@ -78,9 +78,9 @@ export function BottomControlDock({
         <button
           type="button"
           className={`dock-ctrl-circle-btn ${isFavorite ? 'favorite-active' : ''}`}
-          onClick={onToggleFavorite}
-          aria-pressed={isFavorite} aria-label={currentMovie.es?(isFavorite?'Quitar de favoritos':'Añadir a favoritos'):(isFavorite?'Remove from favorites':'Add to favorites')}
-          title="Favorite"
+          disabled={favoriteBusy} onClick={onToggleFavorite}
+          aria-pressed={isFavorite} aria-label={currentMovie.es?(isFavorite?'Quitar de Me gusta':'Me gusta'):(isFavorite?'Unlike':'Like')}
+          title={currentMovie.es?'Me gusta':'Like'}
         >
           <Heart
             size={17}

@@ -1,17 +1,33 @@
+import {absencePatch,saveAbsence} from './chatgpt-agenda.mjs';
+import {restorePatch,checkRestore} from './chatgpt-design-history.mjs';
+import {appendCatalog} from './chatgpt-catalog.mjs';
+import {professionalPatch,catalogPatch,imagePatch,galleryPatch,playlistPatch} from './chatgpt-merchant.mjs';
 import crypto from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {clientOAuthStore,getClientSite,patchClientSite,renameClientSiteSlug} from './client-store.mjs';
 import {validatePublicSiteSlug} from './client-site-slug.mjs';
 import {getGrant,oauthError,hash} from './chatgpt-oauth.mjs';
 import {authorizeGrant,parseOperation,operationCapability,redesignSite,safeOutput} from './chatgpt-operations.mjs';
-import {normalizeClientSection} from '../functions/client-admin.mjs';
+import {normalizeClientSection,validateTeamPhotos} from '../functions/client-admin.mjs';
 
 // Only explicit, existing configuration operations have a direct MCP writer.
 // Money, integration disconnection and account deletion retain their portal flows.
-export const executableOperations=['update_slug','update_business','update_hours','update_catalog','update_employees','update_paymentRules','update_design','update_features','update_settings','redesign'];
+export const executableOperations=['change_absence','restore_design','import_catalog','patch_employee','arrange_gallery','arrange_playlist','assign_uploaded_image','patch_catalog','update_slug','update_business','update_hours','update_catalog','update_employees','update_paymentRules','update_design','update_features','update_settings','redesign'];
 const proposalKey=id=>{if(!/^[a-f0-9-]{36}$/.test(id||''))throw oauthError('Invalid proposal.');return 'chatgpt/proposals/'+hash(id)+'.json'};
 export function configurationPatch(site,operation,input,user,membership){
+ // Use the same JSON representation for proposal, persistence and read-back.
+ return JSON.parse(JSON.stringify(buildPatch(site,operation,input,user,membership)));
+}
+function buildPatch(site,operation,input,user,membership){
  if(!executableOperations.includes(operation))throw oauthError('This operation requires its existing WebFactory portal flow.',403);
+ if(operation==='patch_employee')return professionalPatch(site,input,user,membership);
+ if(operation==='arrange_gallery')return galleryPatch(site,input);
+ if(operation==='arrange_playlist')return playlistPatch(site,input);
+ if(operation==='assign_uploaded_image')return imagePatch(site,input);
+ if(operation==='change_absence')return absencePatch(site,input);
+ if(operation==='restore_design')return restorePatch(site,input);
+ if(operation==='import_catalog')return appendCatalog(site,input,user,membership);
+ if(operation==='patch_catalog')return catalogPatch(site,input,user,membership);
  if(operation==='update_slug')return {slug:validatePublicSiteSlug(input.value)};
  if(operation==='redesign'){
   if(!['active','trialing','trial','complimentary'].includes(site.servicePlan?.subscriptionStatus))throw oauthError('An active plan is required for redesign.',403);
@@ -24,7 +40,8 @@ export function proposalSnapshot(site,operation,input,user,membership){
  const patch=configurationPatch(site,operation,input,user,membership);
  const currentState=safeOutput(Object.fromEntries(Object.keys(patch).map(k=>[k,site[k]??null]))),proposedState=safeOutput(patch);
  const diff=Object.keys(patch).filter(k=>!isDeepStrictEqual(currentState[k],proposedState[k])).map(path=>({path,before:currentState[path],after:proposedState[path]}));
- const removed=['catalog','employees'].some(k=>Array.isArray(currentState[k])&&currentState[k].some(x=>!proposedState[k]?.some(y=>y.id===x.id)));
+ const removed=(operation==='arrange_gallery'&&input.order.length<(site.business.galleryAssetKeys||[]).length)||
+ (operation==='arrange_playlist'&&input.order.length<(site.music?.tracks||[]).length)||['catalog','employees'].some(k=>Array.isArray(currentState[k])&&currentState[k].some(x=>!proposedState[k]?.some(y=>y.id===x.id)));
  return {currentState,proposedState,diff,requiresAdditionalConfirmation:removed,requiredConfirmation:removed?'CONFIRM DELETION':'CONFIRM'};
 }
 export function proposalDigest(p){return hash(JSON.stringify({userId:p.userId,grantId:p.grantId,siteId:p.siteId,operation:p.operation,input:p.input,siteRevision:p.siteRevision,currentState:p.currentState,proposedState:p.proposedState,diff:p.diff,expiresAt:p.expiresAt}));}
@@ -81,12 +98,17 @@ export async function executeConfirmedProposal(id,user,connection){
   const live=await getGrant(store,p.grantId);
   if(!live.scopes.includes('webfactory.execute'))throw oauthError('Execute permission revoked.',403);
   await authorizeGrant(live,user,p.siteId,operationCapability(parseOperation(p.operation,p.input).op,p.input));
+  if(p.operation==='restore_design')await checkRestore(live,user,site,p.input);
   const patch=configurationPatch(site,p.operation,p.input,user,membership);
+  if(patch.employees)await validateTeamPhotos(site,patch.employees);
   if(p.operation==='update_slug')await renameClientSiteSlug(p.siteId,patch.slug,p.siteRevision);
-  else await patchClientSite(p.siteId,patch,{expectedRevision:p.siteRevision});
+  else if(p.operation==='change_absence'){
+    await authorizeGrant(live,user,p.siteId,'bookings');
+    await saveAbsence(site,p.input,()=>patchClientSite(p.siteId,patch,{expectedRevision:p.siteRevision}));
+  }else await patchClientSite(p.siteId,patch,{expectedRevision:p.siteRevision});
   const read=await getClientSite(p.siteId);
   after=safeOutput(Object.fromEntries(Object.keys(patch).map(k=>[k,read?.[k]??null])));
-  verified=isDeepStrictEqual(after,p.proposedState);
+  verified=isDeepStrictEqual(after,p.proposedState)&&Object.keys(patch).every(k=>isDeepStrictEqual(read?.[k],JSON.parse(JSON.stringify(patch[k]))));
   if(!verified)throw oauthError('Read-after-write verification failed. Review the portal; do not retry automatically.',409);
   status='executed';
  }catch(error){sanitizedError=error.status&&error.status<500?error.message:'Execution outcome requires review. Do not retry automatically.';}

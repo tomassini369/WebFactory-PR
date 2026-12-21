@@ -14,10 +14,17 @@ try {
         const page = await browser.newPage({ viewport: { width, height: 900 } })
         const errors = []
         page.on('pageerror', error => errors.push(error.message))
-        await page.addInitScript(({theme,lang})=>{localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-language',lang)},{theme,lang})
+        await page.addInitScript(theme => localStorage.setItem('webfactory-theme-v3-platform', theme), theme)
         await page.goto(origin+'/crear')
         await page.locator('.wf-premium-home').waitFor()
-        if (lang === 'es') { await page.locator('.wf-public-menu > button').click(); await page.getByRole('button', { name: 'ES', exact: true }).click(); await page.keyboard.press('Escape') }
+        if (lang === 'es') {
+          await page.locator('.wf-public-menu > button').click()
+          await page.getByRole('switch', { name: 'English language', exact: true }).press('Space')
+          await page.getByRole('switch', { name: 'Idioma inglés', exact: true }).waitFor()
+          await page.keyboard.press('Escape')
+        }
+        assert.equal(await page.locator('html').getAttribute('lang'), lang)
+        assert.equal(await page.locator('html').getAttribute('data-wf-theme'), theme)
         await page.waitForFunction(() => getComputedStyle(document.querySelector('.wf-hero-copy .wf-actions')).opacity === '1')
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}: page overflow`)
         // Phase-2 anti-slop visual structure must survive all locales/themes.

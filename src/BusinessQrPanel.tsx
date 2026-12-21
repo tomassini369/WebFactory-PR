@@ -1,3 +1,4 @@
+import {confirmAction} from './confirmation'
 import {usePractice} from './training/practice-context'
 import {useWorkspaceFetch} from './training/workspace-services'
 import { useEffect, useMemo, useState } from 'react'
@@ -16,9 +17,9 @@ export function BusinessQrPanel({siteId,slug,businessName,lang,revision=0,accent
   const [feedback,setFeedback]=useState('')
   useEffect(()=>{setImageFailed(false);setFeedback('')},[endpoint])
 
-  const copy=async()=>{try{await navigator.clipboard.writeText(url);setFeedback(es?'Enlace copiado':'Link copied')}catch{setFeedback(es?'No se pudo copiar el enlace':'Could not copy the link')}}
+  const copy=async()=>{try{await navigator.clipboard.writeText(url);setFeedback('');confirmAction(practice?'sample':'link',es,'portal')}catch{setFeedback(es?'No se pudo copiar el enlace':'Could not copy the link')}}
   const share=async()=>{if(practice){setFeedback(es?'Compartir está desactivado en Training.':'Sharing is disabled in Training.');return}try{if(navigator.share)await navigator.share({title:businessName,text:es?`Visita ${businessName}`:`Visit ${businessName}`,url});else await copy()}catch(error){if(!(error instanceof DOMException&&error.name==='AbortError'))setFeedback(es?'No se pudo compartir':'Could not share')}}
-  const download=async()=>{if(practice){setFeedback(es?'Training no emite códigos QR públicos.':'Training does not issue public QR codes.');return}try{const response=await fetch(endpoint,{credentials:'include',cache:'no-store'});if(!response.ok)throw new Error();const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=`${(slug||'webfactory').replace(/[^a-z0-9-]/gi,'-')}-qr.png`;document.body.append(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(objectUrl);setFeedback(es?'QR descargado':'QR downloaded')}catch{setFeedback(es?'No se pudo descargar el QR':'Could not download the QR')}}
+  const download=async()=>{if(practice){setFeedback(es?'Training no emite códigos QR públicos.':'Training does not issue public QR codes.');return}try{const response=await fetch(endpoint,{credentials:'include',cache:'no-store'});if(!response.ok)throw new Error();const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=`${(slug||'webfactory').replace(/[^a-z0-9-]/gi,'-')}-qr.png`;document.body.append(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(objectUrl);setFeedback('');confirmAction('download',es,'portal')}catch{setFeedback(es?'No se pudo descargar el QR':'Could not download the QR')}}
 
   return <section className={`business-qr${compact?' compact':''}`} style={{'--business-qr-accent':accent,'--business-qr-accent-text':contrastTextColor(accent)} as React.CSSProperties}>
     <header><div><small>{es?'COMPARTE TU NEGOCIO':'SHARE YOUR BUSINESS'}</small><h2>{es?'Tu código QR':'Your QR code'}</h2><p>{es?'Al escanearlo, abre la página principal de tu negocio.':'Scanning it opens your business home page.'}</p></div>{onClose&&<button className="business-qr-close" type="button" onClick={onClose} aria-label={es?'Cerrar':'Close'}><span aria-hidden="true">×</span></button>}</header>

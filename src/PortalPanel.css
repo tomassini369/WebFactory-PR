@@ -8,12 +8,32 @@
 .wf-portal-panel[data-wf-panel-ancestor]::before,.wf-portal-panel[data-wf-panel-ancestor]::after{display:none!important}
 .wf-panel-expanded{visibility:visible!important;max-width:1200px!important;margin:auto!important;overscroll-behavior:contain}
 
-/* Keep the close action in view while the expanded card scrolls. */
-.wf-panel-expanded{grid-area:auto!important;display:block!important;box-sizing:border-box;max-height:calc(100dvh - 24px)!important;color:inherit}
+/* Keep the hit area independent of the visible disc. */
+html body #root .wf-portal-panel > .wf-panel-tools > button.wf-panel-expand {
+  display:grid;place-items:center;padding:0!important;
+  width:44px;height:44px;min-width:44px;min-height:44px;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+html body #root .wf-portal-panel > .wf-panel-tools > button.wf-panel-expand svg {
+  box-sizing:border-box;width:30px!important;height:30px!important;padding:6px;
+  border:1px solid var(--pg-line,#8886);border-radius:50%;
+  background:var(--surface-2,var(--pg-surface,#8882));color:inherit;
+}
+.wf-panel-expanded {
+  --close-target:max(44px,calc(44px / var(--ui-scale,1)));
+  grid-area:auto!important;display:block!important;box-sizing:border-box;
+  max-height:calc(100dvh - 24px)!important;color:inherit;
+  scroll-padding-top:calc(var(--close-target) + 12px);
+}
 .wf-panel-expanded::backdrop{background:transparent}
-.wf-panel-expanded>.wf-panel-tools{position:sticky!important;top:calc(6px - var(--panel-padding));display:flex!important;justify-content:flex-end;width:auto!important;height:44px!important;min-height:44px;margin:calc(6px - var(--panel-padding)) calc(6px - var(--panel-padding)) 4px 0!important;padding:0;z-index:20;pointer-events:none}
-.wf-panel-expanded>.wf-panel-tools>.wf-panel-expand{position:relative!important;inset:auto!important;flex:none;pointer-events:auto;background:transparent!important;border:0!important;box-shadow:none!important}
-
-.wf-panel-expanded > .wf-panel-tools > .wf-panel-expand svg { box-sizing:content-box; width:14px; height:14px; padding:6px; border-radius:50%; border:1px solid var(--pg-line,#a0a0a0); background:var(--gd-solid,var(--pg-surface,#fff)) }
-.wf-panel-expanded > .wf-panel-tools { --close-target:max(44px,calc(44px / var(--ui-scale,1))); height:var(--close-target)!important; min-height:var(--close-target) }
-.wf-panel-expanded > .wf-panel-tools > .wf-panel-expand { min-width:var(--close-target)!important; min-height:var(--close-target)!important }
+html body #root .wf-portal-panel.wf-panel-expanded > .wf-panel-tools {
+  position:sticky!important;top:calc(-1 * var(--panel-padding));z-index:20;
+  display:flex!important;justify-content:flex-end;align-items:center;
+  box-sizing:border-box;width:auto!important;height:calc(var(--close-target) + 8px)!important;
+  margin:calc(-1 * var(--panel-padding)) calc(-1 * var(--panel-padding)) 8px!important;
+  padding:4px 8px;background:var(--gd-solid,var(--pg-surface,#fff));
+}
+html body #root .wf-portal-panel.wf-panel-expanded > .wf-panel-tools > button.wf-panel-expand {
+  position:relative!important;inset:auto!important;flex:none;
+  min-width:var(--close-target)!important;min-height:var(--close-target)!important;
+}

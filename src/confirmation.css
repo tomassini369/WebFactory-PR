@@ -1,0 +1,60 @@
+.wf-confirmation {
+  position: fixed;
+  z-index: 2147483640;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  font: 600 0.9375rem/1.35 system-ui, sans-serif;
+}
+.wf-confirmation > span {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  min-height: 46px;
+  overflow-wrap: anywhere;
+  color: #fff;
+  background: linear-gradient(170deg,#373739,#141415 80%);
+  border: 1px solid var(--confirmation-edge,#616164);
+  border-radius: 32px;
+  box-shadow: inset 0 1px #ffffff21, 0 5px 16px #0003;
+}
+.wf-confirmation[data-surface=portal] > span {
+  background: #172238;
+  border-radius: 16px;
+}
+html[data-wf-theme=dark] .wf-confirmation[data-surface=portal] > span {
+  background: #f3f6fb;
+  color: #0b1529;
+}
+.wf-confirmation > span > span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.wf-confirmation > span > span::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wf-confirmation > span {animation: wf-confirm-in 180ms cubic-bezier(.22,.8,.24,1)}
+  .wf-confirmation[data-leaving] > span {animation: wf-confirm-out 250ms ease-in forwards}
+}
+@keyframes wf-confirm-in {
+  from {opacity: 0; transform: scale(.93)}
+  75% {transform: scale(1.015)}
+  to {opacity: 1; transform: scale(1)}
+}
+@keyframes wf-confirm-out {to {opacity: 0; transform: scale(.97)}}
+@media print {.wf-confirmation {display:none}}

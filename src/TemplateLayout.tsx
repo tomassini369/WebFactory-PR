@@ -11,25 +11,36 @@ import './template-sonido-vivo.css'
 import {mountAtlas} from './vendor/atlas-runtime.mjs'
 import TemplateHighlights from './TemplateHighlights'
 
+export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
+ storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
- catalogEnabled?: boolean; mainClass?: string; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
+ catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',sectionOrder,logoUrl,locationHref,phoneHref}: Props) {
+export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref}: Props) {
  const [menuOpen,setMenuOpen] = useState(false)
+ const es=language==='es'
+ const editable=(field:string,label:string)=>onPageEdit?{
+   role:'button',tabIndex:0,'aria-label':(es?'Editar ':'Edit ')+label,title:label,
+   'data-page-edit':field,
+   onClick:(event:React.MouseEvent)=>{event.preventDefault();onPageEdit(field)},
+   onKeyDown:(event:React.KeyboardEvent)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onPageEdit(field)}}
+ }:undefined
+ const storyImage=(index:number)=>aboutUrls?.[index]||config.gallery[index]||config.heroImage
+ const manage=(field:string,label:string)=>onPageEdit&&<button className="wf-edit-chip" type="button" onClick={()=>onPageEdit(field)}>{label}</button>
  const sectionStyle = (key:string): CSSProperties | undefined => sectionOrder ? {order:sectionOrder.includes(key)?sectionOrder.indexOf(key)+2:99} : undefined
  return <>      <header className="template-header">
-        <a className="template-brand" href="#template-top">{logoUrl ? <img className="cs-template-logo" src={logoUrl} alt={config.shortName}/> : config.shortName}</a>
+        <a {...editable('logo','Logo')} className="template-brand" href="#template-top">{logoUrl ? <img className="cs-template-logo" src={logoUrl} alt={config.shortName}/> : config.shortName}</a>
         <button className="template-menu-button" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="template-main-nav">
           {ui.menu}
         </button>
         <nav id="template-main-nav" aria-label={ui.menu} className={menuOpen ? 'open' : ''}>
           {catalogEnabled && <a href="#services" onClick={() => setMenuOpen(false)}>{ui.services}</a>}
           {config.employees.length > 0 && <a href="#team" onClick={() => setMenuOpen(false)}>{ui.team}</a>}
-          <a href="#about" onClick={() => setMenuOpen(false)}>{ui.about}</a>
+          {!hideAbout&&<a href="#about" onClick={() => setMenuOpen(false)}>{ui.about}</a>}
           <a href="#contact" onClick={() => setMenuOpen(false)}>{ui.contact}</a>
         </nav>
         <div className="template-header-actions">
@@ -47,22 +58,24 @@ export default function TemplateLayout({config,ui,language,setLanguage,startBook
 
       <main id="template-top" className={mainClass}>
         <section className="template-hero">
-          {(config.heroImage)&&<img src={config.heroImage} alt="" />}
+          {(config.heroImage)&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
           <div className="template-hero-overlay" />
           <div className="template-hero-content">
-            <p>{config.kicker}</p>
-            <h1>{config.headline}</h1>
-            <span>{config.description}</span>
+            {onPageEdit&&<button type="button" className="wf-edit-chip" onClick={()=>onPageEdit('hero')}>{es?'Editar portada':'Edit cover'}</button>}
+            <p {...editable('category',es?'Categoría':'Category')}>{config.kicker}</p>
+            <h1 {...editable(es?'nameEs':'nameEn',es?'Nombre':'Name')}>{config.headline}</h1>
+            <span {...editable(es?'descriptionEs':'descriptionEn',es?'Descripción':'Description')}>{config.description}</span>
             <div className="template-hero-actions">
               {config.bookingEnabled && <button className="template-solid large" onClick={() => startBooking()}>{config.bookingLabel}</button>}
               {catalogEnabled && <button className="template-glass large" onClick={() => setCatalogOpen(true)}>{config.cartEnabled ? ui.exploreCatalog : ui.viewServices}</button>}
             </div>
           </div>
           <aside className="template-hero-meta">
-            {(config.location || locationHref) && <div><small>{ui.location}</small>{locationHref ? <a href={locationHref} target="_blank" rel="noreferrer">{config.location || 'Google Maps ↗'}</a> : <strong>{config.location}</strong>}</div>}
-            {config.hours && <div><small>{ui.hours}</small><strong>{config.hours}</strong></div>}
-            {config.phone && <div><small>{ui.call}</small>{phoneHref ? <a href={phoneHref}>{config.phone}</a> : <strong>{config.phone}</strong>}</div>}
+            {(config.location || locationHref) && <div><small>{ui.location}</small>{locationHref ? <a {...editable('address',es?'Dirección':'Address')} href={locationHref} target="_blank" rel="noreferrer">{config.location || 'Google Maps ↗'}</a> : <strong {...editable('address',es?'Dirección':'Address')}>{config.location}</strong>}</div>}
+            {config.hours && <div><small>{ui.hours}</small><strong {...editable('hours',es?'Horario':'Hours')}>{config.hours}</strong></div>}
+            {config.phone && <div><small>{ui.call}</small>{phoneHref ? <a {...editable('phone',es?'Teléfono':'Phone')} href={phoneHref}>{config.phone}</a> : <strong {...editable('phone',es?'Teléfono':'Phone')}>{config.phone}</strong>}</div>}
             {social}
+            {manage('social',es?'Editar redes':'Edit social links')}
           </aside>
         </section>
 
@@ -74,12 +87,16 @@ export default function TemplateLayout({config,ui,language,setLanguage,startBook
             </div>
             <p>{ui.catalogIntro}</p>
           </div>
-          <TemplateHighlights items={config.items} language={language}/>
+          {manage('featured',(es?'Administrar destacados':'Manage highlights')+' · '+(Array.isArray(featured)?config.items.filter(item=>featured.includes(item.id)).length:Math.min(config.items.length,3))+'/10')}
+          <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language}/>
           {music}
         </section>
 
         }
         {!catalogEnabled && music}
+        {musicAvailable&&manage('music',es?'Editar música':'Edit music')}
+        {!catalogEnabled&&manage('featured',es?'Administrar destacados':'Manage highlights')}
+        {manage('members',(es?'Administrar equipo':'Manage team')+' · '+config.employees.length+(es && config.employees.length !== 1 ? ' visibles' : ' visible'))}
         {config.employees.length > 0 && (
           <section className="template-section template-team-section" id="team" style={sectionStyle("team")}>
             <div className="template-section-heading">
@@ -89,43 +106,44 @@ export default function TemplateLayout({config,ui,language,setLanguage,startBook
               </div>
               <p>{ui.teamIntro}</p>
             </div>
-            <TeamCards key={config.slug} config={config} language={language} label={ui.viewAvailability} teamBooking={teamBooking} startBooking={startBooking}/>
+            <TeamCards onPageEdit={onPageEdit} key={config.slug} config={config} language={language} label={ui.viewAvailability} teamBooking={teamBooking} startBooking={startBooking}/>
           </section>
         )}
 
-        <section className="template-story" id="about" style={sectionStyle("about")}>
+        {manage('about',es?'Editar Acerca de':'Edit About')}
+        {!hideAbout&&<section className="template-story" id="about" style={sectionStyle("about")}>
           <div className="template-story-copy">
             <small>{ui.aboutTemplate}</small>
-            <h2>{config.aboutTitle}</h2>
-            <p>{config.aboutText}</p>
+            <h2 {...editable(es?'nameEs':'nameEn',es?'Nombre':'Name')}>{config.aboutTitle}</h2>
+            <p {...editable(es?'descriptionEs':'descriptionEn',es?'Descripción':'Description')}>{config.aboutText}</p>
             <div className="template-trust-row">
               {config.trust.map((item) => <span key={item}>✓ {item}</span>)}
             </div>
           </div>
           <div className="template-story-images">
-            {(config.gallery[0] || config.heroImage)&&<img src={config.gallery[0] || config.heroImage} alt="" loading="lazy" />}
-            {(config.gallery[1] || config.heroImage)&&<img src={config.gallery[1] || config.heroImage} alt="" loading="lazy" />}
+            {[0,1].map(i=>storyImage(i)&&<img key={i} {...editable('about-'+i,es?(i?'Acerca de · derecha':'Acerca de · izquierda'):(i?'About · right':'About · left'))} src={storyImage(i)} alt="" loading="lazy" />)}
           </div>
-        </section>
+        </section>}
 
-        <section className="template-gallery" style={sectionStyle("gallery")}>
+        {manage('gallery',es?'Editar galería':'Edit gallery')}
+        {config.gallery.length>0&&<section className="template-gallery" style={sectionStyle("gallery")}>
           {config.gallery.map((image, index) => (
             <figure key={image} className={index === 0 ? 'wide' : ''}>
-              <img src={image} alt="" loading="lazy" />
+              <img {...editable('gallery-'+index,(es?'Galería ':'Gallery ')+(index+1))} src={image} alt="" loading="lazy" />
             </figure>
           ))}
-        </section>
+        </section>}
 
         {extraSections}
         <section className="template-contact" id="contact" style={sectionStyle("contact")}>
           <div>
             <small>{ui.visitContact}</small>
             <h2>{config.name}</h2>
-            <p>{config.location}</p>
+            <p {...editable('address',es?'Dirección':'Address')}>{config.location}</p>
           </div>
           <div className="template-contact-grid">
-            <article><small>{ui.phone}</small><strong>{config.phone}</strong></article>
-            <article><small>{ui.hours}</small><strong>{config.hours}</strong></article>
+            <article><small>{ui.phone}</small><strong {...editable('phone',es?'Teléfono':'Phone')}>{config.phone}</strong></article>
+            <article><small>{ui.hours}</small><strong {...editable('hours',es?'Horario':'Hours')}>{config.hours}</strong></article>
             {!contact && <article><small>{ui.status}</small><strong>{ui.fictionalBusiness}</strong></article>}
           </div>
           {contact || <><div className="template-map-faux">
@@ -146,7 +164,7 @@ export default function TemplateLayout({config,ui,language,setLanguage,startBook
 </>
 }
 
-function TeamCards({config,language,label,teamBooking,startBooking}: Pick<Props,'config'|'language'|'teamBooking'|'startBooking'> & {label:string}){
+function TeamCards({onPageEdit,config,language,label,teamBooking,startBooking}: Pick<Props,'onPageEdit'|'config'|'language'|'teamBooking'|'startBooking'> & {label:string}){
  const people=config.employees
  const count=people.length
  const [index,setIndex]=useState(config.slug==='sonido-vivo-artist'&&count===3?1:0)
@@ -196,7 +214,7 @@ function TeamCards({config,language,label,teamBooking,startBooking}: Pick<Props,
     const active=member===current
     const matching=config.items.find(item=>item.appointment&&(item.employeeIds?.includes(person.id)??item.employees?.some(name=>person.name.startsWith(name))))
     const canBook=config.bookingEnabled&&(teamBooking||matching)
-    return <article key={person.id} className="team-card" data-active={active} inert={!active&&count>3&&Math.min(Math.abs(member-current),count-Math.abs(member-current))>1}>
+    return <article key={person.id} onClick={onPageEdit&&active?()=>onPageEdit('team',person.id):undefined} className="team-card" data-active={active} inert={!active&&count>3&&Math.min(Math.abs(member-current),count-Math.abs(member-current))>1}>
      <div className="team-card-portrait" aria-hidden="true">
       <span>{person.initials}</span>
       {person.photoUrl&&<img src={person.photoUrl} alt="" loading="lazy" draggable={false} decoding="async" onError={event=>{event.currentTarget.hidden=true}}/>}
@@ -206,7 +224,8 @@ function TeamCards({config,language,label,teamBooking,startBooking}: Pick<Props,
       {person.role&&<small>{person.role}</small>}
       <h3>{person.name}</h3>
       {active&&person.services.length>0&&<ul className="team-card-services">{person.services.map(service=><li key={service}>{service}</li>)}</ul>}
-      {active&&canBook&&<button className="team-card-book" type="button" onClick={()=>teamBooking?startBooking():startBooking(matching,person.id)}>{label}</button>}
+      {active&&onPageEdit&&<button type="button" className="team-card-book" onClick={event=>{event.stopPropagation();onPageEdit('team',person.id)}}>{es?'Editar integrante':'Edit member'}</button>}
+      {active&&!onPageEdit&&canBook&&<button className="team-card-book" type="button" onClick={()=>teamBooking?startBooking():startBooking(matching,person.id)}>{label}</button>}
      </div>
      {!active&&<button className="team-card-select" type="button" aria-label={person.name} onClick={()=>engine.current?.goTo(member)}/>}
     </article>

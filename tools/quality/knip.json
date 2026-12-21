@@ -1,0 +1,15 @@
+{
+  "entry": [
+    "index.html",
+    "src/main.tsx",
+    "netlify/functions/*.mjs",
+    "scripts/*.mjs",
+    "netlify/**/*.test.mjs"
+  ],
+  "project": [
+    "src/**/*.{js,jsx,ts,tsx}",
+    "netlify/**/*.mjs",
+    "shared/**/*.mjs",
+    "scripts/**/*.mjs"
+  ]
+}

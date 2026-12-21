@@ -1,3 +1,4 @@
+import {confirmAction} from './confirmation'
 import {useV3Records,V3RecordsControls} from './useV3Records'
 import {usePractice} from './training/practice-context'
 import {useWorkspaceApi, useWorkspaceFetch} from './training/workspace-services'
@@ -39,7 +40,7 @@ export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='
   return <PortalPanel className="ca-panel" data-training="kitchen"><header><h2>{es?'Pantalla de cocina':'Kitchen display'}</h2><p>{es?'Órdenes pagadas, organizadas por hora de confirmación y localidad.':'Paid orders, sorted by payment confirmation time and location.'}</p></header>{locations.length>0&&<label>{es?'Localidad':'Location'}<select value={locationId} onChange={e=>setLocationId(e.target.value)}><option value="all">{es?'Todas':'All locations'}</option>{locations.map(location=><option value={location.id} key={location.id}>{location.name}</option>)}</select></label>}<div className="ca-list">{rows.length===0?<p>{es?'Aún no hay órdenes pagadas.':'No paid orders yet.'}</p>:rows.map((r,i)=><article key={r.transactionId}><header><strong>{r.queueNumber} · {r.locationName|| (es?'Local principal':'Main location')}</strong><span>{es?'Turno':'Turn'} {i+1}</span></header><p>{r.items.map(x=>`${x.name} × ${x.quantity}`).join(' · ')}</p><small>{labels[r.kitchenStatus||'received']||r.kitchenStatus}</small><nav>{(['received','preparing','ready','completed'] as const).map(status=><button key={status} disabled={busy||r.kitchenStatus===status} onClick={()=>onStatus(r,status)}>{labels[status]}</button>)}</nav></article>)}</div></PortalPanel>
 }
 
-export function CustomersPanel({siteId,lang,onChat}:{siteId:string;lang:Language;onChat?:(id:string)=>void}){
+export function CustomersPanel({siteId,lang,onChat,canExport}:{canExport?:boolean;siteId:string;lang:Language;onChat?:(id:string)=>void}){
   const api=useWorkspaceApi()
 
   const [opening,setOpening]=useState('')
@@ -62,8 +63,36 @@ export function CustomersPanel({siteId,lang,onChat}:{siteId:string;lang:Language
     }finally{if(!controller.signal.aborted)setOpening('')}
   }
   const es=lang==='es',history=useV3Records<Customer>(siteId,'customers')
-  const {rows,loading}=history
-  return <PortalPanel className="ca-panel" data-training="customers"><header><h2>{es?'Clientes':'Customers'}</h2><p>{es?'Los clientes se crean automáticamente desde ventas y reservaciones confirmadas.':'Customer profiles are created automatically from confirmed sales and bookings.'}</p></header><V3RecordsControls {...history} onReload={history.reload} onMore={history.loadMore} lang={lang}/>{loading?<p>{es?'Cargando clientes…':'Loading customers…'}</p>:<div className="ca-v3-table">{rows.length===0&&!history.error?<p>{es?'Aún no hay clientes registrados.':'No customers have been recorded yet.'}</p>:rows.map(customer=><article key={customer.customerId}>{onChat&&customer.email&&<div><button type="button" disabled={!!opening} onClick={()=>void openCustomer(customer.customerId)}>{opening===customer.customerId?(es?'Abriendo…':'Opening…'):(es?'Abrir chat':'Open chat')}</button>{notice.id===customer.customerId&&<small role="status">{notice.text}</small>}</div>}<div><strong>{customer.name||customer.email||customer.phone||customer.customerId}</strong><span>{customer.email}{customer.phone&&` · ${customer.phone}`}</span></div><div><b>{money(customer.totalSpent)}</b><span>{es?'Valor total':'Lifetime value'}</span></div><div><b>{customer.orderCount}</b><span>{es?'Órdenes':'Orders'}</span></div><div><b>{customer.bookingCount}</b><span>{es?'Citas':'Bookings'}</span></div></article>)}</div>}</PortalPanel>
+  const {rows:loadedRows,loading}=history
+  const [group,setGroup]=useState('all')
+  const [search,setSearch]=useState('')
+  const query=search.trim().toLowerCase()
+  const rows=loadedRows.filter(c=>
+    (!query||[c.name,c.email,c.phone].some(x=>x?.toLowerCase().includes(query)))&&
+    (group==='all'||(group==='orders'&&c.orderCount>0)||(group==='bookings'&&c.bookingCount>0)||(group==='repeat'&&c.orderCount+c.bookingCount>1)))
+  function exportRows(){
+    const cell=(value:string|number)=>{
+      const raw=String(value??'')
+      return '"'+(/^[\s\p{Cc}\p{Cf}]*[=+@\-＝＋＠－]/u.test(raw)?"'":'')+raw.replaceAll('"','""')+'"'
+    }
+    const header=es?['Nombre','Correo','Teléfono','Órdenes','Citas','USD']:['Name','Email','Phone','Orders','Bookings','USD']
+    const data=[header,...rows.map(c=>[c.name,c.email,c.phone,c.orderCount,c.bookingCount,(c.totalSpent/100).toFixed(2)])]
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob(['\uFEFF'+data.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+    link.download=es?'clientes.csv':'customers.csv'
+    document.body.append(link);link.click();link.remove();confirmAction('download',es,'portal')
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
+  return <PortalPanel className="ca-panel" data-training="customers"><header><h2>{es?'Clientes':'Customers'}</h2><p>{es?'Los clientes se crean automáticamente desde ventas y reservaciones confirmadas.':'Customer profiles are created automatically from confirmed sales and bookings.'}</p></header><V3RecordsControls {...history} onReload={history.reload} onMore={history.loadMore} lang={lang}/>
+  <div className="ca-grid">
+    <label>{es?'Buscar en clientes cargados':'Search loaded customers'}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+    <label>{es?'Grupo':'Group'}<select value={group} onChange={e=>setGroup(e.target.value)}>
+      <option value="all">{es?'Todos':'All'}</option><option value="orders">{es?'Con órdenes':'With orders'}</option>
+      <option value="bookings">{es?'Con citas':'With bookings'}</option><option value="repeat">{es?'Dos o más órdenes o citas':'Two or more orders or bookings'}</option>
+    </select></label>
+  </div>
+  {canExport&&<button type="button" disabled={loading||!rows.length||!!history.error} onClick={exportRows}>{es?'Exportar resultados cargados':'Export loaded results'} · CSV ({rows.length})</button>}
+  {loading?<p>{es?'Cargando clientes…':'Loading customers…'}</p>:<div className="ca-v3-table">{rows.length===0&&!history.error?<p>{loadedRows.length?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no hay clientes registrados.':'No customers have been recorded yet.')}</p>:rows.map(customer=><article key={customer.customerId}>{onChat&&customer.email&&<div><button type="button" disabled={!!opening} onClick={()=>void openCustomer(customer.customerId)}>{opening===customer.customerId?(es?'Abriendo…':'Opening…'):(es?'Abrir chat':'Open chat')}</button>{notice.id===customer.customerId&&<small role="status">{notice.text}</small>}</div>}<div><strong>{customer.name||customer.email||customer.phone||customer.customerId}</strong><span>{customer.email}{customer.phone&&` · ${customer.phone}`}</span></div><div><b>{money(customer.totalSpent)}</b><span>{es?'Valor total':'Lifetime value'}</span></div><div><b>{customer.orderCount}</b><span>{es?'Órdenes':'Orders'}</span></div><div><b>{customer.bookingCount}</b><span>{es?'Citas':'Bookings'}</span></div></article>)}</div>}</PortalPanel>
 }
 
 export function PaymentLinksPanel({siteId,siteSlug,lang}:{siteId:string;siteSlug:string;lang:Language}){
@@ -93,7 +122,7 @@ export function AnalyticsPanel({commerce,lang,siteId,stripeConnected}:{commerce:
   const fetch=useWorkspaceFetch()
   const es=lang==='es';const all=[...commerce.orders,...commerce.bookings];const paid=all.filter(x=>['paid','paid_in_person'].includes(x.paymentStatus));const revenue=paid.reduce((s,x)=>s+Number(x.amountTotal||0),0);const average=paid.length?Math.round(revenue/paid.length):0
   const [exporting,setExporting]=useState('');const [exportError,setExportError]=useState('')
-  const downloadAccountingReport=async(provider:'stripe'|'ath')=>{setExporting(provider);setExportError('');try{const response=await withAuthRetry(()=>fetch(`/.netlify/functions/client-accounting-export?siteId=${encodeURIComponent(siteId)}&provider=${provider}`,{credentials:'include',cache:'no-store'}));if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.message||(es?'No se pudo descargar el informe.':'The report could not be downloaded.'))}const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=`${provider==='stripe'?'stripe-balance':'ath-movil-business'}-${new Date().toISOString().slice(0,10)}.csv`;document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(objectUrl),1000)}catch(error){setExportError(error instanceof Error?error.message:(es?'No se pudo descargar el informe.':'The report could not be downloaded.'))}finally{setExporting('')}}
+  const downloadAccountingReport=async(provider:'stripe'|'ath')=>{setExporting(provider);setExportError('');try{const response=await withAuthRetry(()=>fetch(`/.netlify/functions/client-accounting-export?siteId=${encodeURIComponent(siteId)}&provider=${provider}`,{credentials:'include',cache:'no-store'}));if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.message||(es?'No se pudo descargar el informe.':'The report could not be downloaded.'))}const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=`${provider==='stripe'?'stripe-balance':'ath-movil-business'}-${new Date().toISOString().slice(0,10)}.csv`;document.body.append(anchor);anchor.click();anchor.remove();confirmAction('download',es,'portal');window.setTimeout(()=>URL.revokeObjectURL(objectUrl),1000)}catch(error){setExportError(error instanceof Error?error.message:(es?'No se pudo descargar el informe.':'The report could not be downloaded.'))}finally{setExporting('')}}
   const orderRevenue=commerce.orders.filter(x=>['paid','paid_in_person'].includes(x.paymentStatus)).reduce((s,x)=>s+Number(x.amountTotal||0),0)
   const bookingRevenue=commerce.bookings.filter(x=>['paid','paid_in_person'].includes(x.paymentStatus)).reduce((s,x)=>s+Number(x.amountTotal||0),0)
   const itemMap=new Map<string,{name:string;quantity:number;revenue:number}>()
@@ -249,7 +278,6 @@ export function InventoryAdjustmentPanel({site,setSite,lang}:{site:any;setSite:(
   const [reason,setReason]=useState('manual_adjustment')
   const [attempt,setAttempt]=useState<{fingerprint:string;id:string}|null>(null)
   const [busy,setBusy]=useState(false)
-  const [message,setMessage]=useState('')
   const [error,setError]=useState('')
   useEffect(()=>{if(!tracked.some((item:any)=>item.id===itemId))setItemId(tracked[0]?.id||'')},[site.revision])
 
@@ -259,16 +287,16 @@ export function InventoryAdjustmentPanel({site,setSite,lang}:{site:any;setSite:(
     const fingerprint=JSON.stringify({siteId:site.siteId,itemId,delta,reason})
     const adjustmentId=attempt?.fingerprint===fingerprint?attempt.id:crypto.randomUUID()
     setAttempt({fingerprint,id:adjustmentId})
-    setBusy(true);setError('');setMessage('')
+    setBusy(true);setError('')
     try{
       const result=await api('/.netlify/functions/client-v3-admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId:site.siteId,action:'adjust_inventory',itemId,quantityDelta:delta,reason,adjustmentId})})
       if(result.site)setSite(result.site)
-      setMessage(es?'Inventario ajustado y movimiento registrado.':'Inventory adjusted and movement recorded.')
+      confirmAction('inventory',es,'portal')
       setQuantity('');setAttempt(null)
     }catch(e){setError(e instanceof Error?e.message:'Inventory adjustment failed.')}finally{setBusy(false)}
   }
 
-  return <PortalPanel className="ca-panel" data-training="inventory-adjustment"><header><h2>{es?'Ajuste de inventario':'Inventory adjustment'}</h2><p>{es?'Suma o resta existencias manualmente. Cada cambio queda guardado en el historial.':'Add or subtract stock manually. Every change is saved in the movement history.'}</p></header>{message&&<div className="ca-success">{message}</div>}{error&&<div className="ca-error">{error}</div>}{tracked.length===0?<p>{es?'Activa Track inventory en un producto para usar esta herramienta.':'Enable Track inventory on a product to use this tool.'}</p>:<div className="ca-grid"><label>{es?'Producto':'Product'}<select value={itemId} onChange={e=>setItemId(e.target.value)}>{tracked.map((item:any)=><option key={item.id} value={item.id}>{item.nameEn||item.name||item.nameEs} · {Number(item.inventory??0)}</option>)}</select></label><label>{es?'Cambio de unidades':'Quantity change'}<input type="number" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="+5 / -2"/></label><label>{es?'Motivo':'Reason'}<select value={reason} onChange={e=>setReason(e.target.value)}><option value="manual_adjustment">{es?'Ajuste manual':'Manual adjustment'}</option><option value="restock">{es?'Reposición':'Restock'}</option><option value="damage">{es?'Daño/pérdida':'Damage/loss'}</option><option value="correction">{es?'Corrección':'Correction'}</option></select></label></div>} {tracked.length>0&&<button className="ca-save" disabled={busy} onClick={adjust}>{busy?(es?'Guardando…':'Saving…'):(es?'Aplicar ajuste':'Apply adjustment')}</button>}</PortalPanel>
+  return <PortalPanel className="ca-panel" data-training="inventory-adjustment"><header><h2>{es?'Ajuste de inventario':'Inventory adjustment'}</h2><p>{es?'Suma o resta existencias manualmente. Cada cambio queda guardado en el historial.':'Add or subtract stock manually. Every change is saved in the movement history.'}</p></header>{error&&<div className="ca-error">{error}</div>}{tracked.length===0?<p>{es?'Activa Track inventory en un producto para usar esta herramienta.':'Enable Track inventory on a product to use this tool.'}</p>:<div className="ca-grid"><label>{es?'Producto':'Product'}<select value={itemId} onChange={e=>setItemId(e.target.value)}>{tracked.map((item:any)=><option key={item.id} value={item.id}>{item.nameEn||item.name||item.nameEs} · {Number(item.inventory??0)}</option>)}</select></label><label>{es?'Cambio de unidades':'Quantity change'}<input type="number" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="+5 / -2"/></label><label>{es?'Motivo':'Reason'}<select value={reason} onChange={e=>setReason(e.target.value)}><option value="manual_adjustment">{es?'Ajuste manual':'Manual adjustment'}</option><option value="restock">{es?'Reposición':'Restock'}</option><option value="damage">{es?'Daño/pérdida':'Damage/loss'}</option><option value="correction">{es?'Corrección':'Correction'}</option></select></label></div>} {tracked.length>0&&<button className="ca-save" disabled={busy} onClick={adjust}>{busy?(es?'Guardando…':'Saving…'):(es?'Aplicar ajuste':'Apply adjustment')}</button>}</PortalPanel>
 }
 
 

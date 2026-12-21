@@ -1,3 +1,4 @@
+import {updateCarousels} from '../../shared/page-carousels.mjs';
 import {isTeamPhotoKey} from '../../shared/team-photo.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import {bookingModeLockKey} from '../lib/booking-engine.mjs';
@@ -195,7 +196,14 @@ export function normalizeClientSection(site, section, incoming, user, membership
     }
 
     let value;
-    if (section === "business") value = sanitizeBusiness(payload.value, site.business);
+    if (section === "business") {
+      value = sanitizeBusiness(payload.value, site.business);
+      if(payload.value?.carouselChanges!==undefined){
+        if(membership?.role!=='owner'||!['active','trialing','trial','complimentary'].includes(site.servicePlan?.subscriptionStatus)||
+          !membershipAllowsCapability(site,'website'))throw Object.assign(Error('Active owner website access required.'),{status:403});
+        value.carousels=updateCarousels(site,payload.value.carouselChanges);
+      }
+    }
     if (section === "design") value = {
       ...site.design,
       ...(typeof payload.value?.templateSlug === "string" && /^[a-z0-9-]{1,80}$/.test(payload.value.templateSlug) ? {
@@ -316,14 +324,10 @@ export async function normalizeBuilderUpdate(site, input, user, membership, asse
   patch.hours=normalizeClientSection(site,'hours',input.hours,user,membership);
   patch.paymentRules=normalizeClientSection(site,'paymentRules',input.payments,user,membership);
   Object.assign(patch.features,{stripe:patch.paymentRules.methods.stripe,ath:patch.paymentRules.methods.ath,inPersonPayments:patch.paymentRules.methods.inPerson});
-  const keys=value=>[value.business?.logoAssetKey,value.business?.heroAssetKey,...(value.business?.galleryAssetKeys||[]),...(value.catalog||[]).map(item=>item.imageAssetKey)].filter(Boolean);
-  const oldKeys=new Set(keys(site));
-  for(const key of new Set(keys(patch))){
-    // Existing legacy Builder assets can be retained, never attached from another draft.
-    if(oldKeys.has(key))continue;
-    if(!key.startsWith(`sites/${site.siteId}/`)||key.split('/').some(part=>part==='..'||part==='.')||/[\\%?#]/.test(key))fail('This image does not belong to this business.',403);
-    const metadata=await assetMetadata(key);
-    if(!metadata||!['image/jpeg','image/png','image/webp','image/gif'].includes(metadata.metadata?.contentType))fail('Upload this image again before publishing.');
+  await validatePageImages(site,patch,assetMetadata);
+  if (patch.design.templateSlug !== site.design?.templateSlug ||
+      JSON.stringify(patch.business.galleryAssetKeys)!==JSON.stringify(site.business?.galleryAssetKeys||[])) {
+    delete patch.business.galleryLayout;
   }
   const slug=String(input.business.slug||'');
   if(slug!==site.slug){const validated=validatePublicSiteSlug(slug);patch.slug=validated;}
@@ -340,6 +344,10 @@ export default async (req) => {
         return Response.json({ ok: true, user: { id: user.id, email: user.email, name: user.name }, sites: sites.map((site) => ({
           siteId: site.siteId, slug: site.slug, status: site.status, revision: site.revision, businessName: site.business?.name,
         })) }, { headers: { "Cache-Control": "no-store" } });
+      }
+      if (url.searchParams.get('pagePreview')==='1') {
+        const {site}=await requireSiteAccess(siteId,['owner']);
+        return Response.json({ok:true,publicSite:publicClientSite(site)},{headers:{'Cache-Control':'no-store'}});
       }
       const { user, site, membership } = await requireSiteAccess(siteId);
       return Response.json({ ok: true, user: { id: user.id, email: user.email, name: user.name }, membership: { ...membership, capabilities: commercialCapabilities(membership).filter(capability=>membershipAllowsCapability(site,capability)) }, site: employeeSiteView(site,membership), posOperations: await readPosOperations(site.siteId) }, { headers: { "Cache-Control": "no-store" } });
@@ -384,6 +392,14 @@ export default async (req) => {
     }
     const value = normalizeClientSection(site, section, payload.value, user, membership);
 
+    if (section==='business') {
+      if (payload.value?.pageContent !== undefined) {
+        if (payload.revision!==site.revision) throw Object.assign(Error('Reload the website before editing.'),{status:409});
+        await applyPageContent(site,value,payload.value.pageContent);
+      } else if (value.logoAssetKey!==site.business?.logoAssetKey && value.logoAssetKey) {
+        await validatePageImages(site,{business:value});
+      }
+    }
     if (section==='employees') {
       const uploads=new Map(payload.value.filter(member=>member.photoAssetKey!==undefined).map(member=>[cleanText(member.id,120),cleanText(member.photoAssetKey,700)]));
       for(const member of value) if(uploads.has(member.id)) member.photoAssetKey=uploads.get(member.id);
@@ -415,4 +431,42 @@ async function validateMusic(input,siteId) {
     }
   }));
   return value;
+}
+
+async function validatePageImages(site,patch,assetMetadata=key=>clientAssetStore().getMetadata(key)){
+  const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
+  const keys=value=>[value.business?.logoAssetKey,value.business?.heroAssetKey,...(value.business?.aboutAssetKeys||[]),...(value.business?.galleryAssetKeys||[]),...(value.catalog||[]).map(item=>item.imageAssetKey)].filter(Boolean);
+  const oldKeys=new Set(keys(site));
+  for(const key of new Set(keys(patch))){
+    // Existing legacy Builder assets can be retained, never attached from another draft.
+    if(oldKeys.has(key))continue;
+    if(!key.startsWith(`sites/${site.siteId}/`)||key.split('/').some(part=>part==='..'||part==='.')||/[\\%?#]/.test(key))fail('This image does not belong to this business.',403);
+    const metadata=await assetMetadata(key);
+    if(!metadata||!['image/jpeg','image/png','image/webp','image/gif'].includes(metadata.metadata?.contentType))fail('Upload this image again before publishing.');
+  }
+}
+
+export async function applyPageContent(site,business,page,assetMetadata){
+  const invalid=()=>{throw Object.assign(Error('Invalid website content.'),{status:400})};
+  if(!['active','trialing','trial','complimentary'].includes(site.servicePlan?.subscriptionStatus))
+    throw Object.assign(Error('Active website access required.'),{status:403});
+  if(!page || typeof page.hero!=='string' || page.hero.length>700 ||
+     !Array.isArray(page.gallery) || page.gallery.length>100 ||
+     !Array.isArray(page.hidden) || page.hidden.some(id=>!['about','team','gallery','social','music'].includes(id))) invalid();
+  const assets=[], slots=[];
+  for(const item of page.gallery){
+    if(Number.isInteger(item) && item>=0 && item<100) slots.push(item);
+    else if(typeof item==='string' && item.trim() && item.length<=700){assets.push(item);slots.push(null)}
+    else invalid();
+  }
+  if(new Set(page.gallery).size!==page.gallery.length) invalid();
+  if(page.about!==undefined){
+    if(!Array.isArray(page.about)||page.about.length!==2||page.about.some(key=>typeof key!=='string'||key.length>700))invalid();
+    business.aboutAssetKeys=page.about.slice();
+  }
+  business.heroAssetKey=page.hero;
+  business.galleryAssetKeys=assets;
+  business.galleryLayout={template:site.design?.templateSlug||'',slots};
+  business.hiddenSections=[...new Set(page.hidden)];
+  await validatePageImages(site,{business},assetMetadata);
 }

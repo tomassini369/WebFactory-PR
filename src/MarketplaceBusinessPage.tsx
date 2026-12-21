@@ -1,11 +1,16 @@
+import {BusinessToggle,useBusinessActions} from './BusinessActions'
+import {ExpandSearch,matchesText} from './ConsumerControls'
+import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
+import MarketplaceIconDisc from './MarketplaceIconDisc'
+import MarketplaceBusinessName from './MarketplaceBusinessName'
 import {useMarketplaceAudience} from './marketplace-audience'
-import {useConsumerReturn} from './ConsumerReturn'
+import {useConsumerNavigation} from './ConsumerReturn'
 import {businessLink} from './consumer-navigation'
 import MarketplaceChat from './MarketplaceChat'
-import {usePortalSession} from './portal-session'
+import {PortalSessionContext} from './portal-session'
 import MarketplaceReviews from './MarketplaceReviews'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowRight,Bookmark,Images,MapPin,Share2,X} from 'lucide-react'
+import {ArrowRight,ChevronRight,Clock,Globe,LayoutGrid,MessageCircle,Images,MapPin,Share2,X} from 'lucide-react'
 import MarketplaceHeader from './MarketplaceHeader'
 import {businessName,catalogItemUrl,type DirectoryBusiness} from './marketplace-api'
 import {startVisiblePolling} from './visible-polling'
@@ -19,6 +24,26 @@ function BusinessImage({business,lang}:{business:DirectoryBusiness;lang:'es'|'en
  const logo=src===business.logoUrl
  return <img key={src} className={logo?'mk-business-logo':undefined} src={src} alt={logo?(lang==='es'?'Logo de ':'Logo of ')+name:''} onError={()=>setFailed(previous=>[...previous,src])}/>
 }
+function CatalogCard({item,slug,es}:{item:DirectoryBusiness['services'][number];slug:string;es:boolean}){
+ const name=(es?item.nameEs:item.nameEn)||item.name
+ const appointment=item.requiresAppointment
+ const walkIn=/(?:^|\s)·\s*(sin cita|walk[ -]?ins?|no appointment(?: required)?)$/i
+ const label=!appointment&&item.type==='service'&&name.match(walkIn)?.[1]
+ return <article>
+  {item.imageUrl&&<img src={item.imageUrl} alt="" loading="lazy"/>}
+  <div>
+   <div className="mk-item-title">
+    <h3>{label?name.replace(walkIn,'').trim()||name:name}</h3>
+    {item.price!==null&&<p>{new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(item.price)}</p>}
+   </div>
+   {label&&<span className="mk-item-note"><Clock size={16} aria-hidden="true"/>{label}</span>}
+   <a className="mk-primary-action" href={businessLink(catalogItemUrl(slug,item.id))}>
+    {appointment?(es?'Reservar':'Book'):(es?'Ver en catálogo':'View in catalog')}<ArrowRight aria-hidden="true"/>
+   </a>
+  </div>
+ </article>
+}
+
 export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string;lang:'es'|'en';setLang:(lang:'es'|'en')=>void}){
  useMarketplaceAudience(slug)
  const es=lang==='es',[business,setBusiness]=useState<DirectoryBusiness|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[message,setMessage]=useState(''),[attempt,setAttempt]=useState(0),gallery=useRef<HTMLDialogElement>(null)
@@ -42,17 +67,44 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
   return poll.stop
  },[slug,attempt])
  useEffect(()=>{if(business){document.title=businessName(business,lang)+' | WebFactory PR';document.querySelector('link[rel="canonical"]')?.setAttribute('href','https://webfactorypr.com/sites/'+business.slug)}},[business,lang])
- const user=usePortalSession(),[chatOpen,setChatOpen]=useState(false)
- const returnLink=useConsumerReturn(lang,true)
+ const [query,search]=useState('')
+ const services=business?.services.filter(i=>matchesText(query,i.name,i.nameEs,i.nameEn))||[]
+ const {user,returnLink}=useConsumerNavigation(lang,true)
+ const {controls,notice}=useBusinessActions(user===undefined?undefined:user?.id??null,es)
+ const [chatOpen,setChatOpen]=useState(false)
+ useEffect(()=>setChatOpen(false),[user?.id,slug])
  const url='/sites/'+slug,images=business?[business.heroUrl,...business.galleryUrls].filter(Boolean):[]
- return <div className="mk-root"><MarketplaceHeader lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page">{returnLink}
+ return <div className="mk-root"><MarketplaceHeader signedIn={user===undefined?null:Boolean(user)} lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page">{returnLink}
  {loading?<p className="mk-account-message" role="status">{es?'Cargando negocio…':'Loading business…'}</p>:error||!business?<section className="mk-empty" role="alert"><h1>{es?'Negocio no disponible':'Business unavailable'}</h1><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></section>:<>
- <section className="mk-profile-hero"><div className="mk-profile-image"><BusinessImage key={JSON.stringify([slug,business.logoUrl,business.heroUrl])} business={business} lang={lang}/>{images.length>0&&<button className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18}/>{es?'Abrir galería':'Open gallery'}</button>}</div><div className="mk-profile-intro"><h1>{businessName(business,lang)}</h1><p>{business.categoryLabel}{business.municipalities.length>0&&(es?' · Ubicado en ':' · Located in ')+business.municipalities.join(', ')}</p>{!!business.serviceMunicipalities?.length&&<p>{es?'Atiende en ':'Serves '}{business.serviceMunicipalities.join(', ')}</p>}<div className="mk-profile-actions">{user?<button onClick={()=>{setChatOpen(true);requestAnimationFrame(()=>document.getElementById("mensajes")?.scrollIntoView({behavior:"smooth"}))}}>{es?"Enviar mensaje":"Send message"}</button>:<a href={"/cuenta?negocio="+encodeURIComponent(slug)+"#mensajes"}>{es?"Enviar mensaje":"Send message"}</a>}<a href={'/cuenta?accion=guardar&negocio='+encodeURIComponent(slug)}><Bookmark size={18}/>{es?'Guardar':'Save'}</a><a href={'/cuenta?accion=seguir&negocio='+encodeURIComponent(slug)}>{es?'Seguir negocio':'Follow business'}</a><button onClick={()=>{void navigator.clipboard.writeText(window.location.origin+'/negocios/'+slug).then(()=>setMessage(es?'Enlace copiado.':'Link copied.')).catch(()=>setMessage(es?'No se pudo copiar. Copia el enlace desde tu navegador.':'Could not copy. Copy the link from your browser.'))}}><Share2 size={18}/>{es?'Compartir':'Share'}</button><a href={businessLink(url)}>{es?'Visitar website':'Visit website'}<ArrowRight size={17}/></a></div></div></section>
+ <section className="mk-profile-hero"><div className="mk-profile-image"><BusinessImage key={JSON.stringify([slug,business.logoUrl,business.heroUrl])} business={business} lang={lang}/>{images.length>0&&<button aria-label={es?"Abrir galería":"Open gallery"} title={es?"Abrir galería":"Open gallery"} className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18}/><span>{es?'Abrir galería':'Open gallery'}</span></button>}</div><div className="mk-profile-intro"><h1><MarketplaceBusinessName name={businessName(business,lang)}/></h1><p className="cs-place"><MapPin size={17} aria-hidden="true"/>{business.categoryLabel}{business.municipalities.length>0&&(es?' · Ubicado en ':' · Located in ')+business.municipalities.join(', ')}</p>{!!business.serviceMunicipalities?.length&&<p>{es?'Atiende en ':'Serves '}{business.serviceMunicipalities.join(', ')}</p>}
+ <div className="mk-profile-actions">
+  {user?<button className="mk-primary-action" onClick={()=>{
+   setChatOpen(true)
+   requestAnimationFrame(()=>document.getElementById("mensajes")?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}))
+  }}><MessageCircle/>{es?"Enviar mensaje":"Send message"}</button>
+  :<a className="mk-primary-action" href={"/cuenta?negocio="+encodeURIComponent(slug)+"#mensajes"}><MessageCircle/>{es?"Enviar mensaje":"Send message"}</a>}
+  <div className="mk-business-tools">
+   <BusinessToggle action="follow" slug={slug} es={es} active={!!controls.profile?.following.includes(slug)} busy={controls.busy} change={controls.onFollow}/>
+   <BusinessToggle action="favorite" slug={slug} es={es} active={!!controls.profile?.favorites.includes(slug)} busy={controls.busy} change={controls.onSave}/>
+   <button type="button" data-action="share" onClick={()=>void shareMarketplaceLink(businessShareUrl(slug),businessName(business,lang),es,setMessage)}><MarketplaceIconDisc><Share2/></MarketplaceIconDisc>{es?'Compartir':'Share'}</button>
+   <a href={businessLink(url)}><MarketplaceIconDisc><Globe/></MarketplaceIconDisc>{es?'Sitio web':'Website'}</a>
+  </div>
+  {notice&&<p role="status">{notice}</p>}
+  {message&&<p role="status">{message}</p>}
+ </div></div></section>
  <nav className="mk-profile-tabs" aria-label={es?'Secciones del negocio':'Business sections'}><a href="#servicios">{es?'Servicios y productos':'Services and products'}</a><a href="#informacion">{es?'Información':'Information'}</a></nav>
- <section className="mk-profile-body" id="servicios"><div className="mk-section-heading"><h2>{es?'Servicios y productos':'Services and products'}</h2><a href={businessLink(url)}>{es?'Ver catálogo completo':'View full catalog'}<ArrowRight size={16}/></a></div>{business.services.length?<div className="mk-service-grid">{business.services.map(i=><article key={i.id}>{i.imageUrl&&<img src={i.imageUrl} alt="" loading="lazy"/>}<div><h3>{(es?i.nameEs:i.nameEn)||i.name}</h3>{i.price!==null&&<p>{new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(i.price)}</p>}<a href={businessLink(catalogItemUrl(slug,i.id))}>{i.requiresAppointment?(es?'Reservar':'Book'):(es?'Ver en catálogo':'View in catalog')}</a></div></article>)}</div>:<p>{es?'El negocio aún no ha publicado su catálogo.':'The business has not published its catalog yet.'}</p>}</section>
+ <section className="mk-profile-body" id="servicios"><div className="mk-section-heading"><h2>{es?'Servicios y productos':'Services and products'}</h2><a className="mk-catalog-link" href={businessLink(url)}>
+  <LayoutGrid aria-hidden="true"/>{es?'Ver catálogo completo':'View full catalog'}<MarketplaceIconDisc><ChevronRight/></MarketplaceIconDisc>
+ </a></div>{business.services.length?<><ExpandSearch es={es} label={es?'Buscar en el catálogo':'Search catalog'} value={query} change={search}/>
+ {services.length===0&&<p role="status">{es?'Sin resultados':'No matches'}</p>}<div className="mk-service-grid">
+  {services.map(i=><CatalogCard key={i.id} item={i} slug={slug} es={es}/>)}
+ </div></>:<p>{es?'El negocio aún no ha publicado su catálogo.':'The business has not published its catalog yet.'}</p>}</section>
  <section className="mk-profile-body" id="informacion"><h2>{es?'Información del negocio':'Business information'}</h2><p>{(es?business.descriptionEs:business.descriptionEn)||business.description}</p>{business.locations.map((l,i)=><div data-audience-location={l.id} className="mk-location-detail" key={i}><MapPin size={20}/><div><strong>{l.name}</strong><p>{l.address}</p>{l.mapsUrl&&<a href={l.mapsUrl} target="_blank" rel="noopener noreferrer">{es?'Cómo llegar':'Get directions'}</a>}</div></div>)}</section>
- {user&&chatOpen&&<MarketplaceChat slug={slug} lang={lang}/>}
- <MarketplaceReviews slug={slug} lang={lang}/>
+ {user&&chatOpen&&<MarketplaceChat key={user.id} slug={slug} lang={lang}/>}
+ <PortalSessionContext.Provider value={user}>
+   <MarketplaceReviews key={JSON.stringify([slug,user?.id])} slug={slug} lang={lang}/>
+ </PortalSessionContext.Provider>
  <dialog className="mk-gallery-dialog" ref={gallery}><button aria-label={es?'Cerrar galería':'Close gallery'} onClick={()=>gallery.current?.close()}><X size={22}/></button><h2>{es?'Galería del negocio':'Business gallery'}</h2>{images.map((src,i)=><img key={src+i} src={src} alt={(es?'Foto del negocio ':'Business photo ')+(i+1)}/>)}</dialog>
- </>}{message&&<p role="status" className="mk-account-message">{message}</p>}</main></div>
+ </>}</main></div>
 }
+

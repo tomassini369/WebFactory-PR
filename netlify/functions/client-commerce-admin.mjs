@@ -68,13 +68,13 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
         if(!record||record.siteId!==site.siteId||record.kind!==kind||record.transactionId!==id||record.channel!=='kiosk')throw Object.assign(new Error('Kiosk sale unavailable.'),{status:404});
         assertCommerceAction(site,membership,record,'mark_paid');
         if(!membershipHasCapability(membership,'collect'))throw Object.assign(new Error('Collection permission required.'),{status:403});
-        return Response.json({ok:true,record:employeeCommerceRecord(record,membership)},{headers:{'Cache-Control':'private, no-store'}});
+        return Response.json({ok:true,record:{...employeeCommerceRecord(record,membership),...(['manual_ath','cash_ath'].includes(record.paymentMethod)?{paymentMethod:record.paymentMethod}:{})}},{headers:{'Cache-Control':'private, no-store'}});
       }
       const [orders, bookings, pendingPos] = await Promise.all([listRecords(siteId, "orders",getStore,record=>canAccessCommerce(site,membership,record)), listRecords(siteId, "bookings",getStore,record=>canAccessCommerce(site,membership,record)),pendingSales(siteId)]);
       const mergedOrders=[...new Map([...orders,...pendingPos].map(record=>[record.transactionId,record])).values()];
       const visible = records => records.filter(record => canAccessCommerce(site,membership,record));
       const visibleBookings=await Promise.all(visible(bookings).map(async row=>row.bookingTotalCents!=null||row.balanceAttempt?{...row,bookingBalance:await bookingBalance(getStore(),row)}:row));
-      return Response.json({ ok: true, orders: visible(mergedOrders).map(row=>({...employeeCommerceRecord(row,membership),canCancelStorefrontCheckout:isBusinessOwner(membership)&&isStorefrontStripeOrder(row)&&row.paymentStatus==='pending'})), bookings: visibleBookings.map(row=>employeeCommerceRecord(row.status==="cancelled"?cancelledBookingPayment(row):row,membership)) }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ ok: true, sourceMayBeTruncated: orders.length >= 250 || bookings.length >= 250 || pendingPos.length >= 50, orders: visible(mergedOrders).map(row=>({...employeeCommerceRecord(row,membership),canCancelStorefrontCheckout:isBusinessOwner(membership)&&isStorefrontStripeOrder(row)&&row.paymentStatus==='pending'})), bookings: visibleBookings.map(row=>employeeCommerceRecord(row.status==="cancelled"?cancelledBookingPayment(row):row,membership)) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (req.method !== "POST") return Response.json({ ok: false, message: "Method not allowed." }, { status: 405 });
     assertSameOrigin(req);

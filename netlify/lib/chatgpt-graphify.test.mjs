@@ -79,3 +79,56 @@ test('Complex graph query rejects missing delegated OAuth before any network cal
  await assert.rejects(queryGraphContext({question:'Analyze architecture dependencies between OAuth and MCP',platform:true}),{status:401});
  assert.equal(called,false);
 });
+
+function graphRequest(){
+ return queryGraphContext({platform:true,question:'Analyze booking and calendar dependencies',authorization:'Bearer fixture'});
+}
+
+test('a 29s cold start can finish initialization and the graph read',async t=>{
+ envFixture(t,{GRAPHIFY_MCP_URL:'https://graph.example/mcp'});
+ t.mock.timers.enable({apis:['Date','setTimeout']});
+ const methods=[];
+ t.mock.method(globalThis,'fetch',async(_,options)=>{
+  const {method}=JSON.parse(options.body);
+  methods.push(method);
+  if(method==='initialize'){
+   t.mock.timers.tick(29000);
+   options.signal.throwIfAborted();
+   return Response.json({result:{}});
+  }
+  if(method==='notifications/initialized')return new Response(null,{status:202});
+  return Response.json({result:{content:[{type:'text',text:'booking -> calendar'}]}});
+ });
+ const result=await graphRequest();
+ assert.equal(result.context,'booking -> calendar');
+ assert.deepEqual(methods,['initialize','notifications/initialized','tools/call']);
+});
+
+test('a transient HTTP failure retries, but each stage shares the same deadline',async t=>{
+ envFixture(t,{GRAPHIFY_MCP_URL:'https://graph.example/mcp',GRAPHIFY_MCP_TIMEOUT_MS:'5000'});
+ t.mock.timers.enable({apis:['Date','setTimeout']});
+ const methods=[];
+ t.mock.method(globalThis,'fetch',async(_,options)=>{
+  const {method}=JSON.parse(options.body);
+  methods.push(method);
+  if(methods.length===1)return new Response(null,{status:503});
+  if(method==='initialize')return Response.json({result:{}});
+  t.mock.timers.tick(4300);
+  options.signal.throwIfAborted();
+  return new Response(null,{status:202});
+ });
+ const check=assert.rejects(graphRequest(),{status:504,code:'GRAPH_TEMPORARILY_UNAVAILABLE'});
+ await new Promise(resolve=>setImmediate(resolve));
+ t.mock.timers.tick(750);
+ await check;
+ assert.deepEqual(methods,['initialize','initialize','notifications/initialized']);
+});
+
+for(const status of [401,403,400,200]){
+ test('no retry on HTTP '+status+' with an unusable response',async t=>{
+  envFixture(t,{GRAPHIFY_MCP_URL:'https://graph.example/mcp'});
+  const fetchMock=t.mock.method(globalThis,'fetch',async()=>new Response('not-json',{status}));
+  await assert.rejects(graphRequest(),e=>e.status===502&&!e.code);
+  assert.equal(fetchMock.mock.callCount(),1);
+ });
+}
