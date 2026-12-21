@@ -22,7 +22,9 @@ export type Proposal={
   removeCatalog?:string[]
   removeTeam?:string[]
   mediaAssignments?:Array<{index:number;target:string}>
-  team:Array<{id?:string;name:string;roleEn:string;roleEs:string;serviceIndexes:number[];schedule?:BuilderState['hours']}>
+  clearBusinessFields?:string[]
+  clearMediaTargets?:string[]
+  team:Array<{id?:string;name:string;roleEn:string;roleEs:string;serviceIndexes:number[];serviceIds?:string[];replaceServiceAssignments?:boolean;schedule?:BuilderState['hours']}>
 }
 
 const categories=[...new Set([...templateConfigs.map((template)=>template.category),'Other'])]
@@ -38,8 +40,8 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
     }))
     const generatedTeam=proposal.team.map((member)=>({
       id:(state.team.find((existing:any)=>existing.id===member.id)?.id||uniqueMatch(state.team,(existing:any)=>String(existing.name||'').toLowerCase()===member.name.toLowerCase())?.id)||createId('employee'),name:member.name,role:member.roleEn||member.roleEs,roleEn:member.roleEn,roleEs:member.roleEs,
-      ...(member.schedule?{schedule:{...state.hours,...proposal.hours,...member.schedule}}:{}),
-      serviceIds:member.serviceIndexes.map((index)=>generatedCatalog[index]?.id).filter(Boolean),
+      ...(member.schedule?{schedule:{...state.hours,...proposal.hours,...(conversation?state.team.find(row=>row.id===member.id)?.schedule:{}),...member.schedule}}:{}),
+      serviceIds:[...new Set([...(member.serviceIds||[]).filter(id=>state.catalog.some(item=>item.id===id)),...member.serviceIndexes.map((index)=>generatedCatalog[index]?.id).filter(Boolean)])],
     }))
     const template=templateConfigs.find((entry)=>entry.slug===proposal.design.templateSlug)
     const current=state
@@ -58,6 +60,7 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
       business:{
         ...current.business,
         ...contact,
+        ...(conversation?Object.fromEntries((proposal.clearBusinessFields||[]).filter(key=>["phone","whatsapp","address","mapsUrl","instagram","facebook","x"].includes(key)).map(key=>[key,""])):{}),
         name,
         slug:proposal.business.slug||current.business.slug||name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64),
         policies:{privacy:'',terms:'',refund:'',...current.business.policies,...proposal.policies},
@@ -78,7 +81,7 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
       hours:{...current.hours,...proposal.hours},
       payments:{...current.payments,...paymentPatch,ath:{...current.payments.ath,...paymentPatch.ath},inPerson:{...current.payments.inPerson,...paymentPatch.inPerson}},
       catalog:[...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))].filter(item=>!proposal.removeCatalog?.includes(item.id)).slice(0,100),
-      team:[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))].filter(member=>!proposal.removeTeam?.includes(member.id)).map(member=>({...member,serviceIds:member.serviceIds.filter((id:string)=>!proposal.removeCatalog?.includes(id))})).slice(0,100),
+      team:[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:conversation&&proposal.team.find(row=>row.id===member.id)?.replaceServiceAssignments?proposed.serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))].filter(member=>!proposal.removeTeam?.includes(member.id)).map(member=>({...member,serviceIds:member.serviceIds.filter((id:string)=>!proposal.removeCatalog?.includes(id))})).slice(0,100),
     })}
 
 }

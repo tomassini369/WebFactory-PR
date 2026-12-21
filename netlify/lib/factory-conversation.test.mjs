@@ -51,3 +51,13 @@ test('readiness follows platform policy conditions and separates optional bookin
  assert.deepEqual(factoryDraftReadiness(booking),{required:['privacy_notice','purchase_service_terms','return_cancellation_deposit_policy','assign_bookable_services'],recommendations:['confirm_business_hours']})
  assert.deepEqual(factoryDraftReadiness({...booking,policies:{privacy:'Owner confirmed notice',terms:'Owner confirmed terms',refund:'Owner confirmed rules'},team:[{serviceIds:['s1']}],hours:{Lunes:{enabled:true}}}),{required:[],recommendations:[]})
 })
+
+import {reconcileFactoryProposal} from '../functions/builder-ai.mjs'
+test('partial edits hydrate only existing draft IDs, never fabricate prices or duplicate employee IDs',()=>{
+ const current={catalog:[{id:'s1',type:'service',nameEn:'Old name',nameEs:'Anterior',price:25,duration:30,requiresAppointment:true,descriptionEn:'Existing text'}],team:[{id:'e1',name:'Same name',roleEn:'Owner',serviceIds:['s1']},{id:'e2',name:'Same name',roleEn:'Artist',serviceIds:['s1']}]}
+ const patch={catalog:[{id:'s1',nameEn:'New name'},{id:'fake',nameEn:'Hallucinated',price:0}],team:[{id:'e2',replaceServiceAssignments:true,serviceIds:['s1','fake']}],removeCatalog:['fake'],removeTeam:['fake'],clearBusinessFields:['phone','email','password']}
+ const result=sanitizeFactoryProposal(reconcileFactoryProposal(patch,current),{partial:true})
+ assert.equal(result.catalog.length,1);assert.equal(result.catalog[0].nameEn,'New name');assert.equal(result.catalog[0].price,25);assert.equal(result.catalog[0].descriptionEn,'Existing text')
+ assert.equal(result.team[0].id,'e2');assert.deepEqual(result.team[0].serviceIds,['s1']);assert.equal(result.team[0].replaceServiceAssignments,true)
+ assert.deepEqual(result.removeCatalog,[]);assert.deepEqual(result.removeTeam,[]);assert.deepEqual(result.clearBusinessFields,['phone'])
+})

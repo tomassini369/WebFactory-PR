@@ -73,3 +73,5 @@ connections. Existing editing and isolated training workspaces are preserved.
   and authorized a dedicated Deploy Preview credential, not a production key
   or a provider change. The owner must add a test key securely in Netlify;
   do not paste or log the secret.
+
+- Follow-up: existing catalog IDs hydrate partial edits from the real draft, unknown IDs cannot delete or create records, same-name employees retain their distinct IDs, explicit service-assignment replacement and media/contact removal are supported in the temporary draft. Undo restores released pending media. Browser image decode has a native image fallback; the user-facing applied-state line is derived from real configuration diffs. 21 targeted tests pass. Netlify ANTHROPIC_BASE_URL was set and verified for deploy-preview Functions only after the owner selected Anthropic; no secret or production context was changed.
