@@ -58,4 +58,71 @@ try{
  }
  const context=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:'block'}),page=await context.newPage();await context.addInitScript(()=>localStorage.setItem('webfactory-language','en'));
  const state={site:makeSite({}),failure:'',listReads:0,detailReads:0,saved:[],empty:true};await fixtures(page,state,'en');await page.goto(origin+'/client-admin');await page.getByText('No businesses are assigned.',{exact:true}).waitFor();assert(await page.getByRole('link',{name:'Open Builder',exact:true}).isVisible());assert.equal(await page.getByRole('alert').count(),0);assert.equal(state.detailReads,0);await context.close();console.log('PASS genuinely empty business list remains distinct from failed access',engine);
+
+ // Complete the actual new Builder UI with isolated HTTP fixtures. This covers
+ // both invitation types without sending email, calling AI or creating identities.
+ for(const {width,lang,theme,mode} of [{width:390,lang:'es',theme:'dark',mode:'complimentary'},{width:1440,lang:'en',theme:'light',mode:'trial'}]){
+  const es=lang==='es',context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage(),errors=[];
+  const email='onboarding@example.invalid',token='isolated-invite',id='site-00000000-0000-4000-8000-000000000002',policies={privacy:'Fixture privacy notice',terms:'Fixture purchase terms',refund:'Fixture return and cancellation rules'};
+  let createPayload,signupPayload,aiCalls=0,signupCalls=0,confirmed=false;
+  page.on('pageerror',e=>errors.push(e.message));
+  await context.addInitScript(({theme,lang})=>{if(window.top===window){localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-language',lang)}},{theme,lang});
+  const state={site:{...makeSite({}),siteId:id,slug:'isolated-studio'},failure:'',listReads:0,detailReads:0,saved:[],empty:false};await fixtures(page,state,lang);
+  await page.route('**/.netlify/functions/portal-session',route=>route.fulfill({json:{ok:true,user:confirmed?{id:'onboarding-owner',email,mfa:{required:false,enrolled:false,policyRequired:true,verified:false,needsLogin:false}}:null}}));
+  await page.route('**/.netlify/functions/'+mode+'-invite-status?*',async route=>{assert.equal(route.request().method(),'GET');assert.equal(new URL(route.request().url()).searchParams.get('token'),token);await route.fulfill({json:{ok:true,valid:true,email}})});
+  await page.route('**/api/builder-ai',async route=>{assert.equal(route.request().method(),'POST');aiCalls++;await route.fulfill({json:{ok:true,proposal:{
+   summaryEn:'Synthetic business proposal',summaryEs:'Propuesta de prueba',business:{nameEn:'Isolated studio',nameEs:'Estudio aislado',contactName:'Fixture Owner',email:'wrong@example.invalid',descriptionEn:'Fixture',descriptionEs:'Prueba',category:'Other'},
+   design:{templateSlug:'',customLayout:'split',style:'Modern',primary:'#0B1529',secondary:'#3C86F6',sectionOrder:['catalog','team','about','gallery','contact']},
+   features:{bookings:true},catalog:[{type:'service',nameEn:'Fixture service',nameEs:'Servicio de prueba',descriptionEn:'Fixture service',descriptionEs:'Servicio de prueba',price:25,requiresAppointment:true,duration:30}],
+   team:[{name:'Fixture professional',roleEn:'Professional',roleEs:'Profesional',serviceIndexes:[0]}],
+   payments:{methods:{stripe:false,ath:false,inPerson:true},bookingPayment:'in_person',productPayment:'in_person'},policies
+  }}})});
+  await page.route('**/.netlify/functions/request-saas-site',async route=>{assert.equal(route.request().method(),'POST');createPayload=route.request().postDataJSON();await route.fulfill({json:{ok:true,siteId:id,slug:'isolated-studio',portalUrl:origin+'/client-admin?onboarding=1',publicUrl:origin+'/sites/isolated-studio',registrationRequired:true}})});
+  await page.route('**/.netlify/functions/business-owner-register',async route=>{assert.equal(route.request().method(),'POST');signupCalls++;signupPayload=route.request().postDataJSON();await route.fulfill({status:202,json:{ok:true,confirmationRequired:true}})});
+  await page.route('**/.netlify/functions/marketplace-register',async route=>{assert.deepEqual(route.request().postDataJSON(),{action:'confirm',token:'fixture-confirmation'});confirmed=true;await route.fulfill({json:{ok:true,signedIn:true,destination:'business'}})});
+  try{
+   await page.goto(origin+'/builder?'+mode+'_invite='+token);await page.locator('.wf-builder-nav button').first().waitFor();
+   assert.equal(await page.locator('.wf-builder-nav button').count(),2);
+   const emailField=page.getByLabel(es?'Correo de acceso':'Portal email',{exact:true});await emailField.waitFor();
+   await page.locator('.wf-invite-banner').waitFor();assert.equal(await emailField.inputValue(),email);assert(await emailField.isDisabled());
+   assert.equal(await page.locator('.wf-builder-panel .wf-step-content input').count(),3);
+   await page.locator('.wf-ai-body textarea').fill('Synthetic fixture describing all business requirements.');
+   await page.getByRole('button',{name:es?/Generar propuesta/:/Generate proposal/}).click();await page.getByRole('button',{name:es?/Aplicar al Builder/:/Apply to Builder/}).click();
+   assert.equal(aiCalls,1);assert.equal(await emailField.inputValue(),email);assert.equal(await page.getByLabel(es?'Nombre completo del dueño':'Owner’s full name',{exact:true}).inputValue(),'Fixture Owner');
+   await page.locator('.wf-builder-navigation .primary').click();await page.locator('.wf-publication-review').waitFor();
+   const policyFields=page.locator('.wf-publication-review textarea');assert.equal(await policyFields.count(),3);
+   for(const [index,value] of Object.values(policies).entries())assert.equal(await policyFields.nth(index).inputValue(),value);
+   await page.locator('.wf-simplified-review > details > summary').filter({hasText:es?'Horarios':'Hours'}).click();
+   const hours=page.locator('.wf-group-hours:visible');await hours.waitFor();
+   await hours.getByRole('button',{name:es?'Lun–Sáb':'Mon–Sat',exact:true}).click();
+   await hours.locator('input[type=time]').nth(0).fill('09:30');await hours.locator('input[type=time]').nth(1).fill('17:30');
+   await hours.getByRole('button',{name:es?'Aplicar horario':'Apply hours',exact:true}).click();
+   assert.equal(await hours.locator('.wf-hours-summary > div').filter({hasText:'09:30 – 17:30'}).count(),6);
+   assert.match(await hours.locator('.wf-hours-summary > div').last().innerText(),es?/Cerrado/:/Closed/);
+   for(const input of await page.locator('.wf-publication-review input[type=checkbox]').all())await input.check();
+   const create=page.getByRole('button',{name:es?'Crear mi cuenta':'Create my account',exact:true});
+   await create.click();await page.getByRole('heading',{name:es?'Completa tu registro':'Complete your registration',exact:true}).waitFor();
+   assert(createPayload);assert.equal(createPayload.orderData.client.email,email);assert.deepEqual(createPayload.orderData.business.policies,policies);assert.equal(createPayload.orderData.team.length,1);
+   assert.equal(createPayload.orderData.team[0].serviceIds[0],createPayload.orderData.catalog[0].id);
+   assert.equal(createPayload[mode==='trial'?'trialInviteToken':'complimentaryInviteToken'],token);
+   assert.equal(createPayload.orderData.hours.Lunes.open,'09:30');assert.equal(createPayload.orderData.hours.Domingo.enabled,false);
+   await page.reload();await page.getByRole('heading',{name:es?'Completa tu registro':'Complete your registration',exact:true}).waitFor();
+   assert.equal(await page.locator('input[name=email]').inputValue(),email);assert(await page.locator('input[name=email]').getAttribute('readonly')!==null);
+   await page.locator('input[name=repeatEmail]').fill(email);await page.locator('input[name=password]').fill('Fixture-password-123');await page.locator('input[name=repeatPassword]').fill('Fixture-password-456');
+   const register=page.getByRole('button',{name:es?'Crear cuenta':'Create account',exact:true});await register.click();
+   await page.getByRole('alert').filter({hasText:es?'Las contraseñas no coinciden.':'Passwords do not match.'}).waitFor();assert.equal(signupCalls,0);
+   await page.locator('input[name=repeatPassword]').fill('Fixture-password-123');
+   const reveal=page.getByRole('button',{name:es?'Mostrar contraseña':'Show password',exact:true});await reveal.click();assert.equal(await page.locator('input[name=password]').getAttribute('type'),'text');
+   await page.getByRole('button',{name:es?'Ocultar contraseña':'Hide password',exact:true}).click();await register.click();
+   await page.getByRole('status').filter({hasText:es?'Revisa tu email':'Check your email'}).waitFor();
+   assert.equal(signupCalls,1);assert.equal(signupPayload.siteId,id);assert.equal(signupPayload.draftId,createPayload.draftId);assert.equal(signupPayload.email,email);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.goto(origin+'/cuenta#confirmation_token=fixture-confirmation');
+   await page.getByRole('button',{name:es?'Confirmar cuenta':'Confirm account',exact:true}).click();
+   await page.waitForURL(url=>url.pathname==='/client-admin');await page.locator('.gd-client-dashboard').waitFor();
+   assert.equal(confirmed,true);assert.deepEqual(errors,[]);
+   console.log('PASS two-step Builder, AI policies, invited email, grouped hours, register and confirmed portal',engine,width,theme,lang,mode);
+  }catch(error){await page.screenshot({path:`${out}/onboarding-failure-${engine}.png`,fullPage:true});throw error}finally{await context.close()}
+ }
 }finally{await browser.close();await server?.close()}
+
