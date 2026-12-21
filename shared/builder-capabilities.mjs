@@ -42,3 +42,28 @@ export function sanitizeDraftMusic(input,draftId,site){
  if(new Set(tracks.map(row=>row.id)).size!==tracks.length||new Set(tracks.map(row=>row.audioAssetKey)).size!==tracks.length)throw new Error("Duplicate tracks.");
  return {tracks,autoplay:input?.autoplay===true,welcomeId:tracks.some(row=>row.id===input?.welcomeId)?input.welcomeId:tracks[0]?.id||""};
 }
+
+// Match the existing Builder's review requirements; recommendations are not
+// publication blockers. No business facts are guessed from template samples.
+export function factoryDraftReadiness(current={}){
+ const b=current.business||{}, f=current.features||{}, p=current.policies||b.policies||{}, methods=current.payments?.methods||{};
+ const exists=value=>typeof value==='string'&&Boolean(value.trim());
+ const required=[],recommendations=[];
+ if(!exists(b.name||b.nameEn||b.nameEs))required.push('business_name');
+ if(!exists(b.contactName))required.push('owner_name');
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||''))required.push('valid_email');
+ if(!exists(b.slug))required.push('website_slug');
+ if(!Object.values(methods).some(value=>value===true))required.push('payment_method');
+ const commerce=f.cart!==false||f.bookings===true;
+ if((commerce||f.form)&&!exists(p.privacy))required.push('privacy_notice');
+ if(commerce&&!exists(p.terms))required.push('purchase_service_terms');
+ if(commerce&&!exists(p.refund))required.push('return_cancellation_deposit_policy');
+ if(f.bookings){
+  const services=(Array.isArray(current.catalog)?current.catalog:[]).filter(item=>item?.requiresAppointment===true);
+  const team=Array.isArray(current.team)?current.team:[];
+  if(services.some(service=>!team.some(member=>Array.isArray(member.serviceIds)&&member.serviceIds.includes(service.id))))required.push('assign_bookable_services');
+  if(!services.length)recommendations.push('confirm_bookable_services_or_disable_booking');
+  if(!Object.values(current.hours||{}).some(day=>day?.enabled===true))recommendations.push('confirm_business_hours');
+ }
+ return {required,recommendations};
+}

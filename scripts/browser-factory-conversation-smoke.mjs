@@ -1,5 +1,6 @@
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
+import {png,mp3} from './fixtures/factory-media.mjs'
 const base=process.env.QA_BASE||'http://127.0.0.1:5444'
 const browser=await (process.env.QA_ENGINE==='webkit'?webkit:chromium).launch()
 try{
@@ -42,5 +43,86 @@ try{
    }
   }finally{await page.close()}
  }
+ // The actual UI is exercised with deterministic provider and upload fixtures.
+ const page=await browser.newPage({viewport:{width:1440,height:900}})
+ try{
+  await page.addInitScript(()=>{if(window===window.top)localStorage.setItem('webfactory-language','en')})
+  let turn=0,uploaded=[],finalRequests=0
+  const baseProposal={language:'en',reply:'',business:{},design:{},features:{},catalog:[],team:[],questions:[],hours:{},payments:{methods:{}},policies:{}}
+  const business={nameEn:'Media Fixture',nameEs:'Media Fixture',contactName:'Fixture Owner',email:'owner@example.invalid',slug:'media-fixture',category:'Music Artist'}
+  const output=(route,proposal)=>route.fulfill({status:200,contentType:'text/event-stream',body:[{type:'reply',language:'en',text:proposal.reply.slice(0,7)},{type:'reply',language:'en',text:proposal.reply},{type:'complete',proposal}].map(event=>'data: '+JSON.stringify(event)+'\n\n').join('')})
+  await page.route('**/api/builder-ai',async route=>{
+   const body=route.request().postDataJSON();turn++
+   assert.match(route.request().headers()['accept'],/text\/event-stream/)
+   let proposal={...baseProposal}
+   if(turn===1)proposal={...proposal,reply:'Tell me which images to use.',business,design:{templateSlug:'sonido-vivo-artist',primary:'#112233'},features:{cart:true,bookings:false,form:true},catalog:[{type:'service',nameEn:'Fixture performance',nameEs:'Actuación de prueba',price:100,descriptionEn:'Fixture',descriptionEs:'Prueba',requiresAppointment:false,duration:45}],team:[{name:'Fixture performer',roleEn:'Artist',roleEs:'Artista',serviceIndexes:[0]}],payments:{methods:{inPerson:true},productPayment:'in_person',bookingPayment:'in_person'},policies:{privacy:'Fixture privacy notice.',terms:'Fixture purchase terms.',refund:'Fixture refund policy.'}}
+   else if(turn===2){
+    assert.equal(body.current.business.name,'Media Fixture')
+    assert.equal(body.attachments.length,4)
+    assert.equal(body.attachments[3].document,'Fixture media notes')
+    assert.equal(body.attachments[2].type,'audio/mpeg')
+    assert.equal(body.attachments.filter(a=>a.preview).length,2)
+    proposal={...proposal,reply:'Where should the second image go?',mediaAssignments:[{index:0,target:'logo'},{index:2,target:'music'}]}
+   }else if(turn===3){
+    // Unassigned media from the previous turn is sent again without selecting the file again.
+    assert.equal(body.attachments.length,1)
+    assert.equal(body.attachments[0].name,'cover.png')
+    assert.equal(body.current.music.length,1)
+    proposal={...proposal,reply:'The second image is ready for the song cover.',mediaAssignments:[{index:0,target:'cover:'+body.current.music[0].id}]}
+   }else assert.fail('Unexpected provider turn')
+   await output(route,proposal)
+  })
+  await page.route('**/.netlify/functions/upload-builder-asset',async route=>{
+   const data=route.request().postDataBuffer().toString('latin1')
+   const draft=/name="draftId"\r\n\r\n([a-zA-Z0-9-]+)/.exec(data)?.[1]
+   const item=/name="itemId"\r\n\r\n([^\r\n]+)/.exec(data)?.[1]
+   assert.ok(draft&&item)
+   const audio=item.startsWith('track-')&&!item.startsWith('track-cover')&&data.includes('filename="fixture.mp3"')
+   const key='drafts/'+draft+'/'+item+'-'+(uploaded.length+1)
+   uploaded.push({key,item,audio})
+   await route.fulfill({json:{ok:true,assetKey:key,fileName:audio?'fixture.mp3':'fixture.png',contentType:audio?'audio/mpeg':'image/png',size:128}})
+  })
+  await page.route('**/.netlify/functions/request-saas-site',async route=>{
+   finalRequests++
+   const data=route.request().postDataJSON()
+   assert.ok(data.publicationReview.termsAccepted&&data.publicationReview.contentReviewed&&data.publicationReview.policiesReviewed)
+   assert.equal(data.orderData.music.tracks.length,1)
+   assert.equal(data.orderData.music.tracks[0].audioAssetKey,uploaded.find(a=>a.audio).key)
+   assert.ok(data.orderData.music.tracks[0].coverAssetKey.startsWith('drafts/'+data.draftId+'/'))
+   assert.ok(data.orderData.business.logoAssetKey.startsWith('drafts/'+data.draftId+'/'))
+   // Intentional failure after inspecting the payload: no account or business is created.
+   await route.fulfill({status:400,json:{ok:false,message:'Fixture stopped before creation.'}})
+  })
+  page.on('dialog',dialog=>dialog.accept())
+  await page.goto(base+'/builder')
+  const composer=page.locator('vs-prompt')
+  const input=composer.locator('textarea')
+  await input.fill('Create an artist website')
+  await input.press('Enter')
+  await page.getByText('Tell me which images to use.',{exact:true}).waitFor()
+  await composer.locator('input[type=file]').setInputFiles([{name:'logo.png',mimeType:'image/png',buffer:png},{name:'cover.png',mimeType:'image/png',buffer:png},{name:'fixture.mp3',mimeType:'audio/mpeg',buffer:mp3},{name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('Fixture media notes')}])
+  await input.fill('Use the logo and song, and read my notes')
+  await input.press('Enter')
+  await page.getByText('Where should the second image go?',{exact:true}).waitFor()
+  assert.equal(uploaded.length,0);assert.equal(finalRequests,0)
+  await input.fill('Use the second image as the song cover')
+  await input.press('Enter')
+  await page.getByText('The second image is ready for the song cover.',{exact:true}).waitFor()
+  assert.equal(uploaded.length,0);assert.equal(finalRequests,0)
+  await page.getByRole('button',{name:'Review and finish'}).click()
+  const reviews=page.locator('.factory-review .wf-review-check input')
+  assert.equal(await reviews.count(),3)
+  for(let i=0;i<3;i++)await reviews.nth(i).check()
+  const create=page.getByRole('button',{name:'Create my account',exact:true})
+  await create.click()
+  await page.getByText('Fixture stopped before creation.',{exact:true}).waitFor()
+  assert.equal(finalRequests,1);assert.equal(uploaded.length,3)
+  await create.click()
+  await page.getByText('Fixture stopped before creation.',{exact:true}).waitFor()
+  assert.equal(finalRequests,2);assert.equal(uploaded.length,3,'retry must reuse staged assets')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
+ }finally{await page.close()}
+ console.log('Factory streaming, media follow-up, consent, staged payload and retry smoke configured')
+
  console.log('Factory conversation viewport, context, language and temporary draft smoke passed')
 }finally{await browser.close()}

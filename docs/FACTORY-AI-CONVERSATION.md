@@ -38,3 +38,38 @@ connections. Existing editing and isolated training workspaces are preserved.
 - Modern Web Guidance and Impeccable pinned packages unavailable offline; no
   completed automated design scan is claimed.
 - Video and PDF/DOCX extraction are not part of the verified existing Builder asset pathway. The composer does not claim to support these; evaluate the provider, site component capabilities and safe file processing before extending. Remaining: policy prompt/coherence regression cases, comprehensive capability mapping, actual streaming/provider validation, media end-to-end tests and training migration if replacing its manual practice interface is desired. Do not merge until the remaining scope and verification are complete.
+
+
+## Follow-up implementation — real streaming and media QA
+- The conversational client requests SSE responses. The existing Anthropic
+  Messages API is called with streaming enabled; only the user-facing reply
+  string is shown provisionally, not raw JSON, reasoning, or configuration.
+  The draft is applied once only after a terminal, successfully sanitized
+  proposal. Cancel, refusal, truncated transport and invalid output fail
+  closed. The existing JSON consumer remains compatible.
+- Unassigned attachments stay in session and are included in following
+  messages. Two browser-decoded JPEG previews per request and bounded text
+  extracts are the only file content sent to the provider. The user can
+  assign supported images and MP3. Original files are only staged after
+  owner review. Repeated final-submit attempts reuse successfully staged
+  assets for that session. Image MIME/signature and real MPEG Layer III frame
+  validation are enforced both on staging and copying. MP3 ID3 metadata is
+  stripped. Staged copying enforces the current draft scope and site path.
+- The provider receives deterministic missing-publication field codes and
+  separate optional booking recommendations derived from the current
+  configuration; these do not introduce new platform requirements.
+- 20 targeted Node tests passed locally, including real SSE parsing with
+  split UTF-8, incomplete transport, cancellation, provider sanitization,
+  policy readiness, image/MP3 validation and isolated staged asset copying.
+  The browser smoke now covers streaming fixtures, media follow-up, owner
+  consent, staging payload and retry without committing a real account.
+- Modern Web Guidance 1.0.5 retrieved JS, forms and accessibility guidance;
+  used native streaming UTF-8 decoder, composite abort, and no live-region
+  announcements for provisional tokens. Impeccable 4.1.0 is still unavailable
+  in the local package cache. Full repository build and both browser engines
+  remain CI checks. The last verified live preview correctly showed a 503
+  unavailable error from the actual provider. No Anthropic key or base URL was
+  present in the site-level Netlify variable metadata. Owner selected Anthropic
+  and authorized a dedicated Deploy Preview credential, not a production key
+  or a provider change. The owner must add a test key securely in Netlify;
+  do not paste or log the secret.

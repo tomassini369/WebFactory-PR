@@ -15,6 +15,7 @@ import {
 import { builderDraftAssetStore, safeFileName } from "../lib/builder-assets.mjs";
 import { cleanText } from "../lib/platform-utils.mjs";
 import { sanitizeBuilderRequest } from "../lib/builder-request.mjs";
+import {copyBuilderDraftAsset} from "../lib/builder-media.mjs";
 import { createComplimentaryServicePlan } from "../lib/subscription-billing.mjs";
 
 async function findIdentityUser(email) {
@@ -27,19 +28,6 @@ async function findIdentityUser(email) {
   return null;
 }
 
-async function copyDraftAsset(assetKey, siteId, label, audio=false) {
-  if (!assetKey) return "";
-  const [bytes, metadata] = await Promise.all([
-    builderDraftAssetStore().get(assetKey, { type: "arrayBuffer" }),
-    builderDraftAssetStore().getMetadata(assetKey),
-  ]);
-  if (!bytes) throw Object.assign(new Error("A staged image expired. Please upload it again."),{status:400});
-  const contentType=metadata?.metadata?.contentType;
-  if(audio?contentType!=="audio/mpeg":!["image/png","image/jpeg","image/webp","image/heic","image/heif"].includes(contentType))throw Object.assign(new Error("Unexpected staged asset type."),{status:400});
-  const destination = audio?`sites/${siteId}/music/${crypto.randomUUID()}.mp3`:`sites/${siteId}/${safeFileName(label, "asset")}-${crypto.randomUUID()}`;
-  await clientAssetStore().set(destination, bytes, { metadata: metadata?.metadata || {} });
-  return destination;
-}
 
 function pendingSubscriptionPlan() {
   return {
@@ -76,6 +64,9 @@ export default async (req) => {
       throw Object.assign(error, { status: 400 });
     }
     const review = publicationReview(payload, order);
+    const copyDraftAsset=(assetKey,siteId,label,audio=false)=>!assetKey?Promise.resolve(""):copyBuilderDraftAsset({
+      draftStore:builderDraftAssetStore(),assetStore:clientAssetStore(),assetKey,draftId:order.draftId,siteId,label:safeFileName(label,"asset"),audio,
+    });
     const ownerEmail = normalizeEmail(order.client.email);
     return await withBookingLock(clientSiteStore(), `builder-creation-locks/${inviteHash(ownerEmail)}.json`, async()=>{
     const complimentaryInviteToken = cleanText(payload.complimentaryInviteToken, 200);

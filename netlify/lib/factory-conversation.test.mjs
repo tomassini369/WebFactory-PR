@@ -42,3 +42,12 @@ test('music staging enforces compatible template, scoped keys, and unique track 
  assert.throws(()=>sanitizeDraftMusic({tracks:[{...track,audioAssetKey:'drafts/another-id/song.mp3'}]},id,artist),/Invalid/)
  assert.throws(()=>sanitizeDraftMusic({tracks:[track,track]},id,artist),/Duplicate/)
 })
+
+import {factoryDraftReadiness} from '../../shared/builder-capabilities.mjs'
+test('readiness follows platform policy conditions and separates optional booking setup',()=>{
+ const current={business:{name:'Fixture',contactName:'Owner',slug:'fixture',email:'owner@example.invalid'},features:{cart:false,form:true,bookings:false},payments:{methods:{inPerson:true}},policies:{}}
+ assert.deepEqual(factoryDraftReadiness(current),{required:['privacy_notice'],recommendations:[]})
+ const booking={...current,features:{cart:true,bookings:true},catalog:[{id:'s1',requiresAppointment:true}],team:[],hours:{}}
+ assert.deepEqual(factoryDraftReadiness(booking),{required:['privacy_notice','purchase_service_terms','return_cancellation_deposit_policy','assign_bookable_services'],recommendations:['confirm_business_hours']})
+ assert.deepEqual(factoryDraftReadiness({...booking,policies:{privacy:'Owner confirmed notice',terms:'Owner confirmed terms',refund:'Owner confirmed rules'},team:[{serviceIds:['s1']}],hours:{Lunes:{enabled:true}}}),{required:[],recommendations:[]})
+})
