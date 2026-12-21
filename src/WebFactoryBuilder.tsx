@@ -15,6 +15,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { templateConfigs, templateGroups, templateGroupForCategory, templateVisualStyle } from './templateData'
 import BuilderAiAssistant from './BuilderAiAssistant'
 import FactoryConversation from './FactoryConversation'
+import {FactoryDeviceControls} from './FactoryViewControls'
 import { feedback } from './feedback/feedback'
 import './builder.css'
 import './template-workspace.css'
@@ -1223,7 +1224,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   if(simplified)return <FactoryConversation state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
     notice={<>{complimentaryInviteError&&<p role="alert">{complimentaryInviteError}</p>}{onboardingResume&&<a href="/client-admin?onboarding=1">{lang==='es'?'Continuar registro existente':'Continue existing registration'}</a>}{(complimentaryInviteToken||trialInviteToken)&&<p className="wf-invite-banner">{lang==='es'?'Invitación activa.':'Invitation active.'}</p>}</>}
     preview={<Preview state={state} device={device} lang={lang}/>}
-    previewControls={<div className="wf-device-switcher" role="group" aria-label={lang==='es'?'Dispositivo':'Device'}>{(['desktop','tablet','mobile'] as Device[]).map(value=><button key={value} className={device===value?'selected':undefined} aria-pressed={device===value} onClick={()=>setDevice(value)}>{value==='desktop'?'▱':value==='tablet'?'▯':'▯'}<span>{lang==='es'?({desktop:'escritorio',tablet:'tableta',mobile:'móvil'} as const)[value]:value}</span></button>)}</div>}
+    previewControls={<FactoryDeviceControls lang={lang} device={device} onDevice={setDevice}/>}
     renderReview={({language,prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={language} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/>
   const stepContents = [
     <BusinessStep key="business" state={state} setState={setState} lang={lang} lockedEmail={complimentaryInviteToken||trialInviteToken?state.business.email:undefined}/>,

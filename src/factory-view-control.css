@@ -79,7 +79,6 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
   color: white;
   font-weight: 600;
   box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
-  animation: factory-radio-select .3s ease;
 }
 @media (hover: hover) {
   .factory-view-controls .factory-radio:hover input:not(:checked) + .factory-radio-name,
@@ -124,7 +123,6 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
 }
 .factory-actions .factory-action-button:disabled .factory-action-name { cursor: default; }
 .factory-actions .factory-action-button:active:not(:disabled) { transform: scale(.95); }
-.factory-actions .factory-action-name[data-activated] { animation: factory-radio-select .3s ease; }
 @media (hover: hover) {
   .factory-actions .factory-action-button:not(:disabled):not(.factory-action-primary):hover .factory-action-name {
     background: var(--factory-radio-hover);
@@ -132,42 +130,6 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
   .factory-actions .factory-action-primary:not(:disabled):hover .factory-action-name {
     box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
   }
-}
-@keyframes factory-radio-select {
-  0% { transform: scale(.95); }
-  50% { transform: scale(1.05); }
-  100% { transform: scale(1); }
-}
-.factory-view-controls .factory-radio input:checked + .factory-radio-name::before,
-.factory-view-controls .factory-radio input:checked + .factory-radio-name::after,
-.factory-actions .factory-action-name[data-activated]::before,
-.factory-actions .factory-action-name[data-activated]::after {
-  content: "";
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--factory-radio-particle);
-  opacity: 0;
-  pointer-events: none;
-  animation: factory-radio-particles .5s ease forwards;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.factory-view-controls .factory-radio input:checked + .factory-radio-name::before,
-.factory-actions .factory-action-name[data-activated]::before {
-  top: -8px;
-  --direction: -10px;
-}
-.factory-view-controls .factory-radio input:checked + .factory-radio-name::after,
-.factory-actions .factory-action-name[data-activated]::after {
-  bottom: -8px;
-  --direction: 10px;
-}
-@keyframes factory-radio-particles {
-  0% { opacity: 0; transform: translateX(-50%) translateY(0); }
-  50% { opacity: 1; }
-  100% { opacity: 0; transform: translateX(-50%) translateY(var(--direction)); }
 }
 @media (max-width: 767px) {
   .factory-view-controls .factory-radio-options { flex: 2 1 0; }
@@ -177,14 +139,6 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
   .factory-workspace .factory-view-controls .factory-radio-reset,
   .factory-actions .factory-action-name {
     transition: none;
-  }
-  .factory-view-controls .factory-radio input:checked + .factory-radio-name,
-  .factory-view-controls .factory-radio input:checked + .factory-radio-name::before,
-  .factory-view-controls .factory-radio input:checked + .factory-radio-name::after,
-  .factory-actions .factory-action-name[data-activated],
-  .factory-actions .factory-action-name[data-activated]::before,
-  .factory-actions .factory-action-name[data-activated]::after {
-    animation: none;
   }
   .factory-workspace .factory-view-controls .factory-radio-reset:active:not(:disabled),
   .factory-actions .factory-action-button:active:not(:disabled) { transform: none; }
@@ -199,4 +153,69 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
     outline: 1px solid Highlight;
     forced-color-adjust: none;
   }
+}
+
+/* Device preview controls retain native button semantics and current Factory AI colors. */
+.factory-workspace .factory-device-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--factory-radio-track);
+  border: 1px solid var(--factory-border);
+  border-radius: .5rem;
+  max-width: 100%;
+}
+.factory-workspace .factory-device-controls button {
+  display: flex;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--factory-ink);
+  min-width: 44px;
+  min-height: 44px;
+  box-shadow: none;
+  font-size: .75rem;
+  font-weight: 600;
+}
+.factory-workspace .factory-device-controls .factory-device-surface {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 .5rem;
+  box-sizing: border-box;
+  border-radius: .5rem;
+  transition: background-color .15s ease-in-out, color .15s ease-in-out;
+}
+.factory-workspace .factory-device-controls svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.factory-workspace .factory-device-controls button[aria-pressed=true] .factory-device-surface {
+  background: var(--factory-radio-selected);
+  color: white;
+}
+@media (max-width: 1100px) {
+  .factory-workspace .factory-device-controls .factory-device-label { display: none; }
+}
+@media (min-width: 1101px) {
+  .factory-workspace .factory-device-controls .factory-device-label { display: inline; }
+}
+@media (hover: hover) {
+  .factory-workspace .factory-device-controls button[aria-pressed=false]:hover .factory-device-surface { background: var(--factory-radio-hover); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .factory-workspace .factory-device-controls button:active { transform: scale(.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .factory-workspace .factory-device-controls .factory-device-surface { transition: none; }
+}
+@media (forced-colors: active) {
+  .factory-workspace .factory-device-controls button { border: 1px solid ButtonText; }
+  .factory-workspace .factory-device-controls button[aria-pressed=true] .factory-device-surface { background: Highlight; color: HighlightText; forced-color-adjust: none; }
 }
