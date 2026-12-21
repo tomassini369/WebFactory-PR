@@ -4,31 +4,7 @@ import {normalizeHoursWindow, BUSINESS_WEEK, daySchedule} from '../../shared/bus
 import { sanitizePolicies } from "./publication-review.mjs";
 import { cleanText, validEmail } from "./platform-utils.mjs";
 
-const TEMPLATE_CATALOG = {
-  "brisa-cocina": { category: "Restaurant", name: "Brisa Cocina" },
-  "northline-barber": { category: "Barber", name: "Northline Barber Studio" },
-  "aura-beauty": { category: "Beauty", name: "Aura Beauty Lab" },
-  "balance-wellness": { category: "Wellness", name: "Balance Wellness Room" },
-  "luna-market": { category: "Retail", name: "Luna Market Boutique" },
-  "summit-advisory": { category: "Professional Services", name: "Summit Advisory Group" },
-  "isla-living": { category: "Real Estate", name: "Isla Living Realty" },
-  "atelier-nueve": { category: "Other", name: "Atelier Nueve" },
-  "aqua-shine-carwash": { category: "Car Wash", name: "Aqua Shine Car Wash" },
-  "verde-vivo-landscaping": { category: "Landscaping", name: "Verde Vivo Landscaping" },
-  "sonido-vivo-artist": { category: "Music Artist", name: "Sonido Vivo" },
-  "motorlab-garage": { category: "Auto Repair", name: "MotorLab Garage" },
-  "manos-de-confianza-care": { category: "Care Services", name: "Manos de Confianza" },
-  "pour-house-bartending": { category: "Bartending", name: "Pour House Events" },
-  "mesa-boricua-catering": { category: "Catering", name: "Mesa Boricua Catering" },
-  "pulse-dj-services": { category: "DJ Services", name: "Pulse DJ Services" },
-  "solid-build-construction": { category: "Construction", name: "Solid Build Construction" },
-  "fresh-home-cleaning": { category: "House Cleaning", name: "Fresh Home Cleaning" },
-  "sealpro-roofing": { category: "Roof Sealing", name: "SealPro Roofing" },
-  "agua-clara-plumbing": { category: "Plumbing", name: "Agua Clara Plumbing" },
-  "volt-pro-electric": { category: "Electrician", name: "Volt Pro Electric" },
-  "precision-auto-body": { category: "Auto Body", name: "Precision Auto Body" },
-  "bella-vita-salon": { category: "Cosmetology", name: "Bella Vita Salon" },
-};
+import {TEMPLATE_CATALOG,FACTORY_DEPOSIT_PERCENTS,sanitizeDraftMusic} from "../../shared/builder-capabilities.mjs";
 
 function assetRef(value, draftId) {
   const key = cleanText(value, 700);
@@ -84,6 +60,7 @@ export function sanitizeBuilderRequest(payload) {
     role: cleanText(member.roleEn || member.role || member.roleEs, 180),
     roleEn: cleanText(member.roleEn || member.role, 180),
     roleEs: cleanText(member.roleEs, 180),
+    photoAssetKey:assetRef(member.photoAssetKey,draftId),
     ...(member.schedule&&typeof member.schedule==='object'?{schedule:Object.fromEntries(BUSINESS_WEEK.map(day=>[day.es,normalizeHoursWindow(member.schedule[day.es]||{enabled:false,open:'09:00',close:'17:00'})]))}:{}),
     serviceIds: Array.isArray(member.serviceIds)
       ? member.serviceIds.slice(0, 100).map((id) => cleanText(id, 120))
@@ -131,7 +108,7 @@ export function sanitizeBuilderRequest(payload) {
     },
     productPayment: payments.productPayment === "in_person" && methods.inPerson ? "in_person" : "online",
     bookingPayment: ["full", "deposit", "in_person"].includes(payments.bookingPayment) ? payments.bookingPayment : "full",
-    bookingDepositPercent: [10,20,25,30,50].includes(Number(payments.bookingDepositPercent))
+    bookingDepositPercent: FACTORY_DEPOSIT_PERCENTS.includes(Number(payments.bookingDepositPercent))
       ? Number(payments.bookingDepositPercent)
       : 25,
     sendCustomerReceipt: payments.sendCustomerReceipt !== false,
@@ -145,8 +122,9 @@ export function sanitizeBuilderRequest(payload) {
     sanitizedPayments.bookingPayment = "full";
   }
 
+  const music=sanitizeDraftMusic(raw.music,draftId,{design:{templateSlug:template?requestedTemplateSlug:""},business:{category:cleanText(b.category,180)}});
   return {
-    draftId,
+    draftId,music,
     client: {
       name: customerName,
       email: customerEmail,
@@ -204,3 +182,4 @@ export function sanitizeBuilderRequest(payload) {
     payments: sanitizedPayments,
   };
 }
+

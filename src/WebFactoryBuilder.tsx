@@ -49,6 +49,8 @@ type TeamMember = {
   roleEn?: string
   roleEs?: string
   serviceIds: string[]
+  photoUrl?:string
+  photoAssetKey?:string
   schedule?: Record<string,DayHours>
 }
 
@@ -87,6 +89,7 @@ type PaymentConfiguration = {
 
 export type BuilderState = {
   music?:PublicMusic
+  musicDraftAssets?:{tracks:Array<{id:string;title:string;audioAssetKey:string;coverAssetKey?:string}>;autoplay:boolean;welcomeId:string}
   business: {
     policies?: {privacy:string;terms:string;refund:string}
     name: string
@@ -1052,7 +1055,8 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
             design:state.design,
             features:state.features,
             catalog,
-            team:state.team,
+            team:finalState.team.map(({photoUrl,...member})=>member),
+            music:finalState.musicDraftAssets,
             hours:state.hours,
             payments:state.payments,
           },
@@ -1087,7 +1091,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
         <h4>{lang==='es'?'Revisión antes de publicar':'Review before publication'}</h4>
         <p>{lang==='es'?'Añade las políticas de tu negocio. Se mostrarán a tus clientes en tu página y junto a los formularios y pagos. Define tus reglas reales de cancelación, devolución y tratamiento de datos.':'Add your business policies. Customers will see them on your website and beside forms and payments. Describe your actual cancellation, return, and data handling rules.'}</p>
         {(['privacy','terms','refund'] as const).map(key=><label className="wf-field" key={key}><span>{key==='privacy'?(lang==='es'?'Privacidad del negocio':'Business privacy notice'):key==='terms'?(lang==='es'?'Términos de compra y servicio':'Purchase and service terms'):(lang==='es'?'Devoluciones, cancelaciones y depósitos':'Returns, cancellations and deposits')}</span><textarea rows={4} maxLength={12000} value={policies[key]} readOnly={Boolean(temporary)} onChange={e=>setPolicies({...policies,[key]:e.target.value})}/></label>)}
-        <label className="wf-review-check"><input type="checkbox" checked={review.contentReviewed} onChange={e=>setReview({...review,contentReviewed:e.target.checked})}/><span>{lang==='es'?'Revisé los datos, precios y afirmaciones; tengo derechos sobre las fotos y el logo. No publiqué reseñas ficticias como reales.':'I reviewed the details, prices, and claims; I have rights to the photos and logo. I have not presented fictional reviews as real.'}</span></label>
+        <label className="wf-review-check"><input type="checkbox" checked={review.contentReviewed} onChange={e=>setReview({...review,contentReviewed:e.target.checked})}/><span>{lang==='es'?'Revisé los datos, precios y afirmaciones; tengo derechos sobre las fotos, el logo y la música adjunta. No publiqué reseñas ficticias como reales.':'I reviewed the details, prices, and claims; I have rights to the photos, logo and attached music. I have not presented fictional reviews as real.'}</span></label>
         <label className="wf-review-check"><input type="checkbox" checked={review.policiesReviewed} onChange={e=>setReview({...review,policiesReviewed:e.target.checked})}/><span>{lang==='es'?'Las políticas corresponden a mi negocio y revisé su uso de datos, pagos y cancelaciones.':'The policies apply to my business and I reviewed its data use, payments, and cancellation rules.'}</span></label>
         <label className="wf-review-check"><input type="checkbox" checked={review.termsAccepted} onChange={e=>setReview({...review,termsAccepted:e.target.checked})}/><span>{lang==='es'?'Acepto los':'I accept the'} <a href="/terms" target="_blank" rel="noreferrer">{lang==='es'?'Términos de WebFactory':'WebFactory Terms'}</a> {lang==='es'?'y soy un adulto autorizado para representar este negocio.':'and am an adult authorized to represent this business.'} <a href="/privacy" target="_blank" rel="noreferrer">{lang==='es'?'Privacidad':'Privacy'}</a> · <a href="/refund-policy" target="_blank" rel="noreferrer">{lang==='es'?'Reembolsos':'Refunds'}</a></span></label>
         {!policiesReady&&<p>{lang==='es'?'Completa privacidad para formularios; añade términos y cancelaciones para ventas o reservaciones.':'Complete privacy for forms; add terms and cancellation rules for sales or bookings.'}</p>}
@@ -1131,7 +1135,12 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       const saved=practice.ui.builder
       return saved ? {...structuredClone(initialState),...saved} : {...structuredClone(initialState),business:{...structuredClone(initialState.business),name:'Practice business',nameEn:'Practice business',nameEs:'Negocio de práctica',slug:'practice-business',contactName:'Practice / Práctica',email:'practice@example.invalid',logo:'',hero:'',gallery:[],logoAssetKey:'',heroAssetKey:'',galleryAssets:[]},design:{...initialState.design,primary:practice.site.design.primary,secondary:practice.site.design.secondary},catalog:practice.site.catalog,team:practice.site.employees}
     }
-    return structuredClone(initialState)
+    const draft=structuredClone(initialState)
+    // The owner has not confirmed operating hours or payment preferences yet.
+    draft.hours=Object.fromEntries(Object.entries(draft.hours).map(([day,value])=>[day,{...value,enabled:false}]))
+    draft.payments={...draft.payments,methods:{stripe:false,ath:false,inPerson:false},inPerson:{instructions:''},bookingPayment:'in_person',productPayment:'in_person'}
+    draft.features={...draft.features,stripe:false,ath:false,inPersonPayments:false}
+    return draft
   })
   const simplified=!editing&&!practice
   const temporaryDraftId=useRef(crypto.randomUUID())

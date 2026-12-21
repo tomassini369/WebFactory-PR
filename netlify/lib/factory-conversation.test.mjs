@@ -31,3 +31,14 @@ test('only expired staging keys are deleted; unknown or recent metadata survives
  const store={async *list(){yield {blobs:keys.map(key=>({key}))}},async getMetadata(key){return {metadata:{uploadedAt:key.endsWith('/old')?'2026-12-19T12:00:00Z':key.endsWith('/new')?'2026-12-21T11:00:00Z':''}}},async delete(key){deleted.push(key)}}
  assert.equal(await cleanupExpiredBuilderAssets(store,now),1);assert.deepEqual(deleted,[keys[0]])
 })
+
+import {TEMPLATE_CATALOG,sanitizeDraftMusic} from '../../shared/builder-capabilities.mjs'
+import {factoryDesignOptions} from '../functions/builder-ai.mjs'
+test('AI and Builder use exactly the same registered template identities',()=>assert.deepEqual(factoryDesignOptions.templates,Object.keys(TEMPLATE_CATALOG)))
+test('music staging enforces compatible template, scoped keys, and unique track IDs',()=>{
+ const id='12345678901234567890',track={id:'track-1',title:'Fixture track',audioAssetKey:'drafts/'+id+'/song.mp3'},artist={design:{templateSlug:'sonido-vivo-artist'}}
+ assert.deepEqual(sanitizeDraftMusic({tracks:[track]},id,artist),{tracks:[{...track,coverAssetKey:''}],autoplay:false,welcomeId:'track-1'})
+ assert.throws(()=>sanitizeDraftMusic({tracks:[track]},id,{design:{templateSlug:'brisa-cocina'}}),/compatible/)
+ assert.throws(()=>sanitizeDraftMusic({tracks:[{...track,audioAssetKey:'drafts/another-id/song.mp3'}]},id,artist),/Invalid/)
+ assert.throws(()=>sanitizeDraftMusic({tracks:[track,track]},id,artist),/Duplicate/)
+})

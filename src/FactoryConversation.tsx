@@ -3,6 +3,8 @@ import {applyFactoryProposal,type Proposal} from './BuilderAiAssistant'
 import type {BuilderAsset,BuilderState} from './WebFactoryBuilder'
 import {useWorkspaceFetch} from './training/workspace-services'
 import {VsPrompt} from './vs-prompt'
+import {siteCanPublishMusic,musicTrackLimit} from '../shared/site-music.mjs'
+import {BUSINESS_WEEK} from '../shared/business-hours.mjs'
 import './factory-ai.css'
 
 type Lang='es'|'en'
@@ -13,6 +15,14 @@ async function imagePreview(file:File){
  try{const img=await createImageBitmap(file);try{const ratio=Math.min(1,480/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*ratio));c.height=Math.max(1,Math.round(img.height*ratio));const ctx=c.getContext('2d');if(!ctx)return undefined;ctx.drawImage(img,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',.55).split(',')[1];return data.length<=100000?data:undefined}finally{img.close()}}catch{return undefined}
 }
 function assignAsset(now:BuilderState,asset:LocalAsset,target:string):BuilderState{
+ if(asset.file.type==='audio/mpeg'){
+  if(target!=='music'||!siteCanPublishMusic(now)||(now.music?.tracks.length||0)>=musicTrackLimit||now.music?.tracks.some(track=>track.audioUrl===asset.url))return now
+  const id=crypto.randomUUID(),track={id,title:asset.file.name.replace(/\.mp3$/i,'').slice(0,120)||'Track',audioUrl:asset.url,coverUrl:''}
+  return {...now,music:{tracks:[...(now.music?.tracks||[]),track],autoplay:now.music?.autoplay||false,welcomeId:now.music?.welcomeId||id}}
+ }
+ if(!asset.file.type.startsWith('image/'))return now
+ if(target.startsWith('employee:'))return now.team.some(member=>member.id===target.slice(9))?{...now,team:now.team.map(member=>member.id===target.slice(9)?{...member,photoUrl:asset.url}:member)}:now
+ if(target.startsWith('cover:'))return now.music?.tracks.some(track=>track.id===target.slice(6))?{...now,music:{...now.music,tracks:now.music.tracks.map(track=>track.id===target.slice(6)?{...track,coverUrl:asset.url}:track)}}:now
  if(target==='logo'||target==='hero')return {...now,business:{...now.business,[target]:asset.url}}
  if(target==='gallery')return (now.business.gallery||[]).length<100?{...now,business:{...now.business,gallery:[...(now.business.gallery||[]),asset.url]}}:now
  return now.catalog.some(item=>item.id===target)?{...now,catalog:now.catalog.map(item=>item.id===target?{...item,image:asset.url}:item)}:now
@@ -28,6 +38,12 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[review,setReview]=useState(false),[view,setView]=useState<'split'|'chat'|'preview'>('split')
  const [attachments,setAttachments]=useState<LocalAsset[]>([])
  const [questions,setQuestions]=useState<string[]>([])
+ const [scheduleOpen,setScheduleOpen]=useState(false),[scheduleDays,setScheduleDays]=useState<string[]>([]),[scheduleStart,setScheduleStart]=useState(''),[scheduleEnd,setScheduleEnd]=useState('')
+ function changeSchedule(){
+  if(!scheduleDays.length||!scheduleStart||!scheduleEnd||scheduleStart>=scheduleEnd)return
+  const next={...stateRef.current,hours:Object.fromEntries(BUSINESS_WEEK.map(day=>[day.es,{enabled:scheduleDays.includes(day.es),open:scheduleStart,close:scheduleEnd}]))}
+  apply(next);addMessage({role:'user',text:(es?'Horario general: ':'Business hours: ')+scheduleDays.join(', ')+' '+scheduleStart+'–'+scheduleEnd});setScheduleOpen(false)
+ }
  const undo=useRef<BuilderState[]>([]), assets=useRef<LocalAsset[]>([]), uploads=useRef(new Map<string,BuilderAsset>()), request=useRef<AbortController|null>(null), finished=useRef(false)
  const es=language==='es', t=(spanish:string,english:string)=>es?spanish:english
  const stateRef=useRef(state);stateRef.current=state
@@ -40,7 +56,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
   const message=value.trim()
   if(assets.current.length+files.length>100||assets.current.reduce((sum,a)=>sum+a.file.size,0)+files.reduce((sum,f)=>sum+f.size,0)>80*1024*1024){setError(t('La sesión admite hasta 100 imágenes y 80 MB en total.','This session supports up to 100 images and 80 MB in total.'));return}
   const newAssets=files.map(file=>({file,url:URL.createObjectURL(file)}))
-  assets.current.push(...newAssets);setAttachments(rows=>[...rows,...newAssets])
+  assets.current.push(...newAssets);setAttachments(rows=>[...rows,...newAssets.filter(a=>!a.file.type.startsWith("text/"))])
   if(!message&&!files.length)return
   const outgoing={role:'user' as const,text:[message,...files.map(f=>'📎 '+f.name)].filter(Boolean).join('\n')}
   addMessage(outgoing);setError('')
@@ -50,7 +66,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
    const draft=stateRef.current
    // Configuration, metadata, and small image previews; no account tokens or original uploads.
    const {logo,hero,gallery,galleryAssets,logoAssetKey,heroAssetKey,...business}=draft.business
-   const result=await fetch('/api/builder-ai',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({mode:'conversation',prompt:message||t('Analiza las imágenes adjuntas y pregúntame dónde utilizarlas.','Analyze the attached images and ask where to use them.'),history:messages.slice(-24),attachments:await Promise.all(newAssets.slice(0,2).map(async({file})=>({name:file.name,type:file.type,preview:await imagePreview(file)}))).then(first=>[...first,...newAssets.slice(2).map(({file})=>({name:file.name,type:file.type}))]),current:{business,design:draft.design,features:draft.features,hours:draft.hours,payments:{methods:draft.payments.methods,productPayment:draft.payments.productPayment,bookingPayment:draft.payments.bookingPayment,bookingDepositPercent:draft.payments.bookingDepositPercent,sendCustomerReceipt:draft.payments.sendCustomerReceipt,allowTips:draft.payments.allowTips},policies:draft.business.policies,catalog:draft.catalog.map(({image,imageAssetKey,...item})=>item),team:draft.team}})})
+   const result=await fetch('/api/builder-ai',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({mode:'conversation',prompt:message||t('Analiza las imágenes adjuntas y pregúntame dónde utilizarlas.','Analyze the attached images and ask where to use them.'),history:messages.slice(-24),attachments:await Promise.all(newAssets.map(async({file},index)=>({name:file.name,type:file.type,preview:index<2?await imagePreview(file):undefined,document:file.type.startsWith("text/")?(await file.text()).slice(0,12000):undefined}))),current:{business,design:draft.design,features:draft.features,hours:draft.hours,payments:{methods:draft.payments.methods,productPayment:draft.payments.productPayment,bookingPayment:draft.payments.bookingPayment,bookingDepositPercent:draft.payments.bookingDepositPercent,sendCustomerReceipt:draft.payments.sendCustomerReceipt,allowTips:draft.payments.allowTips},policies:draft.business.policies,catalog:draft.catalog.map(({image,imageAssetKey,...item})=>item),team:draft.team.map(({photoUrl,photoAssetKey,...member})=>member),music:draft.music?.tracks.map(({id,title})=>({id,title}))}})})
    const json=await result.json()
    if(!result.ok||!json.ok||!json.proposal)throw Error(json.message||t('No se pudo completar la solicitud.','Could not complete the request.'))
    if(controller.signal.aborted)return
@@ -85,8 +101,9 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
   const now=stateRef.current
   if(target==='gallery'&&(now.business.gallery||[]).length>=100){setError(t('La galería admite hasta 100 imágenes.','The gallery supports up to 100 images.'));return}
   const next=assignAsset(now,asset,target)
+  if(next===now){setError(t('Este destino no admite el archivo o alcanzó su límite.','This destination does not support that file or has reached its limit.'));return}
   apply(next);setAttachments(rows=>rows.filter(row=>row.url!==asset.url))
-  addMessage({role:'assistant',text:t('Imagen añadida a la vista previa.','Image added to the preview.')})
+  addMessage({role:'assistant',text:t('Archivo añadido a la vista previa.','File added to the preview.')})
  }
  const prepareAssets=async()=>{
   const result=structuredClone(stateRef.current)
@@ -100,6 +117,12 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
   result.business.galleryAssets=[]
   for(const [i,url] of (result.business.gallery||[]).entries()){const item=await get(url,'gallery-'+i);if(item)result.business.galleryAssets.push(item)}
   for(const row of result.catalog){const item=await get(row.image,'catalog-'+row.id);if(item){row.imageAssetKey=item.assetKey;row.imageName=item.fileName;row.imageType=item.contentType}}
+  for(const row of result.team){const item=await get(row.photoUrl,'employee-'+row.id);if(item)row.photoAssetKey=item.assetKey}
+  if(result.music&&siteCanPublishMusic(result)){
+   const tracks=[]
+   for(const row of result.music.tracks){const item=await get(row.audioUrl,'track-'+row.id);if(!item)throw Error('Missing audio asset');const cover=await get(row.coverUrl,'cover-'+row.id);tracks.push({id:row.id,title:row.title,audioAssetKey:item.assetKey,coverAssetKey:cover?.assetKey})}
+   result.musicDraftAssets={tracks,autoplay:result.music.autoplay,welcomeId:result.music.welcomeId}
+  }
   return result
  }
  const reset=()=>{
@@ -114,7 +137,12 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
     <div className="factory-messages" role="log" aria-label={t('Conversación','Conversation')} aria-live="polite">
      {!messages.length&&<div className="factory-welcome"><span className="factory-logo" aria-hidden="true"/><h2>{t('¿Qué vamos a crear hoy?','What are we creating today?')}</h2><p>{t('Cuéntame sobre tu negocio y cómo quieres que se vea tu página.','Tell me about your business and how you want your website to look.')}</p><small>{t('La IA procesa el texto y vistas reducidas de imágenes. No compartas contraseñas ni datos privados de clientes.','AI processes text and small image previews. Never share passwords or private customer data.')}</small></div>}
      {messages.map((row,i)=><div className={'factory-message '+row.role} key={i}><span className="factory-author">{row.role==='assistant'?'Factory AI':t('Tú','You')}</span><p>{row.text}</p></div>)}
-     {!!attachments.length&&<div className="factory-attachments"><strong>{t('Asignar imágenes','Assign images')}</strong>{attachments.map(asset=><div className="factory-attachment" key={asset.url}><img src={asset.url} alt=""/><span>{asset.file.name}</span><select disabled={busy||review} value="" aria-label={t('Destino de imagen','Image destination')} onChange={e=>assign(asset,e.target.value)}><option value="">{t('Usar como…','Use as…')}</option><option value="logo">Logo</option><option value="hero">{t('Portada','Cover')}</option><option value="gallery">{t('Galería','Gallery')}</option>{state.catalog.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><button aria-label={t('Quitar imagen','Remove image')} onClick={()=>setAttachments(rows=>rows.filter(row=>row.url!==asset.url))}>×</button></div>)}</div>}
+     {!!attachments.length&&<div className="factory-attachments"><strong>{t('Asignar archivos','Assign files')}</strong>{attachments.map(asset=><div className="factory-attachment" key={asset.url}>{asset.file.type.startsWith("image/")?<img src={asset.url} alt=""/>:<span aria-hidden="true">♫</span>}<span>{asset.file.name}</span><select disabled={busy||review} value="" aria-label={t('Destino del archivo','File destination')} onChange={e=>assign(asset,e.target.value)}><option value="">{t('Usar como…','Use as…')}</option>{asset.file.type==='audio/mpeg'?<option value="music" disabled={!siteCanPublishMusic(state)}>{t('Reproductor (Artist/DJ)','Music player (Artist/DJ)')}</option>:<><option value="logo">Logo</option><option value="hero">{t('Portada','Cover')}</option><option value="gallery">{t('Galería','Gallery')}</option>{state.catalog.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}{state.team.map(member=><option key={member.id} value={'employee:'+member.id}>{member.name}</option>)}{state.music?.tracks.map(track=><option key={track.id} value={'cover:'+track.id}>{t('Portada: ','Cover: ')+track.title}</option>)}</>}</select><button aria-label={t('Quitar archivo','Remove file')} onClick={()=>setAttachments(rows=>rows.filter(row=>row.url!==asset.url))}>×</button></div>)}</div>}
+     {state.features.bookings&&state.business.name&&!review?<div className="factory-attachments">
+       <button disabled={busy} onClick={()=>{setScheduleDays(BUSINESS_WEEK.filter(day=>state.hours[day.es]?.enabled).map(day=>day.es));setScheduleOpen(value=>!value)}} aria-expanded={scheduleOpen}>{t('Configurar horario colectivo','Set business-wide hours')}</button>
+       {scheduleOpen&&<div className="factory-schedule"><p>{t('Los empleados sin horario propio heredan este horario.','Employees without their own schedule inherit these hours.')}</p><div className="factory-days">{BUSINESS_WEEK.map(day=><label key={day.es}><input type="checkbox" checked={scheduleDays.includes(day.es)} onChange={e=>setScheduleDays(rows=>e.target.checked?[...rows,day.es]:rows.filter(x=>x!==day.es))}/>{es?day.es:day.en}</label>)}</div><div className="factory-time"><label>{t('Apertura','Opening')}<input type="time" value={scheduleStart} onChange={e=>setScheduleStart(e.target.value)}/></label><label>{t('Cierre','Closing')}<input type="time" value={scheduleEnd} onChange={e=>setScheduleEnd(e.target.value)}/></label></div><button disabled={!scheduleDays.length||!scheduleStart||!scheduleEnd||scheduleStart>=scheduleEnd||busy} onClick={changeSchedule}>{t('Aplicar horario','Apply hours')}</button></div>}
+     </div>:null}
+     {state.music?.tracks.length&&siteCanPublishMusic(state)?<div className="factory-attachments"><strong>{t('Música de la página','Website music')}</strong>{state.music.tracks.map(track=><div className="factory-attachment" key={track.id}><span>{track.title}</span><button disabled={busy||review} onClick={()=>{const now=stateRef.current;if(!now.music)return;const tracks=now.music.tracks.filter(row=>row.id!==track.id);apply({...now,music:{...now.music,tracks,welcomeId:tracks.some(row=>row.id===now.music?.welcomeId)?now.music.welcomeId:tracks[0]?.id||''}})}}>{t('Quitar','Remove')}</button></div>)}<label><input type="checkbox" checked={state.music.autoplay} disabled={busy||review} onChange={e=>{const now=stateRef.current;if(now.music)apply({...now,music:{...now.music,autoplay:e.target.checked}})}}/> {t('Reproducción automática (si el navegador permite)','Autoplay (if the browser allows it)')}</label></div>:null}
      {busy&&<div className="factory-status" role="status">{t('Analizando y configurando…','Analyzing and configuring…')} <button onClick={()=>request.current?.abort()}>{t('Detener','Stop')}</button></div>}
      {error&&<p role="alert" className="factory-error">{error}</p>}
      {review&&<div className="factory-review">{renderReview({prepareAssets,onBack:()=>{if(!finalizing)setReview(false)},onFinalizing:setFinalizing,onCreated:()=>{finished.current=true;markSessionEnded?.()}})}</div>}

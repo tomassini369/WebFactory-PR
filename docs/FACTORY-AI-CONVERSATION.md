@@ -23,10 +23,10 @@ connections. Existing editing and isolated training workspaces are preserved.
   as a cropped CSS icon, not a replacement for the WebFactory logo.
 - Bounded image thumbnails for up to two compatible files per turn can be sent
   to the existing AI provider; originals stay local until final confirmation.
-  Image placement is restricted to logo, cover, gallery, and catalog IDs.
+  Image placement is restricted to logo, cover, gallery, catalog and employee IDs, or track covers. MP3 uploads reuse the platform frame/metadata cleaner and are restricted to Artist/DJ sites. TXT/CSV files are extracted locally as bounded text; they are not stored with the site. Collective business-hours controls and optional autoplay use the draft configuration. The AI and final Builder sanitizer share the same template registry.
 
 ## Validation and follow-up
-- Local: the three existing AI sanitizer tests and five new isolated tests pass.
+- Local: the three existing AI sanitizer tests and seven new isolated tests pass.
   New browser smoke is wired into the existing Chromium/WebKit CI job. No live
   account, billing, provider or production mutation was executed.
 - Local checkout is a targeted mirror from the GitHub connector (direct clone and
@@ -34,11 +34,4 @@ connections. Existing editing and isolated training workspaces are preserved.
   provider availability and Netlify preview/browser checks remain pending CI.
 - Modern Web Guidance and Impeccable pinned packages unavailable offline; no
   completed automated design scan is claimed.
-- Initial Builder server flow currently supports image assets, not MP3/video/document
-  ingestion or employee image assignment. These are not represented as working
-  in this initial patch; verify and extend existing merchant media transport for
-  creation before release if required. Remaining work: complete music/document
-  ingestion, structured in-chat controls for schedule and policies, comprehensive
-  capability registry, actual streaming/provider validation, and training migration
-  if replacing its manual practice interface is desired. Do not merge this draft
-  until the remaining scope and verification are complete.
+- Video and PDF/DOCX extraction are not part of the verified existing Builder asset pathway. The composer does not claim to support these; evaluate the provider, site component capabilities and safe file processing before extending. Remaining: policy prompt/coherence regression cases, comprehensive capability mapping, actual streaming/provider validation, media end-to-end tests and training migration if replacing its manual practice interface is desired. Do not merge until the remaining scope and verification are complete.

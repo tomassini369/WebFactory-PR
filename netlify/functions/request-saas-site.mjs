@@ -27,14 +27,16 @@ async function findIdentityUser(email) {
   return null;
 }
 
-async function copyDraftAsset(assetKey, siteId, label) {
+async function copyDraftAsset(assetKey, siteId, label, audio=false) {
   if (!assetKey) return "";
   const [bytes, metadata] = await Promise.all([
     builderDraftAssetStore().get(assetKey, { type: "arrayBuffer" }),
     builderDraftAssetStore().getMetadata(assetKey),
   ]);
   if (!bytes) throw Object.assign(new Error("A staged image expired. Please upload it again."),{status:400});
-  const destination = `sites/${siteId}/${safeFileName(label, "asset")}-${crypto.randomUUID()}`;
+  const contentType=metadata?.metadata?.contentType;
+  if(audio?contentType!=="audio/mpeg":!["image/png","image/jpeg","image/webp","image/heic","image/heif"].includes(contentType))throw Object.assign(new Error("Unexpected staged asset type."),{status:400});
+  const destination = audio?`sites/${siteId}/music/${crypto.randomUUID()}.mp3`:`sites/${siteId}/${safeFileName(label, "asset")}-${crypto.randomUUID()}`;
   await clientAssetStore().set(destination, bytes, { metadata: metadata?.metadata || {} });
   return destination;
 }
@@ -144,14 +146,16 @@ export default async (req) => {
           imageAssetKey: await copyDraftAsset(item.imageAssetKey, siteId, `catalog-${item.id}`),
         });
       }
-      const employees = order.team.map((member) => ({
+      const employees = await Promise.all(order.team.map(async(member) => ({
         ...member,
         active: true,
+        photoAssetKey:await copyDraftAsset(member.photoAssetKey,siteId,"employee-"+member.id),
         calendarId: "",
         dailyLimit: 8,
         schedule: member.schedule || order.hours,
         timeOff: [],
-      }));
+      })));
+      const music={...order.music,tracks:await Promise.all(order.music.tracks.map(async track=>({id:track.id,title:track.title,audioKey:await copyDraftAsset(track.audioAssetKey,siteId,"track",true),coverKey:await copyDraftAsset(track.coverAssetKey,siteId,"track-cover")})))};
       site = await saveClientSite({
         siteId,
         publicationReview: review,
@@ -167,6 +171,7 @@ export default async (req) => {
         features: { ...order.features },
         catalog,
         employees,
+        music,
         hours: order.hours,
         paymentRules: {
           ...order.payments,
@@ -210,7 +215,7 @@ export default async (req) => {
       });
     }
     // Only remove staged assets after the site and any invitation redemption are committed.
-    const stagedKeys=[order.business.logoAssetKey,order.business.heroAssetKey,...order.business.galleryAssets.map(row=>row.assetKey),...order.catalog.map(row=>row.imageAssetKey)].filter(Boolean);
+    const stagedKeys=[order.business.logoAssetKey,order.business.heroAssetKey,...order.business.galleryAssets.map(row=>row.assetKey),...order.catalog.map(row=>row.imageAssetKey),...order.team.map(row=>row.photoAssetKey),...order.music.tracks.flatMap(row=>[row.audioAssetKey,row.coverAssetKey])].filter(Boolean);
     await Promise.allSettled([...new Set(stagedKeys)].map(key=>builderDraftAssetStore().delete(key)));
     const origin = new URL(req.url).origin;
     return Response.json({
