@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from 'node:crypto';
 import { login, refreshSession } from "@netlify/identity";
 import { withHttpOnlyIdentityCookies, publicIdentityUser } from "./http-only-auth.mjs";
 import { createPortalSession } from "./portal-session.mjs";
@@ -191,7 +192,8 @@ test('email confirmation only starts protected sessions for completed Marketplac
  const context=contextFor(),url='https://example.com/.netlify/identity';
  setNetlify(t,{context});
  let profile=null;
- const store={get:async key=>{assert.equal(key,consumerKey('registered'));return profile}};
+ const registrationKey='business-registration/'+createHash('sha256').update('registered').digest('hex')+'.json';
+ const store={get:async key=>{if(key===registrationKey)return null;assert.equal(key,consumerKey('registered'));return profile}};
  t.mock.method(globalThis,'fetch',async (endpoint,options)=>{
   if(endpoint===url+'/verify'){
    assert.deepEqual(JSON.parse(options.body),{type:'signup',token:'fixture'});
@@ -212,4 +214,34 @@ test('email confirmation only starts protected sessions for completed Marketplac
  assert.equal(await confirm(async user=>{assert.equal(user.id,'registered');issued=true}),true);
  assert.equal(issued,true);
  checkCookies(context,'fixture-access','fixture-refresh');
+});
+
+
+
+test('business confirmation uses verified Identity and bound ownership, not Marketplace consent',async t=>{
+ const {confirmMarketplaceAccount}=await import('./confirm-marketplace-account.mjs');
+ const {consumerKey}=await import('./marketplace.mjs');
+ const context=contextFor(),url='https://example.com/.netlify/identity';
+ setNetlify(t,{context});
+ const registrationKey='business-registration/'+createHash('sha256').update('registered').digest('hex')+'.json';
+ let verified=true,canBind=false,bindings=0,issues=0,recordEmail='new@example.invalid';
+ const store={get:async key=>{
+  if(key===registrationKey)return {siteId:'fixture-site',email:recordEmail};
+  assert.equal(key,consumerKey('registered'));return null;
+ }};
+ t.mock.method(globalThis,'fetch',async(endpoint,options)=>{
+  if(endpoint===url+'/verify'){
+   assert.deepEqual(JSON.parse(options.body),{type:'signup',token:'fixture'});
+   return Response.json({access_token:'fixture-access',refresh_token:'fixture-refresh'});
+  }
+  assert.equal(endpoint,url+'/user');assert.equal(options.headers.Authorization,'Bearer fixture-access');
+  return Response.json({id:'registered',email:'new@example.invalid',confirmed_at:verified?'2026-12-21':null});
+ });
+ const confirm=()=>confirmMarketplaceAccount('fixture',context,url,store,async user=>{assert.equal(user.id,'registered');issues++;},{bindOwners:async user=>{assert.equal(user.email,'new@example.invalid');assert.ok(user.confirmed_at);bindings++;return canBind}});
+ verified=false;assert.equal(await confirm(),false);assert.equal(bindings,0);
+ verified=true;recordEmail='other@example.invalid';assert.equal(await confirm(),false);assert.equal(bindings,0);
+ recordEmail='new@example.invalid';assert.equal(await confirm(),false);assert.equal(bindings,1);
+ assert.equal(issues,0);assert.deepEqual(context.writes,[]);
+ canBind=true;assert.deepEqual(await confirm(),{signedIn:true,destination:'business'});
+ assert.equal(bindings,2);assert.equal(issues,1);checkCookies(context,'fixture-access','fixture-refresh');
 });

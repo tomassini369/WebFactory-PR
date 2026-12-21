@@ -1,3 +1,4 @@
+import {assertBusinessEnrollment} from '../lib/mfa-security.mjs';
 import {updateCarousels} from '../../shared/page-carousels.mjs';
 import {isTeamPhotoKey} from '../../shared/team-photo.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
@@ -359,6 +360,7 @@ export default async (req) => {
     const section = cleanText(payload.section, 40);
     if (section!=="builder" && !allowedSections.has(section)) throw Object.assign(new Error("Invalid settings section."), { status: 400 });
     const { user, site, membership } = await requireSiteAccess(payload.siteId, ["owner"]);
+    if(["paymentRules","taxConfig","builder"].includes(section))await assertBusinessEnrollment(user);
     if(section==='builder') {
       if(!Number.isSafeInteger(payload.revision)||payload.revision!==site.revision)throw Object.assign(new Error('This website changed. Reload before publishing your changes.'),{status:409});
       const patch=await normalizeBuilderUpdate(site,payload.value,user,membership);

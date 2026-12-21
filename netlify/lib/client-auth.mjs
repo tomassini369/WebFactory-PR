@@ -2,7 +2,7 @@ import {membershipAllowsCapability} from "../../shared/membership-plans.mjs";
 import {activeMembership, commercialCapabilities, COMMERCIAL_ROLES} from "./commercial-access.mjs";
 import { admin as identityAdmin, getUser } from "@netlify/identity";
 import { getClientSite, normalizeEmail, sitesForEmail } from "./client-store.mjs";
-import { assertSecondFactor } from "./mfa-security.mjs";
+import { assertSecondFactor, assertBusinessEnrollment } from "./mfa-security.mjs";
 import { authorizedAction } from "./internal-action-auth.mjs";
 
 export function assertSameOrigin(req) {
@@ -62,6 +62,7 @@ export function authorizeSiteUser(user, site, roles = COMMERCIAL_ROLES) {
   const email = normalizeEmail(user?.email);
   const membership = (site?.members || []).find(member => normalizeEmail(member.email) === email && activeMembership(member));
   if (!site || site.deletedAt || site.status === "deleted") throw Object.assign(new Error("Business unavailable."), {status:403});
+  if (!isPlatformAdmin(user) && membership?.pendingOwnerRegistration) throw Object.assign(new Error("Confirm your email to complete business registration."), {status:403});
   if (!isPlatformAdmin(user) && membership?.userId && membership.userId !== user.id) throw Object.assign(new Error("Portal identity does not match this membership."), {status:403});
   if (!email || (!isPlatformAdmin(user) && (!membership || !COMMERCIAL_ROLES.includes(membership.role) || !roles.includes(membership.role)))) {
     throw Object.assign(new Error("You do not have access to this business. Legacy roles require owner review / Los accesos heredados requieren revisión del Dueño."), { status: 403 });
@@ -115,6 +116,7 @@ export async function requireSiteCapability(siteId, capability) {
     error.status = 403;
     throw error;
   }
+  if(!authorizedAction()&&['billing','payments','integrations','refunds','employees'].includes(capability))await assertBusinessEnrollment(result.user);
   return result;
 }
 

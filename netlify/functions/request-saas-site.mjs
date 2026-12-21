@@ -1,6 +1,7 @@
+import { withBookingLock } from "../lib/booking-lock.mjs";
 import { publicationReview } from "../lib/publication-review.mjs";
 import crypto from "node:crypto";
-import { admin, requestPasswordRecovery } from "@netlify/identity";
+import { admin } from "@netlify/identity";
 import { assertSameOrigin, errorResponse } from "../lib/client-auth.mjs";
 import {
   clientAssetStore,
@@ -24,34 +25,6 @@ async function findIdentityUser(email) {
     if (users.length < 500) break;
   }
   return null;
-}
-
-async function ensureClientIdentity(email, siteId, businessName) {
-  let user = await findIdentityUser(email);
-  if (!user) {
-    user = await admin.createUser({
-      email,
-      password: crypto.randomBytes(48).toString("base64url"),
-      data: {
-        role: "client",
-        app_metadata: { roles: ["client"], webfactory_site_ids: [siteId] },
-        user_metadata: { business_name: businessName },
-      },
-    });
-  } else {
-    const previousSites = Array.isArray(user.appMetadata?.webfactory_site_ids)
-      ? user.appMetadata.webfactory_site_ids
-      : [];
-    await admin.updateUser(user.id, {
-      role: user.role === "admin" ? "admin" : "client",
-      app_metadata: {
-        ...(user.appMetadata || {}),
-        roles: user.role === "admin" ? ["admin"] : ["client"],
-        webfactory_site_ids: [...new Set([...previousSites, siteId])],
-      },
-    });
-  }
-  await requestPasswordRecovery(email);
 }
 
 async function copyDraftAsset(assetKey, siteId, label) {
@@ -102,6 +75,7 @@ export default async (req) => {
     }
     const review = publicationReview(payload, order);
     const ownerEmail = normalizeEmail(order.client.email);
+    return await withBookingLock(clientSiteStore(), `builder-creation-locks/${inviteHash(ownerEmail)}.json`, async()=>{
     const complimentaryInviteToken = cleanText(payload.complimentaryInviteToken, 200);
     const trialInviteToken = cleanText(payload.trialInviteToken, 200);
     let complimentaryInvite = null;
@@ -112,7 +86,7 @@ export default async (req) => {
     if (complimentaryInviteToken) {
       complimentaryInvite = await clientSiteStore().get(`complimentary-invites/${inviteHash(complimentaryInviteToken)}.json`, { type: "json" });
       const expired = !complimentaryInvite?.expiresAt || new Date(complimentaryInvite.expiresAt).getTime() <= Date.now();
-      if (!complimentaryInvite || complimentaryInvite.status !== "pending" || expired) {
+      if (!complimentaryInvite || !["pending","redeemed"].includes(complimentaryInvite.status) || (complimentaryInvite.status==="pending"&&expired)) {
         throw Object.assign(new Error("This complimentary invitation is invalid or expired."), { status: 403 });
       }
       if (normalizeEmail(complimentaryInvite.email) !== ownerEmail) {
@@ -122,7 +96,7 @@ export default async (req) => {
     if (trialInviteToken) {
       trialInvite = await clientSiteStore().get(`trial-invites/${inviteHash(trialInviteToken)}.json`, { type: "json" });
       const expired = !trialInvite?.expiresAt || new Date(trialInvite.expiresAt).getTime() <= Date.now();
-      if (!trialInvite || trialInvite.status !== "pending" || expired) {
+      if (!trialInvite || !["pending","redeemed"].includes(trialInvite.status) || (trialInvite.status==="pending"&&expired)) {
         throw Object.assign(new Error("This trial invitation is invalid or expired."), { status: 403 });
       }
       if (normalizeEmail(trialInvite.email) !== ownerEmail) {
@@ -130,7 +104,7 @@ export default async (req) => {
       }
     }
     const requestedSlug = slugify(payload.slug || order.business.name);
-    const existingForEmail = await sitesForEmail(ownerEmail);
+    const existingForEmail = (await sitesForEmail(ownerEmail)).filter(site=>site.members?.some(member=>member.role==="owner"&&normalizeEmail(member.email)===ownerEmail&&!member.revokedAt&&!member.suspendedAt&&!["revoked","suspended"].includes(member.status)));
     const reusable = existingForEmail.find((site) =>
       site.sourceDraftId === order.draftId || site.slug === requestedSlug
     );
@@ -144,6 +118,12 @@ export default async (req) => {
     }
 
     let site = reusable || slugOwner;
+    const redeemed=complimentaryInvite?.status==="redeemed"?complimentaryInvite:trialInvite?.status==="redeemed"?trialInvite:null;
+    if(redeemed&&(!site||redeemed.siteId!==site.siteId||site.sourceDraftId!==order.draftId)){
+      throw Object.assign(new Error("This invitation has already been used."), {status:403});
+    }
+    const identityUser = await findIdentityUser(ownerEmail);
+    const confirmedIdentity=identityUser?.id&&(identityUser.confirmedAt||identityUser.confirmed_at);
     if (!site) {
       const now = new Date().toISOString();
       const siteId = `site-${crypto.randomUUID()}`;
@@ -169,7 +149,7 @@ export default async (req) => {
         active: true,
         calendarId: "",
         dailyLimit: 8,
-        schedule: order.hours,
+        schedule: member.schedule || order.hours,
         timeOff: [],
       }));
       site = await saveClientSite({
@@ -181,7 +161,7 @@ export default async (req) => {
         createdAt: now,
         updatedAt: now,
         revision: 1,
-        members: [{ email: ownerEmail, role: "owner" }],
+        members: [{ email: ownerEmail, role: "owner", ...(confirmedIdentity?{userId:identityUser.id}:{pendingOwnerRegistration:true}) }],
         business: { ...order.business, logoAssetKey, heroAssetKey, galleryAssetKeys },
         design: { ...order.design },
         features: { ...order.features },
@@ -200,7 +180,7 @@ export default async (req) => {
       });
     }
 
-    if (complimentaryInvite) {
+    if (complimentaryInvite?.status==="pending") {
       if (site.servicePlan?.billingModel !== "complimentary") {
         site = await saveClientSite({
           ...site,
@@ -221,8 +201,7 @@ export default async (req) => {
       });
     }
 
-    await ensureClientIdentity(ownerEmail, site.siteId, order.business.name);
-    if (trialInvite) {
+    if (trialInvite?.status==="pending") {
       await clientSiteStore().setJSON(`trial-invites/${inviteHash(trialInviteToken)}.json`, {
         ...trialInvite,
         status: "redeemed",
@@ -237,10 +216,12 @@ export default async (req) => {
       slug: site.slug,
       status: site.status,
       publicUrl: `${origin}/sites/${site.slug}`,
-      portalUrl: `${origin}/client-admin`,
-      accessEmailSent: true,
+      portalUrl: `${origin}/client-admin?onboarding=1`,
+      registrationRequired: true,
+      accessEmailSent: false,
       accessType: complimentaryInvite ? "complimentary" : "trial",
     }, { headers: { "Cache-Control": "no-store" } });
+    });
   } catch (error) {
     return errorResponse(error);
   }
