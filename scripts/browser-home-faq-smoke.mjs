@@ -25,7 +25,7 @@ try {
     }
     assert.equal(await page.locator('html').getAttribute('lang'),lang);
     const link=page.locator('.wf-public-dropdown').getByRole('link',{name:'FAQ',exact:true});
-    assert(await link.isVisible());assert.equal(await link.getAttribute('href'),'#faq');
+    await link.waitFor({state:'visible'});assert(await link.isVisible());assert.equal(await link.getAttribute('href'),'#faq');
     if(mobile)assert((await link.boundingBox()).height>=44);
     await link.focus();await page.keyboard.press('Enter');
     await page.waitForFunction(()=>location.hash==='#faq'&&document.querySelector('#faq').getBoundingClientRect().top>=document.querySelector('.wf-h-header').getBoundingClientRect().bottom&&document.querySelector('#faq').getBoundingClientRect().top<innerHeight);

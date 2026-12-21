@@ -94,7 +94,11 @@ MIT License, Copyright (c) https://mockapi.io/ */
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wf-menu-burger, .wf-menu-burger > span, .wf-dropdown-motion { transition: none; }
+  /* The Builder's global reduced-motion rule uses .01ms !important.
+     This disclosure has no motion at all, including inside that workspace. */
+  .wf-menu-trigger .wf-menu-burger,
+  .wf-menu-burger > span,
+  .wf-dropdown-motion[aria-hidden] { transition: none !important; }
   .wf-menu-burger, .wf-menu-trigger:is(:hover,:active) .wf-menu-burger { transform: none; }
   .wf-dropdown-enter,.wf-menu-details[open] > :not(summary),.wf-dropdown-dialog[open] { animation: none; }
   @supports selector(details::details-content) {
