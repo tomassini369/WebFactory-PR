@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {normalizeEmail,sitesForEmail,patchClientSite,getClientSite,clientSiteStore} from './client-store.mjs';
-import {activeMembership} from './commercial-access.mjs';
+import {pendingOwner,verifiedOwnerMemberships} from './business-owner-binding.mjs';
+export {pendingOwner} from './business-owner-binding.mjs';
 
 const registrationKey=id=>'business-registration/'+crypto.createHash('sha256').update(String(id)).digest('hex')+'.json';
 export async function rememberBusinessRegistration(user,site,store=clientSiteStore()){
@@ -10,10 +11,6 @@ export async function rememberBusinessRegistration(user,site,store=clientSiteSto
 export async function isBusinessRegistration(user,store=clientSiteStore()){
  const record=user?.id&&await store.get(registrationKey(user.id),{type:'json'});
  return Boolean(record&&record.email===normalizeEmail(user.email));
-}
-
-export function pendingOwner(site,email){
- return (site?.members||[]).find(member=>member.role==='owner'&&activeMembership(member)&&member.pendingOwnerRegistration===true&&!member.userId&&normalizeEmail(member.email)===normalizeEmail(email));
 }
 
 // The verified Identity account is the only authority for claiming a pending
@@ -26,8 +23,9 @@ export async function bindVerifiedBusinessOwners(user){
   const member=pendingOwner(site,user.email);
   if(!member||site.deletedAt||site.status==='deleted')continue;
   const fresh=await getClientSite(site.siteId);
-  if(!pendingOwner(fresh,user.email))continue;
-  await patchClientSite(fresh.siteId,{members:fresh.members.map(row=>pendingOwner(fresh,user.email)===row?{...row,userId:user.id,pendingOwnerRegistration:false}:row)},{expectedRevision:fresh.revision});
+  const members=verifiedOwnerMemberships(fresh,user);
+  if(!members)continue;
+  await patchClientSite(fresh.siteId,{members},{expectedRevision:fresh.revision});
   found=true;
  }
  return found;

@@ -398,6 +398,17 @@ function Preview({state,device,lang}:{state:BuilderState;device:Device;lang:Lang
   return <StorefrontPreview previewSite={previewSite} lang={lang} device={device}/>
 }
 
+function BusinessBasics({state,setState,lang,lockedEmail}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language;lockedEmail:boolean}){
+  const es=lang==='es',slugify=(name:string)=>name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64)
+  const update=(patch:Partial<BuilderState['business']>)=>setState(current=>({...current,business:{...current.business,...patch}}))
+  return <div className="wf-step-content"><h3>{es?'Datos esenciales':'Essential details'}</h3>
+    <Field label={es?'Nombre de tu negocio':'Business name'} value={state.business.name} onChange={value=>setState(current=>({...current,business:{...current.business,name:value,nameEn:value,slug:!current.business.slug||current.business.slug===slugify(current.business.name)?slugify(value):current.business.slug}}))}/>
+    <Field label={es?'Nombre completo del dueño':'Owner’s full name'} value={state.business.contactName} onChange={contactName=>update({contactName})}/>
+    <Field label={es?'Correo de acceso':'Portal email'} value={state.business.email} type="email" disabled={lockedEmail} onChange={email=>update({email})}/>
+    <small>{es?'Puedes continuar manualmente y configurar todos los detalles en la revisión.':'You can continue manually and configure every detail during review.'}</small>
+  </div>
+}
+
 function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language;lockedEmail?:string}) {
   const uploadAsset=useBuilderUpload()
   const editing=useContext(EditingContext)
@@ -1001,6 +1012,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const [created,setCreated] = useState<{portalUrl:string;publicUrl:string}|null>(null)
   const appointmentServices = state.catalog.filter((item)=>item.requiresAppointment)
   const bookingSetupReady = !state.features.bookings || appointmentServices.every(service=>state.team.some(employee=>employee.serviceIds.includes(service.id)))
+  const hoursReady=Object.values(state.hours).every(day=>!day.enabled||Boolean(day.open&&day.close&&day.open<day.close))&&state.team.every(member=>!member.schedule||Object.entries(member.schedule).every(([day,work])=>!work.enabled||Boolean(work.open&&work.close&&work.open<work.close&&state.hours[day]?.enabled&&work.open>=state.hours[day].open&&work.close<=state.hours[day].close)))
   const enabledFeatures = Object.values(state.features).filter(Boolean).length
   const missingUpload = Boolean(state.business.logo && !state.business.logoAssetKey) ||
     state.catalog.some((item)=>Boolean(item.image && !item.imageAssetKey))
@@ -1008,7 +1020,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const customerReady = Boolean(state.business.name.trim() && state.business.contactName.trim() && emailValid)
   const paymentReady = Object.values(state.payments.methods).some(Boolean)
   const selectedTemplate = templateConfigs.find((template)=>template.slug===state.design.templateSlug)
-  const canCheckout = Boolean(!practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady)
+  const canCheckout = Boolean(!practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady)
 
   const startCheckout = async () => {
     if (practice || !canCheckout) return
@@ -1079,6 +1091,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
       {!state.business.slug.trim() && <div className="wf-checkout-warning">{lang==='es'?'Escoge el enlace preferido de tu website.':'Choose your preferred website link.'}</div>}
       {!paymentReady && <div className="wf-checkout-warning">{lang==='es'?'Selecciona al menos un método de pago para la página del negocio.':'Select at least one payment method for the business page.'}</div>}
       {!bookingSetupReady && <div className="wf-checkout-warning" role="alert">{lang==='es'?'Asigna un profesional a cada servicio con cita en Equipo antes de activar las reservaciones.':'Assign a professional to each appointment service in Team before activating bookings.'}</div>}
+      {!hoursReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Revisa los horarios: el cierre debe ser posterior a la apertura y cada empleado debe trabajar dentro del horario del negocio.':'Review the schedules: closing must follow opening, and employee hours must fit within business hours.'}</div>}
       {missingUpload && <div className="wf-checkout-warning">{lang==='es'?'Hay imágenes todavía sin guardar. Vuelve a cargarlas antes de crear tu acceso.':'Some images are not saved yet. Upload them again before creating your access.'}</div>}
       <section className="wf-after-payment" aria-labelledby="wf-after-payment-title">
         <header>
@@ -1240,7 +1253,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       <a href={editing.publicUrl} target="_blank" rel="noreferrer">{lang==='es'?'Ver website publicado':'View published website'}</a>
     </div>:<FinalStep key="preview" state={state} setStep={openSection} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
   ]
-  const stepContent=simplified?(step===0?<>{stepContents[0]}</>:<div className="wf-simplified-review">
+  const stepContent=simplified?(step===0?<BusinessBasics state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)}/>:<div className="wf-simplified-review">
     <h3>{lang==='es'?'Revisa y crea tu página':'Review and create your website'}</h3>
     <p>{lang==='es'?'Abre solo las secciones que necesites modificar. La vista previa usa tu plantilla real.':'Open only the sections you need to edit. The preview uses your actual template.'}</p>
     {[0,1,2,3,4,5,6].map(index=><details key={index} className="wf-builder-disclosure" open={reviewSection===String(index)} onToggle={e=>{if(e.currentTarget.open)setReviewSection(String(index));else setReviewSection(current=>current===String(index)?'':current)}}><summary>{labels[index]}</summary>{stepContents[index]}</details>)}
