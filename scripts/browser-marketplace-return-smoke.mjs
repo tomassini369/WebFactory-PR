@@ -4,13 +4,33 @@ import {chromium,webkit} from 'playwright'
 const engine=process.env.QA_ENGINE||'chromium',server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port:5343,strictPort:true}}),origin=process.env.QA_ORIGIN||'http://127.0.0.1:5343'
 const launch=engine==='webkit'?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{})
 const browser=await(engine==='webkit'?webkit:chromium).launch({...launch,...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})});
+// WebKit may expose the DOM before the route's CSS and compositing settle.
+// Require the menu to be attached, inert and fully hidden; do not skip the
+// visibility assertion or accept a permanently visible menu.
+async function verifyClosedDropdown(page,menu,width){
+ await menu.waitFor({state:'attached'})
+ assert.equal(await menu.getAttribute('inert'),'')
+ assert.equal(await menu.getAttribute('aria-hidden'),'true')
+ try{
+  await page.waitForFunction(()=>{
+   const el=document.querySelector('.wf-public-dropdown')
+   if(!el)return false
+   const s=getComputedStyle(el)
+   return s.visibility==='hidden'&&s.opacity==='0'&&s.pointerEvents==='none'
+  },null,{timeout:5000})
+  await menu.waitFor({state:'hidden',timeout:5000})
+ }catch(error){
+  const state=await menu.evaluate(el=>{const s=getComputedStyle(el);return {visibility:s.visibility,opacity:s.opacity,pointerEvents:s.pointerEvents,ariaHidden:el.getAttribute('aria-hidden'),inert:el.hasAttribute('inert')}})
+  throw new Error(`Closed dropdown did not settle: ${engine} ${width}px ${new URL(page.url()).pathname} ${JSON.stringify(state)}`,{cause:error})
+ }
+ assert.equal(await menu.isVisible(),false)
+}
 async function verifyDropdown(page,width){
  if(new URL(page.url()).pathname==='/')await page.locator('.mk-root:not([data-skeleton]) .wf-public-menu > button').waitFor({state:'visible'})
  const trigger=page.locator('.wf-public-menu > button'),menu=page.locator('.wf-public-dropdown')
  await trigger.waitFor({state:'visible'})
  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
- assert.equal(await menu.getAttribute('inert'),'')
- assert.equal(await menu.isVisible(),false)
+ await verifyClosedDropdown(page,menu,width)
  assert.equal(await trigger.locator('.wf-menu-burger > span').count(),3)
  assert.ok(await trigger.evaluate(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.borderTopWidth==='0px'&&s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none'&&r.width>=44&&r.height>=44}),'Shared borderless menu trigger')
  if(width===390)await page.emulateMedia({reducedMotion:'no-preference'})
@@ -27,8 +47,9 @@ async function verifyDropdown(page,width){
  await language.click()
  await page.waitForFunction(()=>document.documentElement.lang==='es')
  await page.keyboard.press('Escape')
- await menu.waitFor({state:'hidden'})
- assert.equal(await menu.getAttribute('inert'),'')
+ await page.locator('.wf-public-menu > button[aria-expanded=false]').waitFor({state:'attached'})
+ assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+ await verifyClosedDropdown(page,menu,width)
  assert.ok(await trigger.evaluate(el=>document.activeElement===el),'Focus returns to trigger')
  await page.emulateMedia({reducedMotion:'reduce'})
 }
