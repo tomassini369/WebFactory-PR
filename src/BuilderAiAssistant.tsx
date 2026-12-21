@@ -1,5 +1,6 @@
 import {useWorkspaceFetch} from './training/workspace-services'
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import type { BuilderState } from './WebFactoryBuilder'
 import { templateConfigs } from './templateData'
 
 type Language='es'|'en'
@@ -7,10 +8,14 @@ type ItemType='product'|'service'
 type Proposal={
   summaryEn:string
   summaryEs:string
-  business:{nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string}
+  business:{nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
   design:{templateSlug:string;customLayout:'split'|'centered'|'editorial'|'showcase';style:'Modern'|'Luxury'|'Minimal'|'Bold';primary:string;secondary:string;sectionOrder:string[]}
   features:Record<string,boolean>
   catalog:Array<{type:ItemType;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;price:number;requiresAppointment:boolean;duration:number}>
+  hours?:BuilderState['hours']
+  payments?:Partial<BuilderState['payments']>
+  policies?:Partial<NonNullable<BuilderState['business']['policies']>>
+  questions?:string[]
   team:Array<{name:string;roleEn:string;roleEs:string;serviceIndexes:number[]}>
 }
 
@@ -18,9 +23,9 @@ const categories=[...new Set([...templateConfigs.map((template)=>template.catego
 const createId=(prefix:string)=>`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`
 const uniqueMatch=(items:any[],predicate:(item:any)=>boolean)=>{const matches=items.filter(predicate);return matches.length===1?matches[0]:undefined}
 
-export default function BuilderAiAssistant({state,setState,lang,preserveExisting=false}:{state:any;setState:Dispatch<SetStateAction<any>>;lang:Language;preserveExisting?:boolean}){
+export default function BuilderAiAssistant({state,setState,lang,preserveExisting=false,defaultOpen=false,lockedEmail=false}:{state:any;setState:Dispatch<SetStateAction<any>>;lang:Language;preserveExisting?:boolean;defaultOpen?:boolean;lockedEmail?:boolean}){
   const fetch=useWorkspaceFetch()
-  const [open,setOpen]=useState(false)
+  const [open,setOpen]=useState(defaultOpen)
   const [prompt,setPrompt]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -43,6 +48,9 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
             },
             design:state.design,
             features:state.features,
+            hours:state.hours,
+            payments:{methods:state.payments.methods,productPayment:state.payments.productPayment,bookingPayment:state.payments.bookingPayment,bookingDepositPercent:state.payments.bookingDepositPercent,sendCustomerReceipt:state.payments.sendCustomerReceipt,allowTips:state.payments.allowTips},
+            policies:state.business.policies,
             catalog:state.catalog.map((item:any)=>({
               type:item.type,name:item.name,nameEn:item.nameEn,nameEs:item.nameEs,
               description:item.description,descriptionEn:item.descriptionEn,descriptionEs:item.descriptionEs,
@@ -65,21 +73,32 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
   const apply=()=>{
     if(!proposal)return
     const generatedCatalog=proposal.catalog.map((item)=>({
-      id:(preserveExisting?uniqueMatch(state.catalog,(existing:any)=>existing.type===item.type&&String(existing.nameEn||existing.name||'').toLowerCase()===(item.nameEn||item.nameEs).toLowerCase())?.id:undefined)||createId(item.type),type:item.type,name:item.nameEn||item.nameEs,nameEn:item.nameEn,nameEs:item.nameEs,
+      id:(uniqueMatch(state.catalog,(existing:any)=>existing.type===item.type&&String(existing.nameEn||existing.name||'').toLowerCase()===(item.nameEn||item.nameEs).toLowerCase())?.id)||createId(item.type),type:item.type,name:item.nameEn||item.nameEs,nameEn:item.nameEn,nameEs:item.nameEs,
       price:item.price,description:item.descriptionEn||item.descriptionEs,descriptionEn:item.descriptionEn,
       descriptionEs:item.descriptionEs,requiresAppointment:item.type==='service'&&item.requiresAppointment,
       duration:item.type==='service'?item.duration:0,
     }))
     const generatedTeam=proposal.team.map((member)=>({
-      id:(preserveExisting?uniqueMatch(state.team,(existing:any)=>String(existing.name||'').toLowerCase()===member.name.toLowerCase())?.id:undefined)||createId('employee'),name:member.name,role:member.roleEn||member.roleEs,roleEn:member.roleEn,roleEs:member.roleEs,
+      id:(uniqueMatch(state.team,(existing:any)=>String(existing.name||'').toLowerCase()===member.name.toLowerCase())?.id)||createId('employee'),name:member.name,role:member.roleEn||member.roleEs,roleEn:member.roleEn,roleEs:member.roleEs,
       serviceIds:member.serviceIndexes.map((index)=>generatedCatalog[index]?.id).filter(Boolean),
     }))
     const template=templateConfigs.find((entry)=>entry.slug===proposal.design.templateSlug)
-    setState((current:any)=>({
+    setState((current:any)=>{
+      const methods={...current.payments.methods,...proposal.payments?.methods}
+      const paymentPatch={...proposal.payments,methods}
+      if(paymentPatch.productPayment==='in_person'&&!methods.inPerson)delete paymentPatch.productPayment
+      if(paymentPatch.bookingPayment==='in_person'&&!methods.inPerson)delete paymentPatch.bookingPayment
+      const name=proposal.business.nameEn||current.business.name||proposal.business.nameEs||''
+      const contact=Object.fromEntries(['contactName','phone','whatsapp','email','address','mapsUrl','instagram','facebook','x'].filter(key=>!(key==='email'&&(lockedEmail||preserveExisting))&&Boolean((proposal.business as any)[key])).map(key=>[key,(proposal.business as any)[key]]))
+      return ({
+
       ...current,
       business:{
         ...current.business,
-        name:proposal.business.nameEn||current.business.name,
+        ...contact,
+        name,
+        slug:current.business.slug||name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64),
+        policies:{privacy:'',terms:'',refund:'',...current.business.policies,...proposal.policies},
         nameEn:proposal.business.nameEn||current.business.nameEn,
         nameEs:proposal.business.nameEs||current.business.nameEs,
         description:proposal.business.descriptionEn||current.business.description,
@@ -96,10 +115,12 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
         secondary:proposal.design.secondary,
         sectionOrder:proposal.design.sectionOrder.length?proposal.design.sectionOrder:current.design.sectionOrder,
       },
-      features:{...current.features,...proposal.features},
-      catalog:generatedCatalog.length?(preserveExisting?[...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))]:generatedCatalog):current.catalog,
-      team:generatedTeam.length?(preserveExisting?[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))]:generatedTeam):current.team,
-    }))
+      features:{...current.features,...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},
+      hours:{...current.hours,...proposal.hours},
+      payments:{...current.payments,...paymentPatch},
+      catalog:generatedCatalog.length?[...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))]:current.catalog,
+      team:generatedTeam.length?[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))]:current.team,
+    })})
     setProposal(null);setOpen(false)
   }
 
@@ -110,8 +131,8 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
     {open&&<div className="wf-ai-body">
       <p>{lang==='es'?'Describe el negocio o el cambio que quieres. La IA solo modifica la configuración dentro de WebFactory; nunca crea otro proyecto o deployment.':'Describe the business or change you want. AI only modifies configuration inside WebFactory; it never creates another project or deployment.'}</p>
       <p>{lang==='es'?'Factory AI usa los datos del Builder que envías para generar propuestas. No pegues mensajes de Gmail, datos de Google Calendar ni otra información personal sensible en la solicitud.':'Factory AI uses the Builder information you submit to generate proposals. Do not paste Gmail messages, Google Calendar data, or other sensitive personal information into the request.'}</p>
-      <textarea rows={5} maxLength={1400} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='es'?'Ejemplo: Tengo un salón de belleza en Puerto Rico. Quiero un website moderno con servicios de color, keratina, uñas y booking por especialista.':'Example: I own a beauty salon in Puerto Rico. I want a modern website with color, keratin, nails and specialist booking.'}/>
-      <div className="wf-ai-actions"><span>{prompt.length}/1400</span><button type="button" disabled={busy} onClick={generate}>{busy?(lang==='es'?'Factory AI está creando…':'Factory AI is creating…'):(lang==='es'?'Generar propuesta':'Generate proposal')} ✦</button></div>
+      <textarea rows={5} maxLength={4000} aria-label={lang==='es'?'Describe tu negocio':'Describe your business'} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='es'?'Ejemplo: Tengo un salón de belleza en Puerto Rico. Quiero un website moderno con servicios de color, keratina, uñas y booking por especialista.':'Example: I own a beauty salon in Puerto Rico. I want a modern website with color, keratin, nails and specialist booking.'}/>
+      <div className="wf-ai-actions"><span>{prompt.length}/4000</span><button type="button" disabled={busy} onClick={generate}>{busy?(lang==='es'?'Factory AI está creando…':'Factory AI is creating…'):(lang==='es'?'Generar propuesta':'Generate proposal')} ✦</button></div>
       {error&&<div className="wf-ai-error">{error}</div>}
       {proposal&&<div className="wf-ai-proposal">
         <small>{lang==='es'?'PROPUESTA DE FACTORY AI':'FACTORY AI PROPOSAL'}</small>
@@ -121,7 +142,9 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
           <span>{proposal.catalog.length} {lang==='es'?'artículos':'items'}</span>
           <span>{proposal.team.length} {lang==='es'?'miembros de equipo':'team members'}</span>
         </div>
-        <p>{lang==='es'?'Tus datos de contacto, pagos, credenciales, horarios e integraciones no serán reemplazados por la IA.':'Your contact data, payments, credentials, hours and integrations will not be replaced by AI.'}</p>
+        <p>{lang==='es'?'Revisa los cambios propuestos, incluyendo horarios, métodos de cobro y políticas. Las credenciales y conexiones no cambian.':'Review proposed changes, including hours, payment preferences and policies. Credentials and connected accounts are not changed.'}</p>
+        {!!proposal.questions?.length&&<div role="status"><strong>{lang==='es'?'Datos por confirmar':'Details to confirm'}</strong><ul>{proposal.questions.map((question,index)=><li key={index}>{question}</li>)}</ul><p>{lang==='es'?'Puedes responder en la descripción para generar otra propuesta.':'Answer in the description to generate another proposal.'}</p></div>}
+        {Object.keys(proposal.policies||{}).length>0&&<details><summary>{lang==='es'?'Revisar borradores de políticas':'Review policy drafts'}</summary>{Object.entries(proposal.policies||{}).map(([key,value])=><p key={key}><strong>{key==='privacy'?'Privacy notice':key==='terms'?'Purchase and service terms':'Returns, cancellations and deposits'}</strong><br/>{value}</p>)}</details>}
         <nav><button type="button" className="secondary" onClick={()=>setProposal(null)}>{lang==='es'?'Descartar':'Discard'}</button><button type="button" onClick={apply}>{lang==='es'?'Aplicar al Builder':'Apply to Builder'} →</button></nav>
       </div>}
     </div>}

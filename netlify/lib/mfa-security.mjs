@@ -13,18 +13,25 @@ const normalizeEmail=value=>String(value||'').trim().toLowerCase();
 // Deployment metadata is trusted; request headers and browser flags cannot opt out.
 export function previewMfaBypass(){return globalThis.Netlify?.context?.deploy?.context==='deploy-preview'&&env('WEBFACTORY_PREVIEW_SKIP_MFA')==='true';}
 export function mfaRequiredByPolicy(){return env('WEBFACTORY_REQUIRE_MFA')==='true'||globalThis.Netlify?.context?.deploy?.context==='deploy-preview';}
-export function mfaRequiredForUser(user){
+function privilegedMfaRequired(user){
   const roles=new Set([
     ...(Array.isArray(user?.roles)?user.roles:[]),
     ...(Array.isArray(user?.app_metadata?.roles)?user.app_metadata.roles:[]),
     user?.role,
   ].filter(Boolean));
   const ownerEmail=normalizeEmail(env('WEBFACTORY_ADMIN_EMAIL')||env('WEBFACTORY_ORDER_EMAIL'));
-  return mfaRequiredByPolicy()||roles.has('admin')||roles.has('webfactory_owner')||Boolean(ownerEmail&&normalizeEmail(user?.email)===ownerEmail);
+  return roles.has('admin')||roles.has('webfactory_owner')||Boolean(ownerEmail&&normalizeEmail(user?.email)===ownerEmail);
 }
+export function mfaRequiredForUser(user){return mfaRequiredByPolicy()||privilegedMfaRequired(user)}
 const reject=(message='Second-factor verification required.',status=401)=>Object.assign(new Error(message),{status});
 const sessionKey=(user,token)=>`${userPrefix(user)}sessions/${hash(token)}.json`;
 const profileKey=user=>`${userPrefix(user)}profile.json`;
+
+// Only the successful new-account signup handler may create this profile.
+export async function markNewBusinessMfaSetup(user,store=mfaStore()){
+ if(!user?.id||!user.email||privilegedMfaRequired(user))return;
+ await store.setJSON(profileKey(user),{forceMfa:true,businessEnrollmentPending:true,credentials:[],codes:[]},{onlyIfNew:true});
+}
 
 export async function issuePrimarySession(user,context,store=mfaStore(),now=Date.now()){
   if(!user?.id||!user?.email)throw reject();
@@ -44,7 +51,10 @@ export async function securityState(user,context,store=mfaStore(),mandatory=mfaR
   const verified=Boolean(validSession&&enrolled&&session.verifiedAt&&session.version===profile.version);
   const policyRequired=Boolean(mandatory||mfaRequiredForUser(user)||profile?.forceMfa);
   const previewBypass=previewMfaBypass();
-  return {required:previewBypass?!validSession:Boolean(policyRequired||enrolled||(profile?.resetEpoch&&!validSession)),policyRequired:previewBypass?false:policyRequired,enrolled,verified,previewBypass,needsLogin:!validSession,authenticatorEnrolled:Boolean(profile?.totp),authenticatorAvailable:totpAvailable(),credentials:(profile?.credentials||[]).map(({id,label,createdAt})=>({id,label,createdAt})),recoveryCodesRemaining:profile?.codes?.length||0};
+  // No browser flag can waive enrollment. Only new, unprivileged business
+  // accounts with a current primary session can defer first enrollment.
+  const enrollmentPending=Boolean(profile?.businessEnrollmentPending&&!enrolled&&!privilegedMfaRequired(user));
+  return {required:previewBypass?!validSession:Boolean(enrolled||policyRequired&&(!enrollmentPending||!validSession)||(profile?.resetEpoch&&!validSession)),enrollmentPending,policyRequired:previewBypass?false:policyRequired,enrolled,verified,previewBypass,needsLogin:!validSession,authenticatorEnrolled:Boolean(profile?.totp),authenticatorAvailable:totpAvailable(),credentials:(profile?.credentials||[]).map(({id,label,createdAt})=>({id,label,createdAt})),recoveryCodesRemaining:profile?.codes?.length||0};
 }
 
 // Renew only an already valid POS operator session; never mint a login or MFA proof.
@@ -65,6 +75,11 @@ export async function renewPosSession(user,context=globalThis.Netlify?.context,s
 export async function assertSecondFactor(user,context=globalThis.Netlify?.context,store=mfaStore(),mandatory=mfaRequiredByPolicy()){
   const state=await securityState(user,context,store,mandatory);
   if(state.required&&!state.verified)throw reject();
+}
+
+export async function assertBusinessEnrollment(user,context=globalThis.Netlify?.context,store=mfaStore()){
+ const state=await securityState(user,context,store);
+ if(state.enrollmentPending&&!state.verified)throw reject('Complete two-factor authentication in account security before this action.',403);
 }
 
 export async function revokePrimarySession(user,context,store=mfaStore()){
@@ -153,6 +168,7 @@ export function createMfaService(store,webAuthn,now=()=>Date.now(),{totpKey=totp
         if(!result.verified||!result.authenticationInfo.userVerified)throw reject();
         stored.counter=result.authenticationInfo.newCounter;
       }
+      if(kind==='register')delete profile.businessEnrollmentPending;
       await store.setJSON(profileKey(user),profile);
       await grant(current.key,current.session,profile);
       return {ok:true,...(codes?{recoveryCodes:codes}:{})};
@@ -240,6 +256,7 @@ export function createMfaService(store,webAuthn,now=()=>Date.now(),{totpKey=totp
       profile.version=crypto.randomUUID();profile.totp={encrypted:pending.record.encrypted,lastUsedStep:step,createdAt:new Date(now()).toISOString()};
       // Save the factor/replay marker before granting the session. An uncertain
       // response requires a new time step, never accepting the same code twice.
+      delete profile.businessEnrollmentPending;
       await store.setJSON(profileKey(user),profile);await store.delete(pending.key);
       await grant(current.key,current.session,profile);return {ok:true,...(codes?{recoveryCodes:codes}:{})};
     });

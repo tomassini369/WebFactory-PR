@@ -1,7 +1,8 @@
 import {resumeTransfer} from '../lib/member-email-change.mjs'
 import {consumerKey} from '../lib/marketplace.mjs';
-import {clientSiteStore} from '../lib/client-store.mjs';
-import { login } from "@netlify/identity";
+import {pendingOwner,bindVerifiedBusinessOwners} from '../lib/business-owner-registration.mjs'
+import {clientSiteStore,sitesForEmail} from '../lib/client-store.mjs';
+import { login, admin } from "@netlify/identity";
 import { createAuthGateway } from "../lib/auth-gateway.mjs";
 import { withHttpOnlyIdentityCookies } from "../lib/http-only-auth.mjs";
 import { checkLoginBudget, issuePrimarySession } from "../lib/mfa-security.mjs";
@@ -14,6 +15,10 @@ export default async (req, context) => createAuthGateway("login", {
       throw Object.assign(new Error('Registration required'),{code:'MARKETPLACE_REGISTRATION_REQUIRED'});
     }
     await resumeTransfer(user);
+    if(!marketplace&&(await sitesForEmail(user.email)).some(site=>pendingOwner(site,user.email))){
+      const verified=user.confirmedAt?user:await admin.getUser(user.id);
+      if(verified?.id===user.id)await bindVerifiedBusinessOwners(verified);
+    }
     await issuePrimarySession(user, context);
     return user;
   }),

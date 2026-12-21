@@ -118,7 +118,8 @@ export default function Workspace(p) {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [seenKey]);
-  const unseen = new Set(records.filter(row => row.actionable !== false).map(activityKey).filter(key => !seen.has(key))).size;
+  const persistent = (p.persistentNotices || []).filter(row => module(row.module));
+  const unseen = persistent.length + new Set(records.filter(row => row.actionable !== false).map(activityKey).filter(key => !seen.has(key))).size;
   const badge = count => count > 99 ? "99+" : count || undefined;
   const notificationDialog = useRef(null);
   const notificationRequest = useRef(null);
@@ -785,18 +786,18 @@ export default function Workspace(p) {
                   <p>{tr("Notifications could not be loaded.", "No se pudieron cargar las notificaciones.")}</p>
                   <Pill onClick={openNotifications}>{tr("Retry", "Reintentar")}</Pill>
                 </div> : notices === null ? <p role="status">{tr("Loading…", "Cargando…")}</p>
-                  : !notices.length ? <p role="status">{tr("No activity yet.", "Todavía no hay actividad.")}</p>
-                  : <ul>{notices.map(row => <li key={row.module + ":" + row.id}>
+                  : !notices.length && !persistent.length ? <p role="status">{tr("No activity yet.", "Todavía no hay actividad.")}</p>
+                  : <ul>{[...persistent,...notices].map(row => <li key={row.module + ":" + row.id}>
                     <button type="button" onClick={() => {
                       if (p.onNavigate(row.module, row.id) === false) return;
                       notificationDialog.current.close();
                       setDetails(false);
-                      setDestination(row);
+                      if(!persistent.some(item=>item.id===row.id))setDestination(row);
                     }}>
                       <strong>{row.title}</strong><span>{row.description}</span>
-                      <time dateTime={row.date}>{new Date(row.date).toLocaleString(locale, {
+                      {!persistent.some(item=>item.id===row.id)&&<time dateTime={row.date}>{new Date(row.date).toLocaleString(locale, {
                         timeZone:p.overview.timezone, dateStyle:"medium", timeStyle:"short"
-                      })}</time>
+                      })}</time>}
                     </button>
                   </li>)}</ul>}
               </dialog>

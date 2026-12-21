@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import * as webAuthn from '@simplewebauthn/server';
 import { totpCode } from './mfa-totp.mjs';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
-import { issuePrimarySession, renewPosSession, securityState, assertSecondFactor, createMfaService, hash, userPrefix, PRIMARY_COOKIE, revokePrimarySession } from './mfa-security.mjs';
+import { markNewBusinessMfaSetup, assertBusinessEnrollment, issuePrimarySession, renewPosSession, securityState, assertSecondFactor, createMfaService, hash, userPrefix, PRIMARY_COOKIE, revokePrimarySession } from './mfa-security.mjs';
 const origin='https://portal.example.com',user={id:'private-user',email:'private@example.com'};
 function memory(){const data=new Map();let revision=0;return {data,async get(key){return structuredClone(data.get(key)?.data??null)},async getWithMetadata(key){return structuredClone(data.get(key)??null)},async setJSON(key,value,options={}){const old=data.get(key);if(options.onlyIfNew&&old||options.onlyIfMatch&&old?.etag!==options.onlyIfMatch)return {modified:false};data.set(key,{data:structuredClone(value),etag:String(++revision)});return {modified:true}},async delete(key){data.delete(key)},async list({prefix}){return {blobs:[...data.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))}}};}
 async function setup(){const store=memory(),jar=new Map(),context={cookies:{get:name=>jar.get(name),set:cookie=>{assert.equal(cookie.httpOnly,true);assert.equal(cookie.secure,true);jar.set(cookie.name,cookie.value)},delete:cookie=>jar.delete(cookie.name)}};let clock=Date.now();await issuePrimarySession(user,context,store,clock);const service=createMfaService(store,webAuthn,()=>clock,{totpKey:()=>Buffer.alloc(32,7).toString('base64')});return {store,context,service,clock:()=>clock,advance:value=>clock+=value};}
@@ -118,4 +118,19 @@ test('POS renewal extends a valid session without resetting MFA proof or revivin
 test('POS renewal cannot revive a primary session invalidated by a security reset',async()=>{
  const s=await setup(),token=s.context.cookies.get(PRIMARY_COOKIE),key=`${userPrefix(user)}sessions/${hash(token)}.json`,before=await s.store.get(key);
  await s.store.setJSON(`${userPrefix(user)}profile.json`,{resetEpoch:'security-reset'});s.advance(3*3600000);await assert.rejects(renewPosSession(user,s.context,s.store,s.clock()),{status:401});assert.deepEqual(await s.store.get(key),before);
+});
+
+test('new unprivileged business accounts can defer initial enrollment, never sensitive operations or admin MFA',async()=>{
+ const s=await setup();
+ await markNewBusinessMfaSetup(user,s.store);
+ const state=await securityState(user,s.context,s.store,true,s.clock());
+ assert.equal(state.enrollmentPending,true);assert.equal(state.policyRequired,true);assert.equal(state.required,false);
+ await assert.rejects(assertBusinessEnrollment(user,s.context,s.store),/Complete two-factor/);
+ const admin={...user,roles:['admin']};
+ assert.equal((await securityState(admin,s.context,s.store,true,s.clock())).required,true);
+ assert.equal((await securityState(user,{cookies:{get:()=>null}},s.store,true,s.clock())).required,true);
+ await enroll(s);
+ const enrolled=await securityState(user,s.context,s.store,true,s.clock());
+ assert.equal(enrolled.enrollmentPending,false);assert.equal(enrolled.required,true);assert.equal(enrolled.verified,true);
+ await assert.rejects(s.service.disableMfa(user,s.context,origin),/required/);
 });

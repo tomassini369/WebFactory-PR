@@ -1,3 +1,5 @@
+import { BUSINESS_WEEK, isBusinessTime } from '../../shared/business-hours.mjs';
+const validEmail=value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const TEMPLATE_SLUGS = new Set([
   "brisa-cocina","northline-barber","aura-beauty","balance-wellness","luna-market",
   "summit-advisory","isla-living","atelier-nueve","aqua-shine-carwash","verde-vivo-landscaping",
@@ -19,7 +21,7 @@ function env(name) {
   return globalThis.Netlify?.env?.get(name) || process.env[name] || "";
 }
 function text(value, max = 1200) {
-  return String(value || "").trim().slice(0, max);
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 function hex(value, fallback = "") {
   const result = text(value, 20);
@@ -62,7 +64,22 @@ export function sanitizeFactoryProposal(result = {}) {
   })).filter((member)=>member.name) : [];
 
   const safeFeatures = {};
-  for (const [key,value] of Object.entries(features)) if (ALLOWED_FEATURES.has(key)) safeFeatures[key] = Boolean(value);
+  const contact = Object.fromEntries(["contactName","phone","whatsapp","email","address","mapsUrl","instagram","facebook","x"].map(key=>[key,text(business[key],key==="address"?500:320)]).filter(([key,value])=>value&&(key!=="email"||validEmail(value))));
+  const hours = {};
+  for(const day of BUSINESS_WEEK){
+    const row=result.hours?.[day.es] ?? result.hours?.[day.en];
+    if(row&&typeof row.enabled==="boolean"&&isBusinessTime(row.open)&&isBusinessTime(row.close)&&(!row.enabled||row.open<row.close))hours[day.es]={enabled:row.enabled,open:row.open,close:row.close};
+  }
+  const payments = {};
+  const paymentInput=result.payments||{};
+  if(["online","in_person"].includes(paymentInput.productPayment))payments.productPayment=paymentInput.productPayment;
+  if(["full","deposit","in_person"].includes(paymentInput.bookingPayment))payments.bookingPayment=paymentInput.bookingPayment;
+  if([10,20,25,30,50].includes(paymentInput.bookingDepositPercent))payments.bookingDepositPercent=paymentInput.bookingDepositPercent;
+  for(const key of ["sendCustomerReceipt","allowTips"])if(typeof paymentInput[key]==="boolean")payments[key]=paymentInput[key];
+  payments.methods=Object.fromEntries(["stripe","ath","inPerson"].filter(key=>typeof paymentInput.methods?.[key]==="boolean").map(key=>[key,paymentInput.methods[key]]));
+  const policies=Object.fromEntries(["privacy","terms","refund"].map(key=>[key,text(result.policies?.[key],12000)]).filter(([,value])=>value));
+  const questions=Array.isArray(result.questions)?result.questions.slice(0,6).map(value=>text(value,300)).filter(Boolean):[];
+  for (const [key,value] of Object.entries(features)) if (ALLOWED_FEATURES.has(key)) if(typeof value==="boolean")safeFeatures[key] = value;
 
   return {
     summaryEn: text(result.summaryEn,500),
@@ -73,6 +90,7 @@ export function sanitizeFactoryProposal(result = {}) {
       descriptionEn: text(business.descriptionEn,1800),
       descriptionEs: text(business.descriptionEs,1800),
       category: text(business.category,180),
+      ...contact,
     },
     design: {
       templateSlug: TEMPLATE_SLUGS.has(text(design.templateSlug,80)) ? text(design.templateSlug,80) : "",
@@ -87,6 +105,7 @@ export function sanitizeFactoryProposal(result = {}) {
     features: safeFeatures,
     catalog,
     team,
+    hours, payments, policies, questions,
   };
 }
 
@@ -94,7 +113,7 @@ export default async (req) => {
   if (req.method !== "POST") return Response.json({ok:false,message:"Method not allowed."},{status:405});
   try {
     const body = await req.json();
-    const prompt = text(body?.prompt,1400);
+    const prompt = text(body?.prompt,4000);
     if (prompt.length < 10) return Response.json({ok:false,message:"Describe the business or the changes you want."},{status:400});
 
     const apiKey = env("ANTHROPIC_API_KEY");
@@ -116,19 +135,26 @@ CRITICAL ARCHITECTURE RULES:
 - You may recommend one existing Template or Custom. Existing Template slugs: ${[...TEMPLATE_SLUGS].join(", ")}.
 - Catalog may contain at most 20 proposed starter items in one response. Team may contain at most 12 proposed members.
 - For team.serviceIndexes use zero-based indexes into the catalog array you return.
-- Do not include payment configuration, Google credentials, customer personal data, or integrations.
+- Apply explicitly provided business contact details only; never invent them. Copy employee names, services, prices and hours only when supplied or clearly present in the current draft; do not fabricate staff, prices or availability. Ask succinct questions about missing operational facts.
+- Return only payment preferences explicitly stated by the owner (never account status, credentials, bank details, connections or integrations).
+- Draft editable business privacy, purchase/service and returns/cancellations/deposits policies from stated facts and configuration. Never invent notice periods, fees, refunds, processor practices or legal guarantees. If business rules are missing, leave the relevant draft empty and ask targeted questions. No placeholder text in proposed policies. Write in the requested language.
+- Omit unspecified contact, hours and payment fields. Preserve existing data unless the owner asks for changes. Return questions in the language of the request.
 
 Return ONLY valid JSON with this exact top-level shape:
 {
  "summaryEn":"",
  "summaryEs":"",
- "business":{"nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","category":""},
+ "business":{"nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","category":"","contactName":"","phone":"","whatsapp":"","email":"","address":"","mapsUrl":"","instagram":"","facebook":"","x":""},
  "design":{"templateSlug":"","customLayout":"split|centered|editorial|showcase","style":"Modern|Luxury|Minimal|Bold","primary":"#RRGGBB","secondary":"#RRGGBB","sectionOrder":["catalog","team","about","gallery","contact"]},
  "features":{"products":true,"services":true,"cart":true,"whatsapp":true,"calls":true,"social":true,"form":true,"maps":true,"bookings":true,"calendar":true},
  "catalog":[{"type":"product|service","nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","price":0,"requiresAppointment":false,"duration":0}],
- "team":[{"name":"","roleEn":"","roleEs":"","serviceIndexes":[0]}]
+ "team":[{"name":"","roleEn":"","roleEs":"","serviceIndexes":[0]}],
+ "hours":{"Lunes":{"enabled":true,"open":"09:00","close":"17:00"}},
+ "payments":{"methods":{},"productPayment":"online|in_person","bookingPayment":"full|deposit|in_person","bookingDepositPercent":25,"sendCustomerReceipt":true,"allowTips":false},
+ "policies":{"privacy":"","terms":"","refund":""},
+ "questions":[]
 }
-Use empty arrays when the prompt does not justify catalog or team generation.`;
+Use empty arrays when the prompt does not justify catalog or team generation. The hours and payment values above are schema examples only, NOT defaults. Omit unspecified fields.`;
 
     const userPayload = {
       request: prompt,
@@ -148,7 +174,10 @@ Use empty arrays when the prompt does not justify catalog or team generation.`;
           secondary: text(current?.design?.secondary,20),
           sectionOrder: Array.isArray(current?.design?.sectionOrder) ? current.design.sectionOrder.slice(0,5) : [],
         },
-        features: current?.features || {},
+        features: Object.fromEntries(Object.entries(current?.features||{}).filter(([key,value])=>ALLOWED_FEATURES.has(key)&&typeof value==="boolean")),
+        hours: sanitizeFactoryProposal({hours:current.hours}).hours,
+        payments: sanitizeFactoryProposal({payments:current.payments}).payments,
+        policies: sanitizeFactoryProposal({policies:current.policies}).policies,
         catalog: Array.isArray(current?.catalog) ? current.catalog.slice(0,20).map((item)=>({
           type:item?.type==="service"?"service":"product",
           nameEn:text(item?.nameEn||item?.name,220),
@@ -174,14 +203,15 @@ Use empty arrays when the prompt does not justify catalog or team generation.`;
       },
       body:JSON.stringify({
         model: env("WEBFACTORY_AI_MODEL") || "claude-sonnet-5",
-        max_tokens:3500,
+        max_tokens:5500,
         system,
         messages:[{role:"user",content:JSON.stringify(userPayload)}],
       }),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result?.error?.message || "Factory AI could not generate the website configuration.");
+    if (!response.ok) throw new Error("Factory AI could not generate the website configuration.");
     const raw = Array.isArray(result?.content) ? result.content.filter((part)=>part?.type==="text").map((part)=>part.text).join("\n") : "";
+    if(result?.stop_reason==="max_tokens")throw new Error("The proposal was too long. Try a smaller request.");
     const proposal = sanitizeFactoryProposal(extractJson(raw));
     return Response.json({ok:true,proposal,model:result?.model || env("WEBFACTORY_AI_MODEL") || "claude-sonnet-5"},{headers:{"Cache-Control":"no-store"}});
   } catch (error) {

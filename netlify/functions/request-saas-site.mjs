@@ -1,6 +1,6 @@
 import { publicationReview } from "../lib/publication-review.mjs";
 import crypto from "node:crypto";
-import { admin, requestPasswordRecovery } from "@netlify/identity";
+import { admin } from "@netlify/identity";
 import { assertSameOrigin, errorResponse } from "../lib/client-auth.mjs";
 import {
   clientAssetStore,
@@ -24,34 +24,6 @@ async function findIdentityUser(email) {
     if (users.length < 500) break;
   }
   return null;
-}
-
-async function ensureClientIdentity(email, siteId, businessName) {
-  let user = await findIdentityUser(email);
-  if (!user) {
-    user = await admin.createUser({
-      email,
-      password: crypto.randomBytes(48).toString("base64url"),
-      data: {
-        role: "client",
-        app_metadata: { roles: ["client"], webfactory_site_ids: [siteId] },
-        user_metadata: { business_name: businessName },
-      },
-    });
-  } else {
-    const previousSites = Array.isArray(user.appMetadata?.webfactory_site_ids)
-      ? user.appMetadata.webfactory_site_ids
-      : [];
-    await admin.updateUser(user.id, {
-      role: user.role === "admin" ? "admin" : "client",
-      app_metadata: {
-        ...(user.appMetadata || {}),
-        roles: user.role === "admin" ? ["admin"] : ["client"],
-        webfactory_site_ids: [...new Set([...previousSites, siteId])],
-      },
-    });
-  }
-  await requestPasswordRecovery(email);
 }
 
 async function copyDraftAsset(assetKey, siteId, label) {
@@ -130,7 +102,7 @@ export default async (req) => {
       }
     }
     const requestedSlug = slugify(payload.slug || order.business.name);
-    const existingForEmail = await sitesForEmail(ownerEmail);
+    const existingForEmail = (await sitesForEmail(ownerEmail)).filter(site=>site.members?.some(member=>member.role==="owner"&&normalizeEmail(member.email)===ownerEmail&&!member.revokedAt&&!member.suspendedAt&&!["revoked","suspended"].includes(member.status)));
     const reusable = existingForEmail.find((site) =>
       site.sourceDraftId === order.draftId || site.slug === requestedSlug
     );
@@ -144,6 +116,8 @@ export default async (req) => {
     }
 
     let site = reusable || slugOwner;
+    const identityUser = await findIdentityUser(ownerEmail);
+    const confirmedIdentity=identityUser?.id&&(identityUser.confirmedAt||identityUser.confirmed_at);
     if (!site) {
       const now = new Date().toISOString();
       const siteId = `site-${crypto.randomUUID()}`;
@@ -169,7 +143,7 @@ export default async (req) => {
         active: true,
         calendarId: "",
         dailyLimit: 8,
-        schedule: order.hours,
+        schedule: member.schedule || order.hours,
         timeOff: [],
       }));
       site = await saveClientSite({
@@ -181,7 +155,7 @@ export default async (req) => {
         createdAt: now,
         updatedAt: now,
         revision: 1,
-        members: [{ email: ownerEmail, role: "owner" }],
+        members: [{ email: ownerEmail, role: "owner", ...(confirmedIdentity?{userId:identityUser.id}:{pendingOwnerRegistration:true}) }],
         business: { ...order.business, logoAssetKey, heroAssetKey, galleryAssetKeys },
         design: { ...order.design },
         features: { ...order.features },
@@ -221,7 +195,6 @@ export default async (req) => {
       });
     }
 
-    await ensureClientIdentity(ownerEmail, site.siteId, order.business.name);
     if (trialInvite) {
       await clientSiteStore().setJSON(`trial-invites/${inviteHash(trialInviteToken)}.json`, {
         ...trialInvite,
@@ -237,8 +210,9 @@ export default async (req) => {
       slug: site.slug,
       status: site.status,
       publicUrl: `${origin}/sites/${site.slug}`,
-      portalUrl: `${origin}/client-admin`,
-      accessEmailSent: true,
+      portalUrl: `${origin}/client-admin?onboarding=1`,
+      registrationRequired: true,
+      accessEmailSent: false,
       accessType: complimentaryInvite ? "complimentary" : "trial",
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

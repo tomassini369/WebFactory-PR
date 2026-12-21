@@ -1,6 +1,6 @@
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
 import {normalizeTemplateOverrides} from "../../shared/template-overrides.mjs";
-import {normalizeHoursWindow} from '../../shared/business-hours.mjs';
+import {normalizeHoursWindow, BUSINESS_WEEK} from '../../shared/business-hours.mjs';
 import { sanitizePolicies } from "./publication-review.mjs";
 import { cleanText, validEmail } from "./platform-utils.mjs";
 
@@ -84,6 +84,7 @@ export function sanitizeBuilderRequest(payload) {
     role: cleanText(member.roleEn || member.role || member.roleEs, 180),
     roleEn: cleanText(member.roleEn || member.role, 180),
     roleEs: cleanText(member.roleEs, 180),
+    ...(member.schedule&&typeof member.schedule==='object'?{schedule:Object.fromEntries(BUSINESS_WEEK.map(day=>[day.es,normalizeHoursWindow(member.schedule[day.es]||{enabled:false,open:'09:00',close:'17:00'})]))}:{}),
     serviceIds: Array.isArray(member.serviceIds)
       ? member.serviceIds.slice(0, 100).map((id) => cleanText(id, 120))
       : [],

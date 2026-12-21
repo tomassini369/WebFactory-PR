@@ -10,7 +10,7 @@ export function consumerRegistration(identity){return async(req,context)=>{
   if(p.action==='confirm'){
    if(typeof p.token!=='string'||!p.token||p.token.length>2048)return authJson({ok:false},400);
    const signedIn=await identity.confirm(p.token,context);
-   return authJson({ok:true,signedIn:signedIn===true});
+   return authJson({ok:true,signedIn:signedIn===true||signedIn?.signedIn===true,...(signedIn?.destination==="business"?{destination:"business"}:{})});
   }
   const consent=consumerConsent(p);
   const email=typeof p.email==='string'?p.email.trim().toLowerCase():'';

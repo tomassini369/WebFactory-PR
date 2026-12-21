@@ -1,3 +1,4 @@
+import { BUSINESS_WEEK } from '../shared/business-hours.mjs'
 import {requestJson} from '../shared/http-client.mjs'
 import {createDraftWriter} from '../shared/draft-writer.mjs'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
@@ -48,6 +49,7 @@ type TeamMember = {
   roleEn?: string
   roleEs?: string
   serviceIds: string[]
+  schedule?: Record<string,DayHours>
 }
 
 type DayHours = {
@@ -466,7 +468,7 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
       <div className="wf-step-intro"><small>{lang==='es'?'PASO 1 · INFORMACIÓN':'STEP 1 · BUSINESS INFO'}</small><h3>{lang==='es'?'Cuéntanos sobre tu negocio.':'Tell us about your business.'}</h3><p>{lang==='es'?'Completa únicamente tus datos reales. Todo lo que escribas aquí se reflejará en tu website y portal administrativo.':'Enter only your real business information. Everything entered here will be reflected on your website and administrative portal.'}</p></div>
       <div className="wf-guidance"><b>{lang==='es'?'Guía':'Guidance'}</b><span>{lang==='es'?'Empieza por nombre y enlace. Luego añade las formas de contacto que quieras publicar. Puedes dejar en blanco cualquier red social que no utilices.':'Start with the name and preferred link. Then add only the contact methods you want to publish. Leave any unused social network blank.'}</span></div>
       <div className="wf-bilingual-grid">
-        <span data-training="builder-business"><Field label="Business name · English" value={state.business.nameEn ?? state.business.name} onChange={(v)=>setState((current)=>({...current,business:{...current.business,name:v,nameEn:v}}))} /></span>
+        <span data-training="builder-business"><Field label="Business name · English" value={state.business.nameEn ?? state.business.name} onChange={(v)=>setState((current)=>({...current,business:{...current.business,name:v,nameEn:v,slug:(!current.business.slug||current.business.slug===current.business.name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64))?v.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64):current.business.slug}}))} /></span>
         <Field label="Nombre del negocio · Español" value={state.business.nameEs ?? ''} onChange={(v)=>setBusiness('nameEs',v)} />
       </div>
       <Field label={lang==='es'?'Enlace preferido':'Preferred link'} value={state.business.slug} onChange={(v)=>setBusiness('slug',v.toLowerCase().replace(/[^a-z0-9-]/g,''))} placeholder="business-name" />
@@ -827,6 +829,8 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
 
 function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
   const serviceName = (service:CatalogItem) => lang==='es' ? (service.nameEs || service.nameEn || service.name) : (service.nameEn || service.name || service.nameEs || '')
+  const [selectedMembers,setSelectedMembers]=useState<string[]>([])
+  const [teamHours,setTeamHours]=useState<Record<string,DayHours>>(()=>structuredClone(state.hours))
   const services = state.catalog.filter((item)=>item.type==='service' && item.requiresAppointment)
   const addMember = () => setState((current)=>({...current,team:[...current.team,{id:createId('employee'),name:'New team member',role:'Professional',roleEn:'Professional',roleEs:'',serviceIds:[]}]}))
   const update = (id:string,patch:Partial<TeamMember>) => setState((current)=>({...current,team:current.team.map((member)=>member.id===id?{...member,...patch}:member)}))
@@ -836,6 +840,7 @@ function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<Se
     <div className="wf-step-content">
       <div className="wf-step-intro"><small>{lang==='es'?'PASO 5':'STEP 5'}</small><h3>{lang==='es'?'Configura tu equipo.':'Configure your team.'}</h3><p>{lang==='es'?'Relaciona cada servicio reservable con las personas autorizadas para brindarlo.':'Assign each bookable service to the team members authorized to provide it.'}</p></div>
       <button className="wf-add-member" onClick={addMember}>+ {lang==='es'?'Añadir empleado':'Add team member'}</button>
+      {state.team.length>0&&<details className="wf-builder-disclosure"><summary>{lang==='es'?'Asignar un horario común a varios empleados':'Assign a shared schedule to multiple employees'}</summary><div className="wf-hours-presets">{state.team.map(member=><label key={member.id}><input type="checkbox" checked={selectedMembers.includes(member.id)} onChange={e=>setSelectedMembers(current=>e.target.checked?[...current,member.id]:current.filter(id=>id!==member.id))}/>{member.name}</label>)}</div><GroupedHours hours={teamHours} onChange={setTeamHours} lang={lang}/><button type="button" disabled={!selectedMembers.length} onClick={()=>setState(current=>({...current,team:current.team.map(member=>selectedMembers.includes(member.id)?{...member,schedule:structuredClone(teamHours)}:member)}))}>{lang==='es'?'Asignar horario al equipo seleccionado':'Assign hours to selected team'}</button></details>}
       <div className="wf-team-editor">
         {state.team.map((member)=>(
           <article key={member.id}>
@@ -845,6 +850,8 @@ function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<Se
               <Field label="Role · English" value={member.roleEn ?? member.role} onChange={(v)=>update(member.id,{role:v,roleEn:v})}/>
               <Field label="Rol · Español" value={member.roleEs ?? ''} onChange={(v)=>update(member.id,{roleEs:v})}/>
             </div>
+            <Toggle label={lang==='es'?'Usar horario del negocio':'Use business hours'} checked={!member.schedule} onChange={value=>update(member.id,{schedule:value?undefined:structuredClone(state.hours)})}/>
+            {member.schedule&&<details className="wf-builder-disclosure"><summary>{lang==='es'?'Horario personalizado':'Custom schedule'}</summary><GroupedHours hours={member.schedule} onChange={schedule=>update(member.id,{schedule})} lang={lang}/></details>}
             <div className="wf-service-assignment">
               <span>{lang==='es'?'Servicios que puede brindar':'Services this person can provide'}</span>
               {services.length===0?<small>{lang==='es'?'Añade un servicio que requiera cita en Catálogo.':'Add an appointment-based service in Catalog.'}</small>:services.map((service)=>(
@@ -865,24 +872,28 @@ function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<Se
   )
 }
 
+const WEEK_DAYS = BUSINESS_WEEK.map(day=>day.es)
+const dayLabel=(day:string,lang:Language)=>lang==='es'?day:BUSINESS_WEEK.find(row=>row.es===day)?.en||day
+function GroupedHours({hours,onChange,lang}:{hours:Record<string,DayHours>;onChange:(value:Record<string,DayHours>)=>void;lang:Language}){
+  const es=lang==='es'
+  const [selected,setSelected]=useState<string[]>(WEEK_DAYS.slice(0,5))
+  const [opening,setOpening]=useState('09:00'),[closing,setClosing]=useState('17:00')
+  const apply=(enabled:boolean)=>onChange({...hours,...Object.fromEntries(selected.map(day=>[day,{enabled,open:opening,close:closing}]))})
+  const invalid=opening>=closing||!opening||!closing
+  return <div className="wf-group-hours">
+    <fieldset className="wf-hours-selection"><legend>{es?'Selecciona los días que comparten horario':'Select days sharing the same hours'}</legend>
+      <div className="wf-hours-presets">{[[es?'Lun–Vie':'Mon–Fri',WEEK_DAYS.slice(0,5)],[es?'Lun–Sáb':'Mon–Sat',WEEK_DAYS.slice(0,6)],[es?'Todos':'Every day',WEEK_DAYS]].map(([label,days])=><button type="button" key={String(label)} onClick={()=>setSelected([...days])}>{label}</button>)}</div>
+      <div className="wf-hours-presets">{WEEK_DAYS.map(day=><label key={day}><input type="checkbox" checked={selected.includes(day)} onChange={event=>setSelected(current=>event.target.checked?[...current,day]:current.filter(value=>value!==day))}/>{dayLabel(day,lang)}</label>)}</div>
+    </fieldset>
+    <div className="wf-field-grid"><label className="wf-field"><span>{es?'Abre':'Opens'}</span><input type="time" value={opening} onChange={e=>setOpening(e.target.value)}/></label><label className="wf-field"><span>{es?'Cierra':'Closes'}</span><input type="time" value={closing} onChange={e=>setClosing(e.target.value)}/></label></div>
+    {invalid&&<p role="alert">{es?'El cierre debe ser posterior a la apertura.':'Closing must be after opening.'}</p>}
+    <div className="wf-hours-presets"><button type="button" disabled={invalid||!selected.length} onClick={()=>apply(true)}>{es?'Aplicar horario':'Apply hours'}</button><button type="button" disabled={!selected.length} onClick={()=>apply(false)}>{es?'Cerrar días seleccionados':'Close selected days'}</button></div>
+    <div className="wf-hours-summary">{WEEK_DAYS.map(day=>{const item=hours[day]||{enabled:false,open:'09:00',close:'17:00'};return <div key={day}><strong>{dayLabel(day,lang)}</strong><span>{item.enabled?item.open+' – '+item.close:(es?'Cerrado':'Closed')}</span></div>})}</div>
+    <details className="wf-builder-disclosure"><summary>{es?'Ajustar días individualmente':'Adjust individual days'}</summary><div className="wf-hours-editor">{WEEK_DAYS.map(day=>{const item=hours[day]||{enabled:false,open:'09:00',close:'17:00'};const update=(patch:Partial<DayHours>)=>onChange({...hours,[day]:{...item,...patch}});return <article key={day}><label><input type="checkbox" checked={item.enabled} onChange={e=>update({enabled:e.target.checked})}/><strong>{dayLabel(day,lang)}</strong></label>{item.enabled?<div><input aria-label={dayLabel(day,lang)+' '+(es?'apertura':'opening')} type="time" value={item.open} onChange={e=>update({open:e.target.value})}/><span>–</span><input aria-label={dayLabel(day,lang)+' '+(es?'cierre':'closing')} type="time" value={item.close} onChange={e=>update({close:e.target.value})}/></div>:<em>{es?'Cerrado':'Closed'}</em>}</article>})}</div></details>
+  </div>
+}
 function HoursStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
-  const update = (day:string,patch:Partial<DayHours>) =>
-    setState((current)=>({...current,hours:{...current.hours,[day]:{...current.hours[day],...patch}}}))
-
-  return (
-    <div className="wf-step-content">
-      <div className="wf-step-intro"><small>{lang==='es'?'PASO 6':'STEP 6'}</small><h3>{lang==='es'?'Define los horarios generales.':'Set general business hours.'}</h3><p>{lang==='es'?'Cada empleado podrá usar estos horarios o tener un horario individual desde el portal.':'Each team member can use these hours or have an individual schedule in the portal.'}</p></div>
-      <div className="wf-hours-editor">
-        {Object.entries(state.hours).map(([day,hours])=>(
-          <article key={day}>
-            <label><input type="checkbox" checked={hours.enabled} onChange={(e)=>update(day,{enabled:e.target.checked})}/><strong>{lang==='es'?day:({Lunes:'Monday',Martes:'Tuesday','Miércoles':'Wednesday',Jueves:'Thursday',Viernes:'Friday','Sábado':'Saturday',Domingo:'Sunday'} as Record<string,string>)[day]}</strong></label>
-            {hours.enabled?<div><input type="time" value={hours.open} onChange={(e)=>update(day,{open:e.target.value})}/><span>{lang==='es'?'hasta':'to'}</span><input type="time" value={hours.close} onChange={(e)=>update(day,{close:e.target.value})}/></div>:<em>{lang==='es'?'Cerrado':'Closed'}</em>}
-          </article>
-        ))}
-      </div>
-      <div className="wf-hours-note"><strong>{lang==='es'?'Regla de disponibilidad':'Availability rule'}</strong><span>{lang==='es'?'Una cita tendrá que caber completamente dentro del horario antes de poder ofrecerse al cliente.':'An appointment must fit completely within business hours before it can be offered.'}</span></div>
-    </div>
-  )
+  return <div className="wf-step-content"><div className="wf-step-intro"><h3>{lang==='es'?'Horarios del negocio':'Business hours'}</h3><p>{lang==='es'?'Aplica un horario a varios días a la vez.':'Apply one schedule to several days at once.'}</p></div><GroupedHours hours={state.hours} lang={lang} onChange={hours=>setState(current=>({...current,hours}))}/></div>
 }
 
 function PaymentsStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
@@ -957,6 +968,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const policies=state.business.policies||{privacy:'',terms:'',refund:''}
   const setPolicies=onPoliciesChange
   const [review,setReview]=useState({termsAccepted:false,contentReviewed:false,policiesReviewed:false})
+  useEffect(()=>{setReview({termsAccepted:false,contentReviewed:false,policiesReviewed:false})},[state])
   const commerceEnabled=state.features.cart!==false||state.features.bookings
   const policiesReady=(!(commerceEnabled||state.features.form)||Boolean(policies.privacy.trim()))&&(!commerceEnabled||Boolean(policies.terms.trim()&&policies.refund.trim()))
   const reviewReady=Object.values(review).every(Boolean)&&policiesReady
@@ -1009,6 +1021,8 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
       },{fetcher:fetch,requireOk:true})
       setCreated({portalUrl:result.portalUrl,publicUrl:result.publicUrl})
       feedback.success()
+      try{sessionStorage.setItem('wf-business-onboarding',JSON.stringify({siteId:result.siteId,draftId:getDraftId(),name:state.business.contactName,email:state.business.email,registrationRequired:result.registrationRequired!==false}))}catch{}
+      window.location.assign(result.portalUrl)
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : (lang==='es'?'No se pudo crear tu acceso.':'Your access could not be created.'))
       feedback.error()
@@ -1049,13 +1063,13 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
           <p>{complimentaryInviteToken?(lang==='es'?'El acceso complimentary se activa automáticamente cuando terminas de crear tu website.':'Complimentary access is activated automatically when you finish creating your website.'):(lang==='es'?'El trial comienza solamente cuando entras a tu portal y lo activas.':'Your trial starts only when you enter your portal and activate it.')}</p>
         </header>
         <div>
-          <article><em>01</em><strong>{lang==='es'?'Acceso seguro':'Secure access'}</strong><span>{lang==='es'?'Recibirás por email el enlace privado para establecer tu contraseña.':'You will receive a private email link to set your password.'}</span></article>
+          <article><em>01</em><strong>{lang==='es'?'Acceso seguro':'Secure access'}</strong><span>{lang==='es'?'Completarás tu registro con una contraseña y confirmarás tu correo. Si ya tienes cuenta, inicia sesión.':'Complete registration with a password and verify your email. If you already have an account, sign in.'}</span></article>
           <article><em>02</em><strong>{lang==='es'?'Conecta tus cuentas':'Connect your accounts'}</strong><span>{lang==='es'?'Desde tu acceso privado podrás conectar Stripe y autorizar Google Calendar en sus pantallas oficiales.':'From your private portal, connect Stripe and authorize Google Calendar on their official screens.'}</span></article>
           <article><em>03</em><strong>{lang==='es'?'Administra tu página':'Manage your page'}</strong><span>{lang==='es'?'Podrás cambiar productos, servicios, precios, empleados, horarios y reglas sin solicitar otro deployment.':'Change products, services, prices, team members, hours, and rules without requesting another deployment.'}</span></article>
         </div>
         <p className="wf-after-payment-security">{lang==='es'?'WebFactory nunca te pedirá contraseñas, códigos de seguridad, datos bancarios ni llaves secretas.':'WebFactory will never ask for passwords, security codes, bank details, or secret keys.'}</p>
       </section>
-      {created ? <div className="wf-checkout-placeholder success"><div><small>{lang==='es'?'ACCESO ENVIADO':'ACCESS SENT'}</small><strong>{lang==='es'?'Revisa tu email':'Check your email'}</strong><span>{lang==='es'?`Establece tu contraseña, entra al portal y activa los ${trialDays} días gratis cuando estés listo.`:`Set your password, enter the portal, and activate the free ${trialDays} days when you are ready.`}</span></div><a className="wf-builder-access-link" href={created.portalUrl}>{lang==='es'?'Abrir portal administrativo':'Open administrative portal'}</a></div> : <div className="wf-checkout-placeholder">
+      {created ? <div className="wf-checkout-placeholder success"><div><small>{lang==='es'?'ACCESO PREPARADO':'ACCESS READY'}</small><strong>{lang==='es'?'Completa tu registro':'Complete registration'}</strong><span>{lang==='es'?`Completa tu registro o inicia sesión y activa los ${trialDays} días gratis cuando estés listo.`:`Complete registration or sign in and activate the free ${trialDays} days when you are ready.`}</span></div><a className="wf-builder-access-link" href={created.portalUrl}>{lang==='es'?'Abrir portal administrativo':'Open administrative portal'}</a></div> : <div className="wf-checkout-placeholder">
         <div><small>{lang==='es'?'SIGUIENTE ETAPA':'NEXT STEP'}</small><strong>{complimentaryInviteToken?(lang==='es'?'Crear website con acceso gratuito':'Create website with complimentary access'):(lang==='es'?`Crear acceso · ${trialDays} días gratis`:`Create access · ${trialDays} days free`)}</strong><span>{complimentaryInviteToken?(lang==='es'?'No se requiere suscripción mientras el acceso complimentary permanezca activo.':'No subscription is required while complimentary access remains active.'):(lang==='es'?'Activa la prueba desde tu portal. Al terminar, elige Básico, Standard o Premium.':'Activate the trial from your portal. When it ends, choose Basic, Standard or Premium.')}</span></div>
         <button disabled={!canCheckout} onClick={startCheckout}>{checkingOut?(lang==='es'?'Preparando acceso…':'Preparing access…'):(lang==='es'?'Crear mi cuenta':'Create my account')}</button>
       </div>}
@@ -1103,7 +1117,9 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       return initialState
     }
   })
-  const [step,setStep] = useState<number>(()=>{if(editing)return 0;if(practice)return practice.ui.builderStep||0;try{return Math.min(7,Math.max(0,Number(sessionStorage.getItem('wf-builder-step'))||0))}catch{return 0}})
+  const simplified=!editing&&!practice
+  const [reviewSection,setReviewSection]=useState('')
+  const [step,setStep] = useState<number>(()=>{if(editing)return 0;if(practice)return practice.ui.builderStep||0;try{return Number(sessionStorage.getItem('wf-builder-step'))>0?7:0}catch{return 0}})
   useEffect(()=>{if(editing)return;if(practice){practice.setUi('builderStep',step);return}try{sessionStorage.setItem('wf-builder-step',String(step))}catch{}},[practice,step])
   const [mobileView,setMobileView] = useState<'edit'|'preview'>('edit')
   const [device,setDevice] = useState<Device>(() => ['desktop','tablet','mobile'].includes(practice?.ui['builder-device']?.device)?practice!.ui['builder-device'].device:window.matchMedia('(max-width: 767px)').matches ? 'mobile' : window.matchMedia('(max-width: 1023px)').matches ? 'tablet' : 'desktop')
@@ -1127,7 +1143,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
         ...(editing?{}:templateDefaults(current,template)),
         design:{...current.design,templateSlug:template.slug,templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
       }))
-      setStep(1)
+      setStep(0)
     }
     const inviteToken = params.get('complimentary_invite') || ''
     if (inviteToken) {
@@ -1162,7 +1178,12 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     ? ['Negocio','Diseño','Funciones','Catálogo','Equipo','Horarios','Pagos','Preview']
     : ['Business','Design','Features','Catalog','Team','Hours','Payments','Preview']
 
-  const completion = useMemo(()=>Math.round(((step+1)/labels.length)*100),[step,labels.length])
+  const visibleSteps=simplified?[{index:0,label:lang==='es'?'Tu negocio':'Your business'},{index:7,label:lang==='es'?'Revisar y crear':'Review and create'}]:labels.map((label,index)=>({index,label}))
+  const visibleIndex=simplified?(step===0?0:1):step
+  const completion=Math.round(((visibleIndex+1)/visibleSteps.length)*100)
+  const openSection=(index:number)=>{if(!simplified){setStep(index);return}setStep(7);setReviewSection(String(index))}
+  const moveStep=(direction:number)=>{setStep(simplified?(direction>0?7:0):Math.min(labels.length-1,Math.max(0,step+direction)));setReviewSection('')}
+
 
   const reset = () => {
     if (!window.confirm(lang==='es'?'¿Reiniciar la configuración del Builder?':'Reset Builder configuration?')) return
@@ -1174,7 +1195,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     setStep(0)
   }
 
-  const stepContent = [
+  const stepContents = [
     <BusinessStep key="business" state={state} setState={setState} lang={lang} lockedEmail={complimentaryInviteToken||trialInviteToken?state.business.email:undefined}/>,
     <DesignStep key="design" state={state} setState={setState} lang={lang}/>,
     <FeaturesStep key="features" state={state} setState={setState} lang={lang}/>,
@@ -1192,11 +1213,17 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       <button className="btn primary wf-builder-publish" disabled={Boolean(practice)||pendingUploads>0||editing.saving||!dirty} onClick={()=>void publish()}>{editing.saving?(lang==='es'?'Publicando…':'Publishing…'):pendingUploads?(lang==='es'?'Subiendo imágenes…':'Uploading images…'):(lang==='es'?'Guardar y publicar':'Save and publish')}</button>
       {publishError&&<p role="alert">{publishError}</p>}{published&&<p role="status">{lang==='es'?'Cambios publicados.':'Changes published.'}</p>}
       <a href={editing.publicUrl} target="_blank" rel="noreferrer">{lang==='es'?'Ver website publicado':'View published website'}</a>
-    </div>:<FinalStep key="preview" state={state} setStep={setStep} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
-  ][step]
+    </div>:<FinalStep key="preview" state={state} setStep={openSection} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
+  ]
+  const stepContent=simplified?(step===0?<>{stepContents[0]}</>:<div className="wf-simplified-review">
+    <h3>{lang==='es'?'Revisa y crea tu página':'Review and create your website'}</h3>
+    <p>{lang==='es'?'Abre solo las secciones que necesites modificar. La vista previa usa tu plantilla real.':'Open only the sections you need to edit. The preview uses your actual template.'}</p>
+    {[0,1,2,3,4,5,6].map(index=><details key={index} className="wf-builder-disclosure" open={reviewSection===String(index)} onToggle={e=>{if(e.currentTarget.open)setReviewSection(String(index));else setReviewSection(current=>current===String(index)?'':current)}}><summary>{labels[index]}</summary>{stepContents[index]}</details>)}
+    {stepContents[7]}
+  </div>):stepContents[step]
 
   return (
-    <EditingContext.Provider value={editing}><PendingUploadsContext.Provider value={delta=>setPendingUploads(count=>count+delta)}><div className="wf-builder-app wf-experience" data-mobile-view={mobileView}>
+    <EditingContext.Provider value={editing}><PendingUploadsContext.Provider value={delta=>setPendingUploads(count=>count+delta)}><div className={"wf-builder-app wf-experience"+(simplified?" wf-simplified-builder":"")} data-mobile-view={mobileView}>
       <div className="wf-builder-topbar">
         <div>
           <span>WEBFACTORY BUILDER</span>
@@ -1216,24 +1243,24 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       </div>
       <div className="wf-builder-workspace" inert={editing?.saving||undefined}>
         <aside className="wf-builder-nav" aria-label={lang==='es'?'Pasos de configuración':'Setup steps'}>
-          {labels.map((label,index)=>(
+          {visibleSteps.map(({label,index},position)=>(
             <button key={label} aria-current={step===index?'step':undefined} className={step===index?'selected':''} onClick={()=>setStep(index)}>
-              <b>{index+1}</b><span>{label}</span>{index<step&&<em>✓</em>}
+              <b>{position+1}</b><span>{label}</span>{index<step&&<em>✓</em>}
             </button>
           ))}
         </aside>
 
         <section className="wf-builder-panel">
           <div className="wf-setup-guidance">
-            <div><small>{lang==='es'?'CONFIGURACIÓN GUIADA':'GUIDED SETUP'}</small><strong>{labels[step]}</strong></div>
+            <div><small>{lang==='es'?'CONFIGURACIÓN GUIADA':'GUIDED SETUP'}</small><strong>{visibleSteps[visibleIndex].label}</strong></div>
             <span>{completion}%</span>
           </div>
-          {(complimentaryInviteToken||trialInviteToken)&&<div className="wf-invite-banner"><strong>{complimentaryInviteToken?(lang==='es'?'Acceso complimentary activo':'Complimentary access active'):(lang==='es'?'Invitación de prueba activa':'Trial invitation active')}</strong><span>{complimentaryInviteToken?(lang==='es'?'Completa el Builder usando el email invitado. No se cobrará suscripción mientras este acceso permanezca activo.':'Complete the Builder using the invited email. No subscription will be charged while this access remains active.'):(lang==='es'?'Completa el Builder con el email invitado. Puedes activar la prueba sin tarjeta desde tu portal.':'Complete the Builder with the invited email. Activate your trial from the portal without a card.')}</span></div>}{complimentaryInviteError&&<div className="wf-checkout-warning error">{complimentaryInviteError}</div>}<BuilderAiAssistant preserveExisting={Boolean(editing)} state={state} setState={setState} lang={lang}/>
+          {(complimentaryInviteToken||trialInviteToken)&&<div className="wf-invite-banner"><strong>{complimentaryInviteToken?(lang==='es'?'Acceso complimentary activo':'Complimentary access active'):(lang==='es'?'Invitación de prueba activa':'Trial invitation active')}</strong><span>{complimentaryInviteToken?(lang==='es'?'Completa el Builder usando el email invitado. No se cobrará suscripción mientras este acceso permanezca activo.':'Complete the Builder using the invited email. No subscription will be charged while this access remains active.'):(lang==='es'?'Completa el Builder con el email invitado. Puedes activar la prueba sin tarjeta desde tu portal.':'Complete the Builder with the invited email. Activate your trial from the portal without a card.')}</span></div>}{complimentaryInviteError&&<div className="wf-checkout-warning error">{complimentaryInviteError}</div>}<BuilderAiAssistant preserveExisting={Boolean(editing)} defaultOpen={simplified&&step===0} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} state={state} setState={setState} lang={lang}/>
           {stepContent}
           <div className="wf-builder-navigation">
-            <button className="secondary" disabled={step===0} onClick={()=>setStep((current)=>Math.max(0,current-1))}>← {lang==='es'?'Atrás':'Back'}</button>
-            <span>{lang==='es'?'Paso':'Step'} {step+1} {lang==='es'?'de':'of'} {labels.length}</span>
-            <button className="primary" disabled={step===labels.length-1} onClick={()=>setStep((current)=>Math.min(labels.length-1,current+1))}>{lang==='es'?'Continuar':'Continue'} →</button>
+            <button className="secondary" disabled={step===0} onClick={()=>moveStep(-1)}>← {lang==='es'?'Atrás':'Back'}</button>
+            <span>{lang==='es'?'Paso':'Step'} {visibleIndex+1} {lang==='es'?'de':'of'} {visibleSteps.length}</span>
+            <button className="primary" disabled={step===labels.length-1} onClick={()=>moveStep(1)}>{lang==='es'?'Continuar':'Continue'} →</button>
           </div>
         </section>
 
