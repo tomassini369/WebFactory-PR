@@ -20,6 +20,22 @@ const overflow=async p=>{
  if(snapshot.scrollWidth>snapshot.width+1){console.error(snapshot);await p.screenshot({path:artifact+'/overflow.png',fullPage:true})}
  assert(snapshot.scrollWidth<=snapshot.width+1,'No horizontal overflow')
 }
+// Signed-in consumers still navigate to the profile through the header menu,
+// with no duplicate desktop/mobile account CTA in the focus order.
+async function openSignedInProfileMenu(page,lang){
+ const header=page.locator('.mk-header'),trigger=header.locator('.wf-public-menu > button')
+ const profileLink=header.locator('.wf-public-dropdown a[href="/cuenta#mi-perfil"]')
+ await profileLink.waitFor({state:'attached'})
+ assert.equal(await header.locator('.mk-phone-account,.mk-login,.mk-signup').count(),0,'Signed-in profile has no duplicate header CTA')
+ assert.equal(await header.locator('a[href="/cuenta#mi-perfil"]').count(),1)
+ await trigger.click()
+ await profileLink.waitFor({state:'visible'})
+ assert.equal((await profileLink.innerText()).trim(),lang==='es'?'Mi perfil':'My profile')
+ const box=await profileLink.boundingBox()
+ assert(box&&box.height>=44,'Profile remains a usable menu destination')
+ await overflow(page)
+ return profileLink
+}
 // A rounded SVG with padding can crop the Lucide glyph in WebKit. The
 // decorative surface must be a separate element with an unclipped SVG.
 async function assertIconDisc(disc,diameter,glyphSize,iconClass){
@@ -308,11 +324,8 @@ try{
   await page.locator('.wf-consumer-return[href="/cuenta#inicio"]').waitFor()
   await reviews.locator('.wf-review-visits').waitFor()
   assert.equal(await reviews.locator('.wf-review-login').count(),0)
-  for(const selector of ['.mk-phone-account','.mk-header .mk-login']){
-   const account=page.locator(selector)
-   assert.equal((await account.textContent()).trim(),lang==='es'?'Mi perfil':'My profile')
-   assert.equal(await account.getAttribute('href'),'/cuenta#mi-perfil')
-  }
+  await openSignedInProfileMenu(page,lang)
+  await page.keyboard.press('Escape')
   await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'})
   const query=page.locator('.cs-discovery .mk-query-field input')
   await query.focus()
@@ -346,8 +359,8 @@ try{
   if(width<=767){await page.locator('.wf-public-menu > button').click();assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false')}
   await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
   await page.locator('.mc-cover .cb-scene').waitFor()
-  await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();page.on('dialog',d=>d.accept());await page.locator('.cs-pane > .cc-row').click();await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Mi perfil':'My profile';assert.equal(await profileLink.textContent(),label);assert.equal((await page.locator('.mk-phone-account').textContent()).trim(),label);assert.equal((await page.locator('.mk-header .mk-login').textContent()).trim(),label);await page.goto(new URL(await profileLink.getAttribute('href'),origin).href);await page.locator('.mk-account-aside button').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
-  await page.goto(origin+'/');await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'});assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0)
+  await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();page.on('dialog',d=>d.accept());await page.locator('.cs-pane > .cc-row').click();await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Mi perfil':'My profile';assert.equal(await profileLink.textContent(),label);const menuProfileLink=await openSignedInProfileMenu(page,lang);await menuProfileLink.click();await page.waitForURL('**/cuenta#mi-perfil');await page.locator('.mk-account-aside button').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
+  await page.goto(origin+'/');await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'});await page.locator('.mk-root:not([data-skeleton]) .mk-header .mk-login[href="/cuenta"]').waitFor({state:'attached'});assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0);assert.equal((await page.locator('.mk-header .mk-phone-account').textContent()).trim(),lang==='es'?'Cuenta':'Account');assert.equal((await page.locator('.mk-header .mk-login').textContent()).trim(),lang==='es'?'Cuenta':'Account')
   if([390,1440].includes(width))await page.screenshot({path:artifact+'/consumer-'+width+'-'+theme+'-'+lang+'-'+engine+'.png',fullPage:true})
   assert.deepEqual(errors,[]);assert(writes.every(p=>!p.role&&!p.siteId&&!p.userId));await context.close();console.log('PASS consumer signup/login/profile/favorites/logout and business gallery/catalog',width,theme,lang,engine)
  }

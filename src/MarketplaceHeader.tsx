@@ -14,8 +14,8 @@ export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut
  return <header ref={header} className="mk-header" aria-busy={signedIn===null}><div className="mk-shell mk-header-inner">
   <a className="mk-brand" href="/" aria-label="WebFactory PR Marketplace"><AdaptiveLogo alt="WebFactory PR"/></a>
 
-  <div className="mk-header-account"><a className="mk-header-search" href="/#buscar" aria-label={es?'Buscar negocios':'Search businesses'}><Search size={19}/></a><a className="mk-login" href={signedIn?'/cuenta#mi-perfil':'/cuenta'}><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/> {accountLabel}</span></a>{signedIn===false&&<a className="mk-signup" href="/cuenta?modo=crear"><span>{es?'Crear cuenta':'Create account'}</span></a>}</div>
-  <a className="mk-phone-account" href={signedIn?'/cuenta#mi-perfil':'/cuenta'} ><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/><span>{accountLabel}</span></span></a>
+  <div className="mk-header-account"><a className="mk-header-search" href="/#buscar" aria-label={es?'Buscar negocios':'Search businesses'}><Search size={19}/></a>{signedIn!==true&&<a className="mk-login" href="/cuenta"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/> {accountLabel}</span></a>}{signedIn===false&&<a className="mk-signup" href="/cuenta?modo=crear"><span>{es?'Crear cuenta':'Create account'}</span></a>}</div>
+  {signedIn!==true&&<a className="mk-phone-account" href="/cuenta"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/><span>{accountLabel}</span></span></a>}
   <PublicHeaderMenu lang={lang} setLang={setLang}>
     <a href="/">Marketplace</a>
     <a href="/crear">{es?'Mi negocio':'My business'}</a>
