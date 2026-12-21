@@ -9,7 +9,7 @@ import {BUSINESS_WEEK} from '../shared/business-hours.mjs'
 import {readFactoryReply} from '../shared/factory-stream.mjs'
 import factoryBrand from './factory-ai-welcome.jpeg'
 import './factory-ai.css'
-import FactoryViewControls from './FactoryViewControls'
+import FactoryViewControls,{FactoryActionButton} from './FactoryViewControls'
 
 type Lang='es'|'en'
 type Message={role:'user'|'assistant';text:string;status?:string}
@@ -219,7 +219,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
      {review&&<div className="factory-review">{renderReview({language,prepareAssets,onBack:()=>{if(!finalizing)setReview(false)},onFinalizing:setFinalizing,onCreated:()=>{finished.current=true;markSessionEnded?.()}})}</div>}
      <div ref={bottom} className="factory-scroll-end"/>
     </div>
-    <div className="factory-composer"><div className="factory-actions"><button disabled={!undo.current.length||busy||review} onClick={undoLast}>{t('Deshacer','Undo')}</button>{review?<button disabled={finalizing} onClick={()=>setReview(false)}>{t('Volver al chat','Back to chat')}</button>:<button className="factory-primary" disabled={busy||blocked||!state.business.name} onClick={()=>setReview(true)}>{t('Revisar y finalizar','Review and finish')}</button>}</div>
+    <div className="factory-composer"><div className="factory-actions"><FactoryActionButton disabled={!undo.current.length||busy||review} onClick={undoLast}>{t('Deshacer','Undo')}</FactoryActionButton>{review?<FactoryActionButton disabled={finalizing} onClick={()=>setReview(false)}>{t('Volver al chat','Back to chat')}</FactoryActionButton>:<FactoryActionButton primary disabled={busy||blocked||!state.business.name} onClick={()=>setReview(true)}>{t('Revisar y finalizar','Review and finish')}</FactoryActionButton>}</div>
      <div ref={host}/><small>{questions.length?t('Quedan datos por confirmar.','Some details remain to be confirmed.'):t('Sesión temporal: si sales o refrescas, se descarta. Las conexiones se completan en el portal.','Temporary session: leaving or refreshing discards it. Connect accounts in the portal.')}</small>
     </div>
    </section>

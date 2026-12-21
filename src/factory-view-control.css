@@ -1,11 +1,13 @@
 /* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/smooth-termite-31
 MIT License, Copyright (c) 00Kubi (Kubi) */
 
-.factory-workspace .factory-view-controls {
+.factory-workspace {
   --factory-radio-track: var(--factory-surface);
   --factory-radio-hover: var(--factory-border);
   --factory-radio-selected: #285fa6;
   --factory-radio-particle: var(--factory-accent);
+}
+.factory-workspace .factory-view-controls {
   position: relative;
   display: flex;
   align-items: stretch;
@@ -17,7 +19,7 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
   width: min(100%, 640px);
   font-size: .875rem;
 }
-[data-wf-theme=light] .factory-workspace .factory-view-controls {
+[data-wf-theme=light] .factory-workspace {
   --factory-radio-track: var(--factory-border);
   --factory-radio-hover: var(--factory-surface);
 }
@@ -49,7 +51,8 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
   border: 0;
 }
 .factory-view-controls .factory-radio-name,
-.factory-workspace .factory-view-controls .factory-radio-reset {
+.factory-workspace .factory-view-controls .factory-radio-reset,
+.factory-actions .factory-action-name {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -91,13 +94,54 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
 }
 .factory-workspace .factory-view-controls .factory-radio-reset:active:not(:disabled) { transform: scale(.95); }
 .factory-workspace .factory-view-controls .factory-radio-reset:disabled { cursor: default; }
+/* Separate composer actions share the segment's surface, sizing and press feedback. */
+.factory-workspace .factory-actions .factory-action-button {
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: center;
+  width: auto;
+  min-width: 44px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  box-shadow: none;
+  font-size: .875rem;
+}
+.factory-actions .factory-action-name {
+  position: relative;
+  padding: .5rem .75rem;
+  background: var(--factory-radio-track);
+  box-shadow: 0 0 0 1px var(--factory-border);
+  font-weight: 600;
+}
+.factory-actions .factory-action-primary .factory-action-name {
+  background: var(--factory-radio-selected);
+  color: white;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+}
+.factory-actions .factory-action-button:disabled .factory-action-name { cursor: default; }
+.factory-actions .factory-action-button:active:not(:disabled) { transform: scale(.95); }
+.factory-actions .factory-action-name[data-activated] { animation: factory-radio-select .3s ease; }
+@media (hover: hover) {
+  .factory-actions .factory-action-button:not(:disabled):not(.factory-action-primary):hover .factory-action-name {
+    background: var(--factory-radio-hover);
+  }
+  .factory-actions .factory-action-primary:not(:disabled):hover .factory-action-name {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  }
+}
 @keyframes factory-radio-select {
   0% { transform: scale(.95); }
   50% { transform: scale(1.05); }
   100% { transform: scale(1); }
 }
 .factory-view-controls .factory-radio input:checked + .factory-radio-name::before,
-.factory-view-controls .factory-radio input:checked + .factory-radio-name::after {
+.factory-view-controls .factory-radio input:checked + .factory-radio-name::after,
+.factory-actions .factory-action-name[data-activated]::before,
+.factory-actions .factory-action-name[data-activated]::after {
   content: "";
   position: absolute;
   width: 4px;
@@ -110,11 +154,13 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
   left: 50%;
   transform: translateX(-50%);
 }
-.factory-view-controls .factory-radio input:checked + .factory-radio-name::before {
+.factory-view-controls .factory-radio input:checked + .factory-radio-name::before,
+.factory-actions .factory-action-name[data-activated]::before {
   top: -8px;
   --direction: -10px;
 }
-.factory-view-controls .factory-radio input:checked + .factory-radio-name::after {
+.factory-view-controls .factory-radio input:checked + .factory-radio-name::after,
+.factory-actions .factory-action-name[data-activated]::after {
   bottom: -8px;
   --direction: 10px;
 }
@@ -128,17 +174,25 @@ MIT License, Copyright (c) 00Kubi (Kubi) */
 }
 @media (prefers-reduced-motion: reduce) {
   .factory-view-controls .factory-radio-name,
-  .factory-workspace .factory-view-controls .factory-radio-reset {
+  .factory-workspace .factory-view-controls .factory-radio-reset,
+  .factory-actions .factory-action-name {
     transition: none;
   }
   .factory-view-controls .factory-radio input:checked + .factory-radio-name,
   .factory-view-controls .factory-radio input:checked + .factory-radio-name::before,
-  .factory-view-controls .factory-radio input:checked + .factory-radio-name::after {
+  .factory-view-controls .factory-radio input:checked + .factory-radio-name::after,
+  .factory-actions .factory-action-name[data-activated],
+  .factory-actions .factory-action-name[data-activated]::before,
+  .factory-actions .factory-action-name[data-activated]::after {
     animation: none;
   }
-  .factory-workspace .factory-view-controls .factory-radio-reset:active:not(:disabled) { transform: none; }
+  .factory-workspace .factory-view-controls .factory-radio-reset:active:not(:disabled),
+  .factory-actions .factory-action-button:active:not(:disabled) { transform: none; }
 }
 @media (forced-colors: active) {
+  .factory-actions .factory-action-name { border: 1px solid ButtonText; }
+  .factory-actions .factory-action-primary .factory-action-name { color: HighlightText; background: Highlight; forced-color-adjust: none; }
+  .factory-actions .factory-action-button:disabled .factory-action-name { color: GrayText; border-color: GrayText; }
   .factory-view-controls .factory-radio input:checked + .factory-radio-name {
     color: HighlightText;
     background: Highlight;
