@@ -5,7 +5,7 @@ import {issuePrimarySession} from './mfa-security.mjs';
 
 // Keep the one-time exchange server-side. Only completed registrations may
 // establish a primary session. The normal MFA gate still applies.
-export async function confirmMarketplaceAccount(token,context,url,store,issue=issuePrimarySession){
+export async function confirmMarketplaceAccount(token,context,url,store,issue=issuePrimarySession,{isBusiness=isBusinessRegistration,bindOwners=bindVerifiedBusinessOwners}={}){
  if(!url||new URL(url).protocol!=='https:')throw new Error('Identity unavailable.');
  const response=await fetch(url+'/verify',{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'signup',token}),
@@ -20,10 +20,12 @@ export async function confirmMarketplaceAccount(token,context,url,store,issue=is
  if(!verified.ok)return false;
  const user=await verified.json();
  if(!user?.id||!user.email||!user.confirmed_at)return false;
- const business=await isBusinessRegistration(user,store)&&await bindVerifiedBusinessOwners(user);
- const record=await store.get(consumerKey(user.id),{type:'json'});
- const profile=publicConsumer(record,user);
- if(!business&&(profile.needsAcceptance||profile.restricted))return false;
+ const business=await isBusiness(user,store)&&await bindOwners(user);
+ if(!business){
+  const record=await store.get(consumerKey(user.id),{type:'json'});
+  const profile=publicConsumer(record,user);
+  if(profile.needsAcceptance||profile.restricted)return false;
+ }
  return withHttpOnlyIdentityCookies(context,async()=>{
   context.cookies.set({name:'nf_jwt',value:session.access_token});
   if(session.refresh_token)context.cookies.set({name:'nf_refresh',value:session.refresh_token});
