@@ -9,7 +9,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:820}})
   try{
    await page.addInitScript(({lang,theme})=>{if(window===window.top){localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)}},{lang,theme})
-   let turns=0,uploads=0,creates=0
+   let turns=0,uploads=0,creates=0,resetDialogs=0,acceptReset=false
    await page.route('**/api/builder-ai',async route=>{
     const body=route.request().postDataJSON();turns++
     assert.equal(body.mode,'conversation')
@@ -18,7 +18,7 @@ try{
    })
    await page.route('**/.netlify/functions/upload-builder-asset',route=>{uploads++;return route.abort()})
    await page.route('**/.netlify/functions/request-saas-site',route=>{creates++;return route.abort()})
-   page.on('dialog',dialog=>dialog.accept())
+   page.on('dialog',async dialog=>{resetDialogs++;if(acceptReset)await dialog.accept();else await dialog.dismiss()})
    await page.goto(base+'/builder')
    const composer=page.locator('vs-prompt')
    await composer.locator('textarea').waitFor({state:'visible'})
@@ -32,6 +32,8 @@ try{
    assert.equal(await menu.isVisible(),false)
    assert.equal(await header.locator('.header-actions > .langs,.header-actions > .wf-marketplace-return,.header-actions > .wf-mode-pair,.header-actions > a').count(),0,'All platform actions are inside the top menu')
    const target=await trigger.boundingBox();assert.ok(target.width>=44&&target.height>=44)
+   const borderless=()=>trigger.evaluate(el=>{const css=getComputedStyle(el);return css.borderTopWidth==='0px'&&css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.boxShadow==='none'})
+   assert.ok(await borderless(),'Only the menu icon is visible before opening')
    assert.equal(await page.locator('.factory-top .factory-identity,.factory-workspace .factory-logo').count(),0,'No duplicate workspace identity')
    assert.equal(await page.locator('.factory-preview-empty img,.factory-preview-empty .factory-logo').count(),0)
    const mark=page.locator('.factory-wordmark');await mark.waitFor({state:'visible'})
@@ -40,6 +42,7 @@ try{
    const notice=page.locator('.factory-welcome small')
    assert.ok(await notice.evaluate(el=>{const box=el.getBoundingClientRect(),log=el.closest('.factory-messages').getBoundingClientRect();return box.top>=log.top-1&&box.bottom<=log.bottom+1}),'Welcome privacy notice is visible, not clipped at standard phone/desktop height')
    await trigger.focus();await page.keyboard.press('Enter');assert.equal(await menu.isVisible(),true)
+   assert.ok(await borderless(),'The close icon also has no decorative box')
    const marketplace=menu.getByRole('link',{name:/Marketplace/})
    assert.ok(await marketplace.isVisible())
    assert.equal(await marketplace.innerText(),'Marketplace')
@@ -55,11 +58,34 @@ try{
    assert.ok(await trigger.evaluate(el=>document.activeElement===el),'Escape returns focus to the menu trigger')
    await factoryLanguage(page,lang==='en'?'es':'en');await factoryLanguage(page,lang)
    await factoryTheme(page,theme==='light'?'dark':'light');await factoryTheme(page,theme)
-   const controls=page.locator('.factory-view-controls button')
-   assert.equal(await controls.count(),width<768?3:4)
-   for(const button of await controls.all()){const box=await button.boundingBox();assert.ok(box&&box.height>=44&&box.width>=44,'Workspace action touch targets')}
-   await factoryView(page,'preview')
+   const controls=page.locator('.factory-view-controls'),radios=controls.getByRole('radio')
+   const reset=controls.getByRole('button',{name:/^Reset$|^Reiniciar$/})
+   assert.equal(await radios.count(),width<768?2:3)
+   assert.equal(await reset.count(),1,'Reset remains a momentary button')
+   assert.equal(await controls.locator('input[type=radio]:checked').count(),1)
+   for(const control of await controls.locator('label,.factory-radio-reset').all()){
+    const box=await control.boundingBox();assert.ok(box&&box.height>=44&&box.width>=44,'Workspace action touch targets')
+   }
+   assert.ok(await controls.evaluate(el=>{const box=el.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+2}),'Segmented control stays within viewport')
+   await factoryView(page,'chat')
+   await radios.first().focus()
+   await page.keyboard.press('ArrowRight')
+   await page.locator('.factory-workspace[data-view=preview]').waitFor()
+   assert.equal(await radios.nth(1).isChecked(),true,'Native keyboard radio selection')
+   assert.equal(await reset.getAttribute('aria-pressed'),null)
+   await reset.click()
+   assert.equal(resetDialogs,1)
+   assert.equal(await page.locator('.factory-workspace').getAttribute('data-view'),'preview','Cancel reset preserves the current view')
+   assert.equal(await radios.nth(1).isChecked(),true)
    await factoryView(page,width<768?'chat':'split')
+   const activeLabel=controls.locator('input:checked + .factory-radio-name')
+   assert.ok(await activeLabel.evaluate(el=>getComputedStyle(el).backgroundColor==='rgb(40, 95, 166)'),'Selected segment uses current Factory AI accent')
+   assert.ok(await activeLabel.evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::before').animationName==='factory-radio-particles'),'Original selection and particle animations are wired')
+   if(width===390&&lang==='en'){
+    await page.emulateMedia({reducedMotion:'reduce'})
+    assert.ok(await activeLabel.evaluate(el=>getComputedStyle(el).animationName==='none'&&getComputedStyle(el,'::before').animationName==='none'),'Reduced motion removes decorative animation')
+    await page.emulateMedia({reducedMotion:'no-preference'})
+   }
    if(width===390&&theme==='dark'){
      await page.setViewportSize({width,height:680})
      const compactComposer=await composer.boundingBox()
@@ -77,7 +103,11 @@ try{
     assert.equal(await composer.getAttribute('lang'),'es')
     assert.equal(uploads,0);assert.equal(creates,0)
     assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
-    await page.reload()
+    if(width===390&&lang==='en'){
+     acceptReset=true
+     await Promise.all([page.waitForEvent('domcontentloaded'),reset.click()])
+     assert.equal(resetDialogs,2,'Confirm reset discards the temporary conversation')
+    }else await page.reload()
     await composer.locator('textarea').waitFor()
     assert.equal(await page.getByText('¿Algo más?',{exact:true}).count(),0)
     assert.equal(await composer.locator('textarea').inputValue(),'')

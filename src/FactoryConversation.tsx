@@ -9,6 +9,7 @@ import {BUSINESS_WEEK} from '../shared/business-hours.mjs'
 import {readFactoryReply} from '../shared/factory-stream.mjs'
 import factoryBrand from './factory-ai-welcome.jpeg'
 import './factory-ai.css'
+import FactoryViewControls from './FactoryViewControls'
 
 type Lang='es'|'en'
 type Message={role:'user'|'assistant';text:string;status?:string}
@@ -199,12 +200,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
   finished.current=true;request.current?.abort();markSessionEnded?.();window.location.reload()
  }
  return <div className="factory-workspace" data-view={visibleView}>
-  <header className="factory-top"><div className="factory-view-controls" role="group" aria-label={t('Vista de trabajo','Workspace view')}>
-      <button aria-pressed={visibleView==='chat'} onClick={()=>setView('chat')}>{t('Chat','Chat')}</button>
-      <button aria-pressed={visibleView==='preview'} onClick={()=>setView('preview')}>{t('Vista previa','Preview')}</button>
-      {!narrow&&<button aria-pressed={visibleView==='split'} onClick={()=>setView('split')}>{t('Chat y vista previa','Chat and preview')}</button>}
-      <button type="button" disabled={finalizing} onClick={reset}>{t('Reiniciar','Reset')}</button>
-    </div></header>
+  <header className="factory-top"><FactoryViewControls lang={language} narrow={narrow} view={visibleView} onView={setView} onReset={reset} resetDisabled={finalizing}/></header>
   <div className="factory-columns">
    <section className="factory-chat" aria-label="Factory AI">
     {notice}

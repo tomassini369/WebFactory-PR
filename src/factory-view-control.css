@@ -1,0 +1,148 @@
+/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/smooth-termite-31
+MIT License, Copyright (c) 00Kubi (Kubi) */
+
+.factory-workspace .factory-view-controls {
+  --factory-radio-track: var(--factory-surface);
+  --factory-radio-hover: var(--factory-border);
+  --factory-radio-selected: #285fa6;
+  --factory-radio-particle: var(--factory-accent);
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-radius: .5rem;
+  background-color: var(--factory-radio-track);
+  box-sizing: border-box;
+  box-shadow: 0 0 0 1px var(--factory-border);
+  padding: .25rem;
+  width: min(100%, 640px);
+  font-size: .875rem;
+}
+[data-wf-theme=light] .factory-workspace .factory-view-controls {
+  --factory-radio-track: var(--factory-border);
+  --factory-radio-hover: var(--factory-surface);
+}
+.factory-view-controls .factory-radio-options {
+  display: flex;
+  align-items: stretch;
+  flex: 3 1 0;
+  min-width: 0;
+}
+.factory-view-controls .factory-radio {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 44px;
+  text-align: center;
+}
+/* Visually hidden, rather than display:none: retain native radio keyboard and AT behavior. */
+.factory-view-controls .factory-radio input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.factory-view-controls .factory-radio-name,
+.factory-workspace .factory-view-controls .factory-radio-reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: .5rem;
+  border: 0;
+  padding: .5rem .25rem;
+  background: transparent;
+  color: var(--factory-ink);
+  font-size: inherit;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.2;
+  transition: background-color .15s ease-in-out, color .15s ease-in-out;
+}
+.factory-view-controls .factory-radio-name { width: 100%; }
+.factory-workspace .factory-view-controls .factory-radio-reset { flex: 1 1 0; width: auto; }
+.factory-view-controls .factory-radio input:checked + .factory-radio-name {
+  position: relative;
+  background-color: var(--factory-radio-selected);
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  animation: factory-radio-select .3s ease;
+}
+@media (hover: hover) {
+  .factory-view-controls .factory-radio:hover input:not(:checked) + .factory-radio-name,
+  .factory-workspace .factory-view-controls .factory-radio-reset:hover:not(:disabled) {
+    background-color: var(--factory-radio-hover);
+  }
+}
+.factory-view-controls .factory-radio input:focus-visible + .factory-radio-name,
+.factory-workspace .factory-view-controls .factory-radio-reset:focus-visible {
+  outline: 2px solid var(--factory-accent);
+  outline-offset: 2px;
+}
+.factory-workspace .factory-view-controls .factory-radio-reset:active:not(:disabled) { transform: scale(.95); }
+.factory-workspace .factory-view-controls .factory-radio-reset:disabled { cursor: default; }
+@keyframes factory-radio-select {
+  0% { transform: scale(.95); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+.factory-view-controls .factory-radio input:checked + .factory-radio-name::before,
+.factory-view-controls .factory-radio input:checked + .factory-radio-name::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--factory-radio-particle);
+  opacity: 0;
+  pointer-events: none;
+  animation: factory-radio-particles .5s ease forwards;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.factory-view-controls .factory-radio input:checked + .factory-radio-name::before {
+  top: -8px;
+  --direction: -10px;
+}
+.factory-view-controls .factory-radio input:checked + .factory-radio-name::after {
+  bottom: -8px;
+  --direction: 10px;
+}
+@keyframes factory-radio-particles {
+  0% { opacity: 0; transform: translateX(-50%) translateY(0); }
+  50% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) translateY(var(--direction)); }
+}
+@media (max-width: 767px) {
+  .factory-view-controls .factory-radio-options { flex: 2 1 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .factory-view-controls .factory-radio-name,
+  .factory-workspace .factory-view-controls .factory-radio-reset {
+    transition: none;
+  }
+  .factory-view-controls .factory-radio input:checked + .factory-radio-name,
+  .factory-view-controls .factory-radio input:checked + .factory-radio-name::before,
+  .factory-view-controls .factory-radio input:checked + .factory-radio-name::after {
+    animation: none;
+  }
+  .factory-workspace .factory-view-controls .factory-radio-reset:active:not(:disabled) { transform: none; }
+}
+@media (forced-colors: active) {
+  .factory-view-controls .factory-radio input:checked + .factory-radio-name {
+    color: HighlightText;
+    background: Highlight;
+    outline: 1px solid Highlight;
+    forced-color-adjust: none;
+  }
+}

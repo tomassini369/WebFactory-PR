@@ -31,9 +31,11 @@ export async function factoryTurn(page,prompt,reply,via='keyboard'){
 export async function factoryView(page,view){
  const controls=page.locator('.factory-top .factory-view-controls')
  const names={chat:/^Chat$/,preview:/^(Preview|Vista previa)$/,split:/^(Chat and preview|Chat y vista previa)$/}
- await controls.getByRole('button',{name:names[view]}).click()
- assert.equal(await page.locator('.factory-workspace').getAttribute('data-view'),view)
- assert.equal(await controls.getByRole('button',{name:names[view]}).getAttribute('aria-pressed'),'true')
+ const radio=controls.getByRole('radio',{name:names[view]})
+ await radio.locator('..').click()
+ await page.locator('.factory-workspace[data-view="'+view+'"]').waitFor()
+ assert.equal(await radio.isChecked(),true)
+ assert.equal(await controls.locator('input[type=radio]:checked').count(),1)
 }
 async function factoryMenu(page){
  const trigger=page.locator('.wf-creation-header .wf-public-menu > button')
