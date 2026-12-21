@@ -32,7 +32,7 @@ try{
    assert.equal(await menu.isVisible(),false)
    assert.equal(await header.locator('.header-actions > .langs,.header-actions > .wf-marketplace-return,.header-actions > .wf-mode-pair,.header-actions > a').count(),0,'All platform actions are inside the top menu')
    const target=await trigger.boundingBox();assert.ok(target.width>=44&&target.height>=44)
-   assert.equal(await page.locator('.factory-workspace .factory-logo').count(),1)
+   assert.equal(await page.locator('.factory-top .factory-identity,.factory-workspace .factory-logo').count(),0,'No duplicate workspace identity')
    assert.equal(await page.locator('.factory-preview-empty img,.factory-preview-empty .factory-logo').count(),0)
    const mark=page.locator('.factory-wordmark');await mark.waitFor({state:'visible'})
    await mark.evaluate(img=>img.decode())
@@ -40,7 +40,15 @@ try{
    const notice=page.locator('.factory-welcome small')
    assert.ok(await notice.evaluate(el=>{const box=el.getBoundingClientRect(),log=el.closest('.factory-messages').getBoundingClientRect();return box.top>=log.top-1&&box.bottom<=log.bottom+1}),'Welcome privacy notice is visible, not clipped at standard phone/desktop height')
    await trigger.focus();await page.keyboard.press('Enter');assert.equal(await menu.isVisible(),true)
-   assert.ok(await menu.getByRole('link',{name:/Marketplace/}).isVisible())
+   const marketplace=menu.getByRole('link',{name:/Marketplace/})
+   assert.ok(await marketplace.isVisible())
+   assert.equal(await marketplace.innerText(),'Marketplace')
+   assert.equal(await marketplace.locator('svg,img').count(),0)
+   const menuRows=await menu.locator('[role=navigation] > a,.wf-public-menu-preference').all()
+   assert.equal(menuRows.length,4)
+   const rowLefts=await Promise.all(menuRows.map(row=>row.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft))))
+   assert.ok(Math.max(...rowLefts)-Math.min(...rowLefts)<2,'Menu entries and preference labels share an alignment')
+   assert.ok(await menu.evaluate(el=>{const box=el.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1}),'Menu stays within the viewport')
    assert.ok(await menu.getByRole('link',{name:/Log In|Iniciar sesión/}).isVisible())
    assert.ok(await menu.locator('.wf-menu-language').isVisible()&&await menu.locator('.wf-mode-pair').isVisible())
    await page.keyboard.press('Escape');assert.equal(await trigger.getAttribute('aria-expanded'),'false')
@@ -62,9 +70,9 @@ try{
    }
    assert.ok(await page.locator('.factory-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth+2))
    if((width===390||width===1440)&&theme==='dark'){
-    await factoryTurn(page,'Create a restaurant','What else?')
+    await factoryTurn(page,'Create a restaurant','What else?',width<768?'button':'keyboard')
     assert.equal(turns,1)
-    await factoryTurn(page,'Sí','¿Algo más?')
+    await factoryTurn(page,'Sí','¿Algo más?',width<768?'button':'keyboard')
     assert.equal(turns,2)
     assert.equal(await composer.getAttribute('lang'),'es')
     assert.equal(uploads,0);assert.equal(creates,0)
@@ -74,6 +82,8 @@ try{
     assert.equal(await page.getByText('¿Algo más?',{exact:true}).count(),0)
     assert.equal(await composer.locator('textarea').inputValue(),'')
    }
+  }catch(error){
+   throw new Error('Factory viewport matrix failed: '+width+'px '+lang+' '+theme,{cause:error})
   }finally{await page.close()}
  }
  // The actual UI is exercised with deterministic provider and upload fixtures.

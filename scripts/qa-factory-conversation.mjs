@@ -15,14 +15,17 @@ export async function installFactoryFixture(page,respond){
   await route.fulfill({status:200,contentType:'text/event-stream',body:'data: '+JSON.stringify({type:'complete',proposal})+'\n\n'})
  })
 }
-export async function factoryTurn(page,prompt,reply){
+export async function factoryTurn(page,prompt,reply,via='keyboard'){
  const input=page.locator('vs-prompt').locator('textarea')
  await input.waitFor({state:'visible'})
  await input.click()
  await input.fill(prompt)
- await page.locator('vs-prompt').locator('button.tb__send:not(:disabled)').waitFor()
- await input.press('Enter')
- await page.getByText(reply,{exact:true}).waitFor()
+ const send=page.locator('vs-prompt').locator('button.tb__send:not(:disabled)')
+ await send.waitFor()
+ if(via==='button')await send.click();else await input.press('Enter')
+ try{await page.getByText(reply,{exact:true}).waitFor()}catch(error){
+  throw new Error('Fixture reply missing ('+via+'); messages='+await page.locator('.factory-message').count()+', composerEmpty='+(await input.inputValue()==='')+', alert='+await page.locator('.factory-error').count(),{cause:error})
+ }
  assert.equal(await input.inputValue(),'','Successful turn clears the composer')
 }
 export async function factoryView(page,view){

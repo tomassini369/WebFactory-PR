@@ -129,8 +129,12 @@ html[data-wf-theme="light"] .wf-menu-language {
 
 /* Factory AI: only the outer platform header uses the public disclosure menu. */
 .factory-creation-route > .header .wf-public-menu > button{width:44px;height:44px;border:1px solid #33435c;border-radius:12px;color:#eef4ff;background:#0e1829}
-.factory-creation-route > .header .wf-public-dropdown{width:min(17rem,calc(100vw - 2rem));background:#0e1829;color:#eef4ff;border-color:#33435c;box-shadow:0 12px 28px #070d1a33}
-.factory-creation-route > .header .wf-public-dropdown .wf-marketplace-return{justify-content:flex-start;border:0;border-radius:8px;gap:8px;font-size:inherit}
-.factory-creation-route > .header .wf-public-dropdown .wf-marketplace-return span{display:inline}
-.factory-creation-route > .header .wf-public-menu-preference{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px;min-height:44px}
+.factory-creation-route > .header .wf-public-dropdown{width:min(16rem,calc(100vw - 2rem));padding:8px 12px;gap:4px;background:#0e1829;color:#eef4ff;border-color:#33435c;box-shadow:0 12px 28px #070d1a33}
+.factory-creation-route > .header .wf-public-dropdown > [role=navigation]{padding-bottom:4px;border-bottom:1px solid #33435c}
+.factory-creation-route > .header .wf-public-dropdown > [role=navigation] > a{border-radius:8px;font-size:inherit;justify-content:flex-start}
+.factory-creation-route > .header .wf-public-dropdown > [role=navigation] > a:is(:hover,:focus-visible){background:rgb(128 148 175 / 14%)}
+.factory-creation-route > .header .wf-public-menu-preference{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;min-height:52px}
+.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language{margin:0;flex:none}
+.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language > span{padding:0 .75rem}
+[data-wf-theme=light] .factory-creation-route > .header .wf-public-dropdown > [role=navigation]{border-color:#d9e3f0}
 [data-wf-theme=light] .factory-creation-route > .header .wf-public-dropdown,[data-wf-theme=light] .factory-creation-route > .header .wf-public-menu > button{background:#fff;color:#0f1f36;border-color:#9eafc4}

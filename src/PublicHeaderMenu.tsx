@@ -66,7 +66,7 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
             if (event.target.closest('button')) trigger.current?.focus()
           }
         }}>{children}</div>
-        {preferences && setLang && <LanguageSwitch lang={lang} setLang={setLang} />}
+        {preferences && setLang && (preferencesInMenu ? <div className="wf-public-menu-preference"><span>{lang==='es'?'Idioma':'Language'}</span><LanguageSwitch lang={lang} setLang={setLang} /></div> : <LanguageSwitch lang={lang} setLang={setLang} />)}
         {preferences && preferencesInMenu && <div className="wf-public-menu-preference"><span>{lang==='es'?'Tema':'Appearance'}</span><ThemeToggle segmented lang={lang} /></div>}
       </div>
     </div>
