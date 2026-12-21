@@ -48,7 +48,7 @@ export function FactoryDeviceControls({lang,device,onDevice}:{lang:'es'|'en';dev
  const [activation,setActivation]=useState<{device:PreviewDevice;count:number}|null>(null)
  const choices=[{value:'desktop',Icon:Monitor,label:es?'Escritorio':'Desktop'},{value:'tablet',Icon:Tablet,label:es?'Tableta':'Tablet'},{value:'mobile',Icon:Smartphone,label:es?'Móvil':'Mobile'}] as const
  return <div className="wf-device-switcher factory-device-controls" role="group" aria-label={es?'Dispositivo':'Device'}>
-  {choices.map(({value,Icon,label})=><button key={value} type="button" aria-label={label} title={label} aria-pressed={device===value} onClick={()=>{setActivation(previous=>({device:value,count:(previous?.count??0)+1}));onDevice(value)}}>
+  {choices.map(({value,Icon,label})=><button key={value} type="button" className={device===value?'selected':undefined} aria-label={label} title={label} aria-pressed={device===value} onClick={()=>{setActivation(previous=>({device:value,count:(previous?.count??0)+1}));onDevice(value)}}>
    <span key={activation?.device===value?activation.count:0} className="factory-device-surface factory-motion-surface" data-activated={activation?.device===value?'true':undefined}>
     <Icon aria-hidden="true" focusable="false" strokeWidth={2}/>
     <span className="factory-device-label">{label}</span>

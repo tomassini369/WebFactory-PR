@@ -109,7 +109,9 @@ try{
     assert.ok(box&&box.width>=44&&box.height>=44,'Responsive device action touch target')
     assert.ok(await button.locator('svg').isVisible())
    }
-   assert.equal(await deviceButtons.nth(0).getAttribute('aria-pressed'),'true')
+   const initialDevice=width<768?2:width<1024?1:0
+   assert.equal(await deviceButtons.nth(initialDevice).getAttribute('aria-pressed'),'true')
+   assert.equal(await deviceButtons.nth(initialDevice).getAttribute('class'),'selected')
    await deviceButtons.nth(1).focus();await page.keyboard.press('Enter')
    assert.equal(await deviceButtons.nth(1).getAttribute('aria-pressed'),'true')
    assert.ok(await deviceButtons.nth(1).locator('.factory-device-surface').evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::after').animationName==='factory-radio-particles'),'Device uses shared selection and particles')
