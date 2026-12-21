@@ -2,7 +2,7 @@ import {signup, getSettings} from '@netlify/identity';
 import {assertSameOrigin} from '../lib/client-auth.mjs';
 import {authJson,readAuthPayload} from '../lib/auth-gateway.mjs';
 import {getClientSite,normalizeEmail} from '../lib/client-store.mjs';
-import {pendingOwner} from '../lib/business-owner-registration.mjs';
+import {pendingOwner,rememberBusinessRegistration} from '../lib/business-owner-registration.mjs';
 import {withHttpOnlyIdentityCookies} from '../lib/http-only-auth.mjs';
 import {validEmail} from '../lib/platform-utils.mjs';
 import {markNewBusinessMfaSetup} from '../lib/mfa-security.mjs';
@@ -26,6 +26,7 @@ export default async(req,context)=>{
   // Do not issue sessions here, grant roles, or disclose existing accounts.
   // A separate Identity confirmation and confirmed owner binding are required.
   if(user?.id&&!user.confirmedAt){
+    await rememberBusinessRegistration(user,site);
     await markNewBusinessMfaSetup(user);
     const es=p.language==='es';
     try{await sendEmail({category:'info',to:email,subject:es?'Bienvenido a WebFactory PR':'Welcome to WebFactory PR',text:es?'Tu acceso al portal de negocio está preparado. Confirma tu dirección con el enlace de verificación que recibirás por separado.':'Your business portal access is ready. Confirm your address using the separate verification email.',language:es?'es':'en',timeoutMs:5000})}catch{console.warn('Business welcome email delivery failed.')}

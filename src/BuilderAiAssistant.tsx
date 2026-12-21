@@ -16,7 +16,7 @@ type Proposal={
   payments?:Partial<BuilderState['payments']>
   policies?:Partial<NonNullable<BuilderState['business']['policies']>>
   questions?:string[]
-  team:Array<{name:string;roleEn:string;roleEs:string;serviceIndexes:number[]}>
+  team:Array<{name:string;roleEn:string;roleEs:string;serviceIndexes:number[];schedule?:BuilderState['hours']}>
 }
 
 const categories=[...new Set([...templateConfigs.map((template)=>template.category),'Other'])]
@@ -57,7 +57,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
               price:item.price,requiresAppointment:item.requiresAppointment,duration:item.duration,
             })),
             team:state.team.map((member:any)=>({
-              name:member.name,role:member.role,roleEn:member.roleEn,roleEs:member.roleEs,
+              name:member.name,role:member.role,roleEn:member.roleEn,roleEs:member.roleEs,schedule:member.schedule,
             })),
           },
         }),
@@ -80,6 +80,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
     }))
     const generatedTeam=proposal.team.map((member)=>({
       id:(uniqueMatch(state.team,(existing:any)=>String(existing.name||'').toLowerCase()===member.name.toLowerCase())?.id)||createId('employee'),name:member.name,role:member.roleEn||member.roleEs,roleEn:member.roleEn,roleEs:member.roleEs,
+      ...(member.schedule?{schedule:{...state.hours,...proposal.hours,...member.schedule}}:{}),
       serviceIds:member.serviceIndexes.map((index)=>generatedCatalog[index]?.id).filter(Boolean),
     }))
     const template=templateConfigs.find((entry)=>entry.slug===proposal.design.templateSlug)

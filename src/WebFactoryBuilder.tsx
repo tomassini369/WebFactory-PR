@@ -828,6 +828,8 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
 }
 
 function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
+  const editing=useContext(EditingContext),practice=usePractice()
+  const grouped=!editing&&!practice
   const serviceName = (service:CatalogItem) => lang==='es' ? (service.nameEs || service.nameEn || service.name) : (service.nameEn || service.name || service.nameEs || '')
   const [selectedMembers,setSelectedMembers]=useState<string[]>([])
   const [teamHours,setTeamHours]=useState<Record<string,DayHours>>(()=>structuredClone(state.hours))
@@ -840,7 +842,7 @@ function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<Se
     <div className="wf-step-content">
       <div className="wf-step-intro"><small>{lang==='es'?'PASO 5':'STEP 5'}</small><h3>{lang==='es'?'Configura tu equipo.':'Configure your team.'}</h3><p>{lang==='es'?'Relaciona cada servicio reservable con las personas autorizadas para brindarlo.':'Assign each bookable service to the team members authorized to provide it.'}</p></div>
       <button className="wf-add-member" onClick={addMember}>+ {lang==='es'?'Añadir empleado':'Add team member'}</button>
-      {state.team.length>0&&<details className="wf-builder-disclosure"><summary>{lang==='es'?'Asignar un horario común a varios empleados':'Assign a shared schedule to multiple employees'}</summary><div className="wf-hours-presets">{state.team.map(member=><label key={member.id}><input type="checkbox" checked={selectedMembers.includes(member.id)} onChange={e=>setSelectedMembers(current=>e.target.checked?[...current,member.id]:current.filter(id=>id!==member.id))}/>{member.name}</label>)}</div><GroupedHours hours={teamHours} onChange={setTeamHours} lang={lang}/><button type="button" disabled={!selectedMembers.length} onClick={()=>setState(current=>({...current,team:current.team.map(member=>selectedMembers.includes(member.id)?{...member,schedule:structuredClone(teamHours)}:member)}))}>{lang==='es'?'Asignar horario al equipo seleccionado':'Assign hours to selected team'}</button></details>}
+      {grouped&&state.team.length>0&&<details className="wf-builder-disclosure"><summary>{lang==='es'?'Asignar un horario común a varios empleados':'Assign a shared schedule to multiple employees'}</summary><div className="wf-hours-presets">{state.team.map(member=><label key={member.id}><input type="checkbox" checked={selectedMembers.includes(member.id)} onChange={e=>setSelectedMembers(current=>e.target.checked?[...current,member.id]:current.filter(id=>id!==member.id))}/>{member.name}</label>)}</div><GroupedHours hours={teamHours} onChange={setTeamHours} lang={lang}/><button type="button" disabled={!selectedMembers.length} onClick={()=>setState(current=>({...current,team:current.team.map(member=>selectedMembers.includes(member.id)?{...member,schedule:structuredClone(teamHours)}:member)}))}>{lang==='es'?'Asignar horario al equipo seleccionado':'Assign hours to selected team'}</button></details>}
       <div className="wf-team-editor">
         {state.team.map((member)=>(
           <article key={member.id}>
@@ -850,8 +852,8 @@ function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<Se
               <Field label="Role · English" value={member.roleEn ?? member.role} onChange={(v)=>update(member.id,{role:v,roleEn:v})}/>
               <Field label="Rol · Español" value={member.roleEs ?? ''} onChange={(v)=>update(member.id,{roleEs:v})}/>
             </div>
-            <Toggle label={lang==='es'?'Usar horario del negocio':'Use business hours'} checked={!member.schedule} onChange={value=>update(member.id,{schedule:value?undefined:structuredClone(state.hours)})}/>
-            {member.schedule&&<details className="wf-builder-disclosure"><summary>{lang==='es'?'Horario personalizado':'Custom schedule'}</summary><GroupedHours hours={member.schedule} onChange={schedule=>update(member.id,{schedule})} lang={lang}/></details>}
+            {grouped&&<Toggle label={lang==='es'?'Usar horario del negocio':'Use business hours'} checked={!member.schedule} onChange={value=>update(member.id,{schedule:value?undefined:structuredClone(state.hours)})}/>}
+            {grouped&&member.schedule&&<details className="wf-builder-disclosure"><summary>{lang==='es'?'Horario personalizado':'Custom schedule'}</summary><GroupedHours hours={member.schedule} onChange={schedule=>update(member.id,{schedule})} lang={lang}/></details>}
             <div className="wf-service-assignment">
               <span>{lang==='es'?'Servicios que puede brindar':'Services this person can provide'}</span>
               {services.length===0?<small>{lang==='es'?'Añade un servicio que requiera cita en Catálogo.':'Add an appointment-based service in Catalog.'}</small>:services.map((service)=>(
@@ -893,7 +895,29 @@ function GroupedHours({hours,onChange,lang}:{hours:Record<string,DayHours>;onCha
   </div>
 }
 function HoursStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
+  const editing=useContext(EditingContext),practice=usePractice()
+  if(editing||practice)return <LegacyHoursStep state={state} setState={setState} lang={lang}/>
   return <div className="wf-step-content"><div className="wf-step-intro"><h3>{lang==='es'?'Horarios del negocio':'Business hours'}</h3><p>{lang==='es'?'Aplica un horario a varios días a la vez.':'Apply one schedule to several days at once.'}</p></div><GroupedHours hours={state.hours} lang={lang} onChange={hours=>setState(current=>({...current,hours}))}/></div>
+}
+
+function LegacyHoursStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
+  const update = (day:string,patch:Partial<DayHours>) =>
+    setState((current)=>({...current,hours:{...current.hours,[day]:{...current.hours[day],...patch}}}))
+
+  return (
+    <div className="wf-step-content">
+      <div className="wf-step-intro"><small>{lang==='es'?'PASO 6':'STEP 6'}</small><h3>{lang==='es'?'Define los horarios generales.':'Set general business hours.'}</h3><p>{lang==='es'?'Cada empleado podrá usar estos horarios o tener un horario individual desde el portal.':'Each team member can use these hours or have an individual schedule in the portal.'}</p></div>
+      <div className="wf-hours-editor">
+        {Object.entries(state.hours).map(([day,hours])=>(
+          <article key={day}>
+            <label><input type="checkbox" checked={hours.enabled} onChange={(e)=>update(day,{enabled:e.target.checked})}/><strong>{lang==='es'?day:({Lunes:'Monday',Martes:'Tuesday','Miércoles':'Wednesday',Jueves:'Thursday',Viernes:'Friday','Sábado':'Saturday',Domingo:'Sunday'} as Record<string,string>)[day]}</strong></label>
+            {hours.enabled?<div><input type="time" value={hours.open} onChange={(e)=>update(day,{open:e.target.value})}/><span>{lang==='es'?'hasta':'to'}</span><input type="time" value={hours.close} onChange={(e)=>update(day,{close:e.target.value})}/></div>:<em>{lang==='es'?'Cerrado':'Closed'}</em>}
+          </article>
+        ))}
+      </div>
+      <div className="wf-hours-note"><strong>{lang==='es'?'Regla de disponibilidad':'Availability rule'}</strong><span>{lang==='es'?'Una cita tendrá que caber completamente dentro del horario antes de poder ofrecerse al cliente.':'An appointment must fit completely within business hours before it can be offered.'}</span></div>
+    </div>
+  )
 }
 
 function PaymentsStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
@@ -963,7 +987,7 @@ function PaymentsStep({state,setState,lang}:{state:BuilderState;setState:Dispatc
   )
 }
 
-function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken,onPoliciesChange}:{state:BuilderState;setStep:(step:number)=>void;lang:Language;complimentaryInviteToken:string;trialInviteToken:string;onPoliciesChange:(value:{privacy:string;terms:string;refund:string})=>void}) {
+function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken,onPoliciesChange,invitationBlocked=false}:{state:BuilderState;setStep:(step:number)=>void;lang:Language;complimentaryInviteToken:string;trialInviteToken:string;onPoliciesChange:(value:{privacy:string;terms:string;refund:string})=>void;invitationBlocked?:boolean}) {
   const practice=usePractice(),fetch=useWorkspaceFetch()
   const policies=state.business.policies||{privacy:'',terms:'',refund:''}
   const setPolicies=onPoliciesChange
@@ -984,7 +1008,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const customerReady = Boolean(state.business.name.trim() && state.business.contactName.trim() && emailValid)
   const paymentReady = Object.values(state.payments.methods).some(Boolean)
   const selectedTemplate = templateConfigs.find((template)=>template.slug===state.design.templateSlug)
-  const canCheckout = Boolean(!practice && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady)
+  const canCheckout = Boolean(!practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady)
 
   const startCheckout = async () => {
     if (practice || !canCheckout) return
@@ -1131,6 +1155,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   const [complimentaryInviteToken,setComplimentaryInviteToken] = useState('')
   const [complimentaryInviteError,setComplimentaryInviteError] = useState('')
   const [trialInviteToken,setTrialInviteToken] = useState('')
+  const [invitationPending,setInvitationPending]=useState(()=>!editing&&!practice&&(new URLSearchParams(location.search).has('complimentary_invite')||new URLSearchParams(location.search).has('trial_invite')))
 
   useEffect(()=>{
     if(practice||editing)return
@@ -1149,14 +1174,14 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     if (inviteToken) {
       fetch('/.netlify/functions/complimentary-invite-status?token='+encodeURIComponent(inviteToken),{cache:'no-store'})
         .then(async(response)=>{const result=await response.json();if(!response.ok||!result.valid)throw new Error(lang==='es'?'La invitación gratuita es inválida o expiró.':'The complimentary invitation is invalid or expired.');setComplimentaryInviteToken(inviteToken);setState((current)=>({...current,business:{...current.business,email:result.email}}))})
-        .catch((error)=>setComplimentaryInviteError(error instanceof Error?error.message:String(error)))
+        .catch((error)=>setComplimentaryInviteError(error instanceof Error?error.message:String(error))).finally(()=>setInvitationPending(false))
       return
     }
     const trialToken = params.get('trial_invite') || ''
     if (!trialToken) return
     fetch('/.netlify/functions/trial-invite-status?token='+encodeURIComponent(trialToken),{cache:'no-store'})
       .then(async(response)=>{const result=await response.json();if(!response.ok||!result.valid)throw new Error(lang==='es'?'La invitación de prueba es inválida o expiró.':'The trial invitation is invalid or expired.');setTrialInviteToken(trialToken);setState((current)=>({...current,business:{...current.business,email:result.email}}))})
-      .catch((error)=>setComplimentaryInviteError(error instanceof Error?error.message:String(error)))
+      .catch((error)=>setComplimentaryInviteError(error instanceof Error?error.message:String(error))).finally(()=>setInvitationPending(false))
   },[])
 
   const draftWriter=useMemo(()=>createDraftWriter<BuilderState>(value=>{
@@ -1213,7 +1238,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       <button className="btn primary wf-builder-publish" disabled={Boolean(practice)||pendingUploads>0||editing.saving||!dirty} onClick={()=>void publish()}>{editing.saving?(lang==='es'?'Publicando…':'Publishing…'):pendingUploads?(lang==='es'?'Subiendo imágenes…':'Uploading images…'):(lang==='es'?'Guardar y publicar':'Save and publish')}</button>
       {publishError&&<p role="alert">{publishError}</p>}{published&&<p role="status">{lang==='es'?'Cambios publicados.':'Changes published.'}</p>}
       <a href={editing.publicUrl} target="_blank" rel="noreferrer">{lang==='es'?'Ver website publicado':'View published website'}</a>
-    </div>:<FinalStep key="preview" state={state} setStep={openSection} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
+    </div>:<FinalStep key="preview" state={state} setStep={openSection} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
   ]
   const stepContent=simplified?(step===0?<>{stepContents[0]}</>:<div className="wf-simplified-review">
     <h3>{lang==='es'?'Revisa y crea tu página':'Review and create your website'}</h3>

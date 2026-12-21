@@ -1,6 +1,6 @@
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
 import {normalizeTemplateOverrides} from "../../shared/template-overrides.mjs";
-import {normalizeHoursWindow, BUSINESS_WEEK} from '../../shared/business-hours.mjs';
+import {normalizeHoursWindow, BUSINESS_WEEK, daySchedule} from '../../shared/business-hours.mjs';
 import { sanitizePolicies } from "./publication-review.mjs";
 import { cleanText, validEmail } from "./platform-utils.mjs";
 
@@ -100,6 +100,14 @@ export function sanitizeBuilderRequest(payload) {
       normalizeHoursWindow(value),
     ]),
   );
+
+  for(const member of sanitizedTeam){
+    if(!member.schedule)continue;
+    for(const day of BUSINESS_WEEK){
+      const work=daySchedule(member.schedule,day.es),business=daySchedule(sanitizedHours,day.es);
+      if(work?.enabled&&(!business?.enabled||work.open<business.open||work.close>business.close))throw new Error("Employee hours must be within business hours.");
+    }
+  }
 
   const sanitizedPayments = {
     methods: {

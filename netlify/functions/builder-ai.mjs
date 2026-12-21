@@ -38,6 +38,14 @@ function extractJson(raw) {
   if (start < 0 || end <= start) throw new Error("AI response did not contain valid JSON.");
   return JSON.parse(cleaned.slice(start,end+1));
 }
+function sanitizeHours(source){
+  const hours = {};
+  for(const day of BUSINESS_WEEK){
+    const row=source?.[day.es] ?? source?.[day.en];
+    if(row&&typeof row.enabled==="boolean"&&isBusinessTime(row.open)&&isBusinessTime(row.close)&&(!row.enabled||row.open<row.close))hours[day.es]={enabled:row.enabled,open:row.open,close:row.close};
+  }
+  return hours;
+}
 export function sanitizeFactoryProposal(result = {}) {
   const business = result.business && typeof result.business === "object" ? result.business : {};
   const design = result.design && typeof result.design === "object" ? result.design : {};
@@ -58,6 +66,7 @@ export function sanitizeFactoryProposal(result = {}) {
     name: text(member?.name,180),
     roleEn: text(member?.roleEn,180),
     roleEs: text(member?.roleEs,180),
+    ...(Object.keys(sanitizeHours(member?.schedule)).length?{schedule:sanitizeHours(member.schedule)}:{}),
     serviceIndexes: Array.isArray(member?.serviceIndexes)
       ? [...new Set(member.serviceIndexes.map((value)=>Math.floor(Number(value))).filter((value)=>Number.isInteger(value)&&value>=0&&value<catalog.length))].slice(0,20)
       : [],
@@ -65,11 +74,7 @@ export function sanitizeFactoryProposal(result = {}) {
 
   const safeFeatures = {};
   const contact = Object.fromEntries(["contactName","phone","whatsapp","email","address","mapsUrl","instagram","facebook","x"].map(key=>[key,text(business[key],key==="address"?500:320)]).filter(([key,value])=>value&&(key!=="email"||validEmail(value))));
-  const hours = {};
-  for(const day of BUSINESS_WEEK){
-    const row=result.hours?.[day.es] ?? result.hours?.[day.en];
-    if(row&&typeof row.enabled==="boolean"&&isBusinessTime(row.open)&&isBusinessTime(row.close)&&(!row.enabled||row.open<row.close))hours[day.es]={enabled:row.enabled,open:row.open,close:row.close};
-  }
+  const hours = sanitizeHours(result.hours);
   const payments = {};
   const paymentInput=result.payments||{};
   if(["online","in_person"].includes(paymentInput.productPayment))payments.productPayment=paymentInput.productPayment;
@@ -134,7 +139,7 @@ CRITICAL ARCHITECTURE RULES:
 - Preserve factual user data. Never invent phone numbers, emails, addresses, credentials, licenses, certifications, or claims the user did not provide.
 - You may recommend one existing Template or Custom. Existing Template slugs: ${[...TEMPLATE_SLUGS].join(", ")}.
 - Catalog may contain at most 20 proposed starter items in one response. Team may contain at most 12 proposed members.
-- For team.serviceIndexes use zero-based indexes into the catalog array you return.
+- For team.serviceIndexes use zero-based indexes into the catalog array you return. Only return employee schedules if the owner specified working days and times; omit schedule for employees who inherit business hours.
 - Apply explicitly provided business contact details only; never invent them. Copy employee names, services, prices and hours only when supplied or clearly present in the current draft; do not fabricate staff, prices or availability. Ask succinct questions about missing operational facts.
 - Return only payment preferences explicitly stated by the owner (never account status, credentials, bank details, connections or integrations).
 - Draft editable business privacy, purchase/service and returns/cancellations/deposits policies from stated facts and configuration. Never invent notice periods, fees, refunds, processor practices or legal guarantees. If business rules are missing, leave the relevant draft empty and ask targeted questions. No placeholder text in proposed policies. Write in the requested language.
@@ -148,7 +153,7 @@ Return ONLY valid JSON with this exact top-level shape:
  "design":{"templateSlug":"","customLayout":"split|centered|editorial|showcase","style":"Modern|Luxury|Minimal|Bold","primary":"#RRGGBB","secondary":"#RRGGBB","sectionOrder":["catalog","team","about","gallery","contact"]},
  "features":{"products":true,"services":true,"cart":true,"whatsapp":true,"calls":true,"social":true,"form":true,"maps":true,"bookings":true,"calendar":true},
  "catalog":[{"type":"product|service","nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","price":0,"requiresAppointment":false,"duration":0}],
- "team":[{"name":"","roleEn":"","roleEs":"","serviceIndexes":[0]}],
+ "team":[{"name":"","roleEn":"","roleEs":"","serviceIndexes":[0],"schedule":{"Lunes":{"enabled":true,"open":"09:00","close":"17:00"}}}],
  "hours":{"Lunes":{"enabled":true,"open":"09:00","close":"17:00"}},
  "payments":{"methods":{},"productPayment":"online|in_person","bookingPayment":"full|deposit|in_person","bookingDepositPercent":25,"sendCustomerReceipt":true,"allowTips":false},
  "policies":{"privacy":"","terms":"","refund":""},
@@ -189,7 +194,7 @@ Use empty arrays when the prompt does not justify catalog or team generation. Th
           duration:number(item?.duration,0,480,0),
         })) : [],
         team: Array.isArray(current?.team) ? current.team.slice(0,12).map((member)=>({
-          name:text(member?.name,180),roleEn:text(member?.roleEn||member?.role,180),roleEs:text(member?.roleEs,180),
+          name:text(member?.name,180),roleEn:text(member?.roleEn||member?.role,180),roleEs:text(member?.roleEs,180),schedule:sanitizeHours(member?.schedule),
         })) : [],
       }
     };

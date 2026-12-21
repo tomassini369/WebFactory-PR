@@ -1,6 +1,6 @@
 import {consumerKey,publicConsumer} from './marketplace.mjs';
 import {withHttpOnlyIdentityCookies} from './http-only-auth.mjs';
-import {bindVerifiedBusinessOwners} from './business-owner-registration.mjs';
+import {bindVerifiedBusinessOwners,isBusinessRegistration} from './business-owner-registration.mjs';
 import {issuePrimarySession} from './mfa-security.mjs';
 
 // Keep the one-time exchange server-side. Only completed registrations may
@@ -20,7 +20,7 @@ export async function confirmMarketplaceAccount(token,context,url,store,issue=is
  if(!verified.ok)return false;
  const user=await verified.json();
  if(!user?.id||!user.email||!user.confirmed_at)return false;
- const business=await bindVerifiedBusinessOwners(user);
+ const business=await isBusinessRegistration(user,store)&&await bindVerifiedBusinessOwners(user);
  const record=await store.get(consumerKey(user.id),{type:'json'});
  const profile=publicConsumer(record,user);
  if(!business&&(profile.needsAcceptance||profile.restricted))return false;

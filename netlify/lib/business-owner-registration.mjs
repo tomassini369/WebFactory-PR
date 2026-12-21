@@ -1,5 +1,16 @@
-import {normalizeEmail,sitesForEmail,patchClientSite,getClientSite} from './client-store.mjs';
+import crypto from 'node:crypto';
+import {normalizeEmail,sitesForEmail,patchClientSite,getClientSite,clientSiteStore} from './client-store.mjs';
 import {activeMembership} from './commercial-access.mjs';
+
+const registrationKey=id=>'business-registration/'+crypto.createHash('sha256').update(String(id)).digest('hex')+'.json';
+export async function rememberBusinessRegistration(user,site,store=clientSiteStore()){
+ if(!user?.id||normalizeEmail(user.email)!==normalizeEmail(site.members?.find(member=>member.pendingOwnerRegistration&&member.role==='owner')?.email))return;
+ await store.setJSON(registrationKey(user.id),{siteId:site.siteId,email:normalizeEmail(user.email)},{onlyIfNew:true});
+}
+export async function isBusinessRegistration(user,store=clientSiteStore()){
+ const record=user?.id&&await store.get(registrationKey(user.id),{type:'json'});
+ return Boolean(record&&record.email===normalizeEmail(user.email));
+}
 
 export function pendingOwner(site,email){
  return (site?.members||[]).find(member=>member.role==='owner'&&activeMembership(member)&&member.pendingOwnerRegistration===true&&!member.userId&&normalizeEmail(member.email)===normalizeEmail(email));

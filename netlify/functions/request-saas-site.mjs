@@ -1,3 +1,4 @@
+import { withBookingLock } from "../lib/booking-lock.mjs";
 import { publicationReview } from "../lib/publication-review.mjs";
 import crypto from "node:crypto";
 import { admin } from "@netlify/identity";
@@ -74,6 +75,7 @@ export default async (req) => {
     }
     const review = publicationReview(payload, order);
     const ownerEmail = normalizeEmail(order.client.email);
+    return await withBookingLock(clientSiteStore(), `builder-creation-locks/${inviteHash(ownerEmail)}.json`, async()=>{
     const complimentaryInviteToken = cleanText(payload.complimentaryInviteToken, 200);
     const trialInviteToken = cleanText(payload.trialInviteToken, 200);
     let complimentaryInvite = null;
@@ -84,7 +86,7 @@ export default async (req) => {
     if (complimentaryInviteToken) {
       complimentaryInvite = await clientSiteStore().get(`complimentary-invites/${inviteHash(complimentaryInviteToken)}.json`, { type: "json" });
       const expired = !complimentaryInvite?.expiresAt || new Date(complimentaryInvite.expiresAt).getTime() <= Date.now();
-      if (!complimentaryInvite || complimentaryInvite.status !== "pending" || expired) {
+      if (!complimentaryInvite || !["pending","redeemed"].includes(complimentaryInvite.status) || (complimentaryInvite.status==="pending"&&expired)) {
         throw Object.assign(new Error("This complimentary invitation is invalid or expired."), { status: 403 });
       }
       if (normalizeEmail(complimentaryInvite.email) !== ownerEmail) {
@@ -94,7 +96,7 @@ export default async (req) => {
     if (trialInviteToken) {
       trialInvite = await clientSiteStore().get(`trial-invites/${inviteHash(trialInviteToken)}.json`, { type: "json" });
       const expired = !trialInvite?.expiresAt || new Date(trialInvite.expiresAt).getTime() <= Date.now();
-      if (!trialInvite || trialInvite.status !== "pending" || expired) {
+      if (!trialInvite || !["pending","redeemed"].includes(trialInvite.status) || (trialInvite.status==="pending"&&expired)) {
         throw Object.assign(new Error("This trial invitation is invalid or expired."), { status: 403 });
       }
       if (normalizeEmail(trialInvite.email) !== ownerEmail) {
@@ -116,6 +118,10 @@ export default async (req) => {
     }
 
     let site = reusable || slugOwner;
+    const redeemed=complimentaryInvite?.status==="redeemed"?complimentaryInvite:trialInvite?.status==="redeemed"?trialInvite:null;
+    if(redeemed&&(!site||redeemed.siteId!==site.siteId||site.sourceDraftId!==order.draftId)){
+      throw Object.assign(new Error("This invitation has already been used."), {status:403});
+    }
     const identityUser = await findIdentityUser(ownerEmail);
     const confirmedIdentity=identityUser?.id&&(identityUser.confirmedAt||identityUser.confirmed_at);
     if (!site) {
@@ -174,7 +180,7 @@ export default async (req) => {
       });
     }
 
-    if (complimentaryInvite) {
+    if (complimentaryInvite?.status==="pending") {
       if (site.servicePlan?.billingModel !== "complimentary") {
         site = await saveClientSite({
           ...site,
@@ -195,7 +201,7 @@ export default async (req) => {
       });
     }
 
-    if (trialInvite) {
+    if (trialInvite?.status==="pending") {
       await clientSiteStore().setJSON(`trial-invites/${inviteHash(trialInviteToken)}.json`, {
         ...trialInvite,
         status: "redeemed",
@@ -215,6 +221,7 @@ export default async (req) => {
       accessEmailSent: false,
       accessType: complimentaryInvite ? "complimentary" : "trial",
     }, { headers: { "Cache-Control": "no-store" } });
+    });
   } catch (error) {
     return errorResponse(error);
   }
