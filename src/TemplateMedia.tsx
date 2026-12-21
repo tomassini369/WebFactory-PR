@@ -3,6 +3,7 @@ import {ChevronDown, Music2, Pause, Play, SkipBack, SkipForward} from 'lucide-re
 import {socialPlatforms} from '../shared/social-links.mjs'
 import paths from './social-brand-paths.json'
 import './template-media.css'
+import './dropdown-motion.css'
 
 type Language = 'es' | 'en'
 export type SocialLink = {id:string;url:string}
@@ -11,7 +12,7 @@ export type PublicMusic = {tracks:PublicTrack[];autoplay:boolean;welcomeId:strin
 
 export function TemplateSocialLinks({links,lang}:{links:SocialLink[];lang:Language}) {
   if (!links.length) return null
-  return <details className="template-social">
+  return <details className="template-social wf-menu-details">
     <summary>{lang==='es'?'Enlaces y redes':'Links and socials'} <ChevronDown size={16} aria-hidden="true"/></summary>
     <ul>{links.map(({id,url})=>{
       const label=socialPlatforms.find(platform=>platform.id===id)?.label
@@ -116,7 +117,7 @@ export function TemplateMusic({music,artist,lang,allowAutoplay}:{music:PublicMus
         onChange={event=>{if(audio.current){audio.current.currentTime=Number(event.target.value);setElapsed(audio.current.currentTime)}}}/>
       <span>{timeLabel(duration)}</span>
     </div>
-    <details className="template-music-tracks">
+    <details className="template-music-tracks wf-menu-details">
       <summary>{es?'Ver canciones':'View tracks'} <ChevronDown size={16} aria-hidden="true"/></summary>
       <ol>{music.tracks.map((entry,i)=><li key={entry.id}><button type="button" onClick={()=>choose(i)} aria-current={i===index?'true':undefined}>
         <MusicCover key={entry.coverUrl} src={entry.coverUrl}/><span>{entry.title}</span><Play size={16} aria-hidden="true"/>

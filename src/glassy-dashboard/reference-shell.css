@@ -119,3 +119,9 @@ html body #root .gd-root .v5-board .gd-board-columns,.gd-root .v5-board .wfa-qui
   box-shadow:0 14px 30px -20px rgba(0,0,0,.5),inset 0 1px 1px rgba(255,255,255,.12);
  }
 }
+
+/* Match the shared menu trigger without changing the portal module dialog. */
+.gd-root .v5-topbar button.gd-menu-toggle.wf-menu-trigger {
+  color:var(--text);background:transparent;border:0;box-shadow:none;border-radius:0;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}

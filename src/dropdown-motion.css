@@ -1,0 +1,109 @@
+/* From Uiverse.io by Galahhad - https://uiverse.io/Galahhad/old-falcon-43
+MIT License, Copyright (c) https://mockapi.io/ */
+
+/* Native buttons preserve keyboard focus, touch targets and existing color. */
+.wf-menu-trigger {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+.wf-menu-trigger:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.wf-menu-burger {
+  display: block;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  transition: transform .1s ease-in-out;
+}
+.wf-menu-burger > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 2px;
+  border-radius: 3px;
+  background: currentColor;
+  transition: transform .3s;
+}
+.wf-menu-burger > span:nth-child(1) { transform: translate(-50%, calc(-50% - 7px)); }
+.wf-menu-burger > span:nth-child(2) { transform: translate(-50%, calc(-50% + 7px)); }
+.wf-menu-burger > span:nth-child(3) { transform: translate(-50%, -50%); }
+.wf-menu-trigger[aria-expanded=true] .wf-menu-burger > span:nth-child(1) { transform: translate(-50%, -50%) rotate(45deg); }
+.wf-menu-trigger[aria-expanded=true] .wf-menu-burger > span:nth-child(2) { transform: translate(-50%, -50%) rotate(-45deg); }
+.wf-menu-trigger[aria-expanded=true] .wf-menu-burger > span:nth-child(3) { transform: translate(-66px, -50%); }
+@media (hover: hover) {
+  .wf-menu-trigger:hover .wf-menu-burger { transform: scale(1.1); }
+}
+.wf-menu-trigger:active .wf-menu-burger { transform: scale(.95); }
+
+
+/* Attached dropdowns keep their own layout/colors. Shared transform and fade
+   are reversible even on Safari versions without discrete display transitions. */
+.wf-dropdown-motion {
+  transform-origin: var(--wf-dropdown-origin,top right);
+  transform: scale(.8);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .1s ease-in-out, opacity .1s ease-in-out, visibility .1s ease-in-out;
+}
+.wf-dropdown-motion[aria-hidden=false] {
+  transform: scale(1);
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Native details and conditional menus keep their existing disclosure semantics.
+   Newly inserted content uses the same entrance; unsupported exit transitions
+   fall back to the browser's native immediate dismissal. */
+@keyframes wf-dropdown-enter {
+  from { opacity: 0; transform: scale(.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+.wf-dropdown-enter,
+.wf-menu-details[open] > :not(summary) {
+  transform-origin: var(--wf-dropdown-origin,top right);
+  animation: wf-dropdown-enter .1s ease-in-out both;
+}
+@supports selector(details::details-content) {
+  .wf-menu-details::details-content {
+    transform-origin: var(--wf-dropdown-origin,top right);
+    opacity: 0;
+    transform: scale(.8);
+    transition: opacity .1s ease-in-out, transform .1s ease-in-out, content-visibility .1s;
+    transition-behavior: allow-discrete;
+  }
+  .wf-menu-details[open]::details-content { opacity: 1; transform: scale(1); }
+  .wf-menu-details[open] > :not(summary) { animation: none; }
+}
+
+/* A module picker remains a native modal, not an ARIA menu. */
+.wf-dropdown-dialog[open] {
+  transform-origin: top left;
+  animation: wf-dropdown-enter .1s ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-menu-burger, .wf-menu-burger > span, .wf-dropdown-motion { transition: none; }
+  .wf-menu-burger, .wf-menu-trigger:is(:hover,:active) .wf-menu-burger { transform: none; }
+  .wf-dropdown-enter,.wf-menu-details[open] > :not(summary),.wf-dropdown-dialog[open] { animation: none; }
+  @supports selector(details::details-content) {
+    .wf-menu-details::details-content { transition: none; }
+  }
+}
+
+/* Respect the dashboard's existing user-controlled motion preference. */
+.wf-menu-trigger[data-wf-menu-motion=off] .wf-menu-burger,
+.wf-menu-trigger[data-wf-menu-motion=off] .wf-menu-burger > span { transition:none; }
+.wf-menu-trigger[data-wf-menu-motion=off] .wf-menu-burger { transform:none; }
+.wf-dropdown-dialog[data-wf-menu-motion=off][open] { animation:none; }

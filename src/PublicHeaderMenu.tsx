@@ -1,8 +1,7 @@
-
 /* From Uiverse.io by Galahhad - https://uiverse.io/Galahhad/old-falcon-43
 MIT License, Copyright (c) https://mockapi.io/ */
 import { useLayoutEffect, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Menu, X } from 'lucide-react'
+import MenuBurger from './MenuBurger'
 import { ThemeToggle } from './theme'
 import './public-header-menu.css'
 
@@ -45,12 +44,16 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
 
   useLayoutEffect(()=>{
     const button=trigger.current,menu=document.getElementById(id)
-    if(!open||!button||!menu||!button.closest('.mk-header'))return
+    if(!open||!button||!menu)return
     const align=()=>{
       const box=button.getBoundingClientRect()
       const anchor=menu.offsetParent?.getBoundingClientRect()
       if(!anchor)return
-      menu.style.transformOrigin=(box.right-anchor.left-menu.offsetLeft)+'px '+(box.bottom-anchor.top-menu.offsetTop)+'px'
+      const width=menu.offsetWidth
+      const left=Math.max(8,Math.min(box.right-width,window.innerWidth-width-8))
+      menu.style.left=(left-anchor.left)+'px'
+      menu.style.right='auto'
+      menu.style.transformOrigin=(box.right-left)+'px 0px'
     }
     align()
     window.addEventListener('resize',align)
@@ -58,20 +61,19 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
   },[id,open])
   return <>
     {preferences && !preferencesInMenu && <ThemeToggle segmented lang={lang} />}
-    <div className={`wf-public-menu${preferencesInMenu ? " wf-public-menu--preferences" : ""}`} ref={root}>
-      <button type="button" ref={trigger} aria-label={label} aria-expanded={open} aria-controls={id}
+    <div className="wf-public-menu" ref={root}>
+      <button type="button" className="wf-menu-trigger" ref={trigger} aria-label={label} aria-expanded={open} aria-controls={id}
         onClick={() => setOpen(value => !value)}>
-        {preferencesInMenu ? <span className="wf-menu-burger" aria-hidden="true"><span/><span/><span/></span> : open ? <X /> : <Menu />}
+        <MenuBurger />
       </button>
-      <div id={id} hidden={!preferencesInMenu && !open} inert={preferencesInMenu && !open}
-        aria-hidden={preferencesInMenu ? !open : undefined} className="wf-public-dropdown">
+      <div id={id} inert={!open} aria-hidden={!open} className="wf-public-dropdown wf-dropdown-motion">
         <div role="navigation" aria-label={label} onClick={event => {
           if (event.target instanceof Element && event.target.closest('a,button')) {
             setOpen(false)
             if (event.target.closest('button')) trigger.current?.focus()
           }
         }}>{children}</div>
-        {preferences && setLang && (preferencesInMenu ? <div className="wf-public-menu-preference"><span>{lang==='es'?'Idioma':'Language'}</span><LanguageSwitch lang={lang} setLang={setLang} /></div> : <LanguageSwitch lang={lang} setLang={setLang} />)}
+        {preferences && setLang && <div className="wf-public-menu-preference"><span>{lang==='es'?'Idioma':'Language'}</span><LanguageSwitch lang={lang} setLang={setLang} /></div>}
         {preferences && preferencesInMenu && <div className="wf-public-menu-preference"><span>{lang==='es'?'Tema':'Appearance'}</span><ThemeToggle segmented lang={lang} /></div>}
       </div>
     </div>

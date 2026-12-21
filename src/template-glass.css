@@ -30,9 +30,13 @@
 @keyframes template-panel-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes template-panel-out{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(8px)}}
 @media(max-width:820px){
- .template-site .template-header nav{transition:opacity 160ms ease,transform 160ms ease,display 160ms allow-discrete;opacity:0;transform:translateY(-6px)}
- .template-site .template-header nav.open{opacity:1;transform:translateY(0)}
- @starting-style{.template-site .template-header nav.open{opacity:0;transform:translateY(-6px)}}
+ /* The shared visibility transition retains the mobile disclosure on exit. */
+ .template-site .template-header nav.wf-dropdown-motion { display:flex; }
+ .template-site .template-header .template-menu-button.wf-menu-trigger {
+  width:44px;height:44px;min-height:44px;min-width:44px;padding:0;
+  color:inherit;background:transparent;border:0;border-radius:0;box-shadow:none;
+ }
+ .template-site.template-sonido-vivo-artist .template-header .template-menu-button.wf-menu-trigger { color:var(--sonido-ink);background:transparent;border:0; }
 }
 @media(max-width:767px){
  .template-site .template-hero-content,.template-site.visual-modern .template-hero-content,.template-site.visual-luxury .template-hero-content,.template-site.visual-minimal .template-hero-content,.template-site.visual-bold .template-hero-content{grid-row:1;min-height:520px;padding:48px 24px}

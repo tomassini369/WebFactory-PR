@@ -98,18 +98,12 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 .mc-shell[data-view=inicio] .cs-heading {align-items:center;flex-wrap:wrap;gap:6px}
 .mc-shell[data-view=inicio] .cs-pane:has(>.mp-stream>p:only-of-type) > h2:has(+.mp-stream>p:only-of-type) {display:none}
 @media(prefers-reduced-motion:no-preference){
- .mk-header .wf-public-dropdown {transition:opacity 150ms,scale 150ms,display 150ms allow-discrete}
- .mk-header .wf-public-dropdown[hidden] {opacity:0;scale:.92;pointer-events:none}
- .mk-header .wf-public-dropdown:not([hidden]) {transition-duration:200ms}
- @starting-style {.mk-header .wf-public-dropdown:not([hidden]) {opacity:0;scale:.92}}
  .mk-root .cc-search {transition:width 280ms var(--action-ease)}
  .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.mc-tabs a,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon) {transition:scale 180ms cubic-bezier(.2,.9,.45,1.12)}
  .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.mc-tabs a,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon):active {scale:.96;transition-duration:90ms}
  .mk-root .cc-panel[open],.mk-root .cc-view,.mc-messages .wf-thread-head,.mk-root .cc-empty {animation:cc-in 210ms var(--action-ease)}
- .mc-messages .wf-inbox-filters,.mc-messages .wf-chat-actions[open] button {transform-origin:right top;animation:cc-pop 180ms var(--action-ease)}
 }
 @keyframes cc-in {from{opacity:0;translate:8px 0}}
-@keyframes cc-pop {from{opacity:0;scale:.92}}
 .mk-root .cc-panel .wf-account-secret>div input[id] {padding-right:52px}
 .mk-root .cc-panel .wf-account-secret>div button[aria-controls] {inset:1px 2px auto auto;transform:none;translate:none;min-height:44px;width:44px;height:44px;padding:0}
 .mk-root .cc-panel .wf-account-secret>div button[aria-controls] svg {position:static;transform:none}
