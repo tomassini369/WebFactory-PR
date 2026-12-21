@@ -7,8 +7,7 @@ import type {VsPrompt} from './vs-prompt'
 import {siteCanPublishMusic,musicTrackLimit} from '../shared/site-music.mjs'
 import {BUSINESS_WEEK} from '../shared/business-hours.mjs'
 import {readFactoryReply} from '../shared/factory-stream.mjs'
-import PublicHeaderMenu from './PublicHeaderMenu'
-import factoryBrand from './factory-ai-brand.jpeg'
+import factoryBrand from './factory-ai-welcome.jpeg'
 import './factory-ai.css'
 
 type Lang='es'|'en'
@@ -76,6 +75,9 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[review,setReview]=useState(false),[view,setView]=useState<'split'|'chat'|'preview'>('split')
  const [attachments,setAttachments]=useState<LocalAsset[]>([])
  const [questions,setQuestions]=useState<string[]>([])
+ const [narrow,setNarrow]=useState(()=>window.matchMedia('(max-width: 767px)').matches)
+ useEffect(()=>{const media=window.matchMedia('(max-width: 767px)');const sync=()=>setNarrow(media.matches);sync();media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync)},[])
+ const visibleView=narrow&&view==='split'?'chat':view
  const [provisional,setProvisional]=useState<{language:Lang;text:string}|null>(null)
  const [scheduleOpen,setScheduleOpen]=useState(false),[scheduleDays,setScheduleDays]=useState<string[]>([]),[scheduleStart,setScheduleStart]=useState(''),[scheduleEnd,setScheduleEnd]=useState('')
  function changeSchedule(){
@@ -160,7 +162,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
   return()=>{input.removeEventListener('submit',listener);input.remove();composer.current=null}
  },[])
  useEffect(()=>{const input=composer.current;if(!input)return;input.setAttribute('lang',language);input.toggleAttribute('active',busy);input.toggleAttribute('disabled',busy||blocked||review)},[language,busy,blocked,review])
- useEffect(()=>{bottom.current?.scrollIntoView({block:'nearest'})},[messages,busy,attachments,provisional])
+ useEffect(()=>{if(messages.length||busy||attachments.length)bottom.current?.scrollIntoView({block:'nearest'})},[messages,busy,attachments,provisional])
  useEffect(()=>()=>{request.current?.abort();assets.current.forEach(a=>URL.revokeObjectURL(a.url));assets.current=[];uploads.current.clear()},[])
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(!finished.current&&(messages.length||assets.current.length)){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);const navigate=(e:MouseEvent)=>{const a=e.target instanceof Element?e.target.closest('a[href]') as HTMLAnchorElement|null:null;if(!a||a.target==='_blank'||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||finished.current||(!messages.length&&!assets.current.length))return;const dest=new URL(a.href);if(dest.origin===location.origin&&dest.pathname===location.pathname&&dest.search===location.search)return;if(!window.confirm(t('¿Salir y descartar la sesión?','Leave and discard this session?'))){e.preventDefault();e.stopImmediatePropagation()}else{finished.current=true}};document.addEventListener('click',navigate,true);const restored=(e:PageTransitionEvent)=>{if(e.persisted)window.location.reload()};window.addEventListener('pageshow',restored);return()=>{window.removeEventListener('beforeunload',warn);window.removeEventListener('pageshow',restored);document.removeEventListener('click',navigate,true)}},[messages.length,language])
  const assign=(asset:LocalAsset,target:string)=>{
@@ -196,13 +198,13 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
   if(!window.confirm(t('¿Descartar esta sesión y comenzar de cero?','Discard this session and start over?')))return
   finished.current=true;request.current?.abort();markSessionEnded?.();window.location.reload()
  }
- return <div className="factory-workspace" data-view={view}>
-  <header className="factory-top"><div className="factory-identity"><span className="factory-logo" aria-hidden="true"/><strong>Factory AI</strong></div><PublicHeaderMenu lang={language} preferences={false} menuLabel={t('Menú de trabajo','Workspace menu')}>
-      <button aria-pressed={view==='chat'} onClick={()=>setView('chat')}>{t('Chat','Chat')}</button>
-      <button aria-pressed={view==='preview'} onClick={()=>setView('preview')}>{t('Vista previa','Preview')}</button>
-      <button aria-pressed={view==='split'} onClick={()=>setView('split')}>{t('Chat y vista previa','Chat and preview')}</button>
-      <button disabled={finalizing} onClick={reset}>{t('Reiniciar','Reset')}</button>
-    </PublicHeaderMenu></header>
+ return <div className="factory-workspace" data-view={visibleView}>
+  <header className="factory-top"><div className="factory-identity"><span className="factory-logo" aria-hidden="true"/><strong>Factory AI</strong></div><div className="factory-view-controls" role="group" aria-label={t('Vista de trabajo','Workspace view')}>
+      <button aria-pressed={visibleView==='chat'} onClick={()=>setView('chat')}>{t('Chat','Chat')}</button>
+      <button aria-pressed={visibleView==='preview'} onClick={()=>setView('preview')}>{t('Vista previa','Preview')}</button>
+      {!narrow&&<button aria-pressed={visibleView==='split'} onClick={()=>setView('split')}>{t('Chat y vista previa','Chat and preview')}</button>}
+      <button type="button" disabled={finalizing} onClick={reset}>{t('Reiniciar','Reset')}</button>
+    </div></header>
   <div className="factory-columns">
    <section className="factory-chat" aria-label="Factory AI">
     {notice}
@@ -219,7 +221,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
      {busy&&<div className="factory-status" role="status">{t('Analizando y configurando…','Analyzing and configuring…')} <button onClick={()=>request.current?.abort()}>{t('Detener','Stop')}</button></div>}
      {error&&<p role="alert" className="factory-error">{error}</p>}
      {review&&<div className="factory-review">{renderReview({language,prepareAssets,onBack:()=>{if(!finalizing)setReview(false)},onFinalizing:setFinalizing,onCreated:()=>{finished.current=true;markSessionEnded?.()}})}</div>}
-     <div ref={bottom}/>
+     <div ref={bottom} className="factory-scroll-end"/>
     </div>
     <div className="factory-composer"><div className="factory-actions"><button disabled={!undo.current.length||busy||review} onClick={undoLast}>{t('Deshacer','Undo')}</button>{review?<button disabled={finalizing} onClick={()=>setReview(false)}>{t('Volver al chat','Back to chat')}</button>:<button className="factory-primary" disabled={busy||blocked||!state.business.name} onClick={()=>setReview(true)}>{t('Revisar y finalizar','Review and finish')}</button>}</div>
      <div ref={host}/><small>{questions.length?t('Quedan datos por confirmar.','Some details remain to be confirmed.'):t('Sesión temporal: si sales o refrescas, se descarta. Las conexiones se completan en el portal.','Temporary session: leaving or refreshing discards it. Connect accounts in the portal.')}</small>
@@ -229,3 +231,4 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
   </div>
  </div>
 }
+

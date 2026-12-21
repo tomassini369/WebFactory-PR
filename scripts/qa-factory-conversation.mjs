@@ -18,16 +18,36 @@ export async function installFactoryFixture(page,respond){
 export async function factoryTurn(page,prompt,reply){
  const input=page.locator('vs-prompt').locator('textarea')
  await input.waitFor({state:'visible'})
+ await input.click()
  await input.fill(prompt)
+ await page.locator('vs-prompt').locator('button.tb__send:not(:disabled)').waitFor()
  await input.press('Enter')
  await page.getByText(reply,{exact:true}).waitFor()
  assert.equal(await input.inputValue(),'','Successful turn clears the composer')
 }
 export async function factoryView(page,view){
- const trigger=page.locator('.factory-top .wf-public-menu > button')
- if(await trigger.getAttribute('aria-expanded')!=='true')await trigger.click()
+ const controls=page.locator('.factory-top .factory-view-controls')
  const names={chat:/^Chat$/,preview:/^(Preview|Vista previa)$/,split:/^(Chat and preview|Chat y vista previa)$/}
- await page.locator('.factory-top .wf-public-dropdown').getByRole('button',{name:names[view]}).click()
+ await controls.getByRole('button',{name:names[view]}).click()
  assert.equal(await page.locator('.factory-workspace').getAttribute('data-view'),view)
- assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+ assert.equal(await controls.getByRole('button',{name:names[view]}).getAttribute('aria-pressed'),'true')
+}
+async function factoryMenu(page){
+ const trigger=page.locator('.wf-creation-header .wf-public-menu > button')
+ if(await trigger.getAttribute('aria-expanded')!=='true')await trigger.click()
+ return {trigger,menu:page.locator('.wf-creation-header .wf-public-dropdown')}
+}
+export async function factoryLanguage(page,lang){
+ const {trigger,menu}=await factoryMenu(page)
+ const toggle=menu.locator('.wf-menu-language input')
+ if(await toggle.isChecked()!==(lang==='en'))await menu.locator('.wf-menu-language').click()
+ assert.equal(await page.locator('html').getAttribute('lang'),lang)
+ await trigger.click()
+}
+export async function factoryTheme(page,theme){
+ const {trigger,menu}=await factoryMenu(page)
+ const toggle=menu.locator('.wf-mode-pair input')
+ if(await toggle.isChecked()!==(theme==='dark'))await menu.locator('.wf-mode-pair').click()
+ assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
+ await trigger.click()
 }

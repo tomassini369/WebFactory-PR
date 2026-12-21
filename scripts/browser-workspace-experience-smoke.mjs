@@ -1,4 +1,4 @@
-import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
+import {factoryLanguage,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
@@ -126,7 +126,7 @@ try{
    if(turn===3){assert.equal(body.current.business.instagram,'https://instagram.com/isolated-qa');return {language:lang,reply:replies[2],clearBusinessFields:['instagram']}}
    assert.equal(turn,4);assert.equal(body.current.business.instagram,'');return {language:lang,reply:replies[3]}
   })
-  await openPage(page,'/builder','.factory-workspace');await page.locator('.header .langs button').filter({hasText:new RegExp('^'+lang.toUpperCase()+'$')}).click();assert.equal(await page.locator('html').getAttribute('lang'),lang)
+  await openPage(page,'/builder','.factory-workspace');await factoryLanguage(page,lang);assert.equal(await page.locator('html').getAttribute('lang'),lang)
   await factoryTurn(page,'Name the isolated fixture business',replies[0])
   await factoryTurn(page,'Add an Instagram link',replies[1])
   await factoryTurn(page,'Remove the Instagram link',replies[2])
@@ -146,3 +146,4 @@ try{
   assert.equal(writes,0);assert.deepEqual(errors,[]);console.log(`PASS unified hierarchy, balance review/close/cancel, permissions, focus and Builder persistence ${width} ${theme} ${lang}`);await context.close()
  }
 }finally{await browser.close();await new Promise(resolve=>server.httpServer.close(resolve))}
+

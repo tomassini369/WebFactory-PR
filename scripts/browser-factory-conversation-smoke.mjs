@@ -1,5 +1,6 @@
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
+import {factoryView,factoryLanguage,factoryTheme,factoryTurn} from './qa-factory-conversation.mjs'
 import {png,mp3} from './fixtures/factory-media.mjs'
 const base=process.env.QA_BASE||'http://127.0.0.1:5444'
 const browser=await (process.env.QA_ENGINE==='webkit'?webkit:chromium).launch()
@@ -24,31 +25,47 @@ try{
    const composerBox=await composer.boundingBox();assert.ok(composerBox&&composerBox.y>=0&&composerBox.y+composerBox.height<=821,'composer must be visible inside viewport')
    assert.equal(await page.locator('.builder-head').count(),0)
    assert.equal(await page.locator('.wf-builder-nav').count(),0)
-    const header=page.locator('.factory-top'),trigger=header.locator('.wf-public-menu > button'),menu=header.locator('.wf-public-dropdown')
-    assert.equal(await trigger.getAttribute('aria-expanded'),'false')
-    assert.equal(await menu.isVisible(),false)
-    const target=await trigger.boundingBox();assert.ok(target.width>=44&&target.height>=44)
-    assert.equal(await page.locator('.factory-workspace .factory-logo').count(),1)
-    assert.equal(await page.locator('.factory-preview-empty img,.factory-preview-empty .factory-logo').count(),0)
-    const mark=page.locator('.factory-wordmark');await mark.waitFor({state:'visible'})
-    await mark.evaluate(img=>img.decode())
-    assert.ok(await mark.evaluate(img=>img.complete&&img.naturalWidth>=1000&&img.naturalHeight>=600),'Original high-resolution artwork must load')
-    await trigger.focus();await page.keyboard.press('Enter');assert.equal(await menu.isVisible(),true)
-    await page.keyboard.press('Escape');assert.equal(await trigger.getAttribute('aria-expanded'),'false')
-    assert.ok(await trigger.evaluate(el=>document.activeElement===el),'Escape returns focus to the menu trigger')
-    await trigger.click();await menu.getByRole('button',{name:/^(Preview|Vista previa)$/}).click()
-    assert.equal(await page.locator('.factory-workspace').getAttribute('data-view'),'preview')
-    await trigger.click();await menu.getByRole('button',{name:/^(Chat and preview|Chat y vista previa)$/}).click()
-    assert.equal(await page.locator('.factory-workspace').getAttribute('data-view'),'split')
-
+   const header=page.locator('.wf-creation-header'),trigger=header.locator('.wf-public-menu > button'),menu=header.locator('.wf-public-dropdown')
+   assert.equal(await header.locator('.wf-public-menu').count(),1)
+   assert.equal(await page.locator('.factory-top .wf-public-menu').count(),0,'Workspace actions remain visible')
+   assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+   assert.equal(await menu.isVisible(),false)
+   assert.equal(await header.locator('.header-actions > .langs,.header-actions > .wf-marketplace-return,.header-actions > .wf-mode-pair,.header-actions > a').count(),0,'All platform actions are inside the top menu')
+   const target=await trigger.boundingBox();assert.ok(target.width>=44&&target.height>=44)
+   assert.equal(await page.locator('.factory-workspace .factory-logo').count(),1)
+   assert.equal(await page.locator('.factory-preview-empty img,.factory-preview-empty .factory-logo').count(),0)
+   const mark=page.locator('.factory-wordmark');await mark.waitFor({state:'visible'})
+   await mark.evaluate(img=>img.decode())
+   assert.ok(await mark.evaluate(img=>img.complete&&img.naturalWidth===1536&&img.naturalHeight===1024&&img.src.includes('factory-ai-welcome')),'New supplied artwork must load unaltered')
+   const notice=page.locator('.factory-welcome small')
+   assert.ok(await notice.evaluate(el=>{const box=el.getBoundingClientRect(),log=el.closest('.factory-messages').getBoundingClientRect();return box.top>=log.top-1&&box.bottom<=log.bottom+1}),'Welcome privacy notice is visible, not clipped at standard phone/desktop height')
+   await trigger.focus();await page.keyboard.press('Enter');assert.equal(await menu.isVisible(),true)
+   assert.ok(await menu.getByRole('link',{name:/Marketplace/}).isVisible())
+   assert.ok(await menu.getByRole('link',{name:/Log In|Iniciar sesión/}).isVisible())
+   assert.ok(await menu.locator('.wf-menu-language').isVisible()&&await menu.locator('.wf-mode-pair').isVisible())
+   await page.keyboard.press('Escape');assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+   assert.ok(await trigger.evaluate(el=>document.activeElement===el),'Escape returns focus to the menu trigger')
+   await factoryLanguage(page,lang==='en'?'es':'en');await factoryLanguage(page,lang)
+   await factoryTheme(page,theme==='light'?'dark':'light');await factoryTheme(page,theme)
+   const controls=page.locator('.factory-view-controls button')
+   assert.equal(await controls.count(),width<768?3:4)
+   for(const button of await controls.all()){const box=await button.boundingBox();assert.ok(box&&box.height>=44&&box.width>=44,'Workspace action touch targets')}
+   await factoryView(page,'preview')
+   await factoryView(page,width<768?'chat':'split')
+   if(width===390&&theme==='dark'){
+     await page.setViewportSize({width,height:680})
+     const compactComposer=await composer.boundingBox()
+     assert.ok(compactComposer&&compactComposer.y+compactComposer.height<=681,'Composer fits a compact iPhone-sized viewport')
+     await notice.scrollIntoViewIfNeeded()
+     assert.ok(await notice.evaluate(el=>{const box=el.getBoundingClientRect(),log=el.closest('.factory-messages').getBoundingClientRect();return box.top>=log.top-1&&box.bottom<=log.bottom+1}),'Privacy notice stays reachable')
+     await page.setViewportSize({width,height:820})
+   }
    assert.ok(await page.locator('.factory-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth+2))
    if((width===390||width===1440)&&theme==='dark'){
-    await composer.locator('textarea').fill('Create a restaurant')
-    await composer.locator('textarea').press('Enter')
-    await page.getByText('What else?',{exact:true}).waitFor()
-    await composer.locator('textarea').fill('Sí')
-    await composer.locator('textarea').press('Enter')
-    await page.getByText('¿Algo más?',{exact:true}).waitFor()
+    await factoryTurn(page,'Create a restaurant','What else?')
+    assert.equal(turns,1)
+    await factoryTurn(page,'Sí','¿Algo más?')
+    assert.equal(turns,2)
     assert.equal(await composer.getAttribute('lang'),'es')
     assert.equal(uploads,0);assert.equal(creates,0)
     assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
@@ -142,3 +159,4 @@ try{
 
  console.log('Factory conversation viewport, context, language and temporary draft smoke passed')
 }finally{await browser.close()}
+

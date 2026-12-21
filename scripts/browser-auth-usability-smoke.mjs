@@ -1,4 +1,4 @@
-import {installFactoryFixture,factoryTurn,fixtureBusiness} from './qa-factory-conversation.mjs'
+import {factoryLanguage,installFactoryFixture,factoryTurn,fixtureBusiness} from './qa-factory-conversation.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
@@ -59,15 +59,16 @@ try{
  assert.equal(recoveryRequests,6,'Only explicit recovery clicks send requests')
  await installFactoryFixture(page,()=>({reply:'Isolated trial fixture ready',business:fixtureBusiness('Trial fixture')}))
  await page.goto(origin+'/builder');await page.locator('vs-prompt').locator('textarea').waitFor()
- await page.getByRole('button',{name:'EN',exact:true}).click()
+ await factoryLanguage(page,'en')
  await factoryTurn(page,'Create the isolated trial fixture','Isolated trial fixture ready')
  await page.getByRole('button',{name:'Review and finish',exact:true}).click()
  const trial=page.locator('.factory-review .wf-step-intro')
  await trial.waitFor()
  assert.match(await trial.innerText(),new RegExp(`${membershipTrialDays}-day trial`))
- await page.getByRole('button',{name:'ES',exact:true}).click()
+ await factoryLanguage(page,'es')
  assert.match(await trial.innerText(),new RegExp(`${membershipTrialDays} días`))
  assert.equal(await page.locator('.factory-review .wf-review-check input:checked').count(),0,'Consent must not be preselected')
  assert.deepEqual(errors,[])
  console.log('PASS language handoff, localized session failure, reset failure/retry and Builder price')
 }finally{await browser?.close();await server.close()}
+

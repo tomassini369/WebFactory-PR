@@ -6,10 +6,11 @@ import './public-header-menu.css'
 
 type Language = 'es' | 'en'
 
-export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, menuLabel }: {
+export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, preferencesInMenu = false, menuLabel }: {
   lang: Language
   setLang?: (language: Language) => void
   preferences?: boolean
+  preferencesInMenu?: boolean
   menuLabel?: string
   children: ReactNode
 }) {
@@ -54,7 +55,7 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
     return()=>window.removeEventListener('resize',align)
   },[id,open])
   return <>
-    {preferences && <ThemeToggle segmented lang={lang} />}
+    {preferences && !preferencesInMenu && <ThemeToggle segmented lang={lang} />}
     <div className="wf-public-menu" ref={root}>
       <button type="button" ref={trigger} aria-label={label} aria-expanded={open} aria-controls={id}
         onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
@@ -66,6 +67,7 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
           }
         }}>{children}</div>
         {preferences && setLang && <LanguageSwitch lang={lang} setLang={setLang} />}
+        {preferences && preferencesInMenu && <div className="wf-public-menu-preference"><span>{lang==='es'?'Tema':'Appearance'}</span><ThemeToggle segmented lang={lang} /></div>}
       </div>
     </div>
   </>
@@ -82,3 +84,4 @@ function LanguageSwitch({ lang, setLang }: { lang: Language; setLang: (language:
     <span lang="en">EN</span>
   </label>
 }
+

@@ -1,4 +1,4 @@
-import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
+import {factoryLanguage,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
@@ -79,7 +79,7 @@ try{
    })
    assert.equal(await page.locator('.wf-template-notice a').last().getAttribute('href'),'/builder?template='+config.slug)
    await page.goto(origin+'/builder?template='+config.slug);await page.locator('.factory-workspace').waitFor()
-   await page.locator('.header .langs button').filter({hasText:/^EN$/}).click()
+   await factoryLanguage(page,'en')
    await factoryTurn(page,'Configure the supplied template fixture','Template fixture configured.')
    await factoryView(page,'preview');await page.frameLocator('iframe').locator('.template-hero').waitFor()
    const expected=width<768?'mobile':width<1024?'tablet':'desktop'
@@ -122,3 +122,4 @@ try{
  }
  console.log(`Template workspace browser checks: ${checked} library and demo/Builder cases passed`)
 }finally{await server.close()}
+

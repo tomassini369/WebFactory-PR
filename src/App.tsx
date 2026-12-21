@@ -13,6 +13,7 @@ import {updatePublicPageMetadata} from './public-page-metadata'
 import './public-route-loading.css'
 import PortalReturnHome from './PortalReturnHome'
 import MarketplaceReturn from './MarketplaceReturn'
+import PublicHeaderMenu from './PublicHeaderMenu'
 import {usePortalNavigation} from './portal-navigation'
 import { Suspense, lazy, useEffect, type ReactNode } from 'react'
 import { AdaptiveLogo, ThemeToggle } from './theme'
@@ -109,7 +110,7 @@ function App(){
   if (trackingMatch) return <RouteView><OrderTrackingPage token={decodeURIComponent(trackingMatch[1])} /></RouteView>
   if (templateMatch) return <RouteView><TemplatePreview slug={templateMatch[1]} /></RouteView>
   if (templatesRoute) return <><header className="header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a><div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><PortalReturnHome lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div></header><RouteView><TemplatesPage lang={lang}/></RouteView></>
-  if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}><header className="header wf-creation-header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a><div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><MarketplaceReturn lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div></header><main className="standalone-builder">{builderEditSiteId?<section className="section white builder"><div className="shell"><RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView></div></section>:<RouteView><WebFactoryBuilder lang={lang}/></RouteView>}</main></div>
+  if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}><header className="header wf-creation-header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a>{builderEditSiteId?<div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><MarketplaceReturn lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div>:<div className="header-actions"><PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu><MarketplaceReturn lang={lang}/><a href="/client-admin">{lang==='es'?'Iniciar sesión':'Log In'}</a></PublicHeaderMenu></div>}</header><main className="standalone-builder">{builderEditSiteId?<section className="section white builder"><div className="shell"><RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView></div></section>:<RouteView><WebFactoryBuilder lang={lang}/></RouteView>}</main></div>
 
   if(/^\/crear\/?$/.test(pathname))return <RouteView><HomePage lang={lang} setLang={setLang}/></RouteView>
 
@@ -120,4 +121,5 @@ function App(){
 }
 
 export default App
+
 

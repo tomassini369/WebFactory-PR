@@ -1,4 +1,4 @@
-import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
+import {factoryLanguage,factoryTheme,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'vite'
@@ -93,8 +93,8 @@ try {
     await installFactoryFixture(page,()=>({language:lang,reply,business:fixtureBusiness('Phase 3 restaurant','Restaurant')}))
     await page.goto(origin+'/builder?template=brisa-cocina')
     await page.locator('.factory-workspace').waitFor()
-    await page.locator('.header .langs button').filter({hasText:new RegExp('^'+lang.toUpperCase()+'$')}).click()
-    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
+    await factoryLanguage(page,lang)
+    await factoryTheme(page,theme)
     const input=page.locator('vs-prompt').locator('textarea')
     assert.equal(await input.evaluate(el=>getComputedStyle(el).fontSize),'16px','Prevent iPhone input zoom')
     await factoryTurn(page,'Configure the restaurant fixture',reply)
@@ -118,3 +118,4 @@ try {
   assert.deepEqual(errors,[])
   console.log('PASS reduced motion and no JavaScript exceptions')
 } finally {await browser.close();await server.close()}
+
