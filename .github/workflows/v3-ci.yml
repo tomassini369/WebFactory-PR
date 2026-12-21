@@ -13,8 +13,10 @@ jobs:
   verify-suite:
     # Use the same pinned browser environment as the Deploy Preview smoke.
     runs-on: ubuntu-24.04
+    # Experience runs the complete cross-browser dashboard, profile, Marketplace and Home matrices.
+    # Allow headroom for the observed 35-minute cancellation without reducing coverage.
     # Commerce runs the full POS, display, kiosk, and receipt matrices sequentially.
-    timeout-minutes: ${{ matrix.suite == 'commerce' && 45 || 35 }}
+    timeout-minutes: ${{ matrix.suite == 'experience' && 50 || matrix.suite == 'commerce' && 45 || 35 }}
     strategy:
       fail-fast: false
       matrix:
