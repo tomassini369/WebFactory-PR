@@ -1,6 +1,7 @@
 import {BusinessToggle,useBusinessActions} from './BusinessActions'
 import {ExpandSearch,matchesText} from './ConsumerControls'
 import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
+import MarketplaceIconDisc from './MarketplaceIconDisc'
 import MarketplaceBusinessName from './MarketplaceBusinessName'
 import {useMarketplaceAudience} from './marketplace-audience'
 import {useConsumerNavigation} from './ConsumerReturn'
@@ -85,15 +86,15 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
   <div className="mk-business-tools">
    <BusinessToggle action="follow" slug={slug} es={es} active={!!controls.profile?.following.includes(slug)} busy={controls.busy} change={controls.onFollow}/>
    <BusinessToggle action="favorite" slug={slug} es={es} active={!!controls.profile?.favorites.includes(slug)} busy={controls.busy} change={controls.onSave}/>
-   <button type="button" data-action="share" onClick={()=>void shareMarketplaceLink(businessShareUrl(slug),businessName(business,lang),es,setMessage)}><Share2 size={18}/>{es?'Compartir':'Share'}</button>
-   <a href={businessLink(url)}><Globe/>{es?'Sitio web':'Website'}</a>
+   <button type="button" data-action="share" onClick={()=>void shareMarketplaceLink(businessShareUrl(slug),businessName(business,lang),es,setMessage)}><MarketplaceIconDisc><Share2/></MarketplaceIconDisc>{es?'Compartir':'Share'}</button>
+   <a href={businessLink(url)}><MarketplaceIconDisc><Globe/></MarketplaceIconDisc>{es?'Sitio web':'Website'}</a>
   </div>
   {notice&&<p role="status">{notice}</p>}
   {message&&<p role="status">{message}</p>}
  </div></div></section>
  <nav className="mk-profile-tabs" aria-label={es?'Secciones del negocio':'Business sections'}><a href="#servicios">{es?'Servicios y productos':'Services and products'}</a><a href="#informacion">{es?'Información':'Information'}</a></nav>
  <section className="mk-profile-body" id="servicios"><div className="mk-section-heading"><h2>{es?'Servicios y productos':'Services and products'}</h2><a className="mk-catalog-link" href={businessLink(url)}>
-  <LayoutGrid aria-hidden="true"/>{es?'Ver catálogo completo':'View full catalog'}<ChevronRight aria-hidden="true"/>
+  <LayoutGrid aria-hidden="true"/>{es?'Ver catálogo completo':'View full catalog'}<MarketplaceIconDisc><ChevronRight/></MarketplaceIconDisc>
  </a></div>{business.services.length?<><ExpandSearch es={es} label={es?'Buscar en el catálogo':'Search catalog'} value={query} change={search}/>
  {services.length===0&&<p role="status">{es?'Sin resultados':'No matches'}</p>}<div className="mk-service-grid">
   {services.map(i=><CatalogCard key={i.id} item={i} slug={slug} es={es}/>)}
@@ -106,3 +107,4 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  <dialog className="mk-gallery-dialog" ref={gallery}><button aria-label={es?'Cerrar galería':'Close gallery'} onClick={()=>gallery.current?.close()}><X size={22}/></button><h2>{es?'Galería del negocio':'Business gallery'}</h2>{images.map((src,i)=><img key={src+i} src={src} alt={(es?'Foto del negocio ':'Business photo ')+(i+1)}/>)}</dialog>
  </>}</main></div>
 }
+

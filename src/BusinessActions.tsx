@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Bookmark,Check,ChevronRight,Store,UserRoundPlus} from 'lucide-react'
 import {businessLink} from './consumer-navigation'
+import MarketplaceIconDisc from './MarketplaceIconDisc'
 import MarketplaceBusinessName from './MarketplaceBusinessName'
 import {businessName,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 
@@ -83,7 +84,7 @@ export function BusinessToggle({action,slug,active,busy,change,es}:{
  const icon=follow?(active?<Check/>:<UserRoundPlus/>):<Bookmark fill={active?'currentColor':'none'}/>
  return <button type="button" data-action={action} disabled={busy} aria-pressed={active}
   onClick={()=>change?change(slug,!active):location.assign('/cuenta?accion='+(follow?'seguir':'guardar')+'&negocio='+encodeURIComponent(slug))}>
-  {icon}<small>{label}</small>
+  <MarketplaceIconDisc>{icon}</MarketplaceIconDisc><small>{label}</small>
  </button>
 }
 
@@ -96,7 +97,7 @@ export function BusinessRow({business,slug,lang,profile,busy,onFollow,onSave,act
    {business?.logoUrl?<img src={business.logoUrl} alt="" loading="lazy"/>:<Store aria-hidden="true"/>}
    <span><strong><MarketplaceBusinessName name={business?businessName(business,lang):slug}/></strong>
     <small>{[business?.municipalities.join(', '),es?'Ver perfil del negocio':'View business profile'].filter(Boolean).join(' · ')}</small>
-   </span><ChevronRight aria-hidden="true"/>
+   </span><MarketplaceIconDisc><ChevronRight/></MarketplaceIconDisc>
   </a>
   <div className="mk-business-tools">
    {action!=='favorite'&&<BusinessToggle action="follow" slug={slug} es={es} busy={busy} active={profile.following.includes(slug)} change={onFollow}/>}
@@ -104,3 +105,4 @@ export function BusinessRow({business,slug,lang,profile,busy,onFollow,onSave,act
   </div>
  </article>
 }
+

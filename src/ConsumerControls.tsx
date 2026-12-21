@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,ChevronRight,Search,Store,X,type LucideIcon} from 'lucide-react'
+import MarketplaceIconDisc from './MarketplaceIconDisc'
 import './consumer-controls.css'
 
 export function AccountPanel({title,icon:Icon,caption,children,locked=false,onClose}:{
@@ -29,7 +30,7 @@ export function CollectionTabs({es,title,first,counts,children}:{es:boolean;titl
 
 export function CollectionEmpty({es,icon:Icon,title,children}:{es:boolean;icon:LucideIcon;title:string;children:ReactNode}){
  return <div className="cc-empty">
-  <Icon aria-hidden="true"/><strong>{title}</strong><p>{children}</p>
+  <MarketplaceIconDisc><Icon/></MarketplaceIconDisc><strong>{title}</strong><p>{children}</p>
   <a href="#inicio"><Store/>{es?'Explorar Marketplace':'Explore Marketplace'}<ChevronRight/></a>
  </div>
 }
@@ -68,3 +69,4 @@ export function ExpandSearch({es,label,value,change,always=false}:{es:boolean;la
   {expanded&&<>{!value&&<kbd>{/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd>}{(!always||!!value)&&<button type="button" aria-label={es?(value?'Limpiar':'Cerrar'):(value?'Clear':'Close')} onClick={dismiss}><X size={18}/></button>}</>}
  </div>
 }
+

@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react'
 import {usePortalSession} from './portal-session'
 import {marketplaceRequest} from './marketplace-api'
 import './content-claims-console.css'
-import {CalendarDays,ChevronDown,Info,LogIn,RefreshCw,Star} from 'lucide-react'
+import {ChevronDown,Info,LogIn,RefreshCw,Star} from 'lucide-react'
 type Review={helpfulCount?:number;kind?:string;reply?:string;id:string;alias:string;rating:number;text:string;updatedAt:number;revision:number;status?:string;reason?:string}
 export default function MarketplaceReviews({slug,lang}:{slug:string;lang:'es'|'en'}){
  const es=lang==='es',user=usePortalSession(),[rows,setRows]=useState<Review[]>([]),[mine,setMine]=useState<Review|null>(null),[total,setTotal]=useState(0),[average,setAverage]=useState<number|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[loaded,setLoaded]=useState(false),[reload,setReload]=useState(0),[offset,setOffset]=useState(0),[nextOffset,setNextOffset]=useState<number|null>(null)
@@ -96,7 +96,7 @@ export default function MarketplaceReviews({slug,lang}:{slug:string;lang:'es'|'e
    {offset>0&&<button disabled={busy||pending} onClick={()=>setOffset(Math.max(0,offset-20))}>{es?'Página anterior':'Previous page'}</button>}{nextOffset!==null&&<button disabled={busy||pending} onClick={()=>setOffset(nextOffset)}>{es?'Página siguiente':'Next page'}</button>}
   </div>
   <div className="wf-review-visits">
-   <a href="/cuenta#resenas"><CalendarDays size={19} aria-hidden="true"/>{es?'Mis visitas y reseñas':'My visits and reviews'}</a>
+   <a href="/cuenta#resenas"><Star size={19} aria-hidden="true"/>{es?'Mis visitas y reseñas':'My visits and reviews'}</a>
    {user&&loaded&&mine&&mine.status!=='withdrawn'&&<button disabled={busy} onClick={()=>void act({action:'withdraw',revision:mine.revision})}>{es?'Retirar mi reseña anterior':'Withdraw my previous review'}</button>}
    {user===null&&<a className="wf-review-login" href={'/cuenta?negocio='+slug}><LogIn size={19} aria-hidden="true"/>{es?'Inicia sesión para participar':'Sign in to participate'}</a>}
   </div>
@@ -107,3 +107,4 @@ export default function MarketplaceReviews({slug,lang}:{slug:string;lang:'es'|'e
   </details>
  </section>
 }
+

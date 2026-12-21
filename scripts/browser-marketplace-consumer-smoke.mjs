@@ -20,6 +20,30 @@ const overflow=async p=>{
  if(snapshot.scrollWidth>snapshot.width+1){console.error(snapshot);await p.screenshot({path:artifact+'/overflow.png',fullPage:true})}
  assert(snapshot.scrollWidth<=snapshot.width+1,'No horizontal overflow')
 }
+// A rounded SVG with padding can crop the Lucide glyph in WebKit. The
+// decorative surface must be a separate element with an unclipped SVG.
+async function assertIconDisc(disc,diameter,glyphSize,iconClass){
+ await disc.waitFor({state:'visible'})
+ const glyph=disc.locator(':scope > svg')
+ assert.equal(await glyph.count(),1)
+ if(iconClass)assert(await glyph.evaluate((node,name)=>node.classList.contains(name),iconClass),'Expected '+iconClass)
+ const dimensions=await disc.evaluate(node=>{
+  const svg=node.querySelector(':scope > svg'),outer=node.getBoundingClientRect(),inner=svg.getBoundingClientRect()
+  const circle=getComputedStyle(node),icon=getComputedStyle(svg)
+  return {diameter:outer.width,height:outer.height,glyphWidth:inner.width,glyphHeight:inner.height,
+   dx:inner.x+inner.width/2-outer.x-outer.width/2,dy:inner.y+inner.height/2-outer.y-outer.height/2,
+   discRadius:circle.borderRadius,iconRadius:icon.borderRadius,padding:icon.padding,overflow:icon.overflow,
+   hidden:node.getAttribute('aria-hidden')}
+ })
+ for(const [name,value,expected] of [['disc width',dimensions.diameter,diameter],['disc height',dimensions.height,diameter],['glyph width',dimensions.glyphWidth,glyphSize],['glyph height',dimensions.glyphHeight,glyphSize],['horizontal center',dimensions.dx,0],['vertical center',dimensions.dy,0]]){
+  assert(Math.abs(value-expected)<1,name+': '+JSON.stringify(dimensions))
+ }
+ assert.equal(dimensions.discRadius,'50%')
+ assert.equal(dimensions.iconRadius,'0px')
+ assert.equal(dimensions.padding,'0px')
+ assert.equal(dimensions.overflow,'visible')
+ assert.equal(dimensions.hidden,'true')
+}
 async function checkRegistrationHandoff(browser,origin,reduced){
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:reduced?'reduce':'no-preference'})
  const page=await context.newPage()
@@ -151,9 +175,12 @@ try{
   const tools=feedCard.locator('footer button')
   assert.equal(await tools.count(),3)
   for(const tool of await tools.all()){
-   const box=await tool.locator('svg').boundingBox()
-   assert(box && box.width>=44 && Math.abs(box.width-box.height)<1)
+   const box=await tool.boundingBox()
+   assert(box && box.width>=44 && box.height>=44)
+   await assertIconDisc(tool.locator(':scope > .mk-icon-disc'),48,22)
   }
+  await assertIconDisc(tools.nth(1).locator(':scope > .mk-icon-disc'),48,22,'lucide-share-2')
+  await assertIconDisc(feedProfile.locator(':scope > .mk-icon-disc'),30,18,'lucide-chevron-right')
   if(width===390){
    await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedUrl=data.url}}))
    await tools.nth(1).click()
@@ -161,12 +188,22 @@ try{
   }
   await feedProfile.click();await page.locator('.mk-profile-intro').waitFor();assert.equal(new URL(page.url()).pathname,'/negocios/qa-fixture');const visitorReturn=page.locator('.wf-consumer-return');await visitorReturn.waitFor();assert.equal(await visitorReturn.getAttribute('href'),'/');await overflow(page)
   assert.equal(await page.locator('.mk-business-tools > :is(a,button)').count(),4)
+  for(const tool of await page.locator('.mk-business-tools > :is(a,button)').all()){
+   await assertIconDisc(tool.locator(':scope > .mk-icon-disc'),48,22)
+  }
+  await assertIconDisc(page.locator('.mk-business-tools [data-action="share"] > .mk-icon-disc'),48,22,'lucide-share-2')
+
   assert.equal(await page.locator('.mk-service-grid .mk-primary-action').first().innerText(),lang==='es'?'Reservar':'Book')
   assert.equal(await page.locator('.mk-service-grid .mk-item-note').count(),0)
   const reviews=page.locator('#resenas')
   await reviews.locator('.wf-review-card').waitFor()
   await reviews.locator('.wf-review-login').waitFor()
   assert.equal(await reviews.locator('[role=meter]').count(),5)
+  const visitsLink=reviews.locator('.wf-review-visits a[href="/cuenta#resenas"]')
+  await visitsLink.locator('svg.lucide-star').waitFor()
+  assert.equal(await visitsLink.locator('svg').count(),1)
+  assert.equal(await visitsLink.locator('svg.lucide-calendar-days').count(),0)
+
   if(width===390){
    const businessUrl=new URL('/negocios/qa-fixture',origin).href
    await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedUrl=data.url}}))
@@ -229,8 +266,12 @@ try{
   for(const section of ['me-gusta','resenas','favoritos']){
    await page.evaluate(key=>{location.hash=key},section)
    const tabs=page.locator('.cs-pane .cc-tabs button')
+   const emptyDisc=icon=>page.locator('.cs-pane .cc-empty > .mk-icon-disc').filter({has:page.locator('svg.'+icon)})
+   if(section==='resenas')await assertIconDisc(emptyDisc('lucide-message-square-text'),58,26,'lucide-message-square-text')
    await tabs.last().click()
    assert.equal(await tabs.last().getAttribute('aria-pressed'),'true')
+   const emptyIcon=section==='resenas'?'lucide-message-square-text':'lucide-tag'
+   await assertIconDisc(emptyDisc(emptyIcon),58,26,emptyIcon)
    await overflow(page)
    await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
    await overview.waitFor()
@@ -314,3 +355,4 @@ try{
  await page.route('**/.netlify/functions/portal-session',r=>r.fulfill({json:{ok:true,user:null}}));await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:true,external:{}}}));await page.goto(origin+'/cuenta?modo=crear');await page.locator('.mk-auth-card [role="alert"]').waitFor();assert(!await page.locator('.mk-auth-form > button').isEnabled());await context.close()
  console.log('PASS unavailable registration fails closed without changing Identity settings')
 }finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}
+
