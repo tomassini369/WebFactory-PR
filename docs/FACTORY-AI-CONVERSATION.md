@@ -75,3 +75,27 @@ connections. Existing editing and isolated training workspaces are preserved.
   do not paste or log the secret.
 
 - Follow-up: existing catalog IDs hydrate partial edits from the real draft, unknown IDs cannot delete or create records, same-name employees retain their distinct IDs, explicit service-assignment replacement and media/contact removal are supported in the temporary draft. Undo restores released pending media. Browser image decode has a native image fallback; the user-facing applied-state line is derived from real configuration diffs. 21 targeted tests pass. Netlify ANTHROPIC_BASE_URL was set and verified for deploy-preview Functions only after the owner selected Anthropic; no secret or production context was changed.
+
+## Netlify AI Gateway (owner-selected provider)
+- Factory AI uses the official pinned Anthropic SDK on the existing Netlify
+  Function, with runtime-injected credentials and provider base URL. No
+  client-side keys, direct Anthropic fallback, additional tenant sites, or
+  model selectors. The live Netlify provider catalog was checked: the existing
+  `claude-sonnet-5` model remains available and unchanged. Gateway entitlement
+  is team-level: a credit-based plan with AI Features enabled is required.
+- Only a valid HTTPS provider URL on the injected Gateway origin is used.
+  The generic Gateway variables serve as presence/destination checks, never
+  as explicit SDK credentials. Missing or conflicting configuration fails
+  closed. The SDK has no automatic retries; request cancellation, the 55s
+  deadline, sanitized JSON and validated terminal SSE patches are preserved.
+  SDK diagnostics/tracing are disabled to avoid collecting conversation data.
+  The existing per-IP rate limit remains; consumption is measured by Netlify.
+- The manually configured preview-only ANTHROPIC_BASE_URL was removed so the
+  Gateway can inject its values. No team plan, billing, auto-recharge, API key,
+  or production setting was changed. No provider credentials were disclosed.
+- 23 targeted tests passed locally, including the actual installed SDK with
+  mocked Gateway transport, streaming, non-stream legacy editor, blocked direct
+  endpoint/missing credentials and no auto retry on a provider 429.
+  npm ci succeeded against the updated lockfile. Full CI and a real preview
+  conversation are required before release. The user's redesign reuses platform
+  templates and configuration; it does not generate standalone sites/code.

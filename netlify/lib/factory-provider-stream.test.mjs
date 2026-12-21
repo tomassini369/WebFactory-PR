@@ -68,13 +68,13 @@ test('client cancellation propagates and a thinking delta is never displayed',as
   // Real fetch connects cancellation to this body through the abort signal.
   assert.equal(upstreamCancelled,true)
 })
-test('handler uses provider stream, bounded image and text inputs, sanitizer and no live calls',async()=>{
-  const previous={key:process.env.ANTHROPIC_API_KEY,base:process.env.ANTHROPIC_BASE_URL,fetch:globalThis.fetch}
-  process.env.ANTHROPIC_API_KEY='fixture-not-a-real-key';process.env.ANTHROPIC_BASE_URL='https://provider.invalid'
+test('handler uses official SDK with injected Gateway credentials, bounded media, and sanitizer',async()=>{
+  const previous={key:process.env.ANTHROPIC_API_KEY,base:process.env.ANTHROPIC_BASE_URL,gatewayKey:process.env.NETLIFY_AI_GATEWAY_KEY,gatewayUrl:process.env.NETLIFY_AI_GATEWAY_URL,fetch:globalThis.fetch}
+  process.env.ANTHROPIC_API_KEY='fixture-not-a-real-key';process.env.ANTHROPIC_BASE_URL='https://gateway.invalid/anthropic';process.env.NETLIFY_AI_GATEWAY_KEY='fixture-gateway';process.env.NETLIFY_AI_GATEWAY_URL='https://gateway.invalid' 
   try{
     let calls=0
     globalThis.fetch=async(url,opts)=>{
-      calls++;assert.equal(url,'https://provider.invalid/v1/messages')
+      calls++;assert.equal(String(url),'https://gateway.invalid/anthropic/v1/messages');assert.equal(new Headers(opts.headers).get('authorization'),'Bearer fixture-not-a-real-key')
       const payload=JSON.parse(opts.body)
       assert.equal(payload.stream,true)
       assert.ok(opts.signal instanceof AbortSignal)
@@ -97,6 +97,49 @@ test('handler uses provider stream, bounded image and text inputs, sanitizer and
     assert.deepEqual(result.mediaAssignments,[{index:1,target:'logo'}])
   }finally{
     globalThis.fetch=previous.fetch
-    for(const [name,value] of [['ANTHROPIC_API_KEY',previous.key],['ANTHROPIC_BASE_URL',previous.base]])if(value===undefined)delete process.env[name];else process.env[name]=value
+    for(const [name,value] of [['ANTHROPIC_API_KEY',previous.key],['ANTHROPIC_BASE_URL',previous.base],['NETLIFY_AI_GATEWAY_KEY',previous.gatewayKey],['NETLIFY_AI_GATEWAY_URL',previous.gatewayUrl]])if(value===undefined)delete process.env[name];else process.env[name]=value
+  }
+})
+
+
+test('gateway misconfiguration never calls a direct Anthropic endpoint',async()=>{
+  const names=['ANTHROPIC_API_KEY','ANTHROPIC_BASE_URL','NETLIFY_AI_GATEWAY_KEY','NETLIFY_AI_GATEWAY_URL']
+  const previous=Object.fromEntries(names.map(k=>[k,process.env[k]]))
+  const priorFetch=globalThis.fetch
+  try{
+    globalThis.fetch=()=>assert.fail('Invalid gateway config must not make a network call')
+    const request=()=>new Request('https://webfactory.invalid/api/builder-ai',{method:'POST',body:JSON.stringify({mode:'conversation',prompt:'Hola'})})
+    process.env.ANTHROPIC_API_KEY='fixture';process.env.NETLIFY_AI_GATEWAY_KEY='fixture-gateway';process.env.NETLIFY_AI_GATEWAY_URL='https://gateway.invalid'
+    for(const base of ['https://api.anthropic.com','https://other.invalid','http://gateway.invalid','']){
+      process.env.ANTHROPIC_BASE_URL=base
+      assert.equal((await handler(request())).status,503)
+    }
+    process.env.ANTHROPIC_BASE_URL='https://gateway.invalid/anthropic';delete process.env.NETLIFY_AI_GATEWAY_KEY
+    assert.equal((await handler(request())).status,503)
+  }finally{
+    globalThis.fetch=priorFetch
+    for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value
+  }
+})
+
+test('official SDK preserves JSON editor responses and does not retry billed calls on 429',async()=>{
+  const names=['ANTHROPIC_API_KEY','ANTHROPIC_BASE_URL','NETLIFY_AI_GATEWAY_KEY','NETLIFY_AI_GATEWAY_URL']
+  const previous=Object.fromEntries(names.map(k=>[k,process.env[k]]))
+  const priorFetch=globalThis.fetch
+  try{
+    process.env.ANTHROPIC_API_KEY='fixture';process.env.NETLIFY_AI_GATEWAY_KEY='fixture-gateway';process.env.NETLIFY_AI_GATEWAY_URL='https://gateway.invalid';process.env.ANTHROPIC_BASE_URL='https://gateway.invalid/anthropic'
+    let calls=0, limited=false
+    globalThis.fetch=async(url,opts)=>{
+      calls++
+      assert.equal(String(url),'https://gateway.invalid/anthropic/v1/messages')
+      assert.ok(!JSON.parse(opts.body).stream)
+      return limited?Response.json({type:'error',error:{type:'rate_limit_error',message:'fixture'}},{status:429}):Response.json({model:'fixture',stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(proposal)}]})
+    }
+    const request=()=>new Request('https://webfactory.invalid/api/builder-ai',{method:'POST',body:JSON.stringify({prompt:'Create a sample café'})})
+    const res=await handler(request());assert.equal(res.status,200);assert.equal((await res.json()).proposal.business.nameEn,'Fixture')
+    limited=true;assert.equal((await handler(request())).status,429);assert.equal(calls,2)
+  }finally{
+    globalThis.fetch=priorFetch
+    for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value
   }
 })

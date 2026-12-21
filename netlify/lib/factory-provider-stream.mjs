@@ -2,7 +2,7 @@ import {readFactoryEvents, provisionalFactoryReply} from '../../shared/factory-s
 
 // No draft mutation or storage here. Only a completed, sanitized proposal can
 // become authoritative. Canceling the downstream stream aborts the upstream call.
-export function streamFactoryProposal(response,{abort,finish}){
+export function streamFactoryProposal(events,{abort,finish}){
   const encoder=new TextEncoder()
   let cancelled=false
   return new Response(new ReadableStream({
@@ -10,7 +10,7 @@ export function streamFactoryProposal(response,{abort,finish}){
       const send=value=>{if(!cancelled)controller.enqueue(encoder.encode('data: '+JSON.stringify(value)+'\n\n'))}
       let raw='',last='',stopped=false,reason='',model=''
       try{
-        for await(const event of readFactoryEvents(response.body)){
+        for await(const event of (events instanceof Response ? readFactoryEvents(events.body) : events)){
           if(cancelled)return
           if(event.type==='error')throw Error('Provider stream failed')
           if(event.type==='message_start')model=event.message?.model||''

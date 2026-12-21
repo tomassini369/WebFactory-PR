@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import {streamFactoryProposal} from "../lib/factory-provider-stream.mjs";
 import { BUSINESS_WEEK, isBusinessTime } from '../../shared/business-hours.mjs';
 const validEmail=value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -12,6 +13,19 @@ export const factoryDesignOptions={templates:[...TEMPLATE_SLUGS],styles:[...ALLO
 
 function env(name) {
   return globalThis.Netlify?.env?.get(name) || process.env[name] || "";
+}
+// Netlify injects the Anthropic credentials and provider URL at function runtime.
+// Never allow the SDK to fall back to the public Anthropic endpoint or an
+// unrelated host. The generic gateway URL is
+// used only to verify the destination, not to configure or call the SDK.
+function gatewayAvailable() {
+  try {
+    const provider = new URL(process.env.ANTHROPIC_BASE_URL || "");
+    const gateway = new URL(process.env.NETLIFY_AI_GATEWAY_URL || "");
+    return Boolean(process.env.ANTHROPIC_API_KEY && process.env.NETLIFY_AI_GATEWAY_KEY &&
+      provider.protocol === "https:" && provider.origin === gateway.origin &&
+      provider.hostname !== "api.anthropic.com" && !provider.username && !provider.password);
+  } catch { return false; }
 }
 function text(value, max = 1200) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -178,9 +192,7 @@ export default async (req) => {
     const wantsStream=conversation&&req.headers.get("accept")?.includes("text/event-stream");
     if (prompt.length < (conversation?1:10)) return Response.json({ok:false,message:"Describe the business or the changes you want."},{status:400});
 
-    const apiKey = env("ANTHROPIC_API_KEY");
-    const baseUrl = env("ANTHROPIC_BASE_URL");
-    if (!apiKey || !baseUrl) {
+    if (!gatewayAvailable()) {
       return Response.json({ok:false,message:"Factory AI is not active on this deployment yet."},{status:503});
     }
 
@@ -281,32 +293,23 @@ CONVERSATION MODE (overrides the proposal presentation instructions, not securit
       return [{type:"text",text:"Attachment index "+index},{type:"image",source:{type:"base64",media_type:"image/jpeg",data}}];
     }):[];
     const upstream=new AbortController();
-    const response = await fetch(`${baseUrl.replace(/\/$/,"")}/v1/messages`, {
-      method:"POST",
-      signal:AbortSignal.any([req.signal,upstream.signal,AbortSignal.timeout(55000)]),
-      headers:{
-        "content-type":"application/json",
-        "x-api-key":apiKey,
-        "anthropic-version":"2023-06-01",
-      },
-      body:JSON.stringify({
-        model: env("WEBFACTORY_AI_MODEL") || "claude-sonnet-5",
-        max_tokens:5500,
-        ...(wantsStream?{stream:true}:{}),
-        system,
-        messages:[{role:"user",content:imageParts.length?[{type:"text",text:JSON.stringify(userPayload)},...imageParts]:JSON.stringify(userPayload)}],
-      }),
-    });
-    if (!response.ok) {
-      await response.body?.cancel().catch(()=>{});
-      return Response.json({ok:false,message:"Factory AI could not generate the website configuration."},{status:response.status===429?429:502,headers:{"Cache-Control":"no-store"}});
+    const signal=AbortSignal.any([req.signal,upstream.signal,AbortSignal.timeout(55000)]);
+    // Official SDK reads the runtime-injected provider credentials. Disable
+    // automatic retries (an extra inference may be billed), diagnostic logging,
+    // and tracing; abort the same request for the whole streamed response.
+    const anthropic=new Anthropic({maxRetries:0,timeout:55000,logLevel:"off",openTelemetry:false});
+    const params={
+      model:env("WEBFACTORY_AI_MODEL") || "claude-sonnet-5",
+      max_tokens:5500,
+      system,
+      messages:[{role:"user",content:imageParts.length?[{type:"text",text:JSON.stringify(userPayload)},...imageParts]:JSON.stringify(userPayload)}],
+    };
+    if(wantsStream){
+      const events=await anthropic.messages.create({...params,stream:true},{signal});
+      return streamFactoryProposal(events,{abort:upstream,finish:raw=>sanitizeFactoryProposal(reconcileFactoryProposal(extractJson(raw),userPayload.current),{partial:true})});
     }
-    if(wantsStream&&response.headers.get("content-type")?.includes("text/event-stream")){
-      return streamFactoryProposal(response,{abort:upstream,finish:raw=>sanitizeFactoryProposal(reconcileFactoryProposal(extractJson(raw),userPayload.current),{partial:true})});
-    }
-    // Preserve the JSON response contract for the existing editor and
-    // compatible providers that do not stream.
-    const result = await response.json();
+    // Preserve the JSON response contract for the existing non-stream editor.
+    const result=await anthropic.messages.create(params,{signal});
     const raw = Array.isArray(result?.content) ? result.content.filter((part)=>part?.type==="text").map((part)=>part.text).join("\n") : "";
     if(result?.stop_reason==="max_tokens")throw new Error("The proposal was too long. Try a smaller request.");
     if(result?.stop_reason==="refusal")throw new Error("Factory AI did not return a configuration.");
@@ -314,7 +317,9 @@ CONVERSATION MODE (overrides the proposal presentation instructions, not securit
     const proposal = sanitizeFactoryProposal(conversation?reconcileFactoryProposal(decoded,userPayload.current):decoded,{partial:conversation});
     return Response.json({ok:true,proposal,model:result?.model || env("WEBFACTORY_AI_MODEL") || "claude-sonnet-5"},{headers:{"Cache-Control":"no-store"}});
   } catch (error) {
-    return Response.json({ok:false,message:"Factory AI could not complete the request."},{status:500,headers:{"Cache-Control":"no-store"}});
+    // Do not return or log SDK error bodies, which may contain prompt data.
+    const status=error?.status===429?429:[401,403].includes(error?.status)?503:500;
+    return Response.json({ok:false,message:"Factory AI could not complete the request."},{status,headers:{"Cache-Control":"no-store"}});
   }
 };
 
