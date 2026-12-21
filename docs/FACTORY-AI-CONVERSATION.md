@@ -99,3 +99,15 @@ connections. Existing editing and isolated training workspaces are preserved.
   npm ci succeeded against the updated lockfile. Full CI and a real preview
   conversation are required before release. The user's redesign reuses platform
   templates and configuration; it does not generate standalone sites/code.
+- Live Gateway smoke on Netlify preview commit `0cb03c9`: two isolated,
+  fictional conversational requests returned HTTP 200 and valid terminal SSE
+  proposals using `claude-sonnet-5`. Spanish initial café identity and English
+  follow-up selected the registered `brisa-cocina` restaurant template and
+  approved primary color. Gateway worked without a separate provider key or
+  plan migration. No merchant was created, no payment was made, and no portal
+  connections or production data were touched. The follow-up exposed a missing
+  in-person payment-method toggle when the model returned only the payment
+  flow; corrected proposal-only reconciliation and clarified instructions for
+  in-person-only preferences and non-authoritative reply language. 24 targeted
+  tests pass, including missing/contradictory method toggles and preserving
+  unconfirmed default payment choices. Recheck the corrected preview.

@@ -61,3 +61,13 @@ test('partial edits hydrate only existing draft IDs, never fabricate prices or d
  assert.equal(result.team[0].id,'e2');assert.deepEqual(result.team[0].serviceIds,['s1']);assert.equal(result.team[0].replaceServiceAssignments,true)
  assert.deepEqual(result.removeCatalog,[]);assert.deepEqual(result.removeTeam,[]);assert.deepEqual(result.clearBusinessFields,['phone'])
 })
+
+
+test('in-person proposal enables its existing platform payment method without enabling initial defaults',()=>{
+ const current={payments:{productPayment:'in_person',bookingPayment:'in_person',methods:{inPerson:false,stripe:false,ath:false}}}
+ assert.deepEqual(sanitizeFactoryProposal({payments:current.payments}).payments.methods,{stripe:false,ath:false,inPerson:false})
+ assert.deepEqual(sanitizeFactoryProposal(reconcileFactoryProposal({payments:{productPayment:'in_person'}},current),{partial:true}).payments,{productPayment:'in_person',methods:{inPerson:true}})
+ const rejected=sanitizeFactoryProposal(reconcileFactoryProposal({payments:{bookingPayment:'in_person',methods:{inPerson:false}}},current),{partial:true}).payments
+ assert.deepEqual(rejected,{methods:{inPerson:false}})
+ assert.deepEqual(sanitizeFactoryProposal(reconcileFactoryProposal({payments:{methods:{ath:true}}},current),{partial:true}).payments,{methods:{ath:true}})
+})
