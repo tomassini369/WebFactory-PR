@@ -1,3 +1,4 @@
+import {assertBusinessEnrollment} from '../lib/mfa-security.mjs';
 import crypto from 'node:crypto';
 import {admin,requestPasswordRecovery} from '@netlify/identity';
 import {assertSameOrigin,errorResponse,requireSiteAccess} from '../lib/client-auth.mjs';
@@ -13,7 +14,7 @@ async function findIdentity(email) {
   }
   return null;
 }
-export function createMemberAccessHandler({authorize=requireSiteAccess,save=saveClientSite,findUser=findIdentity,createUser=input=>admin.createUser(input),sendInvite=requestPasswordRecovery}={}) { return async req=>{
+export function createMemberAccessHandler({authorize=requireSiteAccess,save=saveClientSite,findUser=findIdentity,createUser=input=>admin.createUser(input),sendInvite=requestPasswordRecovery,checkEnrollment=authorize===requireSiteAccess?assertBusinessEnrollment:async()=>{}}={}) { return async req=>{
   try {
     if(req.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}});
     assertSameOrigin(req);
@@ -22,6 +23,7 @@ export function createMemberAccessHandler({authorize=requireSiteAccess,save=save
     if(!input||typeof input!=='object'||Array.isArray(input))throw Object.assign(new Error('Invalid access request.'),{status:400});
     const email=normalizeEmail(input.email);
     const actor=await authorize(input.siteId,['owner']);
+    await checkEnrollment(actor.user);
     if(!validEmail(email))throw Object.assign(new Error('A valid email is required.'),{status:400});
     // Validate all grants before any Identity side effect. Identity metadata is
     // advisory; canonical site membership is revalidated on every API request.

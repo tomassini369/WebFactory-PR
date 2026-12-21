@@ -1057,7 +1057,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
       },{fetcher:fetch,requireOk:true})
       setCreated({portalUrl:result.portalUrl,publicUrl:result.publicUrl})
       feedback.success()
-      try{sessionStorage.setItem('wf-business-onboarding',JSON.stringify({siteId:result.siteId,draftId:getDraftId(),name:state.business.contactName,email:state.business.email,registrationRequired:result.registrationRequired!==false}))}catch{}
+      try{const context=JSON.stringify({siteId:result.siteId,draftId:getDraftId(),name:state.business.contactName,email:state.business.email,registrationRequired:result.registrationRequired!==false,expiresAt:Date.now()+86400000});sessionStorage.setItem('wf-business-onboarding',context);localStorage.setItem('wf-business-onboarding',context)}catch{}
       window.location.assign(result.portalUrl)
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : (lang==='es'?'No se pudo crear tu acceso.':'Your access could not be created.'))
@@ -1162,6 +1162,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   const [device,setDevice] = useState<Device>(() => ['desktop','tablet','mobile'].includes(practice?.ui['builder-device']?.device)?practice!.ui['builder-device'].device:window.matchMedia('(max-width: 767px)').matches ? 'mobile' : window.matchMedia('(max-width: 1023px)').matches ? 'tablet' : 'desktop')
   const [deviceSelection,setDeviceSelection]=useState(0)
   useEffect(()=>{if(deviceSelection>0)practice?.setUi('builder-device',{device})},[practice,device,deviceSelection])
+  const [onboardingResume]=useState(()=>{if(editing||practice)return false;try{const pending=JSON.parse(localStorage.getItem('wf-business-onboarding')||'null');return Boolean(pending?.expiresAt>Date.now()&&pending.draftId===getDraftId())}catch{return false}})
   const [saved,setSaved] = useState(false)
   const [draftError,setDraftError] = useState(false)
   useEffect(()=>{if(!draftError)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[draftError])
@@ -1230,6 +1231,8 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     setState(initialState)
     localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(DRAFT_ID_KEY)
+    localStorage.removeItem('wf-business-onboarding')
+    sessionStorage.removeItem('wf-business-onboarding')
     setStep(0)
   }
 
@@ -1293,7 +1296,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
             <div><small>{lang==='es'?'CONFIGURACIÓN GUIADA':'GUIDED SETUP'}</small><strong>{visibleSteps[visibleIndex].label}</strong></div>
             <span>{completion}%</span>
           </div>
-          {(complimentaryInviteToken||trialInviteToken)&&<div className="wf-invite-banner"><strong>{complimentaryInviteToken?(lang==='es'?'Acceso complimentary activo':'Complimentary access active'):(lang==='es'?'Invitación de prueba activa':'Trial invitation active')}</strong><span>{complimentaryInviteToken?(lang==='es'?'Completa el Builder usando el email invitado. No se cobrará suscripción mientras este acceso permanezca activo.':'Complete the Builder using the invited email. No subscription will be charged while this access remains active.'):(lang==='es'?'Completa el Builder con el email invitado. Puedes activar la prueba sin tarjeta desde tu portal.':'Complete the Builder with the invited email. Activate your trial from the portal without a card.')}</span></div>}{complimentaryInviteError&&<div className="wf-checkout-warning error">{complimentaryInviteError}</div>}<BuilderAiAssistant preserveExisting={Boolean(editing)} defaultOpen={simplified&&step===0} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} state={state} setState={setState} lang={lang}/>
+          {(complimentaryInviteToken||trialInviteToken)&&<div className="wf-invite-banner"><strong>{complimentaryInviteToken?(lang==='es'?'Acceso complimentary activo':'Complimentary access active'):(lang==='es'?'Invitación de prueba activa':'Trial invitation active')}</strong><span>{complimentaryInviteToken?(lang==='es'?'Completa el Builder usando el email invitado. No se cobrará suscripción mientras este acceso permanezca activo.':'Complete the Builder using the invited email. No subscription will be charged while this access remains active.'):(lang==='es'?'Completa el Builder con el email invitado. Puedes activar la prueba sin tarjeta desde tu portal.':'Complete the Builder with the invited email. Activate your trial from the portal without a card.')}</span></div>}{complimentaryInviteError&&<div className="wf-checkout-warning error">{complimentaryInviteError}</div>}{onboardingResume&&<a className="wf-builder-access-link" href="/client-admin?onboarding=1">{lang==='es'?'Continuar el registro de tu negocio':'Continue your business registration'}</a>}<BuilderAiAssistant preserveExisting={Boolean(editing)} defaultOpen={simplified&&step===0} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} state={state} setState={setState} lang={lang}/>
           {stepContent}
           <div className="wf-builder-navigation">
             <button className="secondary" disabled={step===0} onClick={()=>moveStep(-1)}>← {lang==='es'?'Atrás':'Back'}</button>

@@ -13,7 +13,7 @@ type Proposal={
   features:Record<string,boolean>
   catalog:Array<{type:ItemType;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;price:number;requiresAppointment:boolean;duration:number}>
   hours?:BuilderState['hours']
-  payments?:Partial<BuilderState['payments']>
+  payments?:Partial<Omit<BuilderState['payments'],'ath'|'inPerson'>> & {ath?:{publicPath?:string};inPerson?:{instructions?:string}}
   policies?:Partial<NonNullable<BuilderState['business']['policies']>>
   questions?:string[]
   team:Array<{name:string;roleEn:string;roleEs:string;serviceIndexes:number[];schedule?:BuilderState['hours']}>
@@ -118,7 +118,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
       },
       features:{...current.features,...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},
       hours:{...current.hours,...proposal.hours},
-      payments:{...current.payments,...paymentPatch},
+      payments:{...current.payments,...paymentPatch,ath:{...current.payments.ath,...paymentPatch.ath},inPerson:{...current.payments.inPerson,...paymentPatch.inPerson}},
       catalog:generatedCatalog.length?[...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))]:current.catalog,
       team:generatedTeam.length?[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))]:current.team,
     })})
@@ -126,7 +126,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
   }
 
   return <section className={'wf-ai-assistant '+(open?'open':'')}>
-    <button className="wf-ai-toggle" type="button" onClick={()=>setOpen(value=>!value)}>
+    <button className="wf-ai-toggle" type="button" aria-expanded={open} onClick={()=>setOpen(value=>!value)}>
       <span>✦</span><div><small>FACTORY AI · BY WEBFACTORY</small><strong>{lang==='es'?'Crea con Factory AI':'Build with Factory AI'}</strong></div><b>{open?'−':'+'}</b>
     </button>
     {open&&<div className="wf-ai-body">

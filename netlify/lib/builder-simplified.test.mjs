@@ -20,3 +20,11 @@ test('missing operational facts stay missing rather than inventing payment or po
  assert.deepEqual(proposal.policies,{});
  assert.deepEqual(proposal.questions,['What are your actual return rules?']);
 });
+
+test('incomplete pricing and duration are not silently turned into free products or bookable defaults',()=>{
+ const proposal=sanitizeFactoryProposal({catalog:[{type:'product',nameEn:'Unpriced',price:null},{type:'service',nameEn:'Valid service',price:25,requiresAppointment:true,duration:30},{type:'service',nameEn:'Missing duration',price:10,requiresAppointment:true}],team:[{name:'Confirmed employee',serviceIndexes:[0,1,2]}]});
+ assert.equal(proposal.catalog.length,1);
+ assert.equal(proposal.catalog[0].price,25);
+ assert.deepEqual(proposal.team[0].serviceIndexes,[0]);
+ assert.equal(proposal.questions.length,1);
+});

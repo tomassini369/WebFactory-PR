@@ -19,12 +19,14 @@ export default async(req,context)=>{
      typeof p.draftId!=='string'||!(/^[a-zA-Z0-9-]{20,80}$/).test(p.draftId))return authJson({ok:false,message:'Check the registration fields.'},400);
   const site=await getClientSite(p.siteId);
   if(!site||site.deletedAt||site.status==='deleted'||site.sourceDraftId!==p.draftId||!pendingOwner(site,email))return authJson({ok:true,confirmationRequired:true},202);
-  if((await getSettings()).disableSignup)return authJson({ok:false,message:'Registration is currently unavailable.'},503);
+  const settings=await getSettings();
+  if(settings.disableSignup||settings.autoconfirm!==false)return authJson({ok:false,message:'Verified email registration is currently unavailable.'},503);
   let user;
   try{user=await withHttpOnlyIdentityCookies(context,()=>signup(email,p.password,{full_name:p.name.trim()}),{issueCookies:false})}
   catch(error){if(Number(error?.status)!==422)throw error}
   // Do not issue sessions here, grant roles, or disclose existing accounts.
   // A separate Identity confirmation and confirmed owner binding are required.
+  if(user?.confirmedAt)return authJson({ok:false,message:'Verified email registration is currently unavailable.'},503);
   if(user?.id&&!user.confirmedAt){
     await rememberBusinessRegistration(user,site);
     await markNewBusinessMfaSetup(user);

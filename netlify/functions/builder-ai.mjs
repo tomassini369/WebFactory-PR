@@ -51,16 +51,24 @@ export function sanitizeFactoryProposal(result = {}) {
   const design = result.design && typeof result.design === "object" ? result.design : {};
   const features = result.features && typeof result.features === "object" ? result.features : {};
 
-  const catalog = Array.isArray(result.catalog) ? result.catalog.slice(0,20).map((item) => ({
+  const sourceCatalog=Array.isArray(result.catalog)?result.catalog.slice(0,20):[];
+  const sourceIndexes=[];
+  const catalog = sourceCatalog.map((item,index) => ({
     type: item?.type === "service" ? "service" : "product",
     nameEn: text(item?.nameEn,220),
     nameEs: text(item?.nameEs,220),
     descriptionEn: text(item?.descriptionEn,1200),
     descriptionEs: text(item?.descriptionEs,1200),
     price: number(item?.price,0,100000,0),
+    sourceIndex:index,
     requiresAppointment: item?.type === "service" && Boolean(item?.requiresAppointment),
     duration: item?.type === "service" ? number(item?.duration,15,480,45) : 0,
-  })).filter((item)=>item.nameEn || item.nameEs) : [];
+  })).filter((item)=>{
+    const raw=sourceCatalog[item.sourceIndex];
+    if(!(item.nameEn||item.nameEs)||typeof raw?.price!=="number"||!Number.isFinite(raw.price)||raw.price<0||raw.price>100000)return false;
+    if(item.requiresAppointment&&(typeof raw.duration!=="number"||!Number.isFinite(raw.duration)||raw.duration<15||raw.duration>480))return false;
+    sourceIndexes.push(item.sourceIndex);return true;
+  }).map(({sourceIndex,...item})=>item);
 
   const team = Array.isArray(result.team) ? result.team.slice(0,12).map((member) => ({
     name: text(member?.name,180),
@@ -68,7 +76,7 @@ export function sanitizeFactoryProposal(result = {}) {
     roleEs: text(member?.roleEs,180),
     ...(Object.keys(sanitizeHours(member?.schedule)).length?{schedule:sanitizeHours(member.schedule)}:{}),
     serviceIndexes: Array.isArray(member?.serviceIndexes)
-      ? [...new Set(member.serviceIndexes.map((value)=>Math.floor(Number(value))).filter((value)=>Number.isInteger(value)&&value>=0&&value<catalog.length))].slice(0,20)
+      ? [...new Set(member.serviceIndexes.filter(value=>Number.isInteger(value)).map(value=>sourceIndexes.indexOf(value)).filter(value=>value>=0))].slice(0,20)
       : [],
   })).filter((member)=>member.name) : [];
 
@@ -82,8 +90,12 @@ export function sanitizeFactoryProposal(result = {}) {
   if([10,20,25,30,50].includes(paymentInput.bookingDepositPercent))payments.bookingDepositPercent=paymentInput.bookingDepositPercent;
   for(const key of ["sendCustomerReceipt","allowTips"])if(typeof paymentInput[key]==="boolean")payments[key]=paymentInput[key];
   payments.methods=Object.fromEntries(["stripe","ath","inPerson"].filter(key=>typeof paymentInput.methods?.[key]==="boolean").map(key=>[key,paymentInput.methods[key]]));
+  if(typeof paymentInput.inPerson?.instructions==="string"&&text(paymentInput.inPerson.instructions,1000))payments.inPerson={instructions:text(paymentInput.inPerson.instructions,1000)};
+  const publicPath=text(paymentInput.ath?.publicPath,120);
+  if(/^\/[a-zA-Z0-9_.-]+$/.test(publicPath))payments.ath={publicPath};
   const policies=Object.fromEntries(["privacy","terms","refund"].map(key=>[key,text(result.policies?.[key],12000)]).filter(([,value])=>value));
   const questions=Array.isArray(result.questions)?result.questions.slice(0,6).map(value=>text(value,300)).filter(Boolean):[];
+  if(sourceCatalog.length!==catalog.length&&questions.length<6)questions.push("Confirm the missing catalog prices and appointment durations / Confirma los precios y duraciones faltantes del catálogo.");
   for (const [key,value] of Object.entries(features)) if (ALLOWED_FEATURES.has(key)) if(typeof value==="boolean")safeFeatures[key] = value;
 
   return {
@@ -152,14 +164,14 @@ Return ONLY valid JSON with this exact top-level shape:
  "business":{"nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","category":"","contactName":"","phone":"","whatsapp":"","email":"","address":"","mapsUrl":"","instagram":"","facebook":"","x":""},
  "design":{"templateSlug":"","customLayout":"split|centered|editorial|showcase","style":"Modern|Luxury|Minimal|Bold","primary":"#RRGGBB","secondary":"#RRGGBB","sectionOrder":["catalog","team","about","gallery","contact"]},
  "features":{"products":true,"services":true,"cart":true,"whatsapp":true,"calls":true,"social":true,"form":true,"maps":true,"bookings":true,"calendar":true},
- "catalog":[{"type":"product|service","nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","price":0,"requiresAppointment":false,"duration":0}],
+ "catalog":[{"type":"product|service","nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","price":null,"requiresAppointment":false,"duration":null}],
  "team":[{"name":"","roleEn":"","roleEs":"","serviceIndexes":[0],"schedule":{"Lunes":{"enabled":true,"open":"09:00","close":"17:00"}}}],
  "hours":{"Lunes":{"enabled":true,"open":"09:00","close":"17:00"}},
- "payments":{"methods":{},"productPayment":"online|in_person","bookingPayment":"full|deposit|in_person","bookingDepositPercent":25,"sendCustomerReceipt":true,"allowTips":false},
+ "payments":{"methods":{},"productPayment":"online|in_person","bookingPayment":"full|deposit|in_person","bookingDepositPercent":25,"sendCustomerReceipt":true,"allowTips":false,"inPerson":{"instructions":""},"ath":{"publicPath":""}},
  "policies":{"privacy":"","terms":"","refund":""},
  "questions":[]
 }
-Use empty arrays when the prompt does not justify catalog or team generation. The hours and payment values above are schema examples only, NOT defaults. Omit unspecified fields.`;
+Use empty arrays when the prompt does not justify catalog or team generation. The hours and payment values above are schema examples only, NOT defaults. Omit unspecified fields. Use null for unknown prices or durations; never default to zero. For payment rules use public ATH path and in-person instructions only when provided, never account credentials.`;
 
     const userPayload = {
       request: prompt,
