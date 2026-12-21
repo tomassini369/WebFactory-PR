@@ -2769,3 +2769,15 @@ dialog > .g-pop-head .g-ibtn svg {
   background: #374151;
   color: #fff;
 }
+
+/* The original workspace uses a shadow root and desktop zoom. Keep the
+   shared hamburger's target physically at least 44px without a glass disc. */
+.g-topbar .g-ibtn.wf-menu-trigger {
+  width:max(var(--size,44px),calc(44px / var(--ui-scale,1)));
+  height:max(var(--size,44px),calc(44px / var(--ui-scale,1)));
+  padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+  color:var(--text);-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.g-topbar .g-ibtn.wf-menu-trigger:is(:hover,:active) {
+  background:transparent;box-shadow:none;transform:none;
+}

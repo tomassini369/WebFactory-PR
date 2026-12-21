@@ -4,6 +4,7 @@ import {currentVisit} from './marketplace-audience'
 import MessageInbox from './BusinessMessageInbox'
 import MarketplacePushPreference from './MarketplacePushPreference'
 import './marketplace-chat.css'
+import './dropdown-motion.css'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {marketplaceRequest,businessName,type DirectoryBusiness} from './marketplace-api'
 type Message={id:string;sender:'business'|'consumer';text:string;sent:number;edited?:boolean;deleted?:boolean}
@@ -83,7 +84,7 @@ export default function MarketplaceChat({slug,siteId,businesses,lang,initialThre
     <span role="status">{es?'Página':'Page'} {pages.length}</span>
     <button type="button" disabled={!loaded||nextPage===null} onClick={()=>{if(nextPage!==null)setPages(p=>[...p,nextPage])}}>{es?'Siguiente':'Next'}</button>
    </div>:null} pinned={pinned} togglePin={key=>setPinned(previous=>previous.includes(key)?previous.filter(id=>key!==id):[...previous,key])} threads={inboxThreads} recipients={[...recipients.values()]} siteId={siteId} es={es} loaded={loaded} open={key=>{nearEnd.current=true;if(owner)setId(key);else setSelected(key)}}/>:<>{expired&&<p role="status">{es?'La conversación venció. El historial ya no está disponible.':'This conversation expired. History is no longer available.'}</p>}{lastMessage&&!expired&&<ClearControl consumer={!owner&&fullInbox} es={es}><HoldClear key={lastMessage.id} es={es} disabled={busy} clear={held=>void change('clear',lastMessage,held)}/></ClearControl>}{before!==null&&!expired&&<button disabled={olderBusy} onClick={()=>void older()}>{es?'Cargar mensajes anteriores':'Load older messages'}</button>}{reference&&messages.length>0&&<details><summary>{es?'Referencia de la conversación':'Conversation reference'}</summary><small style={{overflowWrap:'anywhere'}}>{reference.siteId} / {reference.id}</small></details>}<div ref={log} onScroll={e=>{const el=e.currentTarget;nearEnd.current=el.scrollHeight-el.clientHeight-el.scrollTop<40}} role="log" aria-live="polite" className="wf-chat-log">{messages.map(m=><article className="wf-chat-bubble" data-own={m.sender===(owner?'business':'consumer')} key={m.sender+m.id}><strong>{m.sender==='business'?(es?'Negocio':'Business'):(es?'Consumidor':'Consumer')}</strong><p style={{overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{m.deleted?(es?'Mensaje eliminado':'Message deleted'):m.text}</p><small>{new Date(m.sent).toLocaleString(es?'es-PR':'en-US')}{m.edited&&!m.deleted&&(es?' · Editado':' · Edited')}</small>
- {m.sender===(owner?'business':'consumer')&&!m.deleted&&!expired&&<details className="wf-chat-actions"><summary aria-label={es?'Opciones del mensaje':'Message options'}><EllipsisVertical size={14} aria-hidden="true"/></summary>
+ {m.sender===(owner?'business':'consumer')&&!m.deleted&&!expired&&<details className="wf-chat-actions wf-menu-details"><summary aria-label={es?'Opciones del mensaje':'Message options'}><EllipsisVertical size={14} aria-hidden="true"/></summary>
  {Date.now()-m.sent<=900000&&<button type="button" disabled={busy} onClick={event=>{const menu=event.currentTarget.closest('details');if(menu)menu.open=false;setEditing(m);setCorrection(m.text)}}>{es?'Editar':'Edit'}</button>}
  <button type="button" disabled={busy} onClick={()=>void change('delete',m)}>{es?'Eliminar para ambos':'Delete for both'}</button></details>}
  {editing?.id===m.id&&editing.sender===m.sender&&!m.deleted&&<div className="wf-chat-edit"><label>{es?'Editar mensaje':'Edit message'}<textarea autoFocus maxLength={2000} value={correction} onChange={e=>setCorrection(e.target.value)}/></label><button disabled={busy||!correction.trim()} onClick={()=>void change('edit',m)}>{es?'Guardar':'Save'}</button><button disabled={busy} onClick={()=>setEditing(null)}>{es?'Cancelar':'Cancel'}</button></div>}
@@ -92,7 +93,7 @@ export default function MarketplaceChat({slug,siteId,businesses,lang,initialThre
 
 function ClearControl({consumer,es,children}:{consumer:boolean;es:boolean;children:React.ReactNode}){
  if(!consumer)return children
- return <details className="cc-thread-menu">
+ return <details className="cc-thread-menu wf-menu-details">
   <summary>{es?'Opciones del chat':'Chat options'}<ChevronDown size={16}/></summary>
   {children}
  </details>

@@ -1,0 +1,51 @@
+/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/smooth-termite-31
+MIT License, Copyright (c) 00Kubi (Kubi) */
+
+/* Shared between the React controls and the vs-prompt shadow root. */
+.factory-motion-surface { position: relative; }
+.factory-motion-surface[data-activated],
+input:checked + .factory-motion-surface { animation: factory-radio-select .3s ease; }
+@keyframes factory-radio-select {
+  0% { transform: scale(.95); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+.factory-motion-surface[data-activated]::before,
+.factory-motion-surface[data-activated]::after,
+input:checked + .factory-motion-surface::before,
+input:checked + .factory-motion-surface::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--factory-radio-particle, var(--factory-accent, #78a7e4));
+  opacity: 0;
+  pointer-events: none;
+  animation: factory-radio-particles .5s ease forwards;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.factory-motion-surface[data-activated]::before,
+input:checked + .factory-motion-surface::before {
+  top: -8px;
+  --direction: -10px;
+}
+.factory-motion-surface[data-activated]::after,
+input:checked + .factory-motion-surface::after {
+  bottom: -8px;
+  --direction: 10px;
+}
+@keyframes factory-radio-particles {
+  0% { opacity: 0; transform: translateX(-50%) translateY(0); }
+  50% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) translateY(var(--direction)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .factory-motion-surface[data-activated],
+  .factory-motion-surface[data-activated]::before,
+  .factory-motion-surface[data-activated]::after,
+  input:checked + .factory-motion-surface,
+  input:checked + .factory-motion-surface::before,
+  input:checked + .factory-motion-surface::after { animation: none; }
+}

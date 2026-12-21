@@ -1,3 +1,4 @@
+import {factoryLanguage,factoryTheme,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'vite'
@@ -19,6 +20,7 @@ const now=new Date().toISOString()
 const records=[{transactionId:'qa-order',kind:'order',customer:{name:'Isolated fixture',email:'customer@example.invalid'},amountTotal:1234567,refundedAmount:10000,paymentStatus:'partially_refunded',status:'confirmed',createdAt:now},{transactionId:'qa-booking',kind:'booking',customer:{name:'Isolated fixture',email:'customer@example.invalid'},amountTotal:20000,paymentStatus:'paid',status:'confirmed',createdAt:now,start:new Date(Date.now()+86400000).toISOString()}]
 const revenue={available:true,complete:true,mode:'test',netCents:1244567,capturedCents:1254567,refundedCents:10000,paymentCount:2,last7DaysCents:1244567,days:Array.from({length:7},(_,i)=>({date:`2026-10-0${i+1}`,netCents:i===6?1244567:0}))}
 const page=await browser.newPage({hasTouch:engine===webkit,isMobile:engine===webkit})
+page.on('dialog',dialog=>dialog.accept())
 const errors=[]
 page.on('pageerror',error=>errors.push(error.message))
 await page.route('**/.netlify/functions/**',async route=>{
@@ -86,25 +88,28 @@ try {
         await page.screenshot({path:`${output}/${path}-chart-${width}-${theme}-${process.env.QA_ENGINE||'chromium'}.png`})
       }
     }
+    await page.unroute('**/api/builder-ai')
+    const reply='Isolated restaurant preview ready.'
+    await installFactoryFixture(page,()=>({language:lang,reply,business:fixtureBusiness('Phase 3 restaurant','Restaurant')}))
     await page.goto(origin+'/builder?template=brisa-cocina')
-    await page.frameLocator('iframe.wf-template-preview-frame').locator('.template-hero').waitFor()
-    await page.locator('.header .langs button').filter({hasText:new RegExp('^'+lang.toUpperCase()+'$')}).click()
-    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
-    const steps=page.locator('.wf-builder-nav button')
-    await steps.nth(1).click();assert.equal(await steps.nth(1).getAttribute('aria-current'),'step')
-    await steps.first().click()
-    const input=page.locator('.wf-builder-panel input').first()
+    await page.locator('.factory-workspace').waitFor()
+    await factoryLanguage(page,lang)
+    await factoryTheme(page,theme)
+    const input=page.locator('vs-prompt').locator('textarea')
     assert.equal(await input.evaluate(el=>getComputedStyle(el).fontSize),'16px','Prevent iPhone input zoom')
+    await factoryTurn(page,'Configure the restaurant fixture',reply)
+    await factoryView(page,'preview')
+    await page.frameLocator('iframe.wf-template-preview-frame').locator('.template-hero').waitFor()
     for(const device of ['mobile','desktop']) {
       await page.locator('.wf-device-switcher button').nth(device==='mobile'?2:0).click()
-      assert.match(await page.locator('.wf-preview-context').innerText(),device==='mobile'?/390 px/:/1280 px/)
+      assert.equal(await page.locator('.wf-device-switcher button').nth(device==='mobile'?2:0).getAttribute('aria-pressed'),'true')
       const frame=page.frames().find(frame=>frame.parentFrame())
       assert.equal(await frame.evaluate(()=>innerWidth),device==='mobile'?390:1280)
       assert(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Preview overflow')
     }
     await noOverflow(`builder/${width}/${theme}/${lang}`)
-    if([390,1440].includes(width)&&lang==='en')await page.locator('.wf-builder-app').screenshot({path:`${output}/builder-${width}-${theme}-${process.env.QA_ENGINE||'chromium'}.png`})
-    console.log('PASS phase3',process.env.QA_ENGINE||'chromium',width,theme,lang,'charts, exact values, keyboard, filters, Builder steps and viewport')
+    if([390,1440].includes(width)&&lang==='en')await page.locator('.factory-workspace').screenshot({path:`${output}/builder-${width}-${theme}-${process.env.QA_ENGINE||'chromium'}.png`})
+    console.log('PASS phase3',process.env.QA_ENGINE||'chromium',width,theme,lang,'charts, exact values, keyboard, filters, Factory composer and viewport')
   }
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto(origin+'/client-admin')
@@ -113,3 +118,4 @@ try {
   assert.deepEqual(errors,[])
   console.log('PASS reduced motion and no JavaScript exceptions')
 } finally {await browser.close();await server.close()}
+

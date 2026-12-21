@@ -5,6 +5,8 @@ import "@fontsource/poppins/latin-500.css";
 import "@fontsource/poppins/latin-600.css";
 import "@fontsource/poppins/latin-700.css";
 import css from "./kit.css?inline";
+import menuCss from "../dropdown-motion.css?inline";
+import MenuBurger from "../MenuBurger";
 import "./integration.css";
 import Background from "./Background";
 import { useWebFactoryTheme } from "../theme";
@@ -22,7 +24,7 @@ import {
   DEFAULT_APPEARANCE,
 } from "../../shared/dashboard-appearance.mjs";
 
-import { Activity, ArrowDownAZ, CalendarCheck, Grid2X2, Menu } from "lucide-react";
+import { Activity, ArrowDownAZ, CalendarCheck, Grid2X2 } from "lucide-react";
 import { portalIcons } from "../glassy-dashboard/portal-icons";
 
 const colors = [
@@ -276,20 +278,21 @@ export default function Workspace(p) {
         createPortal(
           <>
             <style>{css}</style>
+            <style>{menuCss}</style>
             <div className="g-app" style={{ ...skin, zoom: scale }}>
               <Background src={wallpaper} />
               <header className="g-topbar">
                 <div className="g-topbar__side">
                   <IconButton
-                    variant="glass"
+                    variant="ghost"
                     size="lg"
-                    icon={Menu}
-                    className={"gd-menu-toggle " + p.mobileToggleClass}
+                    className={"gd-menu-toggle wf-menu-trigger " + p.mobileToggleClass}
                     aria-expanded={p.isExpanded}
                     aria-controls={p.navigationId}
+                    data-wf-menu-motion={prefs.motion>0?undefined:"off"}
                     label={tr("All modules", "Todos los módulos")}
                     onClick={openMenu}
-                  />
+                  ><MenuBurger /></IconButton>
                   <IconButton
                     variant="glass"
                     size="lg"
@@ -775,7 +778,8 @@ export default function Workspace(p) {
                   )}
                 </div>
               </div>
-              <dialog ref={notificationDialog} className="g-notifications"
+              <dialog ref={notificationDialog} className="g-notifications wf-dropdown-dialog"
+                data-wf-menu-motion={prefs.motion>0?undefined:"off"}
                 aria-label={tr("Activity notifications", "Notificaciones de actividad")}
                 onClose={() => notificationRequest.current?.abort()}>
                 <div className="g-pop-head">
@@ -849,7 +853,8 @@ export default function Workspace(p) {
               <dialog
                 ref={dialog}
                 id={p.navigationId}
-                className="gd-navigation"
+                className="gd-navigation wf-dropdown-dialog"
+                data-wf-menu-motion={prefs.motion>0?undefined:"off"}
                 aria-label={tr("All modules", "Todos los módulos")}
                 onCancel={() => p.onExpandedChange(false)}
                 onClose={() => p.onExpandedChange(false)}

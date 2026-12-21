@@ -1,4 +1,4 @@
-import {showBuilderPreview} from './qa-workspace-navigation.mjs'
+import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import {createServer,preview} from 'vite'
 import {chromium} from 'playwright'
@@ -20,6 +20,24 @@ try{
    await page.goto('http://127.0.0.1:5191/templates/'+config.slug)
    await page.locator('.template-hero h1').waitFor()
    await page.locator('.template-languages button').filter({hasText:lang.toUpperCase()}).click()
+   const menuTrigger=page.locator('.template-menu-button'),menuNav=page.locator('#template-main-nav')
+   if(lang==='en'){
+    assert.equal(await menuTrigger.locator('.wf-menu-burger > span').count(),3)
+    assert.ok(await menuTrigger.evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>=44&&r.height>=44&&s.borderTopWidth==='0px'&&s.backgroundColor==='rgba(0, 0, 0, 0)'}))
+    assert.equal(await menuNav.getAttribute('inert'),'')
+    await menuTrigger.press('Enter')
+    await menuNav.waitFor({state:'visible'})
+    await page.waitForFunction(()=>{const nav=document.getElementById('template-main-nav');return nav&&getComputedStyle(nav).opacity==='1'})
+    assert.equal(await menuNav.getAttribute('inert'),null)
+    assert.ok(await menuNav.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}))
+    await page.keyboard.press('Escape')
+    await menuNav.waitFor({state:'hidden'})
+    assert.ok(await menuTrigger.evaluate(el=>document.activeElement===el))
+   }else{
+    assert.equal(await menuTrigger.isVisible(),false)
+    assert.equal(await menuNav.isVisible(),true,'Desktop template navigation remains visible')
+    assert.equal(await menuNav.getAttribute('inert'),null)
+   }
    assert.equal(await page.locator('.template-location-map iframe').count(),0,'No Google iframe before an explicit choice');await page.locator('.template-map-consent button').click();assert.equal(await page.locator('.template-location-map iframe').count(),1,'Demo includes sample map')
    assert.equal(await page.locator('.template-header-actions .template-cart-button').count(),config.cartEnabled?1:0)
    assert.equal(await page.locator('.template-hero-actions .template-solid').count(),config.bookingEnabled?1:0,`${config.slug}/${lang}: hero reservation action`)
@@ -92,18 +110,24 @@ try{
     await page.locator('.wf-buyer-receipt>header button').click()
    }
    assert.equal(await page.locator('.template-demo-contact').count(),0)
+   await installFactoryFixture(page,body=>{
+    const state=body.current
+    assert.equal(state.design.templateSlug,config.slug)
+    assert.equal(state.business.category,base.category)
+    assert.equal(state.features.products,base.items.some(item=>item.type==='product'))
+    assert.equal(state.features.services,base.items.some(item=>item.type!=='product'))
+    assert.equal(state.features.bookings,base.bookingEnabled)
+    assert.equal(state.features.cart,base.cartEnabled)
+    assert.equal(state.features.form,false)
+    assert.deepEqual(state.catalog,[]);assert.deepEqual(state.team,[])
+    return {language:lang,reply:'Template defaults verified.',business:fixtureBusiness('Isolated template fixture',base.category)}
+   })
    await page.goto('http://127.0.0.1:5191/builder?template='+config.slug)
-   await page.locator('.wf-builder-app').waitFor();await showBuilderPreview(page)
-   await page.locator('iframe').waitFor()
-   await page.waitForFunction(slug=>JSON.parse(localStorage.getItem('webfactory-v3-builder-draft')||'{}').design?.templateSlug===slug,config.slug)
-   const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('webfactory-v3-builder-draft')))
-   assert.equal(state.business.category,base.category)
-   assert.equal(state.features.products,base.items.some(item=>item.type==='product'))
-   assert.equal(state.features.services,base.items.some(item=>item.type!=='product'))
-   assert.equal(state.features.bookings,base.bookingEnabled)
-   assert.equal(state.features.cart,base.cartEnabled)
-   assert.equal(state.features.form,false)
-   assert.deepEqual(state.catalog,[]);assert.deepEqual(state.team,[])
+   await page.locator('.factory-workspace').waitFor()
+   await factoryTurn(page,'Confirm template defaults','Template defaults verified.')
+   await factoryView(page,'preview')
+   await page.frameLocator('iframe.wf-template-preview-frame').locator('.template-site').waitFor()
+   assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
    checked++
    if(checked%10===0)console.log(`Completed ${checked}/${cases.length*2} functional cases`)
   }catch(error){console.error('Template function failure',JSON.stringify({slug:config.slug,lang,url:page.url(),headings:await page.locator('.template-hero h1').allTextContents().catch(()=>[]),hero:await page.locator('.template-hero-actions').allInnerTexts().catch(()=>[])}));throw error}finally{await browser.close()}
@@ -111,12 +135,30 @@ try{
  const preservedBrowser=await launch()
  try{
   const page=await preservedBrowser.newPage()
-  await page.addInitScript(()=>localStorage.setItem('webfactory-v3-builder-draft',JSON.stringify({business:{name:'Existing business',category:'Barber'},features:{products:false,services:true,cart:false,bookings:false,calendar:false,form:true},catalog:[{id:'own-service',type:'service',name:'Own service',price:20,requiresAppointment:false,duration:30}],team:[{id:'own-team',name:'Own team',role:'Professional',serviceIds:['own-service']}]})))
-  await page.goto('http://127.0.0.1:5191/builder?template=luna-market')
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('webfactory-v3-builder-draft')||'{}').design?.templateSlug==='luna-market')
-  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('webfactory-v3-builder-draft')))
-  assert.equal(saved.business.category,'Barber');assert.equal(saved.features.cart,false);assert.equal(saved.features.products,false);assert.equal(saved.features.bookings,false);assert.equal(saved.features.form,true)
-  assert.equal(saved.catalog[0].id,'own-service');assert.equal(saved.team[0].id,'own-team')
+  await page.addInitScript(()=>{if(window===window.top)localStorage.setItem('webfactory-v3-builder-draft',JSON.stringify({business:{name:'Stale browser draft'},catalog:[{id:'stale'}]}))})
+  let ownCatalogId,ownTeamId
+  await installFactoryFixture(page,(body,turn)=>{
+   const state=body.current
+   if(turn===1){
+    assert.equal(state.business.name,'','Old persisted draft is not resurrected')
+    assert.deepEqual(state.catalog,[])
+    return {reply:'Own configuration saved.',business:fixtureBusiness('Existing business','Barber'),features:{products:false,services:true,cart:false,bookings:false,calendar:false,form:true},catalog:[{type:'service',nameEn:'Own service',nameEs:'Own service',descriptionEn:'Fixture',descriptionEs:'Fixture',price:20,requiresAppointment:false,duration:30}],team:[{name:'Own team',roleEn:'Professional',roleEs:'Professional',serviceIndexes:[0]}]}
+   }
+   if(turn===2){
+    ownCatalogId=state.catalog[0].id;ownTeamId=state.team[0].id
+    return {reply:'Template changed.',design:{templateSlug:'luna-market'}}
+   }
+   assert.equal(turn,3)
+   assert.equal(state.design.templateSlug,'luna-market')
+   assert.equal(state.business.category,'Barber');assert.equal(state.features.cart,false);assert.equal(state.features.products,false);assert.equal(state.features.bookings,false);assert.equal(state.features.form,true)
+   assert.equal(state.catalog[0].id,ownCatalogId);assert.equal(state.team[0].id,ownTeamId);assert.deepEqual(state.team[0].serviceIds,[ownCatalogId])
+   return {reply:'Own configuration retained.'}
+  })
+  await page.goto('http://127.0.0.1:5191/builder?template=northline-barber')
+  await factoryTurn(page,'Create my own configuration','Own configuration saved.')
+  await factoryTurn(page,'Change only the template','Template changed.')
+  await factoryTurn(page,'Confirm my own items and team','Own configuration retained.')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
  }finally{await preservedBrowser.close()}
  assert.equal(checked,cases.length*2,'Every requested template and language completed')
  console.log(`Template functions: ${checked} template/language cases passed; commerce actions, employee preselection and fresh Builder defaults verified`)

@@ -1,4 +1,5 @@
 import {ExpandSearch} from './ConsumerControls'
+import './dropdown-motion.css'
 import {MessagesSquare} from 'lucide-react'
 import {elasticList,SwipeThread} from './InboxGestures'
 import {currentVisit} from './marketplace-audience'
@@ -65,7 +66,7 @@ export default function MessageInbox({threads,recipients,siteId,es,loaded,open,p
       <button type="button" aria-pressed={editing} onClick={()=>setEditing(!editing)}>{editing?tr('Done','Listo'):tr('Edit','Editar')}</button>
       <button className="wf-message-icon" type="button" aria-label={tr('Filter conversations','Filtrar conversaciones')} ref={filterButton} aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}><ListFilter size={18}/></button>
     </div>}
-    {showFilters&&<div className="wf-inbox-filters">{[['all',tr('All','Todas')],['unread',tr('Unread','Sin leer')],['pinned',tr('Pinned','Fijadas')]].map(([key,label])=><button key={key} aria-pressed={filter===key} onClick={()=>{setFilter(key);setShowFilters(false)}}>{label}</button>)}</div>}
+    {showFilters&&<div className="wf-inbox-filters wf-dropdown-enter">{[['all',tr('All','Todas')],['unread',tr('Unread','Sin leer')],['pinned',tr('Pinned','Fijadas')]].map(([key,label])=><button key={key} aria-pressed={filter===key} onClick={()=>{setFilter(key);setShowFilters(false)}}>{label}</button>)}</div>}
     {editing&&<small>{tr('Select conversations to pin or unpin during this visit.','Selecciona conversaciones para fijarlas o soltarlas durante esta visita.')}</small>}
     {editing&&pins.length>0&&<div className="wf-pin-stack" role="status">
       {pins.slice(-3).map(t=><span className="wf-chat-avatar" aria-hidden="true" key={t.id}>{Array.from(t.name)[0]}</span>)}

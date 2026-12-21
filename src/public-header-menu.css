@@ -4,15 +4,19 @@
   min-height: 44px; min-width: 44px;
 }
 .wf-public-menu > button { display: grid; place-items: center; padding: 0; }
-.wf-public-dropdown:not([hidden]) { display: grid; }
 .wf-public-dropdown {
   position: absolute; z-index: 10; inset-inline-end: 0; top: calc(100% + 4px);
+  display: grid; gap: 4px;
+  box-shadow: 0 12px 28px rgb(7 13 26 / 20%);
   width: min(17rem, calc(100vw - 2rem)); padding: 8px 14px;
   max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain;
   background: var(--mk-canvas,var(--hp-panel)); color: var(--mk-text,var(--hp-text));
   border: 1px solid var(--mk-line,var(--hp-line)); border-radius: 12px;
 }
 .wf-public-dropdown > div { display: grid; }
+.wf-public-dropdown:has(> .wf-public-menu-preference) > [role=navigation] { padding-bottom: 4px; border-bottom: 1px solid var(--mk-line,var(--hp-line,#aebdd1)); }
+.wf-public-dropdown > [role=navigation] > :is(a,button) { border-radius: 8px; justify-content: flex-start; }
+.wf-public-dropdown > [role=navigation] > :is(a,button):is(:hover,:focus-visible) { background: color-mix(in srgb,currentColor 9%,transparent); }
 .wf-public-dropdown a, .wf-public-dropdown button {
   display: flex; align-items: center; min-height: 44px; padding: 0 8px; color: inherit; text-decoration: none;
 }
@@ -52,6 +56,8 @@ MIT License, Copyright (c) cbolson (Chris Bolson) */
   --track: #000;
   --slider: #fff;
   --pad: 4px;
+  --pad-y: var(--pad);
+  --track-inset: 0px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   position: relative;
@@ -95,20 +101,20 @@ html[data-wf-theme="light"] .wf-menu-language {
 }
 .wf-menu-language::before {
   background: var(--slider);
-  inset: var(--pad) 50% var(--pad) var(--pad);
+  inset: var(--pad-y) 50% var(--pad-y) var(--pad);
   transition: inset 500ms cubic-bezier(.47,1.64,.41,.8), background-color 500ms ease-in-out;
   z-index: -1;
   box-shadow: inset 0 1px 1px rgb(0 0 0 / 30%), 0 1px rgb(255 255 255 / 30%);
 }
 .wf-menu-language::after {
   background: var(--track);
-  inset: 0;
+  inset: var(--track-inset) 0;
   z-index: -2;
   box-shadow: 0 0 0 1px var(--slider);
   transition: inset 150ms ease-in-out;
 }
 .wf-menu-language:focus-within::after { inset: -.25rem; }
-.wf-menu-language:has(input:checked)::before { inset: var(--pad) var(--pad) var(--pad) 50%; }
+.wf-menu-language:has(input:checked)::before { inset: var(--pad-y) var(--pad) var(--pad-y) 50%; }
 .wf-menu-language > span:last-of-type,
 .wf-menu-language > input:checked + span { opacity: .75; }
 .wf-menu-language > input:checked ~ span:last-of-type { opacity: 1; }
@@ -119,9 +125,70 @@ html[data-wf-theme="light"] .wf-menu-language {
     transition-delay: 0ms;
     transition-duration: 100ms;
   }
-  .wf-menu-language:has(input:checked):hover::before { inset: var(--pad) var(--pad) var(--pad) 45%; }
-  .wf-menu-language:has(input:not(:checked)):hover::before { inset: var(--pad) 45% var(--pad) var(--pad); }
+  .wf-menu-language:has(input:checked):hover::before { inset: var(--pad-y) var(--pad) var(--pad-y) 45%; }
+  .wf-menu-language:has(input:not(:checked)):hover::before { inset: var(--pad-y) 45% var(--pad-y) var(--pad); }
 }
 @media (prefers-reduced-motion: reduce) {
   .wf-menu-language::before, .wf-menu-language::after, .wf-menu-language > span { transition: none; }
 }
+
+
+/* Factory AI: only the outer platform header uses the public disclosure menu. */
+.factory-creation-route > .header .wf-public-menu > button{width:44px;height:44px;border:0;border-radius:0;color:#eef4ff;background:transparent;box-shadow:none}
+.factory-creation-route > .header .wf-public-dropdown{width:min(16rem,calc(100vw - 2rem));padding:8px 12px;gap:4px;background:#0e1829;color:#eef4ff;border-color:#33435c;box-shadow:0 12px 28px #070d1a33}
+.factory-creation-route > .header .wf-public-dropdown > [role=navigation]{padding-bottom:4px;border-bottom:1px solid #33435c}
+.factory-creation-route > .header .wf-public-dropdown > [role=navigation] > a{border-radius:8px;font-size:inherit;justify-content:flex-start}
+.factory-creation-route > .header .wf-public-dropdown > [role=navigation] > a:is(:hover,:focus-visible){background:rgb(128 148 175 / 14%)}
+
+[data-wf-theme=light] .factory-creation-route > .header .wf-public-dropdown > [role=navigation]{border-color:#d9e3f0}
+[data-wf-theme=light] .factory-creation-route > .header .wf-public-dropdown{background:#fff;color:#0f1f36;border-color:#9eafc4}
+[data-wf-theme=light] .factory-creation-route > .header .wf-public-menu > button{color:#0f1f36}
+
+/* Dropdown preferences share a 76×36px visible track and 44px touch target.
+   Both retain the original switch artwork, checked states and transitions. */
+.wf-public-dropdown .wf-public-menu-preference {
+  --switch-width: 76px;
+  --switch-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px;
+  min-height: 48px;
+}
+.wf-public-dropdown .wf-public-menu-preference .wf-menu-language {
+  --pad-y: 8px;
+  --track-inset: 4px;
+  width: var(--switch-width);
+  min-height: 44px;
+  margin: 0;
+  flex: none;
+  font-size: 13px;
+}
+.wf-public-dropdown .wf-public-menu-preference .wf-menu-language > span { padding: 0; }
+.wf-public-dropdown .wf-public-menu-preference .wf-menu-language::after {
+  box-shadow: inset 0 0 0 1px var(--slider);
+}
+.wf-public-dropdown .wf-public-menu-preference .wf-menu-language:focus-within::after {
+  inset: var(--track-inset) 0;
+}
+.wf-public-dropdown .wf-public-menu-preference .wf-menu-language:has(input:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.wf-public-dropdown .wf-public-menu-preference .wf-mode-pair {
+  width: var(--switch-width);
+}
+.wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span {
+  width: var(--switch-width);
+  height: var(--switch-height);
+}
+.wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span::before,
+.wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span::after {
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+}
+.wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span::before { left: 4px; }
+.wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span::after { top: 4px; right: 4px; }
+
