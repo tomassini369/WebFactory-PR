@@ -1,3 +1,5 @@
+/* From Uiverse.io by Galahhad - https://uiverse.io/Galahhad/old-falcon-43
+MIT License, Copyright (c) https://mockapi.io/ */
 .wf-public-menu { position: relative; flex: none; }
 .wf-public-menu > button, .wf-public-dropdown button {
   border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
@@ -52,6 +54,8 @@ MIT License, Copyright (c) cbolson (Chris Bolson) */
   --track: #000;
   --slider: #fff;
   --pad: 4px;
+  --pad-y: var(--pad);
+  --track-inset: 0px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   position: relative;
@@ -95,20 +99,20 @@ html[data-wf-theme="light"] .wf-menu-language {
 }
 .wf-menu-language::before {
   background: var(--slider);
-  inset: var(--pad) 50% var(--pad) var(--pad);
+  inset: var(--pad-y) 50% var(--pad-y) var(--pad);
   transition: inset 500ms cubic-bezier(.47,1.64,.41,.8), background-color 500ms ease-in-out;
   z-index: -1;
   box-shadow: inset 0 1px 1px rgb(0 0 0 / 30%), 0 1px rgb(255 255 255 / 30%);
 }
 .wf-menu-language::after {
   background: var(--track);
-  inset: 0;
+  inset: var(--track-inset) 0;
   z-index: -2;
   box-shadow: 0 0 0 1px var(--slider);
   transition: inset 150ms ease-in-out;
 }
 .wf-menu-language:focus-within::after { inset: -.25rem; }
-.wf-menu-language:has(input:checked)::before { inset: var(--pad) var(--pad) var(--pad) 50%; }
+.wf-menu-language:has(input:checked)::before { inset: var(--pad-y) var(--pad) var(--pad-y) 50%; }
 .wf-menu-language > span:last-of-type,
 .wf-menu-language > input:checked + span { opacity: .75; }
 .wf-menu-language > input:checked ~ span:last-of-type { opacity: 1; }
@@ -119,8 +123,8 @@ html[data-wf-theme="light"] .wf-menu-language {
     transition-delay: 0ms;
     transition-duration: 100ms;
   }
-  .wf-menu-language:has(input:checked):hover::before { inset: var(--pad) var(--pad) var(--pad) 45%; }
-  .wf-menu-language:has(input:not(:checked)):hover::before { inset: var(--pad) 45% var(--pad) var(--pad); }
+  .wf-menu-language:has(input:checked):hover::before { inset: var(--pad-y) var(--pad) var(--pad-y) 45%; }
+  .wf-menu-language:has(input:not(:checked)):hover::before { inset: var(--pad-y) 45% var(--pad-y) var(--pad); }
 }
 @media (prefers-reduced-motion: reduce) {
   .wf-menu-language::before, .wf-menu-language::after, .wf-menu-language > span { transition: none; }
@@ -133,9 +137,117 @@ html[data-wf-theme="light"] .wf-menu-language {
 .factory-creation-route > .header .wf-public-dropdown > [role=navigation]{padding-bottom:4px;border-bottom:1px solid #33435c}
 .factory-creation-route > .header .wf-public-dropdown > [role=navigation] > a{border-radius:8px;font-size:inherit;justify-content:flex-start}
 .factory-creation-route > .header .wf-public-dropdown > [role=navigation] > a:is(:hover,:focus-visible){background:rgb(128 148 175 / 14%)}
-.factory-creation-route > .header .wf-public-menu-preference{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;min-height:52px}
-.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language{margin:0;flex:none}
-.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language > span{padding:0 .75rem}
+
 [data-wf-theme=light] .factory-creation-route > .header .wf-public-dropdown > [role=navigation]{border-color:#d9e3f0}
 [data-wf-theme=light] .factory-creation-route > .header .wf-public-dropdown{background:#fff;color:#0f1f36;border-color:#9eafc4}
 [data-wf-theme=light] .factory-creation-route > .header .wf-public-menu > button{color:#0f1f36}
+
+/* Animated Uiverse disclosure, adapted to the existing native button and React state.
+   Preserve the invisible 44px target, with no decorative circle or background. */
+.wf-public-menu--preferences > button {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.wf-menu-burger {
+  display: block;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  transition: transform .1s ease-in-out;
+}
+.wf-menu-burger > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 2px;
+  border-radius: 3px;
+  background: currentColor;
+  transition: transform .3s;
+}
+.wf-menu-burger > span:nth-child(1) { transform: translate(-50%, calc(-50% - 7px)); }
+.wf-menu-burger > span:nth-child(2) { transform: translate(-50%, calc(-50% + 7px)); }
+.wf-menu-burger > span:nth-child(3) { transform: translate(-50%, -50%); }
+.wf-public-menu--preferences > button[aria-expanded=true] .wf-menu-burger > span:nth-child(1) { transform: translate(-50%, -50%) rotate(45deg); }
+.wf-public-menu--preferences > button[aria-expanded=true] .wf-menu-burger > span:nth-child(2) { transform: translate(-50%, -50%) rotate(-45deg); }
+.wf-public-menu--preferences > button[aria-expanded=true] .wf-menu-burger > span:nth-child(3) { transform: translate(-66px, -50%); }
+@media (hover: hover) {
+  .wf-public-menu--preferences > button:hover .wf-menu-burger { transform: scale(1.1); }
+}
+.wf-public-menu--preferences > button:active .wf-menu-burger { transform: scale(.95); }
+
+/* Visibility (rather than display) permits the original entry and exit
+   motion on Safari as well. Inert disables all closed menu interactions. */
+.wf-public-menu--preferences > .wf-public-dropdown {
+  transform-origin: top right;
+  transform: scale(.8);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .1s ease-in-out, opacity .1s ease-in-out, visibility .1s ease-in-out;
+}
+.wf-public-menu--preferences > .wf-public-dropdown[aria-hidden=false] {
+  transform: scale(1);
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Factory AI's preferences share a 76×36px visible track and 44px touch target.
+   Both retain the original switch artwork, checked states and transitions. */
+.factory-creation-route > .header .wf-public-menu-preference {
+  --switch-width: 76px;
+  --switch-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px;
+  min-height: 48px;
+}
+.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language {
+  --pad-y: 8px;
+  --track-inset: 4px;
+  width: var(--switch-width);
+  min-height: 44px;
+  margin: 0;
+  flex: none;
+  font-size: 13px;
+}
+.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language > span { padding: 0; }
+.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language::after {
+  box-shadow: inset 0 0 0 1px var(--slider);
+}
+.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language:focus-within::after {
+  inset: var(--track-inset) 0;
+}
+.factory-creation-route > .header .wf-public-menu-preference .wf-menu-language:has(input:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.factory-creation-route > .header .wf-public-menu-preference .wf-mode-pair {
+  width: var(--switch-width);
+}
+.factory-creation-route > .header .wf-public-menu-preference .wf-mode-pair > span {
+  width: var(--switch-width);
+  height: var(--switch-height);
+}
+.factory-creation-route > .header .wf-public-menu-preference .wf-mode-pair > span::before,
+.factory-creation-route > .header .wf-public-menu-preference .wf-mode-pair > span::after {
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+}
+.factory-creation-route > .header .wf-public-menu-preference .wf-mode-pair > span::before { left: 4px; }
+.factory-creation-route > .header .wf-public-menu-preference .wf-mode-pair > span::after { top: 4px; right: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-menu-burger, .wf-menu-burger > span,
+  .wf-public-menu--preferences > .wf-public-dropdown { transition: none; }
+  .wf-menu-burger, .wf-public-menu--preferences > button:is(:hover,:active) .wf-menu-burger { transform: none; }
+}
