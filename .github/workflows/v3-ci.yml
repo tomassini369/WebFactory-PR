@@ -499,6 +499,7 @@ jobs:
             sleep 1
           done
           python scripts/browser-builder-redesign.py --base http://127.0.0.1:5444 --widths 390 1440 --faults --out /tmp/builder-audit-regressions
+          for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-conversation-smoke.mjs; done
       - name: Keep preview-only notices in review deployments
         env:
           CONTEXT: deploy-preview
@@ -878,4 +879,5 @@ jobs:
           fi
           test "$link_chromium_result" -eq 0
           test "$link_webkit_result" -eq 0
+
 

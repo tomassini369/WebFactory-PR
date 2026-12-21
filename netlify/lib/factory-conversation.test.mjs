@@ -1,0 +1,33 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import handler,{sanitizeFactoryProposal} from '../functions/builder-ai.mjs'
+import {cleanupExpiredBuilderAssets} from './builder-draft-expiry.mjs'
+test('conversational patch preserves unspecified design and rejects arbitrary fields',()=>{
+ const result=sanitizeFactoryProposal({language:'es',reply:'¿Nombre?',design:{primary:'#112233',templateSlug:'made-up',style:'unknown'},business:{slug:'mi-negocio',password:'secret'},features:{calendar:true,admin:true},payments:{stripe:{connected:true},methods:{stripe:true}},removeCatalog:['known',null]}, {partial:true})
+ assert.deepEqual(result.design,{primary:'#112233'})
+ assert.equal(result.language,'es')
+ assert.equal(result.business.slug,'mi-negocio')
+ assert.equal(result.business.password,undefined)
+ assert.deepEqual(result.features,{calendar:true})
+ assert.deepEqual(result.payments,{methods:{stripe:true}})
+ assert.deepEqual(result.removeCatalog,['known'])
+})
+test('an empty conversation patch does not reset existing template or colors',()=>assert.deepEqual(sanitizeFactoryProposal({reply:'Okay'},{partial:true}).design,{}))
+test('cross origin request is denied before contacting the provider',async()=>{
+ const res=await handler(new Request('https://example.invalid/api/builder-ai',{method:'POST',headers:{origin:'https://other.invalid'},body:'{}'}))
+ assert.equal(res.status,403)
+})
+test('one word responses are accepted for conversation but not legacy prompt',async()=>{
+ const old=await handler(new Request('https://example.invalid/api/builder-ai',{method:'POST',body:JSON.stringify({prompt:'Sí'})}))
+ assert.equal(old.status,400)
+ // Avoid invoking provider in the test: unset both provider env variables only for this invocation.
+ const before=process.env.ANTHROPIC_API_KEY;delete process.env.ANTHROPIC_API_KEY
+ try{const res=await handler(new Request('https://example.invalid/api/builder-ai',{method:'POST',body:JSON.stringify({mode:'conversation',prompt:'Sí'})}));assert.equal(res.status,503)}
+ finally{if(before!==undefined)process.env.ANTHROPIC_API_KEY=before}
+})
+test('only expired staging keys are deleted; unknown or recent metadata survives',async()=>{
+ const keys=['drafts/12345678901234567890/old','drafts/12345678901234567890/new','drafts/12345678901234567890/unknown','sites/123/file']
+ const deleted=[];const now=Date.parse('2026-12-21T12:00:00Z')
+ const store={async *list(){yield {blobs:keys.map(key=>({key}))}},async getMetadata(key){return {metadata:{uploadedAt:key.endsWith('/old')?'2026-12-19T12:00:00Z':key.endsWith('/new')?'2026-12-21T11:00:00Z':''}}},async delete(key){deleted.push(key)}}
+ assert.equal(await cleanupExpiredBuilderAssets(store,now),1);assert.deepEqual(deleted,[keys[0]])
+})

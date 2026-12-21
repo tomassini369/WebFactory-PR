@@ -1,27 +1,87 @@
 import {useWorkspaceFetch} from './training/workspace-services'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { BuilderState } from './WebFactoryBuilder'
-import { templateConfigs } from './templateData'
+import { templateConfigs, templateVisualStyle } from './templateData'
+import {templateCapabilities,usesTemplateCapabilities} from './templateCapabilities'
 
 type Language='es'|'en'
 type ItemType='product'|'service'
-type Proposal={
+export type Proposal={
   summaryEn:string
   summaryEs:string
-  business:{nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
-  design:{templateSlug:string;customLayout:'split'|'centered'|'editorial'|'showcase';style:'Modern'|'Luxury'|'Minimal'|'Bold';primary:string;secondary:string;sectionOrder:string[]}
+  business:{slug?:string;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
+  design:Partial<BuilderState['design']>
   features:Record<string,boolean>
-  catalog:Array<{type:ItemType;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;price:number;requiresAppointment:boolean;duration:number}>
+  catalog:Array<{id?:string;type:ItemType;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;price:number;requiresAppointment:boolean;duration:number}>
   hours?:BuilderState['hours']
   payments?:Partial<Omit<BuilderState['payments'],'ath'|'inPerson'>> & {ath?:{publicPath?:string};inPerson?:{instructions?:string}}
   policies?:Partial<NonNullable<BuilderState['business']['policies']>>
   questions?:string[]
-  team:Array<{name:string;roleEn:string;roleEs:string;serviceIndexes:number[];schedule?:BuilderState['hours']}>
+  language?:Language
+  reply?:string
+  removeCatalog?:string[]
+  removeTeam?:string[]
+  mediaAssignments?:Array<{index:number;target:string}>
+  team:Array<{id?:string;name:string;roleEn:string;roleEs:string;serviceIndexes:number[];schedule?:BuilderState['hours']}>
 }
 
 const categories=[...new Set([...templateConfigs.map((template)=>template.category),'Other'])]
 const createId=(prefix:string)=>`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`
 const uniqueMatch=(items:any[],predicate:(item:any)=>boolean)=>{const matches=items.filter(predicate);return matches.length===1?matches[0]:undefined}
+
+export function applyFactoryProposal(state:BuilderState,proposal:Proposal,lockedEmail=false,conversation=false):BuilderState {
+    const generatedCatalog=proposal.catalog.map((item)=>({
+      id:(state.catalog.find((existing:any)=>existing.id===item.id)?.id||uniqueMatch(state.catalog,(existing:any)=>existing.type===item.type&&String(existing.nameEn||existing.name||'').toLowerCase()===(item.nameEn||item.nameEs).toLowerCase())?.id)||createId(item.type),type:item.type,name:item.nameEn||item.nameEs,nameEn:item.nameEn,nameEs:item.nameEs,
+      price:item.price,description:item.descriptionEn||item.descriptionEs,descriptionEn:item.descriptionEn,
+      descriptionEs:item.descriptionEs,requiresAppointment:item.type==='service'&&item.requiresAppointment,
+      duration:item.type==='service'?item.duration:0,
+    }))
+    const generatedTeam=proposal.team.map((member)=>({
+      id:(state.team.find((existing:any)=>existing.id===member.id)?.id||uniqueMatch(state.team,(existing:any)=>String(existing.name||'').toLowerCase()===member.name.toLowerCase())?.id)||createId('employee'),name:member.name,role:member.roleEn||member.roleEs,roleEn:member.roleEn,roleEs:member.roleEs,
+      ...(member.schedule?{schedule:{...state.hours,...proposal.hours,...member.schedule}}:{}),
+      serviceIds:member.serviceIndexes.map((index)=>generatedCatalog[index]?.id).filter(Boolean),
+    }))
+    const template=templateConfigs.find((entry)=>entry.slug===proposal.design.templateSlug)
+    const current=state
+    const oldTemplate=templateConfigs.find(entry=>entry.slug===current.design.templateSlug)
+    const templateFeatureDefaults=template&&template.slug!==current.design.templateSlug&&!current.catalog.length&&!current.team.length&&(!oldTemplate||usesTemplateCapabilities(current.features,templateCapabilities(oldTemplate)))?templateCapabilities(template):{}
+    {
+      const methods={...current.payments.methods,...proposal.payments?.methods}
+      const paymentPatch={...proposal.payments,methods}
+      if(paymentPatch.productPayment==='in_person'&&!methods.inPerson)delete paymentPatch.productPayment
+      if(paymentPatch.bookingPayment==='in_person'&&!methods.inPerson)delete paymentPatch.bookingPayment
+      const name=proposal.business.nameEn||proposal.business.nameEs||current.business.name||''
+      const contact=Object.fromEntries(['contactName','phone','whatsapp','email','address','mapsUrl','instagram','facebook','x'].filter(key=>!(key==='email'&&lockedEmail)&&Boolean((proposal.business as any)[key])).map(key=>[key,(proposal.business as any)[key]]))
+      return ({
+
+      ...current,
+      business:{
+        ...current.business,
+        ...contact,
+        name,
+        slug:proposal.business.slug||current.business.slug||name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64),
+        policies:{privacy:'',terms:'',refund:'',...current.business.policies,...proposal.policies},
+        nameEn:proposal.business.nameEn||current.business.nameEn,
+        nameEs:proposal.business.nameEs||current.business.nameEs,
+        description:proposal.business.descriptionEn||current.business.description,
+        descriptionEn:proposal.business.descriptionEn||current.business.descriptionEn,
+        descriptionEs:proposal.business.descriptionEs||current.business.descriptionEs,
+        category:categories.includes(proposal.business.category)?proposal.business.category:current.business.category,
+      },
+      design:{
+        ...current.design,
+        ...(template&&template.slug!==current.design.templateSlug?{primary:template.dark,secondary:template.accent,style:({modern:"Modern",luxury:"Luxury",minimal:"Minimal",bold:"Bold"} as const)[templateVisualStyle(template.category)],templateOverrides:[]}:{}),
+        ...proposal.design,
+        ...(conversation?{templateOverrides:[...new Set([...(template&&template.slug!==current.design.templateSlug?[]:current.design.templateOverrides||[]),...(['primary','secondary','style'] as const).filter(key=>proposal.design[key]!==undefined)])]}:{}) ,
+      },
+      features:{...current.features,...(conversation?templateFeatureDefaults:{}),...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},
+      hours:{...current.hours,...proposal.hours},
+      payments:{...current.payments,...paymentPatch,ath:{...current.payments.ath,...paymentPatch.ath},inPerson:{...current.payments.inPerson,...paymentPatch.inPerson}},
+      catalog:[...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))].filter(item=>!proposal.removeCatalog?.includes(item.id)).slice(0,100),
+      team:[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))].filter(member=>!proposal.removeTeam?.includes(member.id)).map(member=>({...member,serviceIds:member.serviceIds.filter((id:string)=>!proposal.removeCatalog?.includes(id))})).slice(0,100),
+    })}
+
+}
 
 export default function BuilderAiAssistant({state,setState,lang,preserveExisting=false,defaultOpen=false,lockedEmail=false}:{state:any;setState:Dispatch<SetStateAction<any>>;lang:Language;preserveExisting?:boolean;defaultOpen?:boolean;lockedEmail?:boolean}){
   const fetch=useWorkspaceFetch()
@@ -72,56 +132,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
 
   const apply=()=>{
     if(!proposal)return
-    const generatedCatalog=proposal.catalog.map((item)=>({
-      id:(uniqueMatch(state.catalog,(existing:any)=>existing.type===item.type&&String(existing.nameEn||existing.name||'').toLowerCase()===(item.nameEn||item.nameEs).toLowerCase())?.id)||createId(item.type),type:item.type,name:item.nameEn||item.nameEs,nameEn:item.nameEn,nameEs:item.nameEs,
-      price:item.price,description:item.descriptionEn||item.descriptionEs,descriptionEn:item.descriptionEn,
-      descriptionEs:item.descriptionEs,requiresAppointment:item.type==='service'&&item.requiresAppointment,
-      duration:item.type==='service'?item.duration:0,
-    }))
-    const generatedTeam=proposal.team.map((member)=>({
-      id:(uniqueMatch(state.team,(existing:any)=>String(existing.name||'').toLowerCase()===member.name.toLowerCase())?.id)||createId('employee'),name:member.name,role:member.roleEn||member.roleEs,roleEn:member.roleEn,roleEs:member.roleEs,
-      ...(member.schedule?{schedule:{...state.hours,...proposal.hours,...member.schedule}}:{}),
-      serviceIds:member.serviceIndexes.map((index)=>generatedCatalog[index]?.id).filter(Boolean),
-    }))
-    const template=templateConfigs.find((entry)=>entry.slug===proposal.design.templateSlug)
-    setState((current:any)=>{
-      const methods={...current.payments.methods,...proposal.payments?.methods}
-      const paymentPatch={...proposal.payments,methods}
-      if(paymentPatch.productPayment==='in_person'&&!methods.inPerson)delete paymentPatch.productPayment
-      if(paymentPatch.bookingPayment==='in_person'&&!methods.inPerson)delete paymentPatch.bookingPayment
-      const name=proposal.business.nameEn||current.business.name||proposal.business.nameEs||''
-      const contact=Object.fromEntries(['contactName','phone','whatsapp','email','address','mapsUrl','instagram','facebook','x'].filter(key=>!(key==='email'&&(lockedEmail||preserveExisting))&&Boolean((proposal.business as any)[key])).map(key=>[key,(proposal.business as any)[key]]))
-      return ({
-
-      ...current,
-      business:{
-        ...current.business,
-        ...contact,
-        name,
-        slug:current.business.slug||name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64),
-        policies:{privacy:'',terms:'',refund:'',...current.business.policies,...proposal.policies},
-        nameEn:proposal.business.nameEn||current.business.nameEn,
-        nameEs:proposal.business.nameEs||current.business.nameEs,
-        description:proposal.business.descriptionEn||current.business.description,
-        descriptionEn:proposal.business.descriptionEn||current.business.descriptionEn,
-        descriptionEs:proposal.business.descriptionEs||current.business.descriptionEs,
-        category:categories.includes(proposal.business.category)?proposal.business.category:current.business.category,
-      },
-      design:{
-        ...current.design,
-        templateSlug:template?.slug||'',
-        customLayout:proposal.design.customLayout,
-        style:proposal.design.style,
-        primary:proposal.design.primary,
-        secondary:proposal.design.secondary,
-        sectionOrder:proposal.design.sectionOrder.length?proposal.design.sectionOrder:current.design.sectionOrder,
-      },
-      features:{...current.features,...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},
-      hours:{...current.hours,...proposal.hours},
-      payments:{...current.payments,...paymentPatch,ath:{...current.payments.ath,...paymentPatch.ath},inPerson:{...current.payments.inPerson,...paymentPatch.inPerson}},
-      catalog:generatedCatalog.length?[...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))]:current.catalog,
-      team:generatedTeam.length?[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))]:current.team,
-    })})
+    setState((current:any)=>applyFactoryProposal(current,proposal,lockedEmail||preserveExisting))
     setProposal(null);setOpen(false)
   }
 
@@ -151,3 +162,4 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
     </div>}
   </section>
 }
+

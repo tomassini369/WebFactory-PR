@@ -1,6 +1,5 @@
 import { BUSINESS_WEEK } from '../shared/business-hours.mjs'
 import {requestJson} from '../shared/http-client.mjs'
-import {createDraftWriter} from '../shared/draft-writer.mjs'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import {SocialLinksEditor} from './SiteMediaEditor'
 import {businessSocialLinks} from '../shared/social-links.mjs'
@@ -12,9 +11,10 @@ import './business-policies.css'
 import type {StorefrontSite} from './ClientStorefront'
 import StorefrontPreview from './StorefrontPreview'
 import { useUnsavedChanges } from './interaction-state'
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
 import { templateConfigs, templateGroups, templateGroupForCategory, templateVisualStyle } from './templateData'
 import BuilderAiAssistant from './BuilderAiAssistant'
+import FactoryConversation from './FactoryConversation'
 import { feedback } from './feedback/feedback'
 import './builder.css'
 import './template-workspace.css'
@@ -330,10 +330,10 @@ const getDraftId = () => {
   return next
 }
 
-const uploadOrderAsset = async (file:File,itemId:string,practice=false) => {
+const uploadOrderAsset = async (file:File,itemId:string,practice=false,draftId?:string) => {
   if(practice)throw new Error('File uploads are disabled in Training. / Los archivos no se suben durante Training.')
   const form = new FormData()
-  form.append('draftId',getDraftId())
+  form.append('draftId',draftId||getDraftId())
   form.append('itemId',itemId)
   form.append('file',file)
   const result = await requestJson('/.netlify/functions/upload-builder-asset',{
@@ -998,7 +998,7 @@ function PaymentsStep({state,setState,lang}:{state:BuilderState;setState:Dispatc
   )
 }
 
-function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken,onPoliciesChange,invitationBlocked=false}:{state:BuilderState;setStep:(step:number)=>void;lang:Language;complimentaryInviteToken:string;trialInviteToken:string;onPoliciesChange:(value:{privacy:string;terms:string;refund:string})=>void;invitationBlocked?:boolean}) {
+function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken,onPoliciesChange,invitationBlocked=false,temporary}:{state:BuilderState;setStep:(step:number)=>void;lang:Language;complimentaryInviteToken:string;trialInviteToken:string;onPoliciesChange:(value:{privacy:string;terms:string;refund:string})=>void;invitationBlocked?:boolean;temporary?:{draftId:string;prepareAssets:()=>Promise<BuilderState>;onCreated:()=>void;onFinalizing:(value:boolean)=>void}}) {
   const practice=usePractice(),fetch=useWorkspaceFetch()
   const policies=state.business.policies||{privacy:'',terms:'',refund:''}
   const setPolicies=onPoliciesChange
@@ -1014,8 +1014,8 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const bookingSetupReady = !state.features.bookings || appointmentServices.every(service=>state.team.some(employee=>employee.serviceIds.includes(service.id)))
   const hoursReady=Object.values(state.hours).every(day=>!day.enabled||Boolean(day.open&&day.close&&day.open<day.close))&&state.team.every(member=>!member.schedule||Object.entries(member.schedule).every(([day,work])=>!work.enabled||Boolean(work.open&&work.close&&work.open<work.close&&state.hours[day]?.enabled&&work.open>=state.hours[day].open&&work.close<=state.hours[day].close)))
   const enabledFeatures = Object.values(state.features).filter(Boolean).length
-  const missingUpload = Boolean(state.business.logo && !state.business.logoAssetKey) ||
-    state.catalog.some((item)=>Boolean(item.image && !item.imageAssetKey))
+  const missingUpload = !temporary&&(Boolean(state.business.logo && !state.business.logoAssetKey) ||
+    state.catalog.some((item)=>Boolean(item.image && !item.imageAssetKey)))
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.business.email.trim())
   const customerReady = Boolean(state.business.name.trim() && state.business.contactName.trim() && emailValid)
   const paymentReady = Object.values(state.payments.methods).some(Boolean)
@@ -1025,15 +1025,18 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const startCheckout = async () => {
     if (practice || !canCheckout) return
     setCheckingOut(true)
+    temporary?.onFinalizing(true)
     setCheckoutError('')
     try {
-      const {logo,...business} = state.business
-      const catalog = state.catalog.map(({image,...item})=>item)
+      const finalState=temporary?await temporary.prepareAssets():state
+      const {logo,hero,gallery,...business} = finalState.business
+      const catalog = finalState.catalog.map(({image,...item})=>item)
+      const draftId=temporary?.draftId||getDraftId()
       const result = await requestJson('/.netlify/functions/request-saas-site',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
-          draftId:getDraftId(),
+          draftId,
           slug:state.business.slug,
           locale:lang,
           complimentaryInviteToken,
@@ -1056,13 +1059,15 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
         }),
       },{fetcher:fetch,requireOk:true})
       setCreated({portalUrl:result.portalUrl,publicUrl:result.publicUrl})
+      temporary?.onCreated()
       feedback.success()
-      try{const context=JSON.stringify({siteId:result.siteId,draftId:getDraftId(),name:state.business.contactName,email:state.business.email,registrationRequired:result.registrationRequired!==false,expiresAt:Date.now()+86400000});sessionStorage.setItem('wf-business-onboarding',context);localStorage.setItem('wf-business-onboarding',context)}catch{}
+      try{const context=JSON.stringify({siteId:result.siteId,draftId,name:state.business.contactName,email:state.business.email,registrationRequired:result.registrationRequired!==false,expiresAt:Date.now()+86400000});sessionStorage.setItem('wf-business-onboarding',context);localStorage.setItem('wf-business-onboarding',context)}catch{}
       window.location.assign(result.portalUrl)
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : (lang==='es'?'No se pudo crear tu acceso.':'Your access could not be created.'))
       feedback.error()
       setCheckingOut(false)
+      temporary?.onFinalizing(false)
     }
   }
 
@@ -1081,7 +1086,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
       <section className="wf-publication-review">
         <h4>{lang==='es'?'Revisión antes de publicar':'Review before publication'}</h4>
         <p>{lang==='es'?'Añade las políticas de tu negocio. Se mostrarán a tus clientes en tu página y junto a los formularios y pagos. Define tus reglas reales de cancelación, devolución y tratamiento de datos.':'Add your business policies. Customers will see them on your website and beside forms and payments. Describe your actual cancellation, return, and data handling rules.'}</p>
-        {(['privacy','terms','refund'] as const).map(key=><label className="wf-field" key={key}><span>{key==='privacy'?(lang==='es'?'Privacidad del negocio':'Business privacy notice'):key==='terms'?(lang==='es'?'Términos de compra y servicio':'Purchase and service terms'):(lang==='es'?'Devoluciones, cancelaciones y depósitos':'Returns, cancellations and deposits')}</span><textarea rows={4} maxLength={12000} value={policies[key]} onChange={e=>setPolicies({...policies,[key]:e.target.value})}/></label>)}
+        {(['privacy','terms','refund'] as const).map(key=><label className="wf-field" key={key}><span>{key==='privacy'?(lang==='es'?'Privacidad del negocio':'Business privacy notice'):key==='terms'?(lang==='es'?'Términos de compra y servicio':'Purchase and service terms'):(lang==='es'?'Devoluciones, cancelaciones y depósitos':'Returns, cancellations and deposits')}</span><textarea rows={4} maxLength={12000} value={policies[key]} readOnly={Boolean(temporary)} onChange={e=>setPolicies({...policies,[key]:e.target.value})}/></label>)}
         <label className="wf-review-check"><input type="checkbox" checked={review.contentReviewed} onChange={e=>setReview({...review,contentReviewed:e.target.checked})}/><span>{lang==='es'?'Revisé los datos, precios y afirmaciones; tengo derechos sobre las fotos y el logo. No publiqué reseñas ficticias como reales.':'I reviewed the details, prices, and claims; I have rights to the photos and logo. I have not presented fictional reviews as real.'}</span></label>
         <label className="wf-review-check"><input type="checkbox" checked={review.policiesReviewed} onChange={e=>setReview({...review,policiesReviewed:e.target.checked})}/><span>{lang==='es'?'Las políticas corresponden a mi negocio y revisé su uso de datos, pagos y cancelaciones.':'The policies apply to my business and I reviewed its data use, payments, and cancellation rules.'}</span></label>
         <label className="wf-review-check"><input type="checkbox" checked={review.termsAccepted} onChange={e=>setReview({...review,termsAccepted:e.target.checked})}/><span>{lang==='es'?'Acepto los':'I accept the'} <a href="/terms" target="_blank" rel="noreferrer">{lang==='es'?'Términos de WebFactory':'WebFactory Terms'}</a> {lang==='es'?'y soy un adulto autorizado para representar este negocio.':'and am an adult authorized to represent this business.'} <a href="/privacy" target="_blank" rel="noreferrer">{lang==='es'?'Privacidad':'Privacy'}</a> · <a href="/refund-policy" target="_blank" rel="noreferrer">{lang==='es'?'Reembolsos':'Refunds'}</a></span></label>
@@ -1126,46 +1131,20 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       const saved=practice.ui.builder
       return saved ? {...structuredClone(initialState),...saved} : {...structuredClone(initialState),business:{...structuredClone(initialState.business),name:'Practice business',nameEn:'Practice business',nameEs:'Negocio de práctica',slug:'practice-business',contactName:'Practice / Práctica',email:'practice@example.invalid',logo:'',hero:'',gallery:[],logoAssetKey:'',heroAssetKey:'',galleryAssets:[]},design:{...initialState.design,primary:practice.site.design.primary,secondary:practice.site.design.secondary},catalog:practice.site.catalog,team:practice.site.employees}
     }
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY)
-      if (!saved) return initialState
-      const parsed = JSON.parse(saved) as Partial<BuilderState> & { business?: Partial<BuilderState['business']> }
-      return {
-        ...initialState,
-        ...parsed,
-        business: {
-          ...initialState.business,
-          ...parsed.business,
-          mapsUrl: parsed.business?.mapsUrl || initialState.business.mapsUrl,
-        },
-        design: {...initialState.design,...parsed.design},
-        features: {...initialState.features,...parsed.features},
-        hours: {...initialState.hours,...parsed.hours},
-        payments: {
-          ...initialState.payments,
-          ...parsed.payments,
-          methods: {...initialState.payments.methods,...parsed.payments?.methods},
-          stripe: {...initialState.payments.stripe,...parsed.payments?.stripe},
-          ath: {...initialState.payments.ath,...parsed.payments?.ath},
-          inPerson: {...initialState.payments.inPerson,...parsed.payments?.inPerson},
-        },
-      }
-    } catch {
-      return initialState
-    }
+    return structuredClone(initialState)
   })
   const simplified=!editing&&!practice
+  const temporaryDraftId=useRef(crypto.randomUUID())
   const [reviewSection,setReviewSection]=useState('')
-  const [step,setStep] = useState<number>(()=>{if(editing)return 0;if(practice)return practice.ui.builderStep||0;try{return Number(sessionStorage.getItem('wf-builder-step'))>0?7:0}catch{return 0}})
-  useEffect(()=>{if(editing)return;if(practice){practice.setUi('builderStep',step);return}try{sessionStorage.setItem('wf-builder-step',String(step))}catch{}},[practice,step])
+  const [step,setStep] = useState<number>(()=>{if(editing)return 0;if(practice)return practice.ui.builderStep||0;return 0})
+  useEffect(()=>{if(editing)return;if(practice){practice.setUi('builderStep',step);return}},[practice,step])
   const [mobileView,setMobileView] = useState<'edit'|'preview'>('edit')
   const [device,setDevice] = useState<Device>(() => ['desktop','tablet','mobile'].includes(practice?.ui['builder-device']?.device)?practice!.ui['builder-device'].device:window.matchMedia('(max-width: 767px)').matches ? 'mobile' : window.matchMedia('(max-width: 1023px)').matches ? 'tablet' : 'desktop')
   const [deviceSelection,setDeviceSelection]=useState(0)
   useEffect(()=>{if(deviceSelection>0)practice?.setUi('builder-device',{device})},[practice,device,deviceSelection])
-  const [onboardingResume]=useState(()=>{if(editing||practice)return false;try{const pending=JSON.parse(localStorage.getItem('wf-business-onboarding')||'null');return Boolean(pending?.expiresAt>Date.now()&&pending.draftId===getDraftId())}catch{return false}})
+  const [onboardingResume]=useState(()=>{if(editing||practice)return false;try{const pending=JSON.parse(localStorage.getItem('wf-business-onboarding')||'null');return Boolean(pending?.expiresAt>Date.now()&&pending.siteId)}catch{return false}})
   const [saved,setSaved] = useState(false)
-  const [draftError,setDraftError] = useState(false)
-  useEffect(()=>{if(!draftError)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[draftError])
+  const draftError=false
   const [complimentaryInviteToken,setComplimentaryInviteToken] = useState('')
   const [complimentaryInviteError,setComplimentaryInviteError] = useState('')
   const [trialInviteToken,setTrialInviteToken] = useState('')
@@ -1198,12 +1177,8 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       .catch((error)=>setComplimentaryInviteError(error instanceof Error?error.message:String(error))).finally(()=>setInvitationPending(false))
   },[])
 
-  const draftWriter=useMemo(()=>createDraftWriter<BuilderState>(value=>{
-    try{const persistentState={...value,business:{...value.business,logo:undefined,hero:undefined,gallery:undefined},catalog:value.catalog.map(item=>({...item,image:undefined}))};localStorage.setItem(STORAGE_KEY,JSON.stringify(persistentState));setSaved(true);setDraftError(false)}
-    catch{setSaved(false);setDraftError(true)}
-  }),[])
-  useLayoutEffect(()=>{if(editing)return;if(practice){practice.setUi('builder',state);setSaved(true);return}setSaved(false);draftWriter.schedule(state)},[state])
-  useEffect(()=>{if(editing||practice)return;const flush=()=>draftWriter.flush();const hidden=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('pagehide',flush);window.addEventListener('beforeunload',flush);document.addEventListener('visibilitychange',hidden);return()=>{flush();window.removeEventListener('pagehide',flush);window.removeEventListener('beforeunload',flush);document.removeEventListener('visibilitychange',hidden)}},[draftWriter,editing,practice])
+  useLayoutEffect(()=>{if(editing)return;if(practice){practice.setUi('builder',state);setSaved(true)}},[state])
+  useEffect(()=>{if(!simplified)return;try{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(DRAFT_ID_KEY);sessionStorage.removeItem('wf-builder-step')}catch{}},[simplified])
 
   const dirty=useUnsavedChanges(editing?state:undefined,editing?.revision,original=>setState(original),lang,editing?.initialState)
   const publish=async()=>{
@@ -1236,6 +1211,11 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     setStep(0)
   }
 
+  if(simplified)return <FactoryConversation state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
+    notice={<>{complimentaryInviteError&&<p role="alert">{complimentaryInviteError}</p>}{onboardingResume&&<a href="/client-admin?onboarding=1">{lang==='es'?'Continuar registro existente':'Continue existing registration'}</a>}{(complimentaryInviteToken||trialInviteToken)&&<p className="wf-invite-banner">{lang==='es'?'Invitación activa.':'Invitation active.'}</p>}</>}
+    preview={<Preview state={state} device={device} lang={lang}/>}
+    previewControls={<div className="wf-device-switcher" role="group" aria-label={lang==='es'?'Dispositivo':'Device'}>{(['desktop','tablet','mobile'] as Device[]).map(value=><button key={value} aria-pressed={device===value} onClick={()=>setDevice(value)}>{value==='desktop'?'▱':value==='tablet'?'▯':'▯'}<span>{lang==='es'?({desktop:'escritorio',tablet:'tableta',mobile:'móvil'} as const)[value]:value}</span></button>)}</div>}
+    renderReview={({prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/>
   const stepContents = [
     <BusinessStep key="business" state={state} setState={setState} lang={lang} lockedEmail={complimentaryInviteToken||trialInviteToken?state.business.email:undefined}/>,
     <DesignStep key="design" state={state} setState={setState} lang={lang}/>,
@@ -1325,3 +1305,4 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     </div></PendingUploadsContext.Provider></EditingContext.Provider>
   )
 }
+

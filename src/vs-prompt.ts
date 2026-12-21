@@ -1,0 +1,68 @@
+// Factory AI adaptation of the native Vuesax vs-prompt source supplied by the owner.
+// Retains the native textarea, custom submit event, file picker/chips, drag/drop,
+// paste and border-beam concept; removes vendor and effort selectors.
+const styles=`
+:host{display:block;width:100%;font:inherit;color:inherit}
+.tb{position:relative;border-radius:20px;padding:2px;background:var(--factory-border,#22324a);isolation:isolate;overflow:hidden}
+.tb::before{content:"";position:absolute;inset:-150%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,#285fa6 66%,#4d96f3 73%,#b5dcff 77%,#3c86f6 80%,transparent 88%);opacity:.8;animation:bm-spin 3.2s linear infinite;animation-play-state:paused}
+.tb.is-beam::before{animation-play-state:running;opacity:1}
+@keyframes bm-spin{to{transform:rotate(360deg)}}
+.tb__field{display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--factory-surface,#0e1829);border-radius:18px}
+.tb__control{color:inherit;border:0;background:transparent;resize:none;width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.5;outline:none;min-height:50px;max-height:192px;overflow:auto}
+.tb__control::placeholder{color:var(--factory-muted,#9fb1ca)}
+.tb__bar{display:flex;gap:8px;align-items:center}.tb__spacer{flex:1}
+button{border:1px solid var(--factory-border,#22324a);border-radius:999px;background:transparent;color:inherit;min-width:44px;min-height:44px;font:inherit;cursor:pointer}
+button:focus-visible,.tb:focus-within{outline:2px solid var(--factory-accent,#78a7e4);outline-offset:2px}
+.tb__send{background:#285fa6;color:white;border:0;font-size:22px}.tb__add{font-size:25px}.tb__send:disabled{opacity:.45;cursor:default}
+.tb__files{display:flex;gap:6px;flex-wrap:wrap}.tb__files:empty{display:none}
+.tb__file{display:flex;align-items:center;gap:6px;max-width:100%;background:var(--factory-surface,#0e1829);border:1px solid var(--factory-border,#22324a);border-radius:12px;padding:4px;font-size:12px}
+.tb__file img{object-fit:cover;width:36px;height:36px;border-radius:6px}.tb__meta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}.tb__file button{border:0;font-size:19px}.tb__picker{display:none}.tb.is-drop{outline:3px dashed #4d96f3}.factory-mark{font-size:13px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+@media(prefers-reduced-motion:reduce){.tb::before{animation:none}}
+`
+export class VsPrompt extends HTMLElement{
+  private input:HTMLTextAreaElement
+  private picker:HTMLInputElement
+  private tray:HTMLDivElement
+  private root:HTMLDivElement
+  private send:HTMLButtonElement
+  private add:HTMLButtonElement
+  private attachments:File[]=[]
+  private urls:string[]=[]
+  private status:HTMLSpanElement
+  static observedAttributes=['placeholder','disabled','active','lang']
+  constructor(){
+    super()
+    const shadow=this.attachShadow({mode:'open'})
+    shadow.innerHTML='<style>'+styles+'</style><div class="tb"><div class="tb__field"><div class="tb__files"></div><textarea class="tb__control" rows="2" maxlength="4000"></textarea><div class="tb__bar"><button type="button" class="tb__add">+</button><span class="factory-mark"><slot name="brand"></slot>Factory AI</span><span class="tb__spacer"></span><button type="button" class="tb__send">↑</button></div><input type="file" class="tb__picker" multiple accept="image/png,image/jpeg,image/webp,image/heic,image/heif"><span role="status" style="font-size:12px"></span></div></div>'
+    this.input=shadow.querySelector('textarea')!
+    this.picker=shadow.querySelector('input')!
+    this.root=shadow.querySelector('.tb')!
+    this.tray=shadow.querySelector('.tb__files')!
+    this.send=shadow.querySelector('.tb__send')!
+    this.add=shadow.querySelector('.tb__add')!
+    this.status=shadow.querySelector('[role=status]')!
+    this.add.onclick=()=>this.picker.click()
+    this.send.onclick=()=>this.submit()
+    this.picker.onchange=()=>{this.addFiles(this.picker.files||[]);this.picker.value=''}
+    this.input.oninput=()=>{this.grow();this.sync();this.dispatchEvent(new CustomEvent('input',{detail:{value:this.value},bubbles:true,composed:true}))}
+    this.input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();this.submit()}}
+    this.input.onpaste=e=>{if(e.clipboardData?.files.length){e.preventDefault();this.addFiles(e.clipboardData.files)}}
+    this.root.ondragover=e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();this.root.classList.add('is-drop')}}
+    this.root.ondragleave=()=>this.root.classList.remove('is-drop')
+    this.root.ondrop=e=>{e.preventDefault();this.root.classList.remove('is-drop');if(e.dataTransfer?.files)this.addFiles(e.dataTransfer.files)}
+  }
+  connectedCallback(){this.sync();this.renderFiles()}
+  disconnectedCallback(){this.urls.forEach(URL.revokeObjectURL);this.urls=[]}
+  attributeChangedCallback(){if(this.input)this.sync()}
+  get value(){return this.input.value}
+  set value(v:string){this.input.value=v;this.grow();this.sync()}
+  get files(){return [...this.attachments]}
+  clearFiles(){this.attachments=[];this.renderFiles()}
+  private grow(){this.input.style.height='auto';this.input.style.height=Math.min(192,Math.max(50,this.input.scrollHeight))+'px'}
+  private get es(){return this.getAttribute('lang')==='es'}
+  private sync(){const disabled=this.hasAttribute('disabled');this.input.disabled=disabled;this.add.disabled=disabled;this.send.disabled=disabled||(!this.value.trim()&&!this.attachments.length);this.root.classList.toggle('is-beam',this.hasAttribute('active'));this.input.placeholder=this.getAttribute('placeholder')|| (this.es?'Escribe tu mensaje…':'Write a message…');this.input.setAttribute('aria-label',this.input.placeholder);this.add.setAttribute('aria-label',this.es?'Adjuntar imágenes':'Attach images');this.send.setAttribute('aria-label',this.es?'Enviar mensaje':'Send message')}
+  addFiles(list:FileList|File[]){if(this.hasAttribute('disabled'))return;this.status.textContent='';for(const file of Array.from(list)){if(!['image/png','image/jpeg','image/webp','image/heic','image/heif'].includes(file.type)||file.size>8*1024*1024||this.attachments.length>=10){this.status.textContent=this.es?'Solo imágenes compatibles de hasta 8 MB; máximo 10 por mensaje.':'Supported images only, up to 8 MB; maximum 10 per message.';continue}if(!this.attachments.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))this.attachments.push(file)}this.renderFiles()}
+  private renderFiles(){this.urls.forEach(URL.revokeObjectURL);this.urls=[];this.tray.replaceChildren();this.attachments.forEach((file,index)=>{const row=document.createElement('div');row.className='tb__file';const img=document.createElement('img');img.alt='';const url=URL.createObjectURL(file);this.urls.push(url);img.src=url;const label=document.createElement('span');label.className='tb__meta';label.textContent=file.name+' · '+Math.max(1,Math.round(file.size/1024))+' KB';const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label',(this.es?'Quitar ':'Remove ')+file.name);remove.onclick=()=>{this.attachments.splice(index,1);this.renderFiles()};row.append(img,label,remove);this.tray.append(row)});this.sync()}
+  submit(){if(this.send.disabled)return;const ok=this.dispatchEvent(new CustomEvent('submit',{detail:{value:this.value,files:this.files},bubbles:true,composed:true,cancelable:true}));if(ok){this.value='';this.clearFiles()}this.input.focus()}
+}
+if(!customElements.get('vs-prompt'))customElements.define('vs-prompt',VsPrompt)

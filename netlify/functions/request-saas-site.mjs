@@ -33,7 +33,7 @@ async function copyDraftAsset(assetKey, siteId, label) {
     builderDraftAssetStore().get(assetKey, { type: "arrayBuffer" }),
     builderDraftAssetStore().getMetadata(assetKey),
   ]);
-  if (!bytes) return "";
+  if (!bytes) throw Object.assign(new Error("A staged image expired. Please upload it again."),{status:400});
   const destination = `sites/${siteId}/${safeFileName(label, "asset")}-${crypto.randomUUID()}`;
   await clientAssetStore().set(destination, bytes, { metadata: metadata?.metadata || {} });
   return destination;
@@ -209,6 +209,9 @@ export default async (req) => {
         siteId: site.siteId,
       });
     }
+    // Only remove staged assets after the site and any invitation redemption are committed.
+    const stagedKeys=[order.business.logoAssetKey,order.business.heroAssetKey,...order.business.galleryAssets.map(row=>row.assetKey),...order.catalog.map(row=>row.imageAssetKey)].filter(Boolean);
+    await Promise.allSettled([...new Set(stagedKeys)].map(key=>builderDraftAssetStore().delete(key)));
     const origin = new URL(req.url).origin;
     return Response.json({
       ok: true,
@@ -234,3 +237,4 @@ export const config = {
     aggregateBy: ["ip"],
   },
 };
+
