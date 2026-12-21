@@ -20,7 +20,9 @@ try{
    page.on('dialog',dialog=>dialog.accept())
    await page.goto(base+'/builder')
    const composer=page.locator('vs-prompt')
-   await composer.locator('textarea').waitFor()
+   await composer.locator('textarea').waitFor({state:'visible'})
+   const composerBox=await composer.boundingBox();assert.ok(composerBox&&composerBox.y>=0&&composerBox.y+composerBox.height<=821,'composer must be visible inside viewport')
+   assert.equal(await page.locator('.builder-head').count(),0)
    assert.equal(await page.locator('.wf-builder-nav').count(),0)
    assert.ok(await page.locator('.factory-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth+2))
    if(width===390||width===1440){

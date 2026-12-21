@@ -5,7 +5,6 @@ import WebFactoryIntro from './loader/WebFactoryIntro'
 import {PortalDestination} from './PortalChatgptAuthorization'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import MarketplaceHeader from './MarketplaceHeader'
-import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import RouteErrorBoundary from './RouteErrorBoundary'
 import ConsumerAccessLoading from './ConsumerAccessLoading'
 import PortalLoadingCard from './PortalLoadingCard'
@@ -59,22 +58,10 @@ function RouteView({children,portal=false,marketplace=false}:{children:ReactNode
   return <RouteErrorBoundary key={location.pathname} lang={lang}><Suspense fallback={fallback}>{children}</Suspense></RouteErrorBoundary>
 }
 
-type Language = 'es' | 'en'
-
-const content = {
-  es: {builder:['WebFactory Builder','Avanzado por dentro. Fácil por fuera.','Personaliza tu plantilla paso a paso. Si quieres ayuda, describe tu negocio a Factory AI. Revisa su propuesta de diseño, contenido bilingüe, catálogo y equipo y decide si la aplicas en el Builder.']},
-  en: {builder:['WebFactory Builder','Powerful underneath. Simple on the surface.','Customize your template step by step. For help, describe your business to Factory AI. Review its proposal for your design, bilingual content, catalog and team, then decide whether to apply it in the Builder.']},
-}
-
-function Heading({data,invert=false}:{data:string[],invert?:boolean}) {
-  return <div className={'heading '+(invert?'invert':'')}><p>{data[0]}</p><h2>{data[1]}</h2>{data[2]&&<span>{data[2]}</span>}</div>
-}
-
 function App(){
   useFeedbackExperience()
   const pathname=usePortalNavigation()
   const [lang,setLang]=usePortalLanguage()
-  const t=content[lang]
   useEffect(()=>{
     if(!/^\/(?:sites|templates)\/[^/]+\/?$/.test(pathname))document.documentElement.lang=lang
   },[lang,pathname])
@@ -122,7 +109,7 @@ function App(){
   if (trackingMatch) return <RouteView><OrderTrackingPage token={decodeURIComponent(trackingMatch[1])} /></RouteView>
   if (templateMatch) return <RouteView><TemplatePreview slug={templateMatch[1]} /></RouteView>
   if (templatesRoute) return <><header className="header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a><div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><PortalReturnHome lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div></header><RouteView><TemplatesPage lang={lang}/></RouteView></>
-  if (builderRoute) return <><header className="header wf-creation-header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a><div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><MarketplaceReturn lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div></header><main className="standalone-builder"><section className="section white builder"><div className="shell">{builderEditSiteId?<RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView>:<><div className="builder-head"><Heading data={t.builder}/><div className="builder-price"><strong>{lang==='es'?`${membershipTrialDays} días`:`${membershipTrialDays} days`}</strong><span>{lang==='es'?'gratis · sin tarjeta':'free · no card'}</span></div></div><RouteView><WebFactoryBuilder lang={lang}/></RouteView></>}</div></section></main></>
+  if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}><header className="header wf-creation-header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a><div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><MarketplaceReturn lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div></header><main className="standalone-builder">{builderEditSiteId?<section className="section white builder"><div className="shell"><RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView></div></section>:<RouteView><WebFactoryBuilder lang={lang}/></RouteView>}</main></div>
 
   if(/^\/crear\/?$/.test(pathname))return <RouteView><HomePage lang={lang} setLang={setLang}/></RouteView>
 
@@ -133,3 +120,4 @@ function App(){
 }
 
 export default App
+

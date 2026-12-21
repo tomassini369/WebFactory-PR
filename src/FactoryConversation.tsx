@@ -2,7 +2,8 @@ import {useEffect,useRef,useState,type Dispatch,type SetStateAction,type ReactNo
 import {applyFactoryProposal,type Proposal} from './BuilderAiAssistant'
 import type {BuilderAsset,BuilderState} from './WebFactoryBuilder'
 import {useWorkspaceFetch} from './training/workspace-services'
-import {VsPrompt} from './vs-prompt'
+import './vs-prompt'
+import type {VsPrompt} from './vs-prompt'
 import {siteCanPublishMusic,musicTrackLimit} from '../shared/site-music.mjs'
 import {BUSINESS_WEEK} from '../shared/business-hours.mjs'
 import './factory-ai.css'
@@ -34,6 +35,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
  const host=useRef<HTMLDivElement>(null), composer=useRef<VsPrompt|null>(null), bottom=useRef<HTMLDivElement>(null)
  const [messages,setMessages]=useState<Message[]>([])
  const [language,setLanguage]=useState<Lang>(lang)
+ useEffect(()=>setLanguage(lang),[lang])
  const [finalizing,setFinalizing]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[review,setReview]=useState(false),[view,setView]=useState<'split'|'chat'|'preview'>('split')
  const [attachments,setAttachments]=useState<LocalAsset[]>([])
@@ -68,7 +70,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
    const {logo,hero,gallery,galleryAssets,logoAssetKey,heroAssetKey,...business}=draft.business
    const result=await fetch('/api/builder-ai',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({mode:'conversation',prompt:message||t('Analiza las imágenes adjuntas y pregúntame dónde utilizarlas.','Analyze the attached images and ask where to use them.'),history:messages.slice(-24),attachments:await Promise.all(newAssets.map(async({file},index)=>({name:file.name,type:file.type,preview:index<2?await imagePreview(file):undefined,document:file.type.startsWith("text/")?(await file.text()).slice(0,12000):undefined}))),current:{business,design:draft.design,features:draft.features,hours:draft.hours,payments:{methods:draft.payments.methods,productPayment:draft.payments.productPayment,bookingPayment:draft.payments.bookingPayment,bookingDepositPercent:draft.payments.bookingDepositPercent,sendCustomerReceipt:draft.payments.sendCustomerReceipt,allowTips:draft.payments.allowTips},policies:draft.business.policies,catalog:draft.catalog.map(({image,imageAssetKey,...item})=>item),team:draft.team.map(({photoUrl,photoAssetKey,...member})=>member),music:draft.music?.tracks.map(({id,title})=>({id,title}))}})})
    const json=await result.json()
-   if(!result.ok||!json.ok||!json.proposal)throw Error(json.message||t('No se pudo completar la solicitud.','Could not complete the request.'))
+   if(!result.ok||!json.ok||!json.proposal){if(result.status===503)throw Error('FACTORY_UNAVAILABLE');if(result.status===429)throw Error('FACTORY_LIMIT');throw Error('FACTORY_FAILED')}
    if(controller.signal.aborted)return
    const proposal:Proposal=json.proposal
    let next=applyFactoryProposal(stateRef.current,proposal,lockedEmail,true)
@@ -80,7 +82,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
    const qs=proposal.questions||[];setQuestions(qs)
    const reply=proposal.reply|| (replyLang==='es'?proposal.summaryEs:proposal.summaryEn)
    addMessage({role:'assistant',text:[reply,...qs.filter(q=>!reply?.includes(q))].filter(Boolean).join('\n\n')|| (replyLang==='es'?'He actualizado la configuración disponible. ¿Qué deseas cambiar?':'I updated the available configuration. What would you like to change?')})
-  }catch(e){if(!controller.signal.aborted){setError(t('No se aplicaron cambios de esta solicitud. Intenta nuevamente.','No changes from this request were applied. Please try again.'));if(composer.current)composer.current.value=message}}
+  }catch(e){if(!controller.signal.aborted){setError(e instanceof Error&&e.message==='FACTORY_UNAVAILABLE'?t('Factory AI no está disponible en este entorno. No se aplicaron cambios.','Factory AI is not available in this environment. No changes were applied.'):e instanceof Error&&e.message==='FACTORY_LIMIT'?t('Límite temporal. Intenta nuevamente más tarde.','Temporary limit. Try again later.'):t('No se aplicaron cambios de esta solicitud. Intenta nuevamente.','No changes from this request were applied. Please try again.'));if(composer.current)composer.current.value=message}}
   finally{if(request.current===controller){request.current=null;setBusy(false)}}
  }
  handler.current=(value,files)=>{void submit(value,files)}
@@ -152,7 +154,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
      <div ref={host}/><small>{questions.length?t('Quedan datos por confirmar.','Some details remain to be confirmed.'):t('Sesión temporal: si sales o refrescas, se descarta. Las conexiones se completan en el portal.','Temporary session: leaving or refreshing discards it. Connect accounts in the portal.')}</small>
     </div>
    </section>
-   <section className="factory-preview" aria-label={t('Vista previa del sitio','Website preview')}><div className="factory-preview-header"><strong>{t('Vista previa del sitio','Website preview')}</strong>{previewControls}</div>{preview}</section>
+   <section className="factory-preview" aria-label={t('Vista previa del sitio','Website preview')}><div className="factory-preview-header"><strong>{t('Vista previa del sitio','Website preview')}</strong>{previewControls}</div>{state.business.name?preview:<div className="factory-preview-empty"><span className="factory-logo" aria-hidden="true"/><p>{t('La vista previa se mostrará al definir tu negocio.','Your preview will appear once you describe your business.')}</p></div>}</section>
   </div>
  </div>
 }

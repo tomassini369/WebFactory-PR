@@ -30,8 +30,11 @@ connections. Existing editing and isolated training workspaces are preserved.
   New browser smoke is wired into the existing Chromium/WebKit CI job. No live
   account, billing, provider or production mutation was executed.
 - Local checkout is a targeted mirror from the GitHub connector (direct clone and
-  registry access unavailable). Full TypeScript build, design detector, actual
-  provider availability and Netlify preview/browser checks remain pending CI.
+  registry access unavailable). The first two commits passed Netlify build/deploy and the anti-slop audit.
+  Browser inspection identified the obsolete outer Builder header and a missing
+  custom-element registration; the third commit explicitly imports the composer
+  and replaces the public outer layout with a full-height workspace. Full CI,
+  actual provider availability, and post-correction browser checks remain pending.
 - Modern Web Guidance and Impeccable pinned packages unavailable offline; no
   completed automated design scan is claimed.
 - Video and PDF/DOCX extraction are not part of the verified existing Builder asset pathway. The composer does not claim to support these; evaluate the provider, site component capabilities and safe file processing before extending. Remaining: policy prompt/coherence regression cases, comprehensive capability mapping, actual streaming/provider validation, media end-to-end tests and training migration if replacing its manual practice interface is desired. Do not merge until the remaining scope and verification are complete.
