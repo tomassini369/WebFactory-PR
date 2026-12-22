@@ -1,3 +1,4 @@
+import {Mail} from 'lucide-react'
 import {confirmAction} from './confirmation'
 import {AccountPanel,CollectionEmpty,CollectionTabs,ExpandSearch,matchesText} from './ConsumerControls'
 import {LockKeyhole,RefreshCw} from 'lucide-react'
@@ -20,7 +21,8 @@ import {ArrowLeft,Bookmark,LogOut,Store,UserRound} from 'lucide-react'
 import {MfaGate} from './MfaAccess'
 import {usePortalSession} from './portal-session'
 import {login,logout,requestPasswordRecovery} from './portal-auth'
-import MarketplaceHeader,{MarketplaceSignOut} from './MarketplaceHeader'
+import {readRememberedEmail,rememberEmail} from './remembered-email'
+import MarketplaceHeader,{MarketplaceSignOut,RememberEmailSwitch} from './MarketplaceHeader'
 import {BusinessRow} from './BusinessActions'
 import {matchesBusiness,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import MarketplaceSearch,{useMarketplaceAvailability} from './MarketplaceSearch'
@@ -40,7 +42,8 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  const [openingProfile,setOpeningProfile]=useState(false)
  const [mismatch,setMismatch]=useState<'repeatEmail'|'repeatPassword'|null>(null)
  const [completing,setCompleting]=useState(false)
- const [signup,setSignup]=useState(params.get('modo')==='crear'),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[accepted,setAccepted]=useState(false),[adult,setAdult]=useState(false)
+ const [signup,setSignup]=useState(params.get('modo')==='crear'),[name,setName]=useState(''),[email,setEmail]=useState(()=>params.get('modo')==='crear'?'':readRememberedEmail('marketplace')),[password,setPassword]=useState(''),[accepted,setAccepted]=useState(false),[adult,setAdult]=useState(false)
+ const [rememberMe,setRememberMe]=useState(()=>Boolean(readRememberedEmail('marketplace')))
  const [storedProfile,setProfile]=useState<ConsumerProfile|null>(null),[directory,setDirectory]=useState<DirectoryBusiness[]>([]),[town,setTown]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(Boolean(user)),[reload,setReload]=useState(0)
  useEffect(()=>{
   const restore=(event:PageTransitionEvent)=>{if(event.persisted)setReload(value=>value+1)}
@@ -124,7 +127,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
    setMessage(es?'Revisa tu correo si estás registrando una cuenta nueva. Si ya tienes cuenta, inicia sesión o recupera tu contraseña.':'Check your email if you are registering a new account. If you already have an account, sign in or reset your password.')
   }
   else{
-   try{await login(email,password,emailToken?undefined:'marketplace');setPassword('')}
+   try{await login(email,password,emailToken?undefined:'marketplace');rememberEmail('marketplace',email,rememberMe)}
    catch(error){
     const {status,code}=error as {status?:number,code?:string}
     if(code==='MARKETPLACE_REGISTRATION_REQUIRED'){
@@ -152,17 +155,18 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
      <MarketplaceChat businesses={directory} key={user.id+'-'+(params.get('negocio')||'')} slug={params.get('negocio')||undefined} lang={lang}/>
    </main>
  }
- return <div className={user?'mk-root':'mk-root mk-consumer-access'}><MarketplaceHeader signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
- {!user?<section className="mk-auth-card"><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Cuenta':'Account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
+ return <div className={user?'mk-root':'mk-root mk-consumer-access'}><MarketplaceHeader auth={!user} signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
+ {!user?<section className="mk-auth-card"><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Tu cuenta del Marketplace':'Your Marketplace account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
  {signup&&registrationEnabled===false&&<p role="alert" className="mk-account-message">{es?'El registro de cuentas no está disponible actualmente. Puedes seguir explorando sin cuenta.':'Account registration is currently unavailable. You can continue exploring without an account.'}</p>}
  <form key={signup?"register":"login"} className="mk-auth-form wf-login-form" onChange={clearMismatch} onSubmit={event=>void submit(event)}>
  {signup&&<div className="mk-account-names">
   <label>{es?'Nombre':'First name'}<input name="name" disabled={busy} value={name} maxLength={98} autoComplete="given-name" onChange={e=>setName(e.target.value)} required/></label>
   <label>{es?'Apellidos':'Last name'}<input name="surname" disabled={busy} value={surname} maxLength={98} autoComplete="family-name" onChange={e=>setSurname(e.target.value)} required/></label>
  </div>}
- <label>{es?'Correo electrónico':'Email'}<input name="email" disabled={busy} type="email" value={email} maxLength={320} autoComplete="email" onChange={e=>setEmail(e.target.value)} required/></label>
+ <label><span className="wf-auth-field-caption"><Mail size={16} aria-hidden="true"/>{es?'Correo electrónico':'Email'}</span><input name="email" disabled={busy} type="email" value={email} maxLength={320} autoComplete="email" onChange={e=>setEmail(e.target.value)} required/></label>
  {signup&&<label>{es?'Confirmar correo electrónico':'Confirm email'}<input name="repeatEmail" disabled={busy} aria-invalid={mismatch==="repeatEmail"||undefined} type="email" value={repeatEmail} maxLength={320} autoComplete="off" onChange={e=>setRepeatEmail(e.target.value)} required/></label>}
  <AccountPassword key={String(signup)} es={es} name="password" disabled={busy} label={es?'Contraseña':'Password'} value={password} onChange={setPassword} fresh={signup&&!completing} hint={signup&&!completing}/>
+ {!signup&&<RememberEmailSwitch es={es} checked={rememberMe} onChange={setRememberMe} disabled={busy}/>}
  {signup&&<AccountPassword es={es} name="repeatPassword" disabled={busy} invalid={mismatch==="repeatPassword"} label={es?'Confirmar contraseña':'Confirm password'} value={repeatPassword} onChange={setRepeatPassword} fresh={!completing}/>}
  {signup&&<label className="mk-terms"><input type="checkbox" checked={adult} disabled={busy} required onChange={e=>setAdult(e.target.checked)}/><span>{es?'Tengo 18 años o más. Puedes explorar sin cuenta si eres menor.':'I am 18 or older. Younger visitors may browse without an account.'}</span></label>}{signup&&<label className="mk-terms"><input type="checkbox" checked={accepted} disabled={busy} required onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms" target="_blank" rel="noreferrer">{es?'Términos':'Terms'}</a>{es?' y la ':' and the '}<a href="/privacy" target="_blank" rel="noreferrer">{es?'Privacidad':'Privacy Policy'}</a>.</span></label>}<button aria-busy={busy} disabled={busy||(signup&&registrationEnabled!==true)}>{busy?<PortalLoginProgress label={signup?(es?'Procesando…':'Processing…'):(es?'Verificando…':'Checking…')}/>:signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Iniciar sesión':'Sign in')}</button></form>
  <div className="mk-auth-links"><button type="button" disabled={busy} onClick={switchMode}>{signup?(es?'Ya tengo cuenta. Iniciar sesión':'I have an account. Sign in'):(es?'Crear cuenta':'Create account')}</button>{!signup&&<a href="/cuenta?modo=recuperar">{es?'¿Olvidaste tu contraseña?':'Forgot your password?'}</a>}<a href="/client-admin"><Store size={17}/>&nbsp;{es?'Acceso para dueños y empleados':'Owner and employee access'}</a><a href="/">{es?'Continuar explorando sin cuenta':'Continue exploring without an account'}</a></div>
@@ -197,13 +201,13 @@ function ForgotPassword({lang,setLang}:Props){
   event.preventDefault();setState('busy')
   try{await requestPasswordRecovery(email.trim());setState('sent')}catch(error){setState((error as {status?:number}).status===429?'limited':'error')}
  }
- return <div className="mk-root mk-consumer-access"><MarketplaceHeader lang={lang} setLang={setLang}/>
+ return <div className="mk-root mk-consumer-access"><MarketplaceHeader auth lang={lang} setLang={setLang}/>
   <main className="mk-shell mk-account-wrap"><section className="mk-auth-card">
    <h1>{es?'¿Olvidaste tu contraseña?':'Forgot your password?'}</h1>
    <p>{es?'Escribe tu correo para recibir el enlace de recuperación.':'Enter your email to receive a password reset link.'}</p>
    {state==='sent'?<p role="status">{es?'Si existe una cuenta con ese correo, recibirás un enlace para restablecer tu contraseña.':'If an account exists for that email, you will receive a password reset link.'}</p>:
     <form className="mk-auth-form wf-login-form" onSubmit={send}>
-     <label>{es?'Correo electrónico':'Email'}<input name="email" type="email" value={email} placeholder={es?'Escribe tu correo':'Enter your email'} autoComplete="email" maxLength={320} required onChange={e=>setEmail(e.target.value)}/></label>
+     <label><span className="wf-auth-field-caption"><Mail size={16} aria-hidden="true"/>{es?'Correo electrónico':'Email'}</span><input name="email" type="email" value={email} placeholder={es?'Escribe tu correo':'Enter your email'} autoComplete="email" maxLength={320} required onChange={e=>setEmail(e.target.value)}/></label>
      {state==='limited'&&<p role="alert">{es?'Espera unos minutos antes de volver a solicitar el enlace.':'Wait a few minutes before requesting another link.'}</p>}
      {state==='error'&&<p role="alert">{es?'No pudimos procesar la solicitud. Intenta de nuevo más tarde.':'We could not process your request. Please try again later.'}</p>}
      <button disabled={state==='busy'}>{state==='busy'?'…':es?'Enviar correo':'Send email'}</button>
@@ -217,6 +221,6 @@ export default function ConsumerPage(props:Props){
  const [token]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get('confirmation_token')||''),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  useEffect(()=>{if(token)history.replaceState(history.state,'','/cuenta')},[token])
  if(!token&&!emailToken&&new URLSearchParams(location.search).get('modo')==='recuperar')return <ForgotPassword {...props}/>
- if(token&&!confirmed)return <div className="mk-root mk-consumer-access"><MarketplaceHeader {...props}/><main className="mk-shell mk-account-wrap"><section className="mk-auth-card"><h1>{props.lang==='es'?'Confirma tu correo':'Confirm your email'}</h1><p>{props.lang==='es'?'Activa tu cuenta para continuar a WebFactory PR.':'Activate your account to continue to WebFactory PR.'}</p><button className="mk-account-button" disabled={busy} onClick={()=>{setBusy(true);setError(false);void marketplaceRequest('register',{action:'confirm',token}).then(result=>{if(result.destination==='business')window.location.replace('/client-admin');else if(result.signedIn)openRegisteredProfile();else setConfirmed(true)}).catch(()=>setError(true)).finally(()=>setBusy(false))}}>{props.lang==='es'?'Confirmar cuenta':'Confirm account'}</button>{error&&<p role="alert">{props.lang==='es'?'El enlace no se pudo verificar. Intenta iniciar sesión o solicita otro enlace.':'The link could not be verified. Try signing in or request another link.'}</p>}<a className="mk-create-link" href="/cuenta">{props.lang==='es'?'Iniciar sesión':'Sign in'}</a></section></main></div>
+ if(token&&!confirmed)return <div className="mk-root mk-consumer-access"><MarketplaceHeader auth {...props}/><main className="mk-shell mk-account-wrap"><section className="mk-auth-card"><h1>{props.lang==='es'?'Confirma tu correo':'Confirm your email'}</h1><p>{props.lang==='es'?'Activa tu cuenta para continuar a WebFactory PR.':'Activate your account to continue to WebFactory PR.'}</p><button className="mk-account-button" disabled={busy} onClick={()=>{setBusy(true);setError(false);void marketplaceRequest('register',{action:'confirm',token}).then(result=>{if(result.destination==='business')window.location.replace('/client-admin');else if(result.signedIn)openRegisteredProfile();else setConfirmed(true)}).catch(()=>setError(true)).finally(()=>setBusy(false))}}>{props.lang==='es'?'Confirmar cuenta':'Confirm account'}</button>{error&&<p role="alert">{props.lang==='es'?'El enlace no se pudo verificar. Intenta iniciar sesión o solicita otro enlace.':'The link could not be verified. Try signing in or request another link.'}</p>}<a className="mk-create-link" href="/cuenta">{props.lang==='es'?'Iniciar sesión':'Sign in'}</a></section></main></div>
  return <MfaGate loadingView={<ConsumerAccessLoading {...props}/>}><Account {...props} emailToken={emailToken}/></MfaGate>
 }

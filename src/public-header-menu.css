@@ -192,3 +192,8 @@ html[data-wf-theme="light"] .wf-menu-language {
 .wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span::before { left: 4px; }
 .wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span::after { top: 4px; right: 4px; }
 
+
+.mk-header .wf-public-dropdown [role=navigation]>:is(a,button){gap:10px;font-size:.875rem;padding-inline:8px}
+.wf-preference-label{display:flex;align-items:center;gap:10px}
+.wf-preference-label svg,.mk-header .wf-public-dropdown [role=navigation] svg{flex:none}
+.mk-header .wf-public-dropdown{padding:8px 10px}

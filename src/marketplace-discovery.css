@@ -1,0 +1,40 @@
+/* Shared Marketplace search: existing query/filter contract, responsive layout. */
+.mk-root .mk-hero-centered{grid-template-columns:minmax(0,1fr);justify-items:center;gap:0}
+.mk-root .mk-hero-centered .mk-hero-content{width:min(100%,850px);min-width:0}
+.mk-root .mk-hero-centered :is(h1,.mk-lead){margin-inline:auto;text-align:center}
+.mk-root .mk-discovery-form{container-type:inline-size}
+.mk-root .mk-discovery-form .mk-search-integrated{
+ display:grid;grid-template-columns:minmax(105px,1fr) minmax(0,2.1fr) minmax(135px,1.15fr) 48px;
+ align-items:center;gap:4px;padding:6px;border:1px solid var(--mk-control);
+ background:var(--mk-surface);color:var(--mk-text);border-radius:28px;
+ box-shadow:0 8px 24px #0002
+}
+.mk-root .mk-search-integrated:has(.cc-search[data-active=true]){grid-template-columns:minmax(105px,.85fr) minmax(0,2.45fr) minmax(135px,1fr) 48px}
+.mk-root .mk-search-integrated .mk-query-field{grid-column:auto;min-width:0;border:0;padding:0}
+.mk-root .mk-search-integrated .mk-search-category{grid-column:auto;padding:0;min-width:0}
+.mk-root .mk-search-integrated .mk-search-category select,.mk-root .mk-search-integrated .mk-municipality{
+ background:var(--mk-raised);color:var(--mk-text);border:1px solid var(--mk-line);border-radius:22px
+}
+.mk-root .mk-search-integrated .mk-municipality{grid-column:3;grid-row:1;display:flex;min-width:0;margin:0;padding:0 8px;gap:4px}
+.mk-root .mk-search-integrated .mk-municipality select{min-width:0;width:100%;background:transparent;color:inherit;border:0;font-size:14px}
+.mk-root .mk-search-integrated .mk-search-button{grid-column:4;grid-row:1;width:48px;height:48px;border-radius:50%;border:1px solid var(--mk-text);background:var(--mk-text);color:var(--mk-canvas)}
+.mk-root .mk-search-integrated .cc-search-integrated{width:100%;margin:0;border:1px solid var(--mk-line);background:var(--mk-raised);color:var(--mk-text)}
+.mk-root .cc-search-integrated input[type=search]{color:inherit;min-height:44px;padding-inline:0 4px}
+.mk-root .cc-search-integrated input::placeholder{color:var(--mk-muted)}
+.mk-root .cc-search-integrated kbd{display:none}
+.mk-root .cc-search-integrated>button:first-child{width:40px}
+.mk-root .mk-more-filters summary{display:flex;align-items:center;gap:8px}
+.mk-root .mk-more-filters summary::before{content:'+';font-size:1.15rem}
+.mk-root .mk-more-filters[open] summary::before{content:'−'}
+@media(prefers-reduced-motion:no-preference){.mk-root .mk-discovery-form .mk-search-integrated{transition:grid-template-columns .26s ease}}
+@container (max-width:650px){
+ .mk-root .mk-discovery-form .mk-search-integrated,.mk-root .mk-search-integrated:has(.cc-search[data-active=true]){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px;gap:6px;border-radius:24px}
+ .mk-root .mk-search-integrated .mk-query-field{grid-column:1/3;grid-row:1}
+ .mk-root .mk-search-integrated .mk-search-button{grid-column:3;grid-row:1}
+ .mk-root .mk-search-integrated .mk-search-category{grid-column:1;grid-row:2}
+ .mk-root .mk-search-integrated .mk-municipality{grid-column:2/4;grid-row:2}
+}
+@media(max-width:360px){
+ .mk-root .mk-search-integrated .mk-search-category select{font-size:12px;padding-left:5px}
+ .mk-root .mk-search-integrated .mk-municipality select{font-size:12px}
+}

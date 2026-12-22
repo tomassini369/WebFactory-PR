@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {useEffect,useRef,useState,useImperativeHandle,type Ref,type ReactNode} from 'react'
 import {ArrowLeft,ChevronRight,Search,Store,X,type LucideIcon} from 'lucide-react'
 import MarketplaceIconDisc from './MarketplaceIconDisc'
 import './consumer-controls.css'
@@ -40,9 +40,10 @@ export function matchesText(query:string,...values:(string|undefined)[]){
  return clean(values.join(' ')).includes(clean(query))
 }
 
-export function ExpandSearch({es,label,value,change,always=false}:{es:boolean;label:string;value:string;change:(next:string)=>void;always?:boolean}){
+export function ExpandSearch({es,label,value,change,always=false,integrated=false,inputRef,placeholder}:{integrated?:boolean;inputRef?:Ref<HTMLInputElement>;placeholder?:string;es:boolean;label:string;value:string;change:(next:string)=>void;always?:boolean}){
  const [active,setActive]=useState(false)
  const input=useRef<HTMLInputElement>(null),trigger=useRef<HTMLButtonElement>(null)
+ useImperativeHandle(inputRef,()=>input.current!,[])
  const expanded=always||active||!!value
  function open(){
   setActive(true)
@@ -50,7 +51,7 @@ export function ExpandSearch({es,label,value,change,always=false}:{es:boolean;la
  }
  function dismiss(){
   if(value){change('');open()}
-  else{setActive(false);trigger.current?.focus()}
+  else{setActive(false);if(integrated)input.current?.blur();else trigger.current?.focus()}
  }
  useEffect(()=>{
   function shortcut(e:KeyboardEvent){
@@ -62,10 +63,10 @@ export function ExpandSearch({es,label,value,change,always=false}:{es:boolean;la
   document.addEventListener('keydown',shortcut)
   return()=>document.removeEventListener('keydown',shortcut)
  },[])
- return <div className="cc-search" data-expanded={expanded} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setActive(false)}}
+ return <div className={integrated?"cc-search cc-search-integrated":"cc-search"} data-expanded={expanded} data-active={active} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setActive(false)}}
   onKeyDown={e=>{if(e.key==='Escape'&&expanded){e.preventDefault();dismiss()}}}>
   <button type="button" ref={trigger} aria-label={label} aria-expanded={expanded} onClick={open}><Search size={19}/></button>
-  <input ref={input} aria-label={label} tabIndex={expanded?0:-1} aria-hidden={!expanded} type="search" placeholder={label} value={value} onChange={e=>change(e.target.value)}/>
+  <input ref={input} aria-label={label} tabIndex={expanded?0:-1} aria-hidden={!expanded} type="search" placeholder={placeholder||label} name={integrated?"q":undefined} maxLength={integrated?120:undefined} autoComplete={integrated?"off":undefined} onFocus={()=>setActive(true)} value={value} onChange={e=>change(e.target.value)}/>
   {expanded&&<>{!value&&<kbd>{/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd>}{(!always||!!value)&&<button type="button" aria-label={es?(value?'Limpiar':'Cerrar'):(value?'Clear':'Close')} onClick={dismiss}><X size={18}/></button>}</>}
  </div>
 }

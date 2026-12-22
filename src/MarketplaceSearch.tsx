@@ -1,28 +1,19 @@
 
 import type {FormEvent,Ref} from 'react'
-import {MapPin,Search} from 'lucide-react'
+import {MapPin,Search,SlidersHorizontal} from 'lucide-react'
 import {marketplaceCategories,municipalities,type MarketplaceFilters} from './marketplace-model'
 
+import {ExpandSearch} from './ConsumerControls'
+import './marketplace-discovery.css'
 import type {DirectoryBusiness} from './marketplace-api'
-import {useEffect,useState,useRef} from 'react'
+import {useEffect,useState} from 'react'
 
 type Props={entries:DirectoryBusiness[];es:boolean;draft:MarketplaceFilters;setDraft:(value:MarketplaceFilters)=>void;applyFilters:(value:MarketplaceFilters)=>void;submit:(event:FormEvent)=>void;queryInput?:Ref<HTMLInputElement>}
 export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilters,submit,queryInput}:Props){
- const form=useRef<HTMLFormElement>(null)
- useEffect(()=>{
-  function key(e:KeyboardEvent){
-   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
-    e.preventDefault()
-    form.current?.querySelector<HTMLInputElement>('input[name=q]')?.focus()
-   }
-  }
-  document.addEventListener('keydown',key)
-  return()=>document.removeEventListener('keydown',key)
- },[])
  const shops=draft.categoria==='tiendas',barbers=draft.categoria==='barberias'
  const options=entries.filter(b=>b.category===draft.categoria).flatMap(b=>b.services.filter(s=>shops?s.type==='product':s.requiresAppointment).map(s=>({id:b.slug+'/'+s.id,name:(es?s.nameEs:s.nameEn)||s.name,business:(es?b.nameEs:b.nameEn)||b.name})))
- return <form ref={form} className="mk-discovery-form" role="search" onSubmit={submit}>
-    <div className="mk-search">
+ return <form className="mk-discovery-form" role="search" onSubmit={submit}>
+    <div className="mk-search mk-search-integrated">
      <label className="mk-search-category">
        <span className="mk-sr-only">{es?'Categoría':'Category'}</span>
        <select id="mk-categories-title" name="categoria" value={draft.categoria}
@@ -31,12 +22,12 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
          {marketplaceCategories.map(category=><option key={category.id} value={category.id}>{category[es?'es':'en']}</option>)}
        </select>
      </label>
-     <label className="mk-query-field"><span className="mk-sr-only">{es?'¿Qué estás buscando?':'What are you looking for?'}</span><input type="search" ref={queryInput} name="q" maxLength={120} autoComplete="off" placeholder={es?'Buscar en Marketplace':'Search the Marketplace'} value={draft.q} onChange={e=>setDraft({...draft,q:e.target.value})}/></label>
+     <div className="mk-query-field"><ExpandSearch integrated always es={es} label={es?'¿Qué estás buscando?':'What are you looking for?'} placeholder={es?'Buscar en Marketplace':'Search the Marketplace'} inputRef={queryInput} value={draft.q} change={q=>setDraft({...draft,q})}/></div>
      <button className="mk-search-button" type="submit" aria-label={es?'Buscar':'Search'}><Search size={23} aria-hidden="true"/></button>
-    </div>
      <label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio':'Municipality'}</span><MapPin aria-hidden="true" size={18}/><select name="municipio" value={draft.municipio} onChange={e=>applyFilters({...draft,municipio:e.target.value})}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label>
+    </div>
      {(shops||barbers)&&<details className="mk-more-filters" key={draft.categoria} open={draft.item||draft.min||draft.max?true:undefined}>
-      <summary>{es?'Más filtros':'More filters'}</summary>
+      <summary><SlidersHorizontal size={18}/>{es?'Más filtros':'More filters'}</summary>
       <label>{shops?(es?'Producto':'Product'):(es?'Servicio':'Service')}
        <select value={draft.item||''} onChange={e=>applyFilters({...draft,item:e.target.value,date:undefined})}>
         <option value="">{es?'Todos':'All'}</option>

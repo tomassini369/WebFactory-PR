@@ -11,7 +11,7 @@ import {PromotionFeed} from './OrganicPromotions'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type FormEvent} from 'react'
 import {ArrowRight,ChevronLeft,ChevronRight,MapPin,Store,Tag,Home,UserRound,X,Check} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
-import {observePortalUser} from './portal-auth'
+import {observePortalUser,logout} from './portal-auth'
 import MarketplaceHeader from './MarketplaceHeader'
 import {BusinessFeedPost} from './ConsumerSocial'
 import {FeedbackPreferences} from './feedback/FeedbackPreferences'
@@ -22,6 +22,8 @@ type Language='es'|'en'
 export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>void;lang:Language;setLang:(lang:Language)=>void}){
  const [userId,setUserId]=useState<string|null>()
  const signedIn=Boolean(userId)
+ const [signingOut,setSigningOut]=useState(false),[signOutError,setSignOutError]=useState(false)
+ async function signOut(){setSigningOut(true);setSignOutError(false);try{await logout();setUserId(null)}catch{setSignOutError(true)}finally{setSigningOut(false)}}
  useEffect(()=>observePortalUser({
   onUser:user=>setUserId(user?.mfa?.required&&!user.mfa.verified?null:user?.id??null),
   onError:()=>setUserId(null)
@@ -74,12 +76,12 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  return <div className={`mk-root mk-street-page${inFeed?" mk-wide-feed":""}`}>
   <CalleBoricuaBackdrop/>
   <a className="mk-skip" href="#marketplace-content">{es?'Ir al contenido':'Skip to content'}</a>
-  <MarketplaceHeader signedIn={signedIn} lang={lang} setLang={setLang}/>
+  <MarketplaceHeader signedIn={userId===undefined?null:signedIn} lang={lang} setLang={setLang} onSignOut={()=>void signOut()} busy={signingOut}/>{signOutError&&<p role="alert">{es?'No se pudo cerrar sesión. Intenta nuevamente.':'Could not sign out. Try again.'}</p>}
   <main id="marketplace-content" tabIndex={-1}>
    <section hidden={inFeed} className="mk-hero" aria-labelledby="mk-title">
-    <div className="mk-shell"><div className="mk-hero-layout"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1><p className="mk-lead">{es?'Servicios, productos, ofertas y mucho más.':'Services, products, offers and much more.'}<br/>{es?'Todo el talento local, en un solo lugar.':'All local talent, in one place.'}</p></div>
+    <div className="mk-shell"><div className="mk-hero-layout mk-hero-centered"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title">{es?'Descubre negocios':'Discover businesses'}<span>{es?'cerca de ti.':'near you.'}</span></h1><p className="mk-lead">{es?'Servicios, productos, ofertas y mucho más.':'Services, products, offers and much more.'}<br/>{es?'Todo el talento local, en un solo lugar.':'All local talent, in one place.'}</p></div>
     <section className="mk-discovery" aria-label={es?'Buscar negocios y servicios':'Search businesses and services'} id="buscar"><MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput}/></section></div>
-    <aside className="mk-support-local"><h2>{es?'Apoya lo local':'Support local'}</h2><p>{es?'Conecta con negocios de todo Puerto Rico.':'Connect with businesses across Puerto Rico.'}</p><a href="#descubrir"><MarketplaceActionLabel text={es?'Explorar ahora':'Explore now'}/></a></aside></div>
+    </div>
     </div></section>
    <div className="mk-shell mk-main-content mk-feed-home">
     {filtered&&<div className="mk-applied"><div aria-label={es?'Selección actual':'Current selection'}>{filters.q&&<span>“{filters.q}”</span>}{filters.municipio&&<span><MapPin size={16}/>{filters.municipio}</span>}{selectedCategory&&<span>{selectedCategory[lang]}</span>}</div><button type="button" onClick={()=>{apply(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}><X size={17}/>{es?'Limpiar filtros':'Clear filters'}</button></div>}

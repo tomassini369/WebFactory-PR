@@ -1,5 +1,5 @@
 import {useId,useState} from 'react'
-import {Eye,EyeOff} from 'lucide-react'
+import {Eye,EyeOff,LockKeyhole} from 'lucide-react'
 import './account-password.css'
 
 export default function AccountPassword({es,label,name,value,onChange,fresh=false,hint=false,loading=false,invalid=false,disabled=false}:{
@@ -10,7 +10,7 @@ export default function AccountPassword({es,label,name,value,onChange,fresh=fals
  const score=length<8||new Set(value).size<4?1:length<12?2:length<16?3:4
  const action=visible?(es?'Ocultar':'Hide'):(es?'Mostrar':'Show')
  return <div className="wf-account-secret">
-  <label htmlFor={id}>{label}</label>
+  <label htmlFor={id}><span className="wf-auth-field-caption"><LockKeyhole size={16} aria-hidden="true"/>{label}</span></label>
   <div>
    {loading
     ? <input id={id} className="consumer-loading-field" type="text" autoComplete="off" readOnly tabIndex={-1}/>

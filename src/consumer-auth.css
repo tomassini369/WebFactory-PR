@@ -88,3 +88,10 @@ html[data-wf-theme=dark] .mk-root.mk-consumer-access {
 .mk-security-row svg:last-child {margin-inline-start:auto}
 .mk-security-row[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
 @media(max-width:360px){.mk-account-names{grid-template-columns:minmax(0,1fr)}}
+
+html .mk-root.mk-consumer-access{--mk-button:#171717}
+html[data-wf-theme=dark] .mk-root.mk-consumer-access{
+ --mk-canvas:#111;--mk-surface:rgba(29,29,29,.94);--mk-raised:#252525;--mk-text:#fafafa;--mk-muted:#c7c7c7;--mk-line:#646464;--mk-control:#aaa;--mk-accent:#ededed;--mk-button:#fafafa;--mk-focus:#e4e4e4;
+ background:radial-gradient(ellipse at 8% 5%,#292929 0,transparent 45%),radial-gradient(ellipse at 95% 95%,#202020 0,transparent 50%),var(--mk-canvas);
+}
+html[data-wf-theme=dark] .mk-consumer-access .mk-auth-card .mk-account-button:not(:disabled){color:#171717}
