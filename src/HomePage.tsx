@@ -9,8 +9,8 @@ import './home-evolution.css'
 import './home-craft-phase2.css'
 import { useSelectionPill } from './useSelectionPill'
 import PublicHeaderMenu from './PublicHeaderMenu'
-import MarketplaceReturn from './MarketplaceReturn'
-import { UserRound } from 'lucide-react'
+import { Store, Layers, Route, PlayCircle, CreditCard, CircleHelp, LayoutTemplate, UserRound, BriefcaseBusiness, LogOut } from 'lucide-react'
+import { observePortalUser, logout } from './portal-auth'
 import MembershipPlans from './MembershipPlans'
 import {membershipPlans,membershipTrialDays} from '../shared/membership-plans.mjs'
 
@@ -365,6 +365,11 @@ function HeroVideo({ reduced }: { reduced: boolean }) {
 
 export default function HomePage({ lang, setLang }: { lang: Language, setLang: (value: Language) => void }) {
   const t = copy[lang]
+  const [signedIn,setSignedIn]=useState<boolean|null>(null)
+  const [signingOut,setSigningOut]=useState(false)
+  const [signOutError,setSignOutError]=useState(false)
+  useEffect(()=>observePortalUser({onUser:user=>setSignedIn(Boolean(user&&(!user.mfa?.required||user.mfa.verified))),onError:()=>setSignedIn(false)}),[])
+  async function signOut(){setSigningOut(true);setSignOutError(false);try{await logout();setSignedIn(false)}catch{setSignOutError(true)}finally{setSigningOut(false)}}
   const startTrial=(lang==='es'?`Prueba Premium gratis por ${membershipTrialDays} días`:`Try Premium free for ${membershipTrialDays} days`);
   const trialText=(lang==='es'?'Sin tarjeta · Elige tu plan al terminar · Desde $30 al mes':'No card · Choose your plan after the trial · From $30 per month');
   const [plansOpen, setPlansOpen] = useState(() => window.location.hash === '#planes')
@@ -426,24 +431,28 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
 
   const goToStep = (i: number) => stepRefs.current[i]?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
   const nav = ['#plataforma', '#recorrido', '#explorar', '#planes', '#faq']
+  const navIcons = [Layers,Route,PlayCircle,CreditCard,CircleHelp]
 
   return <div ref={rootRef} className={'wf-premium-home' + (reduced ? '' : ' motion')} id="top" style={{ '--step': step } as CSSProperties}>
     <header className={'wf-h-header' + (scrolled ? ' scrolled' : '')}>
       <div className="wf-h-header-inner">
         <a href="/" className="wf-h-logo"><AdaptiveLogo alt="WebFactory PR" /></a>
         <div className="wf-h-actions">
-          <MarketplaceReturn lang={lang} />
-          <a className="wf-public-login wf-login-inner" href="/client-admin"><UserRound size={16} aria-hidden="true" />{lang === 'es' ? 'Entrar' : 'Sign in'}</a>
-          <PublicHeaderMenu lang={lang} setLang={setLang}>
-            <a href="/">{t.marketplaceNav}</a>
-            {t.nav.map((label, i) => <a key={nav[i]} href={nav[i]} onClick={() => {
+          {signedIn===false&&<a className="wf-public-login wf-login-inner" href="/client-admin"><UserRound size={16} aria-hidden="true" />Log In</a>}
+          <PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu>
+            <a href="/"><Store size={18} aria-hidden="true"/>{t.marketplaceNav}</a>
+            {t.nav.map((label, i) => {const NavIcon=navIcons[i];return <a key={nav[i]} href={nav[i]} onClick={() => {
               if (nav[i] === '#planes') setPlansOpen(true)
-            }}>{label}</a>)}
-            <a href="/templates">{t.templatesNav}</a>
+            }}><NavIcon size={18} aria-hidden="true"/>{label}</a>})}
+            <a href="/templates"><LayoutTemplate size={18} aria-hidden="true"/>{t.templatesNav}</a>
+            {signedIn!==null&&<a href="/client-admin"><BriefcaseBusiness size={18} aria-hidden="true"/>{lang==='es'?'Administra tu negocio':'Manage your business'}</a>}
+            {signedIn&&<a href="/cuenta#mi-perfil"><UserRound size={18} aria-hidden="true"/>{lang==='es'?'Mi perfil':'My profile'}</a>}
+            {signedIn&&<button type="button" disabled={signingOut} onClick={()=>void signOut()}><LogOut size={18} aria-hidden="true"/>{lang==='es'?'Cerrar sesión':'Sign out'}</button>}
           </PublicHeaderMenu>
         </div>
       </div>
     </header>
+    {signOutError&&<p className="wf-home-session-error" role="alert">{lang==='es'?'No se pudo cerrar sesión. Intenta de nuevo.':'Could not sign out. Please try again.'}</p>}
 
     <main>
       <section className={'wf-hero' + (heroVideo ? ' has-video' : '')}>
