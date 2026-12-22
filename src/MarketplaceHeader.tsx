@@ -19,8 +19,8 @@ export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut
   {signedIn===false&&<a className="mk-phone-account" href="/cuenta"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/><span>{accountLabel}</span></span></a>}</>}
   <PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu>
     <a href="/"><Store size={18}/>Marketplace</a>
-    <a href="/client-admin"><BriefcaseBusiness size={18}/>{es?'Administra tu negocio':'Manage your business'}</a>
-    {!signedIn&&<a href="/webfactory-admin"><ShieldCheck size={18}/>{es?'Administrador de WebFactory':'WebFactory administrator'}</a>}
+    {signedIn===false&&<a href="/client-admin"><BriefcaseBusiness size={18}/>{es?'Administra tu negocio':'Manage your business'}</a>}
+    {signedIn===false&&<a href="/webfactory-admin"><ShieldCheck size={18}/>{es?'Administrador de WebFactory':'WebFactory administrator'}</a>}
     {signedIn!==null&&<a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{signedIn?<UserRound size={18}/>:<LogIn size={18}/>} {accountLabel}</a>}{signedIn===false&&<a href="/cuenta?modo=crear"><UserPlus size={18}/>{es?'Crear cuenta':'Create account'}</a>}
     {signedIn&&onSignOut&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={onSignOut}/>}
   </PublicHeaderMenu>

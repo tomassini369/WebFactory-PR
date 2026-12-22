@@ -91,3 +91,16 @@ html body #root :is(.ca-login,.wfa-login,.mk-auth-card) .portal-remember input:f
 @media(forced-colors:active){html body #root :is(.ca-login,.wfa-login,.mk-auth-card) .wf-login-form>button{background:ButtonFace!important;color:ButtonText!important;border-color:ButtonText!important}html body #root .portal-remember .wf-slider{forced-color-adjust:none;background:Canvas!important;border:1px solid ButtonText!important}html body #root .portal-remember .wf-slider:before{background:ButtonText!important}}
 .wf-auth-field-caption{display:inline-flex;gap:7px;align-items:center}
 .wf-auth-field-caption svg{flex:none}
+
+/* Match the actual painted inner pill, and outrank the original glass palette
+   only for the three access screens (not the authenticated portals). */
+html body #root .mk-header :is(.mk-login,.mk-phone-account) .wf-login-inner{
+ background:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important;padding:0!important
+}
+html[data-wf-theme=dark] body #root :is(.ca-page,.wfa-login-page).wf-unified-access{
+ --pg-canvas:#111!important;--pg-surface:rgba(29,29,29,.94)!important;--pg-solid:#252525!important;
+ --pg-soft:#303030!important;--pg-text:#fafafa!important;--pg-muted:#c7c7c7!important;--pg-line:#646464!important;--pg-accent:#e9e9e9!important;
+ background:radial-gradient(ellipse at 8% 5%,#292929 0,transparent 45%),radial-gradient(ellipse at 95% 95%,#202020 0,transparent 50%),#111!important
+}
+html[data-wf-theme=dark] body #root .wf-unified-access :is(.ca-login,.wfa-login)>small,
+html[data-wf-theme=dark] body #root .wf-unified-access :is(.ca-link,.wfa-text-button,.portal-password-field button,.portal-loading-recovery){color:#e9e9e9!important}

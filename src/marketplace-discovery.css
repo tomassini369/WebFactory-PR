@@ -38,3 +38,5 @@
  .mk-root .mk-search-integrated .mk-search-category select{font-size:12px;padding-left:5px}
  .mk-root .mk-search-integrated .mk-municipality select{font-size:12px}
 }
+.mk-root .mk-hero-centered .mk-hero-copy{margin-inline:auto}
+.mk-root .cc-search-integrated>button:first-child{width:44px}
