@@ -39,6 +39,20 @@ try{
  await page.locator('.wf-portal-access-header .mk-brand').click()
  await page.waitForURL('http://127.0.0.1:5196/')
  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('wf-portal-leaving')),false)
+ // Guest cards use a bounded, fluid width, not a viewport-scaled layout.
+ const originalViewport=page.viewportSize()
+ for(const path of ['client-admin','webfactory-admin'])for(const width of [320,375,390,430,768,1024,1440]){
+  await page.setViewportSize({width,height:900})
+  await page.goto('http://127.0.0.1:5196/'+path)
+  const card=page.locator('.portal-login-card')
+  const email=card.locator('input[type=email]')
+  await email.waitFor()
+  const box=await card.boundingBox(), field=await email.boundingBox(), submit=await card.locator('.wf-login-form > button').boundingBox()
+  assert(box&&box.width<=421&&box.x>=-1&&box.x+box.width<=width+1,`Responsive ${path} card at ${width}px: ${JSON.stringify(box)}`)
+  if(width>=1024)assert(box.height<=650,`Compact desktop ${path} card: ${box.height}px`)
+  assert(field&&field.height>=44&&submit&&submit.height>=44,'Auth controls retain usable touch targets')
+ }
+ await page.setViewportSize(originalViewport)
  // Commercial landing shares the public menu and stays responsive.
  await page.goto('http://127.0.0.1:5196/crear')
  const commercialHeader=page.locator('.wf-h-header')
