@@ -277,7 +277,7 @@ try{
   await page.waitForURL('**/cuenta#mi-perfil')
   const overview=page.locator('.mc-profile[data-overview=true]')
   await overview.waitFor()
-  if(await page.evaluate(()=>document.documentElement.dataset.wfTheme)!==theme)await page.locator('.mk-header .wf-mode-pair').click()
+  if(await page.evaluate(()=>document.documentElement.dataset.wfTheme)!==theme){await page.locator('.mk-header .wf-menu-trigger').click();await page.locator('.mk-header .wf-public-dropdown .wf-mode-pair').click();await page.keyboard.press('Escape')}
   await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,theme)
   for(const section of ['me-gusta','resenas','favoritos']){
    await page.evaluate(key=>{location.hash=key},section)

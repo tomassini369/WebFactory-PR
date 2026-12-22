@@ -31,14 +31,31 @@ await page.route('**/.netlify/functions/**',async route=>{
  await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)})
 })
 try{
- // Homepage click and actual return button use real route navigation; no auth mutation.
+ // Homepage click and shared logo return use real route navigation; no auth mutation.
  await page.goto('http://127.0.0.1:5196/')
  await page.locator('.mk-footer a[href="/client-admin"]').click()
  await page.waitForURL('**/client-admin');await page.locator('.ca-login input[type=email]').waitFor()
- await page.locator('button.portal-return-home').click()
+ await page.locator('.wf-portal-access-header .mk-brand').click()
  await page.waitForURL('http://127.0.0.1:5196/')
  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('wf-portal-leaving')),false)
+ // Commercial landing shares the public menu and stays responsive.
+ await page.goto('http://127.0.0.1:5196/crear')
+ const commercialHeader=page.locator('.wf-h-header')
+ await commercialHeader.locator('.wf-public-login').waitFor()
+ assert.equal((await commercialHeader.locator('.wf-public-login').innerText()).trim(),'Log In')
+ assert.equal(await commercialHeader.locator('.wf-marketplace-return').count(),0)
+ await commercialHeader.locator('.wf-menu-trigger').click()
+ await commercialHeader.locator('.wf-public-dropdown .wf-mode-pair').waitFor()
+ assert.equal(await commercialHeader.locator('.wf-public-dropdown .wf-menu-language').isVisible(),true)
+ assert.equal(await commercialHeader.locator('.wf-public-dropdown a[href="#planes"] svg').count(),1)
+ await page.keyboard.press('Escape')
+ assert.equal(await commercialHeader.locator('.wf-menu-trigger').getAttribute('aria-expanded'),'false')
  signedIn=true
+ await page.reload()
+ await commercialHeader.locator('.wf-menu-trigger').click()
+ await commercialHeader.locator('.wf-public-dropdown a[href="/cuenta#mi-perfil"]').waitFor()
+ assert.equal(await commercialHeader.locator('.wf-public-login').count(),0)
+ await page.keyboard.press('Escape')
  for(const path of ['client-admin','webfactory-admin'])for(const width of (process.env.QA_WIDTHS||'320,390,430,844,1280').split(',').map(Number))for(const theme of ['light','dark']){
   signedIn=true
   await page.evaluate(()=>sessionStorage.removeItem('wf-section:layout-fixture'))
