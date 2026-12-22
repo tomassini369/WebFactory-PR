@@ -43,6 +43,24 @@ try{
  const commercialHeader=page.locator('.wf-h-header')
  await commercialHeader.locator('.wf-public-login').waitFor()
  assert.equal((await commercialHeader.locator('.wf-public-login').innerText()).trim(),'Log In')
+ const commercialLogin=commercialHeader.locator('.wf-public-login')
+ const paintedLogin=commercialLogin.locator('.wf-login-inner')
+ assert.equal(await paintedLogin.count(),1,'Preserve the original recessed login surface')
+ assert.match(await commercialLogin.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/,'Original gradient frame')
+ assert.equal(await paintedLogin.evaluate(el=>getComputedStyle(el).borderRadius),'999px')
+ for(const expectedTheme of ['light','dark']){
+  if(await page.evaluate(()=>document.documentElement.dataset.wfTheme)!==expectedTheme){
+   await commercialHeader.locator('.wf-menu-trigger').click()
+   await commercialHeader.locator('.wf-public-dropdown .wf-mode-pair').click()
+   await page.keyboard.press('Escape')
+  }
+  await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,expectedTheme)
+  const paint=await paintedLogin.evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color}))
+  assert.equal(paint.background,expectedTheme==='dark'?'rgb(250, 250, 250)':'rgb(26, 26, 26)')
+  assert.equal(paint.color,expectedTheme==='dark'?'rgb(23, 23, 23)':'rgb(255, 255, 255)')
+ }
+ await commercialLogin.hover()
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wf-h-header .wf-public-login')).boxShadow!=='none')
  assert.equal(await commercialHeader.locator('.wf-marketplace-return').count(),0)
  await commercialHeader.locator('.wf-menu-trigger').click()
  await commercialHeader.locator('.wf-public-dropdown .wf-mode-pair').waitFor()

@@ -42,7 +42,7 @@
   .mk-header .mk-header-inner { column-gap: 4px; }
   .mk-header .mk-brand .wf-adaptive-logo-slot { width: clamp(74px, 23vw, 90px); }
   .mk-header .mk-phone-account .wf-login-inner,
-  .wf-h-actions .wf-public-login.wf-login-inner { padding-inline: 6px; font-size: 14px; gap: 4px; }
+  .wf-h-actions .wf-public-login .wf-login-inner { padding-inline: 6px; font-size: 14px; gap: 4px; }
   .wf-premium-home .wf-h-header .wf-h-header-inner { padding-inline: 8px; gap: 4px; }
   .wf-premium-home .wf-h-header .wf-h-actions { gap: 3px; }
 }
@@ -203,22 +203,13 @@ html[data-wf-theme="light"] .wf-menu-language {
    Keep the hero, pricing, tour and branded content styles unchanged. */
 .wf-premium-home .wf-h-header{
   --wf-home-header-bg:#f6f6f6;--wf-home-header-ink:#171717;--wf-home-header-line:#d4d4d4;
-  --wf-home-login-bg:#171717;--wf-home-login-ink:#fff;
   background:var(--wf-home-header-bg);color:var(--wf-home-header-ink);border-bottom-color:var(--wf-home-header-line)
 }
 html[data-wf-theme=dark] .wf-premium-home .wf-h-header{
   --wf-home-header-bg:#080808;--wf-home-header-ink:#fafafa;--wf-home-header-line:#333;
-  --wf-home-login-bg:#fafafa;--wf-home-login-ink:#171717
 }
 html body #root .wf-premium-home .wf-h-header.scrolled{
   background:var(--wf-home-header-bg);border-bottom-color:var(--wf-home-header-line)
-}
-html body #root .wf-premium-home .wf-h-header .wf-public-login.wf-login-inner{
-  display:inline-flex;align-items:center;justify-content:center;gap:7px;
-  min-height:44px;padding:0 16px;border-radius:999px;
-  background:var(--wf-home-login-bg)!important;color:var(--wf-home-login-ink)!important;
-  border:1px solid var(--wf-home-login-bg)!important;box-shadow:none!important;
-  font-size:.875rem;font-weight:650;text-decoration:none;white-space:nowrap
 }
 .wf-premium-home .wf-h-header .wf-menu-trigger{color:var(--wf-home-header-ink);min-width:44px;min-height:44px}
 .wf-premium-home .wf-h-header .wf-public-dropdown{
@@ -232,6 +223,3 @@ html body #root .wf-premium-home .wf-h-header .wf-public-login.wf-login-inner{
 .wf-premium-home .wf-h-header .wf-public-dropdown [role=navigation] svg{flex:none}
 .wf-premium-home .wf-h-header .wf-public-dropdown .wf-public-menu-preference{font-size:.875rem}
 .wf-premium-home .wf-home-session-error{margin:0;padding:8px 16px;color:inherit}
-@media(max-width:389px){
-  html body #root .wf-premium-home .wf-h-header .wf-public-login.wf-login-inner{padding-inline:12px}
-}

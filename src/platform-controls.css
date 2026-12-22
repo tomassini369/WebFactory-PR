@@ -11,13 +11,29 @@
 :root[data-wf-theme="dark"] { --wf-control-ink:white; --wf-control-surface:#151515; }
 
 /* reglobby/slimy-parrot-21: gradient frame and recessed inner surface. */
-.mk-root :is(.mk-login,.mk-phone-account),.wf-login-form>button:last-child{
+.mk-root :is(.mk-login,.mk-phone-account),.wf-premium-home .wf-h-header .wf-public-login,.wf-login-form>button:last-child{
  padding:2px;border:0;border-radius:15px;background:linear-gradient(to bottom right,#fff 0%,rgba(155,155,155,0) 30%),rgba(155,155,155,.2);cursor:pointer;transition:.3s ease
 }
-.mk-root :is(.mk-login,.mk-phone-account):is(:hover,:focus-visible),.wf-login-form>button:last-child:is(:hover,:focus-visible){background-color:rgba(155,155,155,.7);box-shadow:0 0 10px rgba(155,155,155,.5)}
+.mk-root :is(.mk-login,.mk-phone-account):is(:hover,:focus-visible),.wf-premium-home .wf-h-header .wf-public-login:is(:hover,:focus-visible),.wf-login-form>button:last-child:is(:hover,:focus-visible){background-color:rgba(155,155,155,.7);box-shadow:0 0 10px rgba(155,155,155,.5)}
 .wf-login-inner{display:flex;align-items:center;justify-content:center;gap:.4rem;border-radius:13px;padding:0 .7rem;min-height:40px;background:#1a1a1a;color:white;font-weight:600}
 .wf-login-form>button:last-child{background-color:#171717;color:white}
 .mk-root .mk-phone-account{width:auto}
+
+/* Keep the original two-layer Uiverse frame and hover glow. Only the header
+   button radius and inner surface change with the selected theme. */
+html body #root :is(.mk-header .mk-login,.mk-header .mk-phone-account,.wf-h-header .wf-public-login){
+  border-radius:999px;padding:2px;min-height:44px;width:auto;text-decoration:none
+}
+html body #root :is(.mk-header,.wf-h-header) .wf-login-inner{
+  border-radius:999px;background:#1a1a1a;color:#fff;min-height:40px
+}
+html[data-wf-theme=dark] body #root :is(.mk-header,.wf-h-header) .wf-login-inner{
+  background:#fafafa;color:#171717
+}
+.wf-premium-home .wf-h-header .wf-public-login{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:.875rem}
+@media(prefers-reduced-motion:reduce){
+  html body #root :is(.mk-header .mk-login,.mk-header .mk-phone-account,.wf-h-header .wf-public-login){transition:none}
+}
 
 
 /* From Uiverse.io by alexmaracinaru - Tags: button, shop */

@@ -438,7 +438,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
       <div className="wf-h-header-inner">
         <a href="/" className="wf-h-logo"><AdaptiveLogo alt="WebFactory PR" /></a>
         <div className="wf-h-actions">
-          {signedIn===false&&<a className="wf-public-login wf-login-inner" href="/client-admin"><UserRound size={16} aria-hidden="true" />Log In</a>}
+          {signedIn===false&&<a className="wf-public-login" href="/client-admin"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true" />Log In</span></a>}
           <PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu>
             <a href="/"><Store size={18} aria-hidden="true"/>{t.marketplaceNav}</a>
             {t.nav.map((label, i) => {const NavIcon=navIcons[i];return <a key={nav[i]} href={nav[i]} onClick={() => {
