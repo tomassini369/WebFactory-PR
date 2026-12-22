@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef} from 'react'
-import {LogOut,Search,UserRound,Store,BriefcaseBusiness,ShieldCheck,LogIn,UserPlus} from 'lucide-react'
+import {LogOut,Search,UserRound,Store,BriefcaseBusiness,LogIn,UserPlus} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
 import PublicHeaderMenu from './PublicHeaderMenu'
 import './marketplace.css'
@@ -20,7 +20,6 @@ export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut
   <PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu>
     <a href="/"><Store size={18}/>Marketplace</a>
     {signedIn===false&&<a href="/client-admin"><BriefcaseBusiness size={18}/>{es?'Administra tu negocio':'Manage your business'}</a>}
-    {signedIn===false&&<a href="/webfactory-admin"><ShieldCheck size={18}/>{es?'Administrador de WebFactory':'WebFactory administrator'}</a>}
     {signedIn!==null&&<a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{signedIn?<UserRound size={18}/>:<LogIn size={18}/>} {accountLabel}</a>}{signedIn===false&&<a href="/cuenta?modo=crear"><UserPlus size={18}/>{es?'Crear cuenta':'Create account'}</a>}
     {signedIn&&onSignOut&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={onSignOut}/>}
   </PublicHeaderMenu>

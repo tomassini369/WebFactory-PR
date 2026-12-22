@@ -24,6 +24,7 @@ const overflow=async p=>{
 // with no duplicate desktop/mobile account CTA in the focus order.
 async function openSignedInProfileMenu(page,lang){
  const header=page.locator('.mk-header'),trigger=header.locator('.wf-public-menu > button')
+ assert.equal(await header.locator('.wf-public-dropdown a[href="/webfactory-admin"]').count(),0,'No private admin destination in the signed-in public menu')
  const profileLink=header.locator('.wf-public-dropdown a[href="/cuenta#mi-perfil"]')
  await profileLink.waitFor({state:'attached'})
  assert.equal(await header.locator('.mk-phone-account,.mk-login,.mk-signup').count(),0,'Signed-in profile has no duplicate header CTA')
@@ -254,6 +255,7 @@ try{
   await page.locator('.mk-profile-actions').getByRole('link',{name:lang==='es'?'Enviar mensaje':'Send message',exact:true}).click();await page.locator('.mk-auth-card input[type=email]').waitFor();
   assert.equal(new URL(page.url()).pathname,'/cuenta');assert.equal(new URL(page.url()).hash,'#mensajes');await overflow(page)
   assert.equal(await page.locator('.mk-header .mk-phone-account,.mk-header .mk-login,.mk-header .mk-signup').count(),0);assert(await page.getByLabel(lang==='es'?'Recordarme':'Remember me').isVisible())
+  assert.equal(await page.locator('.mk-header .wf-public-dropdown a[href="/webfactory-admin"]').count(),0,'No private admin link on consumer login')
   await page.locator('input[name=email]').fill('missing@example.invalid')
   await page.locator('input[name=password]').fill('QA fixture password only')
   await page.locator('.mk-auth-form > button').click()
@@ -361,6 +363,7 @@ try{
   await page.locator('.mc-cover .cb-scene').waitFor()
   await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();page.on('dialog',d=>d.accept());await page.locator('.cs-pane > .cc-row').click();await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Mi perfil':'My profile';assert.equal(await profileLink.textContent(),label);const menuProfileLink=await openSignedInProfileMenu(page,lang);await menuProfileLink.click();await page.waitForURL('**/cuenta#mi-perfil');await page.locator('.mk-account-aside button').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
   await page.goto(origin+'/');await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'});await page.locator('.mk-root:not([data-skeleton]) .mk-header .mk-login[href="/cuenta"]').waitFor({state:'attached'});assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0);assert.equal((await page.locator('.mk-header .mk-phone-account').textContent()).trim(),'Log In');assert.equal((await page.locator('.mk-header .mk-login').textContent()).trim(),'Log In')
+  assert.equal(await page.locator('.mk-header .wf-public-dropdown a[href="/webfactory-admin"]').count(),0,'No private admin link on the public Marketplace')
   if([390,1440].includes(width))await page.screenshot({path:artifact+'/consumer-'+width+'-'+theme+'-'+lang+'-'+engine+'.png',fullPage:true})
   assert.deepEqual(errors,[]);assert(writes.every(p=>!p.role&&!p.siteId&&!p.userId));await context.close();console.log('PASS consumer signup/login/profile/favorites/logout and business gallery/catalog',width,theme,lang,engine)
  }
