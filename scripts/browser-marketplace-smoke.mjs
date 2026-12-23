@@ -28,7 +28,7 @@ async function checkAccessibility(page){
     return foreground.slice(0,3).map((channel,index)=>channel*alpha+behind[index]*(1-alpha))
    }
    const surface=(color[3]??1)>=.99?[color.slice(0,3)]:backgrounds(node.parentElement).map(behind=>composite(color,behind))
-   return style.backgroundImage.startsWith('linear-gradient(')&&stops.length>1
+   return style.backgroundClip!=='text'&&style.webkitBackgroundClip!=='text'&&style.backgroundImage.startsWith('linear-gradient(')&&stops.length>1
     ?stops.flatMap(stop=>surface.map(behind=>composite(stop,behind))):surface
   }
   const minContrast=(color,node)=>Math.min(...backgrounds(node).map(surface=>contrast(color,surface)))
@@ -38,7 +38,7 @@ async function checkAccessibility(page){
    if(!visible(node)||node.closest('.mk-sr-only,.cb-scene')||node.closest('select')&&node.tagName!=='SELECT')continue
    const style=getComputedStyle(node)
    const hasText=[...node.childNodes].some(child=>child.nodeType===Node.TEXT_NODE&&child.textContent.trim())||['INPUT','SELECT'].includes(node.tagName)
-   if(hasText){const label=(node.innerText||node.value||node.placeholder||node.tagName).slice(0,70),minimum=parseFloat(style.fontSize)>=24||(parseFloat(style.fontSize)>=18.66&&parseFloat(style.fontWeight)>=700)?3:4.5;text.push({label,ratio:minContrast(rgba(style.color),node),minimum})}
+   if(hasText){const label=(node.innerText||node.value||node.placeholder||node.tagName).slice(0,70),minimum=parseFloat(style.fontSize)>=24||(parseFloat(style.fontSize)>=18.66&&parseFloat(style.fontWeight)>=700)?3:4.5;const foregrounds=(style.backgroundClip==='text'||style.webkitBackgroundClip==='text')?[...style.backgroundImage.matchAll(/rgba?\([^)]*\)/g)].map(match=>rgba(match[0])):[rgba(style.color)];text.push({label,ratio:Math.min(...foregrounds.map(color=>minContrast(color,node))),minimum})}
    if(node.matches('a,button,input,select')){const box=node.getBoundingClientRect();if(node.matches('.mk-skip')&&box.bottom<0)continue;targets.push({name:(node.innerText||node.getAttribute('aria-label')||node.tagName).slice(0,40),width:box.width,height:box.height})}
    if(node.matches('button,.mk-search label>div')){const adjacent=backgrounds(node.parentElement);boundaries.push({label:(node.innerText||node.tagName).slice(0,40),ratio:Math.max(minContrast(rgba(style.borderTopColor),node.parentElement),Math.min(...backgrounds(node).flatMap(color=>adjacent.map(surface=>contrast(color,surface))))),interactive:node.matches('button')})}
   }
@@ -86,7 +86,19 @@ try{
   assert.equal(await backdrop.getAttribute('aria-hidden'),'true','The scene is decorative')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
-  assert.equal(await themeControl(page).count(),1);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
+  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
+  await page.evaluate(()=>document.fonts.ready)
+  const visual=await page.locator('.mk-hero').evaluate(root=>{
+   const title=root.querySelector('h1'),accent=root.querySelector('.mk-hero-accent'),copy=root.querySelector('.mk-hero-copy'),search=root.querySelector('.mk-search-integrated'),query=search.querySelector('.mk-query-field'),button=search.querySelector('.mk-search-button'),category=search.querySelector('.mk-search-category'),municipality=search.querySelector('.mk-municipality')
+   const box=el=>{const {x,y,width,height}=el.getBoundingClientRect();return {x,y,width,height}}
+   return {title:getComputedStyle(title).fontFamily,weight:getComputedStyle(title).fontWeight,fontLoaded:[...document.fonts].some(font=>font.family==='Manrope'&&font.status==='loaded'),accent:accent.textContent,gradient:getComputedStyle(accent).backgroundImage,copyBackground:getComputedStyle(copy).backgroundColor,shadow:getComputedStyle(search).boxShadow,radius:parseFloat(getComputedStyle(search).borderRadius),buttonRadius:parseFloat(getComputedStyle(button).borderRadius),query:box(query),button:box(button),category:box(category),municipality:box(municipality)}
+  })
+  assert(visual.title.includes('Manrope')&&visual.fontLoaded&&visual.weight==='800','Approved self-hosted Manrope heading')
+  assert.equal(visual.accent,lang==='es'?'cerca de ti.':'near you.')
+  assert(visual.gradient.includes('linear-gradient')&&visual.copyBackground==='rgba(0, 0, 0, 0)','Gradient accent, no hero card')
+  assert(visual.radius>=20&&visual.buttonRadius>=8&&visual.buttonRadius<=15&&visual.shadow!=='none','Satin search with rounded rectangular button and edge glow')
+  assert(visual.button.width>=44&&visual.button.height>=44&&visual.category.height>=44&&visual.municipality.height>=44,'Accessible discovery targets')
+  if(width<=650){assert(visual.query.y<visual.category.y&&Math.abs(visual.category.y-visual.municipality.y)<1,'Two-row mobile search');assert(Math.abs(visual.query.y-visual.button.y)<2,'Search action next to query')}
   assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option').count(),79,'All 78 municipalities plus All')
   assert.equal(await page.locator('.mk-search select[name=categoria] option').count(),9)
   // Deploy Preview tooling may add its own iframe outside the application.
@@ -126,7 +138,6 @@ try{
   assert.equal(await page.locator('html').getAttribute('lang'),lang==='es'?'en':'es')
   await language.locator('input').press('Space')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
-  await page.keyboard.press('Escape')
   await themeControl(page).click();assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme==='light'?'dark':'light');await themeControl(page).click()
   await page.keyboard.press('Escape');await page.keyboard.press('Control+Home');await page.keyboard.press('Tab');await noOverflow(page)
   await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur()})
@@ -221,7 +232,7 @@ try{
  await page.locator('.wf-membership-toggle').click();assert.equal(await page.locator('.wf-membership-toggle').getAttribute('aria-expanded'),'false')
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/crear')
  await page.getByRole('tab').first().click();await page.locator('.wf-demo-product button').click();assert.match(await page.locator('.wf-demo-total').innerText(),/29/)
- await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor();assert.equal(documents,baseline)
+ await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root').waitFor();assert.equal(documents,baseline)
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
  await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.goBack();await page.locator('.wf-premium-home').waitFor();await page.goBack();await page.locator('.mk-root').waitFor()
  await waitForSessions();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-premium-home').waitFor();await noOverflow(page)

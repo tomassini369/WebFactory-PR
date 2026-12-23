@@ -1,6 +1,6 @@
 
 import type {FormEvent,Ref} from 'react'
-import {MapPin,Search,SlidersHorizontal} from 'lucide-react'
+import {ChevronDown,Layers,MapPin,Search,SlidersHorizontal} from 'lucide-react'
 import {marketplaceCategories,municipalities,type MarketplaceFilters} from './marketplace-model'
 
 import {ExpandSearch} from './ConsumerControls'
@@ -15,16 +15,16 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
  return <form className="mk-discovery-form" role="search" onSubmit={submit}>
     <div className="mk-search mk-search-integrated">
      <label className="mk-search-category">
-       <span className="mk-sr-only">{es?'Categoría':'Category'}</span>
+       <span className="mk-sr-only">{es?'Categoría':'Category'}</span><Layers className="mk-filter-icon" size={20} aria-hidden="true"/>
        <select id="mk-categories-title" name="categoria" value={draft.categoria}
          onChange={event=>applyFilters({q:draft.q,municipio:draft.municipio,categoria:event.target.value})}>
          <option value="">{es?'Categorías':'Categories'}</option>
          {marketplaceCategories.map(category=><option key={category.id} value={category.id}>{category[es?'es':'en']}</option>)}
-       </select>
+       </select><ChevronDown className="mk-filter-chevron" size={16} aria-hidden="true"/>
      </label>
      <div className="mk-query-field"><ExpandSearch integrated always es={es} label={es?'¿Qué estás buscando?':'What are you looking for?'} placeholder={es?'Buscar en Marketplace':'Search the Marketplace'} inputRef={queryInput} value={draft.q} change={q=>setDraft({...draft,q})}/></div>
      <button className="mk-search-button" type="submit" aria-label={es?'Buscar':'Search'}><Search size={23} aria-hidden="true"/></button>
-     <label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio':'Municipality'}</span><MapPin aria-hidden="true" size={18}/><select name="municipio" value={draft.municipio} onChange={e=>applyFilters({...draft,municipio:e.target.value})}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label>
+     <label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio':'Municipality'}</span><MapPin className="mk-filter-icon" aria-hidden="true" size={20}/><select name="municipio" value={draft.municipio} onChange={e=>applyFilters({...draft,municipio:e.target.value})}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select><ChevronDown className="mk-filter-chevron" size={16} aria-hidden="true"/></label>
     </div>
      {(shops||barbers)&&<details className="mk-more-filters" key={draft.categoria} open={draft.item||draft.min||draft.max?true:undefined}>
       <summary><SlidersHorizontal size={18}/>{es?'Más filtros':'More filters'}</summary>

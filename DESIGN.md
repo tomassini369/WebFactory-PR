@@ -116,3 +116,6 @@ opacity or blur controls. Explicit kiosk zone colors retain their hue and
 matching ink, with enough fill to protect contrast over the backdrop. Classic
 glass retains its previous range. Honor reduced transparency, forced colors,
 print and reduced motion; preserve the photo outside the panels.
+
+## Marketplace discovery — approved light/dark exception
+The Marketplace hero uses self-hosted Manrope (Latin/Spanish WOFF2, SIL OFL) in bold, left-aligned copy with a WebFactory blue gradient on the last line only. Preserve the real Calle Boricua scene. The existing ExpandSearch and native filters use satin raised surfaces, a bounded blue edge glow and blue search action in both themes. This exception is limited to Marketplace discovery; maintain black/white authentication controls and the existing global design system.
