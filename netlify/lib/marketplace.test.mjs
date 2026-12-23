@@ -137,13 +137,17 @@ test('physical locations and owner-declared coverage stay distinct',()=>{
  assert(matchesDiscovery({municipio:'Dorado'},entry));
  assert(!matchesDiscovery({municipio:'San Juan'},entry));
 });
-test('product range and item identity survive a round trip and match one published item',()=>{
+test('general price range and item identity survive a round trip and match one published item',()=>{
  const filter=readMarketplaceFilters('?categoria=tiendas&min=0&max=15&item=shop%2Fp1');
  assert.deepEqual(readMarketplaceFilters(marketplaceQuery(filter)),filter);
  assert(matchesCatalog(filter,'shop',{id:'p1',type:'product',price:0}));
- for(const item of [{id:'p2',type:'product',price:3},{id:'p1',type:'service',price:10},{id:'p1',type:'product',price:null},{id:'p1',type:'product',price:16}])assert(!matchesCatalog(filter,'shop',item));
+ for(const item of [{id:'p2',type:'product',price:3},{id:'p1',type:'product',price:null},{id:'p1',type:'product',price:16}])assert(!matchesCatalog(filter,'shop',item));
  assert(!matchesCatalog(filter,'other',{id:'p1',type:'product',price:1}));
- assert.equal(readMarketplaceFilters('?categoria=belleza&min=1&date=2026-01-01').min,undefined);
+ assert.equal(readMarketplaceFilters('?categoria=belleza&min=1&date=2026-01-01').min,'1');
+ assert(matchesCatalog(filter,'shop',{id:'p1',type:'service',price:10}));
+ assert(matchesCatalog(readMarketplaceFilters('?max=15'),'barber',{id:'cut',type:'service',price:15}));
+ assert(!matchesCatalog(readMarketplaceFilters('?max=15'),'barber',{id:'cut',type:'service',price:null}));
+ assert.equal(readMarketplaceFilters('?min=-5').min,undefined);
 });
 test('eligible sponsors rotate independently of organic order',()=>{
  const posts=['a','a','b','c','c'].map((slug,n)=>({slug,id:String(n),sponsored:true})).concat([{slug:'organic',id:'5',sponsored:false}]);
@@ -207,4 +211,11 @@ test('catalog likes are private, tenant scoped, revision checked and removable a
  assert(!JSON.stringify(cards).includes('SECRET'));
  assert.equal((await likedPage(p,0,async()=>null))[0].card,null);
  assert.deepEqual((await like({revision:2,saved:false},null)).likedItems,[]);
+});
+
+test('directory searches prices across all public catalog items, including beyond the default preview',()=>{
+ const catalog=Array.from({length:14},(_,i)=>({id:'svc'+i,name:i===13?'Haircut':'Other service '+i,type:'service',active:true,price:i===13?20:100}));
+ const business=site({catalog});
+ assert.deepEqual(directoryEntry(business,'','',{min:'15',max:'25'}).services.map(i=>i.id),['svc13']);
+ assert.deepEqual(directoryEntry(business,'Other','',{max:'25'}).services,[]);
 });

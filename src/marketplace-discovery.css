@@ -120,9 +120,17 @@ html[data-wf-theme="light"] .mk-root .mk-discovery-form {
 .mk-root .mk-search-integrated .cc-search-integrated kbd {display:none}
 .mk-root .mk-search-integrated .cc-search-integrated>button:first-child {width:44px;color:var(--mk-search-icon)}
 .mk-root .mk-search-integrated .cc-search-integrated>button:first-child svg {width:22px;height:22px;stroke-width:2.7}
-.mk-root .mk-more-filters summary {display:flex;align-items:center;gap:8px}
-.mk-root .mk-more-filters summary::before {content:'+';font-size:1.15rem}
-.mk-root .mk-more-filters[open] summary::before {content:'−'}
+.mk-root .mk-more-filters summary {display:flex;align-items:center;gap:8px;width:fit-content;min-height:44px;padding:6px 10px;color:var(--mk-search-ink);border:1px solid var(--mk-field-edge);border-radius:10px;background:var(--mk-field-top)}
+.mk-root .mk-more-filters summary::-webkit-details-marker{display:none}
+.mk-root .mk-more-filters summary small{font-weight:600;color:var(--mk-search-muted)}
+.mk-root .mk-more-filters[open] summary>svg:last-child{transform:rotate(180deg)}
+.mk-root .mk-filter-panel{margin-top:6px;padding:10px;border:1px solid var(--mk-field-edge);border-radius:12px;background:var(--mk-field-top);color:var(--mk-search-ink)}
+.mk-root .mk-price-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mk-root .mk-filter-panel label{min-width:0;max-width:none;margin:0 0 8px;font-size:.85rem;font-weight:650}
+.mk-root .mk-filter-panel :is(input,select){width:100%;min-width:0;min-height:44px;font-size:16px;background:var(--mk-field-bottom);color:var(--mk-search-ink);border-color:var(--mk-field-edge)}
+.mk-root .mk-filter-panel input::placeholder{color:var(--mk-search-muted)}
+.mk-root .mk-filter-apply{width:100%;min-height:44px;border:0;border-radius:9px;background:var(--mk-search-ink);color:var(--mk-field-top);font-weight:700}
+
 @media(prefers-reduced-motion:no-preference) {
   .mk-root .mk-discovery-form .mk-search-integrated {transition:grid-template-columns .26s ease}
 }

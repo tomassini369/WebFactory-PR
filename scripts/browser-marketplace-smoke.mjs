@@ -204,6 +204,36 @@ try{
   await page.close()
   console.log('PASS selected cards, both direct feeds, municipality and merchant menu',engine)
  }
+ // A price-only search is available without a category and matches the same catalog item as the query.
+ {
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+  const items=[{id:'cut',name:'Haircut',price:20,type:'service'},{id:'premium',name:'Premium haircut',price:80,type:'service'},{id:'free',name:'Free consultation',price:0,type:'service'}]
+  const entries=[{slug:'hair',name:'Barber shop',category:'barberias',municipalities:['Arecibo'],locations:[],services:items,galleryUrls:[]},{slug:'store',name:'Shop',category:'tiendas',municipalities:['Arecibo'],locations:[],services:[{id:'p',name:'Shampoo',price:15,type:'product'}],galleryUrls:[]}]
+  const requests=[]
+  await page.route('**/.netlify/functions/**',route=>{
+   const url=new URL(route.request().url())
+   if(url.pathname.endsWith('-directory'))requests.push(url.searchParams)
+   return route.fulfill({json:{ok:true,...(url.pathname.endsWith('-directory')?{entries,truncated:false}:url.pathname.endsWith('-ads')?{ads:[]}:url.pathname.endsWith('-promotions')?{offers:[]}:{})}})
+  })
+  await page.goto(origin+'/')
+  await page.locator('.mk-more-filters summary').click()
+  await page.locator('input[name=min]').fill('10')
+  await page.locator('input[name=max]').fill('25')
+  await page.locator('.mk-filter-apply').click()
+  await page.locator('.mk-explore-header').waitFor()
+  await page.locator('.mk-directory-rail a').nth(1).waitFor()
+  assert.equal(await page.locator('.mk-directory-rail a').count(),2)
+  assert.equal(new URL(page.url()).searchParams.get('max'),'25')
+  assert(requests.some(params=>params.get('min')==='10'&&params.get('max')==='25'),'Price range reaches public directory API')
+  assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null)
+  await page.locator('select[name=categoria]').selectOption('barberias')
+  assert.equal(new URL(page.url()).searchParams.get('min'),'10')
+  await page.locator('.mk-explore-tabs a[href="#feed-negocios"]').click()
+  await page.locator('.mk-directory-feed .cs-feature').waitFor()
+  assert.match(await page.locator('.mk-directory-feed .cs-feature').innerText(),/Haircut/)
+  assert(!((await page.locator('.mk-directory-feed').innerText()).includes('Premium haircut')))
+  await page.close()
+ }
  // Same-document cross navigation and original commercial landing integrity.
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'})
  await context.addInitScript(()=>{if(window.top!==window)return;localStorage.setItem('webfactory-language','es')})

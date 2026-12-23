@@ -15,7 +15,7 @@ export const emptyMarketplaceFilters:MarketplaceFilters = {q:'',municipio:'',cat
 export function normalizeMarketplaceFilters(value:Partial<MarketplaceFilters>):MarketplaceFilters {
  const scoped=['barberias','tiendas'].includes(value.categoria||'')
  const item=scoped && typeof value.item==='string' && /^[a-z0-9-]+\/[^/?#]{1,160}$/.test(value.item)?value.item:undefined
- const price=(v?:string)=>value.categoria==='tiendas' && typeof v==='string' && /^\d{1,8}(?:\.\d{1,2})?$/.test(v)
+ const price=(v?:string)=>typeof v==='string' && /^\d{1,8}(?:\.\d{1,2})?$/.test(v)
  return {
   ...(item?{item}:{}),
   ...(item && value.categoria==='barberias' && /^\d{4}-\d{2}-\d{2}$/.test(value.date||'')?{date:value.date}:{}),
@@ -35,10 +35,25 @@ export function marketplaceQuery(filters:MarketplaceFilters):string {
  return query.size?'?'+query.toString():''
 }
 
+export function hasPriceRange(filters:MarketplaceFilters){return filters.min!==undefined||filters.max!==undefined}
+export function directorySearchQuery(filters:MarketplaceFilters){
+ if(!filters.q&&!filters.categoria&&!hasPriceRange(filters))return ''
+ const query=new URLSearchParams({q:filters.q,categoria:filters.categoria})
+ if(filters.min!==undefined)query.set('min',filters.min)
+ if(filters.max!==undefined)query.set('max',filters.max)
+ return query.toString()
+}
+export function priceRangeLabel(filters:MarketplaceFilters,es:boolean){
+ filters=normalizeMarketplaceFilters(filters)
+ if(!hasPriceRange(filters))return ''
+ const money=(v:string)=>new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD',maximumFractionDigits:2,minimumFractionDigits:0}).format(Number(v))
+ return filters.min!==undefined&&filters.max!==undefined?money(filters.min)+' – '+money(filters.max):filters.min!==undefined?(es?'Desde ':'From ')+money(filters.min):(es?'Hasta ':'Up to ')+money(filters.max!)
+}
+
 export function matchesCatalog(filters:MarketplaceFilters,slug?:string,item?:{id?:string;type?:string;price?:number|null}){
  if(filters.item && filters.item!==slug+'/'+item?.id)return false
  if(filters.min===undefined && filters.max===undefined)return true
- return item?.type==='product' && typeof item.price==='number' && Number.isFinite(item.price) &&
+ return typeof item?.price==='number' && Number.isFinite(item.price) && item.price>=0 &&
   (filters.min===undefined || item.price>=Number(filters.min)) && (filters.max===undefined || item.price<=Number(filters.max))
 }
 type DiscoveryFields = {category?:string;municipalities?:string[];serviceMunicipalities?:string[];text?:string}

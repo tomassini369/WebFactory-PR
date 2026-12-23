@@ -1,7 +1,7 @@
 
 import type {FormEvent,Ref} from 'react'
 import {ChevronDown,Layers,MapPin,Search,SlidersHorizontal} from 'lucide-react'
-import {marketplaceCategories,municipalities,type MarketplaceFilters} from './marketplace-model'
+import {marketplaceCategories,municipalities,priceRangeLabel,type MarketplaceFilters} from './marketplace-model'
 
 import {ExpandSearch} from './ConsumerControls'
 import './marketplace-discovery.css'
@@ -12,12 +12,12 @@ type Props={entries:DirectoryBusiness[];es:boolean;draft:MarketplaceFilters;setD
 export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilters,submit,queryInput}:Props){
  const shops=draft.categoria==='tiendas',barbers=draft.categoria==='barberias'
  const options=entries.filter(b=>b.category===draft.categoria).flatMap(b=>b.services.filter(s=>shops?s.type==='product':s.requiresAppointment).map(s=>({id:b.slug+'/'+s.id,name:(es?s.nameEs:s.nameEn)||s.name,business:(es?b.nameEs:b.nameEn)||b.name})))
- return <form className="mk-discovery-form" role="search" onSubmit={submit}>
+ return <form className="mk-discovery-form" role="search" onInvalidCapture={event=>{if((event.target as HTMLElement).closest(".mk-filter-panel"))event.currentTarget.querySelector("details")?.setAttribute("open","")}} onSubmit={event=>{event.currentTarget.querySelector("details")?.removeAttribute("open");submit(event)}}>
     <div className="mk-search mk-search-integrated">
      <label className="mk-search-category">
        <span className="mk-sr-only">{es?'Categoría':'Category'}</span><Layers className="mk-filter-icon" size={20} aria-hidden="true"/>
        <select id="mk-categories-title" name="categoria" value={draft.categoria}
-         onChange={event=>applyFilters({q:draft.q,municipio:draft.municipio,categoria:event.target.value})}>
+         onChange={event=>applyFilters({...draft,categoria:event.target.value,item:undefined,date:undefined})}>
          <option value="">{es?'Categorías':'Categories'}</option>
          {marketplaceCategories.map(category=><option key={category.id} value={category.id}>{category[es?'es':'en']}</option>)}
        </select><ChevronDown className="mk-filter-chevron" size={16} aria-hidden="true"/>
@@ -26,17 +26,20 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
      <button className="mk-search-button" type="submit" aria-label={es?'Buscar':'Search'}><Search size={23} aria-hidden="true"/></button>
      <label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio':'Municipality'}</span><MapPin className="mk-filter-icon" aria-hidden="true" size={20}/><select name="municipio" value={draft.municipio} onChange={e=>applyFilters({...draft,municipio:e.target.value})}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select><ChevronDown className="mk-filter-chevron" size={16} aria-hidden="true"/></label>
     </div>
-     {(shops||barbers)&&<details className="mk-more-filters" key={draft.categoria} open={draft.item||draft.min||draft.max?true:undefined}>
-      <summary><SlidersHorizontal size={18}/>{es?'Más filtros':'More filters'}</summary>
-      <label>{shops?(es?'Producto':'Product'):(es?'Servicio':'Service')}
+     <details className="mk-more-filters">
+      <summary><SlidersHorizontal size={18}/>{es?'Filtros':'Filters'}{priceRangeLabel(draft,es)&&<small>{priceRangeLabel(draft,es)}</small>}<ChevronDown size={16} aria-hidden="true"/></summary>
+      <div className="mk-filter-panel">
+      {(shops||barbers)&&<label>{shops?(es?'Producto':'Product'):(es?'Servicio':'Service')}
        <select value={draft.item||''} onChange={e=>applyFilters({...draft,item:e.target.value,date:undefined})}>
         <option value="">{es?'Todos':'All'}</option>
         {options.map(o=><option key={o.id} value={o.id}>{o.name} · {o.business}</option>)}
        </select>
-      </label>
-      {shops&&(['min','max'] as const).map(key=><label key={key}>{key==='min'?(es?'Precio mínimo ($)':'Minimum price ($)'):(es?'Precio máximo ($)':'Maximum price ($)')}<input name={key} type="number" min={key==='max'?(draft.min||0):0} max={key==='min'?draft.max:undefined} step="0.01" value={draft[key]||''} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}
+      </label>}
+      <div className="mk-price-fields">{(['min','max'] as const).map(key=><label key={key}>{key==='min'?(es?'Precio mínimo ($)':'Minimum price ($)'):(es?'Precio máximo ($)':'Maximum price ($)')}<input name={key} type="number" inputMode="decimal" placeholder={key==='min'?'0.00':(es?'Sin límite':'No limit')} min={key==='max'?(draft.min||0):0} max={key==='min'?(draft.max||99999999.99):99999999.99} step="0.01" value={draft[key]||''} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}</div>
       {barbers&&options.some(o=>o.id===draft.item)&&<label>{es?'Fecha disponible':'Available date'}<input type="date" name="date" value={draft.date||''} onChange={e=>applyFilters({...draft,date:e.target.value})}/></label>}
-     </details>}
+      <button type="submit" className="mk-filter-apply">{es?'Aplicar filtros':'Apply filters'}</button>
+      </div>
+     </details>
     </form>
 }
 

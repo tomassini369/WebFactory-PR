@@ -68,8 +68,8 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
     <nav className="mc-tabs" aria-label={es?'Secciones del perfil':'Profile sections'}>{tabs.map(({key,label})=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={view===key||(key==='inicio'&&view.startsWith('explorar'))||(key==='mi-perfil'&&view==='perfil')?'page':undefined}>{key==='publicidad'?<Megaphone size={23} aria-hidden="true"/>:<i className="mc-tab-icon" aria-hidden="true"/>}<span className="mc-tab-label">{label}</span>{key==='mensajes'&&unreadBadge}</a>)}</nav>
   </header>
 }
-export function ConsumerFeed({all=false,searching,lang,profile,directory,busy,loading,onFollow,onSave}:Props&{
-  all?:boolean;searching:boolean;directory:DirectoryBusiness[];busy:boolean;loading:boolean;onFollow:(slug:string,saved:boolean)=>void;onSave:(slug:string,saved:boolean)=>void
+export function ConsumerFeed({all=false,showPrice=false,searching,lang,profile,directory,busy,loading,onFollow,onSave}:Props&{
+  all?:boolean;showPrice?:boolean;searching:boolean;directory:DirectoryBusiness[];busy:boolean;loading:boolean;onFollow:(slug:string,saved:boolean)=>void;onSave:(slug:string,saved:boolean)=>void
 }){
   const es=lang==='es'
   const rank=(b:DirectoryBusiness)=>profile.following.includes(b.slug)?2:b.municipalities.includes(profile.municipality)?1:0
@@ -78,11 +78,11 @@ export function ConsumerFeed({all=false,searching,lang,profile,directory,busy,lo
   return <section><div className="cs-heading"><h2>{searching?(es?'Negocios encontrados':'Business results'):(es?'Negocios para ti':'Businesses for you')}</h2>{!all&&!searching&&<a href="/#descubrir">{es?'Explorar todo':'Explore all'} <ArrowUpRight size={16} aria-hidden="true"/></a>}</div>
     {loading&&<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail="directory"/>}
     {!loading&&!entries.length&&<p>{searching?(es?'Ningún negocio coincide con tu búsqueda.':'No businesses match your search.'):es?'Todavía no hay negocios para mostrar.':'There are no businesses to show yet.'}</p>}
-    <div className="cs-feed">{entries.map(b=><BusinessFeedPost key={b.slug} business={b} lang={lang} profile={profile} busy={busy} onFollow={onFollow} onSave={onSave}/>)}</div></section>
+    <div className="cs-feed">{entries.map(b=><BusinessFeedPost key={b.slug} business={b} showPrice={showPrice} lang={lang} profile={profile} busy={busy} onFollow={onFollow} onSave={onSave}/>)}</div></section>
 }
 
-export function BusinessFeedPost({business:b,items=b.services,lang,profile,busy,onFollow,onSave}:{
- business:DirectoryBusiness;items?:DirectoryBusiness["services"];lang:'es'|'en';profile?:ConsumerProfile;busy?:boolean;
+export function BusinessFeedPost({business:b,items=b.services,showPrice=false,lang,profile,busy,onFollow,onSave}:{
+ business:DirectoryBusiness;items?:DirectoryBusiness["services"];showPrice?:boolean;lang:'es'|'en';profile?:ConsumerProfile;busy?:boolean;
  onFollow?:(slug:string,saved:boolean)=>void;onSave?:(slug:string,saved:boolean)=>void
 }){
  const es=lang==='es'
@@ -106,7 +106,7 @@ export function BusinessFeedPost({business:b,items=b.services,lang,profile,busy,
     </a>
    </header>
    <div className="cs-offer">
-   <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}<ArrowUpRight size={18}/></span></a>
+   <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}{showPrice&&typeof item?.price==='number'&&' · '+new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(item.price)}<ArrowUpRight size={18}/></span></a>
    <footer className="mp-actions">
     <BusinessToggle action="follow" slug={b.slug} active={!!following} busy={busy} change={onFollow} es={es}/>
     <button type="button" onClick={()=>void shareBusiness()}><MarketplaceIconDisc><Share2/></MarketplaceIconDisc><small>{es?'Compartir':'Share'}</small></button>
