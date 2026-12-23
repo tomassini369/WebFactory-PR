@@ -1,4 +1,4 @@
-import {updatePickupStatus} from '../../shared/storefront-fulfillment.mjs';
+import {updateStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import {stripeClient} from '../lib/reserved-stripe-checkout.mjs';
 import {finalizeStripeCheckout} from './stripe-connect-webhook.mjs';
 import {reviewVisitUrl} from '../lib/review-experiences.mjs';
@@ -147,8 +147,8 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       const recovered=await recoverAthOrder(site,record,req.url);
       return Response.json({ok:true,record:recovered},{headers:{'Cache-Control':'no-store'}});
     }
-    if (payload.action === "fulfillment_pickup") {
-      record=updatePickupStatus(record,payload.kitchenStatus);
+    if (payload.action === "fulfillment_status") {
+      record=updateStorefrontFulfillment(record,payload.kitchenStatus,payload.trackingUrl);
     } else if (payload.action === "kitchen_status") {
       if (kind !== "orders" || !record.queueNumber || !["paid","paid_in_person"].includes(record.paymentStatus) || ["cancelled","refunded","failed"].includes(record.status)) throw Object.assign(new Error("Kitchen updates are only available for paid food orders."), { status: 409 });
       const kitchenStatus = String(payload.kitchenStatus || "");
