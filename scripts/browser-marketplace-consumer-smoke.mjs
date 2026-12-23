@@ -338,6 +338,7 @@ try{
   await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'})
   const query=page.locator('.mk-profile-discovery-start .mk-query-field input')
   await query.focus()
+  const scene=page.locator('.mk-profile-street-page > .cb-scene');await scene.waitFor();assert.equal(await page.locator('.cb-scene').count(),1,'Profile home reuses one scene');assert.equal(await scene.getAttribute('aria-hidden'),'true');assert.equal(await scene.evaluate(el=>getComputedStyle(el).position),'fixed');assert.equal(await scene.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   assert.equal(await query.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
   assert.deepEqual(await query.evaluate(el=>[el.closest('.cc-search-integrated'),el.closest('.mk-search-integrated')].map(node=>getComputedStyle(node).outlineStyle)),['none','none'],'No extra profile search focus outline')
   assert.equal(await page.locator('.mp-stream .mk-skeleton-expanded').count(),0)
@@ -348,9 +349,9 @@ try{
   await linked.locator('[data-action="favorite"][aria-pressed=true]').waitFor()
   await linked.locator('[data-action="follow"]').click()
   await linked.locator('[data-action="follow"][aria-pressed=true]').waitFor()
-  await query.fill('QA fixture');await page.locator('.mk-profile-discovery-start .mk-search-button').click();await page.locator('.mk-profile-exploration .mk-explore-header').waitFor();assert.equal(await page.locator('.mc-tabs,.mk-bottom-nav').count(),0,'Profile exploration has no redundant bottom navigation');assert.equal(new URL(page.url()).hash,'#explorar');assert.equal(await page.locator('form[role=search]').count(),1);await overflow(page)
+  await query.fill('QA fixture');await page.locator('.mk-profile-discovery-start .mk-search-button').click();await page.locator('.mk-profile-exploration .mk-explore-header').waitFor();assert.equal(await page.locator('.mc-tabs,.mk-bottom-nav').count(),0,'Profile exploration has no redundant bottom navigation');assert.equal(await page.locator('.cb-scene').count(),0,'Exploration retains its clean feed canvas');assert.equal(new URL(page.url()).hash,'#explorar');assert.equal(await page.locator('form[role=search]').count(),1);await overflow(page)
   const exploreQuery=page.locator('.mk-explore-header input[type=search]');await exploreQuery.click();assert.deepEqual(await exploreQuery.evaluate(el=>[el,el.closest('.cc-search-integrated'),el.closest('.mk-search-integrated')].map(node=>getComputedStyle(node).outlineStyle)),['none','none','none'],'No extra focus rectangle in authenticated exploration')
-  await page.locator('.mk-explore-tabs a[href="#explorar-negocios"]').click();await page.locator('.cs-feed .cs-card').first().waitFor();await page.locator('.mk-explore-back').click();await page.locator('.mk-profile-discovery-start').waitFor();
+  await page.locator('.mk-explore-tabs a[href="#explorar-negocios"]').click();await page.locator('.cs-feed .cs-card').first().waitFor();await page.locator('.mk-explore-back').click();await page.locator('.mk-profile-discovery-start').waitFor();await scene.waitFor();assert.equal(await page.locator('.cb-scene').count(),1);
   await page.locator('.mc-tabs a[href="#favoritos"]').click()
   const savedRow=page.locator('#favoritos .mk-collection-row')
   await savedRow.locator('a').click()

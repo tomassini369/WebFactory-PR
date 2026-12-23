@@ -48,7 +48,7 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
   const tabs=[links[0],inbox,links[1],{key:'publicidad',label:es?'Publicidad':'Advertising'},{key:'mi-perfil',label:es?'Mi perfil':'My profile'}]
   const unreadBadge=unread>0&&<strong className="cs-message-count" aria-label={unread+' '+(es?'mensajes no leídos':'unread messages')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(unread)}</strong>
   return <header className="mc-profile" data-overview={view==='mi-perfil'}>
-    <div className="mc-cover"><CalleBoricuaBackdrop/></div>
+    <div className="mc-cover">{view!=='inicio'&&<CalleBoricuaBackdrop/>}</div>
     <div className="mc-body">
       <div className="mc-profile-summary">
       <div className="mc-avatar" aria-hidden="true">{profile.photo?<img src={profile.photo} alt=""/>:initials}</div>

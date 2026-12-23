@@ -26,6 +26,7 @@ import MarketplaceHeader,{MarketplaceSignOut,RememberEmailSwitch} from './Market
 import {BusinessRow} from './BusinessActions'
 import {matchingBusinessItems,matchesBusiness,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import MarketplaceSearch,{useMarketplaceAvailability} from './MarketplaceSearch'
+import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
 import {hasPriceRange,directorySearchQuery,priceRangeLabel,emptyMarketplaceFilters,normalizeMarketplaceFilters,municipalities,readMarketplaceFilters,marketplaceQuery,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 import './consumer-auth.css'
@@ -169,13 +170,14 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
      <MarketplaceChat businesses={directory} key={user.id+'-'+(params.get('negocio')||'')} slug={params.get('negocio')||undefined} lang={lang}/>
    </main>
  }
+ const profileHome=Boolean(user&&profileReady&&view==='inicio')
  const discoverySearch=<MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>applyDiscovery(value,false)} submit={e=>{e.preventDefault();applyDiscovery(draft)}} queryInput={queryInput} compact={exploring}/>
  const discoveryTabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
   {key:'explorar',label:es?'Explorar':'Explore'},
   {key:'explorar-ofertas',label:es?'Ofertas':'Offers'},
   {key:'explorar-negocios',label:es?'Negocios':'Businesses'}
  ].map(tab=><a key={tab.key} href={'#'+tab.key} aria-current={view===tab.key?'page':undefined}>{tab.label}</a>)}</nav>
- return <div className={user?(profileReady&&exploring?'mk-root mk-exploration mk-profile-exploration':'mk-root'):'mk-root mk-consumer-access'}><MarketplaceHeader discovery={user&&profileReady&&exploring?{search:discoverySearch,backHref:'#inicio',tabs:discoveryTabs}:undefined} auth={!user} signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
+ return <div className={user?(profileReady&&exploring?'mk-root mk-exploration mk-profile-exploration':profileHome?'mk-root mk-profile-street-page':'mk-root'):'mk-root mk-consumer-access'}>{profileHome&&<CalleBoricuaBackdrop/>}<MarketplaceHeader discovery={user&&profileReady&&exploring?{search:discoverySearch,backHref:'#inicio',tabs:discoveryTabs}:undefined} auth={!user} signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
  {!user?<section className="mk-auth-card"><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Tu cuenta del Marketplace':'Your Marketplace account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
  {signup&&registrationEnabled===false&&<p role="alert" className="mk-account-message">{es?'El registro de cuentas no está disponible actualmente. Puedes seguir explorando sin cuenta.':'Account registration is currently unavailable. You can continue exploring without an account.'}</p>}
  <form key={signup?"register":"login"} className="mk-auth-form wf-login-form" onChange={clearMismatch} onSubmit={event=>void submit(event)}>
