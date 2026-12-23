@@ -1,3 +1,4 @@
+import {assertLoginProgress} from './qa-login-progress.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -34,7 +35,8 @@ async function contrast(page,label){
 }
 try{
  for(const path of (process.env.QA_AUTH_PATHS||'/client-admin,/webfactory-admin').split(','))for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
-  const es=lang==='es',context=await browser.newContext({viewport:{width,height:width===320?650:900},reducedMotion:'reduce',serviceWorkers:'block',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();activePage=page
+  const es=lang==='es',context=await browser.newContext({viewport:{width,height:width===320?650:900},reducedMotion:width===390?'no-preference':'reduce',serviceWorkers:'block',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();activePage=page
+  let releaseLogin;const loginGate=new Promise(resolve=>releaseLogin=resolve)
   let signedIn=false,enrolled=false;const errors=[],unexpected=[],securityActions=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(theme=>{if(window===top)localStorage.setItem('webfactory-theme-v2',theme)},theme)
   const applicationFrame=request=>{try{for(let frame=request.frame();frame&&frame!==page.mainFrame();frame=frame.parentFrame()){const url=frame.url();if(/^https?:/.test(url)&&new URL(url).origin!==new URL(origin).origin)return false}return true}catch{return true}}
@@ -44,7 +46,7 @@ try{
    if(name==='webfactory-admin-overview'&&req.method()==='GET')return route.fulfill({status:403,json:{ok:false,message:'Fixture MFA verification required'}})
    if(name==='client-admin'&&req.method()==='GET')return route.fulfill({json:{ok:true,sites:[]}})
    if(!['portal-session','portal-login','portal-mfa'].includes(name)){unexpected.push(name);return route.fulfill({status:403,json:{ok:false,message:'Fixture-only authentication QA'}})}
-   if(name==='portal-login'){assert.equal(req.postDataJSON().email,'contrast@example.invalid');assert.equal(req.postDataJSON().password,'fixture-only');signedIn=true}
+   if(name==='portal-login'){assert.equal(req.postDataJSON().email,'contrast@example.invalid');assert.equal(req.postDataJSON().password,'fixture-only');await loginGate;signedIn=true}
    if(name==='portal-mfa'){
     const action=req.postDataJSON().action;securityActions.push(action)
     if(action==='totp-setup')return route.fulfill({json:{ok:true,secret:'DEMO-NOT-A-REAL-KEY',qr:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Ctext y="50"%3EDEMO%3C/text%3E%3C/svg%3E',challengeId:'fixture-only',expiresAt:Date.now()+300000}})
@@ -55,9 +57,9 @@ try{
    const user=signedIn?{id:'auth-contrast-fixture',email:'contrast@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:true,verified:false,enrolled,policyRequired:true,authenticatorAvailable:true,authenticatorEnrolled:enrolled,credentials:enrolled?[{id:'fixture-passkey',label:'Sample passkey'}]:[],recoveryCodesRemaining:2}}:null
    return route.fulfill({json:{ok:true,user}})
   })
-  await page.goto(origin+path);await page.locator('input[type=email]').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
+  await page.goto(origin+path);await page.locator('input[type=email]').waitFor();const header=page.locator('.wf-portal-access-header');await header.locator('.wf-menu-trigger').click();const language=header.locator('.wf-menu-language input');if(await language.isChecked()!==(lang==='en'))await language.press('Space');await page.waitForFunction(lang=>document.documentElement.lang===lang,lang);await page.keyboard.press('Escape')
   await page.locator('input[type=email]').fill('contrast@example.invalid');await page.locator('input[autocomplete=current-password]').fill('fixture-only')
-  await contrast(page,'Password login');const submit=page.locator('form>button');await submit.hover();await contrast(page,'Login hover');await submit.click();await page.locator('.mfa-panel').waitFor()
+  await contrast(page,'Password login');const submit=page.locator('form>button');await submit.hover();await contrast(page,'Login hover');await submit.click();try{await assertLoginProgress(page)}finally{releaseLogin()}await page.locator('.mfa-panel').waitFor()
   // This transition loads the password form CSS first, reproducing the white-on-white secondary button.
   const setup=page.getByRole('button',{name:es?'Configurar Authenticator':'Set up Authenticator',exact:true});await setup.waitFor();await contrast(page,'Enrollment after password login');await setup.focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');assert.equal(await setup.evaluate(el=>el===document.activeElement),true);assert.notEqual(await setup.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
   await setup.click();const setupPanel=page.locator('.mfa-authenticator-setup');await setupPanel.waitFor();await contrast(page,'Authenticator setup disabled button')

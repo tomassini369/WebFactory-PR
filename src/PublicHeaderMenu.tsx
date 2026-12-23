@@ -1,6 +1,7 @@
 /* From Uiverse.io by Galahhad - https://uiverse.io/Galahhad/old-falcon-43
 MIT License, Copyright (c) https://mockapi.io/ */
 import { useLayoutEffect, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {Globe,SunMoon} from 'lucide-react'
 import MenuBurger from './MenuBurger'
 import { ThemeToggle } from './theme'
 import './public-header-menu.css'
@@ -73,8 +74,8 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
             if (event.target.closest('button')) trigger.current?.focus()
           }
         }}>{children}</div>
-        {preferences && setLang && <div className="wf-public-menu-preference"><span>{lang==='es'?'Idioma':'Language'}</span><LanguageSwitch lang={lang} setLang={setLang} /></div>}
-        {preferences && preferencesInMenu && <div className="wf-public-menu-preference"><span>{lang==='es'?'Tema':'Appearance'}</span><ThemeToggle segmented lang={lang} /></div>}
+        {preferences && setLang && <div className="wf-public-menu-preference"><span className="wf-preference-label"><Globe size={18}/>{lang==='es'?'Idioma':'Language'}</span><LanguageSwitch lang={lang} setLang={setLang} /></div>}
+        {preferences && preferencesInMenu && <div className="wf-public-menu-preference"><span className="wf-preference-label"><SunMoon size={18}/>{lang==='es'?'Tema':'Appearance'}</span><ThemeToggle segmented lang={lang} /></div>}
       </div>
     </div>
   </>

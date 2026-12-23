@@ -1,3 +1,4 @@
+import {Mail} from 'lucide-react'
 import {confirmAction} from './confirmation'
 import {AccountPanel,CollectionEmpty,CollectionTabs,ExpandSearch,matchesText} from './ConsumerControls'
 import {LockKeyhole,RefreshCw} from 'lucide-react'
@@ -14,17 +15,19 @@ import MarketplaceAdvertising from './MarketplaceAdvertising'
 import PortalLoginProgress from './PortalLoginProgress'
 import ConsumerAccessLoading,{ProfileSkeleton} from './ConsumerAccessLoading'
 import {CONSUMER_POLICY_VERSION} from '../netlify/lib/consumer-policy.mjs'
-import {useEffect,useState,type FormEvent} from 'react'
+import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {getSettings} from '@netlify/identity'
 import {ArrowLeft,Bookmark,LogOut,Store,UserRound} from 'lucide-react'
 import {MfaGate} from './MfaAccess'
 import {usePortalSession} from './portal-session'
 import {login,logout,requestPasswordRecovery} from './portal-auth'
-import MarketplaceHeader,{MarketplaceSignOut} from './MarketplaceHeader'
+import {readRememberedEmail,rememberEmail} from './remembered-email'
+import MarketplaceHeader,{MarketplaceSignOut,RememberEmailSwitch} from './MarketplaceHeader'
 import {BusinessRow} from './BusinessActions'
-import {matchesBusiness,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
+import {matchingBusinessItems,matchesBusiness,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import MarketplaceSearch,{useMarketplaceAvailability} from './MarketplaceSearch'
-import {emptyMarketplaceFilters,normalizeMarketplaceFilters,municipalities} from './marketplace-model'
+import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
+import {hasPriceRange,directorySearchQuery,priceRangeLabel,emptyMarketplaceFilters,normalizeMarketplaceFilters,municipalities,readMarketplaceFilters,marketplaceQuery,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 import './consumer-auth.css'
 type Props={lang:'es'|'en';setLang:(lang:'es'|'en')=>void}
@@ -40,7 +43,8 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  const [openingProfile,setOpeningProfile]=useState(false)
  const [mismatch,setMismatch]=useState<'repeatEmail'|'repeatPassword'|null>(null)
  const [completing,setCompleting]=useState(false)
- const [signup,setSignup]=useState(params.get('modo')==='crear'),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[accepted,setAccepted]=useState(false),[adult,setAdult]=useState(false)
+ const [signup,setSignup]=useState(params.get('modo')==='crear'),[name,setName]=useState(''),[email,setEmail]=useState(()=>params.get('modo')==='crear'?'':readRememberedEmail('marketplace')),[password,setPassword]=useState(''),[accepted,setAccepted]=useState(false),[adult,setAdult]=useState(false)
+ const [rememberMe,setRememberMe]=useState(()=>Boolean(readRememberedEmail('marketplace')))
  const [storedProfile,setProfile]=useState<ConsumerProfile|null>(null),[directory,setDirectory]=useState<DirectoryBusiness[]>([]),[town,setTown]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(Boolean(user)),[reload,setReload]=useState(0)
  useEffect(()=>{
   const restore=(event:PageTransitionEvent)=>{if(event.persisted)setReload(value=>value+1)}
@@ -53,10 +57,24 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  const checkingProfile=Boolean(user&&(loading||resolvedUser!==user.id))
  const [photo,setPhoto]=useState<File|null|undefined>()
  const view=useConsumerView()
- const [filters,setFilters]=useState(emptyMarketplaceFilters),[draft,setDraft]=useState(emptyMarketplaceFilters)
- const directoryQuery=view==='inicio'&&(filters.q||filters.categoria)?new URLSearchParams({q:filters.q,categoria:filters.categoria}).toString():''
+ const [filters,setFilters]=useState(()=>readMarketplaceFilters(location.search)),[draft,setDraft]=useState(filters)
+ const exploring=view==='explorar'||view==='explorar-ofertas'||view==='explorar-negocios'
+ const queryInput=useRef<HTMLInputElement>(null)
+ useEffect(()=>{const restore=()=>{const next=readMarketplaceFilters(location.search);setFilters(next);setDraft(next)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
+ function applyDiscovery(value:MarketplaceFilters,focus=true){
+  const next=normalizeMarketplaceFilters(value);setDraft(next);setFilters(next)
+  const url=new URL(location.href)
+  for(const key of ['q','municipio','categoria','item','date','min','max'])url.searchParams.delete(key)
+  new URLSearchParams(marketplaceQuery(next)).forEach((v,k)=>url.searchParams.set(k,v))
+  url.hash=exploring?view:'explorar'
+  if(exploring)history.replaceState(history.state,'',url)
+  else history.pushState(history.state,'',url)
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+  if(!exploring||focus)requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:'instant'});document.getElementById('mk-profile-explore-title')?.focus({preventScroll:true})})
+ }
+ const directoryQuery=(view==='inicio'||exploring)?directorySearchQuery(filters):''
  const availability=useMarketplaceAvailability(filters,directory,es)
- const searching=Boolean(filters.q||filters.municipio||filters.categoria)
+ const searching=Boolean(marketplaceQuery(filters))
 
  const [followingQuery,setFollowingQuery]=useState('')
  const matchingBusinesses=(slugs:string[],query:string)=>slugs.map(slug=>({slug,b:directory.find(business=>business.slug===slug)}))
@@ -124,7 +142,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
    setMessage(es?'Revisa tu correo si estás registrando una cuenta nueva. Si ya tienes cuenta, inicia sesión o recupera tu contraseña.':'Check your email if you are registering a new account. If you already have an account, sign in or reset your password.')
   }
   else{
-   try{await login(email,password,emailToken?undefined:'marketplace');setPassword('')}
+   try{await login(email,password,emailToken?undefined:'marketplace');rememberEmail('marketplace',email,rememberMe)}
    catch(error){
     const {status,code}=error as {status?:number,code?:string}
     if(code==='MARKETPLACE_REGISTRATION_REQUIRED'){
@@ -152,27 +170,38 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
      <MarketplaceChat businesses={directory} key={user.id+'-'+(params.get('negocio')||'')} slug={params.get('negocio')||undefined} lang={lang}/>
    </main>
  }
- return <div className={user?'mk-root':'mk-root mk-consumer-access'}><MarketplaceHeader signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
- {!user?<section className="mk-auth-card"><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Cuenta':'Account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
+ const profileHome=Boolean(user&&profileReady&&view==='inicio')
+ const discoverySearch=<MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>applyDiscovery(value,false)} submit={e=>{e.preventDefault();applyDiscovery(draft)}} queryInput={queryInput} compact={exploring}/>
+ const discoveryTabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
+  {key:'explorar',label:es?'Explorar':'Explore'},
+  {key:'explorar-ofertas',label:es?'Ofertas':'Offers'},
+  {key:'explorar-negocios',label:es?'Negocios':'Businesses'}
+ ].map(tab=><a key={tab.key} href={'#'+tab.key} aria-current={view===tab.key?'page':undefined}>{tab.label}</a>)}</nav>
+ return <div className={user?(profileReady&&exploring?'mk-root mk-exploration mk-profile-exploration':profileHome?'mk-root mk-profile-street-page':'mk-root'):'mk-root mk-consumer-access'}>{profileHome&&<CalleBoricuaBackdrop/>}<MarketplaceHeader discovery={user&&profileReady&&exploring?{search:discoverySearch,backHref:'#inicio',tabs:discoveryTabs}:undefined} auth={!user} signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
+ {!user?<section className="mk-auth-card"><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Tu cuenta del Marketplace':'Your Marketplace account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
  {signup&&registrationEnabled===false&&<p role="alert" className="mk-account-message">{es?'El registro de cuentas no está disponible actualmente. Puedes seguir explorando sin cuenta.':'Account registration is currently unavailable. You can continue exploring without an account.'}</p>}
  <form key={signup?"register":"login"} className="mk-auth-form wf-login-form" onChange={clearMismatch} onSubmit={event=>void submit(event)}>
  {signup&&<div className="mk-account-names">
   <label>{es?'Nombre':'First name'}<input name="name" disabled={busy} value={name} maxLength={98} autoComplete="given-name" onChange={e=>setName(e.target.value)} required/></label>
   <label>{es?'Apellidos':'Last name'}<input name="surname" disabled={busy} value={surname} maxLength={98} autoComplete="family-name" onChange={e=>setSurname(e.target.value)} required/></label>
  </div>}
- <label>{es?'Correo electrónico':'Email'}<input name="email" disabled={busy} type="email" value={email} maxLength={320} autoComplete="email" onChange={e=>setEmail(e.target.value)} required/></label>
+ <label><span className="wf-auth-field-caption"><Mail size={16} aria-hidden="true"/>{es?'Correo electrónico':'Email'}</span><input name="email" disabled={busy} type="email" value={email} maxLength={320} autoComplete="email" onChange={e=>setEmail(e.target.value)} required/></label>
  {signup&&<label>{es?'Confirmar correo electrónico':'Confirm email'}<input name="repeatEmail" disabled={busy} aria-invalid={mismatch==="repeatEmail"||undefined} type="email" value={repeatEmail} maxLength={320} autoComplete="off" onChange={e=>setRepeatEmail(e.target.value)} required/></label>}
  <AccountPassword key={String(signup)} es={es} name="password" disabled={busy} label={es?'Contraseña':'Password'} value={password} onChange={setPassword} fresh={signup&&!completing} hint={signup&&!completing}/>
+ {!signup&&<RememberEmailSwitch es={es} checked={rememberMe} onChange={setRememberMe} disabled={busy}/>}
  {signup&&<AccountPassword es={es} name="repeatPassword" disabled={busy} invalid={mismatch==="repeatPassword"} label={es?'Confirmar contraseña':'Confirm password'} value={repeatPassword} onChange={setRepeatPassword} fresh={!completing}/>}
  {signup&&<label className="mk-terms"><input type="checkbox" checked={adult} disabled={busy} required onChange={e=>setAdult(e.target.checked)}/><span>{es?'Tengo 18 años o más. Puedes explorar sin cuenta si eres menor.':'I am 18 or older. Younger visitors may browse without an account.'}</span></label>}{signup&&<label className="mk-terms"><input type="checkbox" checked={accepted} disabled={busy} required onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms" target="_blank" rel="noreferrer">{es?'Términos':'Terms'}</a>{es?' y la ':' and the '}<a href="/privacy" target="_blank" rel="noreferrer">{es?'Privacidad':'Privacy Policy'}</a>.</span></label>}<button aria-busy={busy} disabled={busy||(signup&&registrationEnabled!==true)}>{busy?<PortalLoginProgress label={signup?(es?'Procesando…':'Processing…'):(es?'Verificando…':'Checking…')}/>:signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Iniciar sesión':'Sign in')}</button></form>
  <div className="mk-auth-links"><button type="button" disabled={busy} onClick={switchMode}>{signup?(es?'Ya tengo cuenta. Iniciar sesión':'I have an account. Sign in'):(es?'Crear cuenta':'Create account')}</button>{!signup&&<a href="/cuenta?modo=recuperar">{es?'¿Olvidaste tu contraseña?':'Forgot your password?'}</a>}<a href="/client-admin"><Store size={17}/>&nbsp;{es?'Acceso para dueños y empleados':'Owner and employee access'}</a><a href="/">{es?'Continuar explorando sin cuenta':'Continue exploring without an account'}</a></div>
- </section>:<div data-view={view} className={profileReady?"cs-shell mc-shell":"mk-account-grid"}>{profileReady&&profile?<ConsumerIdentity lang={lang} profile={profile} view={view}/>:<aside className="mk-account-aside"><UserRound size={30}/><h1>{profileReady?(es?'Cuenta':'Account'):(es?'Acceso pendiente':'Access pending')}</h1><p>{user.email}</p>{profileReady&&<><a href="#perfil"><UserRound size={18}/>{es?'Mi perfil':'My profile'}</a><a href="#favoritos"><Bookmark size={18}/>{es?'Mis favoritos':'My favorites'}</a><a href="#siguiendo"><Store size={18}/>{es?'Negocios que sigo':'Businesses I follow'}</a></>}<a href="/">{es?'Explorar Marketplace':'Explore Marketplace'}</a><button className="mk-account-button" disabled={busy} onClick={signOut}><LogOut size={18}/>{es?'Cerrar sesión':'Sign out'}</button></aside>}<section className={profileReady?"cs-pane":"mk-account-content"}>
+ </section>:<div data-view={view} className={profileReady?"cs-shell mc-shell":"mk-account-grid"}>{profileReady&&profile?(exploring?null:<ConsumerIdentity lang={lang} profile={profile} view={view}/>):<aside className="mk-account-aside"><UserRound size={30}/><h1>{profileReady?(es?'Cuenta':'Account'):(es?'Acceso pendiente':'Access pending')}</h1><p>{user.email}</p>{profileReady&&<><a href="#perfil"><UserRound size={18}/>{es?'Mi perfil':'My profile'}</a><a href="#favoritos"><Bookmark size={18}/>{es?'Mis favoritos':'My favorites'}</a><a href="#siguiendo"><Store size={18}/>{es?'Negocios que sigo':'Businesses I follow'}</a></>}<a href="/">{es?'Explorar Marketplace':'Explore Marketplace'}</a><button className="mk-account-button" disabled={busy} onClick={signOut}><LogOut size={18}/>{es?'Cerrar sesión':'Sign out'}</button></aside>}<section className={profileReady?"cs-pane":"mk-account-content"}>
  {!profile&&<p>{es?'Tu acceso de WebFactory está autenticado, pero el perfil del Marketplace aún no se ha validado.':'Your WebFactory login is authenticated, but your Marketplace profile has not been validated yet.'}</p>}{profile?.restricted&&<p role="alert">{es?'Este perfil está restringido por revisión de elegibilidad. Contacta info@webfactorypr.com para revisión o eliminación. No envíes documentos de identidad.':'This profile is restricted for eligibility review. Contact info@webfactorypr.com for review or deletion. Do not send identity documents.'}</p>}{profile?.needsAcceptance&&!profile.restricted&&<form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const r=await marketplaceRequest('profile',{action:'accept_policy',revision:profile.revision,adult,acceptedTerms:accepted,policyVersion:CONSUMER_POLICY_VERSION});setProfile(r.profile);setAdult(false);setAccepted(false)})}}><h2>{es?'Completa tu cuenta':'Complete your account'}</h2><p>{es?'Tu acceso de WebFactory no crea automáticamente un perfil del Marketplace. Confirma tu elegibilidad y acepta los términos para activarlo.':'Your WebFactory login does not automatically create a Marketplace profile. Confirm eligibility and accept the terms to activate it.'}</p><label className="mk-terms"><input type="checkbox" required checked={adult} onChange={e=>setAdult(e.target.checked)}/>{es?'Tengo 18 años o más.':'I am 18 or older.'}</label><label className="mk-terms"><input type="checkbox" required checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms">{es?'Términos':'Terms'}</a>{es?' y la ':' and '}<a href="/privacy">{es?'Privacidad':'Privacy Policy'}</a>.</span></label><button disabled={busy}>{es?'Continuar':'Continue'}</button><a href="/">{es?'Explorar sin perfil':'Browse without a profile'}</a></form>}{loading?<p role="status">{es?'Cargando tu perfil…':'Loading your profile…'}</p>:profile&&!profile.needsAcceptance&&!profile.restricted&&<>{target&&view==='inicio'&&<section className="mk-linked-business">
   <BusinessRow business={target} slug={target.slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action={accountAction==='seguir'?'follow':accountAction==='guardar'?'favorite':undefined}/>
   <a href={businessLink('/sites/'+target.slug)}>{es?'Visitar negocio':'Visit business'}</a>
  </section>}
- {view==="inicio"&&<><section className="cs-discovery"><h2>Marketplace</h2><MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>{const next=normalizeMarketplaceFilters(value);setDraft(next);setFilters(next)}} submit={e=>{e.preventDefault();setFilters(normalizeMarketplaceFilters(draft))}}/><div className="cs-discovery-options">{searching&&<button onClick={()=>{setFilters(emptyMarketplaceFilters);setDraft(emptyMarketplaceFilters)}}>{es?'Limpiar filtros':'Clear filters'}</button>}</div></section><h2>{es?'Promociones':'Promotions'}</h2>{availability.available?<PromotionStream es={es} filters={filters} accountProfile={profile} onProfile={setProfile}/>:availability.notice}</>}
- {view==="inicio"&&availability.available&&!directoryError&&<ConsumerFeed searching={searching} lang={lang} profile={profile} directory={searching?directory.filter(b=>matchesBusiness(filters,b)):directory} busy={busy} loading={directoryLoading} onFollow={follow} onSave={favorite}/>}
+ {view==="inicio"&&<section className="mk-profile-discovery-start"><h2>Marketplace</h2>{discoverySearch}</section>}
+ {exploring&&<><h1 id="mk-profile-explore-title" className="mk-sr-only" tabIndex={-1}>{es?'Explorar Marketplace':'Explore Marketplace'}</h1>
+ {searching&&<div className="mk-applied"><div>{priceRangeLabel(filters,es)&&<span>{priceRangeLabel(filters,es)}</span>}</div><button type="button" onClick={()=>{applyDiscovery(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}>{es?'Limpiar filtros':'Clear filters'}</button></div>}
+ {view!=='explorar-negocios'&&<section><h2>{view==='explorar-ofertas'?(es?'Ofertas':'Offers'):(es?'Patrocinados':'Sponsored')}</h2>{availability.available?<PromotionStream es={es} layout={view==='explorar-ofertas'?'offers':'rail'} filters={filters} accountProfile={profile} onProfile={setProfile}/>:availability.notice}</section>}
+ {view!=='explorar-ofertas'&&availability.available&&!directoryError&&<ConsumerFeed all showPrice={hasPriceRange(filters)} searching={searching} lang={lang} profile={profile} directory={searching?directory.filter(b=>matchesBusiness(filters,b)).map(b=>({...b,services:matchingBusinessItems(filters,b)})):directory} busy={busy} loading={directoryLoading} onFollow={follow} onSave={favorite}/>}</>}
  {view==="siguiendo"&&<section id="siguiendo"><h2>{es?'Negocios que sigo':'Businesses I follow'}</h2><ExpandSearch es={es} label={es?'Buscar negocios seguidos':'Search followed businesses'} value={followingQuery} change={setFollowingQuery}/>{!followed.length&&<p role="status">{followingQuery?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no sigues negocios.':'You are not following any businesses yet.')}</p>}{followed.map(({slug,b})=><BusinessRow key={slug} business={b} slug={slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action="follow"/>)}</section>}{view==="perfil"&&<section id="perfil" className="mk-edit-profile"><h2 className="cc-title"><a className="cc-back" href="#mi-perfil"><ArrowLeft/>{es?'Cuenta':'Account'}</a>
  <button type="button" disabled={busy} aria-label={es?'Recargar perfil':'Reload profile'} onClick={()=>setReload(reload+1)}><RefreshCw size={19}/></button></h2><form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const changes=photo===undefined?{}:{photo:photo?await prepareConsumerPhoto(photo):''};const r=await marketplaceRequest(photo?'profile?photo=1':'profile',{action:'profile',name,municipality:town,revision:profile.revision,...changes});setProfile(r.profile);setPhoto(undefined);confirmAction('profile',es)})}}><ConsumerPhotoField name={name} lang={lang} saved={profile.photo} draft={photo} onChange={setPhoto} disabled={busy}/><label>{es?'Nombre':'Name'}<input value={name} maxLength={100} autoComplete="name" onChange={e=>setName(e.target.value)} required/></label><label>{es?'Municipio':'Municipality'}<select value={town} onChange={e=>setTown(e.target.value)}><option value="">{es?'Sin seleccionar':'Not selected'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label><button disabled={busy}>{es?'Guardar perfil':'Save profile'}</button></form>{user.email&&<AccountSecurity panel email={user.email} es={es} token={emailToken}/>}</section>}{view==="me-gusta" &&<section id="me-gusta">
  <CollectionTabs es={es} title={es?'Me gusta':'My likes'} first={es?'Productos y servicios':'Products & services'} counts={[profile.likedItems?.length||0,profile.likedPromotions?.length||0]}>
@@ -197,13 +226,13 @@ function ForgotPassword({lang,setLang}:Props){
   event.preventDefault();setState('busy')
   try{await requestPasswordRecovery(email.trim());setState('sent')}catch(error){setState((error as {status?:number}).status===429?'limited':'error')}
  }
- return <div className="mk-root mk-consumer-access"><MarketplaceHeader lang={lang} setLang={setLang}/>
+ return <div className="mk-root mk-consumer-access"><MarketplaceHeader auth lang={lang} setLang={setLang}/>
   <main className="mk-shell mk-account-wrap"><section className="mk-auth-card">
    <h1>{es?'¿Olvidaste tu contraseña?':'Forgot your password?'}</h1>
    <p>{es?'Escribe tu correo para recibir el enlace de recuperación.':'Enter your email to receive a password reset link.'}</p>
    {state==='sent'?<p role="status">{es?'Si existe una cuenta con ese correo, recibirás un enlace para restablecer tu contraseña.':'If an account exists for that email, you will receive a password reset link.'}</p>:
     <form className="mk-auth-form wf-login-form" onSubmit={send}>
-     <label>{es?'Correo electrónico':'Email'}<input name="email" type="email" value={email} placeholder={es?'Escribe tu correo':'Enter your email'} autoComplete="email" maxLength={320} required onChange={e=>setEmail(e.target.value)}/></label>
+     <label><span className="wf-auth-field-caption"><Mail size={16} aria-hidden="true"/>{es?'Correo electrónico':'Email'}</span><input name="email" type="email" value={email} placeholder={es?'Escribe tu correo':'Enter your email'} autoComplete="email" maxLength={320} required onChange={e=>setEmail(e.target.value)}/></label>
      {state==='limited'&&<p role="alert">{es?'Espera unos minutos antes de volver a solicitar el enlace.':'Wait a few minutes before requesting another link.'}</p>}
      {state==='error'&&<p role="alert">{es?'No pudimos procesar la solicitud. Intenta de nuevo más tarde.':'We could not process your request. Please try again later.'}</p>}
      <button disabled={state==='busy'}>{state==='busy'?'…':es?'Enviar correo':'Send email'}</button>
@@ -217,6 +246,6 @@ export default function ConsumerPage(props:Props){
  const [token]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get('confirmation_token')||''),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  useEffect(()=>{if(token)history.replaceState(history.state,'','/cuenta')},[token])
  if(!token&&!emailToken&&new URLSearchParams(location.search).get('modo')==='recuperar')return <ForgotPassword {...props}/>
- if(token&&!confirmed)return <div className="mk-root mk-consumer-access"><MarketplaceHeader {...props}/><main className="mk-shell mk-account-wrap"><section className="mk-auth-card"><h1>{props.lang==='es'?'Confirma tu correo':'Confirm your email'}</h1><p>{props.lang==='es'?'Activa tu cuenta para continuar a WebFactory PR.':'Activate your account to continue to WebFactory PR.'}</p><button className="mk-account-button" disabled={busy} onClick={()=>{setBusy(true);setError(false);void marketplaceRequest('register',{action:'confirm',token}).then(result=>{if(result.destination==='business')window.location.replace('/client-admin');else if(result.signedIn)openRegisteredProfile();else setConfirmed(true)}).catch(()=>setError(true)).finally(()=>setBusy(false))}}>{props.lang==='es'?'Confirmar cuenta':'Confirm account'}</button>{error&&<p role="alert">{props.lang==='es'?'El enlace no se pudo verificar. Intenta iniciar sesión o solicita otro enlace.':'The link could not be verified. Try signing in or request another link.'}</p>}<a className="mk-create-link" href="/cuenta">{props.lang==='es'?'Iniciar sesión':'Sign in'}</a></section></main></div>
+ if(token&&!confirmed)return <div className="mk-root mk-consumer-access"><MarketplaceHeader auth {...props}/><main className="mk-shell mk-account-wrap"><section className="mk-auth-card"><h1>{props.lang==='es'?'Confirma tu correo':'Confirm your email'}</h1><p>{props.lang==='es'?'Activa tu cuenta para continuar a WebFactory PR.':'Activate your account to continue to WebFactory PR.'}</p><button className="mk-account-button" disabled={busy} onClick={()=>{setBusy(true);setError(false);void marketplaceRequest('register',{action:'confirm',token}).then(result=>{if(result.destination==='business')window.location.replace('/client-admin');else if(result.signedIn)openRegisteredProfile();else setConfirmed(true)}).catch(()=>setError(true)).finally(()=>setBusy(false))}}>{props.lang==='es'?'Confirmar cuenta':'Confirm account'}</button>{error&&<p role="alert">{props.lang==='es'?'El enlace no se pudo verificar. Intenta iniciar sesión o solicita otro enlace.':'The link could not be verified. Try signing in or request another link.'}</p>}<a className="mk-create-link" href="/cuenta">{props.lang==='es'?'Iniciar sesión':'Sign in'}</a></section></main></div>
  return <MfaGate loadingView={<ConsumerAccessLoading {...props}/>}><Account {...props} emailToken={emailToken}/></MfaGate>
 }

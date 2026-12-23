@@ -31,14 +31,65 @@ await page.route('**/.netlify/functions/**',async route=>{
  await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)})
 })
 try{
- // Homepage click and actual return button use real route navigation; no auth mutation.
+ // Homepage click and shared logo return use real route navigation; no auth mutation.
  await page.goto('http://127.0.0.1:5196/')
  await page.locator('.mk-footer a[href="/client-admin"]').click()
  await page.waitForURL('**/client-admin');await page.locator('.ca-login input[type=email]').waitFor()
- await page.locator('button.portal-return-home').click()
+ assert.equal(await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/webfactory-admin"]').count(),0,'No private admin link on merchant login')
+ await page.locator('.wf-portal-access-header .mk-brand').click()
  await page.waitForURL('http://127.0.0.1:5196/')
  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('wf-portal-leaving')),false)
+ // Guest cards use a bounded, fluid width, not a viewport-scaled layout.
+ const originalViewport=page.viewportSize()
+ for(const path of ['client-admin','webfactory-admin'])for(const width of [320,375,390,430,768,1024,1440]){
+  await page.setViewportSize({width,height:900})
+  await page.goto('http://127.0.0.1:5196/'+path)
+  const card=page.locator('.portal-login-card')
+  const email=card.locator('input[type=email]')
+  await email.waitFor()
+  const box=await card.boundingBox(), field=await email.boundingBox(), submit=await card.locator('.wf-login-form > button').boundingBox()
+  assert(box&&box.width<=421&&box.x>=-1&&box.x+box.width<=width+1,`Responsive ${path} card at ${width}px: ${JSON.stringify(box)}`)
+  if(width>=1024)assert(box.height<=650,`Compact desktop ${path} card: ${box.height}px`)
+  assert(field&&field.height>=44&&submit&&submit.height>=44,'Auth controls retain usable touch targets')
+ }
+ await page.setViewportSize(originalViewport)
+ // Commercial landing shares the public menu and stays responsive.
+ await page.goto('http://127.0.0.1:5196/crear')
+ const commercialHeader=page.locator('.wf-h-header')
+ await commercialHeader.locator('.wf-public-login').waitFor()
+ assert.equal((await commercialHeader.locator('.wf-public-login').innerText()).trim(),'Log In')
+ const commercialLogin=commercialHeader.locator('.wf-public-login')
+ const paintedLogin=commercialLogin.locator('.wf-login-inner')
+ assert.equal(await paintedLogin.count(),1,'Preserve the original recessed login surface')
+ assert.match(await commercialLogin.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/,'Original gradient frame')
+ assert.equal(await paintedLogin.evaluate(el=>getComputedStyle(el).borderRadius),'999px')
+ for(const expectedTheme of ['light','dark']){
+  if(await page.evaluate(()=>document.documentElement.dataset.wfTheme)!==expectedTheme){
+   await commercialHeader.locator('.wf-menu-trigger').click()
+   await commercialHeader.locator('.wf-public-dropdown .wf-mode-pair').click()
+   await page.keyboard.press('Escape')
+  }
+  await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,expectedTheme)
+  const paint=await paintedLogin.evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color}))
+  assert.equal(paint.background,expectedTheme==='dark'?'rgb(250, 250, 250)':'rgb(26, 26, 26)')
+  assert.equal(paint.color,expectedTheme==='dark'?'rgb(23, 23, 23)':'rgb(255, 255, 255)')
+ }
+ await commercialLogin.hover()
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wf-h-header .wf-public-login')).boxShadow!=='none')
+ assert.equal(await commercialHeader.locator('.wf-marketplace-return').count(),0)
+ assert.equal(await commercialHeader.locator('.wf-public-dropdown a[href="/webfactory-admin"]').count(),0,'No private admin link on public commercial landing')
+ await commercialHeader.locator('.wf-menu-trigger').click()
+ await commercialHeader.locator('.wf-public-dropdown .wf-mode-pair').waitFor()
+ assert.equal(await commercialHeader.locator('.wf-public-dropdown .wf-menu-language').isVisible(),true)
+ assert.equal(await commercialHeader.locator('.wf-public-dropdown a[href="#planes"] svg').count(),1)
+ await page.keyboard.press('Escape')
+ assert.equal(await commercialHeader.locator('.wf-menu-trigger').getAttribute('aria-expanded'),'false')
  signedIn=true
+ await page.reload()
+ await commercialHeader.locator('.wf-menu-trigger').click()
+ await commercialHeader.locator('.wf-public-dropdown a[href="/cuenta#mi-perfil"]').waitFor()
+ assert.equal(await commercialHeader.locator('.wf-public-login').count(),0)
+ await page.keyboard.press('Escape')
  for(const path of ['client-admin','webfactory-admin'])for(const width of (process.env.QA_WIDTHS||'320,390,430,844,1280').split(',').map(Number))for(const theme of ['light','dark']){
   signedIn=true
   await page.evaluate(()=>sessionStorage.removeItem('wf-section:layout-fixture'))

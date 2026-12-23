@@ -1,6 +1,6 @@
 // Remembering an email is optional and must never block portal authentication.
 const fallback = new Map<string, string>()
-type Portal = 'client' | 'admin'
+type Portal = 'client' | 'admin' | 'marketplace'
 const keyFor = (portal: Portal) => `webfactory-${portal}-remember-email`
 
 export function readRememberedEmail(portal: Portal): string {

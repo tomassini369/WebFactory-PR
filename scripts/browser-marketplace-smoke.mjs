@@ -11,6 +11,23 @@ const browser=await(engine==='webkit'?webkit:chromium).launch(engine==='webkit'?
 const widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number)
 const artifact='/tmp/webfactory-marketplace-qa';await mkdir(artifact,{recursive:true})
 const noOverflow=async page=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Marketplace has horizontal page overflow')
+async function checkDiscoveryFocus(page){
+ const query=page.locator('.mk-discovery-form input[type=search]')
+ await query.evaluate(el=>el.blur())
+ const before=await query.evaluate(el=>getComputedStyle(el.closest('.cc-search-integrated')).borderTopColor)
+ if(engine==='webkit')await query.tap();else await query.click()
+ const actual=await query.evaluate(el=>{
+  const field=el.closest('.cc-search-integrated'),grid=el.closest('.mk-search-integrated')
+  return {focused:el===document.activeElement,outlines:[el,field,grid].map(node=>getComputedStyle(node).outlineStyle),border:getComputedStyle(field).borderTopColor}
+ })
+ assert(actual.focused,'Discovery search remains editable')
+ assert.deepEqual(actual.outlines,['none','none','none'],'No extra focus rectangle around the query or discovery grid')
+ assert.notEqual(actual.border,before,'Existing field edge indicates focus')
+ await query.evaluate(el=>el.blur())
+ await query.focus()
+ assert.notEqual(await query.evaluate(el=>getComputedStyle(el.closest('.cc-search-integrated')).borderTopColor),before,'Keyboard/programmatic focus has the same field-edge indication')
+ await query.evaluate(el=>el.blur())
+}
 async function checkAccessibility(page){
  const data=await page.locator('.mk-root').evaluate(root=>{
   const rgba=value=>{
@@ -28,7 +45,7 @@ async function checkAccessibility(page){
     return foreground.slice(0,3).map((channel,index)=>channel*alpha+behind[index]*(1-alpha))
    }
    const surface=(color[3]??1)>=.99?[color.slice(0,3)]:backgrounds(node.parentElement).map(behind=>composite(color,behind))
-   return style.backgroundImage.startsWith('linear-gradient(')&&stops.length>1
+   return style.backgroundClip!=='text'&&style.webkitBackgroundClip!=='text'&&style.backgroundImage.startsWith('linear-gradient(')&&stops.length>1
     ?stops.flatMap(stop=>surface.map(behind=>composite(stop,behind))):surface
   }
   const minContrast=(color,node)=>Math.min(...backgrounds(node).map(surface=>contrast(color,surface)))
@@ -38,7 +55,7 @@ async function checkAccessibility(page){
    if(!visible(node)||node.closest('.mk-sr-only,.cb-scene')||node.closest('select')&&node.tagName!=='SELECT')continue
    const style=getComputedStyle(node)
    const hasText=[...node.childNodes].some(child=>child.nodeType===Node.TEXT_NODE&&child.textContent.trim())||['INPUT','SELECT'].includes(node.tagName)
-   if(hasText){const label=(node.innerText||node.value||node.placeholder||node.tagName).slice(0,70),minimum=parseFloat(style.fontSize)>=24||(parseFloat(style.fontSize)>=18.66&&parseFloat(style.fontWeight)>=700)?3:4.5;text.push({label,ratio:minContrast(rgba(style.color),node),minimum})}
+   if(hasText){const label=(node.innerText||node.value||node.placeholder||node.tagName).slice(0,70),minimum=parseFloat(style.fontSize)>=24||(parseFloat(style.fontSize)>=18.66&&parseFloat(style.fontWeight)>=700)?3:4.5;const foregrounds=(style.backgroundClip==='text'||style.webkitBackgroundClip==='text')?[...style.backgroundImage.matchAll(/rgba?\([^)]*\)/g)].map(match=>rgba(match[0])):[rgba(style.color)];text.push({label,ratio:Math.min(...foregrounds.map(color=>minContrast(color,node))),minimum})}
    if(node.matches('a,button,input,select')){const box=node.getBoundingClientRect();if(node.matches('.mk-skip')&&box.bottom<0)continue;targets.push({name:(node.innerText||node.getAttribute('aria-label')||node.tagName).slice(0,40),width:box.width,height:box.height})}
    if(node.matches('button,.mk-search label>div')){const adjacent=backgrounds(node.parentElement);boundaries.push({label:(node.innerText||node.tagName).slice(0,40),ratio:Math.max(minContrast(rgba(style.borderTopColor),node.parentElement),Math.min(...backgrounds(node).flatMap(color=>adjacent.map(surface=>contrast(color,surface))))),interactive:node.matches('button')})}
   }
@@ -86,7 +103,19 @@ try{
   assert.equal(await backdrop.getAttribute('aria-hidden'),'true','The scene is decorative')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
-  assert.equal(await themeControl(page).count(),1);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
+  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
+  await page.locator('.mk-hero h1').waitFor();await page.evaluate(async()=>{await document.fonts.load('800 32px Manrope');await document.fonts.ready})
+  const visual=await page.locator('.mk-hero').evaluate(root=>{
+   const title=root.querySelector('h1'),accent=root.querySelector('.mk-hero-accent'),copy=root.querySelector('.mk-hero-copy'),search=root.querySelector('.mk-search-integrated'),query=search.querySelector('.mk-query-field'),button=search.querySelector('.mk-search-button'),category=search.querySelector('.mk-search-category'),municipality=search.querySelector('.mk-municipality')
+   const box=el=>{const {x,y,width,height}=el.getBoundingClientRect();return {x,y,width,height}}
+   return {title:getComputedStyle(title).fontFamily,weight:getComputedStyle(title).fontWeight,fontLoaded:[...document.fonts].some(font=>font.family.replace(/["']/g,'')==='Manrope'&&font.status==='loaded'),accent:accent.textContent,gradient:getComputedStyle(accent).backgroundImage,copyBackground:getComputedStyle(copy).backgroundColor,shadow:getComputedStyle(search).boxShadow,radius:parseFloat(getComputedStyle(search).borderRadius),buttonRadius:parseFloat(getComputedStyle(button).borderRadius),query:box(query),button:box(button),category:box(category),municipality:box(municipality)}
+  })
+  assert(visual.title.includes('Manrope')&&visual.fontLoaded&&visual.weight==='800','Approved self-hosted Manrope heading: '+JSON.stringify(visual))
+  assert.equal(visual.accent,lang==='es'?'cerca de ti.':'near you.')
+  assert(visual.gradient.includes('linear-gradient')&&visual.copyBackground==='rgba(0, 0, 0, 0)','Gradient accent, no hero card')
+  assert(visual.radius>=20&&visual.buttonRadius>=8&&visual.buttonRadius<=15&&visual.shadow!=='none','Satin search with rounded rectangular button and edge glow')
+  assert(visual.button.width>=44&&visual.button.height>=44&&visual.category.height>=44&&visual.municipality.height>=44,'Accessible discovery targets')
+  if(width<=650){assert(visual.query.y<visual.category.y&&Math.abs(visual.category.y-visual.municipality.y)<1,'Two-row mobile search');assert(Math.abs(visual.query.y-visual.button.y)<2,'Search action next to query')}
   assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option').count(),79,'All 78 municipalities plus All')
   assert.equal(await page.locator('.mk-search select[name=categoria] option').count(),9)
   // Deploy Preview tooling may add its own iframe outside the application.
@@ -96,8 +125,8 @@ try{
   assert.deepEqual(rejected,[],'Initial Marketplace uses only public feeds and the anonymous session exchange')
   await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'})
   assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0)
-  await page.locator('.mk-business-empty').waitFor()
-  await noOverflow(page);await checkAccessibility(page)
+  assert.equal(await page.locator('.mk-promotions,.mk-featured').count(),0,'Landing does not render discovery results')
+  await noOverflow(page);await checkAccessibility(page);await checkDiscoveryFocus(page)
   await page.evaluate(()=>window.scrollTo(0,500));await page.waitForFunction(()=>Math.abs(document.querySelector('.mk-header').getBoundingClientRect().top)<1);assert.equal(await page.locator('.mk-header').evaluate(e=>getComputedStyle(e).position),'sticky');
   if(width===390&&theme==='dark'&&lang==='es')await page.screenshot({path:`${artifact}/marketplace-header-scrolled.png`});
   {
@@ -111,13 +140,14 @@ try{
   if(width<768){await page.locator('.wf-public-menu > button').click();await page.keyboard.press('Escape');assert(await page.locator('.wf-public-menu > button').evaluate(e=>e===document.activeElement));}
   await page.evaluate(()=>window.scrollTo(0,0));
   const query=page.getByRole('searchbox'),municipality=page.locator('select[name="municipio"]')
-  await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('.mk-search-button').click()
-  await page.waitForURL('**/?q=**');await page.locator('.mk-applied').waitFor()
+  await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('.mk-explore-header').waitFor();await page.locator('.mk-search-button').click()
+  await page.waitForURL('**/?q=**#explorar');await page.locator('.mk-applied').waitFor()
+  assert.equal(await page.locator('.mk-bottom-nav').count(),0,'No redundant bottom navigation in exploration');assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null);assert.equal(await page.locator('.mk-filter-panel select[name=categoria]').isVisible(),false);assert.equal(await page.locator('.mk-hero').count(),0,'Exploration replaces the landing');assert.equal(await page.locator('form[role=search]').count(),1,'One active shared search');assert.equal(await page.locator('.mk-explore-header').evaluate(el=>getComputedStyle(el).position),'sticky');assert.equal(await page.locator('.mk-explore-tabs a[aria-current=page]').getAttribute('href'),'#explorar')
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Rincón');assert.match(await page.locator('.mk-applied').innerText(),/café & servicio/)
   await page.getByLabel(lang==='es'?'Selección actual':'Current selection').getByText('Rincón',{exact:true}).waitFor()
-  await page.locator('.mk-business-empty').waitFor()
-  await page.locator('.mk-search select[name=categoria]').selectOption('barberias');assert.equal(new URL(page.url()).searchParams.get('categoria'),'barberias')
-  assert.equal(await page.locator('.mk-search select[name=categoria]').inputValue(),'barberias')
+  await page.locator('.mk-business-empty').waitFor();await checkDiscoveryFocus(page)
+  await page.locator('.mk-more-filters summary').click();await page.locator('.mk-filter-panel select[name=categoria]').selectOption('barberias');assert.equal(new URL(page.url()).searchParams.get('categoria'),'barberias')
+  assert.equal(await page.locator('.mk-filter-panel select[name=categoria]').inputValue(),'barberias')
   await noOverflow(page);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.mk-applied').waitFor();assert.equal(await query.inputValue(),'café & servicio');assert.equal(await municipality.inputValue(),'Rincón')
   await page.locator('.mk-applied button').click();assert.equal(new URL(page.url()).search,'');assert.equal(await query.inputValue(),'');assert.equal(await municipality.inputValue(),'');await page.waitForFunction(()=>document.querySelector('input[name="q"]')===document.activeElement)
   await page.locator('.wf-public-menu > button').click()
@@ -126,9 +156,10 @@ try{
   assert.equal(await page.locator('html').getAttribute('lang'),lang==='es'?'en':'es')
   await language.locator('input').press('Space')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
-  await page.keyboard.press('Escape')
   await themeControl(page).click();assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme==='light'?'dark':'light');await themeControl(page).click()
   await page.keyboard.press('Escape');await page.keyboard.press('Control+Home');await page.keyboard.press('Tab');await noOverflow(page)
+  if([390,1440].includes(width))await page.screenshot({path:`${artifact}/exploration-${width}-${theme}-${lang}-${engine}.png`,fullPage:true})
+  await page.locator('.mk-explore-back').click();await page.locator('.mk-hero').waitFor();await page.locator('#mk-title:focus').waitFor({state:'attached'});assert.equal(await page.locator('#mk-title').evaluate(el=>getComputedStyle(el).outlineStyle),'none','Returning to the landing announces the heading without a visual rectangle');assert.equal(await page.locator('.mk-promotions,.mk-featured').count(),0);await page.goBack();await page.locator('.mk-explore-header').waitFor();assert.equal(new URL(page.url()).hash,'#explorar');await page.locator('.mk-explore-back').click();await page.locator('.mk-hero').waitFor();await page.locator('.mk-search-button').click();await page.locator('.mk-business-empty').waitFor()
   await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur()})
   if([390,1440].includes(width))await page.screenshot({path:`${artifact}/marketplace-${width}-${theme}-${lang}-${engine}.png`,fullPage:true})
   assert.equal(await page.locator('.mk-create-link').getAttribute('href'),'/crear')
@@ -155,23 +186,62 @@ try{
   await cards.first().waitFor()
   assert.equal(await cards.first().locator('header strong').innerText(),name)
   assert.equal(await cards.count(),2)
-  await page.locator('.mk-bottom-nav a[href="#feed-ofertas"]').click()
+  await page.locator('.mk-explore-tabs a[href="#feed-ofertas"]').click()
   const posts=page.locator('.mp-post:visible')
   await posts.first().waitFor()
   assert.equal(await posts.count(),2)
-  await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').click()
+  await page.locator('.mk-explore-tabs a[href="#explorar"]').click()
   const sponsor=page.locator('.mk-sponsor-rail a').nth(1)
   const title=await sponsor.locator('strong').innerText()
   await sponsor.click()
   await posts.first().waitFor()
   assert((await posts.first().innerText()).includes(title))
-  await page.locator('.mk-bottom-nav a[href="#feed-negocios"]').click()
+  await page.locator('.mk-explore-tabs a[href="#feed-negocios"]').click()
   await cards.first().waitFor()
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Arecibo')
   await page.locator('.wf-public-menu > button').click()
-  assert.equal(await page.locator('.wf-public-dropdown a[href="/crear"]').count(),1)
+  assert.equal(await page.locator('.wf-public-dropdown a[href="/client-admin"]').count(),1)
   await page.close()
   console.log('PASS selected cards, both direct feeds, municipality and merchant menu',engine)
+ }
+ // A price-only search is available without a category and matches the same catalog item as the query.
+ {
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+  const items=[{id:'cut',name:'Haircut',price:20,type:'service'},{id:'premium',name:'Premium haircut',price:80,type:'service'},{id:'free',name:'Free consultation',price:0,type:'service'}]
+  const entries=[{slug:'hair',name:'Barber shop',category:'barberias',municipalities:['Arecibo'],locations:[],services:items,galleryUrls:[]},{slug:'store',name:'Shop',category:'tiendas',municipalities:['Arecibo'],locations:[],services:[{id:'p',name:'Shampoo',price:15,type:'product'}],galleryUrls:[]}]
+  const requests=[]
+  await page.route('**/.netlify/functions/**',route=>{
+   const url=new URL(route.request().url())
+   if(url.pathname.endsWith('-directory'))requests.push(url.searchParams)
+   return route.fulfill({json:{ok:true,...(url.pathname.endsWith('-directory')?{entries,truncated:false}:url.pathname.endsWith('-ads')?{ads:[]}:url.pathname.endsWith('-promotions')?{offers:[]}:{})}})
+  })
+  await page.goto(origin+'/')
+  const checkFilterAppearance=async()=>{
+   const appearance=await page.locator('.mk-discovery-form').evaluate(form=>{
+    const search=getComputedStyle(form.querySelector('.mk-search-button')),apply=getComputedStyle(form.querySelector('.mk-filter-apply')),summary=getComputedStyle(form.querySelector('.mk-more-filters summary'))
+    return {search:[search.backgroundImage,search.borderTopColor,search.borderTopLeftRadius,search.color],apply:[apply.backgroundImage,apply.borderTopColor,apply.borderTopLeftRadius,apply.color],summary:summary.borderTopWidth}
+   })
+   assert.deepEqual(appearance.apply,appearance.search,'Apply matches the search primary action')
+   assert.equal(appearance.summary,'0px','Filters disclosure has no enclosing border')
+  }
+  await page.locator('.mk-more-filters summary').click()
+  await checkFilterAppearance()
+  await page.locator('input[name=min]').fill('10')
+  await page.locator('input[name=max]').fill('25')
+  await page.locator('.mk-filter-apply').click()
+  await page.locator('.mk-explore-header').waitFor()
+  await page.locator('.mk-directory-rail a').nth(1).waitFor()
+  assert.equal(await page.locator('.mk-directory-rail a').count(),2)
+  assert.equal(new URL(page.url()).searchParams.get('max'),'25')
+  assert(requests.some(params=>params.get('min')==='10'&&params.get('max')==='25'),'Price range reaches public directory API')
+  assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null)
+  await page.locator('.mk-more-filters summary').click();await checkFilterAppearance();await page.locator('select[name=categoria]').selectOption('barberias')
+  assert.equal(new URL(page.url()).searchParams.get('min'),'10')
+  await page.locator('.mk-explore-tabs a[href="#feed-negocios"]').click()
+  await page.locator('.mk-directory-feed .cs-feature').waitFor()
+  assert.match(await page.locator('.mk-directory-feed .cs-feature').innerText(),/Haircut/)
+  assert(!((await page.locator('.mk-directory-feed').innerText()).includes('Premium haircut')))
+  await page.close()
  }
  // Same-document cross navigation and original commercial landing integrity.
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'})
@@ -204,8 +274,8 @@ try{
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
- await page.locator('.mk-create-link').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline)
- assert.equal(await themeControl(page).count(),1);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
+ await page.locator('.mk-business-cta a[href="/crear"]').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline)
+ assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
  assert.equal(await page.locator('.wf-hero-media img').getAttribute('src'),'/media/webfactory-hero-poster.webp')
  assert.equal(await page.locator('.wf-tour-step').count(),5);assert.equal(await page.locator('#plataforma .wf-platform article').count(),5)
  for(const section of ['recorrido','plataforma','explorar','como-funciona','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
@@ -221,7 +291,7 @@ try{
  await page.locator('.wf-membership-toggle').click();assert.equal(await page.locator('.wf-membership-toggle').getAttribute('aria-expanded'),'false')
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/crear')
  await page.getByRole('tab').first().click();await page.locator('.wf-demo-product button').click();assert.match(await page.locator('.wf-demo-total').innerText(),/29/)
- await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor();assert.equal(documents,baseline)
+ await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root').waitFor();assert.equal(documents,baseline)
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
  await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.goBack();await page.locator('.wf-premium-home').waitFor();await page.goBack();await page.locator('.mk-root').waitFor()
  await waitForSessions();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-premium-home').waitFor();await noOverflow(page)

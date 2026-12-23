@@ -1,26 +1,35 @@
-import {useLayoutEffect,useRef} from 'react'
-import {LogOut,Search,UserRound} from 'lucide-react'
+import {useLayoutEffect,useRef,type ReactNode,type MouseEvent} from 'react'
+import {ArrowLeft,LogOut,Search,UserRound,Store,BriefcaseBusiness,LogIn,UserPlus} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
 import PublicHeaderMenu from './PublicHeaderMenu'
+import './marketplace.css'
 export function MarketplaceSignOut({lang,onSignOut,busy=false}:{lang:'es'|'en';onSignOut:()=>void;busy?:boolean}){
  return <button className="mk-profile-row mk-profile-signout" type="button" disabled={busy} onClick={onSignOut}>
   <LogOut size={18} aria-hidden="true"/>{lang==='es'?'Cerrar sesión':'Sign out'}
  </button>
 }
-export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut,busy=false}:{signedIn?:boolean|null;onSignOut?:()=>void;busy?:boolean;lang:'es'|'en';setLang:(lang:'es'|'en')=>void}){
+export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut,busy=false,auth=false,discovery}:{discovery?:{search:ReactNode;backHref:string;onBack?:(event:MouseEvent<HTMLAnchorElement>)=>void;tabs?:ReactNode};auth?:boolean;signedIn?:boolean|null;onSignOut?:()=>void;busy?:boolean;lang:'es'|'en';setLang?:(lang:'es'|'en')=>void}){
  const es=lang==='es',header=useRef<HTMLElement>(null)
- const accountLabel=signedIn===null?'…':signedIn?(es?'Mi perfil':'My profile'):(es?'Cuenta':'Account')
+ const accountLabel=signedIn?(es?'Mi perfil':'My profile'):'Log In'
  useLayoutEffect(()=>{const node=header.current,root=node?.closest<HTMLElement>('.mk-root');if(!node||!root)return;const measure=()=>root.style.setProperty('--mk-header-height',`${node.getBoundingClientRect().height}px`);measure();const observer=new ResizeObserver(measure);observer.observe(node);return()=>{observer.disconnect();root.style.removeProperty('--mk-header-height')}},[])
- return <header ref={header} className="mk-header" aria-busy={signedIn===null}><div className="mk-shell mk-header-inner">
-  <a className="mk-brand" href="/" aria-label="WebFactory PR Marketplace"><AdaptiveLogo alt="WebFactory PR"/></a>
+ return <header ref={header} className={`mk-header${discovery?" mk-explore-header":""}`} aria-busy={signedIn===null}><div className="mk-shell mk-header-inner">
+  {discovery?<><a className="mk-explore-back" href={discovery.backHref} onClick={discovery.onBack} aria-label={es?'Volver a la portada':'Back to home'}><ArrowLeft size={23}/></a><div className="mk-explore-search-slot">{discovery.search}</div></>:<a className="mk-brand" href="/" aria-label="WebFactory PR Marketplace"><AdaptiveLogo alt="WebFactory PR"/></a>}
 
-  <div className="mk-header-account"><a className="mk-header-search" href="/#buscar" aria-label={es?'Buscar negocios':'Search businesses'}><Search size={19}/></a>{signedIn!==true&&<a className="mk-login" href="/cuenta"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/> {accountLabel}</span></a>}{signedIn===false&&<a className="mk-signup" href="/cuenta?modo=crear"><span>{es?'Crear cuenta':'Create account'}</span></a>}</div>
-  {signedIn!==true&&<a className="mk-phone-account" href="/cuenta"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/><span>{accountLabel}</span></span></a>}
-  <PublicHeaderMenu lang={lang} setLang={setLang}>
-    <a href="/">Marketplace</a>
-    <a href="/crear">{es?'Mi negocio':'My business'}</a>
-    <a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{accountLabel}</a>{signedIn===false&&<a href="/cuenta?modo=crear">{es?'Crear cuenta':'Create account'}</a>}
+  {!auth&&!discovery&&<><div className="mk-header-account"><a className="mk-header-search" href="/#buscar" aria-label={es?'Buscar negocios':'Search businesses'}><Search size={19}/></a>{signedIn===false&&<a className="mk-login" href="/cuenta"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/> {accountLabel}</span></a>}{signedIn===false&&<a className="mk-signup" href="/cuenta?modo=crear"><span>{es?'Crear cuenta':'Create account'}</span></a>}</div>
+  {signedIn===false&&<a className="mk-phone-account" href="/cuenta"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/><span>{accountLabel}</span></span></a>}</>}
+  <PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu>
+    <a href="/"><Store size={18}/>Marketplace</a>
+    {signedIn===false&&<a href="/client-admin"><BriefcaseBusiness size={18}/>{es?'Administra tu negocio':'Manage your business'}</a>}
+    {signedIn!==null&&<a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{signedIn?<UserRound size={18}/>:<LogIn size={18}/>} {accountLabel}</a>}{signedIn===false&&<a href="/cuenta?modo=crear"><UserPlus size={18}/>{es?'Crear cuenta':'Create account'}</a>}
     {signedIn&&onSignOut&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={onSignOut}/>}
   </PublicHeaderMenu>
+ {discovery?.tabs&&<div className="mk-explore-tabs-slot">{discovery.tabs}</div>}
  </div></header>
+}
+
+export function PortalAccessHeader({lang,setLang,signedIn=false}:{lang:'es'|'en';setLang?:(v:'es'|'en')=>void;signedIn?:boolean|null}){
+ return <div className="mk-root wf-portal-access-header"><MarketplaceHeader auth signedIn={signedIn} lang={lang} setLang={setLang}/></div>
+}
+export function RememberEmailSwitch({es,checked,onChange,disabled=false}:{es:boolean;checked:boolean;onChange:(v:boolean)=>void;disabled?:boolean}){
+ return <label className="portal-remember"><span className="wf-switch"><input type="checkbox" checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)}/><span className="wf-slider" aria-hidden="true"/></span><span>{es?'Recordarme':'Remember me'}</span></label>
 }

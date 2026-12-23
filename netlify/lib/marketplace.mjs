@@ -3,7 +3,7 @@ import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
 import crypto from 'node:crypto';
 import {publicClientSite} from './client-store.mjs';
 import {siteEntitlement} from './subscription-billing.mjs';
-import {matchesDiscovery,municipalities} from '../../src/marketplace-model.ts';
+import {hasPriceRange,matchesCatalog,matchesDiscovery,municipalities,normalizeMarketplaceFilters} from '../../src/marketplace-model.ts';
 
 const text=(v,n=160)=>typeof v==='string'?v.trim().slice(0,n):'';
 const fold=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -20,7 +20,7 @@ function categoryFor(site){
 function addressTowns(address){
  return municipalities.filter(town=>new RegExp(`(?:^|[^a-z])${fold(town)}(?:$|[^a-z])`).test(fold(address)));
 }
-export function directoryEntry(site,query="",catalogCategory=""){
+export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  if(!discoverableSite(site))return null;
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
@@ -30,13 +30,15 @@ export function directoryEntry(site,query="",catalogCategory=""){
  const category=categoryFor(site);
  const businessText=[b.name,b.nameEn,b.nameEs,b.description,b.descriptionEs,b.descriptionEn,b.category].join(' ');
  const serviceMunicipalities=municipalities.filter(town=>Array.isArray(site.business?.serviceMunicipalities)&&site.business.serviceMunicipalities.includes(town));
- const items=catalogCategory===category?searchable:query?searchable.filter(item=>matchesDiscovery({q:query,municipio:'',categoria:''},{category,municipalities:towns,text:[businessText,item.name,item.nameEs,item.nameEn].join(' ')})):searchable.slice(0,12);
+ const prices=normalizeMarketplaceFilters(priceRange);
+ const matchesQuery=item=>matchesDiscovery({q:query,municipio:'',categoria:''},{category,municipalities:towns,serviceMunicipalities,text:[businessText,item.name,item.nameEs,item.nameEn].join(' ')});
+ const items=hasPriceRange(prices)?searchable.filter(item=>matchesCatalog(prices,site.slug,item)&&matchesQuery(item)):catalogCategory===category?searchable:query?searchable.filter(matchesQuery):searchable.slice(0,12);
  return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category,categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,serviceMunicipalities,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(i=>({id:i.id,name:text(i.name),nameEn:text(i.nameEn),nameEs:text(i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?i.price:null,type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
 }
 function safeMap(value){try{const url=new URL(value);return url.protocol==='https:'&&['maps.google.com','www.google.com','google.com','maps.app.goo.gl','goo.gl'].includes(url.hostname)?url.href:''}catch{return ''}}
 // A bounded directory read uses only the same canonical sites as public storefronts.
 // Never scan commerce, members, Identity or OAuth stores to populate discovery.
-export async function readDirectory(store,{maxSites=250,budgetMs=6000,clock=Date.now,query="",catalogCategory=""}={}){
+export async function readDirectory(store,{maxSites=250,budgetMs=6000,clock=Date.now,query="",catalogCategory="",priceRange={}}={}){
  const entries=[],start=clock();let count=0,truncated=false;
  outer:for await(const page of store.list({prefix:'sites/',paginate:true})){
   for(let i=0;i<(page.blobs||[]).length;){
@@ -46,7 +48,7 @@ export async function readDirectory(store,{maxSites=250,budgetMs=6000,clock=Date
     if(!/^sites\/[a-zA-Z0-9_-]{1,120}\.json$/.test(key))return null;
     const site=await store.get(key,{type:'json'});
     if(site&&key!==`sites/${site.siteId}.json`)throw new Error('Invalid directory record.');
-    return directoryEntry(site,query,catalogCategory);
+    return directoryEntry(site,query,catalogCategory,priceRange);
    }));entries.push(...loaded.filter(Boolean));
   }
  }

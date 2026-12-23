@@ -1,0 +1,278 @@
+/* Marketplace discovery: approved WebFactory light/dark hero and satin search.
+   Manrope is self-hosted, Latin/Spanish subset; see fonts/Manrope-OFL.txt. */
+@font-face {
+  font-family: Manrope;
+  src: url('/fonts/manrope-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+/* SPA navigation announces the new page through a programmatically focused
+   heading. These non-interactive targets must not paint a focus rectangle.
+   Real controls and the skip-to-content target keep their focus indicators. */
+.mk-root :is(#mk-title,#mk-explore-title,#mk-profile-explore-title):focus {outline:none}
+.mk-root .mk-hero-centered {
+  grid-template-columns: minmax(0,1fr);
+  justify-items: center;
+  gap: 0;
+}
+.mk-root .mk-hero-centered .mk-hero-content {width:min(100%,850px);min-width:0}
+.mk-root.mk-street-page .mk-hero-centered .mk-hero-copy {
+  width:100%;max-width:none;margin:0;padding:0 clamp(12px,3vw,24px);
+  background:transparent;border-radius:0;
+}
+.mk-root .mk-hero-centered .mk-hero-copy :is(h1,.mk-lead) {
+  margin-inline:0;text-align:left;max-width:none;
+  font-family:Manrope,ui-sans-serif,system-ui,sans-serif;
+}
+.mk-root .mk-hero-centered .mk-hero-copy h1 {
+  font-size:clamp(2.25rem,calc(1.15rem + 4.6vw),3.75rem);
+  line-height:1.04;letter-spacing:-.05em;font-weight:800;text-wrap:initial;
+}
+.mk-root .mk-hero-centered h1 :is(.mk-hero-primary,.mk-hero-accent) {display:block;margin:0}
+.mk-root .mk-hero-centered h1 .mk-hero-noun {display:inline;margin:0}
+.mk-root .mk-hero-centered .mk-hero-copy h1 .mk-hero-accent {
+  color:var(--mk-hero-blue);
+  background:linear-gradient(105deg,var(--mk-hero-blue),var(--mk-hero-cyan));
+  background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  width:fit-content;max-width:100%;
+}
+.mk-root .mk-hero-centered .mk-hero-copy .mk-lead {
+  font-size:clamp(.975rem,calc(.85rem + .55vw),1.2rem);font-weight:650;
+  line-height:1.25;letter-spacing:-.025em;margin-top:1rem!important;
+}
+.mk-root .mk-hero-centered .mk-discovery {margin-top:clamp(24px,4vw,36px)}
+.mk-root .mk-discovery-form {
+  container-type:inline-size;
+  --mk-hero-blue:#079cf2;--mk-hero-cyan:#22d6fa;
+  --mk-search-face:#161a20;--mk-search-top:#282d34;--mk-search-edge:#33bcff;
+  --mk-search-ink:#f5f7fa;--mk-search-muted:#d0d6df;--mk-search-icon:#36b8ff;
+  --mk-field-top:#2d3137;--mk-field-bottom:#1c2026;--mk-field-edge:#858c96;
+  --mk-shell-shadow:0 8px 18px #0009,0 0 13px #009fff68,inset 0 1px 3px #ffffff67,inset 0 -3px 10px #0008;
+  --mk-field-shadow:inset 0 1px 2px #ffffff17,0 3px 6px #0008;
+  --mk-query-shadow:inset 0 2px 5px #0008,0 1px 2px #ffffff16;
+}
+.mk-root .mk-hero-centered {--mk-hero-blue:#079cf2;--mk-hero-cyan:#22d6fa}
+html[data-wf-theme="light"] .mk-root .mk-hero-centered {--mk-hero-blue:#0068c5;--mk-hero-cyan:#007caf}
+html[data-wf-theme="light"] .mk-root .mk-discovery-form {
+  --mk-search-face:#e3eaf4;--mk-search-top:#fff;--mk-search-edge:#069fea;
+  --mk-search-ink:#10233e;--mk-search-muted:#4d6076;--mk-search-icon:#0076c9;
+  --mk-field-top:#f9fbff;--mk-field-bottom:#e7edf7;--mk-field-edge:#7d90aa;
+  --mk-shell-shadow:0 9px 18px #123b5a45,0 0 10px #00aaff46,inset 0 2px 5px #fff,inset 0 -3px 8px #a3b5cd55;
+  --mk-field-shadow:inset 0 1px 2px #fff,0 3px 6px #425b7c30;
+  --mk-query-shadow:inset 0 2px 5px #526c9140,0 1px 2px #fff;
+}
+.mk-root .mk-discovery-form .mk-search-integrated {
+  display:grid;grid-template-columns:minmax(135px,1fr) minmax(0,2.1fr) minmax(165px,1.2fr) 48px;
+  align-items:center;gap:8px;padding:12px;border:2px solid var(--mk-search-edge);
+  background:linear-gradient(155deg,var(--mk-search-top),var(--mk-search-face));
+  color:var(--mk-search-ink);border-radius:23px;box-shadow:var(--mk-shell-shadow);
+}
+.mk-root .mk-discovery-form .mk-search-integrated:has(.cc-search[data-active=true]) {
+  grid-template-columns:minmax(135px,.85fr) minmax(0,2.45fr) minmax(165px,1fr) 48px;
+}
+.mk-root .mk-search-integrated .mk-query-field {grid-column:2;grid-row:1;min-width:0;border:0;padding:0}
+.mk-root .mk-search-integrated :is(.mk-search-category,.mk-municipality) {
+  position:relative;display:flex;align-items:center;min-width:0;margin:0;padding:0;gap:0;
+  border:1px solid var(--mk-field-edge);border-radius:11px;
+  background:linear-gradient(160deg,var(--mk-field-top),var(--mk-field-bottom));
+  box-shadow:var(--mk-field-shadow);color:var(--mk-search-ink);
+}
+.mk-root .mk-search-integrated .mk-search-category {grid-column:1;grid-row:1}
+.mk-root .mk-search-integrated .mk-municipality {grid-column:3;grid-row:1}
+.mk-root .mk-search-integrated :is(.mk-search-category,.mk-municipality) select {
+  appearance:none;min-width:0;width:100%;min-height:44px;border:0;border-radius:10px;
+  padding:0 24px 0 32px;background:transparent;color:inherit;font:inherit;
+  font-size:.875rem;font-weight:700;text-overflow:ellipsis;cursor:pointer;
+}
+.mk-root .mk-search-integrated select option {background:var(--mk-field-bottom);color:var(--mk-search-ink)}
+.mk-root .mk-search-integrated :is(.mk-filter-icon,.mk-filter-chevron) {
+  position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;
+  stroke-width:2;
+}
+.mk-root .mk-search-integrated .mk-filter-icon {left:9px;width:18px;height:18px}
+.mk-root .mk-search-integrated .mk-filter-chevron {right:7px;width:14px;height:14px}
+.mk-root .mk-search-integrated .mk-municipality .mk-filter-icon {color:var(--mk-search-icon)}
+.mk-root .mk-discovery-form .mk-search-integrated .mk-search-button {
+  grid-column:4;grid-row:1;width:48px;height:48px;min-width:44px;min-height:44px;padding:0;
+}
+/* One primary-action finish for search and application of its filters. */
+.mk-root .mk-discovery-form :is(.mk-search-integrated .mk-search-button,.mk-more-filters .mk-filter-apply) {
+  border-radius:11px;border:1px solid #0088d9;background:linear-gradient(145deg,#0fa4e2,#006cc6 66%,#0046a8);
+  color:white;box-shadow:inset 0 1px 2px #d1f5ffb0,0 4px 8px #003c7760;
+}
+.mk-root .mk-discovery-form .mk-search-button svg {width:24px;height:24px;stroke-width:2.4}
+.mk-root .mk-search-integrated .cc-search-integrated {
+  width:100%;margin:0;border:1px solid var(--mk-field-edge);border-radius:11px;
+  background:linear-gradient(155deg,var(--mk-field-bottom),var(--mk-field-top));
+  color:var(--mk-search-ink);box-shadow:var(--mk-query-shadow);
+}
+/* Avoid double focus rectangles on touch and keyboard. The existing field
+   edge is the focus indicator, not an additional outline around the grid. */
+.mk-root .mk-discovery-form .cc-search-integrated:focus-within {outline:none}
+.mk-root .mk-discovery-form .mk-search-integrated :is(.cc-search-integrated,.mk-search-category,.mk-municipality):has(:is(input,select):focus):not(:has([aria-invalid=true],:user-invalid,[data-invalid=true])) {
+  border-color:var(--mk-search-icon);
+}
+@media(forced-colors:active){
+  .mk-root .mk-discovery-form .mk-search-integrated :is(.cc-search-integrated,.mk-search-category,.mk-municipality):has(:is(input,select):focus-visible){
+    outline:2px solid Highlight;outline-offset:-2px
+  }
+}
+.mk-root .mk-search-integrated .cc-search-integrated input[type=search] {color:inherit;min-height:44px;padding-inline:0 4px;font-weight:600}
+.mk-root .mk-search-integrated .cc-search-integrated input::placeholder {color:var(--mk-search-muted);opacity:1}
+.mk-root .mk-search-integrated .cc-search-integrated kbd {display:none}
+.mk-root .mk-search-integrated .cc-search-integrated>button:first-child {width:44px;color:var(--mk-search-icon)}
+.mk-root .mk-search-integrated .cc-search-integrated>button:first-child svg {width:22px;height:22px;stroke-width:2.7}
+.mk-root .mk-more-filters summary {display:flex;align-items:center;gap:8px;width:fit-content;min-height:44px;padding:0 4px;color:var(--mk-search-ink);border:0;border-radius:0;background:transparent;box-shadow:none;flex-wrap:wrap}
+.mk-root .mk-more-filters summary::-webkit-details-marker{display:none}
+.mk-root .mk-more-filters summary small{font-weight:600;color:var(--mk-search-muted)}
+.mk-root .mk-more-filters[open] summary>svg:last-child{transform:rotate(180deg)}
+.mk-root .mk-filter-panel{margin-top:6px;padding:12px;border:2px solid var(--mk-search-edge);border-radius:23px;background:linear-gradient(155deg,var(--mk-search-top),var(--mk-search-face));box-shadow:var(--mk-shell-shadow);color:var(--mk-search-ink)}
+.mk-root .mk-price-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mk-root .mk-filter-panel label{min-width:0;max-width:none;margin:0 0 8px;font-size:.85rem;font-weight:650}
+.mk-root .mk-filter-panel :is(input,select){width:100%;min-width:0;min-height:44px;font-size:16px;background:linear-gradient(160deg,var(--mk-field-top),var(--mk-field-bottom));color:var(--mk-search-ink);border:1px solid var(--mk-field-edge);border-radius:11px;box-shadow:var(--mk-field-shadow)}
+.mk-root .mk-filter-panel input::placeholder{color:var(--mk-search-muted)}
+.mk-root .mk-filter-apply{width:100%;min-height:44px;padding:6px 12px;font-weight:700;cursor:pointer}
+.mk-root .mk-more-filters :is(summary,.mk-filter-apply):focus-visible{outline:2px solid var(--mk-focus);outline-offset:2px}
+
+@media(prefers-reduced-motion:no-preference) {
+  .mk-root .mk-discovery-form .mk-search-integrated {transition:grid-template-columns .26s ease}
+}
+@container (max-width:650px) {
+  .mk-root .mk-discovery-form .mk-search-integrated,.mk-root .mk-discovery-form .mk-search-integrated:has(.cc-search[data-active=true]) {
+    grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) 48px;gap:10px 8px;border-radius:23px;
+  }
+  .mk-root .mk-search-integrated .mk-query-field {grid-column:1/3;grid-row:1}
+  .mk-root .mk-discovery-form .mk-search-integrated .mk-search-button {grid-column:3;grid-row:1}
+  .mk-root .mk-search-integrated .mk-search-category {grid-column:1;grid-row:2}
+  .mk-root .mk-search-integrated .mk-municipality {grid-column:2/4;grid-row:2}
+}
+@media(max-width:767px) {
+  .mk-root.mk-street-page .mk-hero {padding-block:28px 18px}
+  .mk-root .mk-hero-centered h1 .mk-hero-noun {display:block}
+  .mk-root .mk-hero-centered .mk-hero-copy h1 {font-size:clamp(1.9rem,calc(1.08rem + 4.9vw),2.8rem)}
+}
+@media(max-width:360px) {
+  .mk-root .mk-discovery-form .mk-search-integrated {padding:9px;gap:8px 6px}
+  .mk-root .mk-search-integrated :is(.mk-search-category,.mk-municipality) select {font-size:.8125rem;padding-inline:26px 18px}
+  .mk-root .mk-search-integrated .mk-filter-icon {left:6px;width:16px;height:16px}
+  .mk-root .mk-search-integrated .mk-filter-chevron {right:4px;width:12px;height:12px}
+}
+@media(forced-colors:active) {
+  .mk-root .mk-hero-centered .mk-hero-copy h1 .mk-hero-accent {background:none;-webkit-text-fill-color:CanvasText;color:CanvasText}
+  .mk-root .mk-search-integrated :is(.mk-search-category,.mk-municipality,.cc-search-integrated,.mk-search-button),
+  .mk-root .mk-discovery-form .mk-filter-apply {border:1px solid ButtonText}
+}
+
+/* Exploration replaces the hero header, not the search or feed logic.
+   Solid theme surfaces keep the scrollable content readable; only the
+   original landing search retains its blue edge glow. */
+.mk-root .mk-explore-header{position:sticky;top:0;z-index:50;background:var(--mk-canvas);border-bottom:1px solid var(--mk-line)}
+.mk-root .mk-explore-header .mk-header-inner{
+  display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+  width:min(100% - 24px,920px);gap:4px 8px;min-height:0;padding-block:8px 0;
+  align-items:start;
+}
+.mk-root .mk-explore-header .mk-explore-back{
+  display:grid;place-items:center;width:44px;height:44px;grid-column:1;grid-row:1;
+  color:var(--mk-text);border-radius:10px;position:relative;z-index:2;
+}
+.mk-root .mk-explore-header .mk-explore-search-slot{grid-column:2;grid-row:1;min-width:0}
+.mk-root .mk-explore-header .wf-public-menu{grid-column:3;grid-row:1;justify-self:end;align-self:start;z-index:3}
+.mk-root .mk-explore-header .mk-explore-tabs-slot{grid-column:1/-1;grid-row:2;min-width:0}
+.mk-root .mk-explore-header .mk-discovery-form .mk-search-integrated,
+.mk-root .mk-explore-header .mk-discovery-form .mk-search-integrated:has(.cc-search[data-active=true]){
+  border:0;border-radius:0;padding:0;background:transparent;box-shadow:none;gap:8px;
+}
+.mk-root .mk-explore-header .mk-search-integrated :is(.mk-search-category,.mk-municipality,.cc-search-integrated){box-shadow:none}
+.mk-root .mk-explore-header .mk-search-integrated .mk-search-button{box-shadow:none}
+.mk-root .mk-explore-header .mk-more-filters{max-height:min(34dvh,240px);overflow-y:auto;margin:4px 0;overscroll-behavior:contain}
+.mk-root .mk-explore-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mk-root .mk-explore-tabs a{
+  min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
+  padding:4px 2px;border-bottom:2px solid transparent;color:var(--mk-muted);font-size:.875rem;font-weight:650;text-align:center
+}
+.mk-root .mk-explore-tabs a[aria-current="page"]{color:var(--mk-text);border-bottom-color:var(--mk-focus)}
+.mk-root.mk-exploration{background:var(--mk-canvas)}
+.mk-root.mk-exploration .mk-footer[hidden]{display:none!important}
+.mk-root.mk-exploration:not(.mk-wide-feed) .mk-feed-home{width:min(100% - 24px,920px);padding-block:16px max(16px,env(safe-area-inset-bottom));margin-inline:auto}
+.mk-root.mk-exploration .mk-section-heading{background:transparent;border:0;padding:0;box-shadow:none}
+.mk-root.mk-exploration .mk-directory-rail{
+  display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));
+  gap:12px;overflow:visible;scroll-snap-type:none;padding:0 0 10px
+}
+.mk-root.mk-exploration .mk-directory-rail .mk-feed-tile{min-width:0}
+.mk-root.mk-profile-exploration .mk-account-wrap{width:min(100% - 24px,820px);padding-block:12px max(16px,env(safe-area-inset-bottom))}
+.mk-root.mk-profile-exploration .mc-profile{padding:0;margin:0;border:0;background:none;height:0;min-height:0;overflow:visible}
+.mk-root.mk-profile-exploration .mc-profile :is(.mc-cover,.mc-body){display:none}
+.mk-root.mk-profile-exploration .cs-pane{padding:4px 0 18px;margin:0;overflow:visible}
+.mk-root .mk-profile-discovery-start{padding-block:4px 18px}
+.mk-root .mk-profile-discovery-start h2{margin-bottom:12px}
+@media(max-width:767px){
+  .mk-root .mk-explore-header .mk-header-inner{gap:4px 0}
+  .mk-root .mk-explore-header .mk-explore-search-slot{grid-column:1/-1;grid-row:1}
+  .mk-root .mk-explore-header .mk-explore-back{align-self:start}
+  .mk-root .mk-explore-header .mk-discovery-form .mk-search-integrated,
+  .mk-root .mk-explore-header .mk-discovery-form .mk-search-integrated:has(.cc-search[data-active=true]){
+    grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 44px 44px;gap:8px 4px;
+  }
+  .mk-root .mk-explore-header .mk-search-integrated .mk-query-field{grid-column:2/4;grid-row:1}
+  .mk-root .mk-explore-header .mk-discovery-form .mk-search-integrated .mk-search-button{grid-column:4;grid-row:1;width:44px;height:46px}
+  .mk-root .mk-explore-header .mk-search-integrated .mk-search-category{grid-column:1/3;grid-row:2}
+  .mk-root .mk-explore-header .mk-search-integrated .mk-municipality{grid-column:3/6;grid-row:2}
+  .mk-root .mk-explore-header .mk-search-integrated .cc-search-integrated>button:first-child{display:none}
+  .mk-root .mk-explore-header .mk-search-integrated .cc-search-integrated input[type=search]{padding-inline:10px 4px}
+  .mk-root .mk-explore-header .mk-more-filters{margin-inline:2px}
+  .mk-root.mk-exploration .mk-directory-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:360px){
+  .mk-root .mk-explore-header .mk-header-inner{width:calc(100% - 16px)}
+  .mk-root .mk-explore-header .mk-search-integrated .cc-search-integrated input[type=search]{padding-inline:6px 2px}
+}
+
+.mk-root.mk-profile-exploration .mc-shell{display:block;max-width:820px}
+.mk-root .mk-profile-discovery-start .mk-discovery-form .mk-search-integrated{margin-block:0}
+@media(max-width:767px){
+  .mk-root.mk-street-page:not(.mk-exploration) .mk-hero{
+    min-height:calc(100svh - var(--mk-header-height,72px) - var(--mk-bottom-nav-height,66px));
+  }
+}
+
+/* Flat, collapsible controls on the feed only; the landing keeps its approved search. */
+.mk-root.mk-exploration{--mk-bottom-nav-height:0px;min-height:100dvh}
+.mk-root .mk-explore-header .mk-feed-search .mk-search-integrated,
+.mk-root .mk-explore-header .mk-feed-search .mk-search-integrated:has(.cc-search[data-active=true]){
+ grid-template-columns:minmax(0,1fr) 48px;
+}
+.mk-root .mk-explore-header .mk-feed-search .mk-query-field{grid-column:1;grid-row:1}
+.mk-root .mk-explore-header .mk-feed-search .mk-search-integrated .mk-search-button{grid-column:2;grid-row:1}
+.mk-root .mk-explore-header .mk-feed-search .mk-more-filters{max-height:none;overflow:visible;margin:2px 0 0}
+.mk-root .mk-feed-search .mk-more-filters summary{border:0;background:none;border-radius:0;padding:0 4px;min-height:44px;box-shadow:none;flex-wrap:wrap}
+.mk-root .mk-feed-search .mk-filter-panel{margin:0;padding:0 4px 6px;border:0;border-radius:0;background:none;box-shadow:none;display:grid;gap:4px;max-height:min(35dvh,280px);overflow:auto;overscroll-behavior:contain}
+.mk-root .mk-feed-search .mk-filter-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center}
+.mk-root .mk-feed-search .mk-filter-selects label{position:relative;display:flex;align-items:center;gap:0;margin:0;min-width:0}
+.mk-root .mk-feed-search .mk-filter-selects .mk-municipality{border:0;border-left:1px solid var(--mk-line);padding-left:6px}
+.mk-root .mk-feed-search .mk-filter-selects .mk-filter-icon,.mk-root .mk-feed-search .mk-filter-selects .mk-filter-chevron{position:absolute;pointer-events:none;left:2px;width:18px;height:18px}
+.mk-root .mk-feed-search .mk-filter-selects .mk-municipality .mk-filter-icon{left:8px;color:var(--mk-search-icon)}
+.mk-root .mk-feed-search .mk-filter-selects .mk-filter-chevron{left:auto;right:2px;width:14px}
+.mk-root .mk-feed-search .mk-filter-panel label{margin:0;font-weight:600;font-size:.8rem}
+.mk-root .mk-feed-search .mk-filter-panel :is(input,select){background:transparent;border:0;border-bottom:1px solid var(--mk-field-edge);border-radius:0;box-shadow:none;padding:4px 2px;min-height:44px}
+.mk-root .mk-feed-search .mk-filter-selects select{appearance:none;border:0;font:inherit;font-size:.875rem;min-height:44px;padding:0 20px 0 24px;text-overflow:ellipsis}
+.mk-root .mk-feed-search .mk-filter-selects option{background:var(--mk-canvas);color:var(--mk-search-ink)}
+.mk-root .mk-feed-search .mk-price-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.mk-root .mk-explore-header .mk-feed-search .mk-filter-apply{width:auto;min-height:44px;font-size:.875rem;padding-inline:12px;box-shadow:none}
+.mk-root .mk-feed-search .mk-filter-clear{width:auto;min-height:44px;background:transparent;border:0;border-radius:0;justify-self:start;color:var(--mk-search-muted);text-decoration:underline;font:inherit;font-size:.8125rem;font-weight:700;padding:0 4px;cursor:pointer}
+.mk-root .mk-feed-search :is(summary,.mk-filter-panel select,.mk-filter-panel input,.mk-filter-panel button):focus-visible{outline:2px solid var(--mk-focus);outline-offset:2px}
+.mk-root.mk-exploration .mk-applied button{border:0;background:none;padding-inline:4px}
+@media(max-width:767px){
+ .mk-root .mk-explore-header .mk-feed-search .mk-search-integrated,
+ .mk-root .mk-explore-header .mk-feed-search .mk-search-integrated:has(.cc-search[data-active=true]){
+  grid-template-columns:44px minmax(0,1fr) 44px 44px;
+ }
+ .mk-root .mk-explore-header .mk-feed-search .mk-query-field{grid-column:2}
+ .mk-root .mk-explore-header .mk-feed-search .mk-search-integrated .mk-search-button{grid-column:3}
+}
+@media(max-width:360px){
+ .mk-root .mk-feed-search .mk-price-row{grid-template-columns:minmax(0,1fr)}
+ .mk-root .mk-feed-search .mk-filter-apply{justify-self:end}
+}

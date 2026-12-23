@@ -42,7 +42,7 @@
   .mk-header .mk-header-inner { column-gap: 4px; }
   .mk-header .mk-brand .wf-adaptive-logo-slot { width: clamp(74px, 23vw, 90px); }
   .mk-header .mk-phone-account .wf-login-inner,
-  .wf-h-actions .wf-public-login.wf-login-inner { padding-inline: 6px; font-size: 14px; gap: 4px; }
+  .wf-h-actions .wf-public-login .wf-login-inner { padding-inline: 6px; font-size: 14px; gap: 4px; }
   .wf-premium-home .wf-h-header .wf-h-header-inner { padding-inline: 8px; gap: 4px; }
   .wf-premium-home .wf-h-header .wf-h-actions { gap: 3px; }
 }
@@ -192,3 +192,34 @@ html[data-wf-theme="light"] .wf-menu-language {
 .wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span::before { left: 4px; }
 .wf-public-dropdown .wf-public-menu-preference .wf-mode-pair > span::after { top: 4px; right: 4px; }
 
+
+.mk-header .wf-public-dropdown [role=navigation]>:is(a,button){gap:10px;font-size:.875rem;padding-inline:8px}
+.wf-preference-label{display:flex;align-items:center;gap:10px}
+.wf-preference-label svg,.mk-header .wf-public-dropdown [role=navigation] svg{flex:none}
+.mk-header .wf-public-dropdown{padding:8px 10px}
+
+
+/* Commercial landing: same public disclosure, monochrome access controls.
+   Keep the hero, pricing, tour and branded content styles unchanged. */
+.wf-premium-home .wf-h-header{
+  --wf-home-header-bg:#f6f6f6;--wf-home-header-ink:#171717;--wf-home-header-line:#d4d4d4;
+  background:var(--wf-home-header-bg);color:var(--wf-home-header-ink);border-bottom-color:var(--wf-home-header-line)
+}
+html[data-wf-theme=dark] .wf-premium-home .wf-h-header{
+  --wf-home-header-bg:#080808;--wf-home-header-ink:#fafafa;--wf-home-header-line:#333;
+}
+html body #root .wf-premium-home .wf-h-header.scrolled{
+  background:var(--wf-home-header-bg);border-bottom-color:var(--wf-home-header-line)
+}
+.wf-premium-home .wf-h-header .wf-menu-trigger{color:var(--wf-home-header-ink);min-width:44px;min-height:44px}
+.wf-premium-home .wf-h-header .wf-public-dropdown{
+  --hp-line:var(--wf-home-header-line);
+  background:var(--wf-home-header-bg);color:var(--wf-home-header-ink);
+  border-color:var(--wf-home-header-line);padding:8px 10px
+}
+.wf-premium-home .wf-h-header .wf-public-dropdown [role=navigation]>:is(a,button){
+  gap:10px;font-size:.875rem;padding-inline:8px;color:inherit
+}
+.wf-premium-home .wf-h-header .wf-public-dropdown [role=navigation] svg{flex:none}
+.wf-premium-home .wf-h-header .wf-public-dropdown .wf-public-menu-preference{font-size:.875rem}
+.wf-premium-home .wf-home-session-error{margin:0;padding:8px 16px;color:inherit}

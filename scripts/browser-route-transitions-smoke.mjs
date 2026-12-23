@@ -26,7 +26,7 @@ try{
   await page.locator('.mk-footer a[href="/client-admin"]').click();await page.locator('.portal-loading-card').waitFor();await page.locator('input[type=email]').waitFor()
   assert.equal(documents,initialDocuments,'Login entry must keep the document and theme alive')
   assert.equal(await page.locator('#app-manifest').getAttribute('href'),'/manifest-client-admin.webmanifest')
-  await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor()
+  await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root:not([data-skeleton]) .mk-hero h1').waitFor();await page.waitForFunction(()=>/WebFactory PR \| (Descubre negocios en Puerto Rico|Discover local Puerto Rico)/.test(document.title))
   assert.equal(documents,initialDocuments,'Return home must not reload or reveal an empty document')
   assert.match(await page.title(),/WebFactory PR \| (Descubre negocios en Puerto Rico|Discover local Puerto Rico)/)
   assert.equal(await page.locator('#app-manifest').getAttribute('href'),'/manifest.webmanifest')

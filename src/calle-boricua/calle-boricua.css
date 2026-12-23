@@ -687,23 +687,23 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
   .cb-coqui, .cb-coqui-canto, .cb-shooting, .cb-flock, .cb-traffic { display: none; }
 }
 
-/* Keep a single street in view as the Marketplace scrolls. */
-.mk-street-page { isolation: isolate; }
-.mk-street-page > .cb-scene {
+/* Keep a single street in view on the Marketplace and the profile home. */
+:is(.mk-street-page,.mk-profile-street-page) { isolation: isolate; }
+:is(.mk-street-page,.mk-profile-street-page) > .cb-scene {
   position: fixed;
   top: var(--mk-header-height, 0px);
   bottom: var(--mk-bottom-nav-height, 0px);
 }
-.mk-street-page > .cb-scene .cb-world {
+:is(.mk-street-page,.mk-profile-street-page) > .cb-scene .cb-world {
   --cb-sun-y: clamp(5em, var(--wf-sun-y, 18%), max(5em, 35%));
 }
 @container (max-width: 700px) {
-  .mk-street-page > .cb-scene .cb-world {
+  :is(.mk-street-page,.mk-profile-street-page) > .cb-scene .cb-world {
     --cb-sun-y: max(6em, 16%);
   }
 }
 @media (max-height: 480px) {
-  .mk-street-page > .cb-scene .cb-world {
+  :is(.mk-street-page,.mk-profile-street-page) > .cb-scene .cb-world {
     --cb-sun-y: max(3em, 16%);
   }
 }
@@ -734,4 +734,14 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
 .cb-scene.is-paused *::before,.cb-scene.is-paused *::after { animation-play-state:paused !important; }
 @media(prefers-reduced-motion:reduce){
   .cb-scene *::before,.cb-scene *::after { animation:none !important; }
+}
+
+/* The profile's floating 62px navigation sits above the safe area. */
+.mk-profile-street-page { --mk-bottom-nav-height: calc(70px + env(safe-area-inset-bottom)); }
+@media (min-width: 850px) {
+  /* The existing sidebar retains its layout without a second animated world. */
+  .mk-profile-street-page .mc-body {
+    background: color-mix(in srgb, var(--mk-canvas) 92%, transparent);
+    border-radius: 22px;
+  }
 }
