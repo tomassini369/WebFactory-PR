@@ -98,7 +98,7 @@ html[data-wf-theme="light"] .mk-root .mk-discovery-form {
 }
 /* One primary-action finish for search and application of its filters. */
 .mk-root .mk-discovery-form :is(.mk-search-integrated .mk-search-button,.mk-more-filters .mk-filter-apply) {
-  border-radius:11px;border:1px solid #0088d9;background:linear-gradient(145deg,#0fa4e2,#006cc6 66%,#0046a8);
+  border-radius:11px;border:1px solid #0088d9;background:linear-gradient(145deg,#086da9,#005fae 66%,#0046a8);
   color:white;box-shadow:inset 0 1px 2px #d1f5ffb0,0 4px 8px #003c7760;
 }
 .mk-root .mk-discovery-form .mk-search-button svg {width:24px;height:24px;stroke-width:2.4}
