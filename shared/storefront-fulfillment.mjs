@@ -5,13 +5,13 @@ const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const clean=(value,max=500)=>typeof value==='string'?value.trim().slice(0,max):'';
 export function storefrontFulfillmentSettings(site){
  const config=site?.settings?.fulfillment||{};
- return {pickup:config.pickup===true,shipping:config.shipping===true,delivery:config.delivery===true};
+ return {pickup:config.pickup===true,shipping:config.shipping===true,delivery:config.delivery===true,onsite:config.onsite===true};
 }
 export function normalizeFulfillmentSettings(site,incoming){
  const previous=storefrontFulfillmentSettings(site);
  if(incoming===undefined)return previous;
  if(!incoming||typeof incoming!=='object'||Object.values(incoming).some(value=>typeof value!=='boolean'))throw fail('Invalid fulfillment settings.');
- const result=Object.fromEntries(Object.keys(orderStates).map(method=>[method,incoming[method]===undefined?previous[method]:incoming[method]===true]));
+ const result=Object.fromEntries([...Object.keys(orderStates),'onsite'].map(method=>[method,incoming[method]===undefined?previous[method]:incoming[method]===true]));
  if(result.pickup){
   const locations=(site.business?.locations||[]).filter(row=>row.active!==false);
   if(locations.length?locations.some(row=>!clean(row.address)):!clean(site.business?.address))throw fail('Add an address for every active pickup location before enabling pickup. / Añade una dirección a cada sucursal activa antes de habilitar recogido.');
@@ -29,7 +29,14 @@ export function normalizeDeliveryAddress(value){
  return address;
 }
 export function resolveStorefrontFulfillment(site,{kind,kiosk=false,requested,locationId,productsOnly=true}={}){
- if(kiosk||kind!=='order')return undefined;
+ if(kiosk)return undefined;
+ if(kind==='booking'){
+  const onsite=storefrontFulfillmentSettings(site).onsite;
+  if(!requested||requested.method==='business')return undefined;
+  if(!onsite||requested.method!=='onsite')throw fail('On-site service is not available.',409);
+  return {method:'onsite',status:'scheduled',destination:normalizeDeliveryAddress(requested.address)};
+ }
+ if(kind!=='order')return undefined;
  const methods=availableOrderMethods(site,{productsOnly});
  if(!methods.length){
   if(requested!=null)throw fail('Fulfillment method is not available for this business.',409);
