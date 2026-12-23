@@ -245,7 +245,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     setBusy(true);setError('')
     try{
       const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang}
-      const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
+      const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,...(!booking&&site.settings?.fulfillment?.pickup?{fulfillment:{method:'pickup'}}:{}),paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
       if(x.checkoutUrl)location.assign(x.checkoutUrl)
@@ -350,6 +350,9 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
         <form onSubmit={checkout}>
           {locations.length>0&&!booking&&<CheckoutSection title={lang==='es'?'Sucursal':'Location'} icon={MapPin}>
             <label className="cs-location-select"><span className="wf-checkout-sr-only">{lang==='es'?'Selecciona una sucursal':'Choose a location'}</span><select name="location" value={selectedLocationId} onChange={event=>setSelectedLocationId(event.target.value)} required><option value="">—</option>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+          </CheckoutSection>}
+          {!booking&&site.settings?.fulfillment?.pickup&&<CheckoutSection title={lang==='es'?'Recogido en el comercio':'Store pickup'} icon={MapPin}>
+            <div className="wf-checkout-appointment"><strong>{locations.find(location=>location.id===selectedLocationId)?.name||businessName}</strong><span>{locations.length?locations.find(location=>location.id===selectedLocationId)?.address||'' : site.business.address}</span><span>{lang==='es'?'Recoge el pedido cuando el negocio confirme que está listo.':'Collect your order when the business confirms it is ready.'}</span></div>
           </CheckoutSection>}
           {booking&&<CheckoutSection title={lang==='es'?'Detalles de la cita':'Appointment details'} icon={CalendarDays}>
             <div className="wf-checkout-appointment">
