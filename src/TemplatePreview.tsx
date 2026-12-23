@@ -1,4 +1,6 @@
-import {MerchantCheckoutBrand} from './CheckoutPresentation'
+import {CheckoutFrame,CheckoutSection,CheckoutPaymentChoices} from './CheckoutPresentation'
+import {ShoppingCart,CreditCard,CalendarDays,UserRound} from 'lucide-react'
+import {templateButtonInk} from './templateVisual'
 import BuyerReceipt, { demoReceipt } from './BuyerReceipt'
 import type { ReceiptRecord } from './ReceiptPaper'
 import PortalReturnHome from './PortalReturnHome'
@@ -111,7 +113,7 @@ function TemplateSite({ slug }: { slug: string }) {
   }
 
 
-  const {styles,visualStyle}=templateAppearance(baseConfig)
+  const {styles,visualStyle,cream}=templateAppearance(baseConfig)
   const musicDemo=siteCanPublishMusic({design:{templateSlug:config.slug}}) ? {
     autoplay:false,
     welcomeId:'bright-melodic-edm',
@@ -267,42 +269,30 @@ function TemplateSite({ slug }: { slug: string }) {
       )}</AnimatedOverlay>
 
       <AnimatedOverlay open={Boolean(cartOpen)}>{cartOpen && (
-        <div className="template-modal-backdrop cart-backdrop" role="presentation" onMouseDown={() => setCartOpen(false)}>
-          <aside className="template-cart-drawer" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-            <header>
-              <div data-cart-flight-target><MerchantCheckoutBrand name={config.name}/><small>{ui.templateCart}</small><h2>{ui.selections}</h2></div>
-              <button onClick={() => setCartOpen(false)}>×</button>
-            </header>
-            <div className="template-cart-lines">
-              {cart.length === 0 ? (
-                <div className="template-empty-cart"><strong>{ui.emptyCart}</strong><span>{ui.emptyCartHint}</span></div>
-              ) : cart.map((line) => (
-                <article key={line.item.id}>
-                  <img src={line.item.image} alt="" />
-                  <div><strong>{line.item.name}</strong><span>{money(line.item.price, language)} · {ui.qty} {line.quantity}</span></div>
-                  <button onClick={() => removeFromCart(line.item.id)}>{ui.remove}</button>
-                </article>
-              ))}
-            </div>
-            {removed&&<div className="cs-cart-notice" role="status"><span>{language==='es'?'Producto eliminado':'Item removed'}</span><button type="button" onClick={undoRemove}>{language==='es'?'Deshacer':'Undo'}</button></div>}
-            <div className="template-cart-summary">
-              <span>{ui.subtotal} <b>{money(subtotal, language)}</b></span>
-              <span>{ui.taxes} <b>{ui.calculatedCheckout}</b></span>
-              <strong>{ui.totalPreview} <b>{money(subtotal, language)}</b></strong>
-            </div>
-            <div className="template-payment-options">
-              <button className={cartPaymentMethod==='stripe'?'selected':''} onClick={()=>setCartPaymentMethod('stripe')}>Stripe</button><button className={cartPaymentMethod==='ath'?'selected':''} onClick={()=>setCartPaymentMethod('ath')}>ATH Móvil</button>
-            </div>
-            <button
-              className="template-solid template-checkout"
-              disabled={cart.length === 0}
-              onClick={() => { setCheckoutComplete(true); setCartOpen(false); setBuyerReceipt(demoReceipt(config.name, cart.map(({item,quantity})=>({name:item.name,quantity,unitAmount:Math.round(item.price*100),amount:Math.round(item.price*100)*quantity})), cartPaymentMethod)); setCart([]); setRemoved(null) }}
-            >
-              {ui.templateCheckout}
-            </button>
-            {checkoutComplete && <p className="template-success">{ui.checkoutSuccess}</p>}
-            <small className="template-safe-note">{ui.backendPricing}</small>
-          </aside>
+        <div className="cs-modal cs-checkout-overlay">
+          <CheckoutFrame brand={{name:config.name}} lang={language} booking={false} busy={false} dark={templateButtonInk(cream)==='#fff'} onClose={()=>setCartOpen(false)}>
+            <p className="wf-checkout-note">{ui.templateNotice}</p>
+            <form onSubmit={event=>{event.preventDefault();if(!cart.length)return;setCheckoutComplete(true);setCartOpen(false);setBuyerReceipt(demoReceipt(config.name,cart.map(({item,quantity})=>({name:item.name,quantity,unitAmount:Math.round(item.price*100),amount:Math.round(item.price*100)*quantity})),cartPaymentMethod));setCart([]);setRemoved(null)}}>
+              <CheckoutSection title={ui.selections} icon={ShoppingCart}>
+                <div className="cs-cart-lines" aria-live="polite">
+                  {cart.length===0?<p role="status">{ui.emptyCart} · {ui.emptyCartHint}</p>:cart.map(({item,quantity})=><div className="cs-cart-line" key={item.id}>
+                    <div className="wf-checkout-item"><img src={item.image} alt="" loading="lazy"/><span>{item.name}<small>{ui.qty} {quantity}</small></span></div>
+                    <b>{money(item.price*quantity,language)}</b><button type="button" className="cs-cart-remove" aria-label={ui.remove+' '+item.name} onClick={()=>removeFromCart(item.id)}>{ui.remove}</button>
+                  </div>)}
+                  {removed&&<div className="cs-cart-notice" role="status"><span>{language==='es'?'Producto eliminado':'Item removed'}</span><button type="button" onClick={undoRemove}>{language==='es'?'Deshacer':'Undo'}</button></div>}
+                  <div className="wf-checkout-summary"><span>{ui.subtotal}</span><b>{money(subtotal,language)}</b></div>
+                  <div className="wf-checkout-summary"><span>{ui.taxes}</span><span>{ui.calculatedCheckout}</span></div>
+                  <div className="wf-checkout-summary"><strong>{ui.totalPreview}</strong><strong>{money(subtotal,language)}</strong></div>
+                </div>
+              </CheckoutSection>
+              <CheckoutSection title={ui.choosePayment} icon={CreditCard}>
+                <CheckoutPaymentChoices stripe ath lang={language} value={cartPaymentMethod==='ath'?'ath_movil':'stripe'} onChange={method=>setCartPaymentMethod(method==='ath_movil'?'ath':'stripe')} disabled={false}/>
+              </CheckoutSection>
+              <button type="submit" disabled={!cart.length}>{ui.templateCheckout}</button>
+            </form>
+            {checkoutComplete&&<p role="status">{ui.checkoutSuccess}</p>}
+            <p className="wf-checkout-note">{ui.backendPricing}</p>
+          </CheckoutFrame>
         </div>
       )}</AnimatedOverlay>
 
@@ -399,32 +389,28 @@ function TemplateSite({ slug }: { slug: string }) {
             )}
 
             {bookingStage === 'checkout' && (
-              <div className="template-booking-checkout">
-                <header><MerchantCheckoutBrand name={config.name}/>
+              <div className="template-booking-checkout wf-demo-booking-checkout" data-checkout-theme={templateButtonInk(cream)==='#fff'?'dark':'light'}>
+                <header><strong>{config.name}</strong>
                   <small>{ui.templateCheckoutLabel}</small>
                   <h2>{ui.completeFlow}</h2>
                   <p>{ui.noPaymentInfo}</p>
                 </header>
 
-                <div className="template-booking-order">
+                <CheckoutSection title={language==='es'?'Detalles de la cita':'Appointment details'} icon={CalendarDays}><div className="template-booking-order">
                   <span><b>{ui.service}</b><strong>{bookingItem.name}</strong></span>
                   <span><b>{ui.professional}</b><strong>{selectedEmployee === 'any' ? ui.anyAvailable : selectedEmployee || config.shortName}</strong></span>
                   <span><b>{ui.dateTime}</b><strong>{formattedSelectedDate} · {selectedTime}</strong></span>
                   <span><b>{bookingItem.deposit ? ui.depositDue : ui.amountDue}</b><strong>{money(bookingCharge, language)}</strong></span>
-                </div>
+                </div></CheckoutSection>
 
-                <div className="template-customer-grid">
-                  <label><span>{ui.name}</span><input value={bookingCustomerName} onChange={(event)=>setBookingCustomerName(event.target.value)} /></label>
-                  <label><span>{ui.email}</span><input type="email" value={bookingCustomerEmail} onChange={(event)=>setBookingCustomerEmail(event.target.value)} /></label>
-                </div>
+                <CheckoutSection title={language==='es'?'Tus datos':'Your details'} icon={UserRound}><div className="template-customer-grid">
+                  <label><span>{ui.name}</span><input autoComplete="name" value={bookingCustomerName} onChange={(event)=>setBookingCustomerName(event.target.value)} /></label>
+                  <label><span>{ui.email}</span><input type="email" autoComplete="email" value={bookingCustomerEmail} onChange={(event)=>setBookingCustomerEmail(event.target.value)} /></label>
+                </div></CheckoutSection>
 
-                {bookingRequiresPayment && <section className="template-payment-step">
-                  <strong>{ui.choosePayment}</strong>
-                  <div className="template-payment-options booking">
-                    <button className={bookingPaymentMethod === 'stripe' ? 'selected' : ''} onClick={() => setBookingPaymentMethod('stripe')}>Stripe</button>
-                    <button className={bookingPaymentMethod === 'ath' ? 'selected' : ''} onClick={() => setBookingPaymentMethod('ath')}>ATH Móvil</button>
-                  </div>
-                </section>}
+                {bookingRequiresPayment && <CheckoutSection title={ui.choosePayment} icon={CreditCard}>
+                  <CheckoutPaymentChoices stripe ath lang={language} value={bookingPaymentMethod==='ath'?'ath_movil':'stripe'} onChange={method=>setBookingPaymentMethod(method==='ath_movil'?'ath':'stripe')} disabled={false}/>
+                </CheckoutSection>}
 
                 <div className="template-hold">
                   <span>{ui.bookingHold}</span>
