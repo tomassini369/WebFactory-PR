@@ -129,7 +129,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       items = canonicalCart(site, payload.items, lang);
     }
 
-    const fulfillment=resolveStorefrontFulfillment(site,{kind,kiosk,requested:payload.fulfillment,locationId});
+    const fulfillment=resolveStorefrontFulfillment(site,{kind,kiosk,requested:payload.fulfillment,locationId,productsOnly:items.every(item=>site.catalog?.find(row=>row.id===item.id)?.type==='product')});
     const inPerson = balanceBooking ? false : kind === "booking"
       ? site.paymentRules?.bookingPayment === "in_person"
       : kiosk ? payload.paymentProvider === 'in_person' : site.paymentRules?.productPayment === "in_person";
