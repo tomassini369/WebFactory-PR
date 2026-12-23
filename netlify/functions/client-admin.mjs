@@ -271,6 +271,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
     };
     if (section === "business" && value.email && !validEmail(value.email)) throw Object.assign(new Error("Business email is invalid."), { status: 400 });
     if(section==='settings' && (!['automatic','manual'].includes(value.bookingApproval)||value.bookingApproval==='manual'&&site.paymentRules?.bookingPayment!=='in_person'))throw Object.assign(new Error('Manual approval requires in-person booking payment.'),{status:400});
+    if(section==='paymentRules'&&value.productPayment==='in_person'&&(site.settings?.fulfillment?.shipping||site.settings?.fulfillment?.delivery))throw Object.assign(new Error('Disable shipping and direct delivery before switching orders to in-person payments.'),{status:400});
     if(section==='paymentRules'&&site.settings?.bookingApproval==='manual'&&value.bookingPayment!=='in_person')throw Object.assign(new Error('Disable manual approval before changing booking payment mode.'),{status:400});
 
     return value;
