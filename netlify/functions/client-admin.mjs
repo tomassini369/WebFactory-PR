@@ -1,3 +1,4 @@
+import {normalizeFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {assertBusinessEnrollment} from '../lib/mfa-security.mjs';
 import {updateCarousels} from '../../shared/page-carousels.mjs';
 import {isTeamPhotoKey} from '../../shared/team-photo.mjs';
@@ -257,6 +258,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
 
     if (section === "settings") value = {
       ...site.settings,
+      ...(payload.value?.fulfillment!==undefined?{fulfillment:normalizeFulfillmentSettings(site,payload.value.fulfillment)}:{}),
       bookingPolicy: normalizeBookingPolicy(payload.value?.bookingPolicy || {}, site.settings?.bookingPolicy),
       waitlistEnabled: typeof payload.value?.waitlistEnabled==='boolean'?payload.value.waitlistEnabled:site.settings?.waitlistEnabled===true,
       bookingApproval: payload.value?.bookingApproval ?? site.settings?.bookingApproval ?? 'automatic',
@@ -269,6 +271,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
     };
     if (section === "business" && value.email && !validEmail(value.email)) throw Object.assign(new Error("Business email is invalid."), { status: 400 });
     if(section==='settings' && (!['automatic','manual'].includes(value.bookingApproval)||value.bookingApproval==='manual'&&site.paymentRules?.bookingPayment!=='in_person'))throw Object.assign(new Error('Manual approval requires in-person booking payment.'),{status:400});
+    if(section==='paymentRules'&&value.productPayment==='in_person'&&(site.settings?.fulfillment?.shipping||site.settings?.fulfillment?.delivery))throw Object.assign(new Error('Disable shipping and direct delivery before switching orders to in-person payments.'),{status:400});
     if(section==='paymentRules'&&site.settings?.bookingApproval==='manual'&&value.bookingPayment!=='in_person')throw Object.assign(new Error('Disable manual approval before changing booking payment mode.'),{status:400});
 
     return value;

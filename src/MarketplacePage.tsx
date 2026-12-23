@@ -1,3 +1,4 @@
+import DirectoryMap from './DirectoryMap'
 import {useBusinessActions} from './BusinessActions'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {trackDirectoryDirections} from './marketplace-audience'
@@ -109,6 +110,7 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
     </section>}
     {inFeed&&<section hidden={offers} className="mk-featured" aria-labelledby="descubrir"><div className="mk-section-heading"><h2 id="descubrir" tabIndex={-1}>{es?'Negocios':'Businesses'}</h2>{!businesses&&<a href="#feed-negocios" aria-label={es?'Ver negocios':'View businesses'}><ChevronRight/></a>}</div>
 
+    {!offers&&!loading&&!error&&availability.available&&<DirectoryMap entries={visible} lang={lang}/>}
     {notice&&<p role="status">{notice}</p>}
     {loading?<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail={businesses?undefined:'directory'}/>:error?<div className="mk-empty" role="alert"><Store size={30}/><h3>{es?'No se pudo cargar el directorio':'The directory could not load'}</h3><p>{es?'Intenta de nuevo para consultar los negocios publicados.':'Try again to see published businesses.'}</p><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></div>:!availability.available?availability.notice:visible.length?(businesses?<div className="mk-directory-feed">{visible.map(b=><div key={b.slug}><BusinessFeedPost {...controls} business={b} lang={lang} showPrice={hasPriceRange(filters)} items={matchingBusinessItems(filters,b)}/>
       {eligibleOffers.filter(p=>p.slug===b.slug).map(p=><a className="mk-organic-link" key={p.id} href={'/?promo='+encodeURIComponent(p.id)+'#promociones'}>{p.title}<ChevronRight size={18}/></a>)}</div>)}</div>:
