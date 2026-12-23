@@ -339,7 +339,7 @@ try{
   const query=page.locator('.mk-profile-discovery-start .mk-query-field input')
   await query.focus()
   assert.equal(await query.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
-  assert.equal(await query.evaluate(el=>getComputedStyle(el.closest('.cc-search-integrated')).outlineStyle),'solid')
+  assert.deepEqual(await query.evaluate(el=>[el.closest('.cc-search-integrated'),el.closest('.mk-search-integrated')].map(node=>getComputedStyle(node).outlineStyle)),['none','none'],'No extra profile search focus outline')
   assert.equal(await page.locator('.mp-stream .mk-skeleton-expanded').count(),0)
   await page.locator('.mk-profile-discovery-start .mk-search-button').focus()
   assert(await page.locator('.mk-profile-discovery-start .mk-search-button').evaluate(el=>el===document.activeElement&&getComputedStyle(el).outlineStyle!=='none'))
@@ -349,6 +349,7 @@ try{
   await linked.locator('[data-action="follow"]').click()
   await linked.locator('[data-action="follow"][aria-pressed=true]').waitFor()
   await query.fill('QA fixture');await page.locator('.mk-profile-discovery-start .mk-search-button').click();await page.locator('.mk-profile-exploration .mk-explore-header').waitFor();assert.equal(new URL(page.url()).hash,'#explorar');assert.equal(await page.locator('form[role=search]').count(),1);await overflow(page)
+  const exploreQuery=page.locator('.mk-explore-header input[type=search]');await exploreQuery.click();assert.deepEqual(await exploreQuery.evaluate(el=>[el,el.closest('.cc-search-integrated'),el.closest('.mk-search-integrated')].map(node=>getComputedStyle(node).outlineStyle)),['none','none','none'],'No extra focus rectangle in authenticated exploration')
   await page.locator('.mk-explore-tabs a[href="#explorar-negocios"]').click();await page.locator('.cs-feed .cs-card').first().waitFor();await page.locator('.mk-explore-back').click();await page.locator('.mk-profile-discovery-start').waitFor();
   await page.locator('.mc-tabs a[href="#favoritos"]').click()
   const savedRow=page.locator('#favoritos .mk-collection-row')

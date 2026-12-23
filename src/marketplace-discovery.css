@@ -100,6 +100,17 @@ html[data-wf-theme="light"] .mk-root .mk-discovery-form {
   background:linear-gradient(155deg,var(--mk-field-bottom),var(--mk-field-top));
   color:var(--mk-search-ink);box-shadow:var(--mk-query-shadow);
 }
+/* Avoid double focus rectangles on touch and keyboard. The existing field
+   edge is the focus indicator, not an additional outline around the grid. */
+.mk-root .mk-discovery-form .cc-search-integrated:focus-within {outline:none}
+.mk-root .mk-discovery-form .mk-search-integrated :is(.cc-search-integrated,.mk-search-category,.mk-municipality):has(:is(input,select):focus):not(:has([aria-invalid=true],:user-invalid,[data-invalid=true])) {
+  border-color:var(--mk-search-icon);
+}
+@media(forced-colors:active){
+  .mk-root .mk-discovery-form .mk-search-integrated :is(.cc-search-integrated,.mk-search-category,.mk-municipality):has(:is(input,select):focus-visible){
+    outline:2px solid Highlight;outline-offset:-2px
+  }
+}
 .mk-root .mk-search-integrated .cc-search-integrated input[type=search] {color:inherit;min-height:44px;padding-inline:0 4px;font-weight:600}
 .mk-root .mk-search-integrated .cc-search-integrated input::placeholder {color:var(--mk-search-muted);opacity:1}
 .mk-root .mk-search-integrated .cc-search-integrated kbd {display:none}

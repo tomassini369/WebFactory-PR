@@ -11,6 +11,23 @@ const browser=await(engine==='webkit'?webkit:chromium).launch(engine==='webkit'?
 const widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number)
 const artifact='/tmp/webfactory-marketplace-qa';await mkdir(artifact,{recursive:true})
 const noOverflow=async page=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Marketplace has horizontal page overflow')
+async function checkDiscoveryFocus(page){
+ const query=page.locator('.mk-discovery-form input[type=search]')
+ await query.evaluate(el=>el.blur())
+ const before=await query.evaluate(el=>getComputedStyle(el.closest('.cc-search-integrated')).borderTopColor)
+ if(engine==='webkit')await query.tap();else await query.click()
+ const actual=await query.evaluate(el=>{
+  const field=el.closest('.cc-search-integrated'),grid=el.closest('.mk-search-integrated')
+  return {focused:el===document.activeElement,outlines:[el,field,grid].map(node=>getComputedStyle(node).outlineStyle),border:getComputedStyle(field).borderTopColor}
+ })
+ assert(actual.focused,'Discovery search remains editable')
+ assert.deepEqual(actual.outlines,['none','none','none'],'No extra focus rectangle around the query or discovery grid')
+ assert.notEqual(actual.border,before,'Existing field edge indicates focus')
+ await query.evaluate(el=>el.blur())
+ await query.focus()
+ assert.notEqual(await query.evaluate(el=>getComputedStyle(el.closest('.cc-search-integrated')).borderTopColor),before,'Keyboard/programmatic focus has the same field-edge indication')
+ await query.evaluate(el=>el.blur())
+}
 async function checkAccessibility(page){
  const data=await page.locator('.mk-root').evaluate(root=>{
   const rgba=value=>{
@@ -109,7 +126,7 @@ try{
   await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'})
   assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0)
   assert.equal(await page.locator('.mk-promotions,.mk-featured').count(),0,'Landing does not render discovery results')
-  await noOverflow(page);await checkAccessibility(page)
+  await noOverflow(page);await checkAccessibility(page);await checkDiscoveryFocus(page)
   await page.evaluate(()=>window.scrollTo(0,500));await page.waitForFunction(()=>Math.abs(document.querySelector('.mk-header').getBoundingClientRect().top)<1);assert.equal(await page.locator('.mk-header').evaluate(e=>getComputedStyle(e).position),'sticky');
   if(width===390&&theme==='dark'&&lang==='es')await page.screenshot({path:`${artifact}/marketplace-header-scrolled.png`});
   {
@@ -128,7 +145,7 @@ try{
   assert.equal(await page.locator('.mk-hero').count(),0,'Exploration replaces the landing');assert.equal(await page.locator('form[role=search]').count(),1,'One active shared search');assert.equal(await page.locator('.mk-explore-header').evaluate(el=>getComputedStyle(el).position),'sticky');assert.equal(await page.locator('.mk-explore-tabs a[aria-current=page]').getAttribute('href'),'#explorar')
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Rincón');assert.match(await page.locator('.mk-applied').innerText(),/café & servicio/)
   await page.getByLabel(lang==='es'?'Selección actual':'Current selection').getByText('Rincón',{exact:true}).waitFor()
-  await page.locator('.mk-business-empty').waitFor()
+  await page.locator('.mk-business-empty').waitFor();await checkDiscoveryFocus(page)
   await page.locator('.mk-search select[name=categoria]').selectOption('barberias');assert.equal(new URL(page.url()).searchParams.get('categoria'),'barberias')
   assert.equal(await page.locator('.mk-search select[name=categoria]').inputValue(),'barberias')
   await noOverflow(page);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.mk-applied').waitFor();assert.equal(await query.inputValue(),'café & servicio');assert.equal(await municipality.inputValue(),'Rincón')

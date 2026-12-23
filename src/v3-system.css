@@ -44,22 +44,21 @@ html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-pay-card,.
   border-color:currentColor!important;
 }
 @supports selector(:has(input:focus)){
-  /* The public search is one pill. In the profile its grid uses display:contents
-     and each of its three labels forms its own control. */
+  /* Discovery fields have their own focus treatment; do not outline their outer grid. */
   html body #root :is(
     .mk-search:not(.cs-discovery *):has(.mk-query-field input:focus),
     .cs-discovery :is(.mk-query-field,.mk-search-category):has(:is(input,select):focus),
     .mk-municipality:has(select:focus),.cc-search:has(input:focus),
     .wf-contact-input:has(input:focus),.portal-password-field:has(input:focus),
     .ca-public-site-field:has(input:focus)
-  ):not(:has([aria-invalid=true],:user-invalid,[data-invalid=true])){
+  ):not(.mk-discovery-form *):not(:has([aria-invalid=true],:user-invalid,[data-invalid=true])){
     outline:2px solid var(--wf-field-outline,currentColor)!important;
     outline-offset:-2px!important;
   }
   .cs-discovery .mk-query-field{
     --wf-field-outline:var(--action-text);
   }
-  html body #root :is(.mk-query-field,.cs-discovery .mk-search-category,.mk-municipality,
+  html body #root :is(.mk-query-field,.cs-discovery .mk-search-category,.mk-discovery-form .mk-search-category,.mk-municipality,
     .cc-search,.wf-contact-input,.portal-password-field,.ca-public-site-field)
     :is(input,select):focus:not(:where([aria-invalid=true],:user-invalid,[data-invalid=true])){
     outline:none!important;
