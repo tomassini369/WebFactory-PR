@@ -30,6 +30,13 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  }),[])
  const {controls,notice}=useBusinessActions(userId,lang==='es')
  const bottomNav=useRef<HTMLElement>(null)
+ const [hash,setHash]=useState(()=>location.hash)
+ const [organic,setOrganic]=useState<PromotionPostData[]>([])
+ const [orderBusinesses]=useState(()=>createPromotionOrder())
+ const [route,anchor]=hash.slice(1).split('/')
+ const offers=route==='feed-ofertas',businesses=route==='feed-negocios'
+ const explore=route==='explorar'||route==='descubrir'||route==='promociones'||(!route&&Boolean(marketplaceQuery(readMarketplaceFilters(location.search))))
+ const inFeed=offers||businesses||explore
  useLayoutEffect(()=>{
   const nav=bottomNav.current
   const root=nav?.closest<HTMLElement>('.mk-street-page')
@@ -38,15 +45,8 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
   measure()
   const observer=new ResizeObserver(measure)
   observer.observe(nav,{box:'border-box'})
-  return ()=>observer.disconnect()
- },[])
- const [hash,setHash]=useState(()=>location.hash)
- const [organic,setOrganic]=useState<PromotionPostData[]>([])
- const [orderBusinesses]=useState(()=>createPromotionOrder())
- const [route,anchor]=hash.slice(1).split('/')
- const offers=route==='feed-ofertas',businesses=route==='feed-negocios'
- const explore=route==='explorar'||route==='descubrir'||route==='promociones'||(!route&&Boolean(marketplaceQuery(readMarketplaceFilters(location.search))))
- const inFeed=offers||businesses||explore
+  return ()=>{observer.disconnect();root.style.removeProperty('--mk-bottom-nav-height')}
+ },[inFeed])
  let selected=''
  try{selected=decodeURIComponent(anchor||'')}catch{}
  useEffect(()=>{
@@ -83,7 +83,7 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
   const ranked=orderBusinesses(eligible.map(b=>({id:b.slug,b}))).map(row=>row.b)
   return startFeedAt(ranked,businesses?selected:undefined,b=>b.slug)
  },[entries,filters,eligibleOffers,orderBusinesses,businesses,selected])
- const search=<MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput}/>
+ const search=<MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput} compact={inFeed}/>
  const tabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
   {href:'#explorar',active:explore,label:es?'Explorar':'Explore'},
   {href:'#feed-ofertas',active:offers,label:es?'Ofertas':'Offers'},
@@ -127,8 +127,8 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
    {explore&&visible.some(b=>b.locations.some(l=>l.mapsUrl))&&<section className="mk-location-list" aria-label={es?'Ubicaciones de negocios':'Business locations'}>{visible.flatMap(b=>b.locations.filter(l=>l.mapsUrl).map((l,i)=><a key={b.slug+i} onClick={()=>trackDirectoryDirections(b.slug,l.id)} href={l.mapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={18}/><span>{businessName(b,lang)}<small>{l.address||l.name}</small></span><ArrowRight size={17}/></a>))}</section>}
    </div></main>
   <footer hidden={inFeed} className="mk-shell mk-footer"><div><a href="/" className="mk-footer-logo"><AdaptiveLogo alt="WebFactory PR"/></a><p>{es?'Conecta con lo que se hace aquí.':'Connect with what is made here.'}</p><small>© 2026 WebFactory PR</small></div><nav aria-label={es?'Información y enlaces':'Information and links'}><a href="/crear">{es?'Crear mi página':'Create my website'}</a><a href="/client-admin">{es?'Portal del negocio':'Business portal'}</a><a href="/privacy">{es?'Privacidad':'Privacy'}</a><a href="/terms">{es?'Términos':'Terms'}</a><a href="/refund-policy">{es?'Reembolsos':'Refunds'}</a><a href="/copyright">{es?'Copyright y reclamaciones':'Copyright complaints'}</a><a href="mailto:info@webfactorypr.com">info@webfactorypr.com</a><FeedbackPreferences lang={lang}/></nav></footer>
-  <nav ref={bottomNav} className="mk-bottom-nav" aria-label={es?'Navegación móvil':'Mobile navigation'}>{signedIn
+  {!inFeed&&<nav ref={bottomNav} className="mk-bottom-nav" aria-label={es?'Navegación móvil':'Mobile navigation'}>{signedIn
     ? <a href="/cuenta#mi-perfil"><UserRound size={21} aria-hidden="true"/>{es?'Mi perfil':'My profile'}</a>
-    : <a href="#marketplace-content" onClick={goHome} aria-current={!inFeed?'page':undefined}><Home size={21} aria-hidden="true"/>{es?'Inicio':'Home'}</a>}<a href="#feed-ofertas" aria-current={offers?"page":undefined}><Tag size={21}/>{es?'Ofertas':'Offers'}</a><a href="#feed-negocios" aria-current={businesses?"page":undefined}><Store size={21}/>{es?'Negocios':'Businesses'}</a></nav>
+    : <a href="#marketplace-content" onClick={goHome} aria-current={!inFeed?'page':undefined}><Home size={21} aria-hidden="true"/>{es?'Inicio':'Home'}</a>}<a href="#feed-ofertas" aria-current={offers?"page":undefined}><Tag size={21}/>{es?'Ofertas':'Offers'}</a><a href="#feed-negocios" aria-current={businesses?"page":undefined}><Store size={21}/>{es?'Negocios':'Businesses'}</a></nav>}
  </div>
 }
