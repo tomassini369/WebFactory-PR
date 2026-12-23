@@ -4,7 +4,8 @@ import {confirmAction} from './confirmation'
 import {orderedRows} from '../shared/page-carousels.mjs'
 import {pageGallery} from '../shared/page-gallery.mjs'
 import {currentVisit,trackBookingStart,useMarketplaceAudience} from './marketplace-audience'
-import {useConsumerReturn} from './ConsumerReturn'
+import {useConsumerNavigation} from './ConsumerReturn'
+import {marketplaceRequest} from './marketplace-api'
 import BuyerReceipt, { demoReceipt } from './BuyerReceipt'
 import type { ReceiptRecord } from './ReceiptPaper'
 import AnimatedOverlay from './AnimatedOverlay'
@@ -79,7 +80,37 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   useEffect(()=>{setPaymentProvider(site?.paymentRules?.methods?.stripe&&site?.paymentRules?.stripeAvailable?'stripe':site?.paymentRules?.athReady?'ath_movil':'stripe')},[site?.siteId,site?.paymentRules?.athReady,site?.paymentRules?.stripeAvailable])
   const [contact,setContact]=useState({name:'',email:'',phone:'',message:'',website:''})
   const [contactStatus,setContactStatus]=useState('')
-  const returnLink=useConsumerReturn(lang,false,!previewSite)
+  const {returnLink,user:consumerUser}=useConsumerNavigation(lang,false,!previewSite)
+  const [profileImport,setProfileImport]=useState<'idle'|'loading'|'done'|'error'>('idle')
+  const profileRequest=useRef<AbortController|null>(null)
+  const importedIdentity=useRef<string|null>(null)
+  const sessionIdentity=useRef(consumerUser?.id)
+  sessionIdentity.current=consumerUser?.id
+  useEffect(()=>{
+    profileRequest.current?.abort()
+    setProfileImport('idle')
+    if(importedIdentity.current&&consumerUser?.id!==importedIdentity.current){
+      importedIdentity.current=null
+      setCustomer({name:'',email:'',phone:'',reviewOptIn:false})
+      setDeliveryAddress({street:'',unit:'',urbanization:'',municipality:'',postalCode:'',country:'PR'})
+    }
+    return()=>profileRequest.current?.abort()
+  },[checkoutOpen,consumerUser?.id])
+  async function importMarketplaceContact(){
+    const identity=consumerUser?.id,email=consumerUser?.email
+    if(!identity||!email||previewSite||profileRequest.current&&!profileRequest.current.signal.aborted&&profileImport==='loading')return
+    profileRequest.current?.abort()
+    const controller=new AbortController();profileRequest.current=controller;setProfileImport('loading')
+    try{
+      const {profile}=await marketplaceRequest('profile',undefined,controller.signal)
+      if(controller.signal.aborted||sessionIdentity.current!==identity)return
+      if(!profile||profile.needsAcceptance||profile.restricted||typeof profile.name!=='string'||!profile.name.trim())throw Error('Profile unavailable')
+      importedIdentity.current=identity
+      setCustomer(current=>({...current,name:current.name||profile.name.trim().slice(0,180),email:current.email||email,phone:current.phone||(typeof profile.phone==='string'?profile.phone.slice(0,80):'')}))
+      if(typeof profile.municipality==='string'&&municipalities.some(town=>town===profile.municipality))setDeliveryAddress(current=>current.municipality?current:{...current,municipality:profile.municipality})
+      setProfileImport('done')
+    }catch{if(!controller.signal.aborted)setProfileImport('error')}
+  }
   const [buyerReceiptToken]=useState(()=>previewSite?'':new URL(location.href).searchParams.get('receipt')||'')
   const [receiptStatus,setReceiptStatus]=useState('')
   const [returnedFromCheckout]=useState(()=>!previewSite&&new URLSearchParams(location.search).get('checkout')==='cancelled')
@@ -380,6 +411,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
             </div>
           </CheckoutSection>}
           <CheckoutSection title={t.customer} icon={UserRound}>
+            {!previewSite&&consumerUser?.email&&<div className="wf-checkout-import"><button type="button" disabled={busy||profileImport==='loading'} onClick={()=>void importMarketplaceContact()}>{profileImport==='loading'?(lang==='es'?'Cargando datos…':'Loading details…'):(lang==='es'?'Usar datos de mi Marketplace':'Use my Marketplace details')}</button>{profileImport==='done'&&<small role="status">{lang==='es'?'Datos añadidos. Puedes verificarlos antes de continuar.':'Details added. Review them before continuing.'}</small>}{profileImport==='error'&&<small role="status">{lang==='es'?'No pudimos cargar tu perfil. Puedes completar los campos manualmente.':'Could not load your profile. You can enter your details manually.'}</small>}</div>}
             <div className="wf-checkout-fields">
               <label>{lang==='es'?'Nombre':'Name'}<input name="customerName" autoComplete="name" maxLength={180} value={customer.name} onChange={event=>setCustomer({...customer,name:event.target.value})} required/></label>
               <label>{lang==='es'?'Correo electrónico':'Email'}<input name="customerEmail" type="email" autoComplete="email" maxLength={320} value={customer.email} onChange={event=>setCustomer({...customer,email:event.target.value})} required/></label>
