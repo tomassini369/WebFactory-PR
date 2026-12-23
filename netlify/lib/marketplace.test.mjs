@@ -38,14 +38,14 @@ test('favorites validate public entitlement, cap storage and reject stale writes
 });
 const request=(payload,origin='https://preview.example',method='POST')=>new Request('https://preview.example/.netlify/functions/marketplace-register',{method,headers:{Origin:origin,'Content-Type':'application/json'},...(method==='POST'?{body:JSON.stringify(payload)}:{})});
 test('consumer registration is CSRF protected and forwards only a name, never role or membership',async()=>{
- const calls=[],handler=consumerRegistration({settings:async()=>({disableSignup:false}),signup:async(...args)=>calls.push(args),confirm:async()=>{}}),p={name:'Consumer',email:'USER@example.invalid',password:'a sufficiently long password',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION,role:'admin',siteId:'private'};
+ const calls=[],handler=consumerRegistration({settings:async()=>({disableSignup:false}),signup:async(...args)=>calls.push(args),confirm:async()=>{}}),p={name:'Consumer',email:'USER@example.invalid',password:'a sufficiently long password',phone:'7875550199',municipality:'Arecibo',territory:'PR',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION,role:'admin',siteId:'private'};
  assert.equal((await handler(request(p,'https://other.example'))).status,403);assert.equal(calls.length,0);
  assert.equal((await handler(request({...p,password:'short'}))).status,400);assert.equal((await handler(request({...p,acceptedTerms:false}))).status,400);
  const response=await handler(request(p),{});assert.equal(response.status,202);assert.equal(response.headers.get('cache-control'),'no-store');assert.equal(calls.length,1);assert.deepEqual(calls[0].slice(0,3),['user@example.invalid',p.password,{full_name:'Consumer'}]);assert(!JSON.stringify(await response.json()).includes(p.password));
 });
 test('registration preserves disabled provider configuration and bounds confirmation payloads',async()=>{
  let calls=0;const handler=consumerRegistration({settings:async()=>({disableSignup:true}),signup:async()=>calls++,confirm:async()=>calls++});
- assert.equal((await handler(request({name:'Consumer',email:'user@example.invalid',password:'a sufficiently long password',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION}))).status,503);assert.equal(calls,0);
+ assert.equal((await handler(request({name:'Consumer',email:'user@example.invalid',password:'a sufficiently long password',phone:'7875550199',municipality:'Arecibo',territory:'PR',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION}))).status,503);assert.equal(calls,0);
  assert.equal((await handler(request({action:'confirm',token:'x'.repeat(2049)}))).status,400);
  assert.equal((await handler(request({action:'confirm',token:'valid-test-token'}))).status,200);assert.equal(calls,1);
  assert.equal((await handler(request(null,'https://preview.example','GET'))).status,405);
@@ -53,7 +53,7 @@ test('registration preserves disabled provider configuration and bounds confirma
 
 test('adult eligibility and current-version consent fail closed without collecting birth dates',async()=>{
  const calls=[],handler=consumerRegistration({settings:async()=>({disableSignup:false}),signup:async()=>{calls.push('signup');return {id:'new'}},recordConsent:async(user,receipt)=>calls.push(receipt)});
- const p={name:'Adult',email:'adult@example.invalid',password:'long enough test password',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
+ const p={name:'Adult',email:'adult@example.invalid',password:'long enough test password',phone:'7875550199',municipality:'Arecibo',territory:'PR',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
  for(const patch of [{adult:false},{adult:'true'},{policyVersion:'old'},{acceptedTerms:false}])assert.equal((await handler(request({...p,...patch}),{})).status,400);
  assert.equal(calls.length,0);assert.equal((await handler(request(p),{})).status,202);assert.equal(calls[1].version,CONSUMER_POLICY_VERSION);assert.equal(calls[1].adult,true);assert(!JSON.stringify(calls).includes('birth'));assert(Number.isFinite(Date.parse(calls[1].acceptedAt)));
 });
@@ -166,7 +166,7 @@ test('opening a card starts the feed at that result and preserves all filtered e
 
 test('welcome email follows explicit consent and only the first account write',async()=>{
  for(const language of ['es','en']){
-  const sent=[],user={id:'new'},p={language,name:'Test',email:'new@example.invalid',password:'a sufficiently long password',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
+  const sent=[],user={id:'new'},p={language,name:'Test',email:'new@example.invalid',password:'a sufficiently long password',phone:'7875550199',municipality:'Arecibo',territory:'PR',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
   let written=false;
   const handler=consumerRegistration({settings:async()=>({disableSignup:false}),signup:async()=>user,verifyExisting:async()=>user,
    recordConsent:async()=>{const modified=!written;written=true;return {modified}},welcome:async mail=>sent.push(mail)});
@@ -185,7 +185,7 @@ test('verified shared accounts enter the profile only after successful registrat
  const handler=consumerRegistration({settings:async()=>({disableSignup:false}),
   verifyExisting:async()=>({id:'registered',confirmedAt:'2026-12-12'}),
   recordConsent:async()=>({modified:true}),welcome:async mail=>sent.push(mail)});
- const data={action:'complete',language:'es',name:'QA',email:'new@example.invalid',password:'fixture',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
+ const data={action:'complete',language:'es',name:'QA',email:'new@example.invalid',password:'fixture',phone:'7875550199',municipality:'Arecibo',territory:'PR',acceptedTerms:true,adult:true,policyVersion:CONSUMER_POLICY_VERSION};
  const result=await handler(request(data));
  assert.equal(result.status,201);
  assert.deepEqual(await result.json(),{ok:true,confirmationRequired:false});
@@ -218,4 +218,14 @@ test('directory searches prices across all public catalog items, including beyon
  const business=site({catalog});
  assert.deepEqual(directoryEntry(business,'','',{min:'15',max:'25'}).services.map(i=>i.id),['svc13']);
  assert.deepEqual(directoryEntry(business,'Other','',{max:'25'}).services,[]);
+});
+
+test('registration contact is private, scoped and erased with the profile',async()=>{
+ const store=memory(),user={id:'contact-qa'};
+ const consent=consumerConsent({adult:true,acceptedTerms:true,policyVersion:CONSUMER_POLICY_VERSION});
+ await recordConsumerConsent(store,user,consent,'QA',{phone:'(787) 555-0199',municipality:'Arecibo',territory:'PR'});
+ assert.equal(publicConsumer(await store.get(consumerKey(user.id)),user).phone,'+17875550199');
+ assert.equal(publicConsumer(await store.get(consumerKey(user.id)),user).municipality,'Arecibo');
+ await updateConsumer(store,user,{action:'delete_profile',revision:0,confirmation:'DELETE PROFILE'},async()=>site());
+ assert.equal((await store.get(consumerKey(user.id))).phone,undefined);
 });
