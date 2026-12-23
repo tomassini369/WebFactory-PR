@@ -1,3 +1,4 @@
+import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
 import {audienceDay} from './marketplace-audience.mjs';
 import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
 import crypto from 'node:crypto';
@@ -24,7 +25,8 @@ export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  if(!discoverableSite(site))return null;
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
- const locations=b.locations.map(l=>({id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl:safeMap(l.mapsUrl)}));
+ const sourceLocations=b.locations.length?b.locations:b.mapsUrl?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl}]:[];
+ const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=publicBusinessPoint(mapsUrl);return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,...(point?{point}:{})}});
  const mainTowns=addressTowns(b.address);
  const towns=municipalities.filter(town=>locations.some(l=>l.municipalities.includes(town))||mainTowns.includes(town));
  const category=categoryFor(site);
