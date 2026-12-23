@@ -63,3 +63,7 @@
 .wf-demo-booking-checkout .wf-checkout-payment label:has(input:checked){border-color:var(--co-focus);box-shadow:inset 0 0 0 1px var(--co-focus)}
 .wf-demo-booking-checkout .template-customer-grid input{background:var(--co-field);color:var(--co-text);border:1px solid var(--co-border);min-height:44px;font-size:1rem}
 .wf-demo-booking-checkout .template-booking-order{margin:0}
+
+.wf-checkout-import{display:grid;gap:6px;min-width:0}
+.wf-universal-checkout .wf-checkout-import button{min-height:44px;width:100%;padding:8px 12px;background:var(--co-field);color:var(--co-text);border:1px solid var(--co-border);border-radius:10px;font:inherit;font-weight:650;text-align:center}
+.wf-checkout-import small{color:var(--co-muted);overflow-wrap:anywhere}
