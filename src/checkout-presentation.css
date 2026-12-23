@@ -3,8 +3,9 @@
 .wf-checkout-brand img{max-width:min(200px,100%);max-height:58px;width:auto;height:auto;object-fit:contain}
 .wf-checkout-brand strong{font-size:1.2rem;font-weight:750}
 .cs-modal.cs-checkout-overlay{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
-.cs-modal>.wf-universal-checkout{--co-canvas:#fff;--co-panel:#f6f8fc;--co-field:#fff;--co-text:#142238;--co-muted:#46556a;--co-border:#8694a6;--co-focus:#225ba2;width:min(100%,620px)!important;max-height:min(92vh,calc(100dvh - 16px));background:var(--co-canvas);color:var(--co-text);padding:clamp(14px,3vw,24px);border-radius:18px;scroll-padding-block:12px;overscroll-behavior:contain;container:checkout / inline-size}
-.cs-modal>.wf-universal-checkout[data-checkout-theme=dark]{--co-canvas:#11151b;--co-panel:#191f28;--co-field:#252c36;--co-text:#f5f7fb;--co-muted:#c0ccdc;--co-border:#8490a0;--co-focus:#a9d0ff;color-scheme:dark}
+.wf-demo-booking-checkout,.cs-modal>.wf-universal-checkout{--co-canvas:#fff;--co-panel:#f6f8fc;--co-field:#fff;--co-text:#142238;--co-muted:#46556a;--co-border:#8694a6;--co-focus:#225ba2}
+.cs-modal>.wf-universal-checkout{width:min(100%,620px)!important;max-height:min(92vh,calc(100dvh - 16px));background:var(--co-canvas);color:var(--co-text);padding:clamp(14px,3vw,24px);border-radius:18px;scroll-padding-block:12px;overscroll-behavior:contain;container:checkout / inline-size}
+.wf-demo-booking-checkout[data-checkout-theme=dark],.cs-modal>.wf-universal-checkout[data-checkout-theme=dark]{--co-canvas:#11151b;--co-panel:#191f28;--co-field:#252c36;--co-text:#f5f7fb;--co-muted:#c0ccdc;--co-border:#8490a0;--co-focus:#a9d0ff;color-scheme:dark}
 .cs-modal>.wf-universal-checkout>header{padding-bottom:12px;margin-bottom:12px;border-color:var(--co-border);gap:12px}
 .cs-modal>.wf-universal-checkout>header>button{flex:none;width:44px;height:44px;background:var(--co-panel);color:var(--co-text);border:1px solid var(--co-border)}
 .cs-modal>.wf-universal-checkout>h2{font-size:clamp(1.35rem,3vw,1.8rem);line-height:1.2;margin:0 0 14px;text-wrap:balance}
@@ -45,3 +46,20 @@
 .wf-universal-checkout .wf-checkout-payment label:has(input:checked){border-color:var(--co-focus);box-shadow:inset 0 0 0 1px var(--co-focus)}
 
 .wf-pay-card .wf-checkout-brand{justify-content:center}
+
+/* The library demo and public storefront use the same frame even when lazy-loaded independently. */
+.cs-modal.cs-checkout-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:auto;background:rgba(2,8,23,.75)}
+.cs-modal>.wf-universal-checkout{box-sizing:border-box;overflow:auto}
+.cs-modal>.wf-universal-checkout>header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--co-border)}
+.cs-modal>.wf-universal-checkout>header>button{border-radius:50%;font-size:1.5rem;cursor:pointer}
+.wf-universal-checkout form{display:grid}
+.wf-universal-checkout .cs-cart-lines{display:grid}
+.wf-universal-checkout .cs-cart-line{display:grid;align-items:center;border-bottom:1px solid var(--co-border);padding-block:8px}
+.wf-universal-checkout .cs-cart-remove{justify-self:start}
+.wf-universal-checkout form>button{border:0;padding:12px;cursor:pointer}
+.wf-demo-booking-checkout{display:grid;gap:12px;background:var(--co-canvas);color:var(--co-text);padding:8px;border-radius:12px}
+.wf-demo-booking-checkout .wf-checkout-payment label{display:flex;align-items:center;gap:8px;min-height:48px;border:1px solid var(--co-border);border-radius:10px;background:var(--co-field);color:var(--co-text);padding:8px 10px;cursor:pointer}
+.wf-demo-booking-checkout .wf-checkout-payment input{width:18px;height:18px;flex:none;accent-color:var(--template-accent)}
+.wf-demo-booking-checkout .wf-checkout-payment label:has(input:checked){border-color:var(--co-focus);box-shadow:inset 0 0 0 1px var(--co-focus)}
+.wf-demo-booking-checkout .template-customer-grid input{background:var(--co-field);color:var(--co-text);border:1px solid var(--co-border);min-height:44px;font-size:1rem}
+.wf-demo-booking-checkout .template-booking-order{margin:0}
