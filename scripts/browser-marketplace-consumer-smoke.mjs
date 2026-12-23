@@ -84,6 +84,8 @@ async function checkRegistrationHandoff(browser,origin,reduced){
    if(path==='settings')return reply({disable_signup:false,external:{email:true}})
    if(path==='portal-session')return reply({ok:true,user:signedIn?{id:'handoff-qa',email:'qa@example.invalid',roles:[],mfa:{required:false}}:null})
    if(path==='marketplace-register'){
+    const payload=route.request().postDataJSON()
+    assert.equal(payload.name,'QA User');assert.equal(payload.phone,'7875550199');assert.equal(payload.municipality,'Arecibo');assert.equal(payload.territory,'PR')
     submits++
     await registration.promise
     return reply({ok:true,confirmationRequired:false})
@@ -101,8 +103,11 @@ async function checkRegistrationHandoff(browser,origin,reduced){
   })
   await page.goto(origin+'/cuenta?modo=crear',{waitUntil:'domcontentloaded'})
   const form=page.locator('.mk-auth-form:not([inert])')
-  for(const [name,value] of Object.entries({name:'QA',surname:'User',email:'qa@example.invalid',repeatEmail:'wrong@example.invalid',password:'isolated test pass',repeatPassword:'isolated test pass'}))
+  for(const [name,value] of Object.entries({name:'QA User',phone:'7875550199',email:'qa@example.invalid',repeatEmail:'wrong@example.invalid',password:'isolated test pass',repeatPassword:'isolated test pass'}))
    await form.locator('input[name='+name+']').fill(value)
+  await form.locator('select[name=municipality]').selectOption('Arecibo')
+  assert.equal(await form.locator('input[name=territory]').inputValue(),'Puerto Rico')
+  assert(await form.locator('input[name=territory]').evaluate(input=>input.readOnly))
   await form.locator('input[type=checkbox]').nth(0).check()
   await form.locator('input[type=checkbox]').nth(1).check()
   const submit=form.locator(':scope > button')
@@ -112,7 +117,9 @@ async function checkRegistrationHandoff(browser,origin,reduced){
   await form.locator('input[name=repeatEmail]').fill('qa@example.invalid')
   await submit.click()
   await form.locator('button[aria-busy=true]').waitFor()
-  assert.equal(await form.locator('input:enabled').count(),0)
+  assert.equal(await form.locator('input:not([readonly]):enabled,select:enabled').count(),0)
+  assert(await submit.isDisabled())
+  assert(await form.locator('input[name=territory]').evaluate(input=>input.readOnly))
   await page.evaluate(()=>{window.sameRegistrationPage=true;window.handoffMotion=[]})
   registration.resolve()
   const skeleton=page.locator('.wf-profile-skeleton')
