@@ -219,3 +219,11 @@ test('directory searches prices across all public catalog items, including beyon
  assert.deepEqual(directoryEntry(business,'','',{min:'15',max:'25'}).services.map(i=>i.id),['svc13']);
  assert.deepEqual(directoryEntry(business,'Other','',{max:'25'}).services,[]);
 });
+
+test('directory exposes map points only for explicit public business locations',()=>{
+ const entry=directoryEntry(site({business:{name:'Public business',address:'San Juan',mapsUrl:'https://maps.google.com/?q=18.45,-66.1',locations:[]},consumer:{address:'PRIVATE ADDRESS'}}));
+ assert.deepEqual(entry.locations[0].point,{lat:18.45,lng:-66.1});
+ assert.doesNotMatch(JSON.stringify(entry),/PRIVATE ADDRESS/);
+ const viewport=directoryEntry(site({business:{name:'Test',locations:[{address:'San Juan',mapsUrl:'https://www.google.com/maps/@18.45,-66.1,15z'}]}}));
+ assert.equal(viewport.locations[0].point,undefined);
+});
