@@ -11,3 +11,5 @@
 .wf-directory-map-selected a,.wf-directory-map-panel details a{min-height:44px;display:flex;align-items:center;gap:4px;color:var(--mk-text)}
 .wf-directory-map-panel details a{flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--mk-line);padding:6px 0}
 .wf-directory-map-panel details small,.wf-directory-map-note{color:var(--mk-muted)}
+
+.wf-directory-map-box:is([data-map-status=error],[data-map-status=gpu]){height:0;overflow:hidden}
