@@ -1,3 +1,4 @@
+import {registrationContact} from './consumer-contact.mjs';
 import {consumerConsent} from './consumer-policy.mjs';
 import {assertSameOrigin} from './client-auth.mjs';
 import {authJson,readAuthPayload} from './auth-gateway.mjs';
@@ -15,6 +16,8 @@ export function consumerRegistration(identity){return async(req,context)=>{
   const consent=consumerConsent(p);
   const email=typeof p.email==='string'?p.email.trim().toLowerCase():'';
   if(!validEmail(email)||email.length>320||typeof p.password!=='string'||Array.from(p.password).length<(p.action==='complete'?1:8)||p.password.length>1024||typeof p.name!=='string'||!p.name.trim()||p.name.length>100||p.acceptedTerms!==true)return authJson({ok:false,message:'Check the registration fields.'},400);
+  const contact=registrationContact(p);
+  if(!contact)return authJson({ok:false,message:'Check the phone number and municipality.'},400);
   const settings=await identity.settings();
   if(settings.disableSignup)return authJson({ok:false,message:'Registration is currently unavailable.'},503);
   let user;
@@ -25,7 +28,7 @@ export function consumerRegistration(identity){return async(req,context)=>{
    if(p.action==='complete'||Number(error?.status)!==422)throw error;
   }
   if(user?.id&&identity.recordConsent){
-   const created=await identity.recordConsent(user,consent,p.name.trim());
+   const created=await identity.recordConsent(user,consent,p.name.trim(),contact);
    if(created?.modified&&identity.welcome){
     const es=p.language==='es';
     const subject=es?'Te damos la bienvenida a WebFactory PR':'Welcome to WebFactory PR';
