@@ -216,7 +216,16 @@ try{
    return route.fulfill({json:{ok:true,...(url.pathname.endsWith('-directory')?{entries,truncated:false}:url.pathname.endsWith('-ads')?{ads:[]}:url.pathname.endsWith('-promotions')?{offers:[]}:{})}})
   })
   await page.goto(origin+'/')
+  const checkFilterAppearance=async()=>{
+   const appearance=await page.locator('.mk-discovery-form').evaluate(form=>{
+    const search=getComputedStyle(form.querySelector('.mk-search-button')),apply=getComputedStyle(form.querySelector('.mk-filter-apply')),summary=getComputedStyle(form.querySelector('.mk-more-filters summary'))
+    return {search:[search.backgroundImage,search.borderTopColor,search.borderTopLeftRadius,search.color],apply:[apply.backgroundImage,apply.borderTopColor,apply.borderTopLeftRadius,apply.color],summary:summary.borderTopWidth}
+   })
+   assert.deepEqual(appearance.apply,appearance.search,'Apply matches the search primary action')
+   assert.equal(appearance.summary,'0px','Filters disclosure has no enclosing border')
+  }
   await page.locator('.mk-more-filters summary').click()
+  await checkFilterAppearance()
   await page.locator('input[name=min]').fill('10')
   await page.locator('input[name=max]').fill('25')
   await page.locator('.mk-filter-apply').click()
@@ -226,7 +235,7 @@ try{
   assert.equal(new URL(page.url()).searchParams.get('max'),'25')
   assert(requests.some(params=>params.get('min')==='10'&&params.get('max')==='25'),'Price range reaches public directory API')
   assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null)
-  await page.locator('.mk-more-filters summary').click();await page.locator('select[name=categoria]').selectOption('barberias')
+  await page.locator('.mk-more-filters summary').click();await checkFilterAppearance();await page.locator('select[name=categoria]').selectOption('barberias')
   assert.equal(new URL(page.url()).searchParams.get('min'),'10')
   await page.locator('.mk-explore-tabs a[href="#feed-negocios"]').click()
   await page.locator('.mk-directory-feed .cs-feature').waitFor()
