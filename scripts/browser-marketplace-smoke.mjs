@@ -69,6 +69,53 @@ async function checkAccessibility(page){
  for(const logo of data.logos){assert(['/webfactory-pr-logo.png','/webfactory-pr-logo-dark.png'].includes(logo.src));assert.equal(logo.filter,'none');assert.equal(logo.fit,'contain');assert.equal(logo.clip,'none');assert.equal(logo.transform,'none')}
 }
 try{
+ // Published addresses without explicit coordinates remain useful, without inventing pins.
+ for(const theme of ['light','dark']){
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce',...(engine==='webkit'?{hasTouch:true}:{})})
+  await context.addInitScript(theme=>{localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-language',theme==='light'?'en':'es')},theme)
+  const page=await context.newPage(),tileRequests=[]
+  const pointUrl='https://maps.google.com/?q=18.45,-66.1',addressUrl='https://maps.app.goo.gl/qa-location'
+  const entries=[
+   {slug:'qa-point',name:'QA point',category:'tiendas',municipalities:['Arecibo'],locations:[{id:'point',name:'QA point',address:'Arecibo',mapsUrl:pointUrl,point:{lat:18.45,lng:-66.1}}],services:[],galleryUrls:[]},
+   {slug:'qa-address',name:'QA address',category:'tiendas',municipalities:['Arecibo'],locations:[{id:'address',name:'QA address',address:'Arecibo',mapsUrl:addressUrl}],services:[],galleryUrls:[]},
+   {slug:'qa-other',name:'QA other town',category:'tiendas',municipalities:['Ponce'],locations:[{id:'other',name:'QA other town',address:'Ponce',mapsUrl:'https://maps.google.com/?q=Ponce'}],services:[],galleryUrls:[]}
+  ]
+  await page.route('**/.netlify/functions/**',route=>{
+   const path=new URL(route.request().url()).pathname
+   return route.fulfill({json:{ok:true,...(path.endsWith('-directory')?{entries,truncated:false}:path.endsWith('-ads')?{ads:[]}:path.endsWith('-promotions')?{offers:[]}:{user:null})}})
+  })
+  // No dependency on the external map provider in CI. The accessible list works even if rendering fails.
+  await page.route('https://tiles.openfreemap.org/**',route=>{tileRequests.push(route.request().url());return route.abort()})
+  try{
+   await page.goto(origin+'/?municipio=Arecibo#explorar')
+   const map=page.locator('.wf-directory-map'),toggle=map.locator('.wf-directory-map-toggle')
+   await toggle.waitFor()
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+   assert.equal(await map.locator('.wf-directory-map-box').count(),0)
+   assert.deepEqual(tileRequests,[],'Collapsed map never contacts tile provider')
+   assert.equal(await toggle.locator('span').textContent(),'1','Only the published coordinate counts as a pin')
+   await toggle.click()
+   assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+   await map.locator('details summary').click()
+   const links=map.locator('details a')
+   assert.equal(await links.count(),2,'Address-only locations remain available, but other municipalities are filtered')
+   assert.deepEqual((await links.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))).sort(),[pointUrl,addressUrl].sort())
+   assert.equal(await links.first().getAttribute('target'),'_blank')
+   assert.equal(await links.last().getAttribute('target'),'_blank')
+   await map.locator('.wf-directory-map-box:is([data-map-status=error],[data-map-status=gpu])').waitFor({timeout:20000})
+   assert.equal(await links.count(),2,'Fallback links survive unavailable graphics or tiles')
+   await noOverflow(page)
+   const styles=tileRequests.filter(url=>url.includes('/styles/'))
+   if(styles.length)assert(styles.every(url=>url.includes('/styles/'+(theme==='dark'?'fiord':'bright'))),'Map uses theme-specific style')
+   await toggle.click()
+   assert.equal(await map.locator('.wf-directory-map-box').count(),0,'Closing the map releases its container')
+   await page.goto(origin+'/?municipio=Ponce#explorar');await toggle.waitFor()
+   assert.equal(await toggle.locator('span').textContent(),'0','Address-only search does not create a pin')
+   await toggle.click();await map.locator('details summary').click()
+   assert.equal(await links.count(),1);assert.equal(await links.first().getAttribute('href'),'https://maps.google.com/?q=Ponce')
+   console.log('PASS directory map is opt-in; explicit pins and address-only fallback',theme,engine)
+  }finally{await context.close()}
+ }
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
   const context=await browser.newContext({viewport:{width,height:width===320?740:900},timezoneId:'UTC',reducedMotion:'reduce',serviceWorkers:'block',...(engine==='webkit'?{hasTouch:true}:{})})
   // Exercise the scheduled default on both sides of the local 06:00 / 19:00 boundary.
