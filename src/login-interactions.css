@@ -2,7 +2,7 @@
 html body #root .wf-login-form{--login-submit:#171717;--login-focus:#2867b2}
 html[data-wf-theme=dark] body #root .wf-login-form{--login-focus:#91bfff}
 html body #root .wf-login-form input:not([type=checkbox]){transition:border-color .25s ease,box-shadow .25s ease}
-html body #root .wf-login-form>button{position:relative;overflow:hidden;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+html body #root .wf-login-form>button{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
 html body #root .wf-login-form>button::after{content:'';position:absolute;inset:0 auto 0 0;width:50%;pointer-events:none;background:linear-gradient(90deg,transparent,#ffffff59,transparent);transform:translateX(-220%) skewX(-20deg);transition:transform .75s ease}
 @media(hover:hover){
  html body #root .wf-login-form>button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 30px #16161670,inset 0 1px 1px #ffffff80!important;filter:brightness(1.1)}
@@ -130,4 +130,23 @@ html body #root .mk-consumer-access .mk-auth-links{gap:0;margin-top:8px}
  html body #root :is(.wf-unified-access,.mk-consumer-access){
   --wf-auth-card-padding:1rem;--wf-auth-form-gap:10px;
  }
+}
+
+/* The pressed-to-busy handoff must never paint a sheen over the live status.
+   Keep the actual button's theme ink, and never disable the keyboard focus ring. */
+html body #root .wf-login-form:not([inert])>button[aria-busy=true]{
+ filter:none;transform:none;transition:none;opacity:1!important;
+}
+html body #root .wf-login-form:not([inert])>button[aria-busy=true]::before,
+html body #root .wf-login-form:not([inert])>button[aria-busy=true]::after{
+ content:none!important;display:none!important;animation:none!important;transition:none!important;
+}
+html body #root .wf-login-form>button .portal-login-progress{
+ display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:22px;max-width:100%;
+ --wf-button-loader-ink:currentColor;--wf-button-loader-opacity:.8;
+}
+html body #root .wf-login-form>button :is(.portal-login-progress,.portal-login-progress>span:last-child){
+ color:inherit!important;-webkit-text-fill-color:currentColor!important;
+ background:transparent!important;box-shadow:none!important;text-shadow:none;
+ user-select:none;-webkit-user-select:none;
 }
