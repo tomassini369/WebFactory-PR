@@ -1,0 +1,51 @@
+import {useEffect,useId,useMemo,useRef,useState} from 'react'
+import {MapPin,ChevronDown,ExternalLink} from 'lucide-react'
+import type {Map as MapInstance,Marker as MarkerInstance} from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import {useWebFactoryTheme} from './theme'
+import {businessName,type DirectoryBusiness} from './marketplace-api'
+import {trackDirectoryDirections} from './marketplace-audience'
+import './directory-map.css'
+
+type Pin={key:string;slug:string;locationId?:string;name:string;address:string;lat:number;lng:number;mapsUrl:string}
+export default function DirectoryMap({entries,lang}:{entries:DirectoryBusiness[];lang:'en'|'es'}){
+ const es=lang==='es', {theme}=useWebFactoryTheme()
+ const id=useId(), container=useRef<HTMLDivElement>(null)
+ const [open,setOpen]=useState(false),[status,setStatus]=useState<'loading'|'ready'|'error'>('loading'),[selected,setSelected]=useState<Pin|null>(null)
+ const pins=useMemo(()=>entries.flatMap(b=>b.locations.flatMap((l,i)=>l.point?[{key:b.slug+':'+(l.id||i),slug:b.slug,locationId:l.id,name:businessName(b,lang)+(l.name&&l.name!==businessName(b,lang)?' · '+l.name:''),address:l.address,lat:l.point.lat,lng:l.point.lng,mapsUrl:l.mapsUrl}]:[])),[entries,lang])
+ useEffect(()=>{
+   if(!open||!container.current||!pins.length)return
+   const target=container.current
+   let active=true,map:MapInstance|undefined,markers:MarkerInstance[]=[]
+   setStatus('loading');setSelected(null)
+   const timeout=window.setTimeout(()=>{if(active)setStatus(s=>s==='ready'?s:'error')},15000)
+   void Promise.all([import('maplibre-gl'),import('maplibre-gl/dist/maplibre-gl.css')]).then(([lib])=>{
+      if(!active)return
+      lib.setWorkerUrl(workerUrl)
+      map=new lib.Map({container:target,style:'https://tiles.openfreemap.org/styles/'+(theme==='dark'?'fiord':'bright'),center:[-66.45,18.22],zoom:8,cooperativeGestures:true,attributionControl:{compact:true},renderWorldCopies:false})
+      const current=map
+      current.addControl(new lib.NavigationControl({showCompass:false}),'top-right')
+      const bounds=new lib.LngLatBounds()
+      for(const pin of pins){
+        bounds.extend([pin.lng,pin.lat])
+        const button=document.createElement('button');button.type='button';button.className='wf-directory-pin';button.setAttribute('aria-label',pin.name);button.textContent='•'
+        button.addEventListener('click',()=>setSelected(pin))
+        markers.push(new lib.Marker({element:button,anchor:'center'}).setLngLat([pin.lng,pin.lat]).addTo(current))
+      }
+      if(pins.length===1)current.jumpTo({center:[pins[0].lng,pins[0].lat],zoom:13})
+      else current.fitBounds(bounds,{padding:48,maxZoom:14,duration:0})
+      current.once('load',()=>{if(active){setStatus('ready');window.clearTimeout(timeout)}})
+   }).catch(()=>{if(active)setStatus('error')})
+   return()=>{active=false;window.clearTimeout(timeout);for(const marker of markers)marker.remove();map?.remove()}
+ },[open,pins,theme])
+ if(!pins.length)return null
+ return <section className="wf-directory-map" aria-label={es?'Mapa de negocios':'Business map'}>
+  <button className="wf-directory-map-toggle" type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(v=>!v)}><MapPin size={19}/>{es?'Mapa de negocios':'Business map'}<span>{pins.length}</span><ChevronDown size={18} aria-hidden="true" className={open?'is-open':''}/></button>
+  {open&&<div id={id} className="wf-directory-map-panel"><div className="wf-directory-map-box" ref={container} aria-label={es?'Mapa interactivo de Puerto Rico':'Interactive map of Puerto Rico'}/>
+   {status!=='ready'&&<p role="status">{status==='loading'?(es?'Cargando mapa…':'Loading map…'):(es?'El mapa no está disponible. Usa los enlaces de ubicación.':'Map unavailable. Use the location links.')}</p>}
+   {selected&&<div className="wf-directory-map-selected"><strong>{selected.name}</strong><small>{selected.address}</small><a href={'#feed-negocios/'+encodeURIComponent(selected.slug)} onClick={()=>setOpen(false)}>{es?'Ver negocio':'View business'}</a><a href={selected.mapsUrl} onClick={()=>trackDirectoryDirections(selected.slug,selected.locationId)} target="_blank" rel="noreferrer">{es?'Cómo llegar':'Directions'} <ExternalLink size={15}/></a></div>}
+   <details><summary>{es?'Ubicaciones disponibles':'Available locations'}</summary>{pins.map(pin=><a key={pin.key} href={pin.mapsUrl} onClick={()=>trackDirectoryDirections(pin.slug,pin.locationId)} target="_blank" rel="noreferrer">{pin.name}<small>{pin.address}</small></a>)}</details>
+   <p className="wf-directory-map-note">{es?'Solo ubicaciones comerciales publicadas con coordenadas explícitas.':'Only published business locations with explicit coordinates.'} <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a></p>
+  </div>}
+ </section>
+}
