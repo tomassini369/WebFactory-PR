@@ -1,4 +1,5 @@
 import {audienceDay} from './marketplace-audience.mjs';
+import {normalizeConsumerPhone} from './consumer-contact.mjs';
 import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
 import crypto from 'node:crypto';
 import {publicClientSite} from './client-store.mjs';
@@ -79,7 +80,7 @@ export function publicConsumer(profile,user){
  const restricted=profile?.status==='minor_review',deleted=profile?.status==='deleted';
  const needsAcceptance=profile?.consent?.version!==CONSUMER_POLICY_VERSION||deleted;
  if(restricted||needsAcceptance)return {name:'',municipality:'',favorites:[],following:[],revision:Number(profile?.revision||0),needsAcceptance,restricted};
- return {likedItems:Array.isArray(profile?.likedItems)?profile.likedItems.slice(0,100):[],likedPromotions:Array.isArray(profile?.likedPromotions)?profile.likedPromotions.slice(0,100):[],savedPromotions:Array.isArray(profile?.savedPromotions)?profile.savedPromotions.slice(0,100):[],...(profile?.photo?{photo:profile.photo}:{}),needsAcceptance:false,restricted:false,name:text(profile?.name||user.name,100),municipality:municipalities.includes(profile?.municipality)?profile.municipality:'',following:Array.isArray(profile?.following)?profile.following.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],favorites:Array.isArray(profile?.favorites)?profile.favorites.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],revision:Number(profile?.revision||0)};
+ return {likedItems:Array.isArray(profile?.likedItems)?profile.likedItems.slice(0,100):[],likedPromotions:Array.isArray(profile?.likedPromotions)?profile.likedPromotions.slice(0,100):[],savedPromotions:Array.isArray(profile?.savedPromotions)?profile.savedPromotions.slice(0,100):[],...(profile?.photo?{photo:profile.photo}:{}),needsAcceptance:false,restricted:false,name:text(profile?.name||user.name,100),phone:normalizeConsumerPhone(profile?.phone),municipality:municipalities.includes(profile?.municipality)?profile.municipality:'',following:Array.isArray(profile?.following)?profile.following.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],favorites:Array.isArray(profile?.favorites)?profile.favorites.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],revision:Number(profile?.revision||0)};
 }
 export async function updateConsumer(store,user,payload,loadBySlug,onInteraction){
  let interaction;
@@ -99,6 +100,7 @@ export async function updateConsumer(store,user,payload,loadBySlug,onInteraction
   const name=text(payload.name,100),municipality=text(payload.municipality);
   if(!name||municipality&&!municipalities.includes(municipality))throw Object.assign(new Error('Invalid profile.'),{status:400});
   next={...current,name,municipality};
+  if(payload.phone!==undefined){const phone=normalizeConsumerPhone(payload.phone);if(payload.phone!==''&&!phone)throw Object.assign(new Error('Invalid phone.'),{status:400});next.phone=phone;}
   if(payload.photo!==undefined){
    if(payload.photo==='')next.photo='';
    else{
@@ -157,8 +159,8 @@ export async function updateConsumer(store,user,payload,loadBySlug,onInteraction
  }
  return publicConsumer(next,user);
 }
-export async function recordConsumerConsent(store,user,consent,name=''){
+export async function recordConsumerConsent(store,user,consent,name='',contact={}){
  const key=consumerKey(user.id);
  // Signup never overwrites an existing profile, restriction or acceptance.
- return store.setJSON(key,{name,municipality:'',favorites:[],following:[],revision:0,status:'active',consent},{onlyIfNew:true});
+ return store.setJSON(key,{name,municipality:municipalities.includes(contact.municipality)?contact.municipality:'',phone:normalizeConsumerPhone(contact.phone),favorites:[],following:[],revision:0,status:'active',consent},{onlyIfNew:true});
 }
