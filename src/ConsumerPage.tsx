@@ -173,7 +173,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
    </main>
  }
  const profileHome=Boolean(user&&profileReady&&view==='inicio')
- const discoverySearch=<MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>exploring?applyDiscovery(value,false):setDraft(value)} submit={e=>{e.preventDefault();applyDiscovery(draft)}} queryInput={queryInput} compact={exploring}/>
+ const discoverySearch=<MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>applyDiscovery(value,false)} submit={e=>{e.preventDefault();applyDiscovery(draft)}} queryInput={queryInput} compact={exploring}/>
  const discoveryTabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
   {key:'explorar',label:es?'Explorar':'Explore'},
   {key:'explorar-ofertas',label:es?'Ofertas':'Offers'},
