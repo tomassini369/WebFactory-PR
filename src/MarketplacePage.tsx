@@ -83,7 +83,7 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
   const ranked=orderBusinesses(eligible.map(b=>({id:b.slug,b}))).map(row=>row.b)
   return startFeedAt(ranked,businesses?selected:undefined,b=>b.slug)
  },[entries,filters,eligibleOffers,orderBusinesses,businesses,selected])
- const search=<MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput} compact={inFeed}/>
+ const search=<MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>inFeed?apply(value,false):setDraft(value)} submit={submit} queryInput={queryInput} compact={inFeed}/>
  const tabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
   {href:'#explorar',active:explore,label:es?'Explorar':'Explore'},
   {href:'#feed-ofertas',active:offers,label:es?'Ofertas':'Offers'},
