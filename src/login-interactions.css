@@ -9,7 +9,7 @@ html body #root .wf-login-form>button::after{content:'';position:absolute;inset:
  html body #root .wf-login-form>button:hover:not(:disabled)::after{transform:translateX(320%) skewX(-20deg)}
 }
 html body #root .wf-login-form>button:active:not(:disabled){transform:translateY(1px);filter:brightness(1.08)}
-html body #root :is(.ca-login,.wfa-login,.mk-auth-card) form.wf-login-form>button[aria-busy=true]:disabled{background:var(--login-submit)!important;border-color:var(--login-submit)!important;color:#fff!important;opacity:1!important;box-shadow:0 8px 22px #17171730!important;filter:none;cursor:progress}
+html body #root :is(.ca-login,.wfa-login,.mk-auth-card) form.wf-login-form>button[aria-busy=true]:disabled{background:var(--login-submit)!important;border-color:var(--login-submit)!important;color:var(--login-submit-ink,#fff)!important;opacity:1!important;box-shadow:0 8px 22px #17171730!important;filter:none;cursor:progress}
 /* The consumer cold shell is inert, not an in-flight submit. Preserve the exact ready paint. */
 html body #root .consumer-access-loading form.wf-login-form>button[aria-busy=true]:disabled {
  background:linear-gradient(135deg,#383838,#111) #171717!important;
