@@ -55,7 +55,7 @@ try{
    const user=signedIn?{id:'auth-contrast-fixture',email:'contrast@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:true,verified:false,enrolled,policyRequired:true,authenticatorAvailable:true,authenticatorEnrolled:enrolled,credentials:enrolled?[{id:'fixture-passkey',label:'Sample passkey'}]:[],recoveryCodesRemaining:2}}:null
    return route.fulfill({json:{ok:true,user}})
   })
-  await page.goto(origin+path);await page.locator('input[type=email]').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
+  await page.goto(origin+path);await page.locator('input[type=email]').waitFor();const header=page.locator('.wf-portal-access-header');await header.locator('.wf-menu-trigger').click();const language=header.locator('.wf-menu-language input');if(await language.isChecked()!==(lang==='en'))await language.press('Space');await page.waitForFunction(lang=>document.documentElement.lang===lang,lang);await page.keyboard.press('Escape')
   await page.locator('input[type=email]').fill('contrast@example.invalid');await page.locator('input[autocomplete=current-password]').fill('fixture-only')
   await contrast(page,'Password login');const submit=page.locator('form>button');await submit.hover();await contrast(page,'Login hover');await submit.click();await page.locator('.mfa-panel').waitFor()
   // This transition loads the password form CSS first, reproducing the white-on-white secondary button.
