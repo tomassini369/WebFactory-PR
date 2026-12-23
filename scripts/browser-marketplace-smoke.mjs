@@ -87,13 +87,13 @@ try{
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
   assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
-  await page.evaluate(()=>document.fonts.ready)
+  await page.locator('.mk-hero h1').waitFor();await page.evaluate(async()=>{await document.fonts.load('800 32px Manrope');await document.fonts.ready})
   const visual=await page.locator('.mk-hero').evaluate(root=>{
    const title=root.querySelector('h1'),accent=root.querySelector('.mk-hero-accent'),copy=root.querySelector('.mk-hero-copy'),search=root.querySelector('.mk-search-integrated'),query=search.querySelector('.mk-query-field'),button=search.querySelector('.mk-search-button'),category=search.querySelector('.mk-search-category'),municipality=search.querySelector('.mk-municipality')
    const box=el=>{const {x,y,width,height}=el.getBoundingClientRect();return {x,y,width,height}}
-   return {title:getComputedStyle(title).fontFamily,weight:getComputedStyle(title).fontWeight,fontLoaded:[...document.fonts].some(font=>font.family==='Manrope'&&font.status==='loaded'),accent:accent.textContent,gradient:getComputedStyle(accent).backgroundImage,copyBackground:getComputedStyle(copy).backgroundColor,shadow:getComputedStyle(search).boxShadow,radius:parseFloat(getComputedStyle(search).borderRadius),buttonRadius:parseFloat(getComputedStyle(button).borderRadius),query:box(query),button:box(button),category:box(category),municipality:box(municipality)}
+   return {title:getComputedStyle(title).fontFamily,weight:getComputedStyle(title).fontWeight,fontLoaded:[...document.fonts].some(font=>font.family.replace(/["']/g,'')==='Manrope'&&font.status==='loaded'),accent:accent.textContent,gradient:getComputedStyle(accent).backgroundImage,copyBackground:getComputedStyle(copy).backgroundColor,shadow:getComputedStyle(search).boxShadow,radius:parseFloat(getComputedStyle(search).borderRadius),buttonRadius:parseFloat(getComputedStyle(button).borderRadius),query:box(query),button:box(button),category:box(category),municipality:box(municipality)}
   })
-  assert(visual.title.includes('Manrope')&&visual.fontLoaded&&visual.weight==='800','Approved self-hosted Manrope heading')
+  assert(visual.title.includes('Manrope')&&visual.fontLoaded&&visual.weight==='800','Approved self-hosted Manrope heading: '+JSON.stringify(visual))
   assert.equal(visual.accent,lang==='es'?'cerca de ti.':'near you.')
   assert(visual.gradient.includes('linear-gradient')&&visual.copyBackground==='rgba(0, 0, 0, 0)','Gradient accent, no hero card')
   assert(visual.radius>=20&&visual.buttonRadius>=8&&visual.buttonRadius<=15&&visual.shadow!=='none','Satin search with rounded rectangular button and edge glow')
