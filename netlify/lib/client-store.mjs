@@ -1,3 +1,4 @@
+import {storefrontFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {publicCarousels,eligibleMembers} from '../../shared/page-carousels.mjs';
 import {withReviewExperiences} from './review-experiences.mjs';
 import {withV3RecordIndex} from './v3-record-index.mjs';
@@ -228,7 +229,7 @@ export function publicClientSite(site) {
       locationIds: member.locationIds || [],
     })),
     hours: site.hours || {},
-    settings: {timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
+    settings: {...(storefrontFulfillmentSettings(site).pickup?{fulfillment:storefrontFulfillmentSettings(site)}:{}),timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
     paymentRules: {
       bookingWithoutPayment: basic,
       methods: basic ? {} : site.paymentRules?.methods || {},
