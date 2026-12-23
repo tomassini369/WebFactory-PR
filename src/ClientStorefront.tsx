@@ -1,3 +1,5 @@
+import {availableOrderMethods} from '../shared/storefront-fulfillment.mjs'
+import {municipalities} from '../shared/pr-municipalities.mjs'
 import {confirmAction} from './confirmation'
 import {orderedRows} from '../shared/page-carousels.mjs'
 import {pageGallery} from '../shared/page-gallery.mjs'
@@ -71,6 +73,8 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const [customer,setCustomer]=useState({name:'',email:'',phone:'',reviewOptIn:false})
   const [busy,setBusy]=useState(false)
   const [checkoutOpen,setCheckoutOpen]=useState(false)
+  const [deliveryMethod,setDeliveryMethod]=useState('')
+  const [deliveryAddress,setDeliveryAddress]=useState({street:'',unit:'',urbanization:'',municipality:'',postalCode:'',country:'PR'})
   const [paymentProvider,setPaymentProvider]=useState<'stripe'|'ath_movil'>('stripe')
   useEffect(()=>{setPaymentProvider(site?.paymentRules?.methods?.stripe&&site?.paymentRules?.stripeAvailable?'stripe':site?.paymentRules?.athReady?'ath_movil':'stripe')},[site?.siteId,site?.paymentRules?.athReady,site?.paymentRules?.stripeAvailable])
   const [contact,setContact]=useState({name:'',email:'',phone:'',message:'',website:''})
@@ -142,6 +146,10 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
 
   const visibleCatalog=useMemo(()=>site?.catalog.filter(item=>item.type==='product'?site.features.products!==false:site.features.services!==false)||[],[site])
   const cartItems=useMemo(()=>cart.map(line=>({line,item:visibleCatalog.find(x=>x.id===line.id)})).filter(x=>x.item),[cart,visibleCatalog])
+  const fulfillmentMethods=site?availableOrderMethods(site,{productsOnly:cartItems.every(({item})=>item?.type==='product')}):[]
+  const selectedFulfillment=fulfillmentMethods.includes(deliveryMethod)?deliveryMethod:fulfillmentMethods.length===1&&fulfillmentMethods[0]==='pickup'?'pickup':''
+  const fulfillmentNeedsAddress=selectedFulfillment==='shipping'||selectedFulfillment==='delivery'
+  useEffect(()=>{setDeliveryMethod('');setDeliveryAddress({street:'',unit:'',urbanization:'',municipality:'',postalCode:'',country:'PR'})},[site?.siteId])
   const total=cartItems.reduce((sum,x)=>sum+(x.item?.price||0)*x.line.quantity,0)
   const add=(item:Item,source?:HTMLElement)=>{
     if(site?.features.cart===false)return
@@ -245,7 +253,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     setBusy(true);setError('')
     try{
       const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang}
-      const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,...(!booking&&site.settings?.fulfillment?.pickup?{fulfillment:{method:'pickup'}}:{}),paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
+      const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,...(!booking&&fulfillmentMethods.length?{fulfillment:{method:selectedFulfillment,...(fulfillmentNeedsAddress?{address:deliveryAddress}:{})}}:{}),paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
       if(x.checkoutUrl)location.assign(x.checkoutUrl)
@@ -351,8 +359,17 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
           {locations.length>0&&!booking&&<CheckoutSection title={lang==='es'?'Sucursal':'Location'} icon={MapPin}>
             <label className="cs-location-select"><span className="wf-checkout-sr-only">{lang==='es'?'Selecciona una sucursal':'Choose a location'}</span><select name="location" value={selectedLocationId} onChange={event=>setSelectedLocationId(event.target.value)} required><option value="">—</option>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
           </CheckoutSection>}
-          {!booking&&site.settings?.fulfillment?.pickup&&<CheckoutSection title={lang==='es'?'Recogido en el comercio':'Store pickup'} icon={MapPin}>
-            <div className="wf-checkout-appointment"><strong>{locations.find(location=>location.id===selectedLocationId)?.name||businessName}</strong><span>{locations.length?locations.find(location=>location.id===selectedLocationId)?.address||'' : site.business.address}</span><span>{lang==='es'?'Recoge el pedido cuando el negocio confirme que está listo.':'Collect your order when the business confirms it is ready.'}</span></div>
+          {!booking&&fulfillmentMethods.length>0&&<CheckoutSection title={lang==='es'?'Modalidad de entrega':'Fulfillment method'} icon={MapPin}>
+            <label>{lang==='es'?'Cómo recibir el pedido':'How to receive your order'}<select required name="fulfillmentMethod" value={selectedFulfillment} onChange={event=>setDeliveryMethod(event.target.value)}><option value="">{lang==='es'?'Selecciona':'Choose'}</option>{fulfillmentMethods.map(method=><option key={method} value={method}>{method==='pickup'?(lang==='es'?'Recogido en el comercio':'Store pickup'):method==='shipping'?(lang==='es'?'Envío por correo':'Shipping'):(lang==='es'?'Entrega directa':'Direct delivery')}</option>)}</select></label>
+            {selectedFulfillment==='pickup'&&<div className="wf-checkout-appointment"><strong>{locations.find(location=>location.id===selectedLocationId)?.name||businessName}</strong><span>{locations.length?locations.find(location=>location.id===selectedLocationId)?.address||'' : site.business.address}</span><span>{lang==='es'?'Recoge el pedido cuando el negocio confirme que está listo.':'Collect your order when the business confirms it is ready.'}</span></div>}
+            {fulfillmentNeedsAddress&&<><p className="wf-checkout-note">{lang==='es'?'Entrega incluida en los precios del comercio. Solo Puerto Rico.':'Fulfillment included in merchant prices. Puerto Rico only.'}</p><div className="wf-checkout-fields">
+              <label>{lang==='es'?'Dirección':'Address'}<input required autoComplete="address-line1" maxLength={180} value={deliveryAddress.street} onChange={event=>setDeliveryAddress({...deliveryAddress,street:event.target.value})}/></label>
+              <label>{lang==='es'?'Apartamento / unidad (opcional)':'Apartment / unit (optional)'}<input autoComplete="address-line2" maxLength={80} value={deliveryAddress.unit} onChange={event=>setDeliveryAddress({...deliveryAddress,unit:event.target.value})}/></label>
+              <label>{lang==='es'?'Urbanización (opcional)':'Urbanization (optional)'}<input maxLength={120} value={deliveryAddress.urbanization} onChange={event=>setDeliveryAddress({...deliveryAddress,urbanization:event.target.value})}/></label>
+              <label>{lang==='es'?'Municipio':'Municipality'}<select required autoComplete="address-level2" value={deliveryAddress.municipality} onChange={event=>setDeliveryAddress({...deliveryAddress,municipality:event.target.value})}><option value="">—</option>{municipalities.map(town=><option key={town}>{town}</option>)}</select></label>
+              <label>{lang==='es'?'Código postal':'ZIP code'}<input required autoComplete="postal-code" inputMode="numeric" pattern="00[679][0-9]{2}(-[0-9]{4})?" maxLength={10} value={deliveryAddress.postalCode} onChange={event=>setDeliveryAddress({...deliveryAddress,postalCode:event.target.value})}/></label>
+              <label>{lang==='es'?'País':'Country'}<input value="Puerto Rico" readOnly/></label>
+            </div></>}
           </CheckoutSection>}
           {booking&&<CheckoutSection title={lang==='es'?'Detalles de la cita':'Appointment details'} icon={CalendarDays}>
             <div className="wf-checkout-appointment">
@@ -394,7 +411,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
             <CustomerDataNotice lang={lang} businessName={businessName}/>
             <BusinessPolicies policies={site.business.policies} lang={lang} businessName={businessName}/>
           </div>
-          <button type="submit" disabled={busy||(!previewSite&&!inPersonCheckout&&!site.paymentRules?.athReady&&!(site.paymentRules?.methods?.stripe&&site.paymentRules?.stripeAvailable))||(!booking&&cartItems.length===0)||(locations.length>0&&!(booking?.locationId||selectedLocationId))}>{busy?(lang==='es'?'Preparando…':'Preparing…'):previewSite?(lang==='es'?'Simular pago · Ver recibo':'Simulate payment · View receipt'):t.pay}</button>
+          <button type="submit" disabled={busy||(!previewSite&&!inPersonCheckout&&!site.paymentRules?.athReady&&!(site.paymentRules?.methods?.stripe&&site.paymentRules?.stripeAvailable))||(!booking&&cartItems.length===0)||(locations.length>0&&!(booking?.locationId||selectedLocationId))||(!booking&&fulfillmentMethods.length>0&&!selectedFulfillment)}>{busy?(lang==='es'?'Preparando…':'Preparing…'):previewSite?(lang==='es'?'Simular pago · Ver recibo':'Simulate payment · View receipt'):t.pay}</button>
         </form>
         <p className="wf-checkout-note">{previewSite?(lang==='es'?'Demostración local: no se procesan pagos, reservas ni emails. Los impuestos reales se calculan en el servidor.':'Local demo: no payments, bookings or emails are processed. Actual taxes are calculated on the server.'):inPersonCheckout?(lang==='es'?'Pagarás presencialmente en el negocio. La confirmación aparecerá después de guardar la reserva o el pedido.':'You will pay in person at the business. Confirmation appears after the booking or order is saved.'):(lang==='es'?`${paymentProvider==='ath_movil'?'ATH Móvil':'Stripe'} procesa el pago en la cuenta del negocio. El servidor verifica el pago antes de confirmar.`:`${paymentProvider==='ath_movil'?'ATH Móvil':'Stripe'} processes payment through the business account. The server verifies the payment before confirming.`)}</p>
         {error&&<div className="cs-error" role="alert">{error}</div>}
