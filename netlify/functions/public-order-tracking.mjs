@@ -1,3 +1,4 @@
+import {publicPickup} from '../../shared/storefront-fulfillment.mjs';
 import crypto from "node:crypto";
 import { clientCommerceStore, clientOrderTurnIndexStore, commerceKey, getClientSite } from "../lib/client-store.mjs";
 
@@ -96,6 +97,7 @@ export function createPublicOrderTrackingHandler({ getStore = clientCommerceStor
       logo: site.business?.logoAssetKey ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(pointer.siteId)}&key=${encodeURIComponent(site.business.logoAssetKey)}` : "",
     } : null;
     return Response.json({ ok: true, ...(wantsBrand ? { business } : {}), order: {
+      ...(publicPickup(record)?{fulfillment:publicPickup(record)}:{}),
       kind: record.kind, items: (record.items || []).map(({ name, quantity }) => ({ name, quantity })),
       status: record.status, paymentStatus: record.paymentStatus, kitchenStatus: record.kitchenStatus || "",
       queueNumber: record.queueNumber || "", turnNumber, locationName: record.locationName || "",
