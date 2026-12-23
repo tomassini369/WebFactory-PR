@@ -1,3 +1,4 @@
+import {MerchantCheckoutBrand} from './CheckoutPresentation'
 import BuyerReceipt, { demoReceipt } from './BuyerReceipt'
 import type { ReceiptRecord } from './ReceiptPaper'
 import PortalReturnHome from './PortalReturnHome'
@@ -269,7 +270,7 @@ function TemplateSite({ slug }: { slug: string }) {
         <div className="template-modal-backdrop cart-backdrop" role="presentation" onMouseDown={() => setCartOpen(false)}>
           <aside className="template-cart-drawer" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
             <header>
-              <div data-cart-flight-target><small>{ui.templateCart}</small><h2>{ui.selections}</h2></div>
+              <div data-cart-flight-target><MerchantCheckoutBrand name={config.name}/><small>{ui.templateCart}</small><h2>{ui.selections}</h2></div>
               <button onClick={() => setCartOpen(false)}>×</button>
             </header>
             <div className="template-cart-lines">
@@ -399,7 +400,7 @@ function TemplateSite({ slug }: { slug: string }) {
 
             {bookingStage === 'checkout' && (
               <div className="template-booking-checkout">
-                <header>
+                <header><MerchantCheckoutBrand name={config.name}/>
                   <small>{ui.templateCheckoutLabel}</small>
                   <h2>{ui.completeFlow}</h2>
                   <p>{ui.noPaymentInfo}</p>
