@@ -196,9 +196,8 @@ html[data-wf-theme="light"] .mk-root .mk-discovery-form {
 .mk-root.mk-exploration{background:var(--mk-canvas)}
 .mk-root.mk-exploration .mk-footer[hidden]{display:none!important}
 .mk-root.mk-exploration:not(.mk-wide-feed) .mk-feed-home{width:min(100% - 24px,920px);padding-block:16px max(16px,env(safe-area-inset-bottom));margin-inline:auto}
+.mk-root.mk-exploration:not(.mk-wide-feed) .mk-promotions .mp-stream{min-width:0;margin-inline:auto}
 .mk-root.mk-exploration .mk-section-heading{background:transparent;border:0;padding:0;box-shadow:none}
-/* The compact exploration shell is already inset; legacy promotion bleed would overflow on mobile. */
-@media(max-width:600px){.mk-root.mk-exploration .mk-promotions .mp-stream{min-width:0;max-width:100%;margin-inline:0}}
 .mk-root.mk-exploration .mk-directory-rail{
   display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));
   gap:12px;overflow:visible;scroll-snap-type:none;padding:0 0 10px
