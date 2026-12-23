@@ -175,6 +175,7 @@ try{
    return r.fulfill({status:500,json:{ok:false,message:'Unexpected private request'}})
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await page.locator('.mk-hero .mk-search-button').click();await page.locator('.mk-explore-header').waitFor();
   try{await page.locator('.mk-directory-rail a.mk-feed-tile').waitFor()}catch(error){
    await page.screenshot({path:`${artifact}/load-failure-${width}-${theme}-${lang}-${engine}.png`,fullPage:true}).catch(()=>{});
    const rendered=await page.locator('body').innerText({timeout:2000}).catch(()=>'Page unavailable');
@@ -335,18 +336,20 @@ try{
   await openSignedInProfileMenu(page,lang)
   await page.keyboard.press('Escape')
   await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'})
-  const query=page.locator('.cs-discovery .mk-query-field input')
+  const query=page.locator('.mk-profile-discovery-start .mk-query-field input')
   await query.focus()
   assert.equal(await query.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
-  assert.equal(await query.evaluate(el=>getComputedStyle(el.closest('.mk-query-field')).outlineStyle),'solid')
+  assert.equal(await query.evaluate(el=>getComputedStyle(el.closest('.cc-search-integrated')).outlineStyle),'solid')
   assert.equal(await page.locator('.mp-stream .mk-skeleton-expanded').count(),0)
-  await page.locator('.cs-discovery .mk-search-button').focus()
-  assert(await page.locator('.cs-discovery .mk-search-button').evaluate(el=>el===document.activeElement&&getComputedStyle(el).outlineStyle!=='none'))
+  await page.locator('.mk-profile-discovery-start .mk-search-button').focus()
+  assert(await page.locator('.mk-profile-discovery-start .mk-search-button').evaluate(el=>el===document.activeElement&&getComputedStyle(el).outlineStyle!=='none'))
   const linked=page.locator('.mk-linked-business')
   await linked.locator('[data-action="favorite"]').click()
   await linked.locator('[data-action="favorite"][aria-pressed=true]').waitFor()
   await linked.locator('[data-action="follow"]').click()
   await linked.locator('[data-action="follow"][aria-pressed=true]').waitFor()
+  await query.fill('QA fixture');await page.locator('.mk-profile-discovery-start .mk-search-button').click();await page.locator('.mk-profile-exploration .mk-explore-header').waitFor();assert.equal(new URL(page.url()).hash,'#explorar');assert.equal(await page.locator('form[role=search]').count(),1);await overflow(page)
+  await page.locator('.mk-explore-tabs a[href="#explorar-negocios"]').click();await page.locator('.cs-feed .cs-card').first().waitFor();await page.locator('.mk-explore-back').click();await page.locator('.mk-profile-discovery-start').waitFor();
   await page.locator('.mc-tabs a[href="#favoritos"]').click()
   const savedRow=page.locator('#favoritos .mk-collection-row')
   await savedRow.locator('a').click()

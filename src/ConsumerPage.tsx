@@ -15,7 +15,7 @@ import MarketplaceAdvertising from './MarketplaceAdvertising'
 import PortalLoginProgress from './PortalLoginProgress'
 import ConsumerAccessLoading,{ProfileSkeleton} from './ConsumerAccessLoading'
 import {CONSUMER_POLICY_VERSION} from '../netlify/lib/consumer-policy.mjs'
-import {useEffect,useState,type FormEvent} from 'react'
+import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {getSettings} from '@netlify/identity'
 import {ArrowLeft,Bookmark,LogOut,Store,UserRound} from 'lucide-react'
 import {MfaGate} from './MfaAccess'
@@ -26,7 +26,7 @@ import MarketplaceHeader,{MarketplaceSignOut,RememberEmailSwitch} from './Market
 import {BusinessRow} from './BusinessActions'
 import {matchesBusiness,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import MarketplaceSearch,{useMarketplaceAvailability} from './MarketplaceSearch'
-import {emptyMarketplaceFilters,normalizeMarketplaceFilters,municipalities} from './marketplace-model'
+import {emptyMarketplaceFilters,normalizeMarketplaceFilters,municipalities,readMarketplaceFilters,marketplaceQuery,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 import './consumer-auth.css'
 type Props={lang:'es'|'en';setLang:(lang:'es'|'en')=>void}
@@ -56,10 +56,24 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  const checkingProfile=Boolean(user&&(loading||resolvedUser!==user.id))
  const [photo,setPhoto]=useState<File|null|undefined>()
  const view=useConsumerView()
- const [filters,setFilters]=useState(emptyMarketplaceFilters),[draft,setDraft]=useState(emptyMarketplaceFilters)
- const directoryQuery=view==='inicio'&&(filters.q||filters.categoria)?new URLSearchParams({q:filters.q,categoria:filters.categoria}).toString():''
+ const [filters,setFilters]=useState(()=>readMarketplaceFilters(location.search)),[draft,setDraft]=useState(filters)
+ const exploring=view==='explorar'||view==='explorar-ofertas'||view==='explorar-negocios'
+ const queryInput=useRef<HTMLInputElement>(null)
+ useEffect(()=>{const restore=()=>{const next=readMarketplaceFilters(location.search);setFilters(next);setDraft(next)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
+ function applyDiscovery(value:MarketplaceFilters,focus=true){
+  const next=normalizeMarketplaceFilters(value);setDraft(next);setFilters(next)
+  const url=new URL(location.href)
+  for(const key of ['q','municipio','categoria','item','date','min','max'])url.searchParams.delete(key)
+  new URLSearchParams(marketplaceQuery(next)).forEach((v,k)=>url.searchParams.set(k,v))
+  url.hash=exploring?view:'explorar'
+  if(exploring)history.replaceState(history.state,'',url)
+  else history.pushState(history.state,'',url)
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+  if(!exploring||focus)requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:'instant'});document.getElementById('mk-profile-explore-title')?.focus({preventScroll:true})})
+ }
+ const directoryQuery=(view==='inicio'||exploring)&&(filters.q||filters.categoria)?new URLSearchParams({q:filters.q,categoria:filters.categoria}).toString():''
  const availability=useMarketplaceAvailability(filters,directory,es)
- const searching=Boolean(filters.q||filters.municipio||filters.categoria)
+ const searching=Boolean(marketplaceQuery(filters))
 
  const [followingQuery,setFollowingQuery]=useState('')
  const matchingBusinesses=(slugs:string[],query:string)=>slugs.map(slug=>({slug,b:directory.find(business=>business.slug===slug)}))
@@ -155,7 +169,13 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
      <MarketplaceChat businesses={directory} key={user.id+'-'+(params.get('negocio')||'')} slug={params.get('negocio')||undefined} lang={lang}/>
    </main>
  }
- return <div className={user?'mk-root':'mk-root mk-consumer-access'}><MarketplaceHeader auth={!user} signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
+ const discoverySearch=<MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>applyDiscovery(value,false)} submit={e=>{e.preventDefault();applyDiscovery(draft)}} queryInput={queryInput}/>
+ const discoveryTabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
+  {key:'explorar',label:es?'Explorar':'Explore'},
+  {key:'explorar-ofertas',label:es?'Ofertas':'Offers'},
+  {key:'explorar-negocios',label:es?'Negocios':'Businesses'}
+ ].map(tab=><a key={tab.key} href={'#'+tab.key} aria-current={view===tab.key?'page':undefined}>{tab.label}</a>)}</nav>
+ return <div className={user?(profileReady&&exploring?'mk-root mk-exploration mk-profile-exploration':'mk-root'):'mk-root mk-consumer-access'}><MarketplaceHeader discovery={user&&profileReady&&exploring?{search:discoverySearch,backHref:'#inicio',tabs:discoveryTabs}:undefined} auth={!user} signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
  {!user?<section className="mk-auth-card"><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Tu cuenta del Marketplace':'Your Marketplace account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
  {signup&&registrationEnabled===false&&<p role="alert" className="mk-account-message">{es?'El registro de cuentas no está disponible actualmente. Puedes seguir explorando sin cuenta.':'Account registration is currently unavailable. You can continue exploring without an account.'}</p>}
  <form key={signup?"register":"login"} className="mk-auth-form wf-login-form" onChange={clearMismatch} onSubmit={event=>void submit(event)}>
@@ -175,8 +195,11 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
   <BusinessRow business={target} slug={target.slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action={accountAction==='seguir'?'follow':accountAction==='guardar'?'favorite':undefined}/>
   <a href={businessLink('/sites/'+target.slug)}>{es?'Visitar negocio':'Visit business'}</a>
  </section>}
- {view==="inicio"&&<><section className="cs-discovery"><h2>Marketplace</h2><MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>{const next=normalizeMarketplaceFilters(value);setDraft(next);setFilters(next)}} submit={e=>{e.preventDefault();setFilters(normalizeMarketplaceFilters(draft))}}/><div className="cs-discovery-options">{searching&&<button onClick={()=>{setFilters(emptyMarketplaceFilters);setDraft(emptyMarketplaceFilters)}}>{es?'Limpiar filtros':'Clear filters'}</button>}</div></section><h2>{es?'Promociones':'Promotions'}</h2>{availability.available?<PromotionStream es={es} filters={filters} accountProfile={profile} onProfile={setProfile}/>:availability.notice}</>}
- {view==="inicio"&&availability.available&&!directoryError&&<ConsumerFeed searching={searching} lang={lang} profile={profile} directory={searching?directory.filter(b=>matchesBusiness(filters,b)):directory} busy={busy} loading={directoryLoading} onFollow={follow} onSave={favorite}/>}
+ {view==="inicio"&&<section className="mk-profile-discovery-start"><h2>Marketplace</h2>{discoverySearch}</section>}
+ {exploring&&<><h1 id="mk-profile-explore-title" className="mk-sr-only" tabIndex={-1}>{es?'Explorar Marketplace':'Explore Marketplace'}</h1>
+ {searching&&<div className="mk-applied"><button type="button" onClick={()=>{applyDiscovery(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}>{es?'Limpiar filtros':'Clear filters'}</button></div>}
+ {view!=='explorar-negocios'&&<section><h2>{view==='explorar-ofertas'?(es?'Ofertas':'Offers'):(es?'Patrocinados':'Sponsored')}</h2>{availability.available?<PromotionStream es={es} layout={view==='explorar-ofertas'?'offers':'rail'} filters={filters} accountProfile={profile} onProfile={setProfile}/>:availability.notice}</section>}
+ {view!=='explorar-ofertas'&&availability.available&&!directoryError&&<ConsumerFeed all searching={searching} lang={lang} profile={profile} directory={searching?directory.filter(b=>matchesBusiness(filters,b)):directory} busy={busy} loading={directoryLoading} onFollow={follow} onSave={favorite}/>}</>}
  {view==="siguiendo"&&<section id="siguiendo"><h2>{es?'Negocios que sigo':'Businesses I follow'}</h2><ExpandSearch es={es} label={es?'Buscar negocios seguidos':'Search followed businesses'} value={followingQuery} change={setFollowingQuery}/>{!followed.length&&<p role="status">{followingQuery?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no sigues negocios.':'You are not following any businesses yet.')}</p>}{followed.map(({slug,b})=><BusinessRow key={slug} business={b} slug={slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action="follow"/>)}</section>}{view==="perfil"&&<section id="perfil" className="mk-edit-profile"><h2 className="cc-title"><a className="cc-back" href="#mi-perfil"><ArrowLeft/>{es?'Cuenta':'Account'}</a>
  <button type="button" disabled={busy} aria-label={es?'Recargar perfil':'Reload profile'} onClick={()=>setReload(reload+1)}><RefreshCw size={19}/></button></h2><form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const changes=photo===undefined?{}:{photo:photo?await prepareConsumerPhoto(photo):''};const r=await marketplaceRequest(photo?'profile?photo=1':'profile',{action:'profile',name,municipality:town,revision:profile.revision,...changes});setProfile(r.profile);setPhoto(undefined);confirmAction('profile',es)})}}><ConsumerPhotoField name={name} lang={lang} saved={profile.photo} draft={photo} onChange={setPhoto} disabled={busy}/><label>{es?'Nombre':'Name'}<input value={name} maxLength={100} autoComplete="name" onChange={e=>setName(e.target.value)} required/></label><label>{es?'Municipio':'Municipality'}<select value={town} onChange={e=>setTown(e.target.value)}><option value="">{es?'Sin seleccionar':'Not selected'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label><button disabled={busy}>{es?'Guardar perfil':'Save profile'}</button></form>{user.email&&<AccountSecurity panel email={user.email} es={es} token={emailToken}/>}</section>}{view==="me-gusta" &&<section id="me-gusta">
  <CollectionTabs es={es} title={es?'Me gusta':'My likes'} first={es?'Productos y servicios':'Products & services'} counts={[profile.likedItems?.length||0,profile.likedPromotions?.length||0]}>

@@ -119,3 +119,6 @@ print and reduced motion; preserve the photo outside the panels.
 
 ## Marketplace discovery — approved light/dark exception
 The Marketplace hero uses self-hosted Manrope (Latin/Spanish WOFF2, SIL OFL) in bold, left-aligned copy with a WebFactory blue gradient on the last line only. Preserve the real Calle Boricua scene. The existing ExpandSearch and native filters use satin raised surfaces, a bounded blue edge glow and blue search action in both themes. This exception is limited to Marketplace discovery; maintain black/white authentication controls and the existing global design system.
+
+## Marketplace exploration — approved navigation update
+Keep the animated branded landing and its satin search; submit or select a filter to enter the separate discovery view. The shared search becomes a compact sticky header with back, category, municipality and Explore/Offers/Businesses navigation. Use a solid light/dark feed canvas, the existing sponsored rail and real business cards, with a responsive two-column directory on phones. In the consumer profile use the same header and retain existing profile tabs, promotion interactions, and business actions. Preserve direct feed and legacy discovery links, URL filters and browser history. No new font, icon library, animation or backend dependency.

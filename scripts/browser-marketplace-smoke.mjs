@@ -108,7 +108,7 @@ try{
   assert.deepEqual(rejected,[],'Initial Marketplace uses only public feeds and the anonymous session exchange')
   await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'})
   assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0)
-  await page.locator('.mk-business-empty').waitFor()
+  assert.equal(await page.locator('.mk-promotions,.mk-featured').count(),0,'Landing does not render discovery results')
   await noOverflow(page);await checkAccessibility(page)
   await page.evaluate(()=>window.scrollTo(0,500));await page.waitForFunction(()=>Math.abs(document.querySelector('.mk-header').getBoundingClientRect().top)<1);assert.equal(await page.locator('.mk-header').evaluate(e=>getComputedStyle(e).position),'sticky');
   if(width===390&&theme==='dark'&&lang==='es')await page.screenshot({path:`${artifact}/marketplace-header-scrolled.png`});
@@ -123,8 +123,9 @@ try{
   if(width<768){await page.locator('.wf-public-menu > button').click();await page.keyboard.press('Escape');assert(await page.locator('.wf-public-menu > button').evaluate(e=>e===document.activeElement));}
   await page.evaluate(()=>window.scrollTo(0,0));
   const query=page.getByRole('searchbox'),municipality=page.locator('select[name="municipio"]')
-  await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('.mk-search-button').click()
-  await page.waitForURL('**/?q=**');await page.locator('.mk-applied').waitFor()
+  await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('.mk-explore-header').waitFor();await page.locator('.mk-search-button').click()
+  await page.waitForURL('**/?q=**#explorar');await page.locator('.mk-applied').waitFor()
+  assert.equal(await page.locator('.mk-hero').count(),0,'Exploration replaces the landing');assert.equal(await page.locator('form[role=search]').count(),1,'One active shared search');assert.equal(await page.locator('.mk-explore-header').evaluate(el=>getComputedStyle(el).position),'sticky');assert.equal(await page.locator('.mk-explore-tabs a[aria-current=page]').getAttribute('href'),'#explorar')
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Rincón');assert.match(await page.locator('.mk-applied').innerText(),/café & servicio/)
   await page.getByLabel(lang==='es'?'Selección actual':'Current selection').getByText('Rincón',{exact:true}).waitFor()
   await page.locator('.mk-business-empty').waitFor()
@@ -140,6 +141,8 @@ try{
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   await themeControl(page).click();assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme==='light'?'dark':'light');await themeControl(page).click()
   await page.keyboard.press('Escape');await page.keyboard.press('Control+Home');await page.keyboard.press('Tab');await noOverflow(page)
+  if([390,1440].includes(width))await page.screenshot({path:`${artifact}/exploration-${width}-${theme}-${lang}-${engine}.png`,fullPage:true})
+  await page.locator('.mk-explore-back').click();await page.locator('.mk-hero').waitFor();assert.equal(await page.locator('.mk-promotions,.mk-featured').count(),0);await page.goBack();await page.locator('.mk-explore-header').waitFor();assert.equal(new URL(page.url()).hash,'#explorar');await page.locator('.mk-explore-back').click();await page.locator('.mk-hero').waitFor();await page.locator('.mk-search-button').click();await page.locator('.mk-business-empty').waitFor()
   await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur()})
   if([390,1440].includes(width))await page.screenshot({path:`${artifact}/marketplace-${width}-${theme}-${lang}-${engine}.png`,fullPage:true})
   assert.equal(await page.locator('.mk-create-link').getAttribute('href'),'/crear')
@@ -170,7 +173,7 @@ try{
   const posts=page.locator('.mp-post:visible')
   await posts.first().waitFor()
   assert.equal(await posts.count(),2)
-  await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').click()
+  await page.locator('.mk-explore-tabs a[href="#explorar"]').click()
   const sponsor=page.locator('.mk-sponsor-rail a').nth(1)
   const title=await sponsor.locator('strong').innerText()
   await sponsor.click()
@@ -180,7 +183,7 @@ try{
   await cards.first().waitFor()
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Arecibo')
   await page.locator('.wf-public-menu > button').click()
-  assert.equal(await page.locator('.wf-public-dropdown a[href="/crear"]').count(),1)
+  assert.equal(await page.locator('.wf-public-dropdown a[href="/client-admin"]').count(),1)
   await page.close()
   console.log('PASS selected cards, both direct feeds, municipality and merchant menu',engine)
  }
@@ -215,8 +218,8 @@ try{
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
- await page.locator('.mk-create-link').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline)
- assert.equal(await themeControl(page).count(),1);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
+ await page.locator('.mk-business-cta a[href="/crear"]').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline)
+ assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
  assert.equal(await page.locator('.wf-hero-media img').getAttribute('src'),'/media/webfactory-hero-poster.webp')
  assert.equal(await page.locator('.wf-tour-step').count(),5);assert.equal(await page.locator('#plataforma .wf-platform article').count(),5)
  for(const section of ['recorrido','plataforma','explorar','como-funciona','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
