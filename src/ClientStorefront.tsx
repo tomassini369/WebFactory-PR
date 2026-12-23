@@ -146,7 +146,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
 
   const visibleCatalog=useMemo(()=>site?.catalog.filter(item=>item.type==='product'?site.features.products!==false:site.features.services!==false)||[],[site])
   const cartItems=useMemo(()=>cart.map(line=>({line,item:visibleCatalog.find(x=>x.id===line.id)})).filter(x=>x.item),[cart,visibleCatalog])
-  const fulfillmentMethods=booking?(site?.settings?.fulfillment?.onsite?['business','onsite']:[]):site?availableOrderMethods(site,{productsOnly:cartItems.every(({item})=>item?.type==='product')}):[]
+  const fulfillmentMethods: string[]=booking?(site?.settings?.fulfillment?.onsite?['business','onsite']:[]):site?availableOrderMethods(site,{productsOnly:cartItems.every(({item})=>item?.type==='product')}):[]
   const selectedFulfillment=fulfillmentMethods.includes(deliveryMethod)?deliveryMethod:booking&&fulfillmentMethods.includes('business')?'business':fulfillmentMethods.length===1&&fulfillmentMethods[0]==='pickup'?'pickup':''
   const fulfillmentNeedsAddress=selectedFulfillment==='shipping'||selectedFulfillment==='delivery'||selectedFulfillment==='onsite'
   useEffect(()=>{setDeliveryMethod('');setDeliveryAddress({street:'',unit:'',urbanization:'',municipality:'',postalCode:'',country:'PR'})},[site?.siteId])
