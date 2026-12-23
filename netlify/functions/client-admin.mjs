@@ -1,3 +1,4 @@
+import {normalizeFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {assertBusinessEnrollment} from '../lib/mfa-security.mjs';
 import {updateCarousels} from '../../shared/page-carousels.mjs';
 import {isTeamPhotoKey} from '../../shared/team-photo.mjs';
@@ -257,6 +258,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
 
     if (section === "settings") value = {
       ...site.settings,
+      ...(payload.value?.fulfillment!==undefined?{fulfillment:normalizeFulfillmentSettings(site,payload.value.fulfillment)}:{}),
       bookingPolicy: normalizeBookingPolicy(payload.value?.bookingPolicy || {}, site.settings?.bookingPolicy),
       waitlistEnabled: typeof payload.value?.waitlistEnabled==='boolean'?payload.value.waitlistEnabled:site.settings?.waitlistEnabled===true,
       bookingApproval: payload.value?.bookingApproval ?? site.settings?.bookingApproval ?? 'automatic',
