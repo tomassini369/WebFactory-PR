@@ -1,7 +1,7 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react'
 import {MapPin,ChevronDown,ExternalLink} from 'lucide-react'
 import type {Map as MapInstance,Marker as MarkerInstance} from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import {useWebFactoryTheme} from './theme'
 import {businessName,type DirectoryBusiness} from './marketplace-api'
 import {trackDirectoryDirections} from './marketplace-audience'
