@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {storefrontFulfillmentSettings,normalizeFulfillmentSettings,resolveStorefrontFulfillment,normalizeDeliveryAddress,normalizeTrackingUrl,updateStorefrontFulfillment,publicStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 const site={business:{name:'QA',address:'Calle A, San Juan',locations:[]},settings:{fulfillment:{pickup:true}}};
 test('pickup is disabled by default and existing checkout flows remain unchanged',()=>{
- assert.deepEqual(storefrontFulfillmentSettings({}),{pickup:false,shipping:false,delivery:false});
+ assert.deepEqual(storefrontFulfillmentSettings({}),{pickup:false,shipping:false,delivery:false,onsite:false});
  assert.equal(resolveStorefrontFulfillment({}, {kind:'order'}),undefined);
  assert.equal(resolveStorefrontFulfillment(site,{kind:'booking'}),undefined);
  assert.equal(resolveStorefrontFulfillment(site,{kind:'order',kiosk:true}),undefined);
@@ -17,7 +17,7 @@ test('pickup uses authorized merchant address, not client-supplied address',()=>
  assert.equal(resolveStorefrontFulfillment(branches,{kind:'order',locationId:'a'}).address,'A Street');
  assert.throws(()=>resolveStorefrontFulfillment(branches,{kind:'order',locationId:'b'}),{status:409});
  assert.throws(()=>normalizeFulfillmentSettings({business:{locations:[{id:'x'}]}},{pickup:true}),{status:400});
- assert.deepEqual(normalizeFulfillmentSettings(site,{pickup:false}),{pickup:false,shipping:false,delivery:false});
+ assert.deepEqual(normalizeFulfillmentSettings(site,{pickup:false}),{pickup:false,shipping:false,delivery:false,onsite:false});
 });
 test('pickup tracks fulfillment separately from verified payment and canonical order status',()=>{
  const order={kind:'order',channel:'storefront',paymentStatus:'paid',status:'confirmed',amountTotal:2000,fulfillment:resolveStorefrontFulfillment(site,{kind:'order'})};
@@ -61,4 +61,14 @@ test('direct delivery has its own progression; in-person payment cannot activate
  assert.equal(updateStorefrontFulfillment(dispatched,'completed').fulfillment.status,'completed');
  assert.deepEqual(publicStorefrontFulfillment(dispatched),{method:'delivery',status:'out_for_delivery'});
  assert.throws(()=>normalizeFulfillmentSettings({...merchant,paymentRules:{productPayment:'in_person'}},{delivery:true}),{status:400});
+});
+
+test('on-site appointment uses private destination only when opted in and never changes kiosk or ordinary bookings',()=>{
+ const merchant={...site,settings:{fulfillment:{onsite:true}}};
+ const address={street:'Calle A',municipality:'San Juan',postalCode:'00901',country:'PR'};
+ assert.equal(resolveStorefrontFulfillment(merchant,{kind:'booking',requested:{method:'business'}}),undefined);
+ assert.equal(resolveStorefrontFulfillment(merchant,{kind:'booking',kiosk:true,requested:{method:'onsite',address}}),undefined);
+ assert.throws(()=>resolveStorefrontFulfillment(site,{kind:'booking',requested:{method:'onsite',address}}),{status:409});
+ assert.deepEqual(resolveStorefrontFulfillment(merchant,{kind:'booking',requested:{method:'onsite',address}}).destination,normalizeDeliveryAddress(address));
+ assert.equal(publicStorefrontFulfillment({fulfillment:{method:'onsite',destination:address}}),undefined);
 });
