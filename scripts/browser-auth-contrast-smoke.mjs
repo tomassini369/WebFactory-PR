@@ -1,5 +1,5 @@
 import {assertLoginProgress} from './qa-login-progress.mjs'
-import {themeControl} from './qa-theme-control.mjs'
+import {selectPortalLanguage,selectPortalTheme} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
@@ -38,7 +38,7 @@ try{
   const es=lang==='es',context=await browser.newContext({viewport:{width,height:width===320?650:900},reducedMotion:width===390?'no-preference':'reduce',serviceWorkers:'block',...(isWebKit?{hasTouch:true}:{})}),page=await context.newPage();activePage=page
   let releaseLogin;const loginGate=new Promise(resolve=>releaseLogin=resolve)
   let signedIn=false,enrolled=false;const errors=[],unexpected=[],securityActions=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message))
-  await page.addInitScript(theme=>{if(window===top)localStorage.setItem('webfactory-theme-v2',theme)},theme)
+  await page.addInitScript(theme=>{if(window===top)for(const area of ['business','platform'])localStorage.setItem('webfactory-theme-v3-'+area,theme)},theme)
   const applicationFrame=request=>{try{for(let frame=request.frame();frame&&frame!==page.mainFrame();frame=frame.parentFrame()){const url=frame.url();if(/^https?:/.test(url)&&new URL(url).origin!==new URL(origin).origin)return false}return true}catch{return true}}
   await page.route('**/*',async route=>{const req=route.request();if(!applicationFrame(req))return route.continue();if(!['GET','HEAD'].includes(req.method())&&!new URL(req.url()).pathname.startsWith('/.netlify/functions/')){unexpected.push(req.url());return route.abort()}return route.continue()})
   await page.route('**/.netlify/functions/**',async route=>{
@@ -57,7 +57,7 @@ try{
    const user=signedIn?{id:'auth-contrast-fixture',email:'contrast@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:true,verified:false,enrolled,policyRequired:true,authenticatorAvailable:true,authenticatorEnrolled:enrolled,credentials:enrolled?[{id:'fixture-passkey',label:'Sample passkey'}]:[],recoveryCodesRemaining:2}}:null
    return route.fulfill({json:{ok:true,user}})
   })
-  await page.goto(origin+path);await page.locator('input[type=email]').waitFor();const header=page.locator('.wf-portal-access-header');await header.locator('.wf-menu-trigger').click();const language=header.locator('.wf-menu-language input');if(await language.isChecked()!==(lang==='en'))await language.press('Space');await page.waitForFunction(lang=>document.documentElement.lang===lang,lang);await page.keyboard.press('Escape')
+  await page.goto(origin+path);await page.locator('input[type=email]').waitFor();await selectPortalLanguage(page,lang);assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
   await page.locator('input[type=email]').fill('contrast@example.invalid');await page.locator('input[autocomplete=current-password]').fill('fixture-only')
   await contrast(page,'Password login');const submit=page.locator('form>button');await submit.hover();await contrast(page,'Login hover');await submit.click();try{await assertLoginProgress(page)}finally{releaseLogin()}await page.locator('.mfa-panel').waitFor()
   // This transition loads the password form CSS first, reproducing the white-on-white secondary button.
@@ -66,9 +66,9 @@ try{
   const code=setupPanel.locator('input[autocomplete=one-time-code]');await code.fill('123456');await contrast(page,'Authenticator setup entered code');await setupPanel.getByRole('button',{name:es?'Activar Authenticator':'Activate Authenticator',exact:true}).click();await page.locator('.mfa-panel>[role=alert]').waitFor();await contrast(page,'Authenticator setup error')
   await setupPanel.getByRole('button',{name:es?'Cancelar':'Cancel',exact:true}).click();await setup.waitFor()
   // Directly restored MFA also needs to work without depending on the password CSS loading order.
-  enrolled=true;await page.reload();await page.locator('.mfa-panel').waitFor();await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
+  enrolled=true;await page.reload();await page.locator('.mfa-panel').waitFor();await selectPortalLanguage(page,lang)
   await page.getByRole('button',{name:es?'Verificar passkey':'Verify passkey',exact:true}).waitFor();await contrast(page,'Restored MFA, passkey and recovery')
-  await page.locator('input[autocomplete=one-time-code]').fill('123456');await themeControl(page).click();await contrast(page,'MFA theme switch');assert.equal(await page.locator('input[autocomplete=one-time-code]').inputValue(),'123456');await themeControl(page).click()
+  await page.locator('input[autocomplete=one-time-code]').fill('123456');await selectPortalTheme(page,theme==='dark'?'light':'dark');await contrast(page,'MFA theme switch');assert.equal(await page.locator('input[autocomplete=one-time-code]').inputValue(),'123456');await selectPortalTheme(page,theme)
   if([390,1440].includes(width))await page.screenshot({path:`${output}/${path.slice(1)}-${width}-${theme}-${lang}-${engine}.png`})
   assert.deepEqual(unexpected,[],'No unmocked writes or real authentication calls');assert.deepEqual(errors,[],'No uncaught page errors');assert.deepEqual(securityActions,['totp-setup','totp-confirm','totp-cancel'])
   console.log('PASS password → MFA, secondary labels, disabled/code/error states, restored passkey/recovery, theme and isolation',path,width,theme,lang,engine);await context.close()

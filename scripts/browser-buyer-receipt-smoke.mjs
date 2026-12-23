@@ -12,7 +12,7 @@ try{
  for(const width of (process.env.QA_BUILDER_ONLY?[]:process.env.QA_WIDTH?[Number(process.env.QA_WIDTH)]:[390,1280]))for(const theme of ['light','dark'])for(const lang of ['en','es']){
   const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',...(process.env.QA_REDUCED_MOTION?{reducedMotion:'reduce'}:{})}),errors=[],writes=[]
   page.on('pageerror',error=>errors.push(error.message))
-  await page.addInitScript(({theme,lang})=>{try{localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-template-language',lang)}catch{}},{theme,lang})
+  await page.addInitScript(({theme,lang})=>{try{localStorage.setItem('webfactory-theme-v3-site',theme);localStorage.setItem('webfactory-template-language',lang)}catch{}},{theme,lang})
   await page.route('**/.netlify/functions/**',async route=>{
    const name=new URL(route.request().url()).pathname.split('/').at(-1)
    if(route.request().method()!=='GET')writes.push(name)
@@ -24,7 +24,7 @@ try{
   await page.goto(origin+'/templates/brisa-cocina');console.log('Opened template:',width,theme,lang)
   await page.locator('.template-hero-actions .template-glass').click()
   await page.locator('.template-catalog-card').filter({has:page.locator('.template-solid')}).first().locator('.template-solid').click()
-  await page.locator('.template-checkout').click()
+  await page.locator('.wf-universal-checkout form>button[type=submit]').click()
   const dialog=page.locator('.wf-buyer-receipt[open]');await dialog.waitFor()
   await page.waitForFunction(()=>document.querySelector('.wf-original-receipt')?.dataset.printState==='completed')
   assert.match(await dialog.locator('header small').first().innerText(),/DEMO|DEMOSTRACI/)
@@ -49,9 +49,9 @@ try{
   await dialog.screenshot({path:`${shots}/template-${width}-${theme}-${lang}.png`})
   await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'})
   await page.locator('.template-catalog-card').filter({has:page.locator('.template-solid')}).first().locator('.template-solid').click()
-  assert.equal(await page.locator('.template-cart-lines article').count(),1)
-  assert.match(await page.locator('.template-cart-lines article span').innerText(),/(?:Qty|Cant\.) 1/)
-  assert.match(await page.locator('.template-cart-summary > strong').innerText(),/22[.,]00/)
+  assert.equal(await page.locator('.wf-universal-checkout .cs-cart-line').count(),1)
+  assert.match(await page.locator('.wf-universal-checkout .cs-cart-line small').innerText(),/(?:Qty|Cant\.) 1/)
+  assert.match(await page.locator('.wf-universal-checkout .wf-checkout-summary:last-child strong:last-child').innerText(),/22[.,]00/)
   await page.keyboard.press('Escape')
   assert.equal(writes.length,0,'Template demo must never post payments, emails or orders')
   // Real route must survive React StrictMode and use saved totals, not catalog prices.
@@ -103,7 +103,7 @@ try{
  await frame.locator('.wf-buyer-receipt > header button').click()
  await frame.locator('.template-catalog-card .template-solid').first().click()
  assert.equal(await frame.locator('.cs-cart-line').count(),1)
- assert.match(await frame.locator('.cs-cart-line').innerText(),/× 1/)
+ assert.match(await frame.locator('.cs-cart-line').innerText(),/(?:Cantidad|Quantity): 1/)
  assert.match(await frame.locator('.cs-cart-lines > strong').innerText(),/12[.,]34/)
  console.log('PASS Builder iframe demo and synchronized theme')
  await page.close()

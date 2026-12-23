@@ -92,7 +92,8 @@ html[data-wf-theme=dark] body #root .wf-unified-access :is(.ca-link,.wfa-text-bu
 
 /* Shared responsive access geometry. Keep the original glass, motion and
    controls; the cold shell and hydrated forms have the same sizing contract.
-   No device detection or transform:scale, and no minimum card height. */
+   No device detection or transform:scale. The credential and MFA cards share
+   a bounded scroll surface, without sizing changes on language handoff. */
 html body #root :is(.wf-unified-access,.mk-consumer-access){
  --wf-auth-card-width:26.25rem;
  --wf-auth-card-padding:clamp(1rem,3.5vw,1.5rem);
@@ -102,6 +103,13 @@ html body #root :is(.wf-unified-access,.mk-consumer-access) :is(.ca-login,.wfa-l
  box-sizing:border-box;width:min(100%,var(--wf-auth-card-width))!important;
  min-width:0;max-width:100%!important;height:auto!important;min-height:0!important;
  padding:var(--wf-auth-card-padding)!important;
+}
+html body #root .wf-unified-access>:is(.portal-loading-card,.portal-login-card:has(input[autocomplete=current-password]),.mfa-login-card){
+ height:min(var(--wf-auth-card-height,38rem),100%)!important;overflow-y:auto;overscroll-behavior:contain;
+}
+@media(min-width:821px){html body #root .wf-unified-access{--wf-auth-card-height:42rem}}
+html body #root .wf-unified-access .mfa-panel :is(button,input){
+ transition-property:transform,opacity,box-shadow!important;
 }
 html body #root .wf-unified-access>:is(.ca-login,.wfa-login)>.wf-adaptive-logo-slot{
  width:clamp(108px,30vw,128px)!important;margin:0 0 8px!important;

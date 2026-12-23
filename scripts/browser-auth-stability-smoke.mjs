@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {selectPortalLanguage} from './qa-theme-control.mjs'
 import {createServer,preview} from 'vite'
 import {chromium} from 'playwright'
 const server=process.env.PREVIEW_URL?null:process.env.QA_BUILT?await preview({preview:{host:'127.0.0.1',port:5199,strictPort:true}}):await createServer({server:{host:'127.0.0.1',port:5199,strictPort:true}})
@@ -11,7 +12,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
   const errors=[];page.on('pageerror',e=>errors.push(e.message));let signedIn=false
   await page.addInitScript(theme=>{
-   localStorage.setItem('webfactory-theme-v2',theme)
+   for(const area of ['business','platform'])localStorage.setItem('webfactory-theme-v3-'+area,theme)
    // Synthetic viewport isolates keyboard/toolbar changes without resizing the layout viewport.
    const viewport=new EventTarget();Object.assign(viewport,{height:844,offsetTop:0,scale:1})
    Object.defineProperty(window,'visualViewport',{value:viewport,configurable:true})
@@ -60,10 +61,10 @@ try{
   const mfa=await page.locator('.ca-login').boundingBox()
   for(const key of ['x','y','width','height'])assert(Math.abs(login[key]-mfa[key])<2,`MFA/login ${key} must stay stable`)
   assert(await page.getByRole('button',{name:'Configurar Authenticator',exact:true}).isVisible())
-  await page.locator('.portal-language').getByRole('button',{name:'EN',exact:true}).click()
+  await selectPortalLanguage(page,'en')
   await page.getByRole('heading',{name:'Account security',exact:true}).waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'),'en','MFA locale updates the document')
-  await page.locator('.portal-language').getByRole('button',{name:'ES',exact:true}).click()
+  await selectPortalLanguage(page,'es')
   await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();await page.locator('input[type=email]').waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'),'es','Logout must preserve the selected language')
   await menuTrigger.click();assert.equal(await loginLanguage.isChecked(),false,'Logout must preserve the Spanish switch state')

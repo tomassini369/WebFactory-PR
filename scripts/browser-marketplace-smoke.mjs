@@ -71,9 +71,10 @@ async function checkAccessibility(page){
 try{
  // Published addresses without explicit coordinates remain useful, without inventing pins.
  for(const theme of ['light','dark']){
-  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce',...(engine==='webkit'?{hasTouch:true}:{})})
-  await context.addInitScript(theme=>{localStorage.setItem('webfactory-theme-v2',theme);localStorage.setItem('webfactory-language',theme==='light'?'en':'es')},theme)
+  const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:'UTC',serviceWorkers:'block',reducedMotion:'reduce',...(engine==='webkit'?{hasTouch:true}:{})})
+  await context.addInitScript(theme=>{localStorage.setItem('webfactory-language',theme==='light'?'en':'es')},theme)
   const page=await context.newPage(),tileRequests=[]
+  const now=new Date();now.setUTCHours(theme==='light'?12:21,0,0,0);await page.clock.setFixedTime(now)
   const pointUrl='https://maps.google.com/?q=18.45,-66.1',addressUrl='https://maps.app.goo.gl/qa-location'
   const entries=[
    {slug:'qa-point',name:'QA point',category:'tiendas',municipalities:['Arecibo'],locations:[{id:'point',name:'QA point',address:'Arecibo',mapsUrl:pointUrl,point:{lat:18.45,lng:-66.1}}],services:[],galleryUrls:[]},
@@ -88,6 +89,7 @@ try{
   await page.route('https://tiles.openfreemap.org/**',route=>{tileRequests.push(route.request().url());return route.abort()})
   try{
    await page.goto(origin+'/?municipio=Arecibo#explorar')
+   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme,'Map scenario uses the effective theme')
    const map=page.locator('.wf-directory-map'),toggle=map.locator('.wf-directory-map-toggle')
    await toggle.waitFor()
    assert.equal(await toggle.getAttribute('aria-expanded'),'false')
@@ -102,7 +104,10 @@ try{
    assert.deepEqual((await links.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))).sort(),[pointUrl,addressUrl].sort())
    assert.equal(await links.first().getAttribute('target'),'_blank')
    assert.equal(await links.last().getAttribute('target'),'_blank')
-   await map.locator('.wf-directory-map-box:is([data-map-status=error],[data-map-status=gpu])').waitFor({timeout:20000})
+   const unavailable=map.locator('.wf-directory-map-box:is([data-map-status=error],[data-map-status=gpu])')
+   await unavailable.waitFor({state:'attached',timeout:20000})
+   assert.equal(await unavailable.isVisible(),false,'Unavailable canvas does not reserve blank space')
+   assert(await map.getByRole('status').isVisible(),'Visible fallback guidance replaces the failed canvas')
    assert.equal(await links.count(),2,'Fallback links survive unavailable graphics or tiles')
    await noOverflow(page)
    const styles=tileRequests.filter(url=>url.includes('/styles/'))

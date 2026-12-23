@@ -1,13 +1,13 @@
 import {observePortalUser} from './portal-auth'
 import PortalSceneCopy from './PortalSceneCopy'
 import PortalLoadingCard from './PortalLoadingCard'
-import PortalReturnHome from './PortalReturnHome'
+import {PortalAccessHeader} from './MarketplaceHeader'
 import {usePortalLanguage} from './portal-language'
 import {PortalSessionContext} from './portal-session'
 import { useEffect, useState, type ReactNode } from 'react'
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser'
 import { getUser, logout, onAuthChange, refreshPortalUser, requestPasswordRecovery, type User } from './portal-auth'
-import { AdaptiveLogo, ThemeToggle } from './theme'
+import { AdaptiveLogo } from './theme'
 import './mfa.css'
 
 async function request(action:string, values:Record<string,unknown>={}) {
@@ -62,7 +62,8 @@ export function MfaGate({children,loadingView}:{children:ReactNode;loadingView?:
   if(loading)return loadingView||<PortalLoadingCard lang={lang}/>
   if(failed)return <main className="mfa-screen"><p role="alert">{lang==='es'?'No se pudo comprobar tu sesión.':'Unable to check your session.'}</p><button className="btn" onClick={()=>window.location.reload()}>{lang==='es'?'Intentar de nuevo':'Try again'}</button><a href="/">{lang==='es'?'Volver a WebFactory PR':'Return to WebFactory PR'}</a></main>
   if(!user?.mfa?.required||(user.mfa.verified&&!holdCodes))return <PortalSessionContext.Provider value={user}>{children}</PortalSessionContext.Provider>
-  return <main translate="no" className="ca-page mfa-login-page"><PortalSceneCopy lang={lang}/><section className="ca-login mfa-login-card" key="security"><div className="portal-language"><PortalReturnHome lang={lang}/><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div><AdaptiveLogo alt="WebFactory PR"/><SecurityPanel user={user} lang={lang} onCodes={()=>setHoldCodes(true)} onComplete={async()=>{await refreshPortalUser();setHoldCodes(false)}}/><button className="ca-link" onClick={()=>void logout().catch(()=>setFailed(true))}>{lang==='es'?'Cerrar sesión':'Sign out'}</button></section></main>
+  const admin=/^\/webfactory-admin\/?$/.test(location.pathname)
+  return <main translate="no" className={`${admin?'wfa-login-page':'ca-page'} mfa-login-page wf-unified-access`}><PortalAccessHeader lang={lang} setLang={setLang} restricted/><PortalSceneCopy lang={lang}/><section className={`${admin?'wfa-login':'ca-login'} mfa-login-card`} key="security"><AdaptiveLogo alt="WebFactory PR"/><SecurityPanel user={user} lang={lang} onCodes={()=>setHoldCodes(true)} onComplete={async()=>{await refreshPortalUser();setHoldCodes(false)}}/><button className="ca-link" onClick={()=>void logout().catch(()=>setFailed(true))}>{lang==='es'?'Cerrar sesión':'Sign out'}</button></section></main>
 }
 
 export function MfaSettings({lang,allowDisable=false}:{lang:'es'|'en';allowDisable?:boolean}) {
