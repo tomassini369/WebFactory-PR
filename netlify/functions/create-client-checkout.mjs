@@ -1,3 +1,4 @@
+import {resolveStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import {manualSplit, qrSplit} from '../lib/manual-split.mjs';
 import {audienceDay,linkedVisit} from '../lib/marketplace-audience.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
@@ -128,6 +129,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       items = canonicalCart(site, payload.items, lang);
     }
 
+    const fulfillment=resolveStorefrontFulfillment(site,{kind,kiosk,requested:payload.fulfillment,locationId});
     const inPerson = balanceBooking ? false : kind === "booking"
       ? site.paymentRules?.bookingPayment === "in_person"
       : kiosk ? payload.paymentProvider === 'in_person' : site.paymentRules?.productPayment === "in_person";
@@ -167,6 +169,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     const originVisit=!kiosk&&await linkedVisit(clientCommerceStore(),site.siteId,payload.marketplaceVisit).catch(()=>null);
     let record = {
       ...(originVisit?{marketplaceOrigin:{source:originVisit.source,promotion:originVisit.promotion}}:{}),
+      ...(fulfillment?{fulfillment}:{}),
       transactionId, siteId: site.siteId, kind, customer, items, locationId, locationName: selectedLocation?.name || "", holdId: hold?.holdId || "",
       ...(series?{seriesId:series.id,seriesOccurrence:series.occurrence}:{}),
       serviceId: balanceBooking?.serviceId || hold?.serviceId || "", employeeId: balanceBooking?.employeeId || hold?.employeeId || "", start: hold?.start || "", end: hold?.end || "",
