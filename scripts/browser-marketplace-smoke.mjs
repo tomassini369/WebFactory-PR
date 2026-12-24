@@ -289,7 +289,7 @@ try{
     assert(await expanded.locator('.maplibregl-ctrl-attrib a').filter({hasText:'OpenStreetMap'}).isVisible(),'Attribution remains visible with navigation sheet')
     assert(await expanded.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Fullscreen with navigation sheet never scrolls')
     assert(await sheet.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Route panel content fits without scrolling')
-    await page.waitForFunction(()=>{const pin=document.querySelector('.wf-map-fullscreen[open] .wf-directory-pin')?.getBoundingClientRect(),zoom=document.querySelector('.wf-map-fullscreen[open] .maplibregl-ctrl-top-right')?.getBoundingClientRect();return pin&&zoom&&(pin.right<=zoom.left||pin.bottom<=zoom.top||pin.top>=zoom.bottom)},null,{timeout:10000})
+    await page.waitForFunction(()=>{const pin=document.querySelector('.wf-map-fullscreen[open] .wf-directory-pin')?.getBoundingClientRect(),zoom=document.querySelector('.wf-map-fullscreen[open] .maplibregl-ctrl-top-right')?.getBoundingClientRect(),tools=document.querySelector('.wf-map-fullscreen[open] .wf-map-tools')?.getBoundingClientRect();return pin&&zoom&&tools&&(pin.right<=zoom.left||pin.bottom<=zoom.top||pin.top>=zoom.bottom)&&pin.top>=tools.bottom},null,{timeout:10000})
     await page.screenshot({path:artifact+'/maritime-route-'+theme+'-'+engine+'.png'})
     await sheet.locator('.wf-route-next').click()
     assert.equal(await sheet.locator('.wf-route-ferry-action').count(),1)
