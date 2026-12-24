@@ -29,10 +29,17 @@ the candidate's existing workflows, tests and unrelated changes.
   live design contract, mobile viewport and functional previews. The catalog now
   consumes the native registry for independent base-style filtering and default
   commercial feature descriptions; browser verification is required for release.
-- [ ] Define a versioned, data-only composition schema whose IDs resolve to
+- [x] Define a versioned, data-only composition schema whose IDs resolve to
   explicitly implemented code-owned renderers; validate semantic compatibility,
   deduplicate sections, enforce permissions independently and pin revisions
   for existing tenants. No arbitrary executable payloads.
+  Internal candidate contract: `shared/template-composition.mjs` validates the
+  exact version/base, unique compatible section slots, pinned resource IDs and
+  source provenance; the initial three candidates reuse the existing luxury or
+  minimal story section and luxury gallery. This is a validated contract, not
+  an activated tenant or Factory AI feature. The manifest stays out of draft
+  and publication requests until the shared renderer and all write paths use
+  it end to end. Legacy pages remain unchanged.
 - [ ] Extend shared renderer, editor, preview, Builder, publication and Factory AI
   to resolve approved components/animations and preserve independent business
   features. Demonstrate real multi-template composition in a fixture and
@@ -76,3 +83,26 @@ registration. This requirement also applies to downloaded third-party designs.
 
 No paid subscription, new infrastructure, publishing or provider credential
 is authorized by this roadmap itself.
+
+### Internal v1 composition fixture (not yet enabled)
+A Northline Barber base can be validated with the Balance Wellness minimal
+story section and the Isla Living luxury gallery:
+
+```json
+{
+  "schemaVersion": 1,
+  "revision": "native-sections-v1",
+  "baseTemplateSlug": "northline-barber",
+  "selections": [
+    {"slot":"about","resourceId":"about-minimal-v1","sourceTemplateSlug":"balance-wellness"},
+    {"slot":"gallery","resourceId":"gallery-luxury-v1","sourceTemplateSlug":"isla-living"}
+  ]
+}
+```
+
+The resolver returns only the fixed story/gallery renderer keys and native
+style identifiers. It does not import the source template's text, images,
+catalog, employees, credentials, palette, payment choices or reservation rules.
+The next step is section-scoped visual rendering, including CSS isolation
+against the base style, then draft-to-publication and redesign integration
+and browser proof. Resource IDs/revisions must remain stable after activation.
