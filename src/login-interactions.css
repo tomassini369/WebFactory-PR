@@ -107,7 +107,7 @@ html body #root :is(.wf-unified-access,.mk-consumer-access) :is(.ca-login,.wfa-l
 html body #root .wf-unified-access>:is(.portal-loading-card,.portal-login-card:has(input[autocomplete=current-password]),.mfa-login-card){
  height:min(var(--wf-auth-card-height,38rem),100%)!important;overflow-y:auto;overscroll-behavior:contain;
 }
-@media(min-width:821px){html body #root .wf-unified-access{--wf-auth-card-height:40rem}}
+@media(min-width:821px){html body #root .wf-unified-access{--wf-auth-card-height:40rem;--wf-auth-card-padding:1.25rem;--wf-auth-form-gap:10px}}
 html body #root .wf-unified-access .mfa-panel :is(button,input){
  transition-property:transform,opacity,box-shadow!important;
 }

@@ -1,3 +1,4 @@
+import {BUSINESS_WEEK,daySchedule,isBusinessTime} from '../../shared/business-hours.mjs';
 import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
 import {audienceDay} from './marketplace-audience.mjs';
 import {normalizeConsumerPhone} from './consumer-contact.mjs';
@@ -22,12 +23,23 @@ function categoryFor(site){
 function addressTowns(address){
  return municipalities.filter(town=>new RegExp(`(?:^|[^a-z])${fold(town)}(?:$|[^a-z])`).test(fold(address)));
 }
+// Only the already-public business and branch schedules, never employee/calendar data.
+function directoryHours(general,branch){
+ return Object.fromEntries(BUSINESS_WEEK.flatMap(({en})=>{
+  const windows=[daySchedule(general,en),daySchedule(branch,en)].filter(Boolean);
+  if(!windows.length)return [];
+  if(windows.some(window=>window.enabled===false))return [[en,{enabled:false}]];
+  if(windows.some(window=>window.enabled!==true||!isBusinessTime(window.open)||!isBusinessTime(window.close)))return [];
+  const open=windows.map(window=>window.open).sort().at(-1),close=windows.map(window=>window.close).sort()[0];
+  return [[en,open<close?{enabled:true,open,close}:{enabled:false}]];
+ }));
+}
 export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  if(!discoverableSite(site))return null;
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
  const sourceLocations=b.locations.length?b.locations:(b.mapsUrl||b.address)?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl}]:[];
- const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=publicBusinessPoint(mapsUrl);return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,...(point?{point}:{})}});
+ const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=publicBusinessPoint(mapsUrl);return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,hours:directoryHours(pub.hours,l.hours),...(point?{point}:{})}});
  const mainTowns=addressTowns(b.address);
  const towns=municipalities.filter(town=>locations.some(l=>l.municipalities.includes(town))||mainTowns.includes(town));
  const category=categoryFor(site);

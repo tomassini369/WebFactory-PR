@@ -6,6 +6,13 @@ import {consumerRegistration} from './consumer-registration.mjs';
 import {authorizeSiteUser} from './client-auth.mjs';
 const site=(patch={})=>({siteId:'test-business',slug:'test-business',status:'active',business:{name:'Directory test business',category:'Barbería',locations:[{name:'Local',address:'Arecibo, PR',mapsUrl:'https://maps.google.com/?q=Arecibo'}]},servicePlan:{billingModel:'complimentary'},members:[{email:'private@example.invalid',role:'owner'}],googleCalendar:{refreshToken:'SECRET'},businessEmail:{refreshToken:'SECRET'},catalog:[{id:'service',name:'Published service',price:20,active:true},{id:'hidden',active:false}],...patch});
 function memory(){const data=new Map();let rev=0;return {data,get:async key=>data.get(key)?.data||null,getWithMetadata:async key=>data.get(key)||null,setJSON:async(key,value,options)=>{const old=data.get(key);if(options.onlyIfNew&&old||options.onlyIfMatch&&old?.etag!==options.onlyIfMatch)return {modified:false};data.set(key,{data:structuredClone(value),etag:String(++rev)});return {modified:true}}}}
+test('directory exposes only public effective branch hours with no fabricated schedule',()=>{
+ const business=site({hours:{Lunes:{enabled:true,open:'09:00',close:'17:00',privateNote:'SECRET'},Tuesday:{enabled:false},Friday:{enabled:true,open:'invalid',close:'18:00'}},business:{name:'Test',locations:[{id:'branch',name:'Branch',address:'Arecibo',hours:{Monday:{enabled:true,open:'10:00',close:'16:00'},Wednesday:{enabled:true,open:'08:00',close:'12:00'},Thursday:{enabled:false}}}]}})
+ const hours=directoryEntry(business).locations[0].hours
+ assert.deepEqual(hours,{Monday:{enabled:true,open:'10:00',close:'16:00'},Tuesday:{enabled:false},Wednesday:{enabled:true,open:'08:00',close:'12:00'},Thursday:{enabled:false}})
+ assert(!JSON.stringify(hours).includes('SECRET'))
+ assert.deepEqual(directoryEntry(site()).locations[0].hours,{})
+})
 test('directory publishes only eligible storefronts and a strict public allowlist',()=>{
  const entry=directoryEntry(site());assert.equal(entry.name,'Directory test business');assert.deepEqual(entry.municipalities,['Arecibo']);assert.equal(entry.category,'barberias');assert.equal(entry.services.length,1);
  assert(!JSON.stringify(entry).includes('SECRET'));for(const key of ['siteId','members','settings','employees','servicePlan','googleCalendar','businessEmail','paymentRules'])assert.equal(key in entry,false);

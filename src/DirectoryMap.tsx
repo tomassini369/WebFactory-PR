@@ -11,6 +11,7 @@ import {nearbyRadii} from '../shared/marketplace-nearby.mjs'
 import './directory-map.css'
 
 type Pin={key:string;row:ExploreRow;location:ExploreLocation;lat:number;lng:number}
+type MapRuntime={refreshPins:()=>void;syncGps:()=>void;resize:()=>void}
 const source='wf-directory-points',cluster='wf-directory-clusters',leaves='wf-directory-unclustered'
 const iconPath={store:'M3 9l2-5h14l2 5v3a3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-4-2V9m2 5v7h14v-7m-9 7v-5h4v5',ad:'M3 11v3h4l10 5V5L7 10H3v1m4 3 2 6h3l-2-5m10-5 2-2m-2 7 2 2'}
 export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{rows:ExploreRow[];lang:'en'|'es';nearby?:boolean;nearbyControl?:NearbyDiscovery}){
@@ -36,10 +37,13 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
   if(selectedMarker&&wasExpanded)requestAnimationFrame(()=>{card.current?.focus({preventScroll:true});card.current?.scrollIntoView({block:'nearest',behavior:'instant'})})
   else if(wasExpanded)requestAnimationFrame(()=>expandButton.current?.focus({preventScroll:true}))
  }
+ const runtime=useRef<MapRuntime|null>(null)
  const [status,setStatus]=useState<'loading'|'ready'|'error'|'gpu'>('loading'),[selected,setSelected]=useState<string|null>(null)
  const pins=useMemo<Pin[]>(()=>rows.flatMap(row=>row.locations.flatMap((location,i)=>validPuertoRicoPoint(location.point)?[{key:row.key+':'+(location.id||i),row,location,...location.point}]:[])),[rows])
- const dataKey=JSON.stringify(pins.map(p=>[p.key,p.lng,p.lat,p.row.name,!!p.row.sponsored]))
+ const dataKey=JSON.stringify(pins.map(p=>[p.key,p.lng,p.lat,p.row.name,!!p.row.sponsored,p.row.markerImage]))
  const currentPins=useRef(pins);currentPins.current=pins
+ const gps=nearbyControl?.search||null,gpsKey=gps?JSON.stringify([gps.point.lat,gps.point.lng,gps.radius]):''
+ const currentGps=useRef(gps);currentGps.current=gps
  const activePin=pins.find(p=>p.key===selected)||pins[0]
  const hasUnmapped=rows.some(row=>!row.locations.length||row.locations.some(location=>!validPuertoRicoPoint(location.point)))
  const availableCards=rows.flatMap(row=>row.locations.length?row.locations.map((location,i)=><ExploreCard key={row.key+':'+i} row={row} location={location} lang={lang} selected/>):[<ExploreCard key={row.key} row={row} lang={lang}/>])
@@ -48,7 +52,8 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
   if(!container.current)return
   const target=container.current
   let active=true,map:MapInstance|undefined
-  const markers=new Map<string,MarkerInstance>()
+  const markers=new Map<string,MarkerInstance>(),seenPins=new Set<string>()
+  let userMarker:MarkerInstance|undefined
   setStatus('loading');setSelected(key=>currentPins.current.some(pin=>pin.key===key)?key:null)
   const timeout=window.setTimeout(()=>{if(active)setStatus(s=>s==='loading'?'error':s)},15000)
   void Promise.all([import('maplibre-gl'),import('maplibre-gl/dist/maplibre-gl.css')]).then(([lib])=>{
@@ -58,16 +63,51 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
    const current=map
    current.addControl(new lib.NavigationControl({showCompass:false}),'top-right')
    current.addControl(new lib.AttributionControl({compact:false}),'bottom-right')
-   // MapLibre's default trackResize observes the unchanged canvas container as the portal moves.
-   const initialPins=groupPublicPins(currentPins.current)
-   const byKey=new Map(initialPins.map(group=>[group.key,group]))
-   const bounds=new lib.LngLatBounds()
-   initialPins.forEach(pin=>bounds.extend([pin.lng,pin.lat]))
-   if(initialPins.length===1)current.jumpTo({center:[initialPins[0].lng,initialPins[0].lat],zoom:13})
-   else if(initialPins.length>1)current.fitBounds(bounds,{padding:48,maxZoom:14,duration:0})
+   let groups=groupPublicPins(currentPins.current),byKey=new Map(groups.map(group=>[group.key,group]))
+   const features=()=>({type:'FeatureCollection' as const,features:groups.map(p=>({type:'Feature' as const,properties:{key:p.key,listing_count:p.pins.length},geometry:{type:'Point' as const,coordinates:[p.lng,p.lat]}}))})
+   const padding=()=>Math.min(48,Math.floor(Math.min(target.clientWidth,target.clientHeight)/4))
+   function fitListings(){
+    const bounds=new lib.LngLatBounds()
+    groups.forEach(pin=>bounds.extend([pin.lng,pin.lat]))
+    if(groups.length===1)current.jumpTo({center:[groups[0].lng,groups[0].lat],zoom:13})
+    else if(groups.length>1)current.fitBounds(bounds,{padding:padding(),maxZoom:14,duration:0})
+    else current.jumpTo({center:[-66.45,18.22],zoom:8})
+   }
+   function fitGps(){
+    const search=currentGps.current
+    if(!search)return
+    const {lat,lng}=search.point
+    // Fit the visitor's chosen radius, independently of published businesses.
+    // Only map tile indices leave the browser; the point is never sent to our API.
+    const dy=search.radius/69,dx=dy/Math.max(.01,Math.cos(lat*Math.PI/180))
+    const low=Math.max(-85.051129,Math.min(85.051129,lat-dy)),high=Math.max(-85.051129,Math.min(85.051129,lat+dy))
+    current.fitBounds([[lng-dx,low],[lng+dx,high]],{padding:padding(),maxZoom:15,duration:0})
+   }
+   function syncGps(){
+    const search=currentGps.current
+    if(!search){userMarker?.remove();userMarker=undefined;fitListings();return}
+    if(!userMarker){
+     const dot=document.createElement('span');dot.className='wf-map-user-dot';dot.setAttribute('role','img');dot.setAttribute('aria-label',es?'Mi ubicación GPS':'My GPS location')
+     userMarker=new lib.Marker({element:dot,anchor:'center'}).setLngLat([search.point.lng,search.point.lat]).addTo(current)
+    }else userMarker.setLngLat([search.point.lng,search.point.lat])
+    fitGps()
+   }
+   // One canvas and one source, even when filtering changes which pins are visible.
+   function refreshPins(){
+    groups=groupPublicPins(currentPins.current);byKey=new Map(groups.map(group=>[group.key,group]))
+    if(current.getSource(source)){
+     for(const marker of markers.values())marker.remove()
+     markers.clear()
+     ;(current.getSource(source) as GeoJSONSource).setData(features())
+    }
+    if(!currentGps.current)fitListings()
+   }
+   runtime.current={refreshPins,syncGps,resize:()=>{current.resize();if(currentGps.current)fitGps()}}
+   syncGps()
    current.once('load',()=>{
     if(!active)return
-    current.addSource(source,{type:'geojson',data:{type:'FeatureCollection',features:initialPins.map(p=>({type:'Feature',properties:{key:p.key,listing_count:p.pins.length},geometry:{type:'Point',coordinates:[p.lng,p.lat]}}))},cluster:true,clusterRadius:48,clusterMaxZoom:17,clusterProperties:{listing_count:["+",["get","listing_count"]] }})
+    groups=groupPublicPins(currentPins.current);byKey=new Map(groups.map(group=>[group.key,group]))
+    current.addSource(source,{type:'geojson',data:features(),cluster:true,clusterRadius:48,clusterMaxZoom:17,clusterProperties:{listing_count:["+",["get","listing_count"] ]}})
     current.addLayer({id:cluster,type:'circle',source,filter:['has','point_count'],paint:{'circle-radius':1,'circle-opacity':0}})
     current.addLayer({id:leaves,type:'circle',source,filter:['!',['has','point_count']],paint:{'circle-radius':1,'circle-opacity':0}})
     const updateMarkers=()=>{
@@ -91,20 +131,32 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
       if(markers.has(key))continue
       const button=document.createElement('button');button.type='button';button.className='wf-directory-pin';button.dataset.sponsored=String(group.pins.every(p=>p.row.sponsored));button.dataset.grouped=String(group.pins.length>1)
       button.setAttribute('aria-label',group.pins.length>1?(es?group.pins.length+' resultados en esta ubicación':group.pins.length+' results at this location'):pin.row.name+' · '+(pin.location.name||pin.location.address))
-      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','21');svg.setAttribute('height','21');svg.setAttribute('aria-hidden','true')
-      const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',pin.row.sponsored?iconPath.ad:iconPath.store);path.setAttribute('stroke','currentColor');path.setAttribute('fill','none');path.setAttribute('stroke-width','1.8');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);button.append(svg)
-      if(group.pins.length>1){button.textContent=String(group.pins.length)}
+      const face=document.createElement('span');face.className='wf-pin-face';face.setAttribute('aria-hidden','true')
+      if(!seenPins.has(key)){face.dataset.arriving='true';seenPins.add(key)}
+      if(group.pins.length>1)face.textContent=String(group.pins.length)
+      else{
+       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','21');svg.setAttribute('height','21');svg.setAttribute('aria-hidden','true')
+       const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',pin.row.sponsored?iconPath.ad:iconPath.store);path.setAttribute('stroke','currentColor');path.setAttribute('fill','none');path.setAttribute('stroke-width','1.8');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);face.append(svg)
+       if(pin.row.markerImage){
+        const image=document.createElement('img');image.alt='';image.decoding='async';image.draggable=false
+        image.addEventListener('error',()=>image.remove(),{once:true});image.src=pin.row.markerImage;face.append(image)
+       }
+      }
+      button.append(face)
       button.addEventListener('click',()=>{setSelected(pin.key);collapseMap(true)})
       markers.set(key,new lib.Marker({element:button,anchor:'bottom'}).setLngLat([pin.lng,pin.lat]).addTo(current))
      }
      for(const [key,marker] of markers)if(!shown.has(key)){marker.remove();markers.delete(key)}
     }
     current.on('idle',updateMarkers);current.on('moveend',updateMarkers)
-    setStatus('ready');window.clearTimeout(timeout)
+    syncGps();setStatus('ready');window.clearTimeout(timeout)
    })
   }).catch(()=>{if(active)setStatus('error')})
-  return()=>{active=false;window.clearTimeout(timeout);for(const marker of markers.values())marker.remove();map?.remove()}
- },[dataKey,theme,lang])
+  return()=>{active=false;runtime.current=null;window.clearTimeout(timeout);userMarker?.remove();for(const marker of markers.values())marker.remove();map?.remove()}
+ },[theme,lang])
+ useEffect(()=>{setSelected(key=>currentPins.current.some(pin=>pin.key===key)?key:null);runtime.current?.refreshPins()},[dataKey])
+ useEffect(()=>{runtime.current?.syncGps()},[gpsKey])
+ useLayoutEffect(()=>{const frame=requestAnimationFrame(()=>runtime.current?.resize());return()=>cancelAnimationFrame(frame)},[expanded])
  return <section className="wf-directory-map" data-map-stage={status} data-has-pins={!!pins.length} aria-label={es?'Mapa de negocios':'Business map'}>
   <div className="wf-directory-map-panel">
    <div ref={inlineHost} className="wf-map-inline-slot" />
@@ -113,13 +165,14 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
     <div ref={fullHost} className="wf-map-full-slot"/>
    </dialog>
    {createPortal(<div className="wf-directory-map-stage"><div className="wf-directory-map-box" data-map-status={status} data-pin-count={pins.length} ref={container} aria-label={es?'Mapa interactivo de Puerto Rico':'Interactive map of Puerto Rico'}/>
-    {(status==='ready'||status==='loading')&&<div className="wf-map-tools">
+    {(status==='ready'||status==='loading'||nearbyControl)&&<div className="wf-map-tools">
      {status==='ready'&&!expanded&&<button ref={expandButton} type="button" className="wf-map-expand" onClick={expandMap} aria-label={es?'Ampliar mapa a pantalla completa':'Expand map to full screen'}><Maximize2 size={18} aria-hidden="true"/><span>{es?'Ampliar':'Expand'}</span></button>}
      {nearbyControl&&<button type="button" className="wf-map-gps" aria-pressed={Boolean(nearbyControl.search)} disabled={nearbyControl.pending} aria-label={nearbyControl.search?(es?'Desactivar GPS':'Turn off GPS'):(es?'Buscar cerca de mi ubicación (GPS)':'Find near my location (GPS)')} onClick={nearbyControl.search?nearbyControl.clear:nearbyControl.request}><LocateFixed size={18} aria-hidden="true"/><span>{nearbyControl.pending?(es?'Localizando…':'Locating…'):nearbyControl.search?(es?'GPS activo':'GPS on'):(es?'Mi ubicación (GPS)':'My location (GPS)')}</span></button>}
      {expanded&&nearbyControl?.search&&<select className="wf-map-radius" aria-label={es?'Radio de búsqueda en millas':'Search radius in miles'} value={nearbyControl.search.radius} onChange={event=>nearbyControl.setRadius(Number(event.target.value))}>{nearbyRadii.map(radius=><option key={radius} value={radius}>{radius} mi</option>)}</select>}
      {expanded&&nearbyControl?.error&&<p className="wf-map-gps-notice" role="status">{nearbyControl.error==='denied'?(es?'GPS no autorizado.':'GPS denied.'):nearbyControl.error==='timeout'?(es?'GPS tardó demasiado. Intenta nuevamente.':'GPS timed out. Try again.'):(es?'GPS no disponible.':'GPS unavailable.')}</p>}
     </div>}
-    {status==='ready'&&<><div className="wf-map-legend"><span><i><Store size={13}/></i>{es?'Negocio':'Business'}</span><span><i><Megaphone size={13}/></i>{es?'Patrocinado':'Sponsored'}</span>{!expanded&&pins.length>0&&hasUnmapped&&<button type="button" className="wf-map-available-trigger" onClick={()=>availableDialog.current?.showModal()} aria-label={es?'Ver ubicaciones disponibles':'View available locations'}><List size={16}/>{es?'Ubicaciones':'Locations'}</button>}</div></>}
+    {status==='ready'&&<><div className="wf-map-legend"><span><i><Store size={13}/></i>{es?'Negocio':'Business'}</span><span><i><Megaphone size={13}/></i>{es?'Patrocinado':'Sponsored'}</span>{expanded&&gps&&<span className="wf-map-gps-key"><i aria-hidden="true"/>{es?'Mi ubicación':'My location'}</span>}{!expanded&&pins.length>0&&hasUnmapped&&<button type="button" className="wf-map-available-trigger" onClick={()=>availableDialog.current?.showModal()} aria-label={es?'Ver ubicaciones disponibles':'View available locations'}><List size={16}/>{es?'Ubicaciones':'Locations'}</button>}</div></>}
+    {expanded&&gps&&!pins.length&&status==='ready'&&<p className="wf-map-empty-notice" role="status">{es?'No hay negocios con ubicación publicada en este radio.':'No businesses with published locations in this radius.'}</p>}
     {expanded&&status!=='ready'&&<p role="status" className="wf-map-expanded-notice">{status==='loading'?(es?'Cargando mapa…':'Loading map…'):(es?'Mapa no disponible. Reduce el mapa para ver las ubicaciones.':'Map unavailable. Minimize the map to see locations.')}</p>}
    </div>,host)}
    {status!=='ready'&&<p role="status">{status==='loading'?(es?'Cargando mapa…':'Loading map…'):status==='gpu'?(es?'El navegador no admite los gráficos del mapa. Usa las ubicaciones disponibles.':'This browser cannot render map graphics. Use the available locations.'):(es?'El mapa no está disponible. Usa las ubicaciones disponibles.':'Map unavailable. Use the available locations.')}</p>}

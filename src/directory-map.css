@@ -21,12 +21,25 @@
 .wf-explore-primary{background:var(--wf-explore-blue);color:#fff!important;box-shadow:inset 0 1px 3px #50b8f58c,0 2px 5px #015baa25}
 .wf-explore-card .wf-directions-trigger{background:var(--mk-canvas);border-color:var(--mk-control);color:var(--mk-text)}
 .wf-explore-card :is(a,button):focus-visible,.wf-map-available summary:focus-visible{outline:2px solid #168fe1;outline-offset:2px}
-.wf-directory-map{min-width:0;color:var(--mk-text)}
-.wf-directory-map-panel{min-width:0;border:1px solid var(--mk-line);border-radius:14px;overflow:hidden;background:var(--mk-surface)}
-.wf-directory-map-stage{position:relative}
+.wf-directory-map{min-width:0;width:100%;color:var(--mk-text)}
+.wf-directory-map-panel{min-width:0;width:100%;box-sizing:border-box;border:0;border-radius:0;background:var(--mk-surface)}
+.wf-directory-map-stage{position:relative;width:100%;min-width:0}
 .wf-directory-map-box{height:clamp(295px,43dvh,520px);min-width:0;width:100%;background:var(--mk-canvas)}
-.wf-directory-pin{height:44px;width:44px;border:2px solid #fff;background:#0065b5;color:#fff;border-radius:50% 50% 50% 9px;transform-origin:center;box-shadow:0 2px 8px #0005;cursor:pointer;display:grid;place-items:center;line-height:1;clip-path:none}
-.wf-directory-pin[data-sponsored=true]{background:#956400}
+/* MapLibre owns the marker transform. Animate only its contained, round photo. */
+.wf-directory-pin{--wf-pin-ring:#0065b5;width:48px;height:58px;border:0;padding:0;background:transparent;color:#fff;cursor:pointer;display:grid;place-items:start center;line-height:1;overflow:visible}
+.wf-directory-pin[data-sponsored=true]{--wf-pin-ring:#bd8b00}
+.wf-pin-face{position:relative;isolation:isolate;width:48px;height:48px;box-sizing:border-box;border:3px solid var(--wf-pin-ring);outline:2px solid #fff;outline-offset:0;border-radius:50%;background:var(--wf-pin-ring);display:grid;place-items:center;color:#fff;box-shadow:0 3px 7px #0005;font:750 1rem/1 system-ui,sans-serif}
+.wf-pin-face::after{content:"";position:absolute;z-index:-1;left:50%;bottom:-10px;width:16px;height:16px;background:var(--wf-pin-ring);border:solid #fff;border-width:0 2px 2px 0;transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px 0}
+.wf-pin-face img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;border-radius:50%;background:var(--wf-pin-ring)}
+.wf-directory-pin[data-grouped=true] .wf-pin-face::after{display:none}
+.wf-directory-pin[data-grouped=true]{height:48px}
+@media(prefers-reduced-motion:no-preference){
+ .wf-pin-face[data-arriving=true]{animation:wf-pin-drop .48s cubic-bezier(.22,.8,.24,1) both}
+}
+@keyframes wf-pin-drop{0%{transform:translateY(-30px);opacity:0}58%{transform:translateY(0);opacity:1}76%{transform:translateY(-7px)}100%{transform:translateY(0);opacity:1}}
+.wf-map-user-dot{width:22px;height:22px;border:3px solid #fff;border-radius:50%;box-sizing:border-box;background:#168fe1;box-shadow:0 0 0 7px #168fe149,0 2px 5px #0005;pointer-events:none;z-index:1}
+.wf-map-legend .wf-map-gps-key i{width:13px;height:13px;background:#168fe1;border:2px solid #fff;outline:1px solid #168fe1;box-sizing:border-box}
+.wf-map-empty-notice{flex:none;margin:0;padding:6px 12px;background:var(--mk-surface);color:var(--mk-muted);font-size:.78rem;border-top:1px solid var(--mk-line)}
 .wf-map-legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--mk-surface);color:var(--mk-text);border-top:1px solid var(--mk-line);padding:6px 10px;font-size:.72rem;font-weight:650}
 .wf-map-legend span{display:flex;align-items:center;gap:4px}
 .wf-map-legend i{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#0065b5;color:#fff}
@@ -39,7 +52,6 @@
 @media(max-width:365px){.wf-explore-card{grid-template-columns:60px minmax(0,1fr);gap:8px}.wf-explore-photo{width:60px;height:68px}.wf-explore-actions{grid-column:1/-1;display:flex;justify-content:flex-end}.wf-explore-actions>*{flex:1}.wf-explore-card .wf-directions-trigger{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.wf-explore-switch::before{transition:none}}
 @media(forced-colors:active){.wf-explore-switch .factory-radio input:checked+.factory-radio-name{background:Highlight;color:HighlightText;forced-color-adjust:none}}
-.wf-directory-pin[data-grouped=true]{font:700 1rem/1 system-ui,sans-serif;border-radius:50%}
 .wf-map-alternatives{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0}
 .wf-map-alternatives button{display:flex;align-items:center;gap:5px;flex:none;min-height:44px;max-width:240px;padding:5px 10px;border:1px solid var(--mk-control);border-radius:10px;background:var(--mk-canvas);color:var(--mk-text);font:inherit;font-size:.8rem;text-align:left}
 .wf-map-alternatives button[aria-pressed=true]{border-color:#168fe1;box-shadow:inset 0 0 0 1px #168fe1}
@@ -52,6 +64,7 @@
 /* Fullscreen is a native top-layer dialog, not a second map or an iOS Fullscreen API dependency. */
 .wf-map-expand,.wf-map-gps,.wf-map-radius,.wf-map-fullscreen-bar button{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px;background:var(--mk-surface);color:var(--mk-text);border:1px solid var(--mk-control);border-radius:10px;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
 .wf-map-tools{position:absolute;top:10px;inset-inline-start:10px;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:calc(100% - 70px);pointer-events:none}
+.wf-directory-map-stage:has(.wf-directory-map-box:is([data-map-status=error],[data-map-status=gpu])) .wf-map-tools{position:static;max-width:100%;padding:6px 10px}
 .wf-map-tools>*{pointer-events:auto;box-shadow:0 2px 7px #0003}
 .wf-map-tools :is(button,select){box-sizing:border-box;min-width:44px;min-height:44px}
 .wf-map-gps svg{flex:none;color:var(--mk-search-icon,#0065b5)}
@@ -73,8 +86,11 @@
 .wf-directory-map-box .maplibregl-ctrl-group button,.wf-location-map .maplibregl-ctrl-group button{width:44px;height:44px}
 html:not([data-wf-theme=light]) :is(.wf-directory-map-box,.wf-location-map) .maplibregl-ctrl-group{background:#232a35;border-color:#536073}
 html:not([data-wf-theme=light]) :is(.wf-directory-map-box,.wf-location-map) .maplibregl-ctrl-icon{filter:invert(1)}
-:is(.wf-directory-map-box,.wf-location-map) .maplibregl-ctrl-attrib{max-width:100%;white-space:normal;line-height:1.35;font-size:10px;padding:3px 5px;margin:0;background:var(--mk-surface,#f6f9fe);color:var(--mk-text,#102237)}
+:is(.wf-directory-map-box,.wf-location-map) .maplibregl-ctrl-attrib{max-width:100%;box-sizing:border-box;white-space:normal;line-height:1.35;font-size:10px;padding:3px 5px;margin:0;background:var(--mk-surface,#f6f9fe);color:var(--mk-text,#102237)}
 :is(.wf-directory-map-box,.wf-location-map) .maplibregl-ctrl-attrib a{color:inherit;text-decoration:underline}
+/* Attribution must fit the map on the smallest screens without clipping any provider link. */
+.wf-directory-map-box .maplibregl-ctrl-bottom-right{max-width:100%}
+.wf-directory-map-box .maplibregl-ctrl-attrib-inner{white-space:normal;overflow-wrap:anywhere}
 html:not([data-wf-theme=light]) :is(.wf-directory-map-box,.wf-location-map) .maplibregl-ctrl-attrib{background:#232a35;color:#f4f7fc}
 
 .wf-map-available-trigger{margin-inline-start:auto;display:flex;align-items:center;gap:5px;min-height:44px;border:1px solid var(--mk-control);border-radius:9px;padding-inline:7px;background:var(--mk-canvas);color:var(--mk-text);font:inherit;cursor:pointer}

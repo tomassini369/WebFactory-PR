@@ -17,7 +17,7 @@ export function useNearbyDiscovery(scope?:string|null){
    const point={lat:position.coords.latitude,lng:position.coords.longitude}
    if(!validVisitorPoint(point)){fail('unavailable');return}
    setSearch({point,radius:5});setPending(false)
-  },reason=>fail(reason.code===1?'denied':reason.code===3?'timeout':'unavailable'),{enableHighAccuracy:false,maximumAge:60000,timeout:12000})}catch{fail('unavailable')}
+  },reason=>fail(reason.code===1?'denied':reason.code===3?'timeout':'unavailable'),{enableHighAccuracy:true,maximumAge:0,timeout:15000})}catch{fail('unavailable')}
  }
  function setRadius(radius:number){if(nearbyRadii.includes(radius))setSearch(current=>current?{...current,radius}:null)}
  return {search,pending,error,request,clear,setRadius}
