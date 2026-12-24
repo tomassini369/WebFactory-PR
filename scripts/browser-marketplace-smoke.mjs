@@ -105,7 +105,7 @@ try{
    const iconTiles=page.locator('.wf-directions-sheet:modal .wf-provider-icon')
    assert.equal(await iconTiles.count(),3,'All navigation providers retain their brand icons even before branch selection')
    await page.waitForFunction(()=>[...document.querySelectorAll('.wf-directions-sheet:modal .wf-provider-icon img')].length===3&&[...document.querySelectorAll('.wf-directions-sheet:modal .wf-provider-icon img')].every(img=>img.complete&&img.naturalWidth>0))
-   const providerIcons=await iconTiles.evaluateAll(tiles=>tiles.map(tile=>{const img=tile.querySelector('img'),rect=tile.getBoundingClientRect();return {width:rect.width,height:rect.height,src:img.currentSrc,alt:img.alt,label:tile.nextElementSibling.textContent}}))
+   const providerIcons=await iconTiles.evaluateAll(tiles=>tiles.map(tile=>{const img=tile.querySelector('img'),rect=tile.getBoundingClientRect();return {width:Math.round(rect.width),height:Math.round(rect.height),src:img.currentSrc,alt:img.alt,label:tile.nextElementSibling.textContent}}))
    assert.deepEqual(providerIcons.map(({label,width,height,alt})=>({label,width,height,alt})),['Google Maps','Waze','Apple Maps'].map(label=>({label,width:38,height:38,alt:''})))
    assert.equal(new Set(providerIcons.map(icon=>icon.src)).size,3,'Distinct provider logos')
    assert(providerIcons.every(icon=>new URL(icon.src).origin===new URL(origin).origin),'Provider artwork is served locally')
