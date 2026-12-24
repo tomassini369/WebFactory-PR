@@ -21,3 +21,16 @@ export function navigationDestinations({point,mapsUrl,address}={}){
  if(!url&&typeof address==='string'&&address.trim())url='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(address.trim());
  return url?[{provider:'google',url}]:[];
 }
+
+// Co-located business and sponsored listings remain separate choices, even at max zoom.
+export function groupPublicPins(pins){
+ const groups=new Map();
+ for(const pin of pins){
+  if(!validPuertoRicoPoint(pin))continue;
+  const key=pin.lat.toFixed(6)+','+pin.lng.toFixed(6);
+  const group=groups.get(key);
+  if(group)group.pins.push(pin);
+  else groups.set(key,{key,lat:pin.lat,lng:pin.lng,pins:[pin]});
+ }
+ return [...groups.values()];
+}

@@ -35,3 +35,5 @@ html:has(.wf-directions-sheet:modal){overflow:hidden}
 .wf-location-dialog .wf-location-confirm-button{display:block;width:100%;min-height:48px;margin:12px 0 0;border:1px solid #168fe1;border-radius:12px;background:linear-gradient(145deg,#087cbe,#0754b2);color:#fff;font:inherit;font-weight:750;box-shadow:inset 0 1px 3px #50b8f5;cursor:pointer}
 .wf-location-dialog .wf-location-confirm-button:disabled{opacity:.55;cursor:not-allowed}
 .wf-location-clear{min-height:44px;border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;margin-left:6px}
+.wf-sheet-branch{display:grid;gap:5px;margin:10px 0;color:var(--wf-sheet-ink);font-size:.9rem;font-weight:650}
+.wf-sheet-branch select{background:var(--wf-sheet-card);color:var(--wf-sheet-ink);border:1px solid var(--wf-sheet-line);border-radius:10px;min-width:0;width:100%;min-height:44px;font:inherit;font-size:1rem;padding:6px 10px;text-overflow:ellipsis}

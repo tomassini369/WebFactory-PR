@@ -77,7 +77,7 @@ try{
   const now=new Date();now.setUTCHours(theme==='light'?12:21,0,0,0);await page.clock.setFixedTime(now)
   const pointUrl='https://maps.google.com/?q=18.45,-66.1',addressUrl='https://maps.app.goo.gl/qa-location'
   const entries=[
-   {slug:'qa-point',name:'QA point',category:'tiendas',municipalities:['Arecibo'],locations:[{id:'point',municipalities:['Arecibo'],name:'QA point',address:'Arecibo',mapsUrl:pointUrl,point:{lat:18.45,lng:-66.1}}],services:[],galleryUrls:[]},
+   {slug:'qa-point',name:'QA point',category:'tiendas',municipalities:['Arecibo'],locations:[{id:'point',municipalities:['Arecibo'],name:'QA point',address:'Arecibo',mapsUrl:pointUrl,point:{lat:18.45,lng:-66.1}},{id:'second',municipalities:['Arecibo'],name:'QA second branch',address:'Calle QA segunda, Arecibo',mapsUrl:'https://maps.google.com/?q=Arecibo'}],services:[],galleryUrls:[]},
    {slug:'qa-address',name:'QA address',category:'tiendas',municipalities:['Arecibo'],locations:[{id:'address',municipalities:['Arecibo'],name:'QA address',address:'Arecibo',mapsUrl:addressUrl}],services:[],galleryUrls:[]},
    {slug:'qa-other',name:'QA other town',category:'tiendas',municipalities:['Ponce'],locations:[{id:'other',municipalities:['Ponce'],name:'QA other town',address:'Ponce',mapsUrl:'https://maps.google.com/?q=Ponce'}],services:[],galleryUrls:[]}
   ]
@@ -97,6 +97,14 @@ try{
    assert.equal(await listLabel.locator('input').isChecked(),true)
    assert.equal(await map.locator('.wf-directory-map-box').count(),0)
    assert.deepEqual(tileRequests,[],'List view never contacts tile provider')
+   const listCard=page.locator('.wf-explore-card').filter({hasText:'QA point'})
+   await listCard.getByRole('button').click()
+   const branch=page.locator('.wf-directions-sheet:modal .wf-sheet-branch select')
+   const branchProviders=page.locator('.wf-directions-sheet:modal .wf-sheet-providers a')
+   assert.equal(await branchProviders.count(),0,'Multiple branches require explicit selection')
+   await branch.selectOption('0');assert.equal(await branchProviders.count(),3)
+   await branch.selectOption('1');assert.equal(await branchProviders.count(),1)
+   await page.keyboard.press('Escape')
    await mapLabel.click()
    assert.equal(await mapLabel.locator('input').isChecked(),true)
    assert.equal(await map.locator('.wf-directory-map-box').getAttribute('data-pin-count'),'1','Only published coordinates create a pin')
@@ -105,8 +113,8 @@ try{
    assert.equal(await unavailable.isVisible(),false,'Unavailable canvas does not reserve blank space')
    assert(await map.getByRole('status').first().isVisible(),'Visible fallback guidance replaces failed canvas')
    const available=map.locator('.wf-map-available')
-   assert.equal(await available.locator('.wf-explore-card').count(),2,'Address-only locations remain available, other towns filtered')
-   await available.locator('.wf-explore-card').filter({hasText:'QA point'}).getByRole('button').click()
+   assert.equal(await available.locator('.wf-explore-card').count(),3,'Address-only locations remain available, other towns filtered')
+   await available.locator('.wf-explore-card').filter({hasText:'QA point'}).first().getByRole('button').click()
    const providers=page.locator('.wf-directions-sheet:modal .wf-sheet-providers a')
    assert.equal(await providers.count(),3)
    const destinations=await providers.evaluateAll(nodes=>nodes.map(node=>node.href))

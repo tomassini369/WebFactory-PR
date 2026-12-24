@@ -26,3 +26,12 @@ test('only explicitly submitted external commercial locations are projected',()=
  assert.deepEqual(publicAdLocations({...campaign,kind:'internal'}),[]);
  assert.equal(publicAdLocations({...campaign,publicLocation:{address:'Public business',mapsUrl:'https://www.google.com/maps/@18.45,-66.1,15z'}})[0].point,undefined);
 });
+
+test('co-located listings remain individually selectable and retain their exact coordinates',async()=>{
+ const {groupPublicPins}=await import('../../shared/navigation-destinations.mjs');
+ const points=[{key:'business',lat:18.45,lng:-66.1},{key:'sponsored',lat:18.45,lng:-66.1},{key:'other',lat:18.2,lng:-66.1},{key:'invalid',lat:40,lng:-74}];
+ const groups=groupPublicPins(points);
+ assert.equal(groups.length,2);
+ assert.deepEqual(groups[0].pins,[points[0],points[1]]);
+ assert.deepEqual(groups[1].pins,[points[2]]);
+});
