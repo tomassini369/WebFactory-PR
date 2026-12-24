@@ -1,3 +1,4 @@
+import {validPuertoRicoPoint} from './navigation-destinations.mjs';
 import {municipalities} from './pr-municipalities.mjs';
 // Opt-in storefront fulfillment; POS, payment links and reservations retain their contracts.
 const orderStates={pickup:['received','preparing','ready','completed'],shipping:['received','preparing','shipped'],delivery:['received','preparing','out_for_delivery','completed']};
@@ -28,13 +29,19 @@ export function normalizeDeliveryAddress(value){
  if(!address.street||!municipalities.includes(address.municipality)||!/^00[679]\d{2}(?:-\d{4})?$/.test(address.postalCode)||value?.country&&value.country!=='PR')throw fail('Enter a complete Puerto Rico address. / Completa una dirección de Puerto Rico.');
  return address;
 }
+// Private destination metadata. Never copied into the public tracking projection.
+export function normalizeConfirmedLocation(value){
+ if(value===undefined)return undefined;
+ if(!value||!validPuertoRicoPoint(value.point)||(value.instructions!==undefined&&(typeof value.instructions!=='string'||value.instructions.length>500)))throw fail('Invalid confirmed location. / Ubicación confirmada inválida.');
+ return {point:{lat:Number(value.point.lat.toFixed(6)),lng:Number(value.point.lng.toFixed(6))},instructions:clean(value.instructions,500)};
+}
 export function resolveStorefrontFulfillment(site,{kind,kiosk=false,requested,locationId,productsOnly=true}={}){
  if(kiosk)return undefined;
  if(kind==='booking'){
   const onsite=storefrontFulfillmentSettings(site).onsite;
   if(!requested||requested.method==='business')return undefined;
   if(!onsite||requested.method!=='onsite')throw fail('On-site service is not available.',409);
-  return {method:'onsite',status:'scheduled',destination:normalizeDeliveryAddress(requested.address)};
+  const location=normalizeConfirmedLocation(requested.location);return {method:'onsite',status:'scheduled',destination:normalizeDeliveryAddress(requested.address),...(location?{location}:{})};
  }
  if(kind!=='order')return undefined;
  const methods=availableOrderMethods(site,{productsOnly});
@@ -54,7 +61,7 @@ export function resolveStorefrontFulfillment(site,{kind,kiosk=false,requested,lo
   return {...base,address};
  }
  // Merchant opt-in: the order total already includes fulfillment; no provider or separate charge.
- return {...base,destination:normalizeDeliveryAddress(requested.address)};
+ const confirmed=method==='delivery'?normalizeConfirmedLocation(requested.location):undefined;return {...base,destination:normalizeDeliveryAddress(requested.address),...(confirmed?{location:confirmed}:{})};
 }
 export function normalizeTrackingUrl(value){
  const text=clean(value,2000);

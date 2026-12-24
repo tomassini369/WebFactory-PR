@@ -184,15 +184,15 @@ try{
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
   await page.locator('.mk-hero .mk-search-button').click();await page.locator('.mk-explore-header').waitFor();
-  try{await page.locator('.mk-directory-rail a.mk-feed-tile').waitFor()}catch(error){
+  try{await page.locator('.wf-explore-card:not([data-sponsored])').waitFor()}catch(error){
    await page.screenshot({path:`${artifact}/load-failure-${width}-${theme}-${lang}-${engine}.png`,fullPage:true}).catch(()=>{});
    const rendered=await page.locator('body').innerText({timeout:2000}).catch(()=>'Page unavailable');
    console.error('CONSUMER_LOAD_FAILURE',JSON.stringify({engine,width,theme,lang,pageErrors:errors,assetFailures,rendered:rendered.slice(0,1800)}));throw error;
   }
   await overflow(page)
-  const tile=page.locator('.mk-directory-rail a.mk-feed-tile')
+  const tile=page.locator('.wf-explore-card:not([data-sponsored])')
   assert.equal(await tile.locator('strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
-  await tile.click()
+  await tile.locator('.wf-explore-primary').click()
   await page.waitForURL('**/#feed-negocios/qa-fixture')
   const feedProfile=page.locator('.mk-directory-feed .cs-card header a')
   assert.equal(await feedProfile.getAttribute('href'),'/negocios/qa-fixture?desde=marketplace')

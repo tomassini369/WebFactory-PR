@@ -1,0 +1,29 @@
+import {useId,useMemo} from 'react'
+import {List,Map as MapIcon,Store} from 'lucide-react'
+import type {DirectoryBusiness} from './marketplace-api'
+import {businessName} from './marketplace-api'
+import type {PromotionPostData} from './PromotionPost'
+import {marketplaceCategories,type MarketplaceFilters} from './marketplace-model'
+import {ExploreCard,type ExploreRow,type ExploreLocation} from './ExploreCard'
+import DirectoryMap from './DirectoryMap'
+import './factory-view-control.css'
+import './factory-press-motion.css'
+import './directory-map.css'
+
+export default function ExploreResults({entries,posts,lang,filters,mode,onMode}:{entries:DirectoryBusiness[];posts:PromotionPostData[];lang:'en'|'es';filters:MarketplaceFilters;mode:"list"|"map";onMode:(mode:"list"|"map")=>void}){
+ const es=lang==='es',id=useId()
+ const rows=useMemo<ExploreRow[]>(()=>{
+  const category=(key?:string)=>marketplaceCategories.find(c=>c.id===key)?.[lang]
+  const scope=(locations:ExploreLocation[])=>filters.municipio?locations.filter(l=>l.municipalities?.includes(filters.municipio)):locations
+  const businesses=entries.map(b=>({key:b.slug,name:businessName(b,lang),town:b.municipalities.join(' · '),category:category(b.category)||b.categoryLabel,image:b.heroUrl||b.services.find(i=>i.imageUrl)?.imageUrl||b.logoUrl,href:'#feed-negocios/'+encodeURIComponent(b.slug),slug:b.slug,locations:scope(b.locations)}))
+  const sponsored=posts.filter(p=>p.sponsored).map(p=>({key:p.id,name:p.brand||p.title,title:p.title,town:(p.municipalities||[]).join(' · '),category:category(p.category),image:p.media.find(m=>!m.type.startsWith('video'))?.url,video:p.media.find(m=>m.type.startsWith('video'))?.url,href:'#feed-ofertas/'+encodeURIComponent(p.id),sponsored:true,adId:p.adId,slug:p.slug,locations:scope(p.locations||entries.find(b=>b.slug===p.slug)?.locations||[])}))
+  // Keep the existing visit order and interleave sponsored placements with business cards.
+  const result:ExploreRow[]=[]
+  for(let i=0;i<Math.max(businesses.length,sponsored.length);i++){if(businesses[i])result.push(businesses[i]);if(sponsored[i])result.push(sponsored[i])}
+  return result
+ },[entries,posts,lang,filters.municipio])
+ return <section className="wf-explore-results" aria-label={es?'Resultados de búsqueda':'Search results'}>
+  <div className="wf-explore-switch-row"><div className="factory-view-controls wf-explore-switch" data-view={mode}><div className="factory-radio-options" role="radiogroup" aria-label={es?'Vista de resultados':'Results view'}>{([{value:'list',Icon:List,label:es?'Lista':'List'},{value:'map',Icon:MapIcon,label:es?'Mapa':'Map'}] as const).map(({value,Icon,label})=><label key={value} className="factory-radio"><input type="radio" name={id} checked={mode===value} onChange={()=>onMode(value)}/><span className="factory-radio-name factory-motion-surface"><Icon size={17}/>{label}</span></label>)}</div></div></div>
+  {mode==='map'?<DirectoryMap rows={rows} lang={lang}/>:<div className="wf-explore-list">{rows.map(row=><ExploreCard key={row.key} row={row} lang={lang}/>)}{!rows.length&&<div className="mk-empty mk-business-empty"><Store size={30}/><div><h3>{es?'No hay negocios ni patrocinados que coincidan con esta búsqueda.':'No businesses or sponsored listings match this search.'}</h3></div><a className="mk-create-link" href="/crear">{es?'Crear mi página':'Create my website'}</a></div>}</div>}
+ </section>
+}

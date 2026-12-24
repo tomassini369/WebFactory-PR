@@ -1,3 +1,4 @@
+import DirectionsSheet from './DirectionsSheet'
 import {BusinessToggle,useBusinessActions} from './BusinessActions'
 import {ExpandSearch,matchesText} from './ConsumerControls'
 import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
@@ -99,7 +100,7 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  {services.length===0&&<p role="status">{es?'Sin resultados':'No matches'}</p>}<div className="mk-service-grid">
   {services.map(i=><CatalogCard key={i.id} item={i} slug={slug} es={es}/>)}
  </div></>:<p>{es?'El negocio aún no ha publicado su catálogo.':'The business has not published its catalog yet.'}</p>}</section>
- <section className="mk-profile-body" id="informacion"><h2>{es?'Información del negocio':'Business information'}</h2><p>{(es?business.descriptionEs:business.descriptionEn)||business.description}</p>{business.locations.map((l,i)=><div data-audience-location={l.id} className="mk-location-detail" key={i}><MapPin size={20}/><div><strong>{l.name}</strong><p>{l.address}</p>{l.mapsUrl&&<a href={l.mapsUrl} target="_blank" rel="noopener noreferrer">{es?'Cómo llegar':'Get directions'}</a>}</div></div>)}</section>
+ <section className="mk-profile-body" id="informacion"><h2>{es?'Información del negocio':'Business information'}</h2><p>{(es?business.descriptionEs:business.descriptionEn)||business.description}</p>{business.locations.map((l,i)=><div data-audience-location={l.id} className="mk-location-detail" key={i}><MapPin size={20}/><div><strong>{l.name}</strong><p>{l.address}</p><DirectionsSheet lang={lang} name={l.name||business.name} address={l.address} mapsUrl={l.mapsUrl} point={l.point}/></div></div>)}</section>
  {user&&chatOpen&&<MarketplaceChat key={user.id} slug={slug} lang={lang}/>}
  <PortalSessionContext.Provider value={user}>
    <MarketplaceReviews key={JSON.stringify([slug,user?.id])} slug={slug} lang={lang}/>

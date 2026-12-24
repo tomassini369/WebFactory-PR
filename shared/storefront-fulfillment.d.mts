@@ -1,3 +1,5 @@
+import type {MapPoint} from './navigation-destinations.mjs'
+export interface ConfirmedLocation {point:MapPoint;instructions:string}
 export type OrderFulfillmentMethod = 'pickup' | 'shipping' | 'delivery'
 export type FulfillmentSettings = Record<OrderFulfillmentMethod | 'onsite', boolean>
 export interface FulfillmentSite {
@@ -19,19 +21,22 @@ export interface OrderFulfillment {
   locationId: string
   locationName: string
   address?: string
+  location?: ConfirmedLocation
   destination?: DeliveryAddress
   trackingUrl?: string
 }
 export interface OnsiteFulfillment {
   method: 'onsite'
   status: 'scheduled'
+  location?: ConfirmedLocation
   destination: DeliveryAddress
 }
 export function storefrontFulfillmentSettings(site: FulfillmentSite): FulfillmentSettings
 export function normalizeFulfillmentSettings(site: FulfillmentSite, incoming?: unknown): FulfillmentSettings
 export function availableOrderMethods(site: FulfillmentSite, options?: { productsOnly?: boolean }): OrderFulfillmentMethod[]
 export function normalizeDeliveryAddress(value: unknown): DeliveryAddress
-export function resolveStorefrontFulfillment(site: FulfillmentSite, options?: { kind?: string; kiosk?: boolean; requested?: { method?: string; address?: unknown }; locationId?: string; productsOnly?: boolean }): OrderFulfillment | OnsiteFulfillment | undefined
+export function normalizeConfirmedLocation(value:unknown):ConfirmedLocation|undefined
+export function resolveStorefrontFulfillment(site: FulfillmentSite, options?: { kind?: string; kiosk?: boolean; requested?: { method?: string; address?: unknown; location?:unknown }; locationId?: string; productsOnly?: boolean }): OrderFulfillment | OnsiteFulfillment | undefined
 export function normalizeTrackingUrl(value: unknown): string
 export function updateStorefrontFulfillment<T extends { fulfillment?: OrderFulfillment | OnsiteFulfillment }>(record: T, next: string, trackingUrl?: string): T & { fulfillment: OrderFulfillment; updatedAt: string }
 export function publicStorefrontFulfillment(record: { fulfillment?: OrderFulfillment | OnsiteFulfillment; queueNumber?: unknown; kitchenStatus?: string }): { method: OrderFulfillmentMethod; status: string; locationName?: string; address?: string; trackingUrl?: string } | undefined

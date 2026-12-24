@@ -1,0 +1,9 @@
+# Marketplace exploration and directions
+
+Owner-approved reference: branded header, visible search filters, Explore list/map switch, Bright/Fiord, compact cards, gold sponsored distinction, and three navigation providers. Design read: consumer discovery (energy 2, rhythm 2, motion 2); antislop After audit. Existing logo, native typography, satin CTA palette and Factory AI radio/press animation are reused. No Uber asset/style code copied; the existing OpenFreeMap styles remain. Generic navigation icons are used until official provider brand assets are approved/available.
+
+The list and map share the same filtered public directory/promotions; the data-only promotion stream avoids a second fetch or hidden media rail. Map initialization is opt-in, with cluster grouping, published points only, resilient address links and provider-specific URL construction from one coordinate. External sponsors may explicitly provide a public commercial address and Google Maps URL with coordinates, without altering ad publication/payment eligibility.
+
+Checkout retains structured PR addresses, payment and scheduling. GPS is explicit and scoped to eligible storefront documents, the point/instructions are optional private transaction metadata, and public tracking omits the destination. Employee projection remains unchanged (owner view only); no new authorization. Shipping remains postal-only, pickup remains the selected merchant branch. OpenFreeMap is contacted only on map opening.
+
+Modern Web Guidance: native dialog, forms, accessibility; reduced motion and native radios. Impeccable detector is advisory: existing unrelated layout transition/font patterns remain intentionally unchanged. Validate actual browser behavior (Chromium/WebKit/phone, theme, filters, clusters and GPS), all CI suites and Netlify preview before production.

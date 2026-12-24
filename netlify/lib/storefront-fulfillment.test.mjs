@@ -72,3 +72,18 @@ test('on-site appointment uses private destination only when opted in and never 
  assert.deepEqual(resolveStorefrontFulfillment(merchant,{kind:'booking',requested:{method:'onsite',address}}).destination,normalizeDeliveryAddress(address));
  assert.equal(publicStorefrontFulfillment({fulfillment:{method:'onsite',destination:address}}),undefined);
 });
+
+test('confirmed pins are private and limited to opted-in direct fulfillment',()=>{
+ const merchant={...site,paymentRules:{productPayment:'online'},settings:{fulfillment:{delivery:true,shipping:true,onsite:true}}};
+ const address={street:'Calle A',municipality:'Dorado',postalCode:'00646',country:'PR'};
+ const location={point:{lat:18.45,lng:-66.1},instructions:'Side entrance'};
+ for(const [kind,method] of [['order','delivery'],['booking','onsite']]){
+  const result=resolveStorefrontFulfillment(merchant,{kind,requested:{method,address,location}});
+  assert.deepEqual(result.location,location);
+  assert(!JSON.stringify(publicStorefrontFulfillment({fulfillment:result})||{}).includes('Side entrance'));
+  assert(!JSON.stringify(publicStorefrontFulfillment({fulfillment:result})||{}).includes('18.45'));
+  for(const bad of [{point:{lat:40,lng:-74}},{point:{lat:'18.45',lng:-66.1}},{point:location.point,instructions:'x'.repeat(501)}])assert.throws(()=>resolveStorefrontFulfillment(merchant,{kind,requested:{method,address,location:bad}}),{status:400});
+ }
+ assert.equal(resolveStorefrontFulfillment(merchant,{kind:'order',requested:{method:'shipping',address,location}}).location,undefined);
+ assert.equal(resolveStorefrontFulfillment(merchant,{kind:'booking',kiosk:true,requested:{method:'onsite',address,location}}),undefined);
+});

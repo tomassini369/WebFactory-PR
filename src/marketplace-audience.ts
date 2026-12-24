@@ -44,7 +44,7 @@ export function useMarketplaceAudience(slug?:string){
    if(!link)return
    const url=new URL(link.href,location.href)
    const kind=url.protocol==='tel:'?'calls':/^(wa\.me|(?:api\.|www\.)?whatsapp\.com)$/.test(url.hostname)?'whatsapp':
-    /^(maps\.google\.com|maps\.app\.goo\.gl)$/.test(url.hostname)||url.hostname==='www.google.com'&&url.pathname.startsWith('/maps')?'directions':null
+    /^(maps\.google\.com|maps\.app\.goo\.gl)$/.test(url.hostname)||url.hostname==='www.google.com'&&url.pathname.startsWith('/maps')||url.protocol==='https:'&&(url.hostname==='waze.com'&&url.pathname==='/ul'||url.hostname==='maps.apple.com')?'directions':null
    if(kind)void post({visit:id,kind,location:link.closest<HTMLElement>('[data-audience-location]')?.dataset.audienceLocation})
   }
   document.addEventListener('click',click,true)
