@@ -1,6 +1,9 @@
 // Local-only proximity filtering. Never put the visitor's point into API requests or URL state.
 import {validPuertoRicoPoint} from './navigation-destinations.mjs'
-export const nearbyRadii=[1,5,10,25]
+// Zero is an explicit island-wide filter, not a radius calculation.
+export const ALL_PUERTO_RICO=0
+export const nearbyRadii=[1,5,10,25,50,75,100,ALL_PUERTO_RICO]
+const inRange=(distance,nearby)=>Number.isFinite(distance)&&(nearby.radius===ALL_PUERTO_RICO||distance<=nearby.radius)
 export function validVisitorPoint(point){
  return !!point&&Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180
 }
@@ -16,11 +19,11 @@ export function nearbyDistance(locations,nearby){
 }
 export function nearbyLocations(locations,nearby){
  if(!nearby)return locations
- return (locations||[]).filter(l=>validPuertoRicoPoint(l.point)).map(l=>({...l,distanceMiles:distanceMiles(nearby.point,l.point)})).filter(l=>l.distanceMiles<=nearby.radius).sort((a,b)=>a.distanceMiles-b.distanceMiles)
+ return (locations||[]).filter(l=>validPuertoRicoPoint(l.point)).map(l=>({...l,distanceMiles:distanceMiles(nearby.point,l.point)})).filter(l=>inRange(l.distanceMiles,nearby)).sort((a,b)=>a.distanceMiles-b.distanceMiles)
 }
 export function rankNearby(items,nearby,locations){
  if(!nearby)return items
- return items.map(item=>({item,distance:nearbyDistance(locations(item),nearby)})).filter(row=>row.distance<=nearby.radius).sort((a,b)=>a.distance-b.distance).map(row=>row.item)
+ return items.map(item=>({item,distance:nearbyDistance(locations(item),nearby)})).filter(row=>inRange(row.distance,nearby)).sort((a,b)=>a.distance-b.distance).map(row=>row.item)
 }
 export function promotionLocations(post,directory){
  return post.locations?.length?post.locations:directory.find(b=>b.slug===post.slug)?.locations||[]

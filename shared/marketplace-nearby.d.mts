@@ -1,6 +1,7 @@
 import type {MapPoint} from './navigation-destinations.mjs'
 export type NearbyFilter={point:MapPoint;radius:number}
 export type Located={point?:MapPoint|null}
+export const ALL_PUERTO_RICO:0
 export const nearbyRadii:readonly number[]
 export function validVisitorPoint(point:unknown):point is MapPoint
 export function distanceMiles(a:MapPoint,b:MapPoint):number
