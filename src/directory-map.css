@@ -150,7 +150,7 @@ html:not([data-wf-theme=light]) :is(.wf-directory-map-box,.wf-location-map) .map
 .wf-explore-card[data-route] .wf-explore-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.2fr;gap:7px}
 .wf-explore-card[data-route] .wf-explore-primary{background:var(--mk-surface);color:var(--mk-text)!important;border-color:var(--mk-control);box-shadow:none}
 .wf-route-start,.wf-route-next,.wf-route-ferry-action{display:flex;justify-content:center;align-items:center;gap:6px;min-height:44px;padding:6px 9px;border:1px solid #168fe1;border-radius:9px;background:linear-gradient(145deg,#087cbe,#0754b2);color:#fff!important;font-size:.82rem;font-weight:700;text-decoration:none;cursor:pointer;text-align:center}
-.wf-route-status{font-size:.7rem;color:var(--mk-muted);margin:4px 0 0;line-height:1.25}
+.wf-route-status{flex:none;display:flex;align-items:center;gap:6px;padding:3px 8px;font-size:.7rem;color:var(--mk-text);background:var(--mk-surface);line-height:1.25}.wf-route-status span{width:22px;border-top:2px dashed #12a9b8;flex:none}
 .wf-route-sheet{flex:none;min-width:0;max-height:68%;overflow:auto;overscroll-behavior:contain;background:var(--mk-surface);color:var(--mk-text);border:1px solid var(--mk-line);border-radius:20px 20px 0 0;padding:8px 12px max(10px,env(safe-area-inset-bottom));box-shadow:none;font-family:inherit}
 .wf-route-sheet .wf-sheet-handle{background:var(--mk-control);height:4px;margin:0 auto 3px}
 .wf-route-sheet .wf-sheet-heading{margin:0 0 5px;gap:6px}
