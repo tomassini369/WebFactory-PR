@@ -114,8 +114,9 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
     const route=currentRoute.current;if(!route)return
     const bounds=new lib.LngLatBounds()
     for(const leg of route.legs){bounds.extend([leg.from.lng,leg.from.lat]);bounds.extend([leg.to.lng,leg.to.lat])}
-    const top=Math.min(72,Math.floor(target.clientHeight/3)),pad=padding()
-    current.fitBounds(bounds,{padding:{top,bottom:pad,left:pad,right:pad},maxZoom:15,duration:0})
+    // Reserve the zoom control column and room for tall photo pins above their anchor.
+    const top=Math.min(110,Math.floor(target.clientHeight/3)),pad=padding(),right=Math.min(88,Math.floor(target.clientWidth/3))
+    current.fitBounds(bounds,{padding:{top,bottom:pad,left:pad,right},maxZoom:15,duration:0})
    }
    function syncRoute(){
     const itinerary=currentRoute.current
