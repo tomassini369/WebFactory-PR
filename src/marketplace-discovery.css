@@ -314,3 +314,29 @@ html:not([data-wf-theme=light]) .mk-root .mk-branded-explore .mk-explore-tabs a[
  .mk-root .mk-branded-explore .mk-search-integrated .cc-search-integrated>button:first-child{display:grid;place-items:center}
  .mk-root .mk-branded-explore .mk-search-integrated .cc-search-integrated input[type=search]{padding-inline:0 4px}
 }
+
+/* Filters are a disclosure overlay, not another row in the viewport. */
+.mk-root .mk-branded-explore .mk-explore-filter-row .mk-more-filters{overflow:visible;max-height:none}
+.mk-root .mk-branded-explore .mk-explore-filter-row .mk-filter-panel{z-index:8;max-height:min(360px,calc(100dvh - var(--mk-header-height,235px) + 48px - env(safe-area-inset-bottom,0px)));overflow:auto;overscroll-behavior:contain}
+.mk-root .mk-branded-explore .mk-explore-filter-row .mk-filter-panel :is(input,select){background:linear-gradient(160deg,var(--mk-field-top),var(--mk-field-bottom));border:1px solid var(--mk-field-edge);border-radius:10px;padding:6px 10px}
+@media(max-width:767px) and (min-height:480px){
+ .mk-root.mk-explore-viewport{box-sizing:border-box;display:flex;flex-direction:column;height:100dvh;min-height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+ body:has(.mk-root.mk-explore-viewport){padding-bottom:0}
+ .mk-root.mk-explore-viewport>.mk-header{flex:none;position:sticky;top:0}
+ .mk-root.mk-explore-viewport>main{min-height:0;flex:1;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+ .mk-root.mk-exploration.mk-explore-viewport:not(.mk-wide-feed) .mk-feed-home{flex:1;min-height:0;padding-block:5px 8px}
+ .mk-root.mk-exploration.mk-explore-viewport[data-explore-view=map] .mk-feed-home{display:flex;flex-direction:column;width:100%;padding:0}
+ .mk-root.mk-explore-viewport .mk-applied{display:none} /* The active selectors and filter disclosure already show the same state. */
+ .mk-root.mk-explore-viewport .wf-explore-route{min-height:0;flex:1;display:flex;flex-direction:column}
+ .mk-root.mk-explore-viewport[data-explore-view=map] .wf-explore-route>.wf-explore-results{flex:1;min-height:0;display:flex;flex-direction:column}
+ .mk-root.mk-explore-viewport .wf-explore-route>p{flex:none;padding:4px 10px;font-size:.75rem}
+ .mk-root.mk-explore-viewport .mk-branded-explore .mk-header-inner{padding-block:4px 0;gap:2px 6px}
+ .mk-root.mk-explore-viewport .mk-branded-explore .mk-brand .wf-adaptive-logo-slot{width:clamp(88px,27vw,108px)}
+ .mk-root.mk-explore-viewport .wf-explore-switch-row{padding-block:4px 5px}
+}
+
+.mk-root .mk-branded-explore .mk-more-filters[data-active-filter=true]>summary{color:var(--mk-search-icon);font-weight:750}
+
+.mk-root .mk-explore-header .mk-feed-search:not(.mk-explore-search){position:relative}
+.mk-root .mk-explore-header .mk-feed-search:not(.mk-explore-search) .mk-more-filters{position:static;overflow:visible}
+.mk-root .mk-explore-header .mk-feed-search:not(.mk-explore-search) .mk-filter-panel{position:absolute;z-index:8;top:100%;inset-inline:0;padding:10px;max-height:min(360px,50dvh);overflow:auto;overscroll-behavior:contain;border:1px solid var(--mk-search-edge);border-radius:12px;background:linear-gradient(155deg,var(--mk-search-top),var(--mk-search-face));box-shadow:var(--mk-shell-shadow)}

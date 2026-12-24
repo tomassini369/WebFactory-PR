@@ -10,8 +10,12 @@ import './factory-view-control.css'
 import './factory-press-motion.css'
 import './directory-map.css'
 
-export default function ExploreResults({entries,posts,lang,filters,mode,onMode}:{entries:DirectoryBusiness[];posts:PromotionPostData[];lang:'en'|'es';filters:MarketplaceFilters;mode:"list"|"map";onMode:(mode:"list"|"map")=>void}){
+export function ExploreViewSwitch({mode,onMode,lang}:{mode:"list"|"map";onMode:(mode:"list"|"map")=>void;lang:'en'|'es'}){
  const es=lang==='es',id=useId()
+ return <div className="wf-explore-switch-row"><div className="factory-view-controls wf-explore-switch" data-view={mode}><div className="factory-radio-options" role="radiogroup" aria-label={es?'Vista de resultados':'Results view'}>{([{value:'list',Icon:List,label:es?'Lista':'List'},{value:'map',Icon:MapIcon,label:es?'Mapa':'Map'}] as const).map(({value,Icon,label})=><label key={value} className="factory-radio"><input type="radio" name={id} checked={mode===value} onChange={()=>onMode(value)}/><span className="factory-radio-name factory-motion-surface"><Icon size={17}/>{label}</span></label>)}</div></div></div>
+}
+export default function ExploreResults({entries,posts,lang,filters,mode}:{entries:DirectoryBusiness[];posts:PromotionPostData[];lang:'en'|'es';filters:MarketplaceFilters;mode:"list"|"map"}){
+ const es=lang==='es'
  const rows=useMemo<ExploreRow[]>(()=>{
   const category=(key?:string)=>marketplaceCategories.find(c=>c.id===key)?.[lang]
   const scope=(locations:ExploreLocation[])=>filters.municipio?locations.filter(l=>l.municipalities?.includes(filters.municipio)):locations
@@ -23,7 +27,7 @@ export default function ExploreResults({entries,posts,lang,filters,mode,onMode}:
   return result
  },[entries,posts,lang,filters.municipio])
  return <section className="wf-explore-results" aria-label={es?'Resultados de búsqueda':'Search results'}>
-  <div className="wf-explore-switch-row"><div className="factory-view-controls wf-explore-switch" data-view={mode}><div className="factory-radio-options" role="radiogroup" aria-label={es?'Vista de resultados':'Results view'}>{([{value:'list',Icon:List,label:es?'Lista':'List'},{value:'map',Icon:MapIcon,label:es?'Mapa':'Map'}] as const).map(({value,Icon,label})=><label key={value} className="factory-radio"><input type="radio" name={id} checked={mode===value} onChange={()=>onMode(value)}/><span className="factory-radio-name factory-motion-surface"><Icon size={17}/>{label}</span></label>)}</div></div></div>
+
   {mode==='map'?<DirectoryMap rows={rows} lang={lang}/>:<div className="wf-explore-list">{rows.map(row=><ExploreCard key={row.key} row={row} lang={lang}/>)}{!rows.length&&<div className="mk-empty mk-business-empty"><Store size={30}/><div><h3>{es?'No hay negocios ni patrocinados que coincidan con esta búsqueda.':'No businesses or sponsored listings match this search.'}</h3></div><a className="mk-create-link" href="/crear">{es?'Crear mi página':'Create my website'}</a></div>}</div>}
  </section>
 }

@@ -7,7 +7,7 @@ import {chromium,webkit} from 'playwright'
 const engine=process.env.QA_ENGINE||'chromium',port=Number(process.env.QA_PORT||5340)
 const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
-const browser=await(engine==='webkit'?webkit:chromium).launch(engine==='webkit'?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{}))
+const browser=await(engine==='webkit'?webkit:chromium).launch(engine==='webkit'?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number)
 const artifact='/tmp/webfactory-marketplace-qa';await mkdir(artifact,{recursive:true})
 const noOverflow=async page=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Marketplace has horizontal page overflow')
@@ -122,6 +122,7 @@ try{
    await page.keyboard.press('Escape')
    await available.locator('.wf-explore-card').filter({hasText:'QA address'}).getByRole('button').click()
    assert.equal(await providers.count(),1)
+   assert.equal(await page.locator('.wf-directions-sheet:modal .wf-provider-unavailable').count(),2,'No route is invented for Waze or Apple Maps')
    assert.equal(await providers.first().getAttribute('href'),addressUrl)
    await page.keyboard.press('Escape')
    await noOverflow(page)
@@ -134,6 +135,44 @@ try{
    assert.equal(await map.locator('.wf-directory-map-box').getAttribute('data-pin-count'),'0','Address-only search does not create a pin')
    assert.equal(await available.locator('.wf-explore-card').count(),1)
    console.log('PASS directory map is opt-in; explicit pins and address-only fallback',theme,engine)
+
+   // A deterministic tile-free style exercises real MapLibre rendering and the same canvas
+   // moving in and out of the native fullscreen dialog without relying on the public tile host.
+   await page.unroute('https://tiles.openfreemap.org/**')
+   await page.route('https://tiles.openfreemap.org/**',route=>route.fulfill({json:{version:8,sources:{qa:{type:'geojson',data:{type:'FeatureCollection',features:[]},attribution:'QA attribution'}},layers:[{id:'ground',type:'background',paint:{'background-color':'#8bc5e8'}}]}}))
+   entries.push({slug:'qa-fullscreen',name:'QA fullscreen selection',category:'tiendas',municipalities:['Arecibo'],locations:[{id:'fullscreen',municipalities:['Arecibo'],name:'QA fullscreen branch',address:'QA only',mapsUrl:'https://maps.google.com/?q=18.47,-66.73',point:{lat:18.47,lng:-66.73}}],services:[],galleryUrls:[]})
+   await page.goto(origin+'/?municipio=Arecibo#explorar')
+   await mapLabel.click()
+   const box=map.locator('.wf-directory-map-box')
+   await page.waitForFunction(()=>['ready','gpu','error'].includes(document.querySelector('.wf-directory-map-box')?.dataset.mapStatus),{},{timeout:20000})
+   if(await box.getAttribute('data-map-status')==='ready'){
+    const expand=map.locator('.wf-map-expand'),modal=map.locator('.wf-map-fullscreen'),pin=map.locator('.wf-directory-pin[aria-label*="QA fullscreen selection"]')
+    await pin.waitFor({state:'visible',timeout:12000})
+    const inlineCard=await map.locator('.wf-map-selected').boundingBox(),viewport=await page.evaluate(()=>innerHeight)
+    assert(inlineCard.y+inlineCard.height<=viewport+1,'The selected card is fully visible without document scrolling')
+    assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'Map and card occupy one viewport')
+    assert.equal(await box.locator('.maplibregl-ctrl-attrib').count(),1,'A single native attribution control')
+    const canvas=await box.locator('canvas.maplibregl-canvas').elementHandle()
+    assert(canvas,'A real map canvas is mounted')
+    await expand.click();await modal.waitFor({state:'visible'})
+    assert(await modal.evaluate(el=>el.matches(':modal')),'Fullscreen is a native modal on all browsers')
+    assert(await modal.evaluate(el=>el.getBoundingClientRect().width>=innerWidth-1&&el.getBoundingClientRect().height>=innerHeight-2),'Map covers the usable viewport')
+    assert(await canvas.evaluate(el=>el.isConnected&&!!el.closest('.wf-map-fullscreen')),'Same canvas moves into fullscreen')
+    await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});await map.locator('.wf-map-inline-slot canvas.maplibregl-canvas').waitFor()
+    assert(await canvas.evaluate(el=>el.isConnected&&!!el.closest('.wf-map-inline-slot')),'Escape restores the same canvas')
+    await expand.click();await modal.waitFor({state:'visible'})
+    await pin.click();await modal.waitFor({state:'hidden'})
+    await map.locator('.wf-map-selected .wf-explore-info>strong').filter({hasText:'QA fullscreen selection'}).waitFor()
+    assert(await canvas.evaluate(el=>el.isConnected&&!!el.closest('.wf-map-inline-slot')),'Selecting a pin restores the same canvas')
+    assert.equal(new URL(page.url()).searchParams.get('municipio'),'Arecibo','Fullscreen preserves filters')
+    assert.equal(await mapLabel.locator('input').isChecked(),true,'Selection returns to normal map mode')
+    await noOverflow(page)
+    console.log('PASS map fullscreen, Escape, same canvas, selected listing and filters',theme,engine)
+   }else{
+    // WebKit runner may not expose WebGL; Chromium software rendering must exercise the path.
+    assert.equal(engine,'webkit','Chromium must render the deterministic map for fullscreen QA')
+    console.log('SKIP fullscreen canvas: WebKit runner has no WebGL; fallback tested',theme,engine)
+   }
   }finally{await context.close()}
  }
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){
@@ -208,15 +247,29 @@ try{
   await page.evaluate(()=>window.scrollTo(0,0));
   const query=page.getByRole('searchbox'),municipality=page.locator('select[name="municipio"]')
   await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('select[name=categoria]').selectOption('barberias');assert.equal(await page.locator('.mk-explore-header').count(),0,'Selecting location and category must stay on the landing');assert.equal(new URL(page.url()).search,'');assert.equal(await query.inputValue(),'café & servicio');await page.locator('.mk-search-button').click()
-  await page.waitForURL('**/?q=**#explorar');await page.locator('.mk-applied').waitFor()
+  await page.waitForURL('**/?q=**#explorar');await page.locator('.mk-applied').waitFor({state:width<768?'attached':'visible'})
   assert.equal(await page.locator('.mk-bottom-nav').count(),0,'No redundant bottom navigation in exploration');assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null);assert.equal(await page.locator('.mk-explore-filter-row select[name=categoria]').isVisible(),true);assert.equal(await page.locator('.mk-hero').count(),0,'Exploration replaces the landing');assert.equal(await page.locator('form[role=search]').count(),1,'One active shared search');assert.equal(await page.locator('.mk-explore-header').evaluate(el=>getComputedStyle(el).position),'sticky');assert.equal(await page.locator('.mk-explore-tabs a[aria-current=page]').getAttribute('href'),'#explorar')
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Rincón');assert.equal(new URL(page.url()).searchParams.get('categoria'),'barberias');assert.match(await page.locator('.mk-applied').innerText(),/café & servicio/)
-  await page.getByLabel(lang==='es'?'Selección actual':'Current selection').getByText('Rincón',{exact:true}).waitFor()
+  if(width<768){
+   assert.equal(await page.locator('.mk-applied').isVisible(),false,'Mobile avoids redundant filter chips')
+   assert.equal(await municipality.inputValue(),'Rincón','Active municipality remains visible in its own selector')
+   const header=page.locator('.mk-explore-header'),before=await header.boundingBox()
+   await page.locator('.mk-more-filters summary').click()
+   const filterPanel=page.locator('.mk-filter-panel');await filterPanel.waitFor()
+   const after=await header.boundingBox(),panel=await filterPanel.boundingBox()
+   assert(Math.abs(before.height-after.height)<1,'Opening filters does not resize the header')
+   assert(panel.y>=0&&panel.y+panel.height<=(await page.evaluate(()=>innerHeight))+1,'Filter stays in the viewport')
+   await page.keyboard.press('Escape')
+   await filterPanel.waitFor({state:'hidden'})
+   assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'Exploration does not scroll the document')
+  }else await page.getByLabel(lang==='es'?'Selección actual':'Current selection').getByText('Rincón',{exact:true}).waitFor()
   await page.locator('.mk-business-empty').waitFor();await checkDiscoveryFocus(page)
   await page.locator('.mk-explore-filter-row select[name=categoria]').selectOption('tiendas');assert.equal(new URL(page.url()).searchParams.get('categoria'),'tiendas')
   assert.equal(await page.locator('.mk-explore-filter-row select[name=categoria]').inputValue(),'tiendas')
-  await noOverflow(page);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.mk-applied').waitFor();assert.equal(await query.inputValue(),'café & servicio');assert.equal(await municipality.inputValue(),'Rincón')
-  await page.locator('.mk-applied button').click();assert.equal(new URL(page.url()).search,'');assert.equal(await query.inputValue(),'');assert.equal(await municipality.inputValue(),'');await page.waitForFunction(()=>document.querySelector('input[name="q"]')===document.activeElement)
+  await noOverflow(page);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.mk-applied').waitFor({state:width<768?'attached':'visible'});assert.equal(await query.inputValue(),'café & servicio');assert.equal(await municipality.inputValue(),'Rincón')
+  if(width<768){await page.locator('.mk-more-filters summary').click();await page.locator('.mk-filter-clear').click();await page.locator('.mk-filter-panel').waitFor({state:'hidden'});assert(await page.locator('.mk-more-filters summary').evaluate(el=>el===document.activeElement))}
+  else {await page.locator('.mk-applied button').click();await page.waitForFunction(()=>document.querySelector('input[name="q"]')===document.activeElement)}
+  assert.equal(new URL(page.url()).search,'');assert.equal(await query.inputValue(),'');assert.equal(await municipality.inputValue(),'')
   await page.locator('.wf-public-menu > button').click()
   const language=page.locator('.wf-menu-language')
   await language.click()

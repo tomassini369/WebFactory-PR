@@ -7,3 +7,18 @@ The list and map share the same filtered public directory/promotions; the data-o
 Checkout retains structured PR addresses, payment and scheduling. GPS is explicit and scoped to eligible storefront documents, the point/instructions are optional private transaction metadata, and public tracking omits the destination. Employee projection remains unchanged (owner view only); no new authorization. Shipping remains postal-only, pickup remains the selected merchant branch. OpenFreeMap is contacted only on map opening.
 
 Modern Web Guidance: native dialog, forms, accessibility; reduced motion and native radios. Impeccable detector is advisory: existing unrelated layout transition/font patterns remain intentionally unchanged. Validate actual browser behavior (Chromium/WebKit/phone, theme, filters, clusters and GPS), all CI suites and Netlify preview before production.
+
+
+### Full-screen map and mobile layout
+
+- Select Map in Explore; the animated List/Map control is part of the sticky header, never hidden underneath it.
+- Expand the map with the top-left control. The native modal occupies the usable viewport, including mobile safe-area insets, and uses the original MapLibre canvas.
+- Pan, zoom, rotate the device, and select a business marker. A cluster zooms without closing; a business marker closes the modal and focuses the selected listing below the inline map. Escape or Minimize restores the same canvas without changing the selection.
+- Confirm one attribution control, a separate legend, visible zoom controls, and no English cooperative-gesture overlay. Test both Bright and Fiord, ES/EN and 390px desktop/mobile viewport sizes.
+- Address-only listings do not acquire guessed coordinates: Google Maps can use the published address/link; Waze and Apple Maps stay unavailable until an exact point is published.
+- Faro Norte is explicitly fictional and preview-only. Its QA point is synthetic, clearly labeled not to visit; no real business coordinates or tenant data are altered.
+
+- On mobile Explore uses the dynamic viewport, including safe area; the header and animated List/Map control remain visible. A long list scrolls only inside the results area. Map, legend and selected card fit the usable screen without document scroll at normal text size.
+- Filters are an anchored overlay, dismissible by Escape or outside press. Opening the panel must not change the header or map geometry; long filter content scrolls inside the panel.
+- Active query/category/municipality remain in their controls; mobile omits duplicate filter chips. Clear within the filter overlay resets the exploration filters.
+- Confirm Location adapts the map to remaining space, keeps the action visible and puts GPS on the map. Small landscape, large accessibility text, keyboard or expanded manual coordinates can use internal scrolling rather than clipping controls.

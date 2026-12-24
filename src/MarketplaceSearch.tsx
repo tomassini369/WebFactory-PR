@@ -6,10 +6,18 @@ import {marketplaceCategories,municipalities,priceRangeLabel,type MarketplaceFil
 import {ExpandSearch} from './ConsumerControls'
 import './marketplace-discovery.css'
 import type {DirectoryBusiness} from './marketplace-api'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 
 type Props={entries:DirectoryBusiness[];es:boolean;draft:MarketplaceFilters;setDraft:(value:MarketplaceFilters)=>void;applyFilters:(value:MarketplaceFilters)=>void;submit:(event:FormEvent)=>void;queryInput?:Ref<HTMLInputElement>;compact?:boolean;explore?:boolean}
 export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilters,submit,queryInput,compact=false,explore=false}:Props){
+ const filterDisclosure=useRef<HTMLDetailsElement>(null)
+ useEffect(()=>{
+  if(!compact)return
+  const outside=(event:PointerEvent)=>{const node=filterDisclosure.current;if(node?.open&&event.target instanceof Node&&!node.contains(event.target))node.open=false}
+  const escape=(event:KeyboardEvent)=>{const node=filterDisclosure.current;if(event.key==='Escape'&&node?.open){event.preventDefault();node.open=false;node.querySelector('summary')?.focus({preventScroll:true})}}
+  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape)
+  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)}
+ },[compact])
  const shops=draft.categoria==='tiendas',barbers=draft.categoria==='barberias'
  const options=entries.filter(b=>b.category===draft.categoria).flatMap(b=>b.services.filter(s=>shops?s.type==='product':s.requiresAppointment).map(s=>({id:b.slug+'/'+s.id,name:(es?s.nameEs:s.nameEn)||s.name,business:(es?b.nameEs:b.nameEn)||b.name})))
  // The landing stages every filter; only the explicit search opens the feed.
@@ -35,8 +43,8 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
      <button className="mk-search-button" type="submit" aria-label={es?'Buscar':'Search'}><Search size={23} aria-hidden="true"/></button>
      {!compact&&municipality}
     </div>
-     <div className={explore?"mk-explore-filter-row":"mk-filter-legacy-wrap"}>{explore&&<>{category}{municipality}</>}<details className="mk-more-filters">
-      <summary><SlidersHorizontal size={18}/>{es?'Filtros':'Filters'}{priceRangeLabel(draft,es)&&<small>{priceRangeLabel(draft,es)}</small>}<ChevronDown size={16} aria-hidden="true"/></summary>
+     <div className={explore?"mk-explore-filter-row":"mk-filter-legacy-wrap"}>{explore&&<>{category}{municipality}</>}<details ref={filterDisclosure} className="mk-more-filters" data-active-filter={Boolean(draft.item||draft.date||draft.min||draft.max)||undefined}>
+      <summary aria-label={es?(draft.item||draft.date||draft.min||draft.max?'Filtros aplicados':'Filtros'):(draft.item||draft.date||draft.min||draft.max?'Filters applied':'Filters')}><SlidersHorizontal size={18}/>{es?'Filtros':'Filters'}{priceRangeLabel(draft,es)&&<small>{priceRangeLabel(draft,es)}</small>}<ChevronDown size={16} aria-hidden="true"/></summary>
       <div className="mk-filter-panel" onKeyDown={event=>{
         if(!compact&&event.key==="Enter"&&event.target instanceof HTMLInputElement){
           const form=event.target.form,button=form?.querySelector<HTMLButtonElement>(".mk-filter-apply")
@@ -52,7 +60,7 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
       </label>}
       <div className="mk-price-row"><div className="mk-price-fields">{(['min','max'] as const).map(key=><label key={key}>{key==='min'?(compact?(es?'Precio mín. ($)':'Min price ($)'):(es?'Precio mínimo ($)':'Minimum price ($)')):(compact?(es?'Precio máx. ($)':'Max price ($)'):(es?'Precio máximo ($)':'Maximum price ($)'))}<input name={key} type="number" inputMode="decimal" placeholder={key==='min'?'0.00':(es?'Sin límite':'No limit')} min={key==='max'?(draft.min||0):0} max={key==='min'?(draft.max||99999999.99):99999999.99} step="0.01" value={draft[key]||''} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}</div>{compact&&<button type="submit" className="mk-filter-apply">{es?'Aplicar':'Apply'}</button>}</div>
       {barbers&&options.some(o=>o.id===draft.item)&&<label>{es?'Fecha disponible':'Available date'}<input type="date" name="date" value={draft.date||''} onChange={e=>changeFilter({...draft,date:e.target.value})}/></label>}
-      {compact?<button type="button" className="mk-filter-clear" onClick={()=>applyFilters({q:draft.q,categoria:'',municipio:'',min:'',max:''})}>{es?'Limpiar':'Clear'}</button>:<button type="submit" className="mk-filter-apply">{es?'Aplicar filtros':'Apply filters'}</button>}
+      {compact?<button type="button" className="mk-filter-clear" onClick={()=>{applyFilters({q:explore?'':draft.q,categoria:'',municipio:'',min:'',max:''});if(explore){const node=filterDisclosure.current;if(node){node.open=false;node.querySelector('summary')?.focus({preventScroll:true})}}}}>{es?'Limpiar':'Clear'}</button>:<button type="submit" className="mk-filter-apply">{es?'Aplicar filtros':'Apply filters'}</button>}
       </div>
      </details></div>
     </form>
