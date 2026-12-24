@@ -53,6 +53,7 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
  const [version,setVersion]=useState('')
  const site=useMemo(()=>preview?previewFixture(preview):null,[preview])
  const candidates=getNativeCompositionCandidates()
+ const motionLabel=(preset:NativeCompositionResource['motionPreset'])=>preset==='editorial-image-reveal-v1'?t('Revelado editorial nativo','Native editorial reveal'):preset==='gallery-image-reveal-v1'?t('Revelado de galería nativo','Native gallery reveal'):''
  async function run(action:(signal:AbortSignal)=>Promise<void>){
   if(pending.current)return
   const controller=new AbortController();pending.current=controller;setBusy(true);setError('');setNotice('')
@@ -106,7 +107,7 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
  }
  return <section className="wfa-template-adaptation" aria-labelledby={id+'-title'}>
   <h4 id={id+'-title'}>{t('Adaptación nativa y vista previa','Native adaptation and preview')}</h4>
-  <p>{t('Selecciona una base y variantes nativas para aproximar el diseño revisado. No se importa el código, animaciones, contenido ni imágenes del ZIP. La vista previa utiliza recursos de demostración de WebFactory y no habilita la versión para Factory AI.','Select a native base and variants to approximate the reviewed design. ZIP code, animations, content and images are not imported. The preview uses WebFactory demo resources and does not enable the version for Factory AI.')}</p>
+  <p>{t('Selecciona una base y variantes nativas para aproximar el diseño revisado. Las variantes con movimiento utilizan efectos nativos de WebFactory. No se importa el código, las animaciones, el contenido ni las imágenes del ZIP. La vista previa utiliza recursos de demostración de WebFactory y no habilita la versión para Factory AI.','Select a native base and variants to approximate the reviewed design. Motion variants use native WebFactory effects. ZIP code, animations, content and images are not imported. The preview uses WebFactory demo resources and does not enable the version for Factory AI.')}</p>
   <button type="button" onClick={()=>void refresh()} disabled={busy}>{t('Actualizar versiones','Refresh versions')}</button>
   {busy&&<p role="status">{t('Procesando adaptación…','Processing adaptation…')}</p>}
   {error&&<p ref={errorRef} tabIndex={-1} role="alert">{error}</p>}
@@ -125,7 +126,7 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
     return <div className="wfa-template-upload" key={slot}><label htmlFor={id+'-'+slot}>{t('Variante de ','Variant for ')}{label(slot)}</label>
      <select id={id+'-'+slot} name={slot} value={selection[slot]||''} onChange={e=>setSelection(old=>({...old,[slot]:e.target.value}))} disabled={busy}>
       <option value="">{t('Conservar la base','Keep base')}</option>
-      {resources.flatMap(r=>r.sourceTemplates.map(source=><option key={r.id+'|'+source} value={r.id+'|'+source}>{label(r.visualStyle)} · {getNativeTemplate(source)?.name||source}</option>))}
+      {resources.flatMap(r=>r.sourceTemplates.map(source=><option key={r.id+'|'+source} value={r.id+'|'+source}>{label(r.visualStyle)} · {getNativeTemplate(source)?.name||source}{r.motionPreset?' · '+motionLabel(r.motionPreset):''}</option>))}
      </select></div>
    })}
    <button type="submit" disabled={busy}>{t('Crear versión y previsualizar','Create version and preview')}</button>
@@ -141,6 +142,7 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
   {preview&&site&&<section className="wfa-template-adaptation-preview" aria-label={t('Vista previa nativa','Native preview')}>
    <h5>{t('Vista previa nativa','Native preview')}</h5>
    <p>{t('Secciones mapeadas: ','Mapped sections: ')}{preview.recipe.mappedSections.map(label).join(', ')||t('Ninguna; se conserva la base.','None; the base is retained.')}</p>
+   {preview.recipe.design.composition?.selections.some(row=>candidates.resources.some(r=>r.id===row.resourceId&&r.motionPreset))&&<p>{t('Movimiento nativo: ','Native motion: ')}{preview.recipe.design.composition.selections.flatMap(row=>{const name=motionLabel(candidates.resources.find(r=>r.id===row.resourceId)?.motionPreset);return name?[name]:[]}).join(', ')}</p>}
    {preview.recipe.unmappedSections.length>0&&<p>{t('Secciones aún sin adaptación independiente: ','Sections not independently adapted: ')}{preview.recipe.unmappedSections.map(label).join(', ')}</p>}
    <p>{t('Comportamiento original no importado. Sin pagos ni reservas reales.','Original behavior not imported. No real payments or bookings.')}</p>
    <label htmlFor={id+'-device'}>{t('Dispositivo','Device')}</label>

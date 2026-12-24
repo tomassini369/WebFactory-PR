@@ -193,6 +193,28 @@ body.template-overlay-open{overflow:hidden}
   }
   @keyframes templateReveal{from{opacity:.15;transform:translateY(24px)}to{opacity:1;transform:none}}
 }
+/* Versioned native composition motion, scoped to selected resources. The
+   static state remains visible, including unsupported/partial browsers and
+   the live editing surface. Existing non-motion resource IDs are unchanged. */
+.template-site [data-template-composition-motion="editorial-image-reveal-v1"] .template-story-images{
+  animation:none;
+}
+@media (prefers-reduced-motion: no-preference){
+  @supports ((animation-timeline: view()) and (animation-range: entry)){
+    .template-site:not([data-wf-editing]) [data-template-composition-motion="editorial-image-reveal-v1"] .template-story-images{
+      animation:wfNativeEditorialImageReveal auto linear both;
+      animation-timeline:view();
+      animation-range:entry 0% cover 22%;
+    }
+    .template-site:not([data-wf-editing]) [data-template-composition-motion="gallery-image-reveal-v1"] figure{
+      animation:wfNativeGalleryImageReveal auto linear both;
+      animation-timeline:view();
+      animation-range:entry 0% cover 18%;
+    }
+    @keyframes wfNativeEditorialImageReveal{from{opacity:.82;transform:translateY(12px)}to{opacity:1;transform:none}}
+    @keyframes wfNativeGalleryImageReveal{from{opacity:.72;translate:0 10px}to{opacity:1;translate:none}}
+  }
+}
 @media(prefers-reduced-motion:reduce){
   .template-site *{scroll-behavior:auto!important;animation:none!important;transition-duration:.01ms!important}
 }

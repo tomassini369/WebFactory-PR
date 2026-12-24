@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
+import {getNativeCompositionCandidates} from '../shared/template-composition.mjs'
 import {selectPortalSection,openPanelTools,setPortalLanguage} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5282),isWebKit=process.env.QA_ENGINE==='webkit'
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
@@ -35,7 +36,7 @@ try{
     }
     if(new URL(request.url()).searchParams.get('adaptation')==='1'){
      assert.equal(width,390);assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
-     const selections=[{slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'}]
+     const selections=[{slot:'gallery',resourceId:'gallery-luxury-image-motion-v1',sourceTemplateSlug:'isla-living'}]
      if(request.method()==='PATCH'){
       assert.deepEqual(request.postDataJSON(),{reviewRevision:1,baseTemplateSlug:'northline-barber',selections})
       fixtureAdaptation={id:'b'.repeat(64),createdAt:admin.generatedAt,currentReview:true,runtimeEligible:false,recipe:{archiveId:importMetadata.id,reviewRevision:1,name:fixtureReview.current.name,category:'Barber',design:{templateSlug:'northline-barber',style:'Minimal',templateOverrides:['style'],composition:{schemaVersion:1,revision:'native-sections-v1',baseTemplateSlug:'northline-barber',selections}},mappedSections:['gallery'],unmappedSections:['hero'],sourceBehavior:'not_imported'}}
@@ -45,7 +46,7 @@ try{
       assert.equal(new URL(request.url()).searchParams.get('version'),fixtureAdaptation.id)
       return route.fulfill({json:{ok:true,id:importMetadata.id,adaptation:fixtureAdaptation,runtimeEligible:false}})
      }
-     return route.fulfill({json:{ok:true,id:importMetadata.id,ready:true,reviewRevision:1,adaptations:fixtureAdaptation?[fixtureAdaptation]:[],truncated:false,options:{bases:[{slug:'northline-barber',name:'Northline Barber Studio',category:'Barber',defaultStyle:'Modern'}],resources:[{id:'gallery-luxury-v1',slot:'gallery',renderer:'template-gallery',visualStyle:'luxury',sourceTemplates:['isla-living']}]},runtimeEligible:false}})
+     return route.fulfill({json:{ok:true,id:importMetadata.id,ready:true,reviewRevision:1,adaptations:fixtureAdaptation?[fixtureAdaptation]:[],truncated:false,options:{bases:[{slug:'northline-barber',name:'Northline Barber Studio',category:'Barber',defaultStyle:'Modern'}],resources:getNativeCompositionCandidates().resources.filter(resource=>resource.slot==='gallery')},runtimeEligible:false}})
     }
     if(request.method()==='PATCH'){
      assert.equal(width,390);assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
@@ -119,17 +120,21 @@ try{
      await review.getByRole('button',{name:lang==='es'?'Ver adaptaciones':'View adaptations',exact:true}).click()
      const adaptation=review.locator('.wfa-template-adaptation')
      await adaptation.getByLabel(lang==='es'?'Plantilla base nativa':'Native base template',{exact:true}).selectOption('northline-barber')
-     await adaptation.getByLabel(lang==='es'?'Variante de Galería':'Variant for gallery',{exact:true}).selectOption('gallery-luxury-v1|isla-living')
+     const variants=adaptation.getByLabel(lang==='es'?'Variante de Galería':'Variant for gallery',{exact:true})
+     assert.match(await variants.locator('option[value="gallery-luxury-image-motion-v1|isla-living"]').textContent(),lang==='es'?/Revelado de galería nativo/:/Native gallery reveal/)
+     await variants.selectOption('gallery-luxury-image-motion-v1|isla-living')
      await adaptation.getByRole('button',{name:lang==='es'?'Crear versión y previsualizar':'Create version and preview',exact:true}).click()
      await adaptation.getByRole('status').filter({hasText:lang==='es'?'Versión de adaptación creada.':'Adaptation version created.'}).waitFor()
      const frame=adaptation.frameLocator('iframe')
      await frame.locator('.template-site.visual-minimal').waitFor()
-     await frame.locator('[data-template-composition-resource="gallery-luxury-v1"]').waitFor()
+     await frame.locator('[data-template-composition-resource="gallery-luxury-image-motion-v1"]').waitFor()
+     await adaptation.getByText(lang==='es'?'Movimiento nativo: Revelado de galería nativo':'Native motion: Native gallery reveal',{exact:true}).waitFor()
+     assert.equal(await frame.locator('[data-template-composition-motion="gallery-image-reveal-v1"] figure').first().evaluate(el=>getComputedStyle(el).animationName),'none')
      await adaptation.getByLabel(lang==='es'?'Dispositivo':'Device',{exact:true}).selectOption('tablet')
      assert.equal(await adaptation.locator('iframe').evaluate(el=>el.style.width),'768px')
      await adaptation.getByRole('button',{name:lang==='es'?'Cerrar vista previa':'Close preview',exact:true}).click()
      await adaptation.getByRole('button',{name:lang==='es'?'Ver versión':'View version',exact:true}).click()
-     await frame.locator('[data-template-composition-resource="gallery-luxury-v1"]').waitFor()
+     await frame.locator('[data-template-composition-resource="gallery-luxury-image-motion-v1"]').waitFor()
      assert.equal(fixtureAdaptation.runtimeEligible,false)
      const release=adaptation.locator('.wfa-template-release')
      for(const [esLabel,enLabel] of [['Aprobar versión revisada','Approve reviewed version'],['Activar versión aprobada','Activate approved version'],['Desactivar versión','Deactivate version']]){

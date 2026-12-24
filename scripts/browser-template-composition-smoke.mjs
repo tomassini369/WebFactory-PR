@@ -13,6 +13,19 @@ const manifest=(baseTemplateSlug,style)=>({schemaVersion,revision,baseTemplateSl
  {slot:'about',resourceId:'about-'+style+'-v1',sourceTemplateSlug:style==='minimal'?'balance-wellness':'aura-beauty'},
  {slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'},
 ]})
+const motionManifest=baseTemplateSlug=>({schemaVersion,revision,baseTemplateSlug,selections:[
+ {slot:'about',resourceId:'about-luxury-editorial-motion-v1',sourceTemplateSlug:'aura-beauty'},
+ {slot:'gallery',resourceId:'gallery-luxury-image-motion-v1',sourceTemplateSlug:'isla-living'},
+]})
+async function checkMotion(frame,{reduced}){
+ const story=frame.locator('[data-template-composition-motion="editorial-image-reveal-v1"] .template-story-images')
+ const gallery=frame.locator('[data-template-composition-motion="gallery-image-reveal-v1"] figure').first()
+ await story.waitFor();await gallery.waitFor()
+ const supported=await frame.evaluate(()=>CSS.supports('(animation-timeline: view()) and (animation-range: entry)'))
+ const expected=reduced||!supported?['none','none']:['wfNativeEditorialImageReveal','wfNativeGalleryImageReveal']
+ assert.deepEqual(await Promise.all([story,gallery].map(locator=>locator.evaluate(el=>getComputedStyle(el).animationName))),expected)
+ if(reduced||!supported)for(const locator of [story,gallery])assert.equal(await locator.evaluate(el=>getComputedStyle(el).opacity),'1')
+}
 const product={type:'product',nameEn:'Fixture retail product',nameEs:'Fixture retail product',descriptionEn:'Fixture description',descriptionEs:'Fixture description',price:12,requiresAppointment:false,duration:0}
 const service={type:'service',nameEn:'Fixture appointment',nameEs:'Fixture appointment',descriptionEn:'Fixture service',descriptionEs:'Fixture service',price:35,requiresAppointment:true,duration:30}
 const employee={name:'Fixture professional',roleEn:'Professional',roleEs:'Profesional',serviceIndexes:[1]}
@@ -64,6 +77,7 @@ try{
     assert.deepEqual(body.current.catalog.map(row=>row.nameEn),[product.nameEn,service.nameEn])
     assert.equal(body.current.team[0].name,employee.name)
     const composition=turn===2?manifest(base,'minimal'):turn===3?manifest(base,'luxury'):{...manifest(base,'minimal'),baseTemplateSlug:'brisa-cocina'}
+    if(turn===6)return {language:lang,reply:'Approved native motion recipe ready',approvedTemplateRecipe:'native:'+'c'.repeat(64)+':'+'d'.repeat(64),design:{templateSlug:base,style:'Minimal',templateOverrides:['style'],composition:motionManifest(base)}}
     if(turn===5)return {language:lang,reply:'Approved recipe fixture ready',approvedTemplateRecipe:'native:'+'a'.repeat(64)+':'+'b'.repeat(64),design:{templateSlug:base,style:'Minimal',templateOverrides:['style'],composition:manifest(base,'luxury')},features:{cart:false,bookings:false},business:{nameEn:'Must not replace fixture'}}
     return {language:lang,reply:turn===2?'Minimal composition ready':turn===3?'Luxury composition ready':'Invalid composition fixture',design:{composition}}
    })
@@ -140,6 +154,15 @@ try{
    assert.equal(approved.unchanged.heroHeading,original.unchanged.heroHeading)
    assert.equal(approved.unchanged.cart,1);assert.equal(approved.unchanged.booking,1)
    await noOverflow(frame)
+   await factoryView(page,'chat')
+   await factoryTurn(page,'Apply approved native motion recipe','Approved native motion recipe ready')
+   await factoryView(page,'preview')
+   await checkMotion(frame,{reduced:true})
+   assert.deepEqual((await read(frame)).unchanged,approved.unchanged)
+   await noOverflow(frame)
+   await page.emulateMedia({reducedMotion:'no-preference'})
+   await checkMotion(frame,{reduced:false})
+   await noOverflow(frame)
    assert.deepEqual(errors,[])
    console.log('PASS composition preview, native fallback and retained business functions',process.env.QA_ENGINE||'chromium',base,width,lang)
   }finally{await context.close()}
@@ -174,6 +197,14 @@ try{
  assert.ok(publicReads>=2,'Published fixture must be fetched after reload');assert.deepEqual(publicErrors,[]);
  assert.equal(await publicPage.locator('[data-template-composition-resource]').count(),2);
  assert.equal(await publicPage.locator('.template-story-copy h2').textContent(),'Public fixture');
+ design.composition=motionManifest(base);
+ await publicPage.reload();
+ await checkMotion(publicPage,{reduced:true})
+ await noOverflow(publicPage)
+ await publicPage.emulateMedia({reducedMotion:'no-preference'})
+ await checkMotion(publicPage,{reduced:false})
+ assert.equal(await publicPage.locator('.template-story-copy h2').textContent(),'Public fixture')
+ assert.deepEqual(publicErrors,[])
  await publicPage.close();
  console.log('PASS server-projected public composition rendered with tenant content')
 }finally{await browser?.close();await server.close()}

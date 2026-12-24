@@ -171,11 +171,11 @@ async function approvedRecipeFixture(t){
  const report=inspectTemplateArchive(source),id=report.sha256,store=templateImportStore(),actor={id:'fixture-admin'};
  f.rows.set(store.name+'/archives/'+id+'.zip',{data:Uint8Array.from(source).buffer,metadata:{...report,status:'quarantined'},etag:'fixture-source'});
  await saveTemplateReview(store,id,{revision:0,name:'Fixture',category:'Barber',style:'Luxury',sections:['gallery'],decision:'ready_for_conversion',rights:'owned',rightsReference:'Fixture ownership',note:'Fixture review',reviewCompleted:true},actor);
- const adaptation=await createTemplateAdaptation(store,id,{reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[{slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'}]},actor);
+ const adaptation=await createTemplateAdaptation(store,id,{reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[{slot:'gallery',resourceId:'gallery-luxury-image-motion-v1',sourceTemplateSlug:'isla-living'}]},actor);
  const version=adaptation.adaptation.id;
- const release=(action,revision)=>changeTemplateRelease(store,id,{action,version,revision,reviewRevision:1,confirmed:true},actor);
+ const release=(action,revision,selected=version)=>changeTemplateRelease(store,id,{action,version:selected,revision,reviewRevision:1,confirmed:true},actor);
  await release('approve',0);await release('activate',1);
- return {...f,release,recipeRef:'native:'+id+':'+version,request:new Request('https://webfactorypr.com/mcp')};
+ return {...f,release,sourceId:id,templateStore:store,templateActor:actor,recipeRef:'native:'+id+':'+version,request:new Request('https://webfactorypr.com/mcp')};
 }
 test('approved native recipe requires exact chat confirmation and produces a verified design-only receipt',async t=>{
  const f=await approvedRecipeFixture(t),input={revision:1,recipeRef:f.recipeRef,design:{}};
@@ -185,7 +185,7 @@ test('approved native recipe requires exact chat confirmation and produces a ver
   return {error:result.isError,body:JSON.parse(result.content[0].text)};
  };
  const before=await getClientSite(f.site.siteId);
- const preview=await rpc('wf_preview_redesign',{recipeRef:f.recipeRef});assert.ok(!preview.error);assert.equal(preview.body.previewOnly,true);
+ const preview=await rpc('wf_preview_redesign',{recipeRef:f.recipeRef});assert.ok(!preview.error);assert.equal(preview.body.previewOnly,true);assert.equal(preview.body.sections[0].motionPreset,'gallery-image-reveal-v1');
  const args={requestId:crypto.randomUUID(),input};
  const pending=(await rpc('wf_redesign',args)).body;
  assert.equal(pending.status,'confirmation_required');assert.equal(pending.requiredConfirmation,'CONFIRM SENSITIVE ACTION');
@@ -196,7 +196,7 @@ test('approved native recipe requires exact chat confirmation and produces a ver
  assert.equal((await rpc('wf_confirm_action',{confirmationId:pending.confirmationId,confirmationText:'CONFIRM'})).error,true);
  const confirmed=(await rpc('wf_confirm_action',{confirmationId:pending.confirmationId,confirmationText:pending.requiredConfirmation})).body;
  assert.equal(confirmed.verified,true);assert.equal(confirmed.status,'executed');
- const after=await getClientSite(f.site.siteId);assert.equal(after.revision,2);assert.equal(after.design.templateSlug,'northline-barber');assert.equal(after.design.composition.selections[0].resourceId,'gallery-luxury-v1');
+ const after=await getClientSite(f.site.siteId);assert.equal(after.revision,2);assert.equal(after.design.templateSlug,'northline-barber');assert.equal(after.design.composition.selections[0].resourceId,'gallery-luxury-image-motion-v1');
  for(const k of ['business','catalog','employees','servicePlan','features','googleCalendar','businessEmail','members'])assert.deepEqual(after[k],before[k]);
  const receipt=await clientOAuthStore().get('chatgpt/audit/'+confirmed.auditId+'.json');assert.deepEqual(Object.keys(receipt.after),['design']);assert.equal(receipt.verified,true);
  assert.equal((await rpc('wf_redesign',args)).body.verified,true);assert.equal((await getClientSite(f.site.siteId)).revision,2);
@@ -224,4 +224,111 @@ test('approved recipe withdrawn after the execution claim fails closed with an a
  assert.equal(withdrawn,true);assert.equal(result.status,'failed');assert.equal(result.verified,false);assert.ok(result.auditId);
  assert.equal((await getClientSite(f.site.siteId)).revision,1);
  await assert.rejects(executeConfirmedProposal(p.id,f.user,f.grant),{status:409});
+});
+
+
+async function historyRpc(f,name,args){
+ const response=await serveMcp(new Request('https://webfactorypr.com/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})}),f.grant,f.user,{});
+ const {result,error}=await response.json();assert.equal(error,undefined);
+ return {error:result.isError,body:JSON.parse(result.content[0].text)};
+}
+async function confirmedRecipe(f,recipeRef,revision){
+ const p=await requestDirectAction(f.grant,f.user,{operation:'redesign',input:{revision,recipeRef,design:{}},requestId:crypto.randomUUID()},'https://webfactorypr.com',f.request);
+ const done=await confirmDirectAction(f.grant,f.user,{confirmationId:p.confirmationId,confirmationText:p.requiredConfirmation},f.request);
+ assert.equal(done.verified,true);return {id:p.confirmationId,done};
+}
+test('MCP history restores composition-only changes and the exact earlier palette overrides without touching commerce',async t=>{
+ const f=await approvedRecipeFixture(t);
+ const initial={...f.site,design:{...f.site.design,templateSlug:'balance-wellness',templateOverrides:['primary'],style:'Modern'}};
+ await clientSiteStore().setJSON('sites/'+f.site.siteId+'.json',initial);
+ const one=await confirmedRecipe(f,f.recipeRef,1);
+ const first=await getClientSite(f.site.siteId);assert.equal(first.design.composition.selections.length,1);
+ const secondRecipe=await createTemplateAdaptation(f.templateStore,f.sourceId,{reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[]},f.templateActor);
+ const version=secondRecipe.adaptation.id;
+ await f.release('approve',2,version);await f.release('activate',3,version);
+ const two=await confirmedRecipe(f,'native:'+f.sourceId+':'+version,2);
+ const second=await getClientSite(f.site.siteId);assert.equal(second.design.composition,undefined);
+ assert.equal(second.design.templateSlug,first.design.templateSlug);assert.equal(second.design.style,first.design.style);
+ const history=(await historyRpc(f,'wf_design_history',{})).body;
+ assert.equal(history.revision,3);assert.equal(history.rows.length,2);
+ const row=history.rows.find(item=>item.actionId===two.id);
+ assert.deepEqual(row.before.composition,first.design.composition);assert.equal(row.after.composition,null);
+ assert.deepEqual(row.before.templateOverrides,['style']);assert.deepEqual(row.after.templateOverrides,['style']);
+ const input={revision:history.revision,actionId:row.actionId,design:row.before};
+ // Direct generic design writes must never bypass the approved-recipe or
+ // verified history flow, even when a native variant ID is well formed.
+ for(const field of ['composition','publishedComposition'])await assert.rejects(requestDirectAction(f.grant,f.user,{operation:'update_design',input:{value:{[field]:row.before.composition}},requestId:crypto.randomUUID()},'https://webfactorypr.com',f.request),{status:400});
+ const {composition,...omitted}=row.before;
+ for(const design of [omitted,{...row.before,composition:null},{...row.before,templateOverrides:['primary']}])await assert.rejects(prepareProposal(f.grant,f.user,{operation:'restore_design',input:{...input,design},requestId:crypto.randomUUID()},'https://webfactorypr.com'),{status:409});
+ const args={input,requestId:crypto.randomUUID()};
+ const pending=(await historyRpc(f,'wf_restore_design',args)).body;
+ assert.equal(pending.status,'confirmation_required');assert.equal(pending.requiredConfirmation,'CONFIRM SENSITIVE ACTION');assert.equal(pending.historyActionId,two.id);
+ assert.deepEqual(pending.restoreChanges,[{section:'design',field:'composition',before:null,after:first.design.composition}]);
+ await assert.rejects(executeProposal(pending.confirmationId,f.user,f.request,{},pending.requiredConfirmation),{status:403});
+ assert.equal((await historyRpc(f,'wf_confirm_action',{confirmationId:pending.confirmationId,confirmationText:'CONFIRM'})).error,true);
+ assert.deepEqual(await getClientSite(f.site.siteId),second);
+ const confirmation=(await historyRpc(f,'wf_confirm_action',{confirmationId:pending.confirmationId,confirmationText:pending.requiredConfirmation})).body;
+ assert.equal(confirmation.verified,true);assert.equal(confirmation.status,'executed');
+ const restored=await getClientSite(f.site.siteId);
+ assert.deepEqual(restored.design.composition,first.design.composition);assert.deepEqual(restored.design.templateOverrides,first.design.templateOverrides);
+ assert.equal(restored.revision,4);
+ assert.equal((await historyRpc(f,'wf_restore_design',args)).body.verified,true);assert.equal((await getClientSite(f.site.siteId)).revision,4);
+ const old=history.rows.find(item=>item.actionId===one.id);
+ assert.equal(old.before.composition,null);assert.deepEqual(old.before.templateOverrides,['primary']);
+ const undo=await requestDirectAction(f.grant,f.user,{operation:'restore_design',input:{revision:4,actionId:one.id,design:old.before},requestId:crypto.randomUUID()},'https://webfactorypr.com',f.request);
+ assert.equal((await confirmDirectAction(f.grant,f.user,{confirmationId:undo.confirmationId,confirmationText:undo.requiredConfirmation},f.request)).verified,true);
+ const final=await getClientSite(f.site.siteId);assert.equal(final.revision,5);assert.equal(final.design.templateSlug,'balance-wellness');
+ assert.equal(final.design.composition,undefined);assert.deepEqual(final.design.templateOverrides,['primary']);
+ for(const k of ['business','catalog','employees','servicePlan','features','googleCalendar','businessEmail','members'])assert.deepEqual(final[k],initial[k]);
+ assert.deepEqual(final.themeHistory[0].theme.composition,first.design.composition);
+ assert.deepEqual(final.themeHistory[0].theme.templateOverrides,['style']);
+});
+test('restoration requires the same verified connection and active owner plan; history is rechecked on confirmation',async t=>{
+ const f=await approvedRecipeFixture(t),one=await confirmedRecipe(f,f.recipeRef,1);
+ const row=(await historyRpc(f,'wf_design_history',{})).body.rows[0];
+ const input={revision:2,actionId:one.id,design:row.before},prepare=(grant=f.grant,data=input)=>prepareProposal(grant,f.user,{operation:'restore_design',input:data,requestId:crypto.randomUUID()},'https://webfactorypr.com');
+ await assert.rejects(prepare(f.grant,{...input,revision:1}),{status:409});
+ await assert.rejects(prepare({...f.grant,scopes:['webfactory.read','webfactory.propose']}),{status:403});
+ await assert.rejects(prepare({...f.grant,id:crypto.randomUUID()}),{status:409});
+ const storedSite=await getClientSite(f.site.siteId);
+ await clientSiteStore().setJSON('sites/'+f.site.siteId+'.json',{...storedSite,servicePlan:{subscriptionStatus:'expired'}});
+ await assert.rejects(prepare(),{status:403});
+ await clientSiteStore().setJSON('sites/'+f.site.siteId+'.json',storedSite);
+ const pending=await prepare();
+ const db=clientOAuthStore(),k=proposalKey(one.id),record=await db.get(k,{type:'json'});
+ await db.setJSON(k,{...record,result:{...record.result,verified:false}});
+ assert.equal((await historyRpc(f,'wf_design_history',{})).body.rows.length,0);
+ await assert.rejects(confirmExecutableProposal(pending.id,f.user,pending.requiredConfirmation),{status:409});
+ assert.equal((await getClientSite(f.site.siteId)).revision,2);
+});
+test('legacy four-field history restoration works only when neither snapshot has variants or overrides',async t=>{
+ const f=fixture(t);f.grant.scopes.push('webfactory.execute');await f.prepare();
+ const p=await requestDirectAction(f.grant,f.user,{operation:'update_design',input:{value:{primary:'#123456'}},requestId:crypto.randomUUID()},'https://webfactorypr.com',new Request('https://webfactorypr.com/mcp'));
+ assert.equal(p.verified,true);
+ const history=(await historyRpc(f,'wf_design_history',{})).body,row=history.rows[0];
+ const {composition,templateOverrides,...legacy}=row.before;
+ const proposed=await prepareProposal(f.grant,f.user,{operation:'restore_design',input:{revision:2,actionId:row.actionId,design:legacy},requestId:crypto.randomUUID()},'https://webfactorypr.com');
+ await confirmExecutableProposal(proposed.id,f.user,proposed.requiredConfirmation);
+ assert.equal((await executeConfirmedProposal(proposed.id,f.user,f.grant)).verified,true);
+ assert.equal((await getClientSite(f.site.siteId)).design.primary,f.site.design.primary);
+});
+
+
+test('MCP history disappearing after the execution claim leaves a failed audit receipt and does not write',async t=>{
+ const f=await approvedRecipeFixture(t),one=await confirmedRecipe(f,f.recipeRef,1);
+ const row=(await historyRpc(f,'wf_design_history',{})).body.rows[0];
+ const proposed=await prepareProposal(f.grant,f.user,{operation:'restore_design',input:{revision:2,actionId:one.id,design:row.before},requestId:crypto.randomUUID()},'https://webfactorypr.com');
+ await confirmExecutableProposal(proposed.id,f.user,proposed.requiredConfirmation);
+ const db=clientOAuthStore(),key=proposalKey(one.id),record=await db.get(key,{type:'json'});
+ const proto=Object.getPrototypeOf(db),original=proto.setJSON;let invalidated=false;
+ t.mock.method(proto,'setJSON',async function(k,data,opts){
+  const r=await original.call(this,k,data,opts);
+  if(!invalidated&&k.startsWith('chatgpt/audit/')&&data.result==='started'){invalidated=true;await db.setJSON(key,{...record,result:{...record.result,verified:false}});}
+  return r;
+ });
+ const result=await executeConfirmedProposal(proposed.id,f.user,f.grant);
+ assert.equal(invalidated,true);assert.equal(result.status,'failed');assert.equal(result.verified,false);
+ assert.equal((await getClientSite(f.site.siteId)).revision,2);
+ assert.equal((await getClientSite(f.site.siteId)).design.composition.selections[0].resourceId,'gallery-luxury-image-motion-v1');
+ await assert.rejects(executeConfirmedProposal(proposed.id,f.user,f.grant),{status:409});
 });

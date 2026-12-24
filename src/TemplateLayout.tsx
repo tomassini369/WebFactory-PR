@@ -67,7 +67,8 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
  try { composition=resolveTemplateComposition(compositionManifest,config.slug) } catch { /* keep native base */ }
  const resourceAttributes=(slot:TemplateCompositionSlot)=>{
    const resource=composition?.sections[slot]
-   return resource?{'data-template-composition-style':resource.visualStyle,'data-template-composition-resource':resource.id}:{}
+   return resource?{'data-template-composition-style':resource.visualStyle,'data-template-composition-resource':resource.id,
+     'data-template-composition-motion':resource.motionPreset}:{}
  }
  const sectionStyle = (key:string): CSSProperties | undefined => sectionOrder ? {order:sectionOrder.includes(key)?sectionOrder.indexOf(key)+2:99} : undefined
  return <>      <header className="template-header">

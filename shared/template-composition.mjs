@@ -22,6 +22,19 @@ const candidates = Object.freeze([
     id:"gallery-luxury-v1",slot:"gallery",renderer:"template-gallery",visualStyle:"luxury",
     sourceTemplates:Object.freeze(["aura-beauty","isla-living"]),
   }),
+  // New resource identities; existing v1 IDs retain their exact behavior.
+  // Motion is a code-owned, optional progressive enhancement, not a caller
+  // parameter, imported animation, stylesheet, or executable script.
+  Object.freeze({
+    id:"about-luxury-editorial-motion-v1",slot:"about",renderer:"template-story",visualStyle:"luxury",
+    motionPreset:"editorial-image-reveal-v1",
+    sourceTemplates:Object.freeze(["aura-beauty","isla-living"]),
+  }),
+  Object.freeze({
+    id:"gallery-luxury-image-motion-v1",slot:"gallery",renderer:"template-gallery",visualStyle:"luxury",
+    motionPreset:"gallery-image-reveal-v1",
+    sourceTemplates:Object.freeze(["aura-beauty","isla-living"]),
+  }),
 ]);
 const byId = Object.freeze(Object.fromEntries(candidates.map(resource=>[resource.id,resource])));
 

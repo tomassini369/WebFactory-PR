@@ -528,3 +528,26 @@ test('approved recipe application is owner-bound, revision-bound, design-only an
  await assert.rejects(resolveRecipeRedesign(site,'redesign',input,grant,owner,deps),{status:409});
  assert.deepEqual(next.design.composition,recipe.design.composition); // Existing native snapshots survive release withdrawal.
 });
+
+
+test('approved native motion recipes expose only fixed motion presets after review and explicit activation',async()=>{
+ const f=await releaseFixture(),deps=approvedDeps(f);
+ const selections=[
+  {slot:'about',resourceId:'about-luxury-editorial-motion-v1',sourceTemplateSlug:'aura-beauty'},
+  {slot:'gallery',resourceId:'gallery-luxury-image-motion-v1',sourceTemplateSlug:'isla-living'}
+ ];
+ const invalid=choice({selections:[{...selections[0],motionPreset:'arbitrary'}]});
+ assert.equal((await f.handler(request('PATCH',f.adaptQuery,invalid))).status,400);
+ const candidate=await f.handler(request('PATCH',f.adaptQuery,choice({selections})));assert.equal(candidate.status,201,await candidate.clone().text());
+ const version=(await candidate.json()).adaptation.id,ref='native:'+f.id+':'+version;
+ await releaseOp(f,'approve',version,0);
+ await assert.rejects(resolveApprovedTemplateRecipe(ref,deps),{status:409});
+ await releaseOp(f,'activate',version,1);
+ const selected=await resolveApprovedTemplateRecipe(ref,deps);
+ assert.equal(selected.sourceBehavior,'not_imported');
+ assert.deepEqual(describeApprovedTemplateRecipe(selected).sections,selections.map((row,i)=>({...row,motionPreset:i===0?'editorial-image-reveal-v1':'gallery-image-reveal-v1'})));
+ assert.deepEqual(selected.design.composition.selections,selections);
+ const preview=await previewApprovedTemplateRecipe({revision:1,design:{templateSlug:'northline-barber'}},ref,deps);
+ assert.deepEqual(preview.sections,selected.sections);assert.equal(preview.previewOnly,true);
+ await releaseOp(f,'deactivate',version,2);await assert.rejects(resolveApprovedTemplateRecipe(ref,deps),{status:409});
+});

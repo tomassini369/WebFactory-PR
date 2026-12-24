@@ -14,6 +14,7 @@ import {currentIndexedSites,repairMemberIndex,changedMembershipEmails} from "./m
 import { claimPublicSiteSlug, renamePublicSiteSlug } from "./client-site-slug.mjs";
 import { getDeployStore, getStore } from "@netlify/blobs";
 import { cleanText } from "./platform-utils.mjs";
+import {normalizeTemplateOverrides} from '../../shared/template-overrides.mjs';
 import {readSiteComposition,publicSiteComposition,prepareCompositionForSave} from './native-composition-persistence.mjs';
 
 function isProduction() {
@@ -89,7 +90,7 @@ function themeSnapshot(design){
   if(!['Modern','Luxury','Minimal','Bold'].includes(style)||![primary,secondary].every(v=>/^#[a-f0-9]{6}$/i.test(v))||
      (templateSlug&&!/^[a-z0-9-]{1,80}$/.test(templateSlug)))return null;
   const {composition}=readSiteComposition(design);
-  return {templateSlug,templateName,templateCategory,style,primary,secondary,...(composition?{composition}:{})};
+  return {templateSlug,templateName,templateCategory,style,primary,secondary,templateOverrides:normalizeTemplateOverrides(design.templateOverrides),...(composition?{composition}:{})};
 }
 
 export async function saveClientSite(site) {

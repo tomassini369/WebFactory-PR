@@ -130,8 +130,17 @@ the candidate's existing workflows, tests and unrelated changes.
   resolved at preparation, confirmation, execution and immediately before
   the revision-checked write. Only design changes are written and verified
   by an existing receipt. No portal/propose-only bypass is supported.
-  Actual source-code/animation conversion in an isolated worker and framework
-  imports remain pending.
+  **Native motion pilot:** the administrator can map the reviewed About and
+  Gallery sections to new immutable luxury resource IDs with native editorial
+  image or gallery entry reveals. These add only fixed motion identifiers to
+  the resource registry and approved model-facing descriptors, without
+  changing earlier resource IDs or the recipe schema. The renderer opts in
+  only for supported browsers, outside inline editing, and with no reduced
+  motion preference. The same approved recipe release gate controls Factory
+  AI/MCP selection of the new variants; original sourceBehavior remains
+  not_imported. No new animation engine or third-party assets.
+  Actual source-code/animation conversion in an isolated worker, arbitrary
+  behavior mapping, additional slots and framework imports remain pending.
 - [ ] Validate the end-to-end Factory AI approved recipe selection and publish
   the native snapshot through existing confirmed owner workflow in isolated QA.
   Preserve session and owner confirmation requirements; keep demo data out of
@@ -142,7 +151,14 @@ the candidate's existing workflows, tests and unrelated changes.
   receipts. Keep engineering execution separate from public MCP and tenant tools.
   Local native recipe gate tests pass; complete the full MCP integration and
   browser suite in CI before production enablement. Cross-template section
-  restoration via MCP design history remains pending.
+  restoration via MCP design history now uses the existing verified, tenant-
+  and connection-bound receipt, including explicit null composition and the
+  exact appearance overrides. Prior native snapshots may be restored without
+  re-importing source archives, if their native descriptor remains valid.
+  Restore uses the same owner confirmation and write/read verification; no
+  arbitrary composition fields are accepted by the generic MCP design tool.
+  New dashboard theme snapshots also retain the appearance overrides. Historic
+  dashboard snapshots created before this change cannot recover missing overrides.
 - [ ] Engineering: evaluate/pin RTK OSS (not restricted commercial edition),
   Taste Skill, Emil Kowalski skills, Scrapling for authorized public references,
   permitted MotionSites instructions; consolidate rules with current Anti-Slop,
@@ -168,7 +184,7 @@ registration. This requirement also applies to downloaded third-party designs.
 No paid subscription, new infrastructure, publishing or provider credential
 is authorized by this roadmap itself.
 
-### Internal v1 composition fixture (not yet enabled)
+### Internal v1 composition fixture (preview enabled, production gated)
 A Northline Barber base can be validated with the Balance Wellness minimal
 story section and the Isla Living luxury gallery:
 
@@ -188,6 +204,7 @@ The resolver returns only the fixed story/gallery renderer keys and native
 style identifiers. It does not import the source template's text, images,
 catalog, employees, credentials, palette, payment choices or reservation rules.
 The section-scoped renderer and validated draft-to-publication and redesign
-paths are implemented. The browser suite must verify CSS isolation and
-published projection on the actual shared renderer. AI selection remains off
-until this proof and CI pass. Resource IDs/revisions must remain stable after activation.
+paths are implemented. The browser suite includes checks for CSS isolation and
+published projection on the actual shared renderer, including the motion
+presets and reduced-motion path. Production approved-recipe selection remains
+off until the current CI/browser proof and release approval pass. Resource IDs/revisions must remain stable after activation.

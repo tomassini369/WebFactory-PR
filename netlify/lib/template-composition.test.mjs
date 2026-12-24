@@ -114,3 +114,27 @@ test("planning contract cannot silently enable cross-template functionality",()=
   assert.equal(Object.hasOwn(available,"composition"),false);
   assert.match(describeFactoryTemplateResources(),/composition are not available/);
 });
+
+
+test('new motion resource IDs are immutable, composable and never accept motion code or parameters',()=>{
+  const old=resolveTemplateComposition(manifest(),base);
+  assert.equal(old.sections.about.motionPreset,undefined);assert.equal(old.sections.gallery.motionPreset,undefined);
+  const selections=[
+    {slot:'about',resourceId:'about-luxury-editorial-motion-v1',sourceTemplateSlug:'aura-beauty'},
+    {slot:'gallery',resourceId:'gallery-luxury-image-motion-v1',sourceTemplateSlug:'isla-living'},
+  ];
+  const resolved=resolveTemplateComposition(manifest(selections),base);
+  assert.equal(resolved.sections.about.motionPreset,'editorial-image-reveal-v1');
+  assert.equal(resolved.sections.gallery.motionPreset,'gallery-image-reveal-v1');
+  assert.deepEqual(resolved.manifest.selections,selections);
+  for(const selection of selections)for(const field of ['motionPreset','animation','duration','url','css','script'])
+    assert.throws(()=>validateTemplateComposition(manifest([{...selection,[field]:'arbitrary'}]),base),/selection fields/);
+  const css=readFileSync(new URL('../../src/template-preview.css',import.meta.url),'utf8');
+  const layout=readFileSync(new URL('../../src/TemplateLayout.tsx',import.meta.url),'utf8');
+  assert.match(layout,/data-template-composition-motion':resource.motionPreset/);
+  assert.match(css,/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*@supports \(\(animation-timeline: view\(\)\) and \(animation-range: entry\)\)/);
+  for(const resource of Object.values(resolved.sections)){
+    assert.ok(css.includes('data-template-composition-motion="'+resource.motionPreset+'"'));
+    assert.ok(Object.isFrozen(resource));
+  }
+});

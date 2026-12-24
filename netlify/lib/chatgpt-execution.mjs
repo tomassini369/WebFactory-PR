@@ -64,6 +64,7 @@ export async function confirmExecutableProposal(id,user,confirmation){
  if(p.status!=='pending')throw oauthError('Proposal is no longer pending.',409);
  if(confirmation!==p.requiredConfirmation)throw oauthError('Type the exact confirmation after reviewing the changes.');
  if(site.revision!==p.siteRevision||proposalDigest(p)!==p.approvalDigest)throw oauthError('Proposal or business changed. Prepare a new proposal.',409);
+ if(p.operation==='restore_design')await checkRestore(grant,user,site,p.input,membership);
  const recipe=await resolveRecipeRedesign(site,p.operation,p.input,grant,membership);
  const snapshot=proposalSnapshot(site,p.operation,p.input,user,membership,recipe);
  if(!isDeepStrictEqual(snapshot.proposedState,p.proposedState))throw oauthError('Proposal changed.',409);
@@ -85,6 +86,7 @@ export async function executeConfirmedProposal(id,user,connection){
  if(!p.executeViaMcp||p.status!=='confirmed'||p.confirmedBy!==user.id)throw oauthError('Confirm this exact proposal in WebFactory first.',409);
  if(p.approvalDigest!==proposalDigest(p))throw oauthError('Proposal integrity check failed.',409);
  if(site.revision!==p.siteRevision)throw oauthError('Business changed. Prepare a fresh proposal.',409);
+ if(p.operation==='restore_design')await checkRestore(grant,user,site,p.input,membership);
  const recipe=await resolveRecipeRedesign(site,p.operation,p.input,grant,membership);
  const snapshot=proposalSnapshot(site,p.operation,p.input,user,membership,recipe);
  if(!isDeepStrictEqual(snapshot.currentState,p.currentState)||!isDeepStrictEqual(snapshot.proposedState,p.proposedState))throw oauthError('Approved state changed.',409);
@@ -108,7 +110,11 @@ export async function executeConfirmedProposal(id,user,connection){
    const latest=proposalSnapshot(access.site,p.operation,p.input,user,access.membership,liveRecipe);
    if(!isDeepStrictEqual(latest.currentState,p.currentState)||!isDeepStrictEqual(latest.proposedState,p.proposedState))throw oauthError('Approved recipe or business changed.',409);
   }
-  if(p.operation==='restore_design')await checkRestore(live,user,site,p.input);
+  if(p.operation==='restore_design'){
+   await checkRestore(live,user,access.site,p.input,access.membership);
+   const latest=proposalSnapshot(access.site,p.operation,p.input,user,access.membership);
+   if(!isDeepStrictEqual(latest.currentState,p.currentState)||!isDeepStrictEqual(latest.proposedState,p.proposedState))throw oauthError('Historical design or business changed.',409);
+  }
   const patch=configurationPatch(site,p.operation,p.input,user,membership,liveRecipe);
   if(patch.employees)await validateTeamPhotos(site,patch.employees);
   if(p.operation==='update_slug')await renameClientSiteSlug(p.siteId,patch.slug,p.siteRevision);

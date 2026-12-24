@@ -1,3 +1,4 @@
+import {restoreDesignChanges} from './chatgpt-design-history.mjs';
 import {recipeDesignChanges} from './approved-template-resources.mjs';
 import {clientOAuthStore} from './client-store.mjs';
 import {oauthError} from './chatgpt-oauth.mjs';
@@ -46,6 +47,7 @@ export async function requestDirectAction(grant,user,{operation,siteId,input,req
    actionId:p.id,
    operation:p.operation,
    ...(p.operation==='redesign'&&p.input?.recipeRef?{recipeRef:p.input.recipeRef,recipeChanges:recipeDesignChanges(p.currentState?.design,p.proposedState?.design)}:{}),
+   ...(p.operation==='restore_design'?{historyActionId:p.input.actionId,restoreChanges:restoreDesignChanges(p.currentState?.design,p.proposedState?.design)}:{}),
    businessName:p.businessName,
    summary:p.description||p.operation,
    requiredConfirmation:p.requiredConfirmation,

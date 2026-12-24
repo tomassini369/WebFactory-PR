@@ -118,3 +118,18 @@ test('invalid composition and stale saves cannot change site records, and projec
  const result=await response.json();assert.equal(result.site.design.composition,undefined);assert.equal(result.publicSite.design.publishedComposition,undefined);
  assert.equal((await getClientSite(f.b.siteId)).revision,3);
 });
+
+
+test('portal theme history captures actual appearance overrides for explicit restoration',async t=>{
+ const f=fixture(t);f.a.design={templateSlug:'northline-barber',style:'Modern',primary:'#123456',secondary:'#234567',templateOverrides:['primary']};await f.prepare();
+ const value=draft(f.a);value.design.templateSlug='northline-barber';value.design.templateOverrides=['style'];value.design.style='Luxury';value.design.composition=nativeComposition();
+ const result=await handler(request(f.a,value));assert.equal(result.status,200,await result.clone().text());
+ const site=(await result.json()).site;
+ assert.deepEqual(site.design.templateOverrides,['style']);assert.deepEqual(site.themeHistory[0].theme.templateOverrides,['primary']);
+ const theme=site.themeHistory[0].theme;
+ const response=await handler(new Request('https://pos.example.invalid/.netlify/functions/client-admin',{method:'PATCH',headers:{Origin:'https://pos.example.invalid','Content-Type':'application/json'},body:JSON.stringify({siteId:site.siteId,section:'design',revision:site.revision,value:{...theme,composition:theme.composition??null}})}));
+ assert.equal(response.status,200,await response.clone().text());
+ const restored=(await response.json()).site;
+ assert.deepEqual(restored.design.templateOverrides,['primary']);assert.equal(restored.design.composition,undefined);
+ assert.deepEqual(restored.catalog,site.catalog);assert.deepEqual(restored.employees,site.employees);
+});

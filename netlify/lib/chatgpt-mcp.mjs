@@ -51,11 +51,15 @@ export function businessActionResult(value,origin){
  if(['pending','confirmation_required','confirmed','executed','completed','failed','review_required','cancelled','expired','rejected','prepared','uploaded','attached','processing'].includes(value?.status))output.status=value.status;
  if(['CONFIRM','CONFIRM DELETION','CONFIRM SENSITIVE ACTION','DELETE BUSINESS'].includes(value?.requiredConfirmation))output.requiredConfirmation=value.requiredConfirmation;
  if(Object.hasOwn(operations,value?.operation))output.operation=value.operation;
- // Only the whitelisted native recipe design diff is allowed into the
+ // Only whitelisted native design diffs are allowed into the
  // merchant confirmation response; other private snapshots remain hidden.
  if(output.status==='confirmation_required'&&output.operation==='redesign'&&isApprovedRecipeReference(value.recipeRef)){
   output.recipeRef=value.recipeRef;output.recipeChanges=value.recipeChanges;
   output.next='Review these design-only changes with the user. Ask for the exact confirmation phrase before wf_confirm_action.';
+ }
+ if(output.status==='confirmation_required'&&output.operation==='restore_design'&&/^[a-f0-9-]{36}$/.test(value.historyActionId||'')){
+  output.historyActionId=value.historyActionId;output.restoreChanges=value.restoreChanges;
+  output.next='Review the historical design-only changes with the user. Ask for the exact confirmation phrase before wf_confirm_action.';
  }
  if(Number.isFinite(value?.expiresAt))output.expiresAt=value.expiresAt;
  if(output.proposalId||output.id)output.reviewUrl=origin+'/chatgpt?proposal='+encodeURIComponent(output.proposalId||output.id);

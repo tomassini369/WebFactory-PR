@@ -1,6 +1,7 @@
 import {getNativeTemplate,FACTORY_STYLES} from '../../shared/template-library.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {readSiteComposition,writeSiteComposition} from './native-composition-persistence.mjs';
+import {resolveTemplateComposition} from '../../shared/template-composition.mjs';
 import {normalizeTemplateOverrides} from '../../shared/template-overrides.mjs';
 import {templateImportStore} from './template-import-store.mjs';
 import {readActiveNativeTemplate} from './template-import-release.mjs';
@@ -20,10 +21,11 @@ const options=({enabled=approvedTemplateRecipesEnabled(),getStore=templateImport
 function project(row){
  const base=getNativeTemplate(row.design.templateSlug);
  if(!base)fail('Approved native recipe unavailable.',503);
+ const composition=resolveTemplateComposition(row.design.composition,base.slug);
  return {
   reference:'native:'+row.archiveId+':'+row.version,
   name:base.name,category:row.category,templateSlug:base.slug,style:row.design.style,
-  sections:(row.design.composition?.selections||[]).map(({slot,resourceId,sourceTemplateSlug})=>({slot,resourceId,sourceTemplateSlug})),
+  sections:(composition?.manifest.selections||[]).map(({slot,resourceId,sourceTemplateSlug})=>({slot,resourceId,sourceTemplateSlug,...(composition.sections[slot].motionPreset?{motionPreset:composition.sections[slot].motionPreset}:{})})),
   design:row.design,sourceBehavior:'not_imported'
  };
 }
@@ -118,5 +120,5 @@ export async function previewApprovedTemplateRecipe(site,reference,deps={}){
  const selected=await resolveApprovedTemplateRecipe(reference,deps);
  const before=readSiteComposition(site.design||{});
  const next=applyRecipeDesign(site,{revision:site.revision,recipeRef:reference,design:{}},selected);
- return {revision:site.revision,recipeRef:selected.reference,design:selected.design,changes:recipeDesignChanges(before,next.design),previewOnly:true,sourceBehavior:'not_imported'};
+ return {revision:site.revision,recipeRef:selected.reference,design:selected.design,sections:selected.sections,changes:recipeDesignChanges(before,next.design),previewOnly:true,sourceBehavior:'not_imported'};
 }
