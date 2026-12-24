@@ -86,9 +86,19 @@ the candidate's existing workflows, tests and unrelated changes.
   runtime approval. Separate quarantine review records enforce revision CAS,
   retain ten prior decisions and never modify the immutable archive or native
   registry. The source remains quarantined for every decision.
-  Isolated visual conversion/preview, approved artifact version activation,
-  rollback/deactivation and framework imports remain pending. Factory AI and
-  MCP cannot select these sources yet.
+  **Native adaptation implemented:** A reviewed, rights-cleared archive can
+  be mapped manually to a native base and supported, classified section
+  variants. A data-only candidate is versioned by SHA-256 of its exact recipe
+  (including registry and review revisions) in the private quarantine store.
+  Duplicates return the same version. The console lists versions and can
+  look up any exact reference; a new/rejected review makes prior versions
+  stale. The shared storefront iframe preview uses native demo content,
+  never imported code, assets, commerce configuration or behavior. It
+  supports mobile/tablet/desktop and reports independently mapped and unmapped
+  sections. Candidates are private and cannot be activated from this screen.
+  Actual source-code/animation conversion in an isolated worker, approved
+  artifact activation, rollback/deactivation and framework imports remain
+  pending. Factory AI and MCP cannot select these candidates yet.
 - [ ] Extend Factory AI to search only approved resources, use provided facts,
   select a compatible base and supported variants, review a real preview and
   persist validated configuration using the existing publication flow. Preserve

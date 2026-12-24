@@ -256,3 +256,70 @@ test('review rejects unauthorized callers, cross-origin writes, missing source a
  assert.equal((await handler(request('PATCH',query,reviewInput()))).status,409);
  assert.equal(db.rows.has('reviews/'+id+'.json'),false);
 });
+
+const choice=(patch={})=>({reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[{slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'}],...patch});
+async function reviewedAdaptationFixture(){
+ const f=await reviewFixture();
+ const response=await f.handler(request('PATCH',f.query,reviewInput({sections:['hero','about','gallery']})));
+ assert.equal(response.status,200,await response.clone().text());
+ return {...f,adaptQuery:f.query+'&adaptation=1'};
+}
+test('only the current ready review can produce a native adaptation',async()=>{
+ const f=await reviewFixture();const query=f.query+'&adaptation=1';
+ assert.equal((await f.handler(request('PATCH',query,choice()))).status,409);
+ const listed=await (await f.handler(request('GET',query))).json();
+ assert.equal(listed.ready,false);assert.equal(listed.runtimeEligible,false);
+ assert.deepEqual(listed.adaptations,[]);
+ await f.handler(request('PATCH',f.query,reviewInput({decision:'needs_review',rights:'unverified',reviewCompleted:false})));
+ assert.equal((await f.handler(request('PATCH',query,choice()))).status,409);
+ assert.equal([...f.db.rows.keys()].some(k=>k.startsWith('adaptations/')),false);
+});
+test('creates an immutable data-only native recipe, with explicit unmapped sections and source behavior not imported',async()=>{
+ const {db,handler,id,adaptQuery}=await reviewedAdaptationFixture();
+ const response=await handler(request('PATCH',adaptQuery,choice()));assert.equal(response.status,201,await response.clone().text());
+ const {adaptation,duplicate}=await response.json();
+ assert.equal(duplicate,false);assert.equal(adaptation.runtimeEligible,false);assert.equal(adaptation.currentReview,true);
+ assert.match(adaptation.id,/^[a-f0-9]{64}$/);assert.equal(adaptation.recipe.archiveId,id);
+ assert.deepEqual(adaptation.recipe.design,{templateSlug:'northline-barber',style:'Minimal',templateOverrides:['style'],composition:{schemaVersion:1,revision:'native-sections-v1',baseTemplateSlug:'northline-barber',selections:choice().selections}});
+ assert.deepEqual(adaptation.recipe.mappedSections,['gallery']);
+ assert.deepEqual(adaptation.recipe.unmappedSections,['hero','about']);
+ assert.equal(adaptation.recipe.sourceBehavior,'not_imported');
+ for(const field of ['features','catalog','html','css','code','media','payments'])assert.equal(adaptation.recipe[field],undefined);
+ const raw=db.rows.get('adaptations/'+id+'/'+adaptation.id+'.json').data;
+ assert.match(raw.actorHash,/^[a-f0-9]{64}$/);assert.equal(adaptation.actorHash,undefined);
+ const list=await (await handler(request('GET',adaptQuery))).json();
+ assert.deepEqual(list.adaptations,[adaptation]);assert(list.options.bases.some(x=>x.slug==='northline-barber'));
+ const exact=await (await handler(request('GET',adaptQuery+'&version='+adaptation.id))).json();
+ assert.deepEqual(exact.adaptation,adaptation);
+ assert.equal(getNativeTemplate(adaptation.id),null);assert.equal(getNativeCompositionCandidates().enabled,false);
+});
+test('conversion rejects unknown base, unreviewed section, arbitrary payload and forged approval',async()=>{
+ const f=await reviewFixture();
+ await f.handler(request('PATCH',f.query,reviewInput()));
+ const query=f.query+'&adaptation=1',before=f.db.writes();
+ for(const invalid of [
+  choice({baseTemplateSlug:'external'}),choice({reviewRevision:0}),choice({runtimeEligible:true}),
+  choice({selections:[{slot:'about',resourceId:'about-minimal-v1',sourceTemplateSlug:'balance-wellness'}]}),
+  choice({selections:[{slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'bad-slug'}]}),
+  choice({selections:[{...choice().selections[0],script:'alert(1)'}]}),choice({selections:[choice().selections[0],choice().selections[0]]})
+ ])assert([400,409].includes((await f.handler(request('PATCH',query,invalid))).status));
+ assert.equal(f.db.writes(),before);
+});
+test('same recipe is idempotent, including reordered selections and concurrent submissions',async()=>{
+ const {db,handler,adaptQuery}=await reviewedAdaptationFixture();
+ const selections=[...choice().selections,{slot:'about',resourceId:'about-minimal-v1',sourceTemplateSlug:'balance-wellness'}];
+ const two=await Promise.all([handler(request('PATCH',adaptQuery,choice({selections}))),handler(request('PATCH',adaptQuery,choice({selections:[...selections].reverse()})))]);
+ assert.deepEqual(two.map(r=>r.status).sort(),[200,201]);
+ const [a,b]=await Promise.all(two.map(r=>r.json()));assert.equal(a.adaptation.id,b.adaptation.id);
+ assert.equal([...db.rows.keys()].filter(k=>k.startsWith('adaptations/')).length,1);
+});
+test('review changes make every previous adaptation stale and corrupt records fail closed',async()=>{
+ const {db,handler,id,query,adaptQuery}=await reviewedAdaptationFixture();
+ const candidate=(await (await handler(request('PATCH',adaptQuery,choice()))).json()).adaptation;
+ await handler(request('PATCH',query,reviewInput({revision:1,decision:'rejected',note:'Withdrawn.'})));
+ const list=await (await handler(request('GET',adaptQuery))).json();
+ assert.equal(list.ready,false);assert.equal(list.adaptations[0].currentReview,false);assert.equal(list.adaptations[0].runtimeEligible,false);
+ assert.equal((await handler(request('PATCH',adaptQuery,choice()))).status,409);
+ const row=db.rows.get('adaptations/'+id+'/'+candidate.id+'.json');row.data.recipe.design.style='Luxury';
+ assert.equal((await handler(request('GET',adaptQuery+'&version='+candidate.id))).status,503);
+});

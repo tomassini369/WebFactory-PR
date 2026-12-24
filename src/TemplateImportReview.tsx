@@ -1,4 +1,5 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react'
+import TemplateImportAdaptation from './TemplateImportAdaptation'
 
 type Lang='es'|'en'
 type Decision='needs_review'|'ready_for_conversion'|'rejected'
@@ -31,6 +32,7 @@ async function request(id:string,signal:AbortSignal,draft?:Draft){
 export default function TemplateImportReview({archive,lang,onClose}:{archive:{id:string;name:string};lang:Lang;onClose:()=>void}){
  const id=useId(),es=lang==='es',t=(a:string,b:string)=>es?a:b,label=(v:string)=>es?(esCategories[v]||translations[v]||v):(english[v]||v)
  const pending=useRef<AbortController|null>(null),errorRef=useRef<HTMLParagraphElement>(null)
+ const [showAdaptation,setShowAdaptation]=useState(false)
  const [detail,setDetail]=useState<Detail|null>(null),[draft,setDraft]=useState<Draft>(()=>emptyDraft(archive.name)),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false)
  const field=<K extends keyof Draft>(key:K,value:Draft[K])=>{setError('');setNotice(false);setDraft(old=>({...old,[key]:value,...(key==='decision'?{reviewCompleted:false}:{})}))}
  async function run(action:(signal:AbortSignal)=>Promise<void>){
@@ -99,6 +101,8 @@ export default function TemplateImportReview({archive,lang,onClose}:{archive:{id
     {draft.decision==='ready_for_conversion'&&<label className="wfa-template-review-check"><input type="checkbox" name="reviewCompleted" required checked={draft.reviewCompleted} onChange={e=>field('reviewCompleted',e.target.checked)} disabled={busy}/>{t('Confirmo la revisión y los derechos de reutilización. La conversión y activación siguen pendientes.','I confirm the review and reuse rights. Conversion and activation remain pending.')}</label>}
     <button type="submit" disabled={busy}>{t('Guardar revisión','Save review')}</button>
    </form>
+   {current&&<><button type="button" disabled={busy} onClick={()=>setShowAdaptation(value=>!value)} aria-expanded={showAdaptation}>{showAdaptation?t('Ocultar adaptación','Hide adaptation'):t('Ver adaptaciones','View adaptations')}</button>
+   {showAdaptation&&<TemplateImportAdaptation key={current.revision} archiveId={archive.id} category={current.current.category} style={current.current.style} lang={lang}/>}</>}
    {current&&<details><summary>{t('Historial de decisiones','Decision history')}</summary><ol>{[current.current,...current.history].map(item=><li key={item.revision}>{t('Revisión','Revision')} {item.revision} · {label(item.decision)} · {new Date(item.reviewedAt).toLocaleString(es?'es-PR':'en-US')}</li>)}</ol></details>}
   </>}
   <button type="button" disabled={busy} onClick={()=>void load()}>{t('Recargar revisión (descarta cambios sin guardar)','Reload review (discards unsaved changes)')}</button>
