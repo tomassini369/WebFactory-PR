@@ -311,6 +311,11 @@ jobs:
       - name: Check template library and Builder responsive parity
         if: matrix.suite == 'experience-templates'
         run: node scripts/browser-template-workspace-smoke.mjs
+      - name: Check scoped native template composition in preview only
+        if: matrix.suite == 'experience-templates'
+        run: |
+          QA_ENGINE=chromium node scripts/browser-template-composition-smoke.mjs
+          QA_ENGINE=webkit node scripts/browser-template-composition-smoke.mjs
       - name: Check shared glass composition and motion
         if: matrix.suite == 'experience-templates'
         run: node scripts/browser-template-glass-smoke.mjs
