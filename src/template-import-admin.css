@@ -1,0 +1,12 @@
+/* The existing portal owns material, inputs, buttons, color and focus. */
+.wfa-template-import .wfa-template-upload{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:42rem;margin-block:16px}
+.wfa-template-import .wfa-template-upload h3,.wfa-template-import .wfa-template-upload p{margin:0}
+.wfa-template-import .wfa-template-upload input{width:100%;min-width:0;box-sizing:border-box}
+.wfa-template-import .wfa-template-upload input[type=file]{overflow:hidden}
+.wfa-template-import .wfa-template-upload button{justify-self:start;min-height:48px}
+.wfa-template-import .wfa-template-import-list{list-style:none;margin:0;padding:0}
+.wfa-template-import .wfa-template-import-list li{border-block-start:1px solid var(--pg-line);padding-block:14px;min-width:0;overflow-wrap:anywhere}
+.wfa-template-import .wfa-template-import-list li p{margin:4px 0}
+.wfa-template-import .wfa-template-import-list summary{cursor:pointer;min-height:44px;align-content:center}
+.wfa-template-import .wfa-template-import-list dd{text-align:start;margin:0 0 8px;overflow-wrap:anywhere}
+@media(max-width:560px){.wfa-template-import .wfa-template-upload button{justify-self:stretch}}

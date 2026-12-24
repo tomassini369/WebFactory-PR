@@ -1,0 +1,182 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {crc32,deflateRawSync} from 'node:zlib';
+import {inspectTemplateArchive,IMPORT_LIMITS} from './template-import-archive.mjs';
+import {createTemplateImportHandler} from '../functions/admin-template-imports.mjs';
+import {templateImportStore} from './template-import-store.mjs';
+import {getNativeCompositionCandidates} from '../../shared/template-composition.mjs';
+import {getNativeTemplate} from '../../shared/template-library.mjs';
+
+// Independent minimal ZIP fixture writer. All bytes are synthetic.
+function zip(entries){
+ const locals=[],centrals=[];let offset=0;
+ for(const entry of entries){
+  const {path,body='',method=8,flags=0x800,attributes=0x81a40000,descriptor=false}=entry;
+  const name=Buffer.from(path),raw=Buffer.from(body),data=method===8?deflateRawSync(raw):raw,crc=crc32(raw);
+  const local=Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50);local.writeUInt16LE(20,4);local.writeUInt16LE(flags|(descriptor?8:0),6);local.writeUInt16LE(method,8);
+  local.writeUInt32LE(descriptor?0:crc,14);local.writeUInt32LE(descriptor?0:data.length,18);local.writeUInt32LE(descriptor?0:raw.length,22);local.writeUInt16LE(name.length,26);
+  const dd=Buffer.alloc(descriptor?16:0);
+  if(descriptor){dd.writeUInt32LE(0x08074b50);dd.writeUInt32LE(crc,4);dd.writeUInt32LE(data.length,8);dd.writeUInt32LE(raw.length,12)}
+  const central=Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50);central.writeUInt16LE(0x314,4);central.writeUInt16LE(20,6);central.writeUInt16LE(flags|(descriptor?8:0),8);central.writeUInt16LE(method,10);
+  central.writeUInt32LE(crc,16);central.writeUInt32LE(data.length,20);central.writeUInt32LE(raw.length,24);central.writeUInt16LE(name.length,28);central.writeUInt32LE(attributes>>>0,38);central.writeUInt32LE(offset,42);
+  locals.push(local,name,data,dd);centrals.push(central,name);
+  offset+=local.length+name.length+data.length+dd.length;
+ }
+ const central=Buffer.concat(centrals),end=Buffer.alloc(22);
+ end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(central.length,12);end.writeUInt32LE(offset,16);
+ return Buffer.concat([...locals,central,end]);
+}
+const home={path:'index.html',body:'<!doctype html><html><head><link rel="stylesheet" href="style.css"></head><body><h1>Fixture</h1><script src="motion.js"></script></body></html>'};
+const stylesheet={path:'style.css',body:'@keyframes pulse{from{opacity:0}to{opacity:1}} h1{animation:pulse .2s ease}'};
+const script={path:'motion.js',body:'document.querySelector("h1").classList.add("ready")',descriptor:true};
+const fixture=()=>zip([home,stylesheet,script,{path:'gallery/photo.png',body:Buffer.from([0x89,0x50,0x4e,0x47]),method:0}]);
+
+test('static source import inspects a ZIP with CSS and behavior without executing it',()=>{
+ const bytes=fixture(),report=inspectTemplateArchive(bytes);
+ assert.match(report.sha256,/^[a-f0-9]{64}$/);assert.equal(report.fileCount,4);
+ assert.equal(report.entrypoint,'index.html');assert.equal(report.archiveBytes,bytes.length);
+ assert.deepEqual(report.counts,{pages:1,styles:1,scripts:1,data:0,documents:0,images:1,fonts:0});
+ assert.deepEqual(Object.keys(report).sort(),['archiveBytes','counts','entrypoint','expandedBytes','fileCount','inspection','sha256']);
+ // This script would throw if evaluated; quarantine parses text only.
+ assert.equal(inspectTemplateArchive(zip([home,{path:'motion.js',body:'throw new Error("must never run")'}])).fileCount,2);
+});
+test('single wrapping directory and stored entries are supported',()=>{
+ const report=inspectTemplateArchive(zip([{path:'site/',method:0,attributes:0x41ed0010},{...home,path:'site/index.html',method:0},{...stylesheet,path:'site/style.css'}]));
+ assert.equal(report.entrypoint,'site/index.html');assert.equal(report.fileCount,2);
+});
+test('traversal, links, special files, duplicates and conflicting paths are rejected',()=>{
+ for(const path of ['../escape.js','/escape.js','x/../escape.js','x\\escape.js','C:/escape.js','a//escape.js','x/.hidden.js','x ./style.css','NUL.js']){
+  assert.throws(()=>inspectTemplateArchive(zip([home,{path,body:'x'}])),{status:400},path);
+ }
+ for(const attributes of [0xa1ff0000,0x21ff0000,0x61ff0000]){
+  assert.throws(()=>inspectTemplateArchive(zip([home,{path:'link.js',body:'../somewhere',attributes}])),{status:400});
+ }
+ for(const extra of [[{path:'INDEX.HTML',body:'x'}],[{path:'style.css',body:'x'},{path:'style.css/index.html',body:'x'}],[{path:'index.htm',body:'x'}]]){
+  assert.throws(()=>inspectTemplateArchive(zip([home,...extra])),{status:400});
+ }
+});
+test('secret files, configuration, nested archives and obvious network calls are rejected',()=>{
+ for(const path of ['.env','credentials.json','node_modules/foo.js','package.json','vite.config.js','server.php','archive.zip','photo.exe','service-worker.js']){
+  assert.throws(()=>inspectTemplateArchive(zip([home,{path,body:'x'}])),{status:400},path);
+ }
+ for(const body of ['fetch("/api")','new WebSocket("wss://example.invalid")','console.log("https://example.invalid")','const token="-----BEGIN PRIVATE KEY-----"','const key="ghp_abcdefghijklmnopqrstuvwxyz"']){
+  assert.throws(()=>inspectTemplateArchive(zip([home,{path:'motion.js',body}])),{status:400},body);
+ }
+ assert.throws(()=>inspectTemplateArchive(zip([{path:'details.html',body:'page'}])),{status:400});
+ assert.throws(()=>inspectTemplateArchive(zip([{...home,path:'site/index.html'},{...stylesheet,path:'other/style.css'}])),{status:400});
+});
+test('size, expanded ratio and count budgets are enforced',()=>{
+ assert.throws(()=>inspectTemplateArchive(Buffer.alloc(IMPORT_LIMITS.archiveBytes+1)),{status:413});
+ assert.throws(()=>inspectTemplateArchive(zip([home,{path:'large.txt',body:'x'.repeat(IMPORT_LIMITS.fileBytes+1)}])),{status:413});
+ assert.throws(()=>inspectTemplateArchive(zip([home,{path:'ratio.txt',body:'x'.repeat(100000)}])),{status:413});
+ assert.throws(()=>inspectTemplateArchive(zip([home,...Array.from({length:IMPORT_LIMITS.entries},(_,i)=>({path:'part'+i+'.css',body:'body{}'}))])),{status:413});
+});
+test('encryption, malformed offsets, trailing data, tampered CRC and local filename mismatch fail closed',()=>{
+ const valid=fixture();
+ const centralOffset=valid.readUInt32LE(valid.length-6);
+ const variants=[zip([home,{path:'secret.js',body:'x',flags:0x801}]),Buffer.concat([valid,Buffer.from([1])]),valid.subarray(0,valid.length-1)];
+ const crc=Buffer.from(valid);crc.writeUInt32LE(1,centralOffset+16);variants.push(crc);
+ const local=Buffer.from(valid);local[30]=0x7a;variants.push(local);
+ const overlap=Buffer.from(valid);overlap.writeUInt32LE(1,centralOffset+42);variants.push(overlap);
+ const payload=Buffer.from(valid);payload[30+Buffer.byteLength(home.path)]^=0xff;variants.push(payload);
+ for(const bytes of variants)assert.throws(()=>inspectTemplateArchive(bytes),{status:400});
+});
+
+const origin='https://preview.example.invalid';
+function request(method='GET',query='',bytes=fixture(),opts={}){
+ return new Request(origin+'/.netlify/functions/admin-template-imports'+query,{
+  method,headers:{Origin:origin,...(method==='POST'?{'Content-Type':'application/zip'}:{}),...opts},
+  ...(method==='POST'?{body:new Uint8Array(bytes)}:{})
+ });
+}
+function mockStore(){
+ const rows=new Map();let writes=0,reads=0;
+ return {rows,writes:()=>writes,reads:()=>reads,store:{
+  async getMetadata(key){reads++;return rows.has(key)?{metadata:structuredClone(rows.get(key).metadata)}:null},
+  async set(key,bytes,{metadata,onlyIfNew}){assert.equal(onlyIfNew,true);if(rows.has(key))return {modified:false};writes++;rows.set(key,{bytes:Buffer.from(bytes),metadata:structuredClone(metadata)});return {modified:true}},
+  async *list({prefix}){yield {blobs:[...rows.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))}}
+ }};
+}
+const admin=async()=>({id:'fixture-platform-admin'});
+const forbidden=status=>async()=>{throw Object.assign(Error('Not authorized'),{status})};
+test('only the authenticated platform administrator can reach storage; foreign writes reject first',async()=>{
+ let opens=0;
+ for(const status of [401,403]){
+  const handler=createTemplateImportHandler({authorize:forbidden(status),getStore:()=>{opens++;throw Error('must not open')}});
+  assert.equal((await handler(request('GET'))).status,status);
+  assert.equal((await handler(request('POST','?name=page.zip'))).status,status);
+ }
+ const handler=createTemplateImportHandler({authorize:admin,getStore:()=>{opens++;throw Error('must not open')}});
+ assert.equal((await handler(request('POST','?name=page.zip',fixture(),{Origin:'https://foreign.example.invalid'}))).status,403);
+ assert.equal((await handler(request('DELETE'))).status,405);
+ assert.equal(opens,0);
+});
+test('valid import is one private immutable artifact; duplicate upload and listing return metadata only',async()=>{
+ const db=mockStore(),handler=createTemplateImportHandler({authorize:admin,getStore:()=>db.store,clock:()=>0});
+ const bytes=fixture(),response=await handler(request('POST','?name=page.zip',bytes));
+ assert.equal(response.status,201,await response.clone().text());assert.match(response.headers.get('cache-control'),/no-store/);
+ const result=await response.json(),{id}=result.import;
+ assert.equal(result.import.status,'quarantined');assert.equal(result.duplicate,false);
+ assert.equal(db.rows.size,1);assert.deepEqual(db.rows.get('archives/'+id+'.zip').bytes,bytes);
+ assert.match(db.rows.get('archives/'+id+'.zip').metadata.actorHash,/^[a-f0-9]{64}$/);
+ assert.ok(Buffer.byteLength(JSON.stringify(db.rows.get('archives/'+id+'.zip').metadata))<2048);
+ const again=await handler(request('POST','?name=renamed.zip',bytes));
+ assert.equal(again.status,200);assert.deepEqual(await again.json(),{...result,duplicate:true});
+ assert.equal(db.writes(),1);
+ const listed=await (await handler(request('GET','?prefix='+id.slice(0,5)))).json();
+ assert.deepEqual(listed.imports,[result.import]);assert.equal(listed.truncated,false);
+ const found=await (await handler(request('GET','?id='+id))).json();
+ assert.deepEqual(found.import,result.import);
+ assert.equal(found.import.actorHash,undefined);assert.equal(found.import.bytes,undefined);
+ assert.equal((await handler(request('GET','?id=../archive.zip'))).status,400);
+ assert.equal((await handler(request('GET','?id='+'a'.repeat(64)))).status,404);
+ // Imported objects do not become native resources or AI candidates.
+ assert.equal(getNativeTemplate(id),null);
+ assert.equal(getNativeCompositionCandidates().enabled,false);
+});
+test('malformed content, unexpected MIME and oversized declared or actual payload do not write',async()=>{
+ let opens=0;
+ const handler=createTemplateImportHandler({authorize:admin,getStore:()=>{opens++;throw Error('must not open')}});
+ assert.equal((await handler(request('POST','?name=page.zip',Buffer.from('not zip')))).status,400);
+ assert.equal((await handler(request('POST','?name=../page.zip'))).status,400);
+ assert.equal((await handler(request('POST','?name=page.zip',fixture(),{'Content-Type':'text/html'}))).status,415);
+ assert.equal((await handler(request('POST','?name=page.zip',fixture(),{'Content-Length':String(IMPORT_LIMITS.archiveBytes+1)}))).status,413);
+ assert.equal((await handler(request('POST','?name=page.zip',Buffer.alloc(IMPORT_LIMITS.archiveBytes+1)))).status,413);
+ assert.equal((await handler(request('POST','?name=page.zip',fixture(),{'Content-Length':'1'}))).status,400);
+ assert.equal(opens,0);
+});
+test('concurrent identical imports have one immutable stored winner',async()=>{
+ const db=mockStore(),handler=createTemplateImportHandler({authorize:admin,getStore:()=>db.store});
+ const results=await Promise.all([handler(request('POST','?name=one.zip')),handler(request('POST','?name=two.zip'))]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,201]);assert.equal(db.writes(),1);
+ const values=await Promise.all(results.map(r=>r.json()));
+ assert.deepEqual(values[0].import,values[1].import);
+});
+
+test('quarantine stores are isolated per preview deploy and distinct from production',t=>{
+ const priorContext=globalThis.netlifyBlobsContext,priorNetlify=globalThis.Netlify;
+ t.after(()=>{if(priorContext===undefined)delete globalThis.netlifyBlobsContext;else globalThis.netlifyBlobsContext=priorContext;if(priorNetlify===undefined)delete globalThis.Netlify;else globalThis.Netlify=priorNetlify});
+ globalThis.netlifyBlobsContext=Buffer.from(JSON.stringify({siteID:'fixture',token:'fixture',deployID:'a'.repeat(24)})).toString('base64');
+ globalThis.Netlify={context:{deploy:{context:'deploy-preview'}}};
+ const preview=templateImportStore();
+ globalThis.Netlify.context.deploy.context='production';
+ const production=templateImportStore();
+ assert.match(preview.name,/^deploy:.*:webfactory-template-quarantine$/);
+ assert.equal(production.name,'site:webfactory-template-quarantine');
+ assert.notEqual(preview.name,production.name);
+});
+test('list is bounded to 50 metadata reads and can find a specific older reference',async()=>{
+ const db=mockStore(),report=inspectTemplateArchive(fixture()),handler=createTemplateImportHandler({authorize:admin,getStore:()=>db.store});
+ for(let i=0;i<60;i++){
+  const id=i.toString(16).padStart(64,'0');
+  db.rows.set('archives/'+id+'.zip',{metadata:{...report,sha256:id,name:'fixture-'+i+'.zip',status:'quarantined',uploadedAt:new Date(i).toISOString()}});
+ }
+ const result=await (await handler(request('GET'))).json();
+ assert.equal(result.imports.length,50);assert.equal(result.truncated,true);assert.equal(db.reads(),50);
+ const id=(59).toString(16).padStart(64,'0');
+ const found=await (await handler(request('GET','?prefix='+id))).json();
+ assert.equal(found.imports.length,1);assert.equal(found.imports[0].id,id);
+ assert.equal(found.truncated,false);assert.equal(db.reads(),51);
+});

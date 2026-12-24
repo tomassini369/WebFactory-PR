@@ -64,6 +64,21 @@ the candidate's existing workflows, tests and unrelated changes.
   Review licenses, compile/convert in isolated authorized worker with no tenant
   credentials; only approved versioned data/component outputs reach the runtime.
   Show status, reports, preview, approval, activation, rollback and deactivation.
+  **Intake implemented:** Control Center → Resources → Template library.
+  A platform administrator can upload a conventional static-site ZIP to a
+  private, deploy-scoped (preview) or site-scoped (production) quarantine.
+  The original bytes and bounded metadata are saved atomically under a SHA-256
+  reference; duplicate content is idempotent. The UI lists inspected counts,
+  entry point, size, timestamp and pending-review state; it never loads source.
+  Initial limits: 3 MiB ZIP, 12 MiB expanded, 4 MiB per file, 150 entries,
+  100:1 expansion ratio and bounded inspection time. Only a root index.html
+  or one enclosing folder is supported. Known external URL/network-call and
+  secret patterns, unsafe paths, links, executable configuration and unsupported
+  extensions or ZIP constructs are rejected before storage. Inspection is not
+  a security proof; no source may execute or become a candidate until a separate
+  isolated conversion, license and runtime approval gate is implemented.
+  Preview, version review/activation, rollback/deactivation and full framework
+  imports remain pending. The native registry and AI capabilities are unchanged.
 - [ ] Extend Factory AI to search only approved resources, use provided facts,
   select a compatible base and supported variants, review a real preview and
   persist validated configuration using the existing publication flow. Preserve

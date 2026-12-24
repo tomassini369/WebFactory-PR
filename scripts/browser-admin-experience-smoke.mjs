@@ -13,10 +13,25 @@ const noOverflow=async page=>assert(await page.evaluate(()=>document.documentEle
 try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block',...(isWebKit?{hasTouch:true}: {})}),page=await context.newPage();const errors=[];let writes=0
+  let uploadedTemplate=null,fixtureImports=0
+  const fixtureZip=Buffer.from('isolated-import-transport-fixture')
+  const importMetadata={id:'a'.repeat(64),name:'fixture.zip',status:'quarantined',uploadedAt:admin.generatedAt,archiveBytes:fixtureZip.length,expandedBytes:48,fileCount:2,entrypoint:'index.html',counts:{pages:1,styles:1,scripts:0,data:0,documents:0,images:0,fonts:0},inspection:'static-zip-v1'}
   page.on('pageerror',error=>errors.push(error.message))
   await page.addInitScript(theme=>{if(window===window.top)localStorage.setItem('webfactory-theme-v3-platform',theme)},theme)
   await page.route('**/.netlify/functions/**',async route=>{
    const request=route.request(),name=new URL(request.url()).pathname.split('/').at(-1)
+   if(name==='admin-template-imports'){
+    // This is a fully intercepted binary transport/UI fixture. No network
+    // write is authorized; real ZIP validation is covered by Node tests.
+    if(request.method()==='POST'){
+     assert.equal(width,390);assert.equal(request.headers()['content-type'],'application/zip')
+     assert.equal(new URL(request.url()).searchParams.get('name'),'fixture.zip')
+     assert.deepEqual(request.postDataBuffer(),fixtureZip)
+     const duplicate=Boolean(uploadedTemplate);uploadedTemplate=importMetadata;fixtureImports++
+     return route.fulfill({status:duplicate?200:201,json:{ok:true,duplicate,import:uploadedTemplate}})
+    }
+    return route.fulfill({json:{ok:true,imports:uploadedTemplate?[uploadedTemplate]:[],truncated:false,limits:{archiveBytes:3*1024*1024}}})
+   }
    if(request.method()!=='GET'&&name!=='portal-session'){writes++;throw Error('Admin visual QA cannot modify data: '+name)}
    const data=name==='portal-session'?{ok:true,user}:name==='webfactory-admin-overview'?{ok:true,...admin}:name==='webfactory-admin-revenue'?{ok:true,revenue}:{ok:true,records:[]}
    await route.fulfill({contentType:'application/json',body:JSON.stringify(data)})
@@ -29,7 +44,30 @@ try{
   await noOverflow(page);assert.equal(await page.locator('.g-dock').count(),1);
   assert.equal(await page.locator('.wfa-sales [role=img]').count(),2,'Existing revenue and refund charts remain present')
   const chart=page.locator('.wfa-sales-chart').first();await openPanelTools(chart);await chart.getByRole('button',{name:lang==='es'?'Ampliar tarjeta':'Expand card',exact:true}).click();assert.equal(await chart.getAttribute('role'),'dialog');await page.keyboard.press('Escape');assert.equal(await chart.getAttribute('role'),null)
-  for(const name of lang==='es'?['Clientes','Operaciones','Recursos','Resumen']:['Clients','Operations','Resources','Overview']){try{await selectPortalSection(page,name)}catch(error){console.error('Admin navigation fixture diagnostic',JSON.stringify({name,locale:await page.locator('html').getAttribute('lang'),url:page.url(),headings:await page.locator('.gd-admin-work h1').allTextContents(),navigation:await page.locator('.gd-navigation').allTextContents()}));throw error}await noOverflow(page)}
+  for(const name of lang==='es'?['Clientes','Operaciones','Recursos','Resumen']:['Clients','Operations','Resources','Overview']){try{await selectPortalSection(page,name)}catch(error){console.error('Admin navigation fixture diagnostic',JSON.stringify({name,locale:await page.locator('html').getAttribute('lang'),url:page.url(),headings:await page.locator('.gd-admin-work h1').allTextContents(),navigation:await page.locator('.gd-navigation').allTextContents()}));throw error}
+   if(name===(lang==='es'?'Recursos':'Resources')){
+    const panel=page.locator('.wfa-template-import')
+    await panel.getByRole('heading',{name:lang==='es'?'Biblioteca de plantillas':'Template library',exact:true}).waitFor()
+    await panel.getByText(lang==='es'?'No hay archivos en esta lista.':'There are no files in this list.',{exact:true}).waitFor()
+    assert.equal(await panel.locator('input[type=file]').count(),1)
+    if(width===390){
+     const send=panel.getByRole('button',{name:lang==='es'?'Enviar a cuarentena':'Send to quarantine',exact:true})
+     for(let i=0;i<2;i++){
+      await panel.locator('input[type=file]').setInputFiles({name:'fixture.zip',mimeType:'application/zip',buffer:fixtureZip})
+      await send.click()
+      const result=i?(lang==='es'?'Este archivo ya está en cuarentena: fixture.zip':'This file is already quarantined: fixture.zip'):(lang==='es'?'Archivo guardado en cuarentena: fixture.zip':'File stored in quarantine: fixture.zip')
+      await panel.getByRole('status').filter({hasText:result}).waitFor()
+     }
+     assert.equal(fixtureImports,2);assert.equal(await panel.locator('.wfa-template-import-list li').count(),1)
+     await panel.getByRole('button',{name:lang==='es'?'Actualizar archivos':'Refresh files',exact:true}).click()
+     await panel.getByText('fixture.zip',{exact:true}).waitFor()
+     await panel.locator('details summary').click()
+     await panel.getByText(importMetadata.id,{exact:true}).waitFor()
+     assert.equal(await panel.getByRole('button',{name:/publish|publicar|approve|aprobar/i}).count(),0)
+    }
+   }
+   await noOverflow(page)
+  }
   assert.equal(writes,0);assert.deepEqual(errors,[]);console.log(`PASS admin hierarchy, verified fixture revenue, contrast, chart focus and destinations ${width} ${theme} ${lang}`);await context.close()
  }
 }finally{await browser.close();await new Promise(resolve=>server.httpServer.close(resolve))}
