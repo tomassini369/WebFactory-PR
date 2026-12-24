@@ -1,17 +1,19 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Maximize2,Minimize2,Megaphone,Store,List,X} from 'lucide-react'
+import {Maximize2,Minimize2,Megaphone,Store,List,X,LocateFixed} from 'lucide-react'
 import type {Map as MapInstance,Marker as MarkerInstance,GeoJSONSource} from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import {useWebFactoryTheme} from './theme'
 import {validPuertoRicoPoint,groupPublicPins} from '../shared/navigation-destinations.mjs'
 import {ExploreCard,type ExploreRow,type ExploreLocation} from './ExploreCard'
+import type {NearbyDiscovery} from './use-nearby-discovery'
+import {nearbyRadii} from '../shared/marketplace-nearby.mjs'
 import './directory-map.css'
 
 type Pin={key:string;row:ExploreRow;location:ExploreLocation;lat:number;lng:number}
 const source='wf-directory-points',cluster='wf-directory-clusters',leaves='wf-directory-unclustered'
 const iconPath={store:'M3 9l2-5h14l2 5v3a3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-4-2V9m2 5v7h14v-7m-9 7v-5h4v5',ad:'M3 11v3h4l10 5V5L7 10H3v1m4 3 2 6h3l-2-5m10-5 2-2m-2 7 2 2'}
-export default function DirectoryMap({rows,lang,nearby=false}:{rows:ExploreRow[];lang:'en'|'es';nearby?:boolean}){
+export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{rows:ExploreRow[];lang:'en'|'es';nearby?:boolean;nearbyControl?:NearbyDiscovery}){
  const es=lang==='es',{theme}=useWebFactoryTheme(),container=useRef<HTMLDivElement>(null)
  const inlineHost=useRef<HTMLDivElement>(null),fullHost=useRef<HTMLDivElement>(null),dialog=useRef<HTMLDialogElement>(null),availableDialog=useRef<HTMLDialogElement>(null),card=useRef<HTMLDivElement>(null),expandButton=useRef<HTMLButtonElement>(null)
  // A stable portal host moves between the inline slot and the native modal.
@@ -111,7 +113,13 @@ export default function DirectoryMap({rows,lang,nearby=false}:{rows:ExploreRow[]
     <div ref={fullHost} className="wf-map-full-slot"/>
    </dialog>
    {createPortal(<div className="wf-directory-map-stage"><div className="wf-directory-map-box" data-map-status={status} data-pin-count={pins.length} ref={container} aria-label={es?'Mapa interactivo de Puerto Rico':'Interactive map of Puerto Rico'}/>
-    {status==='ready'&&<>{!expanded&&<button ref={expandButton} type="button" className="wf-map-expand" onClick={expandMap} aria-label={es?'Ampliar mapa a pantalla completa':'Expand map to full screen'}><Maximize2 size={18}/>{es?'Ampliar':'Expand'}</button>}<div className="wf-map-legend"><span><i><Store size={13}/></i>{es?'Negocio':'Business'}</span><span><i><Megaphone size={13}/></i>{es?'Patrocinado':'Sponsored'}</span>{!expanded&&pins.length>0&&hasUnmapped&&<button type="button" className="wf-map-available-trigger" onClick={()=>availableDialog.current?.showModal()} aria-label={es?'Ver ubicaciones disponibles':'View available locations'}><List size={16}/>{es?'Ubicaciones':'Locations'}</button>}</div></>}
+    {(status==='ready'||status==='loading')&&<div className="wf-map-tools">
+     {status==='ready'&&!expanded&&<button ref={expandButton} type="button" className="wf-map-expand" onClick={expandMap} aria-label={es?'Ampliar mapa a pantalla completa':'Expand map to full screen'}><Maximize2 size={18} aria-hidden="true"/><span>{es?'Ampliar':'Expand'}</span></button>}
+     {nearbyControl&&<button type="button" className="wf-map-gps" aria-pressed={Boolean(nearbyControl.search)} disabled={nearbyControl.pending} aria-label={nearbyControl.search?(es?'Desactivar GPS':'Turn off GPS'):(es?'Buscar cerca de mi ubicación (GPS)':'Find near my location (GPS)')} onClick={nearbyControl.search?nearbyControl.clear:nearbyControl.request}><LocateFixed size={18} aria-hidden="true"/><span>{nearbyControl.pending?(es?'Localizando…':'Locating…'):nearbyControl.search?(es?'GPS activo':'GPS on'):(es?'Mi ubicación (GPS)':'My location (GPS)')}</span></button>}
+     {expanded&&nearbyControl?.search&&<select className="wf-map-radius" aria-label={es?'Radio de búsqueda en millas':'Search radius in miles'} value={nearbyControl.search.radius} onChange={event=>nearbyControl.setRadius(Number(event.target.value))}>{nearbyRadii.map(radius=><option key={radius} value={radius}>{radius} mi</option>)}</select>}
+     {expanded&&nearbyControl?.error&&<p className="wf-map-gps-notice" role="status">{nearbyControl.error==='denied'?(es?'GPS no autorizado.':'GPS denied.'):nearbyControl.error==='timeout'?(es?'GPS tardó demasiado. Intenta nuevamente.':'GPS timed out. Try again.'):(es?'GPS no disponible.':'GPS unavailable.')}</p>}
+    </div>}
+    {status==='ready'&&<><div className="wf-map-legend"><span><i><Store size={13}/></i>{es?'Negocio':'Business'}</span><span><i><Megaphone size={13}/></i>{es?'Patrocinado':'Sponsored'}</span>{!expanded&&pins.length>0&&hasUnmapped&&<button type="button" className="wf-map-available-trigger" onClick={()=>availableDialog.current?.showModal()} aria-label={es?'Ver ubicaciones disponibles':'View available locations'}><List size={16}/>{es?'Ubicaciones':'Locations'}</button>}</div></>}
     {expanded&&status!=='ready'&&<p role="status" className="wf-map-expanded-notice">{status==='loading'?(es?'Cargando mapa…':'Loading map…'):(es?'Mapa no disponible. Reduce el mapa para ver las ubicaciones.':'Map unavailable. Minimize the map to see locations.')}</p>}
    </div>,host)}
    {status!=='ready'&&<p role="status">{status==='loading'?(es?'Cargando mapa…':'Loading map…'):status==='gpu'?(es?'El navegador no admite los gráficos del mapa. Usa las ubicaciones disponibles.':'This browser cannot render map graphics. Use the available locations.'):(es?'El mapa no está disponible. Usa las ubicaciones disponibles.':'Map unavailable. Use the available locations.')}</p>}

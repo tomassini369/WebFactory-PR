@@ -50,9 +50,18 @@
 
 
 /* Fullscreen is a native top-layer dialog, not a second map or an iOS Fullscreen API dependency. */
-.wf-map-expand,.wf-map-fullscreen-bar button{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px;background:var(--mk-surface);color:var(--mk-text);border:1px solid var(--mk-control);border-radius:10px;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
-.wf-map-expand{position:absolute;top:10px;left:10px;z-index:2;box-shadow:0 2px 7px #0003}
-.wf-map-expand:focus-visible,.wf-map-fullscreen-bar button:focus-visible{outline:2px solid #168fe1;outline-offset:2px}
+.wf-map-expand,.wf-map-gps,.wf-map-radius,.wf-map-fullscreen-bar button{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px;background:var(--mk-surface);color:var(--mk-text);border:1px solid var(--mk-control);border-radius:10px;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
+.wf-map-tools{position:absolute;top:10px;inset-inline-start:10px;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:calc(100% - 70px);pointer-events:none}
+.wf-map-tools>*{pointer-events:auto;box-shadow:0 2px 7px #0003}
+.wf-map-tools :is(button,select){box-sizing:border-box;min-width:44px;min-height:44px}
+.wf-map-gps svg{flex:none;color:var(--mk-search-icon,#0065b5)}
+.wf-map-gps[aria-pressed=true]{background:linear-gradient(150deg,#0878bf,#0754b2);color:#fff;border-color:#269fe6}
+.wf-map-gps[aria-pressed=true] svg{color:inherit}
+.wf-map-gps:disabled{cursor:wait;opacity:.85}
+.wf-map-radius{font-size:16px}
+.wf-map-gps-notice{flex-basis:100%;margin:0;padding:8px 10px;background:var(--mk-surface);color:var(--mk-text);border:1px solid var(--mk-control);border-radius:10px;font-size:.83rem}
+.wf-map-tools :is(button,select):focus-visible,.wf-map-fullscreen-bar button:focus-visible{outline:2px solid #168fe1;outline-offset:2px}
+@media(max-width:365px){.wf-map-tools .wf-map-expand{justify-content:center;width:44px;padding:6px}.wf-map-tools .wf-map-expand span{display:none}}
 .wf-map-fullscreen{position:fixed;inset:0;margin:0;box-sizing:border-box;width:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:var(--mk-canvas);color:var(--mk-text);overflow:auto;overscroll-behavior:contain}
 .wf-map-fullscreen[open]{display:flex;flex-direction:column}
 .wf-map-fullscreen::backdrop{background:var(--mk-canvas);overflow:hidden;overscroll-behavior:contain}

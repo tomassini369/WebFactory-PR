@@ -99,7 +99,7 @@ html[data-wf-theme=dark] .mk-consumer-access .mk-auth-card .mk-account-button:no
 /* Registration reuses the existing raised fields and responsive form width. */
 .mk-consumer-access .mk-auth-form select{width:100%;min-width:0;min-height:48px;border:1px solid var(--mk-control);border-radius:999px;padding:8px 14px;background:var(--mk-raised);color:var(--mk-text);font:inherit;font-size:1rem}
 .mk-consumer-access .mk-auth-form select:focus-visible{outline:2px solid var(--mk-focus);outline-offset:2px}
-.mk-consumer-access .mk-auth-form input[readonly]{box-shadow:none;color:var(--mk-muted);-webkit-text-fill-color:var(--mk-muted)}
+.mk-consumer-access .mk-auth-form:not([inert]) input[readonly]{box-shadow:none;color:var(--mk-muted);-webkit-text-fill-color:var(--mk-muted)}
 
 /* Registration-only appearance: blue edge and compact fields from the approved concept. */
 .mk-consumer-access .mk-registration-card{border:1px solid #178bd1;box-shadow:0 8px 26px #0879b31c;border-radius:18px}

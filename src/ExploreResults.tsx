@@ -10,12 +10,13 @@ import './factory-view-control.css'
 import './factory-press-motion.css'
 import './directory-map.css'
 import {nearbyLocations,promotionLocations,type NearbyFilter} from '../shared/marketplace-nearby.mjs'
+import type {NearbyDiscovery} from './use-nearby-discovery'
 
 export function ExploreViewSwitch({mode,onMode,lang}:{mode:"list"|"map";onMode:(mode:"list"|"map")=>void;lang:'en'|'es'}){
  const es=lang==='es',id=useId()
  return <div className="wf-explore-switch-row"><div className="factory-view-controls wf-explore-switch" data-view={mode}><div className="factory-radio-options" role="radiogroup" aria-label={es?'Vista de resultados':'Results view'}>{([{value:'list',Icon:List,label:es?'Lista':'List'},{value:'map',Icon:MapIcon,label:es?'Mapa':'Map'}] as const).map(({value,Icon,label})=><label key={value} className="factory-radio"><input type="radio" name={id} checked={mode===value} onChange={()=>onMode(value)}/><span className="factory-radio-name factory-motion-surface"><Icon size={17}/>{label}</span></label>)}</div></div></div>
 }
-export default function ExploreResults({entries,posts,lang,filters,mode,nearby,account=false,directory=entries}:{entries:DirectoryBusiness[];posts:PromotionPostData[];lang:'en'|'es';filters:MarketplaceFilters;mode:"list"|"map";nearby?:NearbyFilter|null;account?:boolean;directory?:DirectoryBusiness[]}){
+export default function ExploreResults({entries,posts,lang,filters,mode,nearby,nearbyControl,account=false,directory=entries}:{entries:DirectoryBusiness[];posts:PromotionPostData[];lang:'en'|'es';filters:MarketplaceFilters;mode:"list"|"map";nearby?:NearbyFilter|null;nearbyControl?:NearbyDiscovery;account?:boolean;directory?:DirectoryBusiness[]}){
  const es=lang==='es'
  const rows=useMemo<ExploreRow[]>(()=>{
   const category=(key?:string)=>marketplaceCategories.find(c=>c.id===key)?.[lang]
@@ -29,6 +30,6 @@ export default function ExploreResults({entries,posts,lang,filters,mode,nearby,a
  },[entries,posts,lang,filters.municipio,nearby,account,directory])
  return <section className="wf-explore-results" aria-label={es?'Resultados de búsqueda':'Search results'}>
 
-  {mode==='map'?<DirectoryMap rows={rows} lang={lang} nearby={Boolean(nearby)}/>:<div className="wf-explore-list">{rows.map(row=><ExploreCard key={row.key} row={row} lang={lang}/>)}{!rows.length&&<div className="mk-empty mk-business-empty"><Store size={30}/><div><h3>{nearby?(es?'No hay ubicaciones publicadas dentro del radio seleccionado.':'No published locations within the selected radius.'):(es?'No hay negocios ni patrocinados que coincidan con esta búsqueda.':'No businesses or sponsored listings match this search.')}</h3></div>{!nearby&&<a className="mk-create-link" href="/crear">{es?'Crear mi página':'Create my website'}</a>}</div>}</div>}
+  {mode==='map'?<DirectoryMap rows={rows} lang={lang} nearby={Boolean(nearby)} nearbyControl={nearbyControl}/>:<div className="wf-explore-list">{rows.map(row=><ExploreCard key={row.key} row={row} lang={lang}/>)}{!rows.length&&<div className="mk-empty mk-business-empty"><Store size={30}/><div><h3>{nearby?(es?'No hay ubicaciones publicadas dentro del radio seleccionado.':'No published locations within the selected radius.'):(es?'No hay negocios ni patrocinados que coincidan con esta búsqueda.':'No businesses or sponsored listings match this search.')}</h3></div>{!nearby&&<a className="mk-create-link" href="/crear">{es?'Crear mi página':'Create my website'}</a>}</div>}</div>}
  </section>
 }

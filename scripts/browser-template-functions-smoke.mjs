@@ -74,8 +74,16 @@ try{
     await page.locator('.template-time-grid button:not(:disabled)').first().click()
     await page.locator('.template-confirm-booking').click()
     const service=config.items.find(item=>item.appointment)
-    assert.equal(await page.locator('.template-payment-step').count(),(service.deposit??service.price)>0?1:0,'Free reservations do not ask for payment')
-    if((service.deposit??service.price)>0)await page.locator('.template-booking-actions .template-solid').click()
+    const requiresPayment=(service.deposit??service.price)>0
+    const checkout=page.locator('.template-booking-checkout')
+    assert.equal(await checkout.count(),Number(requiresPayment),'Free reservations skip the payment checkout')
+    assert.equal(await page.locator('.template-booking-modal .wf-checkout-payment').count(),Number(requiresPayment),'Only paid reservations display payment methods')
+    if(requiresPayment){
+      assert.deepEqual(await checkout.locator('.wf-checkout-payment input[type=radio]').evaluateAll(inputs=>inputs.map(i=>i.value)),['stripe','ath_movil'])
+      await checkout.locator('input[autocomplete=name]').fill('QA customer')
+      await checkout.locator('input[autocomplete=email]').fill('qa@example.invalid')
+      await checkout.locator('.template-booking-actions .template-solid').click()
+    }
     await page.locator('.template-booking-verified .template-solid').click()
     if((service.deposit??service.price)>0){
       await page.locator('.wf-buyer-receipt[open]').waitFor()

@@ -197,6 +197,21 @@ try{
    await page.locator('select[name=municipio]').selectOption('Ponce');assert.equal(await radius.count(),0,'Manual municipality disables nearby filtering')
    await page.evaluate(()=>{window.qaGPSDenied=true});await page.locator('select[name=municipio]').selectOption('__nearby');await page.locator('.mk-nearby-controls [role=status]').filter({hasText:/GPS no autorizado|GPS denied/}).waitFor();assert.equal(await radius.count(),0,'Denied GPS leaves ordinary search usable')
    assert.equal(await page.evaluate(()=>window.qaGPSCalls),2);await noOverflow(page)
+   // Map button uses the same GPS filter and replaces a manually selected town, without a second watcher.
+   await page.locator('select[name=municipio]').selectOption('Ponce');await page.evaluate(()=>{window.qaGPSDenied=false})
+   await mapLabel.click();await page.waitForFunction(()=>['ready','gpu','error'].includes(document.querySelector('.wf-directory-map-box')?.dataset.mapStatus))
+   if(await map.locator('.wf-directory-map-box').getAttribute('data-map-status')==='ready'){
+    const gps=map.locator('.wf-map-gps');await gps.click();await radius.waitFor();assert.equal(await radius.inputValue(),'5');assert.equal(await page.locator('select[name=municipio]').inputValue(),'__nearby')
+    await map.locator('.wf-directory-map-box[data-pin-count="1"][data-map-status="ready"]').waitFor({state:'attached'})
+    assert.equal(await gps.getAttribute('aria-pressed'),'true')
+    await map.locator('.wf-map-expand').click();const expanded=page.locator('.wf-map-fullscreen[open]')
+    const fullRadius=expanded.locator('.wf-map-radius');assert.equal(await fullRadius.inputValue(),'5');await fullRadius.selectOption('25')
+    await expanded.locator('.wf-directory-map-box[data-pin-count="2"][data-map-status="ready"]').waitFor({state:'attached'})
+    await page.keyboard.press('Escape');assert.equal(await radius.inputValue(),'25');await gps.click();assert.equal(await radius.count(),0)
+    assert.equal(await page.evaluate(()=>window.qaGPSCalls),3,'Map, list and fullscreen share one geolocation request')
+    await noOverflow(page)
+   }
+
    console.log('PASS explicit GPS, local radius, map pin parity, denial, municipality fallback',theme,engine)
   }finally{await context.close()}
  }
@@ -387,7 +402,10 @@ try{
   assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null)
   await page.locator('.mk-more-filters summary').click();await page.locator('select[name=categoria]').selectOption('barberias')
   assert.equal(new URL(page.url()).searchParams.get('min'),'10')
+  const filterRect=await page.locator('.mk-filter-panel').boundingBox(),tabsRect=await page.locator('.mk-explore-tabs-slot').boundingBox()
+  assert(filterRect&&tabsRect&&filterRect.y>=tabsRect.y+tabsRect.height-1,'Filter overlay never intercepts discovery tabs')
   await page.locator('.mk-explore-tabs a[href="#feed-negocios"]').click()
+  assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null,'Navigation dismisses open filters')
   await page.locator('.mk-directory-feed .cs-feature').waitFor()
   assert.match(await page.locator('.mk-directory-feed .cs-feature').innerText(),/Haircut/)
   assert(!((await page.locator('.mk-directory-feed').innerText()).includes('Premium haircut')))
