@@ -193,7 +193,7 @@ try{
    await radius.selectOption('25');await page.locator('.wf-explore-card').filter({hasText:'QA radius result'}).waitFor();assert.equal(await page.locator('.wf-explore-card').count(),2)
    assert.equal(await page.evaluate(()=>window.qaGPSCalls),1,'Changing radius never requests position again')
    assert(!page.url().includes('18.4500123')&&!gpsRequests.some(url=>url.includes('18.4500123')||url.includes('-66.1000123')),'Visitor coordinates never appear in requests or URL')
-   await mapLabel.click();await map.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor({state:'attached'});await listLabel.click()
+   await mapLabel.click();await map.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor({state:'attached'});assert.equal(await radius.inputValue(),'25','GPS radius persists in map view');await listLabel.click();assert.equal(await radius.inputValue(),'25','GPS radius persists after returning to list')
    await page.locator('select[name=municipio]').selectOption('Ponce');assert.equal(await radius.count(),0,'Manual municipality disables nearby filtering')
    await page.evaluate(()=>{window.qaGPSDenied=true});await page.locator('select[name=municipio]').selectOption('__nearby');await page.locator('.mk-nearby-controls [role=status]').filter({hasText:/GPS no autorizado|GPS denied/}).waitFor();assert.equal(await radius.count(),0,'Denied GPS leaves ordinary search usable')
    assert.equal(await page.evaluate(()=>window.qaGPSCalls),2);await noOverflow(page)
