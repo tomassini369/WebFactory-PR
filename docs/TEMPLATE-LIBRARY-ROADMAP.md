@@ -24,9 +24,11 @@ the candidate's existing workflows, tests and unrelated changes.
 - [x] Inventory current templates, runtime, Builder sanitization and Factory AI.
 - [x] Introduce a unified backend-native resource registry and parity regression.
 - [x] Use registry guidance in Factory AI and safe exact-ID lookup at onboarding.
-- [ ] Migrate public presentation to independently classified category/style and
+- [x] Migrate public presentation to independently classified category/style and
   real supported capabilities. Preserve routes, original assets, locale/theme,
-  live design contract, mobile viewport and functional previews.
+  live design contract, mobile viewport and functional previews. The catalog now
+  consumes the native registry for independent base-style filtering and default
+  commercial feature descriptions; browser verification is required for release.
 - [ ] Define a versioned, data-only composition schema whose IDs resolve to
   explicitly implemented code-owned renderers; validate semantic compatibility,
   deduplicate sections, enforce permissions independently and pin revisions
