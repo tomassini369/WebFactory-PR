@@ -14,8 +14,11 @@ html[data-wf-theme=light] .wf-directions-sheet{--wf-sheet-bg:#f6f9fe;--wf-sheet-
 .wf-sheet-providers{margin-top:8px}
 .wf-sheet-providers :is(a,.wf-provider-unavailable){display:flex;align-items:center;gap:12px;min-height:54px;border-bottom:1px solid var(--wf-sheet-line);color:inherit;text-decoration:none;padding:5px;box-sizing:border-box}
 .wf-sheet-providers :is(a,.wf-provider-unavailable)>svg:last-child{margin-left:auto}
-.wf-provider-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;flex:none;background:#eaf4fe;color:#06559b}
-.wf-provider-waze{background:#80e5fb;color:#063246}.wf-provider-apple{background:#e5f3e4;color:#235c35}
+.wf-provider-icon{position:relative;display:block;width:38px;height:38px;border-radius:10px;flex:none;overflow:hidden;background:#fff}
+.wf-provider-icon img{position:absolute;display:block;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;border:0;border-radius:0}
+.wf-provider-waze,.wf-provider-apple{background:transparent}
+/* The supplied Apple image has transparent horizontal margins; preserve its aspect ratio and center the artwork. */
+.wf-provider-apple img{width:auto;height:100%}
 .wf-directions-sheet p{margin:8px 0 0;color:var(--wf-sheet-muted);font-size:.83rem}
 .wf-directions-trigger{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:6px 10px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .wf-directions-sheet :is(button,a):focus-visible,.wf-directions-trigger:focus-visible{outline:2px solid #269deb;outline-offset:2px}
