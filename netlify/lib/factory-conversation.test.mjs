@@ -81,3 +81,20 @@ test('Factory AI reads the approved native resource catalog and rejects speculat
  const result=sanitizeFactoryProposal({design:{templateSlug:'northline-barber',style:'Luxury',sectionOrder:['catalog','team','about'],components:['unregistered'],animation:'unregistered'}},{partial:true})
  assert.deepEqual(result.design,{templateSlug:'northline-barber',style:'Luxury',sectionOrder:['catalog','team','about']})
 })
+
+
+import {finishFactoryProposal} from '../functions/builder-ai.mjs';
+test('approved recipe turns use only the exact resolved design and never model-supplied content or commerce',async()=>{
+ const reference='native:'+'a'.repeat(64)+':'+'b'.repeat(64),design={templateSlug:'northline-barber',style:'Minimal',templateOverrides:['style'],composition:{schemaVersion:1,revision:'native-sections-v1',baseTemplateSlug:'northline-barber',selections:[{slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'}]}};
+ let resolves=0;
+ const selected=await finishFactoryProposal({language:'es',recipeRef:reference,design:{templateSlug:'isla-living',style:'Bold',composition:{script:'x'}},business:{nameEn:'Unrequested'},features:{cart:true},catalog:[{nameEn:'Unexpected',price:10}],payments:{methods:{stripe:true}},clearBusinessFields:['email']},{},{conversation:true,offered:[{reference}],resolve:async ref=>{assert.equal(ref,reference);resolves++;return {reference,design}}});
+ assert.equal(resolves,1);assert.deepEqual(selected.design,design);assert.equal(selected.approvedTemplateRecipe,reference);
+ assert.equal(selected.business.nameEn,'');assert.deepEqual(selected.features,{});assert.deepEqual(selected.catalog,[]);assert.deepEqual(selected.payments,{methods:{}});assert.deepEqual(selected.clearBusinessFields,[]);
+ assert.match(selected.reply,/vista previa/);
+ assert.deepEqual((await finishFactoryProposal({design:{composition:design.composition},approvedTemplateRecipe:reference},{},{conversation:true})).design,{});
+});
+test('unknown and subsequently deactivated references fail the entire Factory AI proposal',async()=>{
+ const reference='native:'+'a'.repeat(64)+':'+'b'.repeat(64);
+ await assert.rejects(finishFactoryProposal({recipeRef:reference,design:{templateSlug:'northline-barber'}},{},{conversation:true,offered:[],resolve:()=>assert.fail('Must not resolve an unoffered recipe')}),{status:409});
+ await assert.rejects(finishFactoryProposal({recipeRef:reference},{},{conversation:true,offered:[{reference}],resolve:async()=>{throw Object.assign(Error('Deactivated'),{status:409})}}),{status:409});
+});

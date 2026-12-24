@@ -4,8 +4,9 @@ import {templateReviewDetail} from './template-import-review.mjs';
 
 // Administrative activation in quarantine, not public/runtime publication.
 // One CAS-protected release record per archive. Every approval is pinned to
-// one review and one immutable native adaptation. No imported code is read
-// by a runtime, and no customer/Factory AI path consumes this record yet.
+// one review and one immutable native adaptation. Only the authorized
+// reader below projects active native designs for new draft selections.
+// Imported code is never read or executed by the runtime.
 const limit=20;
 const actions=['approve','activate','deactivate','rollback','revoke'];
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})};
@@ -110,4 +111,21 @@ export async function changeTemplateRelease(store,id,input,actor,clock=Date.now)
  // Another review may win after the CAS. Re-read; effective approval is
  // always determined by the current rights decision, not by the old record.
  return (await templateReleaseDetail(store,id)).release;
+}
+
+// The private release record is the only authority for NEW selections.
+// Re-read both the exact archive review and the CAS pointer. Return only a
+// validated, code-owned design, never review text, source files or identities.
+export async function readActiveNativeTemplate(store,id,expectedVersion=null){
+ if(!isId(id)||expectedVersion!==null&&!isId(expectedVersion))return null;
+ const initial=(await readRecord(store,id))?.data;
+ if(!initial?.activeVersion||expectedVersion!==null&&initial.activeVersion!==expectedVersion)return null;
+ let adaptation;
+ try{adaptation=await candidate(store,id,initial.activeVersion,initial.reviewRevision)}
+ catch(error){if([404,409].includes(error.status))return null;throw error}
+ const latestReview=(await templateReviewDetail(store,id)).review;
+ if(!ready(latestReview)||latestReview.revision!==initial.reviewRevision)return null;
+ const newest=(await readRecord(store,id))?.data;
+ if(!newest||newest.revision!==initial.revision||newest.activeVersion!==initial.activeVersion)return null;
+ return {archiveId:id,version:adaptation.id,category:adaptation.recipe.category,design:adaptation.recipe.design};
 }

@@ -102,18 +102,40 @@ the candidate's existing workflows, tests and unrelated changes.
   CAS-protected release record retains the last 20 decisions with actor hashes;
   only exact validated candidate references are accepted. Renewing or
   withdrawing rights invalidates all approvals from the prior review.
-  Activation is administrative only: no raw source or public runtime registry
-  is modified, and the release projection always has runtimeEligible=false.
-  Actual source-code/animation conversion in an isolated worker, integration
-  of approved native recipes into Factory AI and MCP, and framework imports
-  remain pending.
-- [ ] Extend Factory AI to search only approved resources, use provided facts,
-  select a compatible base and supported variants, review a real preview and
-  persist validated configuration using the existing publication flow. Preserve
-  session and owner confirmation requirements. Keep demo data out of live drafts.
-- [ ] Bring the same approved library to the Builder and scoped MCP tools. Reuse
-  current OAuth, tenant permissions, request IDs, confirmations and receipts.
-  Keep engineering execution separate from public MCP and tenant tools.
+  Activation does not modify a raw source or public renderer registry. The
+  administrative record is not runtime authority (runtimeEligible=false).
+  **Approved native selection implemented in isolated Deploy Previews:**
+  the server validates the current rights review, immutable recipe and active
+  release pointer before listing or resolving a reference. The model receives
+  only code-owned base names, classifications, section descriptors and exact
+  opaque references, not administrator notes, content, rights records, or
+  assets. Discovery is bounded (up to 8 release checks and 24 keys per page);
+  MCP exposes category filtering and continuation even for an empty page.
+  The Factory AI stream and JSON editor validate the offered reference again
+  after inference. Approved selection is design-only; the Builder keeps all
+  other state unchanged and renders the native snapshot. Process separately
+  supplied content in normal conversational turns. Existing reviewed native
+  publication flow still applies; no automatic publication or payment. A
+  withdrawal disables subsequent selections, rather than retroactively
+  changing existing native design snapshots or published business sites.
+  Production is OFF until explicit future rollout with
+  WEBFACTORY_APPROVED_TEMPLATE_RECIPES=true (false also disables preview).
+  **MCP discovery/preview implemented:** wf_template_resources lists native
+  resources and active approved recipes with existing website authorization;
+  wf_preview_redesign accepts exactly one recipeRef or its existing edit
+  input. Both are read-only and the preview returns configuration, not a
+  rendered website. MCP application of an approved recipe through the
+  confirmed existing redesign/receipt workflow is pending.
+  Actual source-code/animation conversion in an isolated worker and framework
+  imports remain pending.
+- [ ] Validate the end-to-end Factory AI approved recipe selection and publish
+  the native snapshot through existing confirmed owner workflow in isolated QA.
+  Preserve session and owner confirmation requirements; keep demo data out of
+  live drafts. Expand catalog matching beyond the bounded initial page as the
+  approved library grows.
+- [ ] Complete approved recipe write integration with scoped MCP redesign tools.
+  Reuse current OAuth, tenant permissions, request IDs, confirmations and
+  receipts. Keep engineering execution separate from public MCP and tenant tools.
 - [ ] Engineering: evaluate/pin RTK OSS (not restricted commercial edition),
   Taste Skill, Emil Kowalski skills, Scrapling for authorized public references,
   permitted MotionSites instructions; consolidate rules with current Anti-Slop,

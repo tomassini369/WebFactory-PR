@@ -5,8 +5,9 @@ import {getNativeCompositionCandidates,validateTemplateComposition,TEMPLATE_COMP
 import {templateReviewDetail,REVIEW_OPTIONS} from './template-import-review.mjs';
 
 // An adaptation is a manually mapped native recipe, not compiled source.
-// The archive stays quarantined; neither tenant writers nor Factory AI read
-// this namespace. The only executable renderers are code-owned native ones.
+// The archive stays quarantined; only the server's approved-recipe reader
+// may project an active, validated native design. No tenant writer or model
+// reads source files. The only executable renderers are code-owned native ones.
 const adapterRevision='native-adaptation-v1';
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})};
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);

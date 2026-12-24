@@ -430,3 +430,77 @@ test('release audit retains only the most recent twenty decisions with monotonic
  assert.equal(release.revision,24);assert.equal(release.history.length,20);assert.equal(release.history.at(-1).revision,5);
  assert.equal(db.rows.get('releases/'+id+'.json').data.history.length,20);
 });
+
+import {listApprovedTemplateRecipes,resolveApprovedTemplateRecipe,describeApprovedTemplateRecipe,selectOfferedTemplateRecipe,previewApprovedTemplateRecipe,approvedTemplateRecipesEnabled} from './approved-template-resources.mjs';
+const approvedDeps=f=>({enabled:true,getStore:()=>f.db.store});
+test('approved recipe discovery uses only the active release pointer, not merely reviewed or approved archives',async()=>{
+ const f=await releaseFixture(),deps=approvedDeps(f),ref='native:'+f.id+':'+f.a;
+ assert.deepEqual((await listApprovedTemplateRecipes({},deps)).recipes,[]);
+ assert.equal((await releaseOp(f,'approve',f.a,0)).status,200);
+ assert.deepEqual((await listApprovedTemplateRecipes({},deps)).recipes,[]);
+ assert.equal((await releaseOp(f,'activate',f.a,1)).status,200);
+ const page=await listApprovedTemplateRecipes({},deps);assert.equal(page.enabled,true);assert.equal(page.recipes.length,1);
+ assert.equal(page.recipes[0].reference,ref);assert.equal(page.recipes[0].sourceBehavior,'not_imported');
+ const selected=await resolveApprovedTemplateRecipe(ref,deps);assert.deepEqual(selected,page.recipes[0]);
+ const descriptor=describeApprovedTemplateRecipe(selected);
+ assert.deepEqual(Object.keys(descriptor),['reference','name','category','templateSlug','style','sections']);
+ for(const privateValue of ['Fixture template','Fixture rights','reviewRevision','actorHash','history','archiveBytes','index.html'])assert(!JSON.stringify(page).includes(privateValue));
+ assert.deepEqual((await listApprovedTemplateRecipes({category:'Retail'},deps)).recipes,[]);
+ assert.equal((await listApprovedTemplateRecipes({category:'Barber'},deps)).recipes.length,1);
+ await assert.rejects(resolveApprovedTemplateRecipe('native:'+f.id+':'+f.b,deps),{status:409});
+});
+test('active selection follows rollback and revocation, and a stale review is never offered to a model',async()=>{
+ const f=await releaseFixture(),deps=approvedDeps(f),ref='native:'+f.id+':'+f.a;
+ for(const [action,version,revision] of [['approve',f.a,0],['activate',f.a,1],['approve',f.b,2],['activate',f.b,3]])assert.equal((await releaseOp(f,action,version,revision)).status,200);
+ await assert.rejects(resolveApprovedTemplateRecipe(ref,deps),{status:409});
+ assert.equal((await releaseOp(f,'rollback',f.a,4)).status,200);
+ const offered=(await listApprovedTemplateRecipes({},deps)).recipes.map(describeApprovedTemplateRecipe);
+ assert.equal(offered[0].reference,ref);
+ assert.equal((await selectOfferedTemplateRecipe({recipeRef:ref},offered,{resolve:value=>resolveApprovedTemplateRecipe(value,deps)})).reference,ref);
+ await assert.rejects(selectOfferedTemplateRecipe({recipeRef:'native:'+f.id+':'+f.b},offered,{resolve:()=>assert.fail('Unlisted reference resolved')}),{status:409});
+ assert.equal((await f.handler(request('PATCH',f.query,reviewInput({revision:1,decision:'rejected',note:'Rights withdrawn.'})))).status,200);
+ assert.deepEqual((await listApprovedTemplateRecipes({},deps)).recipes,[]);
+ await assert.rejects(selectOfferedTemplateRecipe({recipeRef:ref},offered,{resolve:value=>resolveApprovedTemplateRecipe(value,deps)}),{status:409});
+});
+test('MCP recipe preview is design-only, checks exact active identity and performs no write',async()=>{
+ const f=await releaseFixture(),deps=approvedDeps(f),ref='native:'+f.id+':'+f.a;
+ await releaseOp(f,'approve',f.a,0);await releaseOp(f,'activate',f.a,1);
+ const site={revision:14,design:{templateSlug:'balance-wellness',style:'Bold'},business:{name:'Tenant only',phone:'Private'},catalog:[{id:'item'}],features:{cart:true},paymentRules:{methods:{stripe:true}}};
+ const before=structuredClone(site),writes=f.db.writes(),preview=await previewApprovedTemplateRecipe(site,ref,deps);
+ assert.equal(preview.revision,14);assert.equal(preview.previewOnly,true);assert.equal(preview.design.templateSlug,'northline-barber');
+ assert(preview.changes.every(row=>row.section==='design'));assert(!JSON.stringify(preview).includes('Tenant only'));
+ assert.deepEqual(site,before);assert.equal(f.db.writes(),writes);
+ await releaseOp(f,'deactivate',f.a,2);
+ await assert.rejects(previewApprovedTemplateRecipe(site,ref,deps),{status:409});
+});
+test('disabled deployments open no storage; corrupt candidates never enter the offered catalog',async()=>{
+ const f=await releaseFixture(),ref='native:'+f.id+':'+f.a;
+ const forbidden={enabled:false,getStore:()=>assert.fail('Disabled catalog opened private storage')};
+ assert.deepEqual(await listApprovedTemplateRecipes({},forbidden),{enabled:false,recipes:[],nextOffset:null,unavailable:false});
+ await assert.rejects(resolveApprovedTemplateRecipe(ref,forbidden),{status:409});
+ await releaseOp(f,'approve',f.a,0);await releaseOp(f,'activate',f.a,1);
+ f.db.rows.get('adaptations/'+f.id+'/'+f.a+'.json').data.recipe.design.style='Bold';
+ const page=await listApprovedTemplateRecipes({},approvedDeps(f));
+ assert.deepEqual(page.recipes,[]);assert.equal(page.unavailable,true);
+ await assert.rejects(resolveApprovedTemplateRecipe(ref,approvedDeps(f)),{status:503});
+});
+test('recipe discovery is bounded and resumes even after pages with no active versions',async()=>{
+ const f=await releaseFixture(),deps=approvedDeps(f);
+ for(let i=0;i<12;i++)f.db.rows.set('releases/'+i.toString(16).padStart(64,'0')+'.json',{data:null,etag:'fixture'});
+ await releaseOp(f,'approve',f.a,0);await releaseOp(f,'activate',f.a,1);
+ const page=await listApprovedTemplateRecipes({},deps);
+ assert.equal(page.recipes.length,0);assert.equal(page.nextOffset,8);assert.equal(page.unavailable,true);
+ const next=await listApprovedTemplateRecipes({offset:page.nextOffset},deps);
+ assert.equal(next.recipes.length,1);assert.equal(next.nextOffset,null);
+});
+test('production recipe selection is opt-in while an isolated deploy preview is enabled by default',()=>{
+ const old=globalThis.Netlify,flag=process.env.WEBFACTORY_APPROVED_TEMPLATE_RECIPES;
+ try{
+  delete process.env.WEBFACTORY_APPROVED_TEMPLATE_RECIPES;
+  globalThis.Netlify={context:{deploy:{context:'production'}}};assert.equal(approvedTemplateRecipesEnabled(),false);
+  globalThis.Netlify.context.deploy.context='deploy-preview';assert.equal(approvedTemplateRecipesEnabled(),true);
+  process.env.WEBFACTORY_APPROVED_TEMPLATE_RECIPES='false';assert.equal(approvedTemplateRecipesEnabled(),false);
+  globalThis.Netlify.context.deploy.context='production';process.env.WEBFACTORY_APPROVED_TEMPLATE_RECIPES='true';assert.equal(approvedTemplateRecipesEnabled(),true);
+  globalThis.Netlify.context.deploy.context='branch-deploy';assert.equal(approvedTemplateRecipesEnabled(),false);
+ }finally{if(old===undefined)delete globalThis.Netlify;else globalThis.Netlify=old;if(flag===undefined)delete process.env.WEBFACTORY_APPROVED_TEMPLATE_RECIPES;else process.env.WEBFACTORY_APPROVED_TEMPLATE_RECIPES=flag}
+});

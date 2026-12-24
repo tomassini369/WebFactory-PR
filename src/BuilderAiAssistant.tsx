@@ -3,6 +3,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { BuilderState } from './WebFactoryBuilder'
 import { templateConfigs, templateVisualStyle } from './templateData'
 import {templateCapabilities,usesTemplateCapabilities} from './templateCapabilities'
+import {validateTemplateComposition} from '../shared/template-composition.mjs'
 
 type Language='es'|'en'
 type ItemType='product'|'service'
@@ -11,6 +12,7 @@ export type Proposal={
   summaryEs:string
   business:{slug?:string;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
   design:Partial<BuilderState['design']>
+  approvedTemplateRecipe?:string
   features:Record<string,boolean>
   catalog:Array<{id?:string;type:ItemType;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;price:number;requiresAppointment:boolean;duration:number}>
   hours?:BuilderState['hours']
@@ -32,6 +34,17 @@ const createId=(prefix:string)=>`${prefix}-${Date.now()}-${Math.random().toStrin
 const uniqueMatch=(items:any[],predicate:(item:any)=>boolean)=>{const matches=items.filter(predicate);return matches.length===1?matches[0]:undefined}
 
 export function applyFactoryProposal(state:BuilderState,proposal:Proposal,lockedEmail=false,conversation=false):BuilderState {
+    if(proposal.approvedTemplateRecipe!==undefined){
+      const d=proposal.design,template=templateConfigs.find(entry=>entry.slug===d.templateSlug)
+      if(!/^native:[a-f0-9]{64}:[a-f0-9]{64}$/.test(proposal.approvedTemplateRecipe)||!template||!d.style||!['Modern','Luxury','Minimal','Bold'].includes(d.style)||!Object.hasOwn(d,'composition'))throw Error('Invalid approved template recipe.')
+      const composition=validateTemplateComposition(d.composition,template.slug)
+      const sameBase=template.slug===state.design.templateSlug
+      // This is a native visual snapshot. Do not reset catalog, features,
+      // payment preferences, staff, hours, content or business fields.
+      return {...state,design:{...state.design,templateSlug:template.slug,style:d.style,composition,
+        ...(sameBase?{}:{primary:template.dark,secondary:template.accent}),
+        templateOverrides:[...new Set([...(sameBase?state.design.templateOverrides||[]:[]),'style' as const])]}}
+    }
     const generatedCatalog=proposal.catalog.map((item)=>({
       id:(state.catalog.find((existing:any)=>existing.id===item.id)?.id||uniqueMatch(state.catalog,(existing:any)=>existing.type===item.type&&String(existing.nameEn||existing.name||'').toLowerCase()===(item.nameEn||item.nameEs).toLowerCase())?.id)||createId(item.type),type:item.type,name:item.nameEn||item.nameEs,nameEn:item.nameEn,nameEs:item.nameEs,
       price:item.price,description:item.descriptionEn||item.descriptionEs,descriptionEn:item.descriptionEn,

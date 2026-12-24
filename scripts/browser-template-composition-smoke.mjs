@@ -53,7 +53,7 @@ let browser
 try{
  browser=await engine.launch(engine===chromium&&process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox','--single-process']}:undefined)
  for(const [base,width,lang,category] of [['northline-barber',390,'en','Barber'],['aura-beauty',1440,'es','Beauty']]){
-  const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',...(engine===webkit&&width<768?{isMobile:true,hasTouch:true}:{})})
+  const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block',...(engine===webkit&&width<768?{isMobile:true,hasTouch:true}:{})})
   try{
    const page=await context.newPage(),errors=[]
    page.on('pageerror',error=>errors.push(error.message))
@@ -64,6 +64,7 @@ try{
     assert.deepEqual(body.current.catalog.map(row=>row.nameEn),[product.nameEn,service.nameEn])
     assert.equal(body.current.team[0].name,employee.name)
     const composition=turn===2?manifest(base,'minimal'):turn===3?manifest(base,'luxury'):{...manifest(base,'minimal'),baseTemplateSlug:'brisa-cocina'}
+    if(turn===5)return {language:lang,reply:'Approved recipe fixture ready',approvedTemplateRecipe:'native:'+'a'.repeat(64)+':'+'b'.repeat(64),design:{templateSlug:base,style:'Minimal',templateOverrides:['style'],composition:manifest(base,'luxury')},features:{cart:false,bookings:false},business:{nameEn:'Must not replace fixture'}}
     return {language:lang,reply:turn===2?'Minimal composition ready':turn===3?'Luxury composition ready':'Invalid composition fixture',design:{composition}}
    })
    await page.goto(origin+'/builder?template='+base)
@@ -129,6 +130,15 @@ try{
    await frame.locator('.template-story:not([data-template-composition-resource])').waitFor()
    assert.equal(await frame.locator('[data-template-composition-resource]').count(),0)
    assert.deepEqual(await read(frame),original,'Invalid composition must safely fall back to native styles and content')
+   await noOverflow(frame)
+   await factoryView(page,'chat')
+   await factoryTurn(page,'Apply the approved native recipe only','Approved recipe fixture ready')
+   await factoryView(page,'preview')
+   await frame.locator('.template-story[data-template-composition-resource="about-luxury-v1"]').waitFor()
+   const approved=await read(frame)
+   assert.ok(approved.unchanged.team.includes(employee.name))
+   assert.equal(approved.unchanged.heroHeading,original.unchanged.heroHeading)
+   assert.equal(approved.unchanged.cart,1);assert.equal(approved.unchanged.booking,1)
    await noOverflow(frame)
    assert.deepEqual(errors,[])
    console.log('PASS composition preview, native fallback and retained business functions',process.env.QA_ENGINE||'chromium',base,width,lang)

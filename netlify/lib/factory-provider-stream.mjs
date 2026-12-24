@@ -23,7 +23,8 @@ export function streamFactoryProposal(events,{abort,finish}){
           if(partial?.text&&partial.text!==last){last=partial.text;send({type:'reply',...partial})}
         }
         if(!stopped||!['end_turn','stop_sequence'].includes(reason))throw Error('Incomplete provider response')
-        const proposal=finish(raw)
+        const proposal=await finish(raw)
+        if(cancelled)return
         send({type:'complete',proposal,model})
       }catch{send({type:'error',code:'FACTORY_FAILED'})}
       finally{if(!cancelled)controller.close();abort.abort()}
@@ -31,3 +32,4 @@ export function streamFactoryProposal(events,{abort,finish}){
     cancel(){cancelled=true;abort.abort()}
   }),{headers:{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'}})
 }
+

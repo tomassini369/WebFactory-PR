@@ -158,3 +158,13 @@ html body #root .wf-login-form>button :is(.portal-login-progress,.portal-login-p
  background:transparent!important;box-shadow:none!important;text-shadow:none;
  user-select:none;-webkit-user-select:none;
 }
+
+
+/* A 320 x 650 viewport can wrap the Spanish administrator title/copy.
+   Recover space from spacing only; keep original field and button targets. */
+@media(max-width:360px) and (max-height:700px){
+ html body #root .wf-unified-access.wfa-login-page{--wf-auth-card-padding:.75rem;--wf-auth-form-gap:8px}
+ html body #root .wf-unified-access.wfa-login-page>.wfa-login>.wf-adaptive-logo-slot{margin-bottom:6px!important}
+ html body #root .wf-unified-access.wfa-login-page>.wfa-login>h1{margin-block:6px!important}
+ html body #root .wf-unified-access.wfa-login-page>.wfa-login>form{margin-top:10px!important}
+}

@@ -54,7 +54,7 @@ export default function TemplateImportRelease({archiveId,selectedVersion,lang}:{
  }
  return <section className="wfa-template-release" aria-labelledby={id+'-title'}>
   <h5 id={id+'-title'}>{t('Aprobación y activación privada','Private approval and activation')}</h5>
-  <p>{t('Estas decisiones controlan el catálogo administrativo. No publican páginas ni habilitan Factory AI o MCP.','These decisions control the administrative catalog. They do not publish pages or enable Factory AI or MCP.')}</p>
+  <p>{t('Estas decisiones controlan el catálogo administrativo. Las versiones activas se ofrecen para selección donde esté habilitada la integración; no publican páginas.','These decisions control the administrative catalog. Active versions are offered for selection where the integration is enabled; they do not publish pages.')}</p>
   <button type="button" disabled={busy} onClick={()=>void transact()}>{t('Actualizar estado de activación','Refresh activation status')}</button>
   {busy&&<p role="status">{t('Verificando estado…','Checking status…')}</p>}
   {error&&<p role="alert" tabIndex={-1} ref={errorRef}>{error}</p>}
