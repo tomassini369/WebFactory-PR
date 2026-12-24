@@ -247,7 +247,7 @@ try{
   assert(visual.radius>=20&&visual.buttonRadius>=8&&visual.buttonRadius<=15&&visual.shadow!=='none','Satin search with rounded rectangular button and edge glow')
   assert(visual.button.width>=44&&visual.button.height>=44&&visual.category.height>=44&&visual.municipality.height>=44,'Accessible discovery targets')
   if(width<=650){assert(visual.query.y<visual.category.y&&Math.abs(visual.category.y-visual.municipality.y)<1,'Two-row mobile search');assert(Math.abs(visual.query.y-visual.button.y)<2,'Search action next to query')}
-  assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option').count(),79,'All 78 municipalities plus All')
+  assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option').count(),80,'All 78 municipalities plus All and explicit GPS');assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option[value=__nearby]').count(),1,'One GPS entry')
   assert.equal(await page.locator('.mk-search select[name=categoria] option').count(),9)
   // Deploy Preview tooling may add its own iframe outside the application.
   assert.equal(await page.locator('.mk-root').locator('.wf-premium-home,video,iframe,.template-highlights').count(),0)
