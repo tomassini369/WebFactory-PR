@@ -1,0 +1,76 @@
+# Template Library, Factory AI and MCP Engineering Suite
+
+Workstream within PR #175, against its current integrated Marketplace/checkout/map
+candidate. Production remains untouched until explicit release approval; preserve
+the candidate's existing workflows, tests and unrelated changes.
+
+## Baseline audit
+
+- 23 code-owned templates are present. The public library is `src/TemplatesPage.tsx`;
+  `src/templateData.ts` provides the demo data and `src/TemplateLayout.tsx` is
+  the shared renderer used by previews and live storefronts.
+- `shared/builder-capabilities.mjs` was a second list of the same template IDs.
+  `netlify/functions/builder-ai.mjs` and `netlify/lib/builder-request.mjs` consume
+  that list. Factory AI proposes structured configuration, not arbitrary code.
+- Existing native design controls: four styles, four Custom layouts, five
+  reorderable sections, palette overrides and existing commercial feature flags.
+- The current template visual behavior is code-owned and distinct from setting
+  a business feature; not every animation or section is an independently
+  reusable renderer. Keep honest capability flags.
+- Graphify, UI/UX Pro Max, Impeccable and Playwright already exist. Reuse their
+  installed scope, versions and checks rather than duplicating them.
+
+## Delivery checklist
+- [x] Inventory current templates, runtime, Builder sanitization and Factory AI.
+- [x] Introduce a unified backend-native resource registry and parity regression.
+- [x] Use registry guidance in Factory AI and safe exact-ID lookup at onboarding.
+- [ ] Migrate public presentation to independently classified category/style and
+  real supported capabilities. Preserve routes, original assets, locale/theme,
+  live design contract, mobile viewport and functional previews.
+- [ ] Define a versioned, data-only composition schema whose IDs resolve to
+  explicitly implemented code-owned renderers; validate semantic compatibility,
+  deduplicate sections, enforce permissions independently and pin revisions
+  for existing tenants. No arbitrary executable payloads.
+- [ ] Extend shared renderer, editor, preview, Builder, publication and Factory AI
+  to resolve approved components/animations and preserve independent business
+  features. Demonstrate real multi-template composition in a fixture and
+  unchanged legacy templates. Never advertise composition before end-to-end proof.
+- [ ] Add administrative Template Manager using canonical platform authorization.
+  Import source/code archives in private quarantine only. Bound bytes, file count,
+  expansion ratio and processing time; reject traversal, symlinks, executable
+  configuration, untrusted network requests and secret files. No auto execution,
+  dependency installation, server-side evaluation or public serving of raw source.
+  Review licenses, compile/convert in isolated authorized worker with no tenant
+  credentials; only approved versioned data/component outputs reach the runtime.
+  Show status, reports, preview, approval, activation, rollback and deactivation.
+- [ ] Extend Factory AI to search only approved resources, use provided facts,
+  select a compatible base and supported variants, review a real preview and
+  persist validated configuration using the existing publication flow. Preserve
+  session and owner confirmation requirements. Keep demo data out of live drafts.
+- [ ] Bring the same approved library to the Builder and scoped MCP tools. Reuse
+  current OAuth, tenant permissions, request IDs, confirmations and receipts.
+  Keep engineering execution separate from public MCP and tenant tools.
+- [ ] Engineering: evaluate/pin RTK OSS (not restricted commercial edition),
+  Taste Skill, Emil Kowalski skills, Scrapling for authorized public references,
+  permitted MotionSites instructions; consolidate rules with current Anti-Slop,
+  Impeccable, UI/UX Pro Max, Graphify and Playwright. Recheck licenses and
+  dependencies. Do not bundle restricted examples/media. GetLayers, Figma,
+  OpenCode and Nemotron remain optional evaluations, not automatic paid services.
+- [ ] Verify native/new templates across locales, themes, screens, accessibility
+  and reduced motion; verify auth, tenant isolation, bookings, catalog, inventory,
+  checkout, Stripe/ATH, POS, kiosk, marketplace, notifications and regression
+  tests with test fixtures, never production transactions.
+- [ ] Run full V3 CI, visual audit, build, matching Netlify Deploy Preview and
+  isolated browser QA; obtain owner release approval. Preserve rollback path.
+
+## Gate for imported executable code
+The browser-uploaded source is untrusted, even when submitted by a platform
+administrator. A source archive is not a published template. The runtime
+must select approved compiled code-owned resources or a constrained
+configuration manifest; no eval, raw HTML insertion, unrestricted script,
+shell command or arbitrary URL supplied by a customer may become executable.
+Code requiring adaptation or a new renderer must pass review and CI before
+registration. This requirement also applies to downloaded third-party designs.
+
+No paid subscription, new infrastructure, publishing or provider credential
+is authorized by this roadmap itself.

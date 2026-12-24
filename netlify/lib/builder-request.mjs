@@ -4,7 +4,9 @@ import {normalizeHoursWindow, BUSINESS_WEEK, daySchedule} from '../../shared/bus
 import { sanitizePolicies } from "./publication-review.mjs";
 import { cleanText, validEmail } from "./platform-utils.mjs";
 
-import {TEMPLATE_CATALOG,FACTORY_DEPOSIT_PERCENTS,sanitizeDraftMusic} from "../../shared/builder-capabilities.mjs";
+import {FACTORY_DEPOSIT_PERCENTS,sanitizeDraftMusic} from "../../shared/builder-capabilities.mjs";
+
+import {getNativeTemplate} from "../../shared/template-library.mjs";
 
 function assetRef(value, draftId) {
   const key = cleanText(value, 700);
@@ -31,7 +33,7 @@ export function sanitizeBuilderRequest(payload) {
   const customerName = cleanText(client.name || b.contactName, 180);
   const businessName = cleanText(b.nameEn || b.name || b.nameEs, 180);
   const requestedTemplateSlug = cleanText(d.templateSlug, 80);
-  const template = TEMPLATE_CATALOG[requestedTemplateSlug] || null;
+  const template = getNativeTemplate(requestedTemplateSlug);
 
   if (!businessName) throw new Error("Business name is required.");
   if (!customerName) throw new Error("Customer name is required.");
@@ -182,4 +184,5 @@ export function sanitizeBuilderRequest(payload) {
     payments: sanitizedPayments,
   };
 }
+
 

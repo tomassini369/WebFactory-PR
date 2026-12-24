@@ -3,13 +3,14 @@ import {streamFactoryProposal} from "../lib/factory-provider-stream.mjs";
 import { BUSINESS_WEEK, isBusinessTime } from '../../shared/business-hours.mjs';
 const validEmail=value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 import {TEMPLATE_CATALOG,FACTORY_FEATURES,FACTORY_SECTIONS,FACTORY_LAYOUTS,FACTORY_STYLES,FACTORY_DEPOSIT_PERCENTS,factoryDraftReadiness} from "../../shared/builder-capabilities.mjs";
+import {describeFactoryTemplateResources,getFactoryTemplateResources} from "../../shared/template-library.mjs";
 const TEMPLATE_SLUGS=new Set(Object.keys(TEMPLATE_CATALOG));
 const ALLOWED_FEATURES=new Set(FACTORY_FEATURES);
 const ALLOWED_SECTIONS=new Set(FACTORY_SECTIONS);
 const ALLOWED_LAYOUTS=new Set(FACTORY_LAYOUTS);
 const ALLOWED_STYLES=new Set(FACTORY_STYLES);
 
-export const factoryDesignOptions={templates:[...TEMPLATE_SLUGS],styles:[...ALLOWED_STYLES],features:[...ALLOWED_FEATURES]};
+export const factoryDesignOptions={templates:[...TEMPLATE_SLUGS],styles:[...ALLOWED_STYLES],features:[...ALLOWED_FEATURES],resources:getFactoryTemplateResources()};
 
 function env(name) {
   return globalThis.Netlify?.env?.get(name) || process.env[name] || "";
@@ -218,7 +219,7 @@ CRITICAL ARCHITECTURE RULES:
 - Do not return HTML, JavaScript, markdown, shell commands, or prose outside JSON.
 - English is primary and Spanish is secondary. Generate both languages for customer-facing content.
 - Preserve factual user data. Never invent phone numbers, emails, addresses, credentials, licenses, certifications, or claims the user did not provide.
-- You may recommend one existing Template or Custom. Existing Template slugs and categories: ${Object.entries(TEMPLATE_CATALOG).map(([slug,template])=>slug+" ("+template.category+")").join(", ")}.
+- ${describeFactoryTemplateResources()}
 - Catalog may contain at most 20 proposed starter items in one response (existing business catalog limit is 100). Team may contain at most 12 proposed members per response. Ask to continue for larger catalogs.
 - For team.serviceIndexes use zero-based indexes into the catalog array you return. Only return employee schedules if the owner specified working days and times; omit schedule for employees who inherit business hours.
 - Apply explicitly provided business contact details only; never invent them. Copy employee names, services, prices and hours only when supplied or clearly present in the current draft; do not fabricate staff, prices or availability. Ask succinct questions about missing operational facts.
@@ -343,4 +344,5 @@ export const config = {
     aggregateBy: ["ip"],
   },
 };
+
 

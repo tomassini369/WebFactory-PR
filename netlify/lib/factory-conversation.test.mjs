@@ -71,3 +71,13 @@ test('in-person proposal enables its existing platform payment method without en
  assert.deepEqual(rejected,{methods:{inPerson:false}})
  assert.deepEqual(sanitizeFactoryProposal(reconcileFactoryProposal({payments:{methods:{ath:true}}},current),{partial:true}).payments,{methods:{ath:true}})
 })
+
+test('Factory AI reads the approved native resource catalog and rejects speculative composition keys',()=>{
+ const resources=factoryDesignOptions.resources
+ assert.deepEqual(resources.templates.map(t=>t.slug),factoryDesignOptions.templates)
+ assert.equal(resources.crossTemplateComponents,false)
+ assert.equal(resources.crossTemplateAnimations,false)
+ assert.equal(resources.importedTemplates,false)
+ const result=sanitizeFactoryProposal({design:{templateSlug:'northline-barber',style:'Luxury',sectionOrder:['catalog','team','about'],components:['unregistered'],animation:'unregistered'}},{partial:true})
+ assert.deepEqual(result.design,{templateSlug:'northline-barber',style:'Luxury',sectionOrder:['catalog','team','about']})
+})
