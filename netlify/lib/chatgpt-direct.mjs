@@ -1,3 +1,4 @@
+import {recipeDesignChanges} from './approved-template-resources.mjs';
 import {clientOAuthStore} from './client-store.mjs';
 import {oauthError} from './chatgpt-oauth.mjs';
 import {prepareProposal,proposalKey,executeProposal} from './chatgpt-proposals.mjs';
@@ -44,6 +45,7 @@ export async function requestDirectAction(grant,user,{operation,siteId,input,req
    confirmationId:p.id,
    actionId:p.id,
    operation:p.operation,
+   ...(p.operation==='redesign'&&p.input?.recipeRef?{recipeRef:p.input.recipeRef,recipeChanges:recipeDesignChanges(p.currentState?.design,p.proposedState?.design)}:{}),
    businessName:p.businessName,
    summary:p.description||p.operation,
    requiredConfirmation:p.requiredConfirmation,
@@ -66,3 +68,4 @@ export async function confirmDirectAction(grant,user,{confirmationId,confirmatio
  if(confirmationText!==p.requiredConfirmation)throw oauthError('The confirmation text must exactly match the requested phrase.');
  return executeStored(p,user,grant,request,context);
 }
+

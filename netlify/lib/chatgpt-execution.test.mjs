@@ -24,7 +24,7 @@ function fixture(t){
  const user={id:'owner-a',email:'owner-a@example.invalid'},site={siteId:'tenant-a',slug:'a',revision:1,status:'active',business:{name:'Original',description:'Original description'},design:{style:'Modern',primary:'#112233',secondary:'#445566'},features:{products:true},members:[{email:user.email,role:'owner'}],catalog:[{id:'p1',name:'Existing',price:30}],employees:[{id:'e1',name:'Existing'}],servicePlan:{subscriptionStatus:'active'},googleCalendar:{connected:true},businessEmail:{connected:true}};
  const grant={id:crypto.randomUUID(),userId:user.id,email:user.email,siteId:site.siteId,platform:false,scopes:['webfactory.read','webfactory.propose'],expiresAt:Date.now()+86400000};
  const prepare=async()=>{await clientSiteStore().setJSON('sites/tenant-a.json',site);await clientOAuthStore().setJSON(key('grants',grant.id),grant)};
- return {site,user,grant,prepare};
+ return {site,user,grant,prepare,rows};
 }
 
 test('MCP cancellation uses the connected identity without a portal session and remains idempotent',async t=>{
@@ -156,4 +156,72 @@ test('MCP slug change preserves the old link, site identity and catalog, and ret
  await requestDirectAction(f.grant,f.user,args,'https://webfactorypr.com',request);assert.equal((await getClientSite(f.site.siteId)).revision,after.revision);
  await assert.rejects(requestDirectAction(f.grant,f.user,{...args,siteId:'tenant-b',requestId:crypto.randomUUID()},'https://webfactorypr.com',request),{status:403});
  await assert.rejects(requestDirectAction(f.grant,f.user,{...args,input:{value:'client-admin'},requestId:crypto.randomUUID()},'https://webfactorypr.com',request),{status:400});
+});
+
+
+import {templateImportStore} from './template-import-store.mjs';
+import {inspectTemplateArchive} from './template-import-archive.mjs';
+import {saveTemplateReview} from './template-import-review.mjs';
+import {createTemplateAdaptation} from './template-import-adaptation.mjs';
+import {changeTemplateRelease} from './template-import-release.mjs';
+async function approvedRecipeFixture(t){
+ const f=fixture(t);f.grant.scopes=['webfactory.read','webfactory.execute'];await f.prepare();
+ globalThis.Netlify.context={deploy:{context:'deploy-preview'}};
+ const source=Buffer.from('UEsDBBQAAAAIADurmF3lJciIJwAAADAAAAAKAAAAaW5kZXguaHRtbLNRTMlPLqksSFXIKMnNsbOBkEn5KZV2bpkVJaVFqTb6YJ6NPlgKAFBLAQIUAxQAAAAIADurmF3lJciIJwAAADAAAAAKAAAAAAAAAAAAAACAAQAAAABpbmRleC5odG1sUEsFBgAAAAABAAEAOAAAAE8AAAAAAA==','base64');
+ const report=inspectTemplateArchive(source),id=report.sha256,store=templateImportStore(),actor={id:'fixture-admin'};
+ f.rows.set(store.name+'/archives/'+id+'.zip',{data:Uint8Array.from(source).buffer,metadata:{...report,status:'quarantined'},etag:'fixture-source'});
+ await saveTemplateReview(store,id,{revision:0,name:'Fixture',category:'Barber',style:'Luxury',sections:['gallery'],decision:'ready_for_conversion',rights:'owned',rightsReference:'Fixture ownership',note:'Fixture review',reviewCompleted:true},actor);
+ const adaptation=await createTemplateAdaptation(store,id,{reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[{slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'}]},actor);
+ const version=adaptation.adaptation.id;
+ const release=(action,revision)=>changeTemplateRelease(store,id,{action,version,revision,reviewRevision:1,confirmed:true},actor);
+ await release('approve',0);await release('activate',1);
+ return {...f,release,recipeRef:'native:'+id+':'+version,request:new Request('https://webfactorypr.com/mcp')};
+}
+test('approved native recipe requires exact chat confirmation and produces a verified design-only receipt',async t=>{
+ const f=await approvedRecipeFixture(t),input={revision:1,recipeRef:f.recipeRef,design:{}};
+ const rpc=async(name,args)=>{
+  const response=await serveMcp(new Request('https://webfactorypr.com/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})}),f.grant,f.user,{});
+  const {result,error}=await response.json();assert.equal(error,undefined);
+  return {error:result.isError,body:JSON.parse(result.content[0].text)};
+ };
+ const before=await getClientSite(f.site.siteId);
+ const preview=await rpc('wf_preview_redesign',{recipeRef:f.recipeRef});assert.ok(!preview.error);assert.equal(preview.body.previewOnly,true);
+ const args={requestId:crypto.randomUUID(),input};
+ const pending=(await rpc('wf_redesign',args)).body;
+ assert.equal(pending.status,'confirmation_required');assert.equal(pending.requiredConfirmation,'CONFIRM SENSITIVE ACTION');
+ assert.equal(pending.recipeRef,f.recipeRef);assert.deepEqual(pending.recipeChanges,preview.body.changes);
+ assert.deepEqual(await getClientSite(f.site.siteId),before);
+ await assert.rejects(executeProposal(pending.confirmationId,f.user,f.request,{},pending.requiredConfirmation),{status:403});
+ await assert.rejects(executeConfirmedProposal(pending.confirmationId,f.user,f.grant),{status:409});
+ assert.equal((await rpc('wf_confirm_action',{confirmationId:pending.confirmationId,confirmationText:'CONFIRM'})).error,true);
+ const confirmed=(await rpc('wf_confirm_action',{confirmationId:pending.confirmationId,confirmationText:pending.requiredConfirmation})).body;
+ assert.equal(confirmed.verified,true);assert.equal(confirmed.status,'executed');
+ const after=await getClientSite(f.site.siteId);assert.equal(after.revision,2);assert.equal(after.design.templateSlug,'northline-barber');assert.equal(after.design.composition.selections[0].resourceId,'gallery-luxury-v1');
+ for(const k of ['business','catalog','employees','servicePlan','features','googleCalendar','businessEmail','members'])assert.deepEqual(after[k],before[k]);
+ const receipt=await clientOAuthStore().get('chatgpt/audit/'+confirmed.auditId+'.json');assert.deepEqual(Object.keys(receipt.after),['design']);assert.equal(receipt.verified,true);
+ assert.equal((await rpc('wf_redesign',args)).body.verified,true);assert.equal((await getClientSite(f.site.siteId)).revision,2);
+});
+test('withdrawn approved recipe cannot be confirmed or applied after confirmation',async t=>{
+ const f=await approvedRecipeFixture(t),input={revision:1,recipeRef:f.recipeRef,design:{}};
+ const prepare=()=>prepareProposal(f.grant,f.user,{operation:'redesign',input,requestId:crypto.randomUUID()},'https://webfactorypr.com');
+ const pending=await prepare(),confirmed=await prepare();await confirmExecutableProposal(confirmed.id,f.user,confirmed.requiredConfirmation);
+ await f.release('deactivate',2);
+ await assert.rejects(confirmExecutableProposal(pending.id,f.user,pending.requiredConfirmation),{status:409});
+ await assert.rejects(executeConfirmedProposal(confirmed.id,f.user,f.grant),{status:409});
+ assert.equal((await getClientSite(f.site.siteId)).revision,1);
+});
+test('approved recipe withdrawn after the execution claim fails closed with an audit receipt',async t=>{
+ const f=await approvedRecipeFixture(t),input={revision:1,recipeRef:f.recipeRef,design:{}};
+ const p=await prepareProposal(f.grant,f.user,{operation:'redesign',input,requestId:crypto.randomUUID()},'https://webfactorypr.com');
+ await confirmExecutableProposal(p.id,f.user,p.requiredConfirmation);
+ const proto=Object.getPrototypeOf(clientOAuthStore()),original=proto.setJSON;let withdrawn=false;
+ t.mock.method(proto,'setJSON',async function(k,data,opts){
+  const result=await original.call(this,k,data,opts);
+  if(!withdrawn&&k.startsWith('chatgpt/audit/')&&data.result==='started'){withdrawn=true;await f.release('deactivate',2);}
+  return result;
+ });
+ const result=await executeConfirmedProposal(p.id,f.user,f.grant);
+ assert.equal(withdrawn,true);assert.equal(result.status,'failed');assert.equal(result.verified,false);assert.ok(result.auditId);
+ assert.equal((await getClientSite(f.site.siteId)).revision,1);
+ await assert.rejects(executeConfirmedProposal(p.id,f.user,f.grant),{status:409});
 });

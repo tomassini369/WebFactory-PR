@@ -69,11 +69,12 @@ export function registerDesignHistory({tool,siteId,access,user,grant,preview,fie
       }
       return {revision:site.revision,rows,nextOffset:null};
     });
-  tool('wf_preview_redesign','Preview Factory AI configuration changes without writing. Pass input for native edits OR recipeRef from wf_template_resources for a currently active approved native recipe. The recipe preview is design-only; do not claim publication or pass recipeRef to a write tool. Returns configuration, not a rendered page.', 
+  tool('wf_preview_redesign','Preview Factory AI configuration changes without writing. Pass input for native edits OR recipeRef from wf_template_resources for a currently active approved native recipe. The recipe preview is design-only; for application use wf_redesign with input {revision,recipeRef,design:{}} and the exact confirmation phrase. Do not claim publication before a verified receipt. Returns configuration, not a rendered page.', 
     z.object({siteId,input:fields.optional(),recipeRef:z.string().max(140).optional()}).strict(),async args=>{
       const {site}=await access(args,'website');
       if(Boolean(args.input)===Boolean(args.recipeRef))throw oauthError('Provide either redesign input or one approved recipe reference.');
       if(args.recipeRef)return previewApprovedTemplateRecipe(site,args.recipeRef);
+      if(args.input?.recipeRef!==undefined)throw oauthError('Pass recipeRef directly for a recipe preview.');
       const next=preview(site,args.input);
       const changes=[];
       for (const [section,keys] of Object.entries({
@@ -86,3 +87,4 @@ export function registerDesignHistory({tool,siteId,access,user,grant,preview,fie
       return {revision:site.revision,design:project(next.design),changes,templates:factoryDesignOptions.templates};
     });
 }
+

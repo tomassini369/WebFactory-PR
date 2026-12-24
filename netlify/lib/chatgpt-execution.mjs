@@ -1,3 +1,4 @@
+import {resolveRecipeRedesign} from './approved-template-resources.mjs';
 import {absencePatch,saveAbsence} from './chatgpt-agenda.mjs';
 import {restorePatch,checkRestore} from './chatgpt-design-history.mjs';
 import {appendCatalog} from './chatgpt-catalog.mjs';
@@ -14,11 +15,11 @@ import {normalizeClientSection,validateTeamPhotos} from '../functions/client-adm
 // Money, integration disconnection and account deletion retain their portal flows.
 export const executableOperations=['change_absence','restore_design','import_catalog','patch_employee','arrange_gallery','arrange_playlist','assign_uploaded_image','patch_catalog','update_slug','update_business','update_hours','update_catalog','update_employees','update_paymentRules','update_design','update_features','update_settings','redesign'];
 const proposalKey=id=>{if(!/^[a-f0-9-]{36}$/.test(id||''))throw oauthError('Invalid proposal.');return 'chatgpt/proposals/'+hash(id)+'.json'};
-export function configurationPatch(site,operation,input,user,membership){
+export function configurationPatch(site,operation,input,user,membership,recipe){
  // Use the same JSON representation for proposal, persistence and read-back.
- return JSON.parse(JSON.stringify(buildPatch(site,operation,input,user,membership)));
+ return JSON.parse(JSON.stringify(buildPatch(site,operation,input,user,membership,recipe)));
 }
-function buildPatch(site,operation,input,user,membership){
+function buildPatch(site,operation,input,user,membership,recipe){
  if(!executableOperations.includes(operation))throw oauthError('This operation requires its existing WebFactory portal flow.',403);
  if(operation==='patch_employee')return professionalPatch(site,input,user,membership);
  if(operation==='arrange_gallery')return galleryPatch(site,input);
@@ -31,13 +32,13 @@ function buildPatch(site,operation,input,user,membership){
  if(operation==='update_slug')return {slug:validatePublicSiteSlug(input.value)};
  if(operation==='redesign'){
   if(!['active','trialing','trial','complimentary'].includes(site.servicePlan?.subscriptionStatus))throw oauthError('An active plan is required for redesign.',403);
-  const next=redesignSite(site,input);return {business:next.business,design:next.design,features:next.features};
+  const next=redesignSite(site,input,recipe);if(input.recipeRef!==undefined)return {design:next.design};return {business:next.business,design:next.design,features:next.features};
  }
  const section=operation.slice(7);
  return {[section]:normalizeClientSection(site,section,input.value,user,membership)};
 }
-export function proposalSnapshot(site,operation,input,user,membership){
- const patch=configurationPatch(site,operation,input,user,membership);
+export function proposalSnapshot(site,operation,input,user,membership,recipe){
+ const patch=configurationPatch(site,operation,input,user,membership,recipe);
  const currentState=safeOutput(Object.fromEntries(Object.keys(patch).map(k=>[k,site[k]??null]))),proposedState=safeOutput(patch);
  const diff=Object.keys(patch).filter(k=>!isDeepStrictEqual(currentState[k],proposedState[k])).map(path=>({path,before:currentState[path],after:proposedState[path]}));
  const removed=(operation==='arrange_gallery'&&input.order.length<(site.business.galleryAssetKeys||[]).length)||
@@ -63,7 +64,8 @@ export async function confirmExecutableProposal(id,user,confirmation){
  if(p.status!=='pending')throw oauthError('Proposal is no longer pending.',409);
  if(confirmation!==p.requiredConfirmation)throw oauthError('Type the exact confirmation after reviewing the changes.');
  if(site.revision!==p.siteRevision||proposalDigest(p)!==p.approvalDigest)throw oauthError('Proposal or business changed. Prepare a new proposal.',409);
- const snapshot=proposalSnapshot(site,p.operation,p.input,user,membership);
+ const recipe=await resolveRecipeRedesign(site,p.operation,p.input,grant,membership);
+ const snapshot=proposalSnapshot(site,p.operation,p.input,user,membership,recipe);
  if(!isDeepStrictEqual(snapshot.proposedState,p.proposedState))throw oauthError('Proposal changed.',409);
  const claimed=await store.setJSON(proposalKey(id),{...p,status:'confirmed',confirmedAt:Date.now(),confirmedBy:user.id},{onlyIfMatch:stored.etag});
  if(!claimed.modified)throw oauthError('Proposal changed.',409);
@@ -83,7 +85,8 @@ export async function executeConfirmedProposal(id,user,connection){
  if(!p.executeViaMcp||p.status!=='confirmed'||p.confirmedBy!==user.id)throw oauthError('Confirm this exact proposal in WebFactory first.',409);
  if(p.approvalDigest!==proposalDigest(p))throw oauthError('Proposal integrity check failed.',409);
  if(site.revision!==p.siteRevision)throw oauthError('Business changed. Prepare a fresh proposal.',409);
- const snapshot=proposalSnapshot(site,p.operation,p.input,user,membership);
+ const recipe=await resolveRecipeRedesign(site,p.operation,p.input,grant,membership);
+ const snapshot=proposalSnapshot(site,p.operation,p.input,user,membership,recipe);
  if(!isDeepStrictEqual(snapshot.currentState,p.currentState)||!isDeepStrictEqual(snapshot.proposedState,p.proposedState))throw oauthError('Approved state changed.',409);
  if(p.executionClaim)throw oauthError('Proposal already claimed.',409);
  const auditId=crypto.randomUUID(),receiptKey='chatgpt/audit/'+auditId+'.json';
@@ -97,9 +100,16 @@ export async function executeConfirmedProposal(id,user,connection){
   // Recheck live permission immediately before writing (revocation is never cached).
   const live=await getGrant(store,p.grantId);
   if(!live.scopes.includes('webfactory.execute'))throw oauthError('Execute permission revoked.',403);
-  await authorizeGrant(live,user,p.siteId,operationCapability(parseOperation(p.operation,p.input).op,p.input));
+  const access=await authorizeGrant(live,user,p.siteId,operationCapability(parseOperation(p.operation,p.input).op,p.input));
+  // Re-resolve after the one-time execution claim. Approval and site revision
+  // can change while the merchant is reading or confirming.
+  const liveRecipe=await resolveRecipeRedesign(access.site,p.operation,p.input,live,access.membership);
+  if(liveRecipe){
+   const latest=proposalSnapshot(access.site,p.operation,p.input,user,access.membership,liveRecipe);
+   if(!isDeepStrictEqual(latest.currentState,p.currentState)||!isDeepStrictEqual(latest.proposedState,p.proposedState))throw oauthError('Approved recipe or business changed.',409);
+  }
   if(p.operation==='restore_design')await checkRestore(live,user,site,p.input);
-  const patch=configurationPatch(site,p.operation,p.input,user,membership);
+  const patch=configurationPatch(site,p.operation,p.input,user,membership,liveRecipe);
   if(patch.employees)await validateTeamPhotos(site,patch.employees);
   if(p.operation==='update_slug')await renameClientSiteSlug(p.siteId,patch.slug,p.siteRevision);
   else if(p.operation==='change_absence'){
@@ -117,3 +127,4 @@ export async function executeConfirmedProposal(id,user,connection){
  await store.setJSON(proposalKey(id),{...p,status,executionClaim:auditId,auditId,finishedAt:Date.now(),result:receipt});
  return {ok:receipt.success,status,verified,auditId,proposalId:id,receipt};
 }
+

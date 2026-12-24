@@ -1,3 +1,4 @@
+import {resolveRecipeRedesign} from './approved-template-resources.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {checkRestore} from './chatgpt-design-history.mjs';
 import {applyMoves,checkBookingLink,previewAbsence} from './chatgpt-agenda.mjs';
@@ -39,7 +40,7 @@ function chatConfirmation(op,operation,input,site,snapshot){
   return {requiresChatConfirmation:true,requiredConfirmation:op.platform?`DELETE ${label}`:'DELETE BUSINESS'};
  }
  if(removesItems)return {requiresChatConfirmation:true,requiredConfirmation:'CONFIRM DELETION'};
- if(op.confirmation==='sensitive'||accountingSensitive)return {requiresChatConfirmation:true,requiredConfirmation:'CONFIRM SENSITIVE ACTION'};
+ if(op.confirmation==='sensitive'||accountingSensitive||operation==='redesign'&&input.recipeRef!==undefined)return {requiresChatConfirmation:true,requiredConfirmation:'CONFIRM SENSITIVE ACTION'};
  return {requiresChatConfirmation:false,requiredConfirmation:'CONFIRM'};
 }
 async function checkCampaign(siteId,operation,input){
@@ -67,14 +68,15 @@ export async function prepareProposal(grant,user,{operation,siteId,input,request
    if(!(await previewAbsence(site,parsed)).allowed)throw oauthError('Review agenda conflicts.',409);
  }
  if(operation==='restore_design')await checkRestore(grant,user,site,parsed);
- const preview=operation==='redesign'?publicClientSite(redesignSite(site,parsed)):null;
+ const recipe=await resolveRecipeRedesign(site,operation,parsed,grant,membership);
+ const preview=operation==='redesign'?publicClientSite(redesignSite(site,parsed,recipe)):null;
  const ledger=operation==='accounting_entry'?await clientCommerceStore().get(`${target}/accounting/ledger.json`,{type:'json'}):null;
  const checksBooking=['reschedule_booking','mark_no_show','confirm_attendance'].includes(operation);
  const booking=checksBooking?await clientCommerceStore().get(`${target}/bookings/${parsed.transactionId}.json`,{type:'json'}):null;
  if(checksBooking&&(!booking||booking.siteId!==target||(operation==='reschedule_booking'&&!booking.calendarToken)))throw oauthError('Booking unavailable for online rescheduling.',409);
  const proposal={bookingVersion:booking?bookingVersion(booking):null,id,grantId:grant.id,userId:user.id,siteId:target||'',operation,input:parsed,description:op.description,siteRevision:site?.revision??null,ledgerRevision:ledger?.revision||0,businessName:site?.business?.name||'WebFactory PR',createdAt:Date.now(),expiresAt:Date.now()+3600000,status:'pending',fingerprint,preview};
  const executable=executableOperations.includes(operation);
- const snapshot=executable?proposalSnapshot(site,operation,parsed,user,membership):{currentState:null,proposedState:safeOutput(parsed),diff:[],requiresAdditionalConfirmation:false};
+ const snapshot=executable?proposalSnapshot(site,operation,parsed,user,membership,recipe):{currentState:null,proposedState:safeOutput(parsed),diff:[],requiresAdditionalConfirmation:false};
  const confirmation=chatConfirmation(op,operation,parsed,site,snapshot);
  Object.assign(proposal,{proposalId:id,email:user.email,role:grant.platform?'platform-admin':membership.role,scopes:[...grant.scopes],action:operation,resource:operation.startsWith('update_')?operation.slice(7):operation,executeViaMcp:executable&&grant.scopes.includes('webfactory.execute'),...snapshot,...confirmation});
  proposal.approvalDigest=proposalDigest(proposal);
@@ -92,6 +94,9 @@ export async function executeProposal(id,user,request,context,confirmation,conne
     connection.platform!==grant.platform || !grant.scopes.includes('webfactory.read') ||
     !grant.scopes.includes('webfactory.execute')))throw oauthError('Connection permissions changed.',403);
  const {op,input}=parseOperation(p.operation,p.input);
+ // Approved recipe writes must use the existing executable proposal,
+ // one-time claim, exact confirmation and read-after-write receipt.
+ if(p.operation==='redesign'&&input.recipeRef!==undefined)throw oauthError('Confirm and execute the approved recipe through the MCP action.',403);
  const {site}=await authorizeGrant(grant,user,p.siteId,operationCapability(op,input),op);
  if(site&&site.revision!==p.siteRevision)throw oauthError('Business changed since this proposal. Generate a fresh preview.',409);
  const destructive=p.operation.includes('delete_business_page');
@@ -259,3 +264,4 @@ export async function executeProposal(id,user,request,context,confirmation,conne
  await store.setJSON(k,{...p,status,approvedAt:Date.now(),approvedBy:user.email,finishedAt:Date.now(),result});
  return {ok:status==='completed',status,result,...(result?.verified===true?{verified:true}:{})};
 }
+

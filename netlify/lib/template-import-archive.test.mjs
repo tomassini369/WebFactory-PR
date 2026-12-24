@@ -504,3 +504,27 @@ test('production recipe selection is opt-in while an isolated deploy preview is 
   globalThis.Netlify.context.deploy.context='branch-deploy';assert.equal(approvedTemplateRecipesEnabled(),false);
  }finally{if(old===undefined)delete globalThis.Netlify;else globalThis.Netlify=old;if(flag===undefined)delete process.env.WEBFACTORY_APPROVED_TEMPLATE_RECIPES;else process.env.WEBFACTORY_APPROVED_TEMPLATE_RECIPES=flag}
 });
+
+import {applyRecipeDesign,resolveRecipeRedesign,recipeDesignChanges,validateRecipeRedesignInput} from './approved-template-resources.mjs';
+test('approved recipe application is owner-bound, revision-bound, design-only and rechecks live activation',async()=>{
+ const f=await releaseFixture(),deps=approvedDeps(f),recipeRef='native:'+f.id+':'+f.a;
+ await releaseOp(f,'approve',f.a,0);await releaseOp(f,'activate',f.a,1);
+ const site={siteId:'tenant-a',revision:8,servicePlan:{subscriptionStatus:'active'},design:{templateSlug:'balance-wellness',style:'Bold',primary:'#112233',secondary:'#445566',templateOverrides:['primary'],other:'preserve'},business:{name:'Private business'},catalog:[{id:'product'}],employees:[{id:'staff'}],features:{bookings:false},hours:{Monday:{}},paymentRules:{stripe:true},integrations:{calendar:true}};
+ const grant={siteId:site.siteId,platform:false,scopes:['webfactory.read','webfactory.execute']},owner={role:'owner'},input={revision:8,recipeRef,design:{}};
+ const before=structuredClone(site);
+ for(const invalid of [{...input,revision:undefined},{...input,design:{style:'Bold'}},{...input,business:{}},{...input,features:{}},{...input,recipeRef:'native:bad'}])assert.throws(()=>validateRecipeRedesignInput(invalid),{status:400});
+ for(const [g,m] of [[{...grant,platform:true},owner],[{...grant,siteId:'other'},owner],[{...grant,scopes:['webfactory.propose']},owner],[grant,{role:'employee'}]])await assert.rejects(resolveRecipeRedesign(site,'redesign',input,g,m,deps),{status:403});
+ await assert.rejects(resolveRecipeRedesign(site,'redesign',{...input,revision:7},grant,owner,deps),{status:409});
+ await assert.rejects(resolveRecipeRedesign({...site,servicePlan:{subscriptionStatus:'expired'}},'redesign',input,grant,owner,deps),{status:403});
+ assert.throws(()=>applyRecipeDesign(site,input,null),{status:409});
+ const beforeWrites=f.db.writes(),recipe=await resolveRecipeRedesign(site,'redesign',input,grant,owner,deps);
+ const next=applyRecipeDesign(site,input,recipe);assert.deepEqual(site,before);
+ const {design,...rest}=next;assert.deepEqual(rest,Object.fromEntries(Object.entries(site).filter(([k])=>k!=='design')));
+ assert.equal(design.templateSlug,'northline-barber');assert.equal(design.mode,'template_base');assert.equal(design.templateRoute,'/templates/northline-barber');
+ assert.deepEqual(design.templateOverrides,['style']);assert.equal(design.other,'preserve');assert.deepEqual(design.composition,recipe.design.composition);assert.equal(design.publishedComposition,undefined);
+ const preview=await previewApprovedTemplateRecipe(site,recipeRef,deps);assert.deepEqual(preview.changes,recipeDesignChanges(site.design,design));assert.equal(f.db.writes(),beforeWrites);
+ const same=applyRecipeDesign({...next,design:{...design,templateOverrides:['primary','style']}},input,recipe);assert.deepEqual(same.design.templateOverrides,['style','primary']);
+ await releaseOp(f,'deactivate',f.a,2);
+ await assert.rejects(resolveRecipeRedesign(site,'redesign',input,grant,owner,deps),{status:409});
+ assert.deepEqual(next.design.composition,recipe.design.composition); // Existing native snapshots survive release withdrawal.
+});

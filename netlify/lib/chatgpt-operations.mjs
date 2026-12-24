@@ -1,3 +1,4 @@
+import {applyRecipeDesign,validateRecipeRedesignInput} from './approved-template-resources.mjs';
 import {businessDirectory} from './chatgpt-business-directory.mjs';
 import {restoreFields} from './chatgpt-design-history.mjs';
 import {importFields} from './chatgpt-catalog.mjs';
@@ -22,6 +23,7 @@ const accountingEntry=z.discriminatedUnion('type',[
  z.object({...entryBase,type:z.literal('void'),targetId,note:z.string().min(1).max(300)})
 ].map(schema=>schema.strict()));
 const redesignInput=z.object({
+ recipeRef:z.string().regex(/^native:[a-f0-9]{64}:[a-f0-9]{64}$/).optional(),
  revision:z.number().int().nonnegative().optional(),
  business:z.object({nameEn:z.string().trim().min(1).max(180).optional(),nameEs:z.string().max(180).optional(),descriptionEn:z.string().max(1800).optional(),descriptionEs:z.string().max(1800).optional(),category:z.string().max(180).optional()}).strict().optional(),
  design:z.object({templateSlug:z.enum(['',...factoryDesignOptions.templates]).optional(),style:z.enum(factoryDesignOptions.styles).optional(),primary:z.string().regex(/^#[a-fA-F0-9]{6}$/).optional(),secondary:z.string().regex(/^#[a-fA-F0-9]{6}$/).optional()}).strict(),
@@ -109,7 +111,7 @@ add('cancel_subscription_renewal','billing','cancel-subscription-renewal',z.obje
 add('accounting_entry','analytics','client-business-accounting',z.object({entry:accountingEntry}).strict(),{owner:true,confirmation:'accounting',description:'Record operating costs or commercial allocations. Salary and workforce writes are archived.'});
 add('restore_design','website','client-admin',restoreFields,{method:'PATCH',owner:true,confirmation:'sensitive',description:'Restore only the earlier template, style and colors from wf_design_history using its exact before values as design. Requires confirmation. Content, overrides and business records are preserved.'});
 operations.restore_design.merchantOnly=true;
-add('redesign','website','redesign',redesignInput,{description:'Apply Factory AI-compatible website configuration. Never replace catalog, employees, transactions or integrations.'});
+add('redesign','website','redesign',redesignInput,{description:'Apply Factory AI-compatible website configuration. For an approved recipe, first use wf_preview_redesign with recipeRef, then send input {revision,recipeRef,design:{}} without other edits. Owner Execute permission and exact CONFIRM SENSITIVE ACTION via wf_confirm_action are required. Never replace catalog, employees, transactions or integrations.'});
 for(const [name,endpoint] of [['invite_trial','create-trial-invite'],['invite_complimentary','create-complimentary-invite']])add(name,'platform',endpoint,z.object({email:z.string().email(),language:z.enum(['en','es']).optional()}).strict(),{platform:true,confirmation:'sensitive',description:'Send one platform invitation email after confirmation. SMTP acceptance is not delivery. Reuse requestId on retry.'});
 add('revoke_complimentary','platform','manage-complimentary-access',z.object({}).strict(),{platform:true,action:'revoke',confirmation:'sensitive'});
 add('delete_business_page','billing','client-delete-account',z.object({}).strict(),{owner:true,action:'delete_site',confirmation:'delete',description:'Permanently delete the selected business page. Requires explicit in-chat confirmation.'});
@@ -127,9 +129,10 @@ export async function authorizeGrant(grant,user,siteId='',capability='overview',
  if(access.membership.role!=='admin'&&!siteRoleCapabilities(access.membership.role).includes(capability))throw oauthError('This role cannot perform this operation.',403);
  return access;
 }
-export function parseOperation(name,input){const op=Object.hasOwn(operations,name)&&operations[name];if(!op)throw oauthError('Operation not available.');assertSafeInput(input);const parsed=op.fields.safeParse(input);if(!parsed.success)throw oauthError('Invalid operation fields: '+parsed.error.issues.map(i=>i.path.join('.')+': '+i.message).join('; ').slice(0,600));return {op,input:parsed.data};}
+export function parseOperation(name,input){const op=Object.hasOwn(operations,name)&&operations[name];if(!op)throw oauthError('Operation not available.');assertSafeInput(input);const parsed=op.fields.safeParse(input);if(!parsed.success)throw oauthError('Invalid operation fields: '+parsed.error.issues.map(i=>i.path.join('.')+': '+i.message).join('; ').slice(0,600));if(name==='redesign'&&parsed.data.recipeRef!==undefined)validateRecipeRedesignInput(parsed.data);return {op,input:parsed.data};}
 export function operationCapability(op,input){if(op.internal)return mediaCapability(input.target.kind);if(['complete','cancel','mark_paid','recover_ath','invite_customer','sync_calendar'].includes(op.name))return input.kind==='booking'?'bookings':'orders';if(op.name==='create_checkout'&&input.booking)return 'bookings';return op.capability;}
-export function redesignSite(site,input){
+export function redesignSite(site,input,recipe){
+ if(input.recipeRef!==undefined)return applyRecipeDesign(site,input,recipe);
  if(input.revision!==undefined && input.revision!==site.revision)throw oauthError('Refresh design preview.',409);
  const proposal=sanitizeFactoryProposal({business:{...site.business,nameEn:site.business?.nameEn||site.business?.name,descriptionEn:site.business?.descriptionEn||site.business?.description,...input.business},design:{...site.design,...input.design},features:{...site.features,...input.features}});
  const business={...site.business},design={...site.design},features={...site.features};
@@ -201,3 +204,4 @@ export async function platformBusinesses(options){
 }
 export async function accountingForSite(site,args){const store=clientCommerceStore();return accountingReport(await store.get(`${site.siteId}/accounting/ledger.json`,{type:'json'})||emptyLedger(),await loadAccountingTransactions(store,site.siteId),site,args.from,args.to,args.employeeId||'');}
 export function businessView(site,membership){const publicSite=publicClientSite(site);return safeOutput({...publicSite,configuration:Object.fromEntries(['business','design','features','catalog','employees','hours','paymentRules','settings','taxConfig','members','reviewSettings','music'].map(k=>[k,site[k]])),revision:site.revision,role:membership.role,integrationStatus:{googleCalendar:Boolean(site.googleCalendar?.connected),businessEmail:Boolean(site.businessEmail?.connected),stripe:Boolean(site.paymentRules?.stripeConnectedAccountId)},subscription:{status:site.servicePlan?.subscriptionStatus,model:site.servicePlan?.billingModel},portalUrl:'/client-admin',credentials:'Only available manually in WebFactory'});}
+

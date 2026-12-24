@@ -1,6 +1,7 @@
-import {getNativeTemplate} from '../../shared/template-library.mjs';
+import {getNativeTemplate,FACTORY_STYLES} from '../../shared/template-library.mjs';
 import {isDeepStrictEqual} from 'node:util';
-import {readSiteComposition} from './native-composition-persistence.mjs';
+import {readSiteComposition,writeSiteComposition} from './native-composition-persistence.mjs';
+import {normalizeTemplateOverrides} from '../../shared/template-overrides.mjs';
 import {templateImportStore} from './template-import-store.mjs';
 import {readActiveNativeTemplate} from './template-import-release.mjs';
 
@@ -75,14 +76,47 @@ export async function selectOfferedTemplateRecipe(decoded,offered,{resolve=resol
  return selected;
 }
 
+// Use only native descriptors. An exact reference is pinned to one immutable
+// approved version; raw user configuration is never accepted in this path.
+export function validateRecipeRedesignInput(input){
+ if(!isApprovedRecipeReference(input?.recipeRef)||!Number.isSafeInteger(input.revision)||input.revision<0||
+    !input.design||typeof input.design!=='object'||Array.isArray(input.design)||Object.keys(input.design).length||
+    Object.hasOwn(input,'business')||Object.hasOwn(input,'features'))fail('Use the current revision, one approved recipeRef and an empty design object. Do not mix other edits.');
+}
+export async function resolveRecipeRedesign(site,operation,input,grant,membership,deps={}){
+ if(operation!=='redesign'||input?.recipeRef===undefined)return null;
+ validateRecipeRedesignInput(input);
+ if(grant?.platform||grant?.siteId!==site?.siteId||membership?.role!=='owner'||!grant?.scopes?.includes('webfactory.execute'))fail('Business owner Execute authorization required for approved template recipes.',403);
+ if(site.revision!==input.revision)fail('Refresh design preview.',409);
+ if(!['active','trialing','trial','complimentary'].includes(site.servicePlan?.subscriptionStatus))fail('An active plan is required for redesign.',403);
+ return resolveApprovedTemplateRecipe(input.recipeRef,deps);
+}
+export function applyRecipeDesign(site,input,selected){
+ validateRecipeRedesignInput(input);
+ if(site.revision!==input.revision)fail('Refresh design preview.',409);
+ const d=selected?.design,base=getNativeTemplate(d?.templateSlug);
+ if(selected?.reference!==input.recipeRef||!base||!FACTORY_STYLES.includes(d.style)||!Object.hasOwn(d,'composition'))fail('Resolve the exact approved recipe before applying.',409);
+ const current=site.design||{},sameBase=current.templateSlug===base.slug;
+ const design=writeSiteComposition({...current,templateSlug:base.slug,style:d.style,
+  mode:'template_base',templateRoute:'/templates/'+base.slug,preserveTemplateStructure:true,
+  templateName:base.name,templateCategory:base.category,
+  // On a new base, native palette wins; do not carry prior palette overrides.
+  templateOverrides:normalizeTemplateOverrides([...(sameBase?normalizeTemplateOverrides(current.templateOverrides):[]),'style'])
+ },d.composition);
+ return {...site,design};
+}
+export function recipeDesignChanges(before,after){
+ return ['templateSlug','templateName','templateCategory','templateRoute','mode','preserveTemplateStructure','style','templateOverrides','composition'].flatMap(field=>{
+  const previous=before?.[field]??null,next=after?.[field]??null;
+  return isDeepStrictEqual(previous,next)?[]:[{section:'design',field,before:previous,after:next}];
+ });
+}
+
 // Existing MCP preview tool supplies the already-authorized tenant site.
 // This projection is read-only and does not include mutable business data.
 export async function previewApprovedTemplateRecipe(site,reference,deps={}){
  const selected=await resolveApprovedTemplateRecipe(reference,deps);
  const before=readSiteComposition(site.design||{});
- const changes=['templateSlug','style','composition'].flatMap(field=>{
-  const previous=before[field]??null,next=selected.design[field]??null;
-  return isDeepStrictEqual(previous,next)?[]:[{section:'design',field,before:previous,after:next}];
- });
- return {revision:site.revision,recipeRef:selected.reference,design:selected.design,changes,previewOnly:true,sourceBehavior:'not_imported'};
+ const next=applyRecipeDesign(site,{revision:site.revision,recipeRef:reference,design:{}},selected);
+ return {revision:site.revision,recipeRef:selected.reference,design:selected.design,changes:recipeDesignChanges(before,next.design),previewOnly:true,sourceBehavior:'not_imported'};
 }

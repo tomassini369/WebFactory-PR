@@ -124,8 +124,12 @@ the candidate's existing workflows, tests and unrelated changes.
   resources and active approved recipes with existing website authorization;
   wf_preview_redesign accepts exactly one recipeRef or its existing edit
   input. Both are read-only and the preview returns configuration, not a
-  rendered website. MCP application of an approved recipe through the
-  confirmed existing redesign/receipt workflow is pending.
+  rendered website. The existing wf_redesign accepts the exact recipeRef,
+  preview revision and empty design object. It requires owner Execute scope
+  and explicit CONFIRM SENSITIVE ACTION via wf_confirm_action; the recipe is
+  resolved at preparation, confirmation, execution and immediately before
+  the revision-checked write. Only design changes are written and verified
+  by an existing receipt. No portal/propose-only bypass is supported.
   Actual source-code/animation conversion in an isolated worker and framework
   imports remain pending.
 - [ ] Validate the end-to-end Factory AI approved recipe selection and publish
@@ -133,9 +137,12 @@ the candidate's existing workflows, tests and unrelated changes.
   Preserve session and owner confirmation requirements; keep demo data out of
   live drafts. Expand catalog matching beyond the bounded initial page as the
   approved library grows.
-- [ ] Complete approved recipe write integration with scoped MCP redesign tools.
-  Reuse current OAuth, tenant permissions, request IDs, confirmations and
+- [x] Implement approved recipe write integration with scoped MCP redesign tools.
+  Reuses current OAuth, tenant permissions, request IDs, confirmations and
   receipts. Keep engineering execution separate from public MCP and tenant tools.
+  Local native recipe gate tests pass; complete the full MCP integration and
+  browser suite in CI before production enablement. Cross-template section
+  restoration via MCP design history remains pending.
 - [ ] Engineering: evaluate/pin RTK OSS (not restricted commercial edition),
   Taste Skill, Emil Kowalski skills, Scrapling for authorized public references,
   permitted MotionSites instructions; consolidate rules with current Anti-Slop,
