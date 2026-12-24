@@ -14,6 +14,7 @@ try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block',...(isWebKit?{hasTouch:true}: {})}),page=await context.newPage();const errors=[];let writes=0
   let uploadedTemplate=null,fixtureImports=0,fixtureReview=null,fixtureAdaptation=null
+  let fixtureRelease={revision:0,reviewRevision:1,ready:true,stale:false,approvedVersions:[],activeVersion:null,rollbackVersion:null,history:[],runtimeEligible:false}
   const fixtureZip=Buffer.from('isolated-import-transport-fixture')
   const importMetadata={id:'a'.repeat(64),name:'fixture.zip',status:'quarantined',uploadedAt:admin.generatedAt,archiveBytes:fixtureZip.length,expandedBytes:48,fileCount:2,entrypoint:'index.html',counts:{pages:1,styles:1,scripts:0,data:0,documents:0,images:0,fonts:0},inspection:'static-zip-v1'}
   page.on('pageerror',error=>errors.push(error.message))
@@ -23,6 +24,15 @@ try{
    if(name==='admin-template-imports'){
     // This is a fully intercepted binary transport/UI fixture. No network
     // write is authorized; real ZIP validation is covered by Node tests.
+    if(new URL(request.url()).searchParams.get('release')==='1'){
+     assert.equal(width,390);assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
+     if(request.method()==='PATCH'){
+      const input=request.postDataJSON(),expected=['approve','activate','deactivate'][fixtureRelease.revision]
+      assert.deepEqual(input,{action:expected,version:fixtureAdaptation.id,revision:fixtureRelease.revision,reviewRevision:1,confirmed:true})
+      fixtureRelease={...fixtureRelease,revision:fixtureRelease.revision+1,approvedVersions:[fixtureAdaptation.id],activeVersion:expected==='activate'?fixtureAdaptation.id:null,history:[{action:expected,version:fixtureAdaptation.id,revision:fixtureRelease.revision+1,reviewRevision:1,changedAt:admin.generatedAt},...fixtureRelease.history]}
+     }
+     return route.fulfill({json:{ok:true,id:importMetadata.id,release:fixtureRelease}})
+    }
     if(new URL(request.url()).searchParams.get('adaptation')==='1'){
      assert.equal(width,390);assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
      const selections=[{slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'}]
@@ -121,6 +131,14 @@ try{
      await adaptation.getByRole('button',{name:lang==='es'?'Ver versión':'View version',exact:true}).click()
      await frame.locator('[data-template-composition-resource="gallery-luxury-v1"]').waitFor()
      assert.equal(fixtureAdaptation.runtimeEligible,false)
+     const release=adaptation.locator('.wfa-template-release')
+     for(const [esLabel,enLabel] of [['Aprobar versión revisada','Approve reviewed version'],['Activar versión aprobada','Activate approved version'],['Desactivar versión','Deactivate version']]){
+      await release.getByRole('radio',{name:lang==='es'?esLabel:enLabel,exact:true}).check()
+      await release.getByRole('checkbox',{name:/Confirmo esta decisión|I confirm this decision/}).check()
+      await release.getByRole('button',{name:lang==='es'?'Registrar decisión':'Save decision',exact:true}).click()
+      await release.getByRole('status').filter({hasText:lang==='es'?'Decisión registrada.':'Decision saved.'}).waitFor()
+     }
+     assert.equal(fixtureRelease.revision,3);assert.equal(fixtureRelease.activeVersion,null);assert.equal(fixtureRelease.runtimeEligible,false)
      assert.equal(await panel.getByRole('button',{name:/publish|publicar|approve|aprobar/i}).count(),0)
     }
    }

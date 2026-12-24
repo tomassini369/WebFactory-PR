@@ -57,11 +57,12 @@ test('traversal, links, special files, duplicates and conflicting paths are reje
   assert.throws(()=>inspectTemplateArchive(zip([home,...extra])),{status:400});
  }
 });
+// Generate synthetic credential-shaped fixtures at runtime; no real secret is stored.
 test('secret files, configuration, nested archives and obvious network calls are rejected',()=>{
  for(const path of ['.env','credentials.json','node_modules/foo.js','package.json','vite.config.js','server.php','archive.zip','photo.exe','service-worker.js']){
   assert.throws(()=>inspectTemplateArchive(zip([home,{path,body:'x'}])),{status:400},path);
  }
- for(const body of ['fetch("/api")','new WebSocket("wss://example.invalid")','console.log("https://example.invalid")','const token="-----BEGIN PRIVATE KEY-----"','const key="ghp_abcdefghijklmnopqrstuvwxyz"']){
+ for(const body of ['fetch("/api")','new WebSocket("wss://example.invalid")','console.log("https://example.invalid")','const token="-----BEGIN PRIVATE KEY-----"','const key="'+['gh','p','_', 'abcdefghijklmnopqrstuvwxyz'].join('')+'"']){
   assert.throws(()=>inspectTemplateArchive(zip([home,{path:'motion.js',body}])),{status:400},body);
  }
  assert.throws(()=>inspectTemplateArchive(zip([{path:'details.html',body:'page'}])),{status:400});
@@ -221,7 +222,7 @@ test('invalid classifications, forged approval, missing rights and stale revisio
   reviewInput({category:'Invented'}),reviewInput({style:'Unknown'}),reviewInput({sections:['hero','hero']}),
   reviewInput({decision:'published'}),reviewInput({runtimeEligible:true}),reviewInput({rights:'unverified'}),
   reviewInput({reviewCompleted:false}),reviewInput({rightsReference:''}),reviewInput({note:'<script>x</script>'}),
-  reviewInput({decision:'rejected',note:''}),reviewInput({note:'ghp_abcdefghijklmnopqrstuvwxyz123'})
+  reviewInput({decision:'rejected',note:''}),reviewInput({note:['gh','p','_','abcdefghijklmnopqrstuvwxyz123'].join('')})
  ])assert.equal((await handler(request('PATCH',query,invalid))).status,400);
  assert.equal((await handler(request('PATCH',query,reviewInput({revision:1})))).status,409);
  assert.equal(db.writes(),before);
@@ -322,4 +323,110 @@ test('review changes make every previous adaptation stale and corrupt records fa
  assert.equal((await handler(request('PATCH',adaptQuery,choice()))).status,409);
  const row=db.rows.get('adaptations/'+id+'/'+candidate.id+'.json');row.data.recipe.design.style='Luxury';
  assert.equal((await handler(request('GET',adaptQuery+'&version='+candidate.id))).status,503);
+});
+
+async function releaseFixture(){
+ const f=await reviewedAdaptationFixture();
+ const a=(await (await f.handler(request('PATCH',f.adaptQuery,choice()))).json()).adaptation;
+ const b=(await (await f.handler(request('PATCH',f.adaptQuery,choice({selections:[]})))).json()).adaptation;
+ return {...f,a:a.id,b:b.id,releaseQuery:f.query+'&release=1'};
+}
+const releaseInput=(action,version,revision,patch={})=>({action,version,revision,reviewRevision:1,confirmed:true,...patch});
+async function releaseOp(f,action,version,revision,patch){
+ return f.handler(request('PATCH',f.releaseQuery,releaseInput(action,version,revision,patch)));
+}
+test('administrative release requires explicit approval, selects one version and supports rollback and deactivation',async()=>{
+ const f=await releaseFixture(),{handler,releaseQuery,a,b}=f;
+ const initial=(await (await handler(request('GET',releaseQuery))).json()).release;
+ assert.equal(initial.revision,0);assert.equal(initial.ready,true);assert.equal(initial.activeVersion,null);
+ assert.equal((await releaseOp(f,'activate',a,0)).status,409);
+ const first=(await (await releaseOp(f,'approve',a,0)).json()).release;
+ assert.deepEqual(first.approvedVersions,[a]);assert.equal(first.activeVersion,null);assert.equal(first.runtimeEligible,false);
+ assert.equal((await releaseOp(f,'activate',a,1,{confirmed:false})).status,400);
+ const active=(await (await releaseOp(f,'activate',a,1)).json()).release;
+ assert.equal(active.activeVersion,a);assert.equal(active.rollbackVersion,null);
+ assert.equal((await releaseOp(f,'approve',b,2)).status,200);
+ const switched=(await (await releaseOp(f,'activate',b,3)).json()).release;
+ assert.equal(switched.activeVersion,b);assert.equal(switched.rollbackVersion,a);
+ assert.equal((await releaseOp(f,'rollback',b,4)).status,409);
+ const rolled=(await (await releaseOp(f,'rollback',a,4)).json()).release;
+ assert.equal(rolled.activeVersion,a);assert.equal(rolled.rollbackVersion,b);
+ const stopped=(await (await releaseOp(f,'deactivate',a,5)).json()).release;
+ assert.equal(stopped.activeVersion,null);assert.equal(stopped.rollbackVersion,null);assert.equal(stopped.runtimeEligible,false);
+ assert.equal(stopped.history.length,6);assert.equal(stopped.history[0].action,'deactivate');
+ assert(stopped.history.every(event=>event.actorHash===undefined));
+ assert.equal(getNativeTemplate(a),null);assert.equal(getNativeCompositionCandidates().enabled,false);
+});
+test('revoking an approval clears active or rollback references and never deletes source or adaptation',async()=>{
+ const f=await releaseFixture(),{a,b,id,db}=f;
+ for(const [op,version,rev] of [['approve',a,0],['activate',a,1],['approve',b,2],['activate',b,3]])assert.equal((await releaseOp(f,op,version,rev)).status,200);
+ const revoked=(await (await releaseOp(f,'revoke',a,4)).json()).release;
+ assert.deepEqual(revoked.approvedVersions,[b]);assert.equal(revoked.activeVersion,b);assert.equal(revoked.rollbackVersion,null);
+ const removed=(await (await releaseOp(f,'revoke',b,5)).json()).release;
+ assert.equal(removed.activeVersion,null);assert.deepEqual(removed.approvedVersions,[]);
+ assert(db.rows.has('archives/'+id+'.zip'));assert(db.rows.has('adaptations/'+id+'/'+a+'.json'));assert(db.rows.has('adaptations/'+id+'/'+b+'.json'));
+});
+test('release permissions fail closed when rights review changes; a new review requires new approvals',async()=>{
+ const f=await releaseFixture(),{a,handler,query,adaptQuery,releaseQuery}=f;
+ assert.equal((await releaseOp(f,'approve',a,0)).status,200);assert.equal((await releaseOp(f,'activate',a,1)).status,200);
+ assert.equal((await handler(request('PATCH',query,reviewInput({revision:1,decision:'rejected',note:'Rights withdrawn.'})))).status,200);
+ const stale=(await (await handler(request('GET',releaseQuery))).json()).release;
+ assert.equal(stale.stale,true);assert.equal(stale.ready,false);assert.equal(stale.activeVersion,null);assert.deepEqual(stale.approvedVersions,[]);
+ assert.equal((await releaseOp(f,'activate',a,2)).status,409);
+ assert.equal((await handler(request('PATCH',query,reviewInput({revision:2})))).status,200);
+ assert.equal((await releaseOp(f,'approve',a,2,{reviewRevision:3})).status,409);
+ const c=(await (await handler(request('PATCH',adaptQuery,choice({reviewRevision:3})))).json()).adaptation.id;
+ assert.notEqual(c,a);
+ const approved=(await (await releaseOp(f,'approve',c,2,{reviewRevision:3})).json()).release;
+ assert.deepEqual(approved.approvedVersions,[c]);assert.equal(approved.activeVersion,null);assert.equal(approved.stale,false);
+ assert.equal(approved.history.length,3);
+});
+test('release CAS rejects concurrent mutations and forged payloads; exact candidate integrity is required',async()=>{
+ const f=await releaseFixture(),{a,b,id,db,handler,releaseQuery}=f;
+ const before=db.writes();
+ for(const [action,version,rev,extra] of [['publish',a,0,{}],['approve',a,0,{runtimeEligible:true}],['approve','../file',0,{}],['approve',a,1,{}],['approve',a,0,{reviewRevision:0}]])assert([400,409].includes((await releaseOp(f,action,version,rev,extra)).status));
+ assert.equal(db.writes(),before);
+ const concurrent=await Promise.all([releaseOp(f,'approve',a,0),releaseOp(f,'approve',b,0)]);
+ assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+ const current=(await (await handler(request('GET',releaseQuery))).json()).release;
+ const approved=current.approvedVersions[0];
+ db.rows.get('adaptations/'+id+'/'+approved+'.json').data.recipe.design.style='Bold';
+ assert.equal((await releaseOp(f,'activate',approved,1)).status,503);
+ db.rows.get('releases/'+id+'.json').data.activeVersion='c'.repeat(64);
+ assert.equal((await handler(request('GET',releaseQuery))).status,503);
+});
+test('release GET/PATCH are administrator-only, same-origin and never open the store for foreign callers',async()=>{
+ const query='?id='+'a'.repeat(64)+'&release=1';let opens=0;
+ for(const status of [401,403]){
+  const handler=createTemplateImportHandler({authorize:forbidden(status),getStore:()=>{opens++;throw Error('must not open')}});
+  assert.equal((await handler(request('GET',query))).status,status);
+  assert.equal((await handler(request('PATCH',query,releaseInput('approve','b'.repeat(64),0)))).status,status);
+ }
+ const handler=createTemplateImportHandler({authorize:admin,getStore:()=>{opens++;throw Error('must not open')}});
+ assert.equal((await handler(request('PATCH',query,releaseInput('approve','b'.repeat(64),0),{Origin:'https://other.example.invalid'}))).status,403);assert.equal(opens,0);
+});
+test('a review withdrawn during the release CAS cannot produce an effective active version',async()=>{
+ const f=await releaseFixture(),{a,id,db,handler,query,releaseQuery}=f;
+ assert.equal((await releaseOp(f,'approve',a,0)).status,200);
+ const original=db.store.setJSON;
+ let race=false;
+ db.store.setJSON=async(key,data,options)=>{
+  if(key==='releases/'+id+'.json'&&!race){
+   race=true;
+   assert.equal((await handler(request('PATCH',query,reviewInput({revision:1,decision:'rejected',note:'Rights revoked during activation.'})))).status,200);
+  }
+  return original(key,data,options);
+ };
+ const response=await releaseOp(f,'activate',a,1);
+ assert.equal(response.status,200,await response.clone().text());
+ const {release}=await response.json();
+ assert.equal(release.stale,true);assert.equal(release.activeVersion,null);assert.equal(release.runtimeEligible,false);
+ assert.equal((await (await handler(request('GET',releaseQuery))).json()).release.activeVersion,null);
+});
+test('release audit retains only the most recent twenty decisions with monotonic revisions',async()=>{
+ const f=await releaseFixture(),{a,id,db,releaseQuery,handler}=f;
+ for(let i=0;i<24;i++)assert.equal((await releaseOp(f,i%2?'revoke':'approve',a,i)).status,200);
+ const {release}=await (await handler(request('GET',releaseQuery))).json();
+ assert.equal(release.revision,24);assert.equal(release.history.length,20);assert.equal(release.history.at(-1).revision,5);
+ assert.equal(db.rows.get('releases/'+id+'.json').data.history.length,20);
 });

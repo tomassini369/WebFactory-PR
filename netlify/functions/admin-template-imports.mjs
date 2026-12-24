@@ -4,6 +4,7 @@ import {inspectTemplateArchive,IMPORT_LIMITS} from '../lib/template-import-archi
 import {templateImportStore} from '../lib/template-import-store.mjs';
 import {templateReviewDetail,saveTemplateReview} from '../lib/template-import-review.mjs';
 import {templateAdaptationDetail,createTemplateAdaptation} from '../lib/template-import-adaptation.mjs';
+import {templateReleaseDetail,changeTemplateRelease} from '../lib/template-import-release.mjs';
 
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})};
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);
@@ -59,6 +60,7 @@ export function createTemplateImportHandler({authorize=requirePlatformAdmin,getS
     if(!validId(id))fail('Invalid template import reference.');
     const bytes=await boundedBody(req,{type:'application/json',limit:8192});
     let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}catch{fail('Invalid review JSON.')}
+    if(params.get('release')==='1')return reply({ok:true,release:await changeTemplateRelease(getStore(),id,input,actor,clock)});
     if(params.get('adaptation')==='1'){
      const result=await createTemplateAdaptation(getStore(),id,input,actor,clock);
      return reply({ok:true,...result},result.duplicate?200:201);
@@ -69,6 +71,7 @@ export function createTemplateImportHandler({authorize=requirePlatformAdmin,getS
     const id=params.get('id'),prefix=params.get('prefix')??'';
     if(id!==null){
      if(!validId(id))fail('Invalid template import reference.');
+     if(params.get('release')==='1')return reply({ok:true,...await templateReleaseDetail(getStore(),id)});
      if(params.get('adaptation')==='1')return reply({ok:true,...await templateAdaptationDetail(getStore(),id,params.get('version'))});
      if(params.get('review')==='1')return reply({ok:true,...await templateReviewDetail(getStore(),id)});
      const found=await getStore().getMetadata(key(id));

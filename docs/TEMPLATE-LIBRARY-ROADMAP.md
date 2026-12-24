@@ -95,10 +95,18 @@ the candidate's existing workflows, tests and unrelated changes.
   stale. The shared storefront iframe preview uses native demo content,
   never imported code, assets, commerce configuration or behavior. It
   supports mobile/tablet/desktop and reports independently mapped and unmapped
-  sections. Candidates are private and cannot be activated from this screen.
-  Actual source-code/animation conversion in an isolated worker, approved
-  artifact activation, rollback/deactivation and framework imports remain
-  pending. Factory AI and MCP cannot select these candidates yet.
+  sections. **Administrative activation implemented:** for each quarantine
+  archive, an administrator can explicitly approve a reviewed native recipe,
+  designate one approved version as privately active, roll back to the
+  previous approved version, deactivate or revoke an approval. A single
+  CAS-protected release record retains the last 20 decisions with actor hashes;
+  only exact validated candidate references are accepted. Renewing or
+  withdrawing rights invalidates all approvals from the prior review.
+  Activation is administrative only: no raw source or public runtime registry
+  is modified, and the release projection always has runtimeEligible=false.
+  Actual source-code/animation conversion in an isolated worker, integration
+  of approved native recipes into Factory AI and MCP, and framework imports
+  remain pending.
 - [ ] Extend Factory AI to search only approved resources, use provided facts,
   select a compatible base and supported variants, review a real preview and
   persist validated configuration using the existing publication flow. Preserve

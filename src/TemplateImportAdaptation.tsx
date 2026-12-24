@@ -2,6 +2,7 @@ import {lazy,Suspense,useEffect,useId,useMemo,useRef,useState,type FormEvent} fr
 import {FACTORY_STYLES,getNativeTemplate} from '../shared/template-library.mjs'
 import {getNativeCompositionCandidates,validateTemplateComposition,type NativeTemplateComposition,type NativeCompositionSelection,type NativeCompositionResource} from '../shared/template-composition.mjs'
 import type {StorefrontSite} from './ClientStorefront'
+import TemplateImportRelease from './TemplateImportRelease'
 
 const StorefrontPreview=lazy(()=>import('./StorefrontPreview'))
 type Lang='es'|'en'
@@ -147,5 +148,6 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
    <Suspense fallback={<p role="status">{t('Preparando vista previa…','Preparing preview…')}</p>}><StorefrontPreview key={preview.id} previewSite={site} lang={lang} device={device}/></Suspense>
    <button type="button" onClick={()=>setPreview(null)}>{t('Cerrar vista previa','Close preview')}</button>
   </section>}
+  {detail&&<TemplateImportRelease archiveId={archiveId} selectedVersion={preview?.currentReview?preview.id:null} lang={lang}/>}
  </section>
 }

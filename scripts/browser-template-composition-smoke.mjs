@@ -136,26 +136,35 @@ try{
  }
  // An unprojected draft is never a publication. Exercise the exact server
  // projection on the same live route, with a fixture rather than a tenant.
- const publicPage=await browser.newPage({viewport:{width:390,height:900}})
+ const publicPage=await browser.newPage({viewport:{width:390,height:900},serviceWorkers:'block',reducedMotion:'reduce'})
+ const publicErrors=[];publicPage.on('pageerror',error=>publicErrors.push(error.message))
+ let publicReads=0
  const slug='composition-public-fixture',base='northline-barber'
  let published=false;
  const design={templateSlug:base,composition:manifest(base,'minimal')};
  await publicPage.route('**/.netlify/functions/**',async route=>{
   if(new URL(route.request().url()).pathname==='/.netlify/functions/public-client-site'){
-   return route.fulfill({json:{site:{siteId:'composition-public-fixture',slug,business:{name:'Public fixture',nameEn:'Public fixture',nameEs:'Public fixture',category:'Barber',description:'Public fixture description',galleryUrls:[]},design:published?publicSiteComposition(design):design,features:{products:true,services:true,cart:false,bookings:false,maps:false},catalog:[],employees:[],hours:{},paymentRules:{methods:{}},settings:{locale:'en',timezone:'America/Puerto_Rico'}}}})
+   assert.equal(route.request().method(),'GET');assert.equal(new URL(route.request().url()).searchParams.get('slug'),slug);publicReads++
+   return route.fulfill({headers:{'cache-control':'no-store'},json:{ok:true,site:{siteId:'composition-public-fixture',slug,business:{name:'Public fixture',nameEn:'Public fixture',nameEs:'Public fixture',category:'Barber',description:'Public fixture description',galleryUrls:[]},design:published?publicSiteComposition(design):design,features:{products:true,services:true,cart:false,bookings:false,maps:false},catalog:[],employees:[],hours:{},paymentRules:{methods:{}},settings:{locale:'en',timezone:'America/Puerto_Rico'}}}})
   }
   return route.fulfill({json:{ok:true,user:null}})
  })
+ async function waitForPublicStory(selector){
+  try{await publicPage.locator(selector).waitFor()}catch(error){console.error('Public composition fixture diagnostic',JSON.stringify({url:publicPage.url(),publicReads,publicErrors,body:(await publicPage.locator('body').innerText()).slice(0,1000)}));throw error}
+ }
  await publicPage.goto(origin+'/sites/'+slug)
- await publicPage.locator('.template-story').waitFor()
+ await waitForPublicStory('.template-story')
+ assert.ok(publicReads>=1,'The public fixture must be fetched');assert.deepEqual(publicErrors,[])
  assert.equal(await publicPage.locator('[data-template-composition-resource]').count(),0)
  assert.equal(await publicPage.locator('.template-story-copy h2').textContent(),'Public fixture')
  console.log('PASS unprojected public draft ignored')
  published=true;
  await publicPage.reload();
- await publicPage.locator('.template-story[data-template-composition-resource="about-minimal-v1"]').waitFor();
+ await waitForPublicStory('.template-story[data-template-composition-resource="about-minimal-v1"]');
+ assert.ok(publicReads>=2,'Published fixture must be fetched after reload');assert.deepEqual(publicErrors,[]);
  assert.equal(await publicPage.locator('[data-template-composition-resource]').count(),2);
  assert.equal(await publicPage.locator('.template-story-copy h2').textContent(),'Public fixture');
  await publicPage.close();
  console.log('PASS server-projected public composition rendered with tenant content')
 }finally{await browser?.close();await server.close()}
+

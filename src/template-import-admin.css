@@ -25,3 +25,6 @@
 .wfa-template-import .wfa-template-adaptation-list code{white-space:normal;overflow-wrap:anywhere}
 .wfa-template-import .wfa-template-adaptation-preview{min-width:0;max-width:100%;margin-block:12px}
 .wfa-template-import .wfa-template-adaptation-preview .wf-template-preview-shell{max-width:100%;margin-block:12px}
+
+.wfa-template-import .wfa-template-release{min-width:0;border-block-start:1px solid var(--pg-line);margin-block:16px;padding-block:12px;overflow-wrap:anywhere}
+.wfa-template-import .wfa-template-release code{white-space:normal;overflow-wrap:anywhere}
