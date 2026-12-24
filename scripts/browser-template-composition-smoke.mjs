@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
 import {installFactoryFixture,factoryTurn,factoryView,factoryLanguage,fixtureBusiness} from './qa-factory-conversation.mjs'
+import {publicSiteComposition} from '../netlify/lib/native-composition-persistence.mjs'
 import {TEMPLATE_COMPOSITION_SCHEMA_VERSION as schemaVersion,TEMPLATE_COMPOSITION_REVISION as revision} from '../shared/template-composition.mjs'
 
 const port=Number(process.env.QA_PORT||5197)
@@ -133,13 +134,15 @@ try{
    console.log('PASS composition preview, native fallback and retained business functions',process.env.QA_ENGINE||'chromium',base,width,lang)
   }finally{await context.close()}
  }
- // An unapproved manifest in a public response must be ignored until the
- // publication contract and authorization paths are implemented end to end.
+ // An unprojected draft is never a publication. Exercise the exact server
+ // projection on the same live route, with a fixture rather than a tenant.
  const publicPage=await browser.newPage({viewport:{width:390,height:900}})
  const slug='composition-public-fixture',base='northline-barber'
+ let published=false;
+ const design={templateSlug:base,composition:manifest(base,'minimal')};
  await publicPage.route('**/.netlify/functions/**',async route=>{
   if(new URL(route.request().url()).pathname==='/.netlify/functions/public-client-site'){
-   return route.fulfill({json:{site:{siteId:'composition-public-fixture',slug,business:{name:'Public fixture',nameEn:'Public fixture',nameEs:'Public fixture',category:'Barber',description:'Public fixture description',galleryUrls:[]},design:{templateSlug:base,composition:manifest(base,'minimal')},features:{products:true,services:true,cart:false,bookings:false,maps:false},catalog:[],employees:[],hours:{},paymentRules:{methods:{}},settings:{locale:'en',timezone:'America/Puerto_Rico'}}}})
+   return route.fulfill({json:{site:{siteId:'composition-public-fixture',slug,business:{name:'Public fixture',nameEn:'Public fixture',nameEs:'Public fixture',category:'Barber',description:'Public fixture description',galleryUrls:[]},design:published?publicSiteComposition(design):design,features:{products:true,services:true,cart:false,bookings:false,maps:false},catalog:[],employees:[],hours:{},paymentRules:{methods:{}},settings:{locale:'en',timezone:'America/Puerto_Rico'}}}})
   }
   return route.fulfill({json:{ok:true,user:null}})
  })
@@ -147,6 +150,12 @@ try{
  await publicPage.locator('.template-story').waitFor()
  assert.equal(await publicPage.locator('[data-template-composition-resource]').count(),0)
  assert.equal(await publicPage.locator('.template-story-copy h2').textContent(),'Public fixture')
- await publicPage.close()
- console.log('PASS unapproved public composition ignored')
+ console.log('PASS unprojected public draft ignored')
+ published=true;
+ await publicPage.reload();
+ await publicPage.locator('.template-story[data-template-composition-resource="about-minimal-v1"]').waitFor();
+ assert.equal(await publicPage.locator('[data-template-composition-resource]').count(),2);
+ assert.equal(await publicPage.locator('.template-story-copy h2').textContent(),'Public fixture');
+ await publicPage.close();
+ console.log('PASS server-projected public composition rendered with tenant content')
 }finally{await browser?.close();await server.close()}

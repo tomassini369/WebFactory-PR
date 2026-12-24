@@ -1,3 +1,4 @@
+import type {NativeTemplateComposition} from '../shared/template-composition.mjs'
 import { BUSINESS_WEEK } from '../shared/business-hours.mjs'
 import {requestJson} from '../shared/http-client.mjs'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
@@ -124,6 +125,7 @@ export type BuilderState = {
   }
   design: {
     templateSlug: string
+    composition?: NativeTemplateComposition|null
     customLayout: 'split' | 'centered' | 'editorial' | 'showcase'
     sectionOrder: string[]
     templateOverrides?: Array<'style'|'primary'|'secondary'>
@@ -580,6 +582,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
       design:{
         ...current.design,
         templateSlug:slug,
+        ...(slug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),
         templateOverrides:[],
         ...(template ? {primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]} : {}),
       },
@@ -1169,7 +1172,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       setState((current)=>({
         ...current,
         ...(editing?{}:templateDefaults(current,template)),
-        design:{...current.design,templateSlug:template.slug,templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
+        design:{...current.design,templateSlug:template.slug,...(template.slug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
       }))
       setStep(0)
     }

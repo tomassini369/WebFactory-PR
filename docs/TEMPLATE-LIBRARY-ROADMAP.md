@@ -37,9 +37,9 @@ the candidate's existing workflows, tests and unrelated changes.
   exact version/base, unique compatible section slots, pinned resource IDs and
   source provenance; the initial three candidates reuse the existing luxury or
   minimal story section and luxury gallery. This is a validated contract, not
-  an activated tenant or Factory AI feature. The manifest stays out of draft
-  and publication requests until the shared renderer and all write paths use
-  it end to end. Legacy pages remain unchanged.
+  an activated Factory AI feature. Creation and redesign now validate and
+  persist exact manifests through existing authorized publication paths.
+  Legacy pages remain unchanged.
 - [ ] Extend shared renderer, editor, preview, Builder, publication and Factory AI
   to resolve approved components/animations and preserve independent business
   features. Demonstrate real multi-template composition in a fixture and
@@ -47,12 +47,15 @@ the candidate's existing workflows, tests and unrelated changes.
   Preview renderer phase: the native story and gallery now resolve approved
   candidate manifests inside the shared TemplateLayout using scoped existing
   CSS declarations. Invalid manifests deliberately render the native base.
-  Only the Builder preview path passes the manifest; live storefronts ignore it.
+  The Builder passes the private draft manifest; live storefronts use only
+  the server-derived public projection of the canonical saved manifest.
   A mock-provider cross-browser regression exercises the actual preview, compares
   business content, branding and commercial actions, checks minimal/luxury
   isolation against two base styles, and checks invalid and public fallback.
-  Activation awaits successful CI and server-side draft/publication/redesign
-  validation; no imported components or animations are yet enabled.
+  Server integrity checks cover initial requests, owner redesign, canonical
+  saves, public projection, base changes, and bounded portal theme history.
+  AI selection and public advertising await successful end-to-end CI;
+  no imported components or animations are yet enabled.
 - [ ] Add administrative Template Manager using canonical platform authorization.
   Import source/code archives in private quarantine only. Bound bytes, file count,
   expansion ratio and processing time; reject traversal, symlinks, executable
@@ -112,6 +115,7 @@ story section and the Isla Living luxury gallery:
 The resolver returns only the fixed story/gallery renderer keys and native
 style identifiers. It does not import the source template's text, images,
 catalog, employees, credentials, palette, payment choices or reservation rules.
-The section-scoped preview renderer is implemented; the new browser suite
-must verify CSS isolation against the base style. The next step is server-side
-validation, draft-to-publication and redesign integration, and browser proof. Resource IDs/revisions must remain stable after activation.
+The section-scoped renderer and validated draft-to-publication and redesign
+paths are implemented. The browser suite must verify CSS isolation and
+published projection on the actual shared renderer. AI selection remains off
+until this proof and CI pass. Resource IDs/revisions must remain stable after activation.

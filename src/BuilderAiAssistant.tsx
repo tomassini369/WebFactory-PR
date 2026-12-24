@@ -74,6 +74,7 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
       design:{
         ...current.design,
         ...(template&&template.slug!==current.design.templateSlug?{primary:template.dark,secondary:template.accent,style:({modern:"Modern",luxury:"Luxury",minimal:"Minimal",bold:"Bold"} as const)[templateVisualStyle(template.category)],templateOverrides:[]}:{}),
+        ...(proposal.design.templateSlug!==undefined&&proposal.design.templateSlug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),
         ...proposal.design,
         ...(conversation?{templateOverrides:[...new Set([...(template&&template.slug!==current.design.templateSlug?[]:current.design.templateOverrides||[]),...(['primary','secondary','style'] as const).filter(key=>proposal.design[key]!==undefined)])]}:{}) ,
       },

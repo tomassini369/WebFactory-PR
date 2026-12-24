@@ -4,8 +4,8 @@ import {getNativeTemplate} from "./template-library.mjs";
 // Keep these IDs and their meanings immutable. A changed resource requires a
 // new ID/revision; existing tenant manifests must not be silently remapped.
 // The corresponding sections already exist in TemplateLayout and the native
-// visual CSS. Section-scoped rendering is wired for internal preview only;
-// Builder/publication/redesign validation is still a required activation gate.
+// visual CSS. Section-scoped rendering and validated storage are wired to
+// the existing publication workflow; AI selection remains disabled until QA.
 export const TEMPLATE_COMPOSITION_SCHEMA_VERSION = 1;
 export const TEMPLATE_COMPOSITION_REVISION = "native-sections-v1";
 const slots = Object.freeze(["about","gallery"]);

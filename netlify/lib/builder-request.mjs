@@ -7,6 +7,7 @@ import { cleanText, validEmail } from "./platform-utils.mjs";
 import {FACTORY_DEPOSIT_PERCENTS,sanitizeDraftMusic} from "../../shared/builder-capabilities.mjs";
 
 import {getNativeTemplate} from "../../shared/template-library.mjs";
+import {writeSiteComposition} from './native-composition-persistence.mjs';
 
 function assetRef(value, draftId) {
   const key = cleanText(value, 700);
@@ -163,7 +164,7 @@ export function sanitizeBuilderRequest(payload) {
       logoAssetName: cleanText(b.logoAssetName, 200),
       logoAssetType: cleanText(b.logoAssetType, 120),
     },
-    design: {
+    design: writeSiteComposition({
       mode: template ? "template_base" : "custom",
       templateSlug: template ? requestedTemplateSlug : "",
       templateCategory: template?.category || "",
@@ -176,7 +177,7 @@ export function sanitizeBuilderRequest(payload) {
       style: ["Modern","Luxury","Minimal","Bold"].includes(d.style) ? d.style : "Modern",
       primary: cleanText(d.primary, 30),
       secondary: cleanText(d.secondary, 30),
-    },
+    },d.composition),
     features: sanitizedFeatures,
     catalog: sanitizedCatalog,
     team: sanitizedTeam,

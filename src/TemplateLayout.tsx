@@ -19,12 +19,12 @@ type Props = {
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
- /** Internal preview contract; never set from a live site response. */
- previewComposition?: unknown;
+ /** Exact data-only manifest: preview draft or server-projected publication. */
+ compositionManifest?: unknown;
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,previewComposition}: Props) {
+export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const [menuOpen,setMenuOpen] = useState(false)
  const [mobileMenu,setMobileMenu] = useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:820px)').matches)
  const menuTrigger=useRef<HTMLButtonElement>(null),menuNav=useRef<HTMLElement>(null)
@@ -64,7 +64,7 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
  // The renderer never trusts selector text, source content or executable input.
  // Invalid, stale and legacy manifests render the unchanged template base.
  let composition:ReturnType<typeof resolveTemplateComposition>=null
- try { composition=resolveTemplateComposition(previewComposition,config.slug) } catch { /* keep native base */ }
+ try { composition=resolveTemplateComposition(compositionManifest,config.slug) } catch { /* keep native base */ }
  const resourceAttributes=(slot:TemplateCompositionSlot)=>{
    const resource=composition?.sections[slot]
    return resource?{'data-template-composition-style':resource.visualStyle,'data-template-composition-resource':resource.id}:{}

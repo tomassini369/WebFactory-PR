@@ -42,6 +42,9 @@ export function restorePatch(site,input) {
   const {templateSlug}=input.design;
   const design={...site.design,...input.design};
   if (templateSlug!==site.design.templateSlug) {
+  // A manifest is pinned to its base; do not carry it into another design.
+  delete design.composition;
+  delete design.publishedComposition;
     Object.assign(design,{mode:templateSlug?'template_base':'custom',templateRoute:templateSlug?'/templates/'+templateSlug:'',
       preserveTemplateStructure:!!templateSlug,templateName:'',templateCategory:''});
   }

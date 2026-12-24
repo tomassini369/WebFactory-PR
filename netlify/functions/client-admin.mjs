@@ -8,6 +8,7 @@ import {withBookingLock} from '../lib/booking-lock.mjs';
 import {listGoogleCalendars} from '../lib/google-calendar.mjs';
 import {membershipAllowsCapability} from "../../shared/membership-plans.mjs";
 import {normalizeTemplateOverrides} from "../../shared/template-overrides.mjs";
+import {updateSiteComposition} from '../lib/native-composition-persistence.mjs';
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
 import {normalizeSiteMusic, musicTrackLimit, siteCanPublishMusic} from "../../shared/site-music.mjs";
 import {normalizeHoursWindow} from '../../shared/business-hours.mjs';
@@ -221,6 +222,12 @@ export function normalizeClientSection(site, section, incoming, user, membership
       primary: color(payload.value?.primary, site.design?.primary || "#0B1529"),
       secondary: color(payload.value?.secondary, site.design?.secondary || "#3C86F6"),
     };
+    if (section === "design") {
+      if(Object.hasOwn(incoming||{},'composition') &&
+        (!(membership?.role==='owner'||(membership?.role==='admin'&&membership.platform===true))||
+        !membershipAllowsCapability(site,'website')))throw Object.assign(Error('Active owner website access required.'),{status:403});
+      value=updateSiteComposition(value,incoming,site.design);
+    }
     if (section === "features") {
       const allowedFeatures = ["products", "services", "bookings", "cart", "maps", "calls", "whatsapp", "social", "form", "calendar"];
       value = { ...(site.features || {}) };

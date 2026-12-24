@@ -140,6 +140,9 @@ export function redesignSite(site,input){
  for(const field of Object.keys(input.design||{}))design[field]=proposal.design[field];
  if(input.design?.templateSlug!==undefined && design.templateSlug!==site.design?.templateSlug){
   const slug=design.templateSlug;
+  // A manifest is pinned to its base; do not carry it into another design.
+  delete design.composition;
+  delete design.publishedComposition;
   Object.assign(design,{templateRoute:slug?'/templates/'+slug:'',mode:slug?'template_base':'custom',
     preserveTemplateStructure:Boolean(slug),templateName:'',templateCategory:''});
  }
