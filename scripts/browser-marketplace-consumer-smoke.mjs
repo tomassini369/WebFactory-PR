@@ -191,7 +191,7 @@ try{
   }
   await overflow(page)
   const tile=page.locator('.wf-explore-card:not([data-sponsored])')
-  assert.equal(await tile.locator('strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
+  assert.equal(await tile.locator('.wf-explore-info > strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
   await tile.locator('.wf-explore-primary').click()
   await page.waitForURL('**/#feed-negocios/qa-fixture')
   const feedProfile=page.locator('.mk-directory-feed .cs-card header a')
@@ -259,7 +259,7 @@ try{
    await reviews.locator('summary').first().click()
    await overflow(page)
   }
-  await page.locator('.mk-gallery-open').click();assert(await page.locator('dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('dialog').evaluate(n=>n.open))
+  await page.locator('.mk-gallery-open').click();assert(await page.locator('.mk-gallery-dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('.mk-gallery-dialog').evaluate(n=>n.open))
   const serviceLink=new URL(await page.locator('.mk-service-grid a').getAttribute('href'),origin);assert.equal(serviceLink.pathname,'/sites/qa-fixture');assert.equal(serviceLink.searchParams.get('item'),'test-service');assert.equal(serviceLink.searchParams.get('desde'),'marketplace');assert(!await page.locator('#servicios').innerText().then(t=>/142|4\.9/.test(t)))
   await page.locator('.mk-profile-actions').getByRole('link',{name:lang==='es'?'Enviar mensaje':'Send message',exact:true}).click();await page.locator('.mk-auth-card input[type=email]').waitFor();
   assert.equal(new URL(page.url()).pathname,'/cuenta');assert.equal(new URL(page.url()).hash,'#mensajes');await overflow(page)
