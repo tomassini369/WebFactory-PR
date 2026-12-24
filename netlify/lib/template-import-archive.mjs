@@ -53,21 +53,31 @@ function extraFields(bytes) {
   cursor+=4+size;
  }
 }
-function checkText(bytes,ext) {
- if(!textExtensions.has(ext))return;
+const signalPatterns=Object.freeze({
+ cssAnimation:/@(?:-webkit-)?keyframes\b|\banimation(?:-[a-z-]+)?\s*:/i,
+ cssTransition:/\btransition(?:-[a-z-]+)?\s*:/i,
+ scrollMotion:/\b(?:scroll-timeline|view-timeline|animation-timeline|IntersectionObserver|scrollIntoView)\b/i,
+ scriptMotion:/\b(?:requestAnimationFrame|animate)\s*\(/i,
+ domEvents:/\baddEventListener\s*\(|\bon(?:click|input|change|submit|scroll|pointerdown)\s*=/i,
+ svgAnimation:/<(?:animate|animateTransform|animateMotion)\b/i,
+ formMarkup:/<form\b/i
+});
+function checkText(bytes,ext,includeInventory=false) {
+ if(!textExtensions.has(ext))return [];
  const source=utf8(bytes);
  if(source.includes('\0')||possibleSecret.test(source))fail('Remove binary text or possible secrets before importing.');
  // SVG commonly has a standard inert XML namespace. Strip that literal
  // only for inspection, never alter or execute the source archive.
  const scanned=ext==='svg'?source.replaceAll('http://www.w3.org/2000/svg','').replaceAll('http://www.w3.org/1999/xlink',''):source;
  if(runtimeText.has(ext)&&remoteReference.test(scanned))fail('Remove external URLs and network calls before importing.');
+ return includeInventory&&runtimeText.has(ext)?Object.keys(signalPatterns).filter(key=>signalPatterns[key].test(scanned)):[];
 }
 
 /**
  * Validate the central directory, local records, declared expansion and
  * checksums in memory under strict bounds. Return metadata only.
  */
-export function inspectTemplateArchive(value) {
+export function inspectTemplateArchive(value,{includeInventory=false}={}) {
  if(!(value instanceof Uint8Array))malformed();
  const bytes=Buffer.from(value.buffer,value.byteOffset,value.byteLength);
  if(bytes.length>IMPORT_LIMITS.archiveBytes)limit();
@@ -119,6 +129,7 @@ export function inspectTemplateArchive(value) {
  if(!entrypoint)fail('Include a root index.html (or one enclosing folder).');
  // If a wrapper is used, require the entire archive to belong to it.
  if(!root){const folder=entrypoint.path.split('/')[0]+'/';if(records.some(r=>!r.path.startsWith(folder)))fail('Use a single enclosing template folder.')}
+ const inventory=[];
  let offset=0;
  for(const r of records.sort((a,b)=>a.localOffset-b.localOffset)){
   checkTime();
@@ -142,7 +153,10 @@ export function inspectTemplateArchive(value) {
    }catch{malformed()}
   }
   if(expanded.length!==r.expanded||crc32(expanded)!==r.crc)malformed();
-  if(!r.directory)checkText(expanded,r.ext);
+  if(!r.directory){
+   const signals=checkText(expanded,r.ext,includeInventory);
+   if(includeInventory)inventory.push(Object.freeze({path:r.path,kind:types[r.ext],bytes:r.expanded,signals:Object.freeze(signals)}));
+  }
   offset=dataEnd;
   if(descriptor){
    // Standard signed data descriptor only, no ZIP64 descriptor.
@@ -155,6 +169,7 @@ export function inspectTemplateArchive(value) {
  return Object.freeze({
   sha256:createHash('sha256').update(bytes).digest('hex'),
   archiveBytes:bytes.length,expandedBytes:total,fileCount,entrypoint:entrypoint.path,
-  counts:Object.freeze(counts),inspection:'static-zip-v1'
+  counts:Object.freeze(counts),inspection:'static-zip-v1',
+  ...(includeInventory?{inventory:Object.freeze(inventory.sort((a,b)=>a.path.localeCompare(b.path)))}:{})
  });
 }

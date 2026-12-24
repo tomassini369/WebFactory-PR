@@ -77,8 +77,18 @@ the candidate's existing workflows, tests and unrelated changes.
   extensions or ZIP constructs are rejected before storage. Inspection is not
   a security proof; no source may execute or become a candidate until a separate
   isolated conversion, license and runtime approval gate is implemented.
-  Preview, version review/activation, rollback/deactivation and full framework
-  imports remain pending. The native registry and AI capabilities are unchanged.
+  **Review implemented:** Select Review archive in the same console. The
+  server verifies the ZIP digest and returns file paths, sizes, kinds and
+  heuristic animation/interaction hints only, without sending executable
+  content. Record a name, native category, visual style, candidate sections,
+  ownership/license reference, notes and a decision. Ready for conversion
+  requires explicitly documented rights and completed review; it is not
+  runtime approval. Separate quarantine review records enforce revision CAS,
+  retain ten prior decisions and never modify the immutable archive or native
+  registry. The source remains quarantined for every decision.
+  Isolated visual conversion/preview, approved artifact version activation,
+  rollback/deactivation and framework imports remain pending. Factory AI and
+  MCP cannot select these sources yet.
 - [ ] Extend Factory AI to search only approved resources, use provided facts,
   select a compatible base and supported variants, review a real preview and
   persist validated configuration using the existing publication flow. Preserve

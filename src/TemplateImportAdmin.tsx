@@ -1,5 +1,6 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react'
 import {PortalPanel} from './PortalPanel'
+import TemplateImportReview from './TemplateImportReview'
 import './template-import-admin.css'
 
 type Lang='es'|'en'
@@ -49,6 +50,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
  const input=useRef<HTMLInputElement>(null),errorRef=useRef<HTMLParagraphElement>(null),pending=useRef<AbortController|null>(null)
  const [rows,setRows]=useState<ImportRow[]>([]),[busy,setBusy]=useState<'list'|'upload'|null>(null),[loaded,setLoaded]=useState(false)
  const [maxBytes,setMaxBytes]=useState<number|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ const [selected,setSelected]=useState<string|null>(null)
  const [prefix,setPrefix]=useState(''),[appliedPrefix,setAppliedPrefix]=useState(''),[truncated,setTruncated]=useState(false)
  const localized=(e:unknown)=>{const msg=e instanceof Error?e.message:'Request failed.';return es?(messages[msg]||'No se pudo completar la solicitud. Actualiza la lista o intenta nuevamente.'):msg}
  async function run(kind:'list'|'upload',work:(signal:AbortSignal)=>Promise<void>){
@@ -116,7 +118,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
   {loaded&&!rows.length&&<p className="wfa-note">{t('No hay archivos en esta lista.','There are no files in this list.')}</p>}
   {rows.length>0&&<ul className="wfa-template-import-list">{rows.map(row=><li key={row.id}>
    <strong>{row.name}</strong>
-   <p>{t('En cuarentena · Pendiente de revisión','Quarantined · Pending review')}</p>
+   <p>{t('Fuente en cuarentena','Source quarantined')}</p>
    <p className="wfa-note">{sizes(row.archiveBytes,lang)} · {row.fileCount} {t('archivos','files')} · {new Date(row.uploadedAt).toLocaleString(es?'es-PR':'en-US')}</p>
    <p>{countKeys.map((k,i)=>row.counts[k]?row.counts[k]+' '+labels[lang][i]:null).filter(Boolean).join(' · ')}</p>
    <details><summary>{t('Detalles de inspección','Inspection details')}</summary><dl>
@@ -124,6 +126,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
     <dt>{t('Tamaño expandido','Expanded size')}</dt><dd>{sizes(row.expandedBytes,lang)}</dd>
     <dt>{t('Referencia SHA-256','SHA-256 reference')}</dt><dd><code>{row.id}</code></dd>
    </dl></details>
+   {selected===row.id?<TemplateImportReview key={row.id} archive={row} lang={lang} onClose={()=>setSelected(null)}/>:<button type="button" disabled={busy!==null} onClick={()=>setSelected(row.id)}>{t('Revisar archivo','Review archive')}</button>}
   </li>)}</ul>}
  </PortalPanel>
 }

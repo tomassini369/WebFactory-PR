@@ -13,7 +13,7 @@ const noOverflow=async page=>assert(await page.evaluate(()=>document.documentEle
 try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block',...(isWebKit?{hasTouch:true}: {})}),page=await context.newPage();const errors=[];let writes=0
-  let uploadedTemplate=null,fixtureImports=0
+  let uploadedTemplate=null,fixtureImports=0,fixtureReview=null
   const fixtureZip=Buffer.from('isolated-import-transport-fixture')
   const importMetadata={id:'a'.repeat(64),name:'fixture.zip',status:'quarantined',uploadedAt:admin.generatedAt,archiveBytes:fixtureZip.length,expandedBytes:48,fileCount:2,entrypoint:'index.html',counts:{pages:1,styles:1,scripts:0,data:0,documents:0,images:0,fonts:0},inspection:'static-zip-v1'}
   page.on('pageerror',error=>errors.push(error.message))
@@ -23,6 +23,18 @@ try{
    if(name==='admin-template-imports'){
     // This is a fully intercepted binary transport/UI fixture. No network
     // write is authorized; real ZIP validation is covered by Node tests.
+    if(request.method()==='PATCH'){
+     assert.equal(width,390);assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
+     const draft=request.postDataJSON()
+     assert.equal(draft.revision,0);assert.equal(draft.category,'Barber');assert.equal(draft.style,'Minimal');assert.deepEqual(draft.sections,['hero'])
+     assert.equal(draft.rights,'owned');assert.equal(draft.decision,'ready_for_conversion');assert.equal(draft.reviewCompleted,true)
+     fixtureReview={revision:1,current:{...draft,revision:1,reviewedAt:admin.generatedAt},history:[],runtimeEligible:false}
+     return route.fulfill({json:{ok:true,review:fixtureReview}})
+    }
+    if(new URL(request.url()).searchParams.get('review')==='1'){
+     assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
+     return route.fulfill({json:{ok:true,id:importMetadata.id,inventory:[{path:'index.html',kind:'pages',bytes:24,signals:[]},{path:'style.css',kind:'styles',bytes:24,signals:['cssAnimation']}],review:fixtureReview,options:{categories:['Barber'],styles:['Minimal'],sections:['hero','gallery'],decisions:['needs_review','ready_for_conversion','rejected'],rights:['unverified','owned','licensed']},runtimeEligible:false}})
+    }
     if(request.method()==='POST'){
      assert.equal(width,390);assert.equal(request.headers()['content-type'],'application/zip')
      assert.equal(new URL(request.url()).searchParams.get('name'),'fixture.zip')
@@ -63,6 +75,22 @@ try{
      await panel.getByText('fixture.zip',{exact:true}).waitFor()
      await panel.locator('details summary').click()
      await panel.getByText(importMetadata.id,{exact:true}).waitFor()
+     await panel.getByRole('button',{name:lang==='es'?'Revisar archivo':'Review archive',exact:true}).click()
+     const review=panel.locator('.wfa-template-review')
+     await review.getByLabel(lang==='es'?'Categoría':'Category',{exact:true}).selectOption('Barber')
+     await review.getByLabel(lang==='es'?'Estilo visual':'Visual style',{exact:true}).selectOption('Minimal')
+     await review.getByRole('checkbox',{name:lang==='es'?'Portada':'hero',exact:true}).check()
+     await review.getByLabel(lang==='es'?'Derechos de uso':'Usage rights',{exact:true}).selectOption('owned')
+     await review.getByLabel(lang==='es'?'Referencia de licencia o autorización (sin credenciales)':'License or authorization reference (no credentials)',{exact:true}).fill('Fixture rights reference')
+     await review.getByLabel(lang==='es'?'Decisión':'Decision',{exact:true}).selectOption('ready_for_conversion')
+     await review.getByLabel(lang==='es'?'Nota de revisión':'Review note',{exact:true}).fill('Fixture reviewed; conversion pending.')
+     await review.getByRole('checkbox',{name:/Confirmo la revisión|I confirm the review/}).check()
+     await review.getByRole('button',{name:lang==='es'?'Guardar revisión':'Save review',exact:true}).click()
+     await review.getByRole('status').filter({hasText:lang==='es'?'Revisión guardada. El archivo sigue en cuarentena.':'Review saved. The file remains quarantined.'}).waitFor()
+     assert.equal(fixtureReview.runtimeEligible,false)
+     await review.getByRole('button',{name:lang==='es'?'Cerrar revisión':'Close review',exact:true}).click()
+     await panel.getByRole('button',{name:lang==='es'?'Revisar archivo':'Review archive',exact:true}).click()
+     await review.getByText(lang==='es'?'Estado de revisión: Listo para conversión':'Review status: Ready for conversion',{exact:true}).waitFor()
      assert.equal(await panel.getByRole('button',{name:/publish|publicar|approve|aprobar/i}).count(),0)
     }
    }

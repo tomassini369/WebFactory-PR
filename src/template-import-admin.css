@@ -10,3 +10,11 @@
 .wfa-template-import .wfa-template-import-list summary{cursor:pointer;min-height:44px;align-content:center}
 .wfa-template-import .wfa-template-import-list dd{text-align:start;margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:560px){.wfa-template-import .wfa-template-upload button{justify-self:stretch}}
+
+.wfa-template-import .wfa-template-review{margin-block:16px;padding-block:12px;border-block-start:1px solid var(--pg-line);min-width:0}
+.wfa-template-import .wfa-template-review fieldset{min-width:0;display:grid;gap:4px;border:1px solid var(--pg-line);padding:10px}
+.wfa-template-import .wfa-template-review .wfa-template-review-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.wfa-template-import .wfa-template-review .wfa-template-review-check input{width:20px;min-width:20px;min-height:20px;flex:none}
+.wfa-template-import .wfa-template-review-files{list-style:none;padding:0;margin:0}
+.wfa-template-import .wfa-template-review-files li{padding-block:8px}
+.wfa-template-import .wfa-template-review-files code{white-space:normal;overflow-wrap:anywhere}

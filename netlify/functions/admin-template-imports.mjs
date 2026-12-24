@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {assertSameOrigin,errorResponse,requirePlatformAdmin} from '../lib/client-auth.mjs';
 import {inspectTemplateArchive,IMPORT_LIMITS} from '../lib/template-import-archive.mjs';
 import {templateImportStore} from '../lib/template-import-store.mjs';
+import {templateReviewDetail,saveTemplateReview} from '../lib/template-import-review.mjs';
 
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})};
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);
@@ -24,38 +25,46 @@ function importName(value){
  if(!name||Buffer.byteLength(name)>120||!/[.]zip$/i.test(name)||!/^[\p{L}\p{N}][\p{L}\p{N}_. -]*$/u.test(name)||name.includes('..'))fail('Use a simple ZIP filename.');
  return name;
 }
-async function boundedBody(req){
- if(req.headers.get('content-type')?.toLowerCase()!=='application/zip')fail('Upload a ZIP archive.',415);
+async function boundedBody(req,{type='application/zip',limit=IMPORT_LIMITS.archiveBytes}={}){
+ if(req.headers.get('content-type')?.toLowerCase()!==type)fail(type==='application/zip'?'Upload a ZIP archive.':'Send review JSON.',415);
  const declared=req.headers.get('content-length');
- if(declared!==null&&(!/^[0-9]+$/.test(declared)||Number(declared)>IMPORT_LIMITS.archiveBytes))fail('ZIP file is too large.',413);
+ if(declared!==null&&(!/^[0-9]+$/.test(declared)||Number(declared)>limit))fail(type==='application/zip'?'ZIP file is too large.':'Review payload is too large.',413);
  const reader=req.body?.getReader();
  if(!reader)fail('Select a ZIP archive.');
- const buffer=Buffer.alloc(declared!==null?Number(declared):IMPORT_LIMITS.archiveBytes);let size=0;
+ const buffer=Buffer.alloc(declared!==null?Number(declared):limit);let size=0;
  try{
   while(true){
    const {done,value}=await reader.read();if(done)break;
    const end=size+value.byteLength;
-   if(end>IMPORT_LIMITS.archiveBytes){await reader.cancel();fail('ZIP file is too large.',413)}
-   if(end>buffer.length){await reader.cancel();fail('Invalid ZIP upload length.')}
+   if(end>limit){await reader.cancel();fail(type==='application/zip'?'ZIP file is too large.':'Review payload is too large.',413)}
+   if(end>buffer.length){await reader.cancel();fail(type==='application/zip'?'Invalid ZIP upload length.':'Invalid review payload length.')}
    buffer.set(value,size);size=end;
   }
  }finally{reader.releaseLock()}
- if(!size||declared!==null&&Number(declared)!==size)fail('Invalid ZIP upload length.');
+ if(!size||declared!==null&&Number(declared)!==size)fail(type==='application/zip'?'Invalid ZIP upload length.':'Invalid review payload length.');
  return buffer.subarray(0,size);
 }
 
 export function createTemplateImportHandler({authorize=requirePlatformAdmin,getStore=templateImportStore,clock=Date.now}={}){
  return async req=>{
   try{
-   if(!['GET','POST'].includes(req.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, POST'}});
+   if(!['GET','POST','PATCH'].includes(req.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, POST, PATCH'}});
    assertSameOrigin(req);
    const actor=await authorize();
    if(typeof actor?.id!=='string'||!actor.id)fail('Administrator identity required.',403);
    const params=new URL(req.url).searchParams;
+   if(req.method==='PATCH'){
+    const id=params.get('id');
+    if(!validId(id))fail('Invalid template import reference.');
+    const bytes=await boundedBody(req,{type:'application/json',limit:8192});
+    let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}catch{fail('Invalid review JSON.')}
+    return reply({ok:true,review:await saveTemplateReview(getStore(),id,input,actor,clock)});
+   }
    if(req.method==='GET'){
     const id=params.get('id'),prefix=params.get('prefix')??'';
     if(id!==null){
      if(!validId(id))fail('Invalid template import reference.');
+     if(params.get('review')==='1')return reply({ok:true,...await templateReviewDetail(getStore(),id)});
      const found=await getStore().getMetadata(key(id));
      if(!found)fail('Template import not found.',404);
      return reply({ok:true,import:summary(id,found.metadata),limits:IMPORT_LIMITS});

@@ -87,8 +87,8 @@ test('encryption, malformed offsets, trailing data, tampered CRC and local filen
 const origin='https://preview.example.invalid';
 function request(method='GET',query='',bytes=fixture(),opts={}){
  return new Request(origin+'/.netlify/functions/admin-template-imports'+query,{
-  method,headers:{Origin:origin,...(method==='POST'?{'Content-Type':'application/zip'}:{}),...opts},
-  ...(method==='POST'?{body:new Uint8Array(bytes)}:{})
+  method,headers:{Origin:origin,...(method==='POST'?{'Content-Type':'application/zip'}:method==='PATCH'?{'Content-Type':'application/json'}:{}),...opts},
+  ...(method==='POST'?{body:new Uint8Array(bytes)}:method==='PATCH'?{body:JSON.stringify(bytes)}:{})
  });
 }
 function mockStore(){
@@ -96,6 +96,8 @@ function mockStore(){
  return {rows,writes:()=>writes,reads:()=>reads,store:{
   async getMetadata(key){reads++;return rows.has(key)?{metadata:structuredClone(rows.get(key).metadata)}:null},
   async set(key,bytes,{metadata,onlyIfNew}){assert.equal(onlyIfNew,true);if(rows.has(key))return {modified:false};writes++;rows.set(key,{bytes:Buffer.from(bytes),metadata:structuredClone(metadata)});return {modified:true}},
+  async getWithMetadata(key,{type}){const row=rows.get(key);if(!row)return null;return {etag:row.etag||'archive',metadata:structuredClone(row.metadata||{}),data:type==='arrayBuffer'?Uint8Array.from(row.bytes).buffer:structuredClone(row.data)}},
+  async setJSON(key,data,options){const old=rows.get(key);if(options.onlyIfNew&&old||options.onlyIfMatch&&old?.etag!==options.onlyIfMatch)return {modified:false};writes++;rows.set(key,{data:structuredClone(data),etag:String(writes)});return {modified:true}},
   async *list({prefix}){yield {blobs:[...rows.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))}}
  }};
 }
@@ -179,4 +181,78 @@ test('list is bounded to 50 metadata reads and can find a specific older referen
  const found=await (await handler(request('GET','?prefix='+id))).json();
  assert.equal(found.imports.length,1);assert.equal(found.imports[0].id,id);
  assert.equal(found.truncated,false);assert.equal(db.reads(),51);
+});
+
+
+const reviewInput=(patch={})=>({revision:0,name:'Fixture template',category:'Barber',style:'Minimal',sections:['hero','gallery'],decision:'ready_for_conversion',rights:'owned',rightsReference:'Fixture rights record 001',note:'Reviewed offline; conversion still required.',reviewCompleted:true,...patch});
+async function reviewFixture(){
+ const db=mockStore(),handler=createTemplateImportHandler({authorize:admin,getStore:()=>db.store,clock:()=>0});
+ const response=await handler(request('POST','?name=page.zip'));
+ assert.equal(response.status,201);
+ const id=(await response.json()).import.id;
+ return {db,handler,id,query:'?id='+id};
+}
+test('private inspection returns only archive inventory and heuristic motion signals',async()=>{
+ const {handler,id,query}=await reviewFixture(),response=await handler(request('GET',query+'&review=1'));
+ assert.equal(response.status,200,await response.clone().text());
+ const result=await response.json();
+ assert.equal(result.id,id);assert.equal(result.review,null);assert.equal(result.runtimeEligible,false);
+ assert.equal(result.inventory.length,4);
+ assert.deepEqual(result.inventory.find(row=>row.path==='style.css').signals,['cssAnimation']);
+ assert(result.inventory.every(row=>Object.keys(row).sort().join(',')==='bytes,kind,path,signals'));
+ assert(!JSON.stringify(result).includes('document.querySelector'));assert(!JSON.stringify(result).includes('@keyframes'));
+ assert(result.options.categories.includes('Barber'));assert(result.options.styles.includes('Minimal'));
+});
+test('review classification records explicit rights and decision without changing source or runtime registry',async()=>{
+ const {db,handler,id,query}=await reviewFixture();
+ const archiveBefore=Buffer.from(db.rows.get('archives/'+id+'.zip').bytes);
+ const response=await handler(request('PATCH',query,reviewInput()));
+ assert.equal(response.status,200,await response.clone().text());const {review}=await response.json();
+ assert.equal(review.revision,1);assert.equal(review.current.decision,'ready_for_conversion');assert.equal(review.runtimeEligible,false);
+ assert.equal(review.current.reviewerHash,undefined);
+ assert.deepEqual(db.rows.get('archives/'+id+'.zip').bytes,archiveBefore);
+ assert.match(db.rows.get('reviews/'+id+'.json').data.current.reviewerHash,/^[a-f0-9]{64}$/);
+ assert.equal((await (await handler(request('GET',query+'&review=1'))).json()).review.current.decision,'ready_for_conversion');
+ assert.equal(getNativeTemplate(id),null);assert.equal(getNativeCompositionCandidates().enabled,false);
+});
+test('invalid classifications, forged approval, missing rights and stale revision fail without modifying quarantine',async()=>{
+ const {db,handler,query}=await reviewFixture();const before=db.writes();
+ for(const invalid of [
+  reviewInput({category:'Invented'}),reviewInput({style:'Unknown'}),reviewInput({sections:['hero','hero']}),
+  reviewInput({decision:'published'}),reviewInput({runtimeEligible:true}),reviewInput({rights:'unverified'}),
+  reviewInput({reviewCompleted:false}),reviewInput({rightsReference:''}),reviewInput({note:'<script>x</script>'}),
+  reviewInput({decision:'rejected',note:''}),reviewInput({note:'ghp_abcdefghijklmnopqrstuvwxyz123'})
+ ])assert.equal((await handler(request('PATCH',query,invalid))).status,400);
+ assert.equal((await handler(request('PATCH',query,reviewInput({revision:1})))).status,409);
+ assert.equal(db.writes(),before);
+});
+test('review updates use optimistic concurrency and preserve recent revision history',async()=>{
+ const {db,handler,id,query}=await reviewFixture();
+ const replies=await Promise.all([
+  handler(request('PATCH',query,reviewInput({decision:'needs_review',rights:'unverified',reviewCompleted:false}))),
+  handler(request('PATCH',query,reviewInput({decision:'rejected',note:'Not suitable.'})))
+ ]);
+ assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+ let current=(await (await handler(request('GET',query+'&review=1'))).json()).review;
+ assert.equal(current.revision,1);
+ const response=await handler(request('PATCH',query,reviewInput({revision:1})));
+ assert.equal(response.status,200,await response.clone().text());
+ const next=(await response.json()).review;
+ assert.equal(next.revision,2);assert.equal(next.history[0].decision,current.current.decision);
+ assert.equal(db.rows.get('reviews/'+id+'.json').data.history.length,1);
+ assert.equal(next.runtimeEligible,false);
+});
+test('review rejects unauthorized callers, cross-origin writes, missing source and tampered source',async()=>{
+ for(const status of [401,403]){
+  let opens=0;const handler=createTemplateImportHandler({authorize:forbidden(status),getStore:()=>{opens++;throw Error('must not open')}});
+  assert.equal((await handler(request('GET','?id='+'a'.repeat(64)+'&review=1'))).status,status);
+  assert.equal((await handler(request('PATCH','?id='+'a'.repeat(64),reviewInput()))).status,status);assert.equal(opens,0);
+ }
+ const {db,handler,id,query}=await reviewFixture();
+ assert.equal((await handler(request('PATCH',query,reviewInput(),{Origin:'https://foreign.example.invalid'}))).status,403);
+ assert.equal((await handler(request('PATCH','?id='+'b'.repeat(64),reviewInput()))).status,404);
+ const source=db.rows.get('archives/'+id+'.zip');source.bytes[0]^=0xff;
+ assert.equal((await handler(request('GET',query+'&review=1'))).status,409);
+ assert.equal((await handler(request('PATCH',query,reviewInput()))).status,409);
+ assert.equal(db.rows.has('reviews/'+id+'.json'),false);
 });
