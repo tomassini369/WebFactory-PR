@@ -180,6 +180,24 @@ try{
     assert.equal(engine,'webkit','Chromium must render the deterministic map for fullscreen QA')
     console.log('SKIP fullscreen canvas: WebKit runner has no WebGL; fallback tested',theme,engine)
    }
+   // Explicit GPS selection only; synthetic browser fix and nearest-first radius test.
+   entries.push({slug:'qa-radius',name:'QA radius result',category:'tiendas',municipalities:['Arecibo'],locations:[{id:'radius',municipalities:['Arecibo'],name:'QA radius branch',address:'QA only',mapsUrl:'',point:{lat:18.45,lng:-66.30}}],services:[],galleryUrls:[]})
+   await page.addInitScript(()=>{window.qaGPSCalls=0;window.qaGPSDenied=false;Object.defineProperty(navigator.geolocation,'getCurrentPosition',{configurable:true,value:(ok,fail)=>{window.qaGPSCalls++;queueMicrotask(()=>window.qaGPSDenied?fail({code:1}):ok({coords:{latitude:18.4500123,longitude:-66.1000123}}))}})})
+   const gpsRequests=[];page.on('request',request=>gpsRequests.push(request.url()))
+   await page.goto(origin+'/#explorar');await switcher.waitFor()
+   assert.equal(await page.evaluate(()=>window.qaGPSCalls),0,'No location request on load')
+   await page.locator('select[name=municipio]').selectOption('__nearby')
+   const radius=page.locator('.mk-nearby-controls select');await radius.waitFor();assert.equal(await radius.inputValue(),'5')
+   await page.locator('.wf-explore-card').filter({hasText:'QA point'}).waitFor()
+   assert.equal(await page.locator('.wf-explore-card').count(),1,'5 miles excludes distant and address-only listings')
+   await radius.selectOption('25');await page.locator('.wf-explore-card').filter({hasText:'QA radius result'}).waitFor();assert.equal(await page.locator('.wf-explore-card').count(),2)
+   assert.equal(await page.evaluate(()=>window.qaGPSCalls),1,'Changing radius never requests position again')
+   assert(!page.url().includes('18.4500123')&&!gpsRequests.some(url=>url.includes('18.4500123')||url.includes('-66.1000123')),'Visitor coordinates never appear in requests or URL')
+   await mapLabel.click();await map.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor({state:'attached'});await listLabel.click()
+   await page.locator('select[name=municipio]').selectOption('Ponce');assert.equal(await radius.count(),0,'Manual municipality disables nearby filtering')
+   await page.evaluate(()=>{window.qaGPSDenied=true});await page.locator('select[name=municipio]').selectOption('__nearby');await page.locator('.mk-nearby-controls [role=status]').filter({hasText:/GPS no autorizado|GPS denied/}).waitFor();assert.equal(await radius.count(),0,'Denied GPS leaves ordinary search usable')
+   assert.equal(await page.evaluate(()=>window.qaGPSCalls),2);await noOverflow(page)
+   console.log('PASS explicit GPS, local radius, map pin parity, denial, municipality fallback',theme,engine)
   }finally{await context.close()}
  }
  for(const width of widths)for(const theme of ['light','dark'])for(const lang of ['es','en']){

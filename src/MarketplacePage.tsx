@@ -18,10 +18,13 @@ import {FeedbackPreferences} from './feedback/FeedbackPreferences'
 import {businessName,matchingBusinessItems,matchesBusiness,marketplaceRequest,type DirectoryBusiness} from './marketplace-api'
 import {matchesCatalog,hasPriceRange,directorySearchQuery,priceRangeLabel,emptyMarketplaceFilters,marketplaceCategories,marketplaceQuery,normalizeMarketplaceFilters,readMarketplaceFilters,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
+import {useNearbyDiscovery} from './use-nearby-discovery'
+import {rankNearby} from '../shared/marketplace-nearby.mjs'
 type Language='es'|'en'
 export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>void;lang:Language;setLang:(lang:Language)=>void}){
  const [userId,setUserId]=useState<string|null>()
  const signedIn=Boolean(userId)
+ const nearby=useNearbyDiscovery(userId)
  const [signingOut,setSigningOut]=useState(false),[signOutError,setSignOutError]=useState(false)
  async function signOut(){setSigningOut(true);setSignOutError(false);try{await logout();setUserId(null)}catch{setSignOutError(true)}finally{setSigningOut(false)}}
  useEffect(()=>observePortalUser({
@@ -61,7 +64,7 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  const queryInput=useRef<HTMLInputElement>(null)
  useEffect(()=>{if(!loading)onReady?.()},[loading,onReady])
  useEffect(()=>{let active=true;setLoading(true);setError(false);void marketplaceRequest(directorySearchQuery(filters)?'directory?'+directorySearchQuery(filters):'directory').then(r=>{if(active){setEntries(r.entries);setTruncated(r.truncated)}}).catch(()=>{if(active)setError(true)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[attempt,filters.q,filters.categoria,filters.min,filters.max])
- useEffect(()=>{const restore=()=>{const value=readMarketplaceFilters(window.location.search);setFilters(value);setDraft(value);setHash(location.hash)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
+ useEffect(()=>{const restore=()=>{const value=readMarketplaceFilters(window.location.search);if(value.municipio)nearby.clear();setFilters(value);setDraft(value);setHash(location.hash)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
  function apply(value:MarketplaceFilters,scroll=true){
   const next=normalizeMarketplaceFilters(value);setFilters(next);setDraft(next)
   const nextRoute=offers?'feed-ofertas':businesses?'feed-negocios':'explorar'
@@ -73,7 +76,7 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  }
  function goHome(event:MouseEvent<HTMLAnchorElement>){
   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return
-  event.preventDefault();history.pushState(history.state,'','/');setHash('');setExploreMode("list");setFilters(emptyMarketplaceFilters);setDraft(emptyMarketplaceFilters)
+  event.preventDefault();history.pushState(history.state,'','/');setHash('');setExploreMode("list");nearby.clear();setFilters(emptyMarketplaceFilters);setDraft(emptyMarketplaceFilters)
   window.scrollTo({top:0,behavior:'instant'})
   requestAnimationFrame(()=>document.getElementById('mk-title')?.focus({preventScroll:true}))
  }
@@ -83,21 +86,21 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  const visible=useMemo(()=>{
   const eligible=entries.filter(b=>matchesBusiness(filters,b)||eligibleOffers.some(p=>p.slug===b.slug))
   const ranked=orderBusinesses(eligible.map(b=>({id:b.slug,b}))).map(row=>row.b)
-  return startFeedAt(ranked,businesses?selected:undefined,b=>b.slug)
- },[entries,filters,eligibleOffers,orderBusinesses,businesses,selected])
+  return startFeedAt(rankNearby(ranked,nearby.search,b=>b.locations),businesses?selected:undefined,b=>b.slug)
+ },[entries,filters,eligibleOffers,orderBusinesses,businesses,selected,nearby.search])
  const explorePosts=useMemo(()=>posts.filter(p=>p.sponsored&&(!p.ends||p.ends>Date.now())&&matchesCatalog(filters,p.slug,p.catalogItem)&&matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(" ")})),[posts,filters])
  const focusedPromotion=route==="promociones"&&Boolean(new URLSearchParams(location.search).get("promo"))
- const search=<MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput} compact={inFeed} explore={explore}/>
+ const search=<MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput} compact={inFeed} explore={inFeed} nearby={nearby}/>
  const tabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
   {href:'#explorar',active:explore,label:es?'Explorar':'Explore'},
   {href:'#feed-ofertas',active:offers,label:es?'Ofertas':'Offers'},
   {href:'#feed-negocios',active:businesses,label:es?'Negocios':'Businesses'}
  ].map(tab=><a key={tab.href} href={tab.href} aria-current={tab.active?'page':undefined}>{tab.label}</a>)}</nav>
- const filtered=Boolean(marketplaceQuery(filters)),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
+ const filtered=Boolean(marketplaceQuery(filters)||nearby.search),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
  return <div className={`mk-root mk-street-page${offers||businesses?" mk-wide-feed":""}${inFeed?" mk-exploration":""}${explore&&!focusedPromotion?" mk-explore-viewport":""}`} data-explore-view={explore&&!focusedPromotion?exploreMode:undefined}>
   {!inFeed&&<CalleBoricuaBackdrop/>}
   <a className="mk-skip" href="#marketplace-content" onClick={event=>{if(inFeed){event.preventDefault();document.getElementById('marketplace-content')?.focus({preventScroll:true});document.getElementById('marketplace-content')?.scrollIntoView({block:'start'})}}}>{es?'Ir al contenido':'Skip to content'}</a>
-  <MarketplaceHeader signedIn={userId===undefined?null:signedIn} lang={lang} setLang={setLang} onSignOut={()=>void signOut()} busy={signingOut} discovery={inFeed?{search,backHref:'/',onBack:goHome,tabs:<>{tabs}{explore&&!focusedPromotion&&<ExploreViewSwitch mode={exploreMode} onMode={setExploreMode} lang={lang}/>}</>,branded:explore}:undefined}/>{signOutError&&<p role="alert">{es?'No se pudo cerrar sesión. Intenta nuevamente.':'Could not sign out. Try again.'}</p>}
+  <MarketplaceHeader signedIn={userId===undefined?null:signedIn} lang={lang} setLang={setLang} onSignOut={()=>void signOut()} busy={signingOut} discovery={inFeed?{search,backHref:'/',onBack:goHome,tabs:<>{tabs}{explore&&!focusedPromotion&&<ExploreViewSwitch mode={exploreMode} onMode={setExploreMode} lang={lang}/>}</>,branded:inFeed}:undefined}/>{signOutError&&<p role="alert">{es?'No se pudo cerrar sesión. Intenta nuevamente.':'Could not sign out. Try again.'}</p>}
   <main id="marketplace-content" tabIndex={-1}>
    {!inFeed&&<section className="mk-hero" aria-labelledby="mk-title">
     <div className="mk-shell"><div className="mk-hero-layout mk-hero-centered"><div className="mk-hero-content"><div className="mk-hero-copy"><h1 id="mk-title" tabIndex={-1}><span className="mk-hero-primary">{es?'Descubre':'Discover'}<span className="mk-hero-noun"> {es?'negocios':'businesses'}</span></span><span className="mk-hero-accent">{es?'cerca de ti.':'near you.'}</span></h1><p className="mk-lead">{es?'Servicios, productos, ofertas y mucho más.':'Services, products, offers and much more.'}<br/>{es?'Todo el talento local, en un solo lugar.':'All local talent, in one place.'}</p></div>
@@ -106,12 +109,12 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
     </div></section>}
    <div className="mk-shell mk-main-content mk-feed-home">
     {inFeed&&<h1 className="mk-sr-only" id="mk-explore-title" tabIndex={-1}>{es?'Explorar Marketplace':'Explore Marketplace'}</h1>}
-    {inFeed&&filtered&&<div className="mk-applied"><div aria-label={es?'Selección actual':'Current selection'}>{filters.q&&<span>“{filters.q}”</span>}{filters.municipio&&<span><MapPin size={16}/>{filters.municipio}</span>}{selectedCategory&&<span>{selectedCategory[lang]}</span>}{priceRangeLabel(filters,es)&&<span>{priceRangeLabel(filters,es)}</span>}</div><button type="button" onClick={()=>{apply(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}><X size={17}/>{es?'Limpiar filtros':'Clear filters'}</button></div>}
+    {inFeed&&filtered&&<div className="mk-applied"><div aria-label={es?'Selección actual':'Current selection'}>{filters.q&&<span>“{filters.q}”</span>}{filters.municipio&&<span><MapPin size={16}/>{filters.municipio}</span>}{selectedCategory&&<span>{selectedCategory[lang]}</span>}{priceRangeLabel(filters,es)&&<span>{priceRangeLabel(filters,es)}</span>}</div><button type="button" onClick={()=>{nearby.clear();apply(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}><X size={17}/>{es?'Limpiar filtros':'Clear filters'}</button></div>}
     {inFeed&&<section id="promociones" hidden={businesses||(explore&&!focusedPromotion)} className="mk-promotions" aria-labelledby="mk-promotions-title">
      <div className="mk-section-heading"><h2 id="mk-promotions-title">{offers?(es?'Ofertas':'Offers'):(es?'Patrocinados':'Sponsored')}</h2>{!offers&&<a href="#feed-ofertas" aria-label={es?'Ver ofertas':'View offers'}><ChevronRight/></a>}</div>
-     {availability.available?<PromotionFeed es={es} filters={filters} key={promotionAttempt} layout={offers?'offers':explore&&!focusedPromotion?'data':'rail'} selected={offers?selected:undefined} onOrganic={setOrganic} onPosts={setPosts} onAvailability={setPromotionState}/>:availability.notice}
+     {availability.available?<PromotionFeed es={es} filters={filters} nearby={nearby.search} directory={entries} key={promotionAttempt} layout={offers?'offers':explore&&!focusedPromotion?'data':'rail'} selected={offers?selected:undefined} onOrganic={setOrganic} onPosts={setPosts} onAvailability={setPromotionState}/>:availability.notice}
     </section>}
-    {explore&&!focusedPromotion&&<section className="wf-explore-route" aria-label={es?"Explorar negocios y ofertas":"Explore businesses and offers"}>{loading?<MarketplaceSkeleton label={es?"Cargando negocios…":"Loading businesses…"}/>:error?<div role="alert"><p>{es?"No se pudo cargar el directorio":"The directory could not load"}</p><button type="button" onClick={()=>setAttempt(a=>a+1)}>{es?"Reintentar":"Retry"}</button></div>:availability.available?<><ExploreResults entries={visible} posts={explorePosts} lang={lang} filters={filters} mode={exploreMode}/>{promotionState==="loading"&&<p role="status">{es?"Cargando patrocinados…":"Loading sponsored listings…"}</p>}{promotionState==="error"&&<p role="status">{es?"No se pudieron actualizar los patrocinados.":"Could not refresh sponsored listings."} <button type="button" onClick={()=>{setPromotionState("loading");setPromotionAttempt(a=>a+1)}}>{es?"Reintentar":"Retry"}</button></p>}</>:availability.notice}{truncated&&<p role="note">{es?"Se muestra una selección limitada del directorio.":"A limited directory selection is shown."}</p>}</section>}
+    {explore&&!focusedPromotion&&<section className="wf-explore-route" aria-label={es?"Explorar negocios y ofertas":"Explore businesses and offers"}>{loading?<MarketplaceSkeleton label={es?"Cargando negocios…":"Loading businesses…"}/>:error?<div role="alert"><p>{es?"No se pudo cargar el directorio":"The directory could not load"}</p><button type="button" onClick={()=>setAttempt(a=>a+1)}>{es?"Reintentar":"Retry"}</button></div>:availability.available?<><ExploreResults entries={visible} posts={explorePosts} lang={lang} filters={filters} mode={exploreMode} nearby={nearby.search} directory={entries}/>{promotionState==="loading"&&<p role="status">{es?"Cargando patrocinados…":"Loading sponsored listings…"}</p>}{promotionState==="error"&&<p role="status">{es?"No se pudieron actualizar los patrocinados.":"Could not refresh sponsored listings."} <button type="button" onClick={()=>{setPromotionState("loading");setPromotionAttempt(a=>a+1)}}>{es?"Reintentar":"Retry"}</button></p>}</>:availability.notice}{truncated&&<p role="note">{es?"Se muestra una selección limitada del directorio.":"A limited directory selection is shown."}</p>}</section>}
     {businesses&&<section className="mk-featured" aria-labelledby="descubrir"><div className="mk-section-heading"><h2 id="descubrir" tabIndex={-1}>{es?'Negocios':'Businesses'}</h2>{!businesses&&<a href="#feed-negocios" aria-label={es?'Ver negocios':'View businesses'}><ChevronRight/></a>}</div>
 
     {notice&&<p role="status">{notice}</p>}

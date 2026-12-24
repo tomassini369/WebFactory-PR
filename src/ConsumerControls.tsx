@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,useImperativeHandle,type Ref,type ReactNode} f
 import {ArrowLeft,ChevronRight,Search,Store,X,type LucideIcon} from 'lucide-react'
 import MarketplaceIconDisc from './MarketplaceIconDisc'
 import './consumer-controls.css'
+import './factory-press-motion.css'
 
 export function AccountPanel({title,icon:Icon,caption,children,locked=false,onClose}:{
  title:string;icon:LucideIcon;caption?:ReactNode;children:ReactNode;locked?:boolean;onClose?:()=>void
@@ -23,7 +24,7 @@ export function CollectionTabs({es,title,first,counts,children}:{es:boolean;titl
  return <>
   <h2><a className="cc-back" href="#mi-perfil"><ArrowLeft/>{title}</a></h2>
   <nav className="cc-tabs" aria-label={title}>{[first,es?'Promociones':'Promotions'].map((label,i)=>
-   <button type="button" key={i} aria-pressed={i===tab} onClick={()=>select(i)}>{label}<small>{counts[i]}</small></button>)}</nav>
+   <button type="button" key={i} className="factory-motion-surface" data-activated={i===tab||undefined} aria-pressed={i===tab} onClick={()=>select(i)}>{label}<small>{counts[i]}</small></button>)}</nav>
   <div className="cc-view" key={tab}>{children[tab]}</div>
  </>
 }

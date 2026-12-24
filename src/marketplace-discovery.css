@@ -340,3 +340,22 @@ html:not([data-wf-theme=light]) .mk-root .mk-branded-explore .mk-explore-tabs a[
 .mk-root .mk-explore-header .mk-feed-search:not(.mk-explore-search){position:relative}
 .mk-root .mk-explore-header .mk-feed-search:not(.mk-explore-search) .mk-more-filters{position:static;overflow:visible}
 .mk-root .mk-explore-header .mk-feed-search:not(.mk-explore-search) .mk-filter-panel{position:absolute;z-index:8;top:100%;inset-inline:0;padding:10px;max-height:min(360px,50dvh);overflow:auto;overscroll-behavior:contain;border:1px solid var(--mk-search-edge);border-radius:12px;background:linear-gradient(155deg,var(--mk-search-top),var(--mk-search-face));box-shadow:var(--mk-shell-shadow)}
+
+/* GPS uses the existing native location selector; its radius controls occupy only one compact row. */
+.mk-root .mk-nearby-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;margin-top:4px;padding-inline:4px;color:var(--mk-search-ink);font-size:.8rem}
+.mk-root .mk-nearby-controls>span{display:flex;align-items:center;gap:5px;min-width:0;flex:1;overflow-wrap:break-word}
+.mk-root .mk-nearby-controls>span>svg{flex:none;color:var(--mk-search-icon)}
+.mk-root .mk-nearby-controls :is(select,button){min-height:44px;min-width:44px;box-sizing:border-box;padding:4px 8px;border:1px solid var(--mk-field-edge);border-radius:10px;background:linear-gradient(160deg,var(--mk-field-top),var(--mk-field-bottom));color:var(--mk-search-ink);font:inherit;font-weight:650}
+.mk-root .mk-nearby-controls button{display:grid;place-items:center;cursor:pointer}
+.mk-root .mk-nearby-controls :is(select,button):focus-visible{outline:2px solid var(--mk-focus);outline-offset:2px}
+.mk-root .mk-nearby-controls label{min-width:0;margin:0}
+.mk-root .mk-nearby-controls select{font-size:16px}
+.mk-root.mk-profile-exploration .wf-explore-route{margin:0}
+.mk-root.mk-profile-exploration.mk-wide-feed .mk-feed-home{max-width:500px;width:100%;padding:8px 12px 16px}
+.mk-root.mk-profile-exploration.mk-wide-feed .cs-feed{grid-template-columns:minmax(0,1fr)}
+@media(max-width:767px) and (min-height:480px){
+ .mk-root.mk-profile-exploration.mk-explore-viewport .mk-account-wrap{width:100%;padding:5px 8px;flex:1}
+ .mk-root.mk-profile-exploration.mk-explore-viewport .mc-shell,
+ .mk-root.mk-profile-exploration.mk-explore-viewport .cs-pane{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;width:100%;max-width:none;margin:0;padding:0}
+ .mk-root.mk-profile-exploration.mk-explore-viewport[data-explore-view=map] .mk-account-wrap{padding:0}
+}

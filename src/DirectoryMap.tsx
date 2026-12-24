@@ -11,7 +11,7 @@ import './directory-map.css'
 type Pin={key:string;row:ExploreRow;location:ExploreLocation;lat:number;lng:number}
 const source='wf-directory-points',cluster='wf-directory-clusters',leaves='wf-directory-unclustered'
 const iconPath={store:'M3 9l2-5h14l2 5v3a3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-4-2V9m2 5v7h14v-7m-9 7v-5h4v5',ad:'M3 11v3h4l10 5V5L7 10H3v1m4 3 2 6h3l-2-5m10-5 2-2m-2 7 2 2'}
-export default function DirectoryMap({rows,lang}:{rows:ExploreRow[];lang:'en'|'es'}){
+export default function DirectoryMap({rows,lang,nearby=false}:{rows:ExploreRow[];lang:'en'|'es';nearby?:boolean}){
  const es=lang==='es',{theme}=useWebFactoryTheme(),container=useRef<HTMLDivElement>(null)
  const inlineHost=useRef<HTMLDivElement>(null),fullHost=useRef<HTMLDivElement>(null),dialog=useRef<HTMLDialogElement>(null),availableDialog=useRef<HTMLDialogElement>(null),card=useRef<HTMLDivElement>(null),expandButton=useRef<HTMLButtonElement>(null)
  // A stable portal host moves between the inline slot and the native modal.
@@ -117,7 +117,7 @@ export default function DirectoryMap({rows,lang}:{rows:ExploreRow[];lang:'en'|'e
    {status!=='ready'&&<p role="status">{status==='loading'?(es?'Cargando mapa…':'Loading map…'):status==='gpu'?(es?'El navegador no admite los gráficos del mapa. Usa las ubicaciones disponibles.':'This browser cannot render map graphics. Use the available locations.'):(es?'El mapa no está disponible. Usa las ubicaciones disponibles.':'Map unavailable. Use the available locations.')}</p>}
    {alternatives.length>1&&<div className="wf-map-alternatives" role="group" aria-label={es?"Resultados en esta ubicación":"Results at this location"}>{alternatives.map(pin=><button type="button" key={pin.key} aria-pressed={activePin?.key===pin.key} onClick={()=>setSelected(pin.key)}>{pin.row.sponsored?<Megaphone size={15}/>:<Store size={15}/>}<span>{pin.row.name}{pin.row.sponsored?(es?" · Patrocinado":" · Sponsored"):""}</span></button>)}</div>}
    {activePin&&<div ref={card} className="wf-map-selected" tabIndex={-1} aria-label={es?'Negocio seleccionado':'Selected listing'}><ExploreCard row={activePin.row} lang={lang} location={activePin.location} selected/></div>}
-   {!pins.length&&<p role="status">{es?'Aún no hay ubicaciones con coordenadas publicadas para esta búsqueda.':'No published coordinates for this search yet.'}</p>}
+   {!pins.length&&<p role="status">{nearby?(es?'No hay ubicaciones publicadas dentro del radio seleccionado.':'No published locations within the selected radius.'):(es?'Aún no hay ubicaciones con coordenadas publicadas para esta búsqueda.':'No published coordinates for this search yet.')}</p>}
   </div>
   {!!rows.length&&(status!=='ready'||!pins.length?<details className="wf-map-available" open={status==='error'||status==='gpu'||!pins.length?true:undefined}><summary>{es?'Ubicaciones disponibles':'Available locations'}</summary><div className="wf-explore-list">{availableCards}</div></details>:hasUnmapped&&<dialog className="wf-directions-sheet wf-map-available-sheet" ref={availableDialog} aria-label={es?'Ubicaciones disponibles':'Available locations'}><div className="wf-sheet-heading"><h2>{es?'Ubicaciones disponibles':'Available locations'}</h2><button type="button" onClick={()=>availableDialog.current?.close()} aria-label={es?'Cerrar':'Close'}><X size={20}/></button></div><div className="wf-explore-list">{availableCards}</div></dialog>)}
  </section>

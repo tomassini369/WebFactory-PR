@@ -5,6 +5,7 @@ import MarketplaceBusinessName from './MarketplaceBusinessName'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import {businessLink,profileViews} from './consumer-navigation'
 import {useEffect,useState} from 'react'
+import {startFeedAt} from './promotion-order'
 import {MessageCircle,Star,Heart,Bookmark,Grid3X3,MapPin,Megaphone,ChevronRight,Store,ChevronDown,ArrowUpRight,Share2} from 'lucide-react'
 import {marketplaceRequest,businessName,catalogItemUrl,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
 import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
@@ -12,7 +13,7 @@ import './consumer-social.css'
 
 function currentView(){
   const params=new URLSearchParams(window.location.search)
-  return profileViews.find(view=>'#'+view===window.location.hash)||(params.has('marketplaceAd')?'publicidad':['q','municipio','categoria','item','date','min','max'].some(key=>params.has(key))?'explorar':window.location.search?'inicio':'mi-perfil')
+  return profileViews.find(view=>'#'+view===window.location.hash.split('/')[0])||(params.has('marketplaceAd')?'publicidad':['q','municipio','categoria','item','date','min','max'].some(key=>params.has(key))?'explorar':window.location.search?'inicio':'mi-perfil')
 }
 export function useConsumerView(){
   const [view,setView]=useState(currentView)
@@ -68,13 +69,13 @@ export function ConsumerIdentity({lang,profile,view}:{view:ReturnType<typeof cur
     <nav className="mc-tabs" aria-label={es?'Secciones del perfil':'Profile sections'}>{tabs.map(({key,label})=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={view===key||(key==='inicio'&&view.startsWith('explorar'))||(key==='mi-perfil'&&view==='perfil')?'page':undefined}>{key==='publicidad'?<Megaphone size={23} aria-hidden="true"/>:<i className="mc-tab-icon" aria-hidden="true"/>}<span className="mc-tab-label">{label}</span>{key==='mensajes'&&unreadBadge}</a>)}</nav>
   </header>
 }
-export function ConsumerFeed({all=false,showPrice=false,searching,lang,profile,directory,busy,loading,onFollow,onSave}:Props&{
-  all?:boolean;showPrice?:boolean;searching:boolean;directory:DirectoryBusiness[];busy:boolean;loading:boolean;onFollow:(slug:string,saved:boolean)=>void;onSave:(slug:string,saved:boolean)=>void
+export function ConsumerFeed({all=false,showPrice=false,searching,lang,profile,directory,busy,loading,onFollow,onSave,selected}:Props&{
+  all?:boolean;showPrice?:boolean;selected?:string;searching:boolean;directory:DirectoryBusiness[];busy:boolean;loading:boolean;onFollow:(slug:string,saved:boolean)=>void;onSave:(slug:string,saved:boolean)=>void
 }){
   const es=lang==='es'
   const rank=(b:DirectoryBusiness)=>profile.following.includes(b.slug)?2:b.municipalities.includes(profile.municipality)?1:0
   const ranked=searching?directory:[...directory].sort((a,b)=>rank(b)-rank(a))
-  const entries=all||searching?ranked:ranked.slice(0,6)
+  const entries=startFeedAt(all||searching?ranked:ranked.slice(0,6),selected,b=>b.slug)
   return <section><div className="cs-heading"><h2>{searching?(es?'Negocios encontrados':'Business results'):(es?'Negocios para ti':'Businesses for you')}</h2>{!all&&!searching&&<a href="/#descubrir">{es?'Explorar todo':'Explore all'} <ArrowUpRight size={16} aria-hidden="true"/></a>}</div>
     {loading&&<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'} rail="directory"/>}
     {!loading&&!entries.length&&<p>{searching?(es?'Ningún negocio coincide con tu búsqueda.':'No businesses match your search.'):es?'Todavía no hay negocios para mostrar.':'There are no businesses to show yet.'}</p>}

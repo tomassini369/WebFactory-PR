@@ -251,3 +251,23 @@ html .mk-root .mk-business-page .wf-review-login,
 html .mk-root .mk-business-page .mk-section-heading .mk-catalog-link{background:linear-gradient(145deg,#087cbe,#0754b2);color:#fff;border:1px solid #168fe1;box-shadow:inset 0 1px 3px #50b8f58c,0 2px 6px #075ab52b}
 .mk-root .mk-business-page .mk-profile-tabs a::after{background:#168fe1}
 .mk-root .mk-business-page .wf-directions-trigger{background:var(--mk-surface);color:var(--mk-text);border:1px solid var(--mk-control);font-size:.9rem;font-weight:650;box-shadow:0 2px 5px #07192f10}
+
+/* Signed-in Marketplace shares the approved blue satin primary action. The neutral
+   controls for destructive/security actions and auth are intentionally unchanged. */
+html .mk-root.mk-consumer-signed-in :is(.mc-profile .mc-primary,#perfil>.mk-auth-form>button,.cs-pane .cc-tabs [aria-pressed=true],.wf-reviews #wr-detail>form>button,.wf-reviews .wr-visit button,.mc-messages #mensajes form>button),
+html .mk-root.mk-consumer-signed-in.mc-messages #mensajes form>button,
+html .mk-root.mk-consumer-signed-in .mp-post>footer>a{background:linear-gradient(145deg,#087cbe,#0754b2);color:#fff!important;border:1px solid #168fe1;box-shadow:inset 0 1px 3px #50b8f58c,0 2px 6px #075ab52b}
+.mk-root.mk-consumer-signed-in .mc-shell{--mc-tint:#26466b}
+html[data-wf-theme=light] .mk-root.mk-consumer-signed-in .mc-shell{--mc-tint:#e1eefc}
+.mk-root.mk-consumer-signed-in .mc-tabs a[aria-current]{background:#0754b2;color:#fff}
+.mk-root.mk-consumer-signed-in :is(.mc-stats a,.mc-action:not(.mc-primary),.mc-menu a){border:1px solid var(--mk-line);background:var(--mk-surface)}
+.mk-root.mk-consumer-signed-in .mc-menu a{border-radius:12px;margin-block:4px;padding-inline:10px}
+.mk-root.mk-consumer-signed-in .mc-menu a[aria-current]{border-color:#168fe1;background:var(--mc-tint)}
+.mk-root.mk-consumer-signed-in .mc-messages-head,.mk-root.mk-consumer-signed-in .wf-reviews h2{border-color:var(--mk-line)}
+.mk-root.mk-consumer-signed-in #mensajes.wf-inbox .wf-chat-bubble[data-own=true]{background:#0754b2;color:#fff;border-color:#168fe1}
+.mk-root.mk-consumer-signed-in .wf-chat-avatar{background:#0754b2;color:#fff}
+.mk-root.mk-consumer-signed-in :is(.mc-action,.mc-menu a,.mc-stats a,.mc-tabs a,.wf-reviews button,#mensajes form>button):focus-visible{outline:2px solid var(--mk-focus);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ .mk-root.mk-consumer-signed-in :is(.mc-action,.mc-menu a,.mc-stats a,.wf-reviews button,#mensajes form>button){transition:transform 180ms cubic-bezier(.22,.8,.24,1)}
+ .mk-root.mk-consumer-signed-in :is(.mc-action,.mc-menu a,.mc-stats a,.wf-reviews button,#mensajes form>button):active{transform:scale(.96)}
+}

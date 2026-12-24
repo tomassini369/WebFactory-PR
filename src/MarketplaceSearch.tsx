@@ -1,15 +1,17 @@
 
 import type {FormEvent,Ref} from 'react'
-import {ChevronDown,Layers,MapPin,Search,SlidersHorizontal} from 'lucide-react'
+import {ChevronDown,Layers,MapPin,LocateFixed,Search,SlidersHorizontal,X} from 'lucide-react'
 import {marketplaceCategories,municipalities,priceRangeLabel,type MarketplaceFilters} from './marketplace-model'
 
 import {ExpandSearch} from './ConsumerControls'
 import './marketplace-discovery.css'
 import type {DirectoryBusiness} from './marketplace-api'
 import {useEffect,useRef,useState} from 'react'
+import type {NearbyDiscovery} from './use-nearby-discovery'
+import {nearbyRadii} from '../shared/marketplace-nearby.mjs'
 
-type Props={entries:DirectoryBusiness[];es:boolean;draft:MarketplaceFilters;setDraft:(value:MarketplaceFilters)=>void;applyFilters:(value:MarketplaceFilters)=>void;submit:(event:FormEvent)=>void;queryInput?:Ref<HTMLInputElement>;compact?:boolean;explore?:boolean}
-export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilters,submit,queryInput,compact=false,explore=false}:Props){
+type Props={entries:DirectoryBusiness[];es:boolean;draft:MarketplaceFilters;setDraft:(value:MarketplaceFilters)=>void;applyFilters:(value:MarketplaceFilters)=>void;submit:(event:FormEvent)=>void;queryInput?:Ref<HTMLInputElement>;compact?:boolean;explore?:boolean;nearby?:NearbyDiscovery}
+export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilters,submit,queryInput,compact=false,explore=false,nearby}:Props){
  const filterDisclosure=useRef<HTMLDetailsElement>(null)
  useEffect(()=>{
   if(!compact)return
@@ -30,7 +32,15 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
          {marketplaceCategories.map(category=><option key={category.id} value={category.id}>{category[es?'es':'en']}</option>)}
        </select><ChevronDown className="mk-filter-chevron" size={16} aria-hidden="true"/>
      </label>
- const municipality=<label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio':'Municipality'}</span><MapPin className="mk-filter-icon" aria-hidden="true" size={20}/><select name="municipio" value={draft.municipio} onChange={e=>changeFilter({...draft,municipio:e.target.value})}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select><ChevronDown className="mk-filter-chevron" size={16} aria-hidden="true"/></label>
+ const gpsSelected=Boolean(nearby?.search||nearby?.pending)
+ const municipality=<label className="mk-municipality"><span className="mk-sr-only">{es?'Municipio o ubicación GPS':'Municipality or GPS location'}</span>{gpsSelected?<LocateFixed className="mk-filter-icon" aria-hidden="true" size={20}/>:<MapPin className="mk-filter-icon" aria-hidden="true" size={20}/>}<select name="municipio" value={gpsSelected?'__nearby':draft.municipio} onChange={e=>{
+  const value=e.target.value
+  if(value==='__nearby'&&nearby){changeFilter({...draft,municipio:''});nearby.request();return}
+  nearby?.clear();changeFilter({...draft,municipio:value})
+ }}><option value="">{es?'Todo Puerto Rico':'All Puerto Rico'}</option>{nearby&&<option value="__nearby">{es?'Mi ubicación (GPS)':'My location (GPS)'}</option>}{municipalities.map(m=><option key={m}>{m}</option>)}</select><ChevronDown className="mk-filter-chevron" size={16} aria-hidden="true"/></label>
+ const gpsStatus=nearby&&(nearby.search||nearby.pending||nearby.error)&&<div className="mk-nearby-controls">
+  {nearby.search?<><span role="status"><LocateFixed size={16} aria-hidden="true"/>{es?'Cerca de mí':'Near me'}</span><label><span className="mk-sr-only">{es?'Radio de búsqueda':'Search radius'}</span><select aria-label={es?'Radio de búsqueda en millas':'Search radius in miles'} value={nearby.search.radius} onChange={e=>nearby.setRadius(Number(e.target.value))}>{nearbyRadii.map(radius=><option key={radius} value={radius}>{radius} mi</option>)}</select></label><button type="button" onClick={nearby.clear} aria-label={es?'Desactivar GPS':'Turn off GPS'}><X size={18} aria-hidden="true"/></button></>:<><span role="status">{nearby.pending?(es?'Buscando tu ubicación…':'Finding your location…'):nearby.error==='denied'?(es?'GPS no autorizado. Selecciona un municipio.':'GPS denied. Choose a municipality.'):nearby.error==='timeout'?(es?'GPS tardó demasiado. Intenta nuevamente.':'GPS timed out. Try again.'):(es?'GPS no disponible. Selecciona un municipio.':'GPS unavailable. Choose a municipality.')}</span><button type="button" onClick={nearby.clear} aria-label={es?'Cerrar aviso GPS':'Dismiss GPS notice'}><X size={18} aria-hidden="true"/></button></>}
+ </div>
  return <form className={compact?"mk-discovery-form mk-feed-search"+(explore?" mk-explore-search":""):"mk-discovery-form"} role="search" onInvalidCapture={event=>{if((event.target as HTMLElement).closest(".mk-filter-panel"))event.currentTarget.querySelector("details")?.setAttribute("open","")}} onSubmit={event=>{
     event.currentTarget.querySelector("details")?.removeAttribute("open")
     const submitter=(event.nativeEvent as SubmitEvent).submitter
@@ -60,9 +70,10 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
       </label>}
       <div className="mk-price-row"><div className="mk-price-fields">{(['min','max'] as const).map(key=><label key={key}>{key==='min'?(compact?(es?'Precio mín. ($)':'Min price ($)'):(es?'Precio mínimo ($)':'Minimum price ($)')):(compact?(es?'Precio máx. ($)':'Max price ($)'):(es?'Precio máximo ($)':'Maximum price ($)'))}<input name={key} type="number" inputMode="decimal" placeholder={key==='min'?'0.00':(es?'Sin límite':'No limit')} min={key==='max'?(draft.min||0):0} max={key==='min'?(draft.max||99999999.99):99999999.99} step="0.01" value={draft[key]||''} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}</div>{compact&&<button type="submit" className="mk-filter-apply">{es?'Aplicar':'Apply'}</button>}</div>
       {barbers&&options.some(o=>o.id===draft.item)&&<label>{es?'Fecha disponible':'Available date'}<input type="date" name="date" value={draft.date||''} onChange={e=>changeFilter({...draft,date:e.target.value})}/></label>}
-      {compact?<button type="button" className="mk-filter-clear" onClick={()=>{applyFilters({q:explore?'':draft.q,categoria:'',municipio:'',min:'',max:''});if(explore){const node=filterDisclosure.current;if(node){node.open=false;node.querySelector('summary')?.focus({preventScroll:true})}}}}>{es?'Limpiar':'Clear'}</button>:<button type="submit" className="mk-filter-apply">{es?'Aplicar filtros':'Apply filters'}</button>}
+      {compact?<button type="button" className="mk-filter-clear" onClick={()=>{nearby?.clear();applyFilters({q:explore?'':draft.q,categoria:'',municipio:'',min:'',max:''});if(explore){const node=filterDisclosure.current;if(node){node.open=false;node.querySelector('summary')?.focus({preventScroll:true})}}}}>{es?'Limpiar':'Clear'}</button>:<button type="submit" className="mk-filter-apply">{es?'Aplicar filtros':'Apply filters'}</button>}
       </div>
      </details></div>
+     {gpsStatus}
     </form>
 }
 

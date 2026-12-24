@@ -30,6 +30,12 @@ import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
 import {hasPriceRange,directorySearchQuery,priceRangeLabel,emptyMarketplaceFilters,normalizeMarketplaceFilters,municipalities,readMarketplaceFilters,marketplaceQuery,type MarketplaceFilters} from './marketplace-model'
 import './marketplace.css'
 import './consumer-auth.css'
+import ExploreResults,{ExploreViewSwitch} from './ExploreResults'
+import MarketplaceSkeleton from './MarketplaceSkeleton'
+import {useNearbyDiscovery} from './use-nearby-discovery'
+import {rankNearby} from '../shared/marketplace-nearby.mjs'
+import {matchesCatalog,matchesDiscovery} from './marketplace-model'
+import type {PromotionPostData} from './PromotionPost'
 type Props={lang:'es'|'en';setLang:(lang:'es'|'en')=>void}
 function openRegisteredProfile(){
  // A fragment-only navigation leaves the confirmation screen mounted.
@@ -57,10 +63,16 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  const checkingProfile=Boolean(user&&(loading||resolvedUser!==user.id))
  const [photo,setPhoto]=useState<File|null|undefined>()
  const view=useConsumerView()
+ const nearby=useNearbyDiscovery(user?.id)
+ const [exploreMode,setExploreMode]=useState<'list'|'map'>('list')
+ const [discoveryPosts,setDiscoveryPosts]=useState<PromotionPostData[]>([]),[promotionState,setPromotionState]=useState<'loading'|'ready'|'error'>('loading'),[promotionAttempt,setPromotionAttempt]=useState(0)
+ const [discoveryHash,setDiscoveryHash]=useState(()=>location.hash)
+ useEffect(()=>{const change=()=>setDiscoveryHash(location.hash);window.addEventListener('hashchange',change);window.addEventListener('popstate',change);return()=>{window.removeEventListener('hashchange',change);window.removeEventListener('popstate',change)}},[])
+ let selectedDiscovery='';try{selectedDiscovery=decodeURIComponent(discoveryHash.split('/')[1]||'')}catch{}
  const [filters,setFilters]=useState(()=>readMarketplaceFilters(location.search)),[draft,setDraft]=useState(filters)
  const exploring=view==='explorar'||view==='explorar-ofertas'||view==='explorar-negocios'
  const queryInput=useRef<HTMLInputElement>(null)
- useEffect(()=>{const restore=()=>{const next=readMarketplaceFilters(location.search);setFilters(next);setDraft(next)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
+ useEffect(()=>{const restore=()=>{const next=readMarketplaceFilters(location.search);if(next.municipio)nearby.clear();setFilters(next);setDraft(next)};window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore)},[])
  function applyDiscovery(value:MarketplaceFilters,focus=true){
   const next=normalizeMarketplaceFilters(value);setDraft(next);setFilters(next)
   const url=new URL(location.href)
@@ -74,14 +86,16 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  }
  const directoryQuery=(view==='inicio'||exploring)?directorySearchQuery(filters):''
  const availability=useMarketplaceAvailability(filters,directory,es)
- const searching=Boolean(marketplaceQuery(filters))
+ const searching=Boolean(marketplaceQuery(filters)||nearby.search)
+ const discoveryEntries=rankNearby(directory.filter(b=>matchesBusiness(filters,b)),nearby.search,b=>b.locations)
+ const sponsoredPosts=discoveryPosts.filter(p=>p.sponsored&&(!p.ends||p.ends>Date.now())&&matchesCatalog(filters,p.slug,p.catalogItem)&&matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(' ')}))
 
  const [followingQuery,setFollowingQuery]=useState('')
  const matchingBusinesses=(slugs:string[],query:string)=>slugs.map(slug=>({slug,b:directory.find(business=>business.slug===slug)}))
   .filter(({slug,b})=>matchesText(query,slug,b?.name,b?.nameEs,b?.nameEn))
  const followed=matchingBusinesses(profile?.following||[],followingQuery)
  const savedBusinesses=matchingBusinesses(profile?.favorites||[],savedSearch)
- const [directoryLoading,setDirectoryLoading]=useState(true)
+ const [directoryLoading,setDirectoryLoading]=useState(true),[directoryTruncated,setDirectoryTruncated]=useState(false)
  const accountAction=params.get("accion")
  const target=directory.find(b=>b.slug===params.get('negocio'))
  const [directoryError,setDirectoryError]=useState(false),[directoryRetry,setDirectoryRetry]=useState(0)
@@ -91,7 +105,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  void marketplaceRequest('profile').then(p=>{if(!p.profile||typeof p.profile.needsAcceptance!=='boolean'||typeof p.profile.restricted!=='boolean')throw new Error('Invalid profile');if(active){setProfile(p.profile);setName(p.profile.name);setTown(p.profile.municipality);setPhone(p.profile.phone||'')}}).catch(e=>{if(active)setError((e as {status?:number})?.status===403?(es?'Confirma tu correo antes de activar tu cuenta.':'Confirm your email before activating your account.'):(es?'No pudimos validar tu cuenta. Intenta de nuevo.':'We could not validate your account. Try again.'))}).finally(()=>{if(active){setResolvedUser(user.id);setLoading(false)}})
  return()=>{active=false}
  },[user?.id,reload])
- useEffect(()=>{if(!user)return;const controller=new AbortController();setDirectoryLoading(true);setDirectoryError(false);void marketplaceRequest(directoryQuery?'directory?'+directoryQuery:'directory',undefined,controller.signal).then(result=>{if(!controller.signal.aborted)setDirectory(result.entries)}).catch(()=>{if(!controller.signal.aborted)setDirectoryError(true)}).finally(()=>{if(!controller.signal.aborted)setDirectoryLoading(false)});return()=>controller.abort()},[user?.id,directoryRetry,reload,directoryQuery])
+ useEffect(()=>{if(!user)return;const controller=new AbortController();setDirectoryLoading(true);setDirectoryError(false);void marketplaceRequest(directoryQuery?'directory?'+directoryQuery:'directory',undefined,controller.signal).then(result=>{if(!controller.signal.aborted){setDirectory(result.entries);setDirectoryTruncated(result.truncated)}}).catch(()=>{if(!controller.signal.aborted)setDirectoryError(true)}).finally(()=>{if(!controller.signal.aborted)setDirectoryLoading(false)});return()=>controller.abort()},[user?.id,directoryRetry,reload,directoryQuery])
 
  async function run(action:()=>Promise<void>){setBusy(true);setError('');setMessage('');try{await action()}catch(e){setError((e as {status?:number})?.status===409?(es?'Tu perfil cambió. Recarga antes de guardar.':'Your profile changed. Reload before saving.'):(es?'No se pudo completar. Verifica los datos o intenta de nuevo.':'Could not complete. Check your details or try again.'))}finally{setBusy(false)}}
  function signOut(){void run(async()=>{await logout();setDirectory([]);setProfile(null)})}
@@ -164,7 +178,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  if(openingProfile||checkingProfile)return <ProfileSkeleton lang={lang} setLang={setLang}/>
  if(user?.email&&emailToken)return <main className="mk-root"><section className="mk-account-grid"><AccountSecurity email={user.email} es={es} token={emailToken}/></section></main>
  if(user&&profileReady&&resolvedUser===user.id&&view==='mensajes'){
-   return <main className="mk-root mc-messages">
+   return <main className="mk-root mk-consumer-signed-in mc-messages">
      <header className="mc-messages-head">
        <a href="/cuenta#mi-perfil" aria-label={es?'Volver al perfil':'Back to profile'}><ArrowLeft size={22}/></a>
        <h1>{es?'Mensajes':'Messages'}</h1>
@@ -173,13 +187,13 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
    </main>
  }
  const profileHome=Boolean(user&&profileReady&&view==='inicio')
- const discoverySearch=<MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>applyDiscovery(value,false)} submit={e=>{e.preventDefault();applyDiscovery(draft)}} queryInput={queryInput} compact={exploring}/>
+ const discoverySearch=<MarketplaceSearch entries={directory} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>applyDiscovery(value,false)} submit={e=>{e.preventDefault();applyDiscovery(draft)}} queryInput={queryInput} compact={exploring} explore={exploring} nearby={nearby}/>
  const discoveryTabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
   {key:'explorar',label:es?'Explorar':'Explore'},
   {key:'explorar-ofertas',label:es?'Ofertas':'Offers'},
   {key:'explorar-negocios',label:es?'Negocios':'Businesses'}
  ].map(tab=><a key={tab.key} href={'#'+tab.key} aria-current={view===tab.key?'page':undefined}>{tab.label}</a>)}</nav>
- return <div className={user?(profileReady&&exploring?'mk-root mk-exploration mk-profile-exploration':profileHome?'mk-root mk-profile-street-page':'mk-root'):'mk-root mk-consumer-access'}>{profileHome&&<CalleBoricuaBackdrop/>}<MarketplaceHeader discovery={user&&profileReady&&exploring?{search:discoverySearch,backHref:'#inicio',tabs:discoveryTabs}:undefined} auth={!user} signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className="mk-shell mk-account-wrap">
+ return <div className={user?(profileReady&&exploring?'mk-root mk-consumer-signed-in mk-exploration mk-profile-exploration'+(view==='explorar'?' mk-explore-viewport':' mk-wide-feed'):profileHome?'mk-root mk-consumer-signed-in mk-profile-street-page':profileReady?'mk-root mk-consumer-signed-in':'mk-root'):'mk-root mk-consumer-access'} data-explore-view={profileReady&&view==='explorar'?exploreMode:undefined}>{profileHome&&<CalleBoricuaBackdrop/>}<MarketplaceHeader discovery={user&&profileReady&&exploring?{search:discoverySearch,backHref:'#inicio',tabs:<>{discoveryTabs}{view==='explorar'&&<ExploreViewSwitch mode={exploreMode} onMode={setExploreMode} lang={lang}/>}</>,branded:true}:undefined} auth={!user} signedIn={Boolean(user)} onSignOut={signOut} busy={busy} lang={lang} setLang={setLang}/><main className={"mk-shell mk-account-wrap"+(profileReady&&exploring&&view!=="explorar"?" mk-feed-home":"")}>
  {!user?<section className={signup?"mk-auth-card mk-registration-card":"mk-auth-card"}><h1>{signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Tu cuenta del Marketplace':'Your Marketplace account')}</h1><p>{es?'Guarda negocios y explora Puerto Rico.':'Save businesses and explore Puerto Rico.'}</p>
  {signup&&registrationEnabled===false&&<p role="alert" className="mk-account-message">{es?'El registro de cuentas no está disponible actualmente. Puedes seguir explorando sin cuenta.':'Account registration is currently unavailable. You can continue exploring without an account.'}</p>}
  <form key={signup?"register":"login"} className="mk-auth-form wf-login-form" onChange={clearMismatch} onSubmit={event=>void submit(event)}>
@@ -199,9 +213,10 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  </section>}
  {view==="inicio"&&<section className="mk-profile-discovery-start"><h2>Marketplace</h2>{discoverySearch}</section>}
  {exploring&&<><h1 id="mk-profile-explore-title" className="mk-sr-only" tabIndex={-1}>{es?'Explorar Marketplace':'Explore Marketplace'}</h1>
- {searching&&<div className="mk-applied"><div>{priceRangeLabel(filters,es)&&<span>{priceRangeLabel(filters,es)}</span>}</div><button type="button" onClick={()=>{applyDiscovery(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}>{es?'Limpiar filtros':'Clear filters'}</button></div>}
- {view!=='explorar-negocios'&&<section><h2>{view==='explorar-ofertas'?(es?'Ofertas':'Offers'):(es?'Patrocinados':'Sponsored')}</h2>{availability.available?<PromotionStream es={es} layout={view==='explorar-ofertas'?'offers':'rail'} filters={filters} accountProfile={profile} onProfile={setProfile}/>:availability.notice}</section>}
- {view!=='explorar-ofertas'&&availability.available&&!directoryError&&<ConsumerFeed all showPrice={hasPriceRange(filters)} searching={searching} lang={lang} profile={profile} directory={searching?directory.filter(b=>matchesBusiness(filters,b)).map(b=>({...b,services:matchingBusinessItems(filters,b)})):directory} busy={busy} loading={directoryLoading} onFollow={follow} onSave={favorite}/>}</>}
+ {searching&&<div className="mk-applied"><div>{priceRangeLabel(filters,es)&&<span>{priceRangeLabel(filters,es)}</span>}</div><button type="button" onClick={()=>{nearby.clear();applyDiscovery(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}>{es?'Limpiar filtros':'Clear filters'}</button></div>}
+ {view!=='explorar-negocios'&&<section hidden={view==='explorar'}><h2>{es?'Ofertas':'Offers'}</h2>{availability.available?<PromotionStream es={es} key={promotionAttempt} layout={view==='explorar-ofertas'?'offers':'data'} selected={view==='explorar-ofertas'?selectedDiscovery:undefined} filters={filters} nearby={nearby.search} directory={directory} accountProfile={profile} onProfile={setProfile} onPosts={setDiscoveryPosts} onAvailability={setPromotionState}/>:availability.notice}</section>}
+ {view==='explorar'&&<section className="wf-explore-route" aria-label={es?'Explorar negocios y ofertas':'Explore businesses and offers'}>{directoryLoading?<MarketplaceSkeleton label={es?'Cargando negocios…':'Loading businesses…'}/>:directoryError?<div role="alert"><p>{es?'No se pudo cargar el directorio.':'The directory could not load.'}</p><button type="button" onClick={()=>setDirectoryRetry(a=>a+1)}>{es?'Reintentar':'Retry'}</button></div>:availability.available?<><ExploreResults entries={discoveryEntries} posts={sponsoredPosts} lang={lang} filters={filters} mode={exploreMode} nearby={nearby.search} account directory={directory}/>{promotionState==='loading'&&<p role="status">{es?'Cargando patrocinados…':'Loading sponsored listings…'}</p>}{promotionState==='error'&&<p role="status">{es?'No se pudieron actualizar los patrocinados.':'Could not refresh sponsored listings.'} <button type="button" onClick={()=>{setPromotionState('loading');setPromotionAttempt(n=>n+1)}}>{es?'Reintentar':'Retry'}</button></p>}</>:availability.notice}{directoryTruncated&&<p role="note">{es?'Se muestra una selección limitada del directorio.':'A limited directory selection is shown.'}</p>}</section>}
+ {view==='explorar-negocios'&&availability.available&&!directoryError&&<ConsumerFeed all selected={selectedDiscovery} showPrice={hasPriceRange(filters)} searching={searching} lang={lang} profile={profile} directory={searching?discoveryEntries.map(b=>({...b,services:matchingBusinessItems(filters,b)})):directory} busy={busy} loading={directoryLoading} onFollow={follow} onSave={favorite}/>}</>}
  {view==="siguiendo"&&<section id="siguiendo"><h2>{es?'Negocios que sigo':'Businesses I follow'}</h2><ExpandSearch es={es} label={es?'Buscar negocios seguidos':'Search followed businesses'} value={followingQuery} change={setFollowingQuery}/>{!followed.length&&<p role="status">{followingQuery?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no sigues negocios.':'You are not following any businesses yet.')}</p>}{followed.map(({slug,b})=><BusinessRow key={slug} business={b} slug={slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action="follow"/>)}</section>}{view==="perfil"&&<section id="perfil" className="mk-edit-profile"><h2 className="cc-title"><a className="cc-back" href="#mi-perfil"><ArrowLeft/>{es?'Cuenta':'Account'}</a>
  <button type="button" disabled={busy} aria-label={es?'Recargar perfil':'Reload profile'} onClick={()=>setReload(reload+1)}><RefreshCw size={19}/></button></h2><form className="mk-auth-form" onSubmit={e=>{e.preventDefault();void run(async()=>{const changes=photo===undefined?{}:{photo:photo?await prepareConsumerPhoto(photo):''};const r=await marketplaceRequest(photo?'profile?photo=1':'profile',{action:'profile',name,phone,municipality:town,revision:profile.revision,...changes});setProfile(r.profile);setPhoto(undefined);confirmAction('profile',es)})}}><ConsumerPhotoField name={name} lang={lang} saved={profile.photo} draft={photo} onChange={setPhoto} disabled={busy}/><label>{es?'Nombre':'Name'}<input value={name} maxLength={100} autoComplete="name" onChange={e=>setName(e.target.value)} required/></label><label>{es?'Teléfono':'Phone'}<input type="tel" name="phone" autoComplete="tel" maxLength={30} value={phone} onChange={e=>setPhone(e.target.value)}/></label><label>{es?'Municipio':'Municipality'}<select value={town} onChange={e=>setTown(e.target.value)}><option value="">{es?'Sin seleccionar':'Not selected'}</option>{municipalities.map(m=><option key={m}>{m}</option>)}</select></label><button disabled={busy}>{es?'Guardar perfil':'Save profile'}</button></form>{user.email&&<AccountSecurity panel email={user.email} es={es} token={emailToken}/>}</section>}{view==="me-gusta" &&<section id="me-gusta">
  <CollectionTabs es={es} title={es?'Me gusta':'My likes'} first={es?'Productos y servicios':'Products & services'} counts={[profile.likedItems?.length||0,profile.likedPromotions?.length||0]}>
@@ -216,7 +231,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  {profileReady&&view==='resenas'&&profile&&<ExperienceReviews key={user?.id} es={es} alias={profile.name}/>}
  {profileReady&&view==="publicidad"&&<section id="mc-campaigns"><MarketplaceAdvertising key={user?.id} external account={user.id} lang={lang}/></section>}
  {((profileReady&&view==="perfil")||profile?.restricted)&&profile&&<AccountPanel key={profile.restricted?"restricted":"privacy"} locked={busy} title={es?'Privacidad del perfil':'Profile privacy'} icon={LockKeyhole}><section className="mk-profile-privacy">{error&&<p role="alert">{error}</p>}<h2>{es?'Privacidad del perfil':'Profile privacy'}</h2><p>{es?'Eliminar el perfil borra tu nombre de perfil, teléfono, municipio, favoritos y seguimiento del Marketplace. No elimina tu cuenta compartida de acceso, negocios, reservas o registros de pagos.':'Deleting the profile erases your Marketplace profile name, phone, municipality, favorites and following. It does not delete your shared login account, businesses, bookings or payment records.'}</p>{['delete_profile','minor_review'].map(action=><button key={action} className={profileReady?"mk-profile-row":"mk-account-button"} disabled={busy} onClick={()=>{if(!confirm(action==='delete_profile'?(es?'¿Eliminar tu perfil del Marketplace? Tu cuenta de acceso se conservará.':'Delete your Marketplace profile? Your login account will be kept.'):(es?'¿Reportar este perfil como menor de edad?':'Report this profile as underage?')))return;void run(async()=>{const r=await marketplaceRequest('profile',{action,revision:profile.revision,confirmation:action==='minor_review'?'REVIEW MINOR':'DELETE PROFILE'});setProfile(r.profile);setName('');setTown('');setPhone('');setMessage(es?'Solicitud registrada. Los datos del perfil fueron retirados.':'Request recorded. Profile data was removed.')})}}>{action==='delete_profile'?(es?'Eliminar perfil del Marketplace':'Delete Marketplace profile'):(es?'Reportar perfil de menor':'Report underage profile')}</button>)}</section></AccountPanel>}{profileReady&&view==="perfil"&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={signOut}/>}{(!profileReady||(view!=="perfil"&&error))&&<button className={profileReady&&view==="perfil"?"mk-profile-row":"mk-create-link"} disabled={busy} onClick={()=>setReload(reload+1)}>{es?'Recargar perfil':'Reload profile'}</button>}</section></div>}
- {directoryError&&view!=='publicidad'&&<div className="mk-account-message" role="alert"><p>{es?'No pudimos cargar los negocios. Tus favoritos se conservan.':'We could not load businesses. Your favorites are preserved.'}</p><button type="button" onClick={()=>setDirectoryRetry(value=>value+1)}>{es?'Reintentar directorio':'Retry directory'}</button></div>}{message&&<p className="mk-account-message" role="status">{message}</p>}{error&&<p className="mk-account-message" role="alert">{error}</p>}
+ {directoryError&&view!=='publicidad'&&view!=='explorar'&&<div className="mk-account-message" role="alert"><p>{es?'No pudimos cargar los negocios. Tus favoritos se conservan.':'We could not load businesses. Your favorites are preserved.'}</p><button type="button" onClick={()=>setDirectoryRetry(value=>value+1)}>{es?'Reintentar directorio':'Retry directory'}</button></div>}{message&&<p className="mk-account-message" role="status">{message}</p>}{error&&<p className="mk-account-message" role="alert">{error}</p>}
  </main></div>
 }
 function ForgotPassword({lang,setLang}:Props){
