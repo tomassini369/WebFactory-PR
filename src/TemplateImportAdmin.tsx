@@ -77,12 +77,17 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
   e.preventDefault()
   const file=input.current?.files?.[0]
   if(!file||pending.current)return
-  if(maxBytes!==null&&file.size>maxBytes){
+  // Bound memory even if the initial limits request failed; the server still enforces its own limit.
+  if(file.size>(maxBytes??3*1024*1024)){
    input.current?.setCustomValidity(t('El archivo supera el tamaño permitido.','The file exceeds the size limit.'));input.current?.reportValidity();return
   }
   setNotice('')
   await run('upload',async signal=>{
-   const result=await jsonRequest(endpoint+'?'+new URLSearchParams({name:file.name}),signal,{method:'POST',headers:{'Content-Type':'application/zip'},body:file})
+   // Materialize the bounded ZIP as raw bytes, not a browser-specific File reference.
+   // This keeps the binary POST identical across engines and preserves transport inspection.
+   const bytes=await file.arrayBuffer()
+   if(signal.aborted)return
+   const result=await jsonRequest(endpoint+'?'+new URLSearchParams({name:file.name}),signal,{method:'POST',headers:{'Content-Type':'application/zip'},body:bytes})
    if(signal.aborted)return
    if(!isRow(result.import))throw new Error('Invalid import response.')
    const row=result.import as ImportRow

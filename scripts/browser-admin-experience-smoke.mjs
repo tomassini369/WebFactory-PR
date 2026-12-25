@@ -16,7 +16,7 @@ try{
   const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block',...(isWebKit?{hasTouch:true}: {})}),page=await context.newPage();const errors=[];let writes=0
   let uploadedTemplate=null,fixtureImports=0,fixtureReview=null,fixtureAdaptation=null
   let fixtureRelease={revision:0,reviewRevision:1,ready:true,stale:false,approvedVersions:[],activeVersion:null,rollbackVersion:null,history:[],runtimeEligible:false}
-  const fixtureZip=Buffer.from('isolated-import-transport-fixture')
+  const fixtureZip=Buffer.concat([Buffer.from('isolated-import-transport-fixture'),Buffer.from([0,127,128,255])])
   const importMetadata={id:'a'.repeat(64),name:'fixture.zip',status:'quarantined',uploadedAt:admin.generatedAt,archiveBytes:fixtureZip.length,expandedBytes:48,fileCount:2,entrypoint:'index.html',counts:{pages:1,styles:1,scripts:0,data:0,documents:0,images:0,fonts:0},inspection:'static-zip-v1'}
   page.on('pageerror',error=>errors.push(error.message))
   await page.addInitScript(theme=>{if(window===window.top)localStorage.setItem('webfactory-theme-v3-platform',theme)},theme)
@@ -63,7 +63,7 @@ try{
     if(request.method()==='POST'){
      assert.equal(width,390);assert.equal(request.headers()['content-type'],'application/zip')
      assert.equal(new URL(request.url()).searchParams.get('name'),'fixture.zip')
-     assert.deepEqual(request.postDataBuffer(),fixtureZip)
+     assert.deepEqual(request.postDataBuffer(),fixtureZip,'ZIP transport preserves every raw byte across browser engines')
      const duplicate=Boolean(uploadedTemplate);uploadedTemplate=importMetadata;fixtureImports++
      return route.fulfill({status:duplicate?200:201,json:{ok:true,duplicate,import:uploadedTemplate}})
     }
