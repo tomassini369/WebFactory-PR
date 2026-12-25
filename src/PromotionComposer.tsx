@@ -1,3 +1,4 @@
+import LiquidFileInput from './LiquidFileInput'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {uploadPromotionFile} from './promotion-file-upload'
 import {municipalities,marketplaceCategories} from './marketplace-model'
@@ -24,8 +25,10 @@ export default function PromotionComposer({es,external,siteId,slug,busy,terms,pr
  useEffect(()=>()=>{upload.current?.abort();for(const url of urls.current)URL.revokeObjectURL(url)},[])
  useEffect(()=>{if(external)return;const controller=new AbortController();marketplaceRequest('promotions',undefined,controller.signal).then(r=>setOffers(r.offers.filter((o:Offer)=>o.slug===slug))).catch(()=>{});return()=>controller.abort()},[external,slug])
  const [status,setStatus]=useState('')
+ const [fileTransfer,setFileTransfer]=useState<{state:'idle'|'uploading'|'success'|'error';progress?:number|null}>({state:'idle'})
  async function add(file?:File){
   if(!file||gate.current)return
+  setFileTransfer({state:'idle'})
   // Files providers may send an empty or generic MIME type. The preparation
   // step identifies the actual video container from its bytes.
   if(!file.type||file.type==='application/octet-stream'){
@@ -34,20 +37,20 @@ export default function PromotionComposer({es,external,siteId,slug,busy,terms,pr
   }
   const video=file.type.startsWith('video/')||!file.type||file.type==='application/octet-stream'||/\.(mp4|mov|m4v|webm|mkv|3gp|3g2|ts|mts|m2ts|ogv)$/i.test(file.name)
   if(files.length>=4||!video&&(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>4*1024*1024)){
-   setError(es?'Selecciona JPG, PNG o WebP de hasta 4 MB, o un archivo de video desde Fotos o Archivos.':'Choose JPG, PNG or WebP up to 4 MB, or a video from Photos or Files.');return
+   setFileTransfer({state:'error'});setError(es?'Selecciona JPG, PNG o WebP de hasta 4 MB, o un archivo de video desde Fotos o Archivos.':'Choose JPG, PNG or WebP up to 4 MB, or a video from Photos or Files.');return
   }
   const slot=[0,1,2,3].find(i=>!files.some(f=>f.slot===i))!
   setError('');setStatus('')
   if(!video){setArea(null);setZoom(1);setCrop({x:0,y:0});setCropFile({file,url:objectUrl(file),slot});return}
-  gate.current=true;setWorking(true);setProgress(0)
+  gate.current=true;setWorking(true);setProgress(0);setFileTransfer({state:'uploading',progress:0})
   const controller=new AbortController();upload.current=controller
   let processing=false
   try{
    if(file.size>32*1024*1024)throw Error('size')
    setStatus(es?'Subiendo el video original…':'Uploading original video…')
    const tenant=external?'':siteId
-   const id=await uploadPromotionFile(file,slot,tenant,setProgress,controller.signal,true)
-   processing=true
+   const id=await uploadPromotionFile(file,slot,tenant,p=>{setProgress(p);setFileTransfer({state:'uploading',progress:p/100})},controller.signal,true)
+   processing=true;setFileTransfer({state:'uploading',progress:null})
    setStatus(es?'WebFactory está ajustando el video…':'WebFactory is processing the video…')
    const params=new URLSearchParams({slot:String(slot),upload:id,...(tenant?{siteId:tenant}:{})})
    const endpoint='/.netlify/functions/marketplace-ad-upload?'+params
@@ -68,8 +71,8 @@ export default function PromotionComposer({es,external,siteId,slug,busy,terms,pr
    const clip=new File([await asset.blob()],'promotion.mp4',{type:'video/mp4'})
    controller.signal.throwIfAborted()
    setFiles(list=>[...list,{file:clip,url:objectUrl(clip),slot,uploaded:{id,at:Date.now()}}])
-   setStatus(es?'Video ajustado. Listo para revisar.':'Video processed. Ready to review.')
-  }catch(e){if(!controller.signal.aborted){setStatus('');setError(e instanceof Error&&e.message==='size'?(es?'El original debe pesar hasta 32 MB.':'The original must be 32 MB or smaller.'):processing?(es?'No se pudo preparar el video. Comprueba que dura hasta 60 segundos e intenta de nuevo.':'Could not process the video. Check the 60-second limit and try again.'):(es?'No se pudo subir el original. Comprueba tu conexión y sesión.':'Original upload failed. Check your connection and session.'))}}
+   setFileTransfer({state:'success'});setStatus(es?'Video ajustado. Listo para revisar.':'Video processed. Ready to review.')
+  }catch(e){if(!controller.signal.aborted){setFileTransfer({state:'error'});setStatus('');setError(e instanceof Error&&e.message==='size'?(es?'El original debe pesar hasta 32 MB.':'The original must be 32 MB or smaller.'):processing?(es?'No se pudo preparar el video. Comprueba que dura hasta 60 segundos e intenta de nuevo.':'Could not process the video. Check the 60-second limit and try again.'):(es?'No se pudo subir el original. Comprueba tu conexión y sesión.':'Original upload failed. Check your connection and session.'))}}
   finally{gate.current=false;upload.current=null;if(!controller.signal.aborted)setWorking(false)}
  }
  async function finishCrop(){
@@ -89,25 +92,30 @@ export default function PromotionComposer({es,external,siteId,slug,busy,terms,pr
   const controller=new AbortController();upload.current=controller
   try{
    const uploaded=[]
+   const pendingFiles=files.filter(f=>!f.uploaded||Date.now()-f.uploaded.at>=23*3600000),total=pendingFiles.reduce((sum,f)=>sum+f.file.size,0)
+   let transferred=0
+   if(total)setFileTransfer({state:'uploading',progress:0})
    for(const draft of files){
     const cached=draft.uploaded
     let id=cached?.id
     if(!cached||Date.now()-cached.at>=23*3600000){
-     id=await uploadPromotionFile(draft.file,draft.slot,external?'':siteId,setProgress,controller.signal)
+     id=await uploadPromotionFile(draft.file,draft.slot,external?'':siteId,p=>{setProgress(p);if(total)setFileTransfer({state:'uploading',progress:(transferred+draft.file.size*p/100)/total})},controller.signal)
+     transferred+=draft.file.size
      const record={id,at:Date.now()};setFiles(list=>list.map(d=>d===draft?{...d,uploaded:record}:d))
     }
     uploaded.push({id,slot:draft.slot,coverTime:draft.coverTime})
    }
+   if(total)setFileTransfer({state:'success'})
    if(await onSubmit({action:'apply',municipality,category,brand,title,body,...(external?{publicLocation:{address:publicAddress,mapsUrl:publicMapUrl}}:{}),destination:promotion||item?'':destination,promotion,itemId:promotion?'':item,files:uploaded,accepted})){
     files.forEach(f=>release(f.url));setFiles([]);setStatus('');setTitle('');setBody('');setAccepted(false);setDestination('');setPromotion('');setItem('');setPublicAddress('');setPublicMapUrl('')
    }
-  }catch(e){setError(e instanceof Error?e.message:'Error')}finally{upload.current=null;gate.current=false;setWorking(false)}
+  }catch(e){setFileTransfer(previous=>previous.state==='uploading'?{state:'error'}:previous);setError(e instanceof Error?e.message:'Error')}finally{upload.current=null;gate.current=false;setWorking(false)}
  }
  const media:PostMedia[]=files.map(f=>({type:f.file.type,url:f.url,coverTime:f.coverTime}))
  return <form onSubmit={submit} className="mp-composer"><fieldset disabled={busy||working&&!upload.current}><legend>{draft?(es?'Editar anuncio':'Edit ad'):(es?'Crear anuncio':'Create advertisement')}</legend>
  {external&&<><label>{es?'Municipio':'Municipality'}<select required value={municipality} onChange={e=>setMunicipality(e.target.value)}><option value="">—</option>{municipalities.map(t=><option key={t}>{t}</option>)}</select></label><label>{es?'Categoría':'Category'}<select required value={category} onChange={e=>setCategory(e.target.value)}><option value="">—</option>{marketplaceCategories.map(c=><option key={c.id} value={c.id}>{es?c.es:c.en}</option>)}</select></label></>}
  {external&&<label>{es?'Marca':'Brand'}<input value={brand} onChange={e=>setBrand(e.target.value)} minLength={2} maxLength={80} required/></label>}
- <label>{es?'Foto o video':'Photo or video'}<input type="file" accept="image/jpeg,image/png,image/webp,video/*,.mp4,.mov,.m4v,.webm,.mkv,.3gp,.3g2,.ts,.mts,.m2ts,.ogv" disabled={working||!!cropFile||files.length>=4} onChange={e=>{add(e.target.files?.[0]);e.target.value=''}}/></label><small>{es?'Hasta 4 archivos. Fotos de hasta 4 MB. Videos de hasta 32 MB y 60 segundos. WebFactory ajusta el original después de subirlo.':'Up to 4 files. Photos up to 4 MB. Videos up to 32 MB and 60 seconds. WebFactory processes the original after upload.'}</small>
+ <label>{es?'Foto o video':'Photo or video'}<LiquidFileInput lang={es?"es":"en"} compact transfer={fileTransfer} accept="image/jpeg,image/png,image/webp,video/*,.mp4,.mov,.m4v,.webm,.mkv,.3gp,.3g2,.ts,.mts,.m2ts,.ogv" disabled={working||!!cropFile||files.length>=4} onChange={e=>{add(e.target.files?.[0]);e.target.value=''}}/></label><small>{es?'Hasta 4 archivos. Fotos de hasta 4 MB. Videos de hasta 32 MB y 60 segundos. WebFactory ajusta el original después de subirlo.':'Up to 4 files. Photos up to 4 MB. Videos up to 32 MB and 60 seconds. WebFactory processes the original after upload.'}</small>
  {cropFile&&<section><div className="mp-crop"><Cropper image={cropFile.url} crop={crop} zoom={zoom} aspect={4/5} onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={(_,pixels)=>setArea(pixels)}/></div><label>Zoom<input type="range" min="1" max="3" step=".05" value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label><button type="button" disabled={working||!area} onClick={()=>void finishCrop()}>{es?'Aplicar encuadre':'Apply crop'}</button><button type="button" onClick={()=>{setFiles(list=>[...list,cropFile]);setCropFile(null)}}>{es?'Usar original':'Use original'}</button><button type="button" onClick={()=>{release(cropFile.url);setCropFile(null)}}>{es?'Cancelar':'Cancel'}</button></section>}
  {files.map((f,i)=><div key={f.slot}>{f.file.type==='video/mp4'&&<label>{es?'Escoge el fotograma inicial y pulsa Usar fotograma':'Choose the starting frame and press Use frame'}<video src={f.url} controls playsInline preload="metadata" style={{maxWidth:'100%',maxHeight:240}}/><button type="button" onClick={e=>{const video=e.currentTarget.parentElement?.querySelector('video');if(video){video.pause();setFiles(list=>list.map(d=>d.slot===f.slot?{...d,coverTime:video.currentTime}:d))}}}>{es?'Usar fotograma':'Use frame'} · {(f.coverTime||0).toFixed(1)} s</button></label>}<button type="button" disabled={working} onClick={()=>{release(f.url);setFiles(list=>list.filter(v=>v!==f))}}>{es?'Quitar archivo':'Remove file'} {i+1}</button></div>)}
  <label>{es?'Título':'Title'}<input value={title} onChange={e=>setTitle(e.target.value)} required minLength={5} maxLength={80}/></label><label>{es?'Descripción':'Description'}<textarea value={body} onChange={e=>setBody(e.target.value)} required minLength={10} maxLength={350}/></label>

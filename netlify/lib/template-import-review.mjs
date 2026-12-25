@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {PROJECT_LIMITS} from '../../shared/template-project-zip.mjs';
 import {inspectTemplateArchive,IMPORT_LIMITS} from './template-import-archive.mjs';
 import {TEMPLATE_CATALOG,FACTORY_STYLES,FACTORY_SECTIONS} from '../../shared/template-library.mjs';
 
@@ -42,9 +43,10 @@ async function loadArchive(store,id){
  // The source is private. Never send it to the browser or evaluate it.
  const {data,metadata}=await store.getWithMetadata(archiveKey(id),{type:'arrayBuffer'})||{};
  if(!data)fail('Template import not found.',404);
- if(!(data instanceof ArrayBuffer)||data.byteLength>IMPORT_LIMITS.archiveBytes||metadata?.status!=='quarantined'||metadata?.sha256!==id||metadata?.inspection!=='static-zip-v1')fail('Import metadata unavailable.',503);
+ const project=metadata?.inspection==='project-zip-v2';
+ if(!(data instanceof ArrayBuffer)||data.byteLength>(project?PROJECT_LIMITS:IMPORT_LIMITS).archiveBytes||metadata?.status!=='quarantined'||metadata?.sha256!==id||!['static-zip-v1','project-zip-v2'].includes(metadata?.inspection))fail('Import metadata unavailable.',503);
  let report;
- try{report=inspectTemplateArchive(new Uint8Array(data),{includeInventory:true})}catch{fail('Stored archive integrity check failed.',409)}
+ try{report=inspectTemplateArchive(new Uint8Array(data),{includeInventory:true,profile:project?'project':'static'})}catch{fail('Stored archive integrity check failed.',409)}
  if(report.sha256!==id||report.archiveBytes!==metadata.archiveBytes||report.expandedBytes!==metadata.expandedBytes||report.entrypoint!==metadata.entrypoint||report.fileCount!==metadata.fileCount)fail('Stored archive integrity check failed.',409);
  return report;
 }

@@ -77,6 +77,20 @@ the candidate's existing workflows, tests and unrelated changes.
   extensions or ZIP constructs are rejected before storage. Inspection is not
   a security proof; no source may execute or become a candidate until a separate
   isolated conversion, license and runtime approval gate is implemented.
+  **Expanded project intake:** Select Full project (React, Vite or static site);
+  ZIPs above the static limit automatically use the project route. The original
+  user ZIP remains untouched. Browser preparation retains source and supported
+  assets, removing dependency directories, build/tooling configuration, lockfiles
+  and OS metadata without running or expanding files. Source limits: 250 MiB
+  and 25,000 entries; retained archive: 64 MiB compressed, 128 MiB expanded,
+  32 MiB per file, 2,000 files. Uploads use authenticated 3 MiB verified chunks,
+  SHA-256, one staging session per administrator and a background inspector.
+  Failed or cancelled staging is cleaned; expired staging is collected hourly.
+  Project inspection supports JSX/TSX and inert package manifests, reports
+  external network references as review signals, blocks secret patterns and
+  retains the same quarantine, review, rights and native-only release gates.
+  The source is never built, installed or executed. Approval still activates
+  only a reviewed native recipe, not arbitrary imported behavior.
   **Review implemented:** Select Review archive in the same console. The
   server verifies the ZIP digest and returns file paths, sizes, kinds and
   heuristic animation/interaction hints only, without sending executable
@@ -140,7 +154,7 @@ the candidate's existing workflows, tests and unrelated changes.
   AI/MCP selection of the new variants; original sourceBehavior remains
   not_imported. No new animation engine or third-party assets.
   Actual source-code/animation conversion in an isolated worker, arbitrary
-  behavior mapping, additional slots and framework imports remain pending.
+  behavior mapping, additional slots and executable framework conversion remain pending.
 - [ ] Validate the end-to-end Factory AI approved recipe selection and publish
   the native snapshot through existing confirmed owner workflow in isolated QA.
   Preserve session and owner confirmation requirements; keep demo data out of

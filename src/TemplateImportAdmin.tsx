@@ -1,5 +1,8 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react'
 import {PortalPanel} from './PortalPanel'
+import LiquidFileInput from './LiquidFileInput'
+import {PROJECT_LIMITS} from '../shared/template-project-zip.mjs'
+import {uploadTemplateProject,uploadBytes,requestProject} from './template-project-upload'
 import TemplateImportReview from './TemplateImportReview'
 import './template-import-admin.css'
 
@@ -27,6 +30,9 @@ const messages:Record<string,string>={
  'The ZIP exceeds the template import limits.':'El ZIP supera los límites de importación.',
  'ZIP file is too large.':'El ZIP supera el tamaño permitido.',
  'Invalid ZIP upload length.':'La carga del ZIP está incompleta. Intenta nuevamente.',
+ 'The project exceeds the template import limits.':'El proyecto supera los límites de importación.',
+ 'An upload is already in progress. Resume or cancel it.':'Hay una carga pendiente. Cancélala o espera a que termine.',
+ 'The project is being inspected. Wait for its result.':'El proyecto está en inspección. Espera a que termine.',
  'Invalid import search prefix.':'Introduce una referencia hexadecimal válida.',
  'Authentication required.':'Inicia sesión para continuar.',
  'This account is not authorized for the WebFactory Control Center.':'Esta cuenta no está autorizada para administrar WebFactory.'
@@ -50,6 +56,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
  const input=useRef<HTMLInputElement>(null),errorRef=useRef<HTMLParagraphElement>(null),pending=useRef<AbortController|null>(null)
  const [rows,setRows]=useState<ImportRow[]>([]),[busy,setBusy]=useState<'list'|'upload'|null>(null),[loaded,setLoaded]=useState(false)
  const [maxBytes,setMaxBytes]=useState<number|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ const [project,setProject]=useState(false),[transfer,setTransfer]=useState<{state:'idle'|'uploading'|'success'|'error';progress?:number|null}>({state:'idle'}),[phase,setPhase]=useState<'prepare'|'upload'|'inspect'>('upload')
  const [selected,setSelected]=useState<string|null>(null)
  const [prefix,setPrefix]=useState(''),[appliedPrefix,setAppliedPrefix]=useState(''),[truncated,setTruncated]=useState(false)
  const localized=(e:unknown)=>{const msg=e instanceof Error?e.message:'Request failed.';return es?(messages[msg]||'No se pudo completar la solicitud. Actualiza la lista o intenta nuevamente.'):msg}
@@ -57,7 +64,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
   if(pending.current)return
   const controller=new AbortController();pending.current=controller;setBusy(kind);setError('')
   try{await work(controller.signal)}
-  catch(e){if(!controller.signal.aborted){setError(localized(e));if(kind==='upload')requestAnimationFrame(()=>errorRef.current?.focus())}}
+  catch(e){if(!controller.signal.aborted){setError(localized(e));if(kind==='upload'){setTransfer({state:'error'});requestAnimationFrame(()=>errorRef.current?.focus())}}}
   finally{if(pending.current===controller){pending.current=null;setBusy(null)}}
  }
  async function refresh(filter=appliedPrefix){
@@ -78,21 +85,28 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
   const file=input.current?.files?.[0]
   if(!file||pending.current)return
   // Bound memory even if the initial limits request failed; the server still enforces its own limit.
-  if(file.size>(maxBytes??3*1024*1024)){
+  const expanded=project||file.size>(maxBytes??3*1024*1024)
+  if(file.size>(expanded?PROJECT_LIMITS.sourceBytes:(maxBytes??3*1024*1024))){
    input.current?.setCustomValidity(t('El archivo supera el tamaño permitido.','The file exceeds the size limit.'));input.current?.reportValidity();return
   }
-  setNotice('')
+  setNotice('');setTransfer({state:'uploading',progress:null});setPhase(expanded?'prepare':'upload')
   await run('upload',async signal=>{
-   // Materialize the bounded ZIP as raw bytes, not a browser-specific File reference.
-   // This keeps the binary POST identical across engines and preserves transport inspection.
-   const bytes=await file.arrayBuffer()
-   if(signal.aborted)return
-   const result=await jsonRequest(endpoint+'?'+new URLSearchParams({name:file.name}),signal,{method:'POST',headers:{'Content-Type':'application/zip'},body:bytes})
+   const report=(progress:number|null)=>setTransfer({state:'uploading',progress})
+   let result:any,preparation=''
+   if(expanded){
+    const uploaded=await uploadTemplateProject(file,signal,report,setPhase)
+    result=uploaded.result
+    preparation=' · '+uploaded.prepared.retained+' '+t('archivos conservados','files retained')+' · '+uploaded.prepared.skipped+' '+t('entradas excluidas','entries excluded')
+   }else{
+    const bytes=await file.arrayBuffer()
+    if(signal.aborted)return
+    result=await uploadBytes(endpoint+'?'+new URLSearchParams({name:file.name}),bytes,signal,report)
+   }
    if(signal.aborted)return
    if(!isRow(result.import))throw new Error('Invalid import response.')
    const row=result.import as ImportRow
    if(input.current)input.current.value=''
-   setNotice(result.duplicate?t('Este archivo ya está en cuarentena: ','This file is already quarantined: ')+row.name:t('Archivo guardado en cuarentena: ','File stored in quarantine: ')+row.name)
+   setTransfer({state:'success'});setNotice((result.duplicate?t('Este archivo ya está en cuarentena: ','This file is already quarantined: ')+row.name:t('Archivo guardado en cuarentena: ','File stored in quarantine: ')+row.name)+preparation)
    if(row.id.startsWith(appliedPrefix)){
     const next=[row,...rows.filter(item=>item.id!==row.id)].sort((a,b)=>b.uploadedAt.localeCompare(a.uploadedAt))
     setRows(next.slice(0,50));if(next.length>50)setTruncated(true);setLoaded(true)
@@ -102,14 +116,17 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
  const search=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();void refresh(prefix.trim().toLowerCase())}
  return <PortalPanel className="wfa-card wfa-template-import">
   <header><h2>{t('Biblioteca de plantillas','Template library')}</h2><button type="button" disabled={busy!==null} onClick={()=>void refresh()}>{t('Actualizar archivos','Refresh files')}</button></header>
-  <p>{t('Importa páginas estáticas propias o con licencia para revisión. Los archivos en cuarentena no se ejecutan, publican ni están disponibles para Factory AI.','Import static pages you own or are licensed to use for review. Quarantined files are not executed, published or available to Factory AI.')}</p>
+  <p>{t('Importa páginas y proyectos propios o con licencia para revisión. Los archivos en cuarentena no se ejecutan, publican ni están disponibles para Factory AI.','Import pages and projects you own or are licensed to use for review. Quarantined files are not executed, published or available to Factory AI.')}</p>
   <form action={endpoint} method="post" encType="multipart/form-data" onSubmit={upload} aria-labelledby={id+'-form'} className="wfa-template-upload">
    <h3 id={id+'-form'}>{t('Importar plantilla','Import template')}</h3>
    <label htmlFor={id+'-file'}>{t('Archivo ZIP (requerido)','ZIP file (required)')}</label>
-   <input id={id+'-file'} ref={input} type="file" name="file" accept=".zip,application/zip" required disabled={busy!==null} aria-describedby={id+'-help'} onChange={e=>{e.currentTarget.setCustomValidity('');setError('');setNotice('')}}/>
-   <p id={id+'-help'} className="wfa-note">{t('Incluye index.html, CSS, JavaScript y recursos locales. Sin dependencias de servidor, credenciales ni enlaces externos.','Include index.html, CSS, JavaScript and local assets. No server dependencies, credentials or external links.')}{maxBytes!==null?' '+t('Máximo: ','Maximum: ')+sizes(maxBytes,lang)+'.':''}</p>
-   <button type="submit" disabled={busy!==null}>{busy==='upload'?t('Validando archivo…','Validating archive…'):t('Enviar a cuarentena','Send to quarantine')}</button>
+   <LiquidFileInput lang={lang} id={id+'-file'} inputRef={input} transfer={transfer} name="file" accept=".zip,application/zip" required disabled={busy!==null} aria-describedby={id+'-help'} onChange={e=>{e.currentTarget.setCustomValidity('');setError('');setNotice('');setTransfer({state:'idle'})}}/>
+   <label className="wfa-project-check"><input type="checkbox" checked={project} disabled={busy!==null} onChange={e=>setProject(e.target.checked)}/>{t('Proyecto completo (React, Vite o sitio estático)','Full project (React, Vite or static site)')}</label>
+   <p id={id+'-help'} className="wfa-note">{t('ZIP con index.html. Hasta 250 MiB y 25,000 entradas de origen; se excluyen dependencias y metadatos. El contenido útil tiene un límite de 64 MiB comprimidos. No se ejecuta código importado.','ZIP with index.html. Up to 250 MiB and 25,000 source entries; dependencies and metadata are excluded. Retained content is limited to 64 MiB compressed. Imported code is never executed.')}</p>
+   <button type="submit" disabled={busy!==null}>{busy==='upload'?(phase==='prepare'?t('Preparando proyecto…','Preparing project…'):phase==='inspect'?t('Inspeccionando proyecto…','Inspecting project…'):t('Subiendo archivo…','Uploading file…')):t('Enviar a cuarentena','Send to quarantine')}</button>
   </form>
+  {busy==='upload'&&<button type="button" onClick={()=>{pending.current?.abort();setTransfer({state:'idle'});setNotice(t('Carga detenida. Si el inspector ya comenzó, terminará en segundo plano.','Upload stopped. If inspection already started, it will finish in the background.'))}}>{t('Detener carga','Stop upload')}</button>}
+  {busy===null&&error&&<button type="button" onClick={()=>void run('list',async signal=>{const current=await requestProject({},signal);const result=await requestProject({id:current.id},signal,{method:'DELETE'});setNotice(result.state==='cancelled'?t('Carga pendiente cancelada.','Pending upload cancelled.'):t('La carga ya terminó. Actualiza la lista.','The upload has already ended. Refresh the list.'))})}>{t('Cancelar carga pendiente','Cancel pending upload')}</button>}
   {busy==='list'&&<p role="status">{t('Consultando archivos…','Loading imports…')}</p>}
   {notice&&<p role="status">{notice}</p>}
   {error&&<p role="alert" ref={errorRef} tabIndex={-1}>{error}</p>}

@@ -1,3 +1,4 @@
+import LiquidFileInput from './LiquidFileInput'
 import {Mail,LockKeyhole as AuthLock,Eye as AuthEye,EyeOff as AuthEyeOff} from 'lucide-react'
 import {confirmAction} from './confirmation'
 import {usePageTarget,type PageTarget} from './usePageTarget'
@@ -509,8 +510,8 @@ function CatalogPhoto({siteId,item,lang,onUploaded}:{siteId:string;item:CatalogI
  const api=useWorkspaceApi()
 
  const [uploading,setUploading]=useState(false);const [error,setError]=useState('')
- const upload=async(file?:File)=>{if(!file)return;setUploading(true);setError('');try{onUploaded(await uploadPortalPhoto(api,siteId,file))}catch(e){setError(e instanceof Error?e.message:'Upload failed.')}finally{setUploading(false)}}
- return <div><label>{lang==='es'?'Foto del producto o servicio':'Product or service photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={uploading} onChange={event=>void upload(event.target.files?.[0])}/></label>{uploading&&<p role="status">{lang==='es'?'Subiendo foto…':'Uploading photo…'}</p>}{item.imageAssetKey&&<><img src={`/.netlify/functions/client-asset?siteId=${encodeURIComponent(siteId)}&key=${encodeURIComponent(item.imageAssetKey)}`} alt={item.name} style={{width:160,height:110,objectFit:'cover',borderRadius:12,marginTop:10}}/><p>{lang==='es'?'Foto lista. Guarda los cambios para publicarla.':'Photo ready. Save changes to publish it.'}</p></>}{error&&<p role="alert">{error}</p>}</div>
+ const upload=async(file:File,progress:(fraction:number)=>void,signal:AbortSignal)=>{if(!file)return false;setUploading(true);setError('');try{onUploaded(await uploadPortalPhoto(api,siteId,file,progress,signal));return true}catch(e){setError(e instanceof Error?e.message:'Upload failed.');return false}finally{setUploading(false)}}
+ return <div><label>{lang==='es'?'Foto del producto o servicio':'Product or service photo'}<LiquidFileInput lang={lang} compact accept="image/jpeg,image/png,image/webp,image/gif" disabled={uploading} onUpload={upload}/></label>{uploading&&<p role="status">{lang==='es'?'Subiendo foto…':'Uploading photo…'}</p>}{item.imageAssetKey&&<><img src={`/.netlify/functions/client-asset?siteId=${encodeURIComponent(siteId)}&key=${encodeURIComponent(item.imageAssetKey)}`} alt={item.name} style={{width:160,height:110,objectFit:'cover',borderRadius:12,marginTop:10}}/><p>{lang==='es'?'Foto lista. Guarda los cambios para publicarla.':'Photo ready. Save changes to publish it.'}</p></>}{error&&<p role="alert">{error}</p>}</div>
 }
 
 
@@ -622,7 +623,7 @@ function CatalogBatch({site,setSite,es,busy}:{site:ClientSite;setSite:(s:ClientS
  }
  return <details className="ca-batch"><summary>{t('Importar CSV o ajustar precios','Import CSV or adjust prices')}</summary>
  <fieldset disabled={busy||reading} onChange={()=>{setDraft(null);setMessage('')}}>
- <label>{t('CSV del catálogo · solo artículos nuevos e inactivos, sin inventario','Catalog CSV · new inactive items only, without inventory')}<input type="file" accept=".csv,text/csv" onChange={e=>setCsv(e.target.files?.[0]??null)}/></label>
+ <label>{t('CSV del catálogo · solo artículos nuevos e inactivos, sin inventario','Catalog CSV · new inactive items only, without inventory')}<LiquidFileInput lang={es?"es":"en"} compact accept=".csv,text/csv" onChange={e=>setCsv(e.target.files?.[0]??null)}/></label>
  {!csv&&<div className="ca-grid"><label>{t('Artículos activos','Active items')}<select value={kind} onChange={e=>setKind(e.target.value)}><option value="product">{t('Productos','Products')}</option><option value="service">{t('Servicios','Services')}</option></select></label>
  <label>{t('Ajuste % (ej. −10 o 5)','Adjustment % (e.g. -10 or 5)')}<input type="number" min="-100" max="1000" step="0.01" value={percent} onChange={e=>setPercent(e.target.value)}/></label></div>}
  <button type="button" onClick={preview}>{reading?t('Leyendo…','Reading…'):t('Vista previa','Preview')}</button>

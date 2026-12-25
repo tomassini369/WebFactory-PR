@@ -143,3 +143,5 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 .mk-root .mc-tabs {box-sizing:border-box}
 .mk-root .cs-pane .cc-empty svg {flex:none}
 
+
+.mk-root #perfil .cc-photo:has(.wf-liquid-upload-wrap){flex-wrap:wrap}.mk-root #perfil .cc-photo .wf-liquid-upload-wrap{flex:0 0 100%}

@@ -14,7 +14,7 @@ const reply=(value,status=200)=>Response.json(value,{status,headers});
 const listLimit=50;
 
 function summary(id,metadata){
- if(!metadata||metadata.sha256!==id||metadata.status!=='quarantined'||metadata.inspection!=='static-zip-v1')fail('Import metadata unavailable.',503);
+ if(!metadata||metadata.sha256!==id||metadata.status!=='quarantined'||!['static-zip-v1','project-zip-v2'].includes(metadata.inspection))fail('Import metadata unavailable.',503);
  return {
   id,status:'quarantined',name:metadata.name,uploadedAt:metadata.uploadedAt,
   archiveBytes:metadata.archiveBytes,expandedBytes:metadata.expandedBytes,

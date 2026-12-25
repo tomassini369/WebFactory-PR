@@ -28,3 +28,5 @@
 
 .wfa-template-import .wfa-template-release{min-width:0;border-block-start:1px solid var(--pg-line);margin-block:16px;padding-block:12px;overflow-wrap:anywhere}
 .wfa-template-import .wfa-template-release code{white-space:normal;overflow-wrap:anywhere}
+.wfa-template-import .wfa-project-check{display:flex;gap:10px;align-items:center;min-height:44px}
+.wfa-template-import .wfa-project-check input{width:20px;min-width:20px;min-height:20px;flex:none}

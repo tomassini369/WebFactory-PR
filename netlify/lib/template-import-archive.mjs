@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {crc32,inflateRawSync} from 'node:zlib';
 import {performance} from 'node:perf_hooks';
+import {PROJECT_LIMITS} from '../../shared/template-project-zip.mjs';
 
 // Intentionally support a small, conventional static-site ZIP format. None of
 // these bytes are executed, extracted to disk, rendered or served to a browser.
@@ -30,15 +31,15 @@ const u16=(b,o)=>{if(o<0||o+2>b.length)malformed();return b.readUInt16LE(o)};
 const u32=(b,o)=>{if(o<0||o+4>b.length)malformed();return b.readUInt32LE(o)};
 function utf8(b){try{return decoder.decode(b)}catch{malformed()}}
 
-function entryPath(bytes) {
- if(!bytes.length||bytes.length>IMPORT_LIMITS.pathBytes)limit();
+function entryPath(bytes,limits,project) {
+ if(!bytes.length||bytes.length>limits.pathBytes)limit();
  const path=utf8(bytes);
  if(!/^[a-zA-Z0-9_./ -]+$/.test(path)||path.startsWith('/')||path.includes('//'))fail('Unsafe archive path.');
  const directory=path.endsWith('/');
  const parts=(directory?path.slice(0,-1):path).split('/');
- if(parts.some(part=>!part||part.startsWith('.')||part.endsWith('.')||part.trim()!==part||deniedNames.test(part)||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)))fail('Unsafe or unsupported archive path.');
+ if(parts.some(part=>!part||part.startsWith('.')||part.endsWith('.')||part.trim()!==part||(deniedNames.test(part)&&!(project&&part.toLowerCase()==='package.json'))||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)))fail('Unsafe or unsupported archive path.');
  const ext=parts.at(-1).split('.').at(-1).toLowerCase();
- if(!directory&&(!parts.at(-1).includes('.')||!Object.hasOwn(types,ext)))fail('Unsupported template file type.');
+ if(!directory&&(!parts.at(-1).includes('.')||!Object.hasOwn(types,ext)&&!(project&&['jsx','ts','tsx'].includes(ext))))fail('Unsupported template file type.');
  return {path,directory,ext,canonical:parts.join('/').toLowerCase()};
 }
 
@@ -62,34 +63,39 @@ const signalPatterns=Object.freeze({
  svgAnimation:/<(?:animate|animateTransform|animateMotion)\b/i,
  formMarkup:/<form\b/i
 });
-function checkText(bytes,ext,includeInventory=false) {
- if(!textExtensions.has(ext))return [];
+function checkText(bytes,ext,includeInventory=false,project=false) {
+ const sourceType=project&&['jsx','ts','tsx'].includes(ext);
+ if(!textExtensions.has(ext)&&!sourceType)return [];
  const source=utf8(bytes);
  if(source.includes('\0')||possibleSecret.test(source))fail('Remove binary text or possible secrets before importing.');
  // SVG commonly has a standard inert XML namespace. Strip that literal
  // only for inspection, never alter or execute the source archive.
  const scanned=ext==='svg'?source.replaceAll('http://www.w3.org/2000/svg','').replaceAll('http://www.w3.org/1999/xlink',''):source;
- if(runtimeText.has(ext)&&remoteReference.test(scanned))fail('Remove external URLs and network calls before importing.');
- return includeInventory&&runtimeText.has(ext)?Object.keys(signalPatterns).filter(key=>signalPatterns[key].test(scanned)):[];
+ const runtime=runtimeText.has(ext)||sourceType;
+ const network=runtime&&remoteReference.test(scanned);
+ if(network&&!project)fail('Remove external URLs and network calls before importing.');
+ return includeInventory&&runtime?[...Object.keys(signalPatterns).filter(key=>signalPatterns[key].test(scanned)),...(network?['networkReference']:[])]:[];
 }
 
 /**
  * Validate the central directory, local records, declared expansion and
  * checksums in memory under strict bounds. Return metadata only.
  */
-export function inspectTemplateArchive(value,{includeInventory=false}={}) {
+export function inspectTemplateArchive(value,{includeInventory=false,profile='static'}={}) {
+ if(!['static','project'].includes(profile))malformed();
+ const project=profile==='project',limits=project?PROJECT_LIMITS:IMPORT_LIMITS;
  if(!(value instanceof Uint8Array))malformed();
  const bytes=Buffer.from(value.buffer,value.byteOffset,value.byteLength);
- if(bytes.length>IMPORT_LIMITS.archiveBytes)limit();
+ if(bytes.length>limits.archiveBytes)limit();
  if(bytes.length<22)malformed();
  const started=performance.now();
- const checkTime=()=>{if(performance.now()-started>IMPORT_LIMITS.inspectionMs)limit()};
+ const checkTime=()=>{if(performance.now()-started>limits.inspectionMs)limit()};
  // No archive comments, split disks, ZIP64 or trailing data.
  const end=bytes.length-22;
  if(u32(bytes,end)!==0x06054b50||u16(bytes,end+4)||u16(bytes,end+6)||u16(bytes,end+20))malformed();
  const entries=u16(bytes,end+10),centralSize=u32(bytes,end+12),centralOffset=u32(bytes,end+16);
  if(entries!==u16(bytes,end+8)||!entries)malformed();
- if(entries>IMPORT_LIMITS.entries)limit();
+ if(entries>limits.entries)limit();
  if(centralOffset+centralSize!==end||centralOffset>=end)malformed();
  const records=[],paths=new Map(),counts={pages:0,styles:0,scripts:0,data:0,documents:0,images:0,fonts:0};
  let cursor=centralOffset,total=0,fileCount=0;
@@ -101,16 +107,16 @@ export function inspectTemplateArchive(value,{includeInventory=false}={}) {
   const attributes=u32(bytes,cursor+38),localOffset=u32(bytes,cursor+42);
   const next=cursor+46+nameLength+extraLength+commentLength;
   if(next>end||commentLength||u16(bytes,cursor+34)||flags&~0x080e||![0,8].includes(method)||localOffset>=centralOffset)malformed();
-  const name=bytes.subarray(cursor+46,cursor+46+nameLength),entry=entryPath(name);
+  const name=bytes.subarray(cursor+46,cursor+46+nameLength),entry=entryPath(name,limits,project);
   extraFields(bytes.subarray(cursor+46+nameLength,next));
   const unixType=(attributes>>>16)&0xf000;
   if((unixType&&unixType!==(entry.directory?0x4000:0x8000))||(!entry.directory&&(attributes&0x10)))fail('Links and special files are not accepted.');
   if(paths.has(entry.canonical))fail('Duplicate archive paths.');
   paths.set(entry.canonical,entry.directory);
   if(entry.directory&&(expanded!==0||crc!==0))malformed();
-  if(expanded>IMPORT_LIMITS.fileBytes||expanded>Math.max(1024,compressed*IMPORT_LIMITS.ratio)||(total+=expanded)>IMPORT_LIMITS.expandedBytes)limit();
+  if(expanded>limits.fileBytes||expanded>Math.max(1024,compressed*limits.ratio)||(total+=expanded)>limits.expandedBytes)limit();
   if(method===0&&compressed!==expanded)malformed();
-  if(!entry.directory){fileCount++;counts[types[entry.ext]]++}
+  if(!entry.directory){fileCount++;counts[types[entry.ext]||'scripts']++}
   records.push({...entry,name,flags,method,crc,compressed,expanded,localOffset});
   cursor=next;
  }
@@ -154,8 +160,8 @@ export function inspectTemplateArchive(value,{includeInventory=false}={}) {
   }
   if(expanded.length!==r.expanded||crc32(expanded)!==r.crc)malformed();
   if(!r.directory){
-   const signals=checkText(expanded,r.ext,includeInventory);
-   if(includeInventory)inventory.push(Object.freeze({path:r.path,kind:types[r.ext],bytes:r.expanded,signals:Object.freeze(signals)}));
+   const signals=checkText(expanded,r.ext,includeInventory,project);
+   if(includeInventory)inventory.push(Object.freeze({path:r.path,kind:types[r.ext]||'scripts',bytes:r.expanded,signals:Object.freeze(signals)}));
   }
   offset=dataEnd;
   if(descriptor){
@@ -169,7 +175,7 @@ export function inspectTemplateArchive(value,{includeInventory=false}={}) {
  return Object.freeze({
   sha256:createHash('sha256').update(bytes).digest('hex'),
   archiveBytes:bytes.length,expandedBytes:total,fileCount,entrypoint:entrypoint.path,
-  counts:Object.freeze(counts),inspection:'static-zip-v1',
+  counts:Object.freeze(counts),inspection:project?'project-zip-v2':'static-zip-v1',
   ...(includeInventory?{inventory:Object.freeze(inventory.sort((a,b)=>a.path.localeCompare(b.path)))}:{})
  });
 }

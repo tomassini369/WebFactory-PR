@@ -87,13 +87,18 @@ try{
     await panel.getByRole('heading',{name:lang==='es'?'Biblioteca de plantillas':'Template library',exact:true}).waitFor()
     await panel.getByText(lang==='es'?'No hay archivos en esta lista.':'There are no files in this list.',{exact:true}).waitFor()
     assert.equal(await panel.locator('input[type=file]').count(),1)
+    const liquid=panel.locator('.wf-liquid-upload');await liquid.locator('[data-part=outer][d]').waitFor({state:'attached'})
+    assert.equal(await liquid.locator('[data-part=iconDark]').evaluate(el=>getComputedStyle(el).stroke),theme==='dark'?'rgb(246, 246, 245)':'rgb(28, 28, 24)')
+    assert.equal(await liquid.getAttribute('data-phase'),'idle');await noOverflow(page)
     if(width===390){
      const send=panel.getByRole('button',{name:lang==='es'?'Enviar a cuarentena':'Send to quarantine',exact:true})
      for(let i=0;i<2;i++){
       await panel.locator('input[type=file]').setInputFiles({name:'fixture.zip',mimeType:'application/zip',buffer:fixtureZip})
+      await panel.locator('.wf-liquid-upload[data-phase=selected]').waitFor({state:'attached'})
       await send.click()
       const result=i?(lang==='es'?'Este archivo ya está en cuarentena: fixture.zip':'This file is already quarantined: fixture.zip'):(lang==='es'?'Archivo guardado en cuarentena: fixture.zip':'File stored in quarantine: fixture.zip')
       await panel.getByRole('status').filter({hasText:result}).waitFor()
+      await panel.locator('.wf-liquid-upload[data-phase=done]').waitFor({state:'attached'})
      }
      assert.equal(fixtureImports,2);assert.equal(await panel.locator('.wfa-template-import-list li').count(),1)
      await panel.getByRole('button',{name:lang==='es'?'Actualizar archivos':'Refresh files',exact:true}).click()

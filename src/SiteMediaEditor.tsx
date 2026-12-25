@@ -1,3 +1,4 @@
+import LiquidFileInput from './LiquidFileInput'
 import {useUnsavedChanges} from './interaction-state'
 import {useState} from 'react'
 import {businessSocialLinks, normalizeSocialLinks, socialPlatforms} from '../shared/social-links.mjs'
@@ -63,32 +64,33 @@ export function SiteMusicEditor({siteId,value,lang,busy,onSave}:{siteId:string;v
   const [error,setError]=useState('')
   const [covers,setCovers]=useState<Record<string,string>>({})
   const disabled=busy||working
-  const upload=async(file:File,purpose:string)=>{
+  const upload=async(file:File,purpose:string,progress:(fraction:number)=>void,signal:AbortSignal)=>{
     const form=new FormData()
     form.set('siteId',siteId);form.set('file',file)
     if (purpose) form.set('purpose',purpose)
-    return api('/.netlify/functions/client-asset',{method:'POST',body:form})
+    return api('/.netlify/functions/client-asset',{method:'POST',body:form,signal},progress)
   }
-  const add=async(file:File)=>{
-    if (file.size>musicFileLimit) {setError(es?'El MP3 debe pesar como máximo 4 MB.':'The MP3 must be at most 4 MB.');return}
+  const add=async(file:File,progress:(fraction:number)=>void,signal:AbortSignal)=>{
+    if (file.size>musicFileLimit) {setError(es?'El MP3 debe pesar como máximo 4 MB.':'The MP3 must be at most 4 MB.');return false}
     setWorking(true);setError('')
     try{
-      const result=await upload(file,'music')
+      const result=await upload(file,'music',progress,signal)
       const id=crypto.randomUUID()
       setMusic(previous=>({...previous,welcomeId:previous.welcomeId||id,tracks:[...previous.tracks,{id,title:file.name.replace(/\.mp3$/i,'').trim().slice(0,120)||'MP3',audioKey:result.assetKey,coverKey:''}]}))
-    }catch(reason){setError(reason instanceof Error?reason.message:String(reason))}
+      return true
+    }catch(reason){setError(reason instanceof Error?reason.message:String(reason));return false}
     finally{setWorking(false)}
   }
   const edit=(id:string,patch:Partial<Track>)=>setMusic(previous=>({...previous,tracks:previous.tracks.map(track=>track.id===id?{...track,...patch}:track)}))
-  const cover=async(id:string,file:File)=>{
+  const cover=async(id:string,file:File,progress:(fraction:number)=>void,signal:AbortSignal)=>{
     setWorking(true);setError('')
-    try{const result=await upload(file,'');edit(id,{coverKey:result.assetKey});setCovers(previous=>({...previous,[id]:result.imageUrl}))}
-    catch(reason){setError(reason instanceof Error?reason.message:String(reason))}
+    try{const result=await upload(file,'',progress,signal);edit(id,{coverKey:result.assetKey});setCovers(previous=>({...previous,[id]:result.imageUrl}));return true}
+    catch(reason){setError(reason instanceof Error?reason.message:String(reason));return false}
     finally{setWorking(false)}
   }
   return <div className="wf-media-editor" data-page-section="music" tabIndex={-1}>
     <label>{es?'Subir canción · MP3 de hasta 4 MB':'Upload track · MP3 up to 4 MB'}
-      <input type="file" accept=".mp3,audio/mpeg" disabled={disabled||music.tracks.length>=musicTrackLimit} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void add(file)}}/>
+      <LiquidFileInput lang={lang} compact accept=".mp3,audio/mpeg" disabled={disabled||music.tracks.length>=musicTrackLimit} onUpload={add}/>
     </label>
     {working&&<p role="status">{es?'Subiendo archivo…':'Uploading file…'}</p>}
     {error&&<p role="alert">{error}</p>}
@@ -96,7 +98,7 @@ export function SiteMusicEditor({siteId,value,lang,busy,onSave}:{siteId:string;v
       <legend>{index+1}. {track.title}</legend>
       <MusicCover key={track.coverKey} src={track.coverKey&&(covers[track.id]||siteAssetUrl(siteId,track.coverKey))}/>
       <label>{es?'Título':'Title'}<input value={track.title} maxLength={120} onChange={event=>edit(track.id,{title:event.target.value})}/></label>
-      <label>{es?'Portada opcional':'Optional cover'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void cover(track.id,file)}}/></label>
+      <label>{es?'Portada opcional':'Optional cover'}<LiquidFileInput lang={lang} compact accept="image/jpeg,image/png,image/webp,image/gif" onUpload={(file,progress,signal)=>cover(track.id,file,progress,signal)}/></label>
       <div className="wf-media-actions">
         {track.coverKey&&<button type="button" className="btn secondary" onClick={()=>edit(track.id,{coverKey:''})}>{es?'Quitar portada':'Remove cover'}</button>}
         <button type="button" className="btn secondary" disabled={!index} onClick={()=>setMusic(previous=>{
