@@ -37,7 +37,9 @@ type Props={es:boolean;source:{file:File;url:string};suggestion:string;disabled:
 export default function FactoryPhoto({es,source,suggestion,disabled,accept}:Props){
  const fetch=useWorkspaceFetch()
  const t=(a:string,b:string)=>es?a:b
- const [subject,setSubject]=useState(suggestion)
+ // The capability check and the streamed assistant reply may finish in either order.
+ const [custom,setCustom]=useState<string>()
+ const subject=custom??suggestion
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const [result,setResult]=useState<{file:File;url:string}>()
  const request=useRef<AbortController|null>(null)
@@ -68,7 +70,7 @@ export default function FactoryPhoto({es,source,suggestion,disabled,accept}:Prop
    {result&&<img src={result.url} alt={t('Recorte con transparencia','Transparent cutout')}/>}
   </div>
   <label>{t('¿Qué quieres conservar?','What should stay?')}
-   <input maxLength={180} value={subject} disabled={busy||disabled} placeholder={t('La empanadilla a la izquierda','The pastry on the left')} onChange={e=>{setSubject(e.target.value);setResult(undefined);setError('')}}/>
+   <input maxLength={180} value={subject} disabled={busy||disabled} placeholder={t('La empanadilla a la izquierda','The pastry on the left')} onChange={e=>{setCustom(e.target.value);setResult(undefined);setError('')}}/>
   </label>
   <small>{t('Envía esta foto a OpenAI mediante Netlify. Consume créditos. Revisa los detalles antes de usar el recorte.','Sends this photo to OpenAI through Netlify. Uses credits. Check details before using the cutout.')}</small>
   {source.file.size>4194304?<p>{t('Usa una imagen de hasta 4 MiB.','Choose an image up to 4 MiB.')}</p>:

@@ -91,9 +91,11 @@ export function photoHandler(worker=false,{
     return reply(202,state)
    }
    if(state!=='queued')return reply(409,'duplicate')
+   if(!etag)return reply(409,'missing-version')
    const payload=open(data,key),split=payload.indexOf(10)
    const claim=await store.set(path,'running',{onlyIfMatch:etag,metadata:{state:'running',expires}})
    if(!claim.modified)return reply(409,'duplicate')
+   if(!claim.etag)return reply(409,'missing-version')
    let status='done',bytes
    try{
     bytes=await edit(payload.subarray(split+1),JSON.parse(payload.subarray(0,split).toString()))
