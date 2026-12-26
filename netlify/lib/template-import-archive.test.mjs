@@ -185,7 +185,7 @@ test('list is bounded to 50 metadata reads and can find a specific older referen
 });
 
 
-const reviewInput=(patch={})=>({revision:0,name:'Fixture template',category:'Barber',style:'Minimal',sections:['hero','gallery'],decision:'ready_for_conversion',rights:'owned',rightsReference:'Fixture rights record 001',note:'Reviewed offline; conversion still required.',reviewCompleted:true,...patch});
+const reviewInput=(patch={})=>({revision:0,name:'Fixture template',category:'Barber',style:'Minimal',sections:['hero','gallery'],...patch});
 async function reviewFixture(){
  const db=mockStore(),handler=createTemplateImportHandler({authorize:admin,getStore:()=>db.store,clock:()=>0});
  const response=await handler(request('POST','?name=page.zip'));
@@ -204,22 +204,26 @@ test('private inspection returns only archive inventory and heuristic motion sig
  assert(!JSON.stringify(result).includes('document.querySelector'));assert(!JSON.stringify(result).includes('@keyframes'));
  assert(result.options.categories.includes('Barber'));assert(result.options.styles.includes('Minimal'));
 });
-test('review classification records explicit rights and decision without changing source or runtime registry',async()=>{
+test('a technical classification alone enables adaptation without rights declarations or changes to the source',async()=>{
  const {db,handler,id,query}=await reviewFixture();
  const archiveBefore=Buffer.from(db.rows.get('archives/'+id+'.zip').bytes);
  const response=await handler(request('PATCH',query,reviewInput()));
  assert.equal(response.status,200,await response.clone().text());const {review}=await response.json();
  assert.equal(review.revision,1);assert.equal(review.current.decision,'ready_for_conversion');assert.equal(review.runtimeEligible,false);
  assert.equal(review.current.reviewerHash,undefined);
+ assert.doesNotMatch(JSON.stringify(db.rows.get('reviews/'+id+'.json').data),/rights|reviewCompleted|owned|licensed/i);
+ const details=await (await handler(request('GET',query+'&review=1'))).json();
+ assert.doesNotMatch(JSON.stringify(details),/rights|reviewCompleted|owned|licensed/i);
+ assert.equal((await (await handler(request('GET',query+'&adaptation=1'))).json()).ready,true);
  assert.deepEqual(db.rows.get('archives/'+id+'.zip').bytes,archiveBefore);
  assert.match(db.rows.get('reviews/'+id+'.json').data.current.reviewerHash,/^[a-f0-9]{64}$/);
  assert.equal((await (await handler(request('GET',query+'&review=1'))).json()).review.current.decision,'ready_for_conversion');
  assert.equal(getNativeTemplate(id),null);assert.equal(getNativeCompositionCandidates().enabled,false);
 });
-test('invalid classifications, forged approval, missing rights and stale revision fail without modifying quarantine',async()=>{
+test('invalid sections, forged fields, obsolete declarations and stale revision fail without modifying quarantine',async()=>{
  const {db,handler,query}=await reviewFixture();const before=db.writes();
  for(const invalid of [
-  reviewInput({category:'Invented'}),reviewInput({style:'Unknown'}),reviewInput({sections:['hero','hero']}),
+  reviewInput({sections:[]}),reviewInput({category:'Invented'}),reviewInput({style:'Unknown'}),reviewInput({sections:['hero','hero']}),
   reviewInput({decision:'published'}),reviewInput({runtimeEligible:true}),reviewInput({rights:'unverified'}),
   reviewInput({reviewCompleted:false}),reviewInput({rightsReference:''}),reviewInput({note:'<script>x</script>'}),
   reviewInput({decision:'rejected',note:''}),reviewInput({note:['gh','p','_','abcdefghijklmnopqrstuvwxyz123'].join('')})
@@ -230,7 +234,7 @@ test('invalid classifications, forged approval, missing rights and stale revisio
 test('review updates use optimistic concurrency and preserve recent revision history',async()=>{
  const {db,handler,id,query}=await reviewFixture();
  const replies=await Promise.all([
-  handler(request('PATCH',query,reviewInput({decision:'needs_review',rights:'unverified',reviewCompleted:false}))),
+  handler(request('PATCH',query,reviewInput({decision:'needs_review'}))),
   handler(request('PATCH',query,reviewInput({decision:'rejected',note:'Not suitable.'})))
  ]);
  assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
@@ -271,7 +275,7 @@ test('only the current ready review can produce a native adaptation',async()=>{
  const listed=await (await f.handler(request('GET',query))).json();
  assert.equal(listed.ready,false);assert.equal(listed.runtimeEligible,false);
  assert.deepEqual(listed.adaptations,[]);
- await f.handler(request('PATCH',f.query,reviewInput({decision:'needs_review',rights:'unverified',reviewCompleted:false})));
+ await f.handler(request('PATCH',f.query,reviewInput({decision:'needs_review'})));
  assert.equal((await f.handler(request('PATCH',query,choice()))).status,409);
  assert.equal([...f.db.rows.keys()].some(k=>k.startsWith('adaptations/')),false);
 });
@@ -331,67 +335,77 @@ async function releaseFixture(){
  const b=(await (await f.handler(request('PATCH',f.adaptQuery,choice({selections:[]})))).json()).adaptation;
  return {...f,a:a.id,b:b.id,releaseQuery:f.query+'&release=1'};
 }
-const releaseInput=(action,version,revision,patch={})=>({action,version,revision,reviewRevision:1,confirmed:true,...patch});
+const releaseInput=(action,version,revision,patch={})=>({action,version,revision,reviewRevision:1,...patch});
 async function releaseOp(f,action,version,revision,patch){
  return f.handler(request('PATCH',f.releaseQuery,releaseInput(action,version,revision,patch)));
 }
-test('administrative release requires explicit approval, selects one version and supports rollback and deactivation',async()=>{
- const f=await releaseFixture(),{handler,releaseQuery,a,b}=f;
+test('one direct activation selects a version and supports rollback and deactivation',async()=>{
+ const f=await releaseFixture(),{handler,releaseQuery,a,b,id,db}=f;
  const initial=(await (await handler(request('GET',releaseQuery))).json()).release;
  assert.equal(initial.revision,0);assert.equal(initial.ready,true);assert.equal(initial.activeVersion,null);
- assert.equal((await releaseOp(f,'activate',a,0)).status,409);
- const first=(await (await releaseOp(f,'approve',a,0)).json()).release;
- assert.deepEqual(first.approvedVersions,[a]);assert.equal(first.activeVersion,null);assert.equal(first.runtimeEligible,false);
- assert.equal((await releaseOp(f,'activate',a,1,{confirmed:false})).status,400);
- const active=(await (await releaseOp(f,'activate',a,1)).json()).release;
+ assert.equal((await releaseOp(f,'approve',a,0)).status,400);
+ assert.equal((await releaseOp(f,'activate',a,0,{confirmed:false})).status,400);
+ const active=(await (await releaseOp(f,'activate',a,0)).json()).release;
  assert.equal(active.activeVersion,a);assert.equal(active.rollbackVersion,null);
- assert.equal((await releaseOp(f,'approve',b,2)).status,200);
- const switched=(await (await releaseOp(f,'activate',b,3)).json()).release;
+ assert.equal(active.revision,1);assert.equal(active.runtimeEligible,false);
+ assert.equal(active.approvedVersions,undefined);assert.equal(db.rows.get('releases/'+id+'.json').data.approvedVersions,undefined);
+ assert.equal((await releaseOp(f,'activate',a,1)).status,409);
+ const switched=(await (await releaseOp(f,'activate',b,1)).json()).release;
  assert.equal(switched.activeVersion,b);assert.equal(switched.rollbackVersion,a);
- assert.equal((await releaseOp(f,'rollback',b,4)).status,409);
- const rolled=(await (await releaseOp(f,'rollback',a,4)).json()).release;
+ assert.equal((await releaseOp(f,'rollback',b,2)).status,409);
+ const rolled=(await (await releaseOp(f,'rollback',a,2)).json()).release;
  assert.equal(rolled.activeVersion,a);assert.equal(rolled.rollbackVersion,b);
- const stopped=(await (await releaseOp(f,'deactivate',a,5)).json()).release;
+ const stopped=(await (await releaseOp(f,'deactivate',a,3)).json()).release;
  assert.equal(stopped.activeVersion,null);assert.equal(stopped.rollbackVersion,null);assert.equal(stopped.runtimeEligible,false);
- assert.equal(stopped.history.length,6);assert.equal(stopped.history[0].action,'deactivate');
+ assert.equal(stopped.history.length,4);assert.equal(stopped.history[0].action,'deactivate');
  assert(stopped.history.every(event=>event.actorHash===undefined));
  assert.equal(getNativeTemplate(a),null);assert.equal(getNativeCompositionCandidates().enabled,false);
-});
-test('revoking an approval clears active or rollback references and never deletes source or adaptation',async()=>{
- const f=await releaseFixture(),{a,b,id,db}=f;
- for(const [op,version,rev] of [['approve',a,0],['activate',a,1],['approve',b,2],['activate',b,3]])assert.equal((await releaseOp(f,op,version,rev)).status,200);
- const revoked=(await (await releaseOp(f,'revoke',a,4)).json()).release;
- assert.deepEqual(revoked.approvedVersions,[b]);assert.equal(revoked.activeVersion,b);assert.equal(revoked.rollbackVersion,null);
- const removed=(await (await releaseOp(f,'revoke',b,5)).json()).release;
- assert.equal(removed.activeVersion,null);assert.deepEqual(removed.approvedVersions,[]);
  assert(db.rows.has('archives/'+id+'.zip'));assert(db.rows.has('adaptations/'+id+'/'+a+'.json'));assert(db.rows.has('adaptations/'+id+'/'+b+'.json'));
 });
-test('release permissions fail closed when rights review changes; a new review requires new approvals',async()=>{
+test('old private records stay readable without displaying their rights data or activating inactive versions',async()=>{
+ const f=await releaseFixture(),{db,id,a,b,handler,query,releaseQuery}=f;
+ const old=db.rows.get('reviews/'+id+'.json').data;
+ Object.assign(old.current,{rights:'licensed',rightsReference:'Private reference',reviewCompleted:true});
+ const history=['activate','approve'].map((action,i)=>({action,version:a,revision:2-i,reviewRevision:1,changedAt:new Date(0).toISOString(),actorHash:'f'.repeat(64)}));
+ db.rows.set('releases/'+id+'.json',{etag:'previous',data:{schemaVersion:1,archiveId:id,revision:2,reviewRevision:1,approvedVersions:[a,b],activeVersion:a,rollbackVersion:null,history}});
+ const detail=await (await handler(request('GET',query+'&review=1'))).json();
+ assert.doesNotMatch(JSON.stringify(detail),/rights|Private reference|reviewCompleted|licensed/i);
+ const release=(await (await handler(request('GET',releaseQuery))).json()).release;
+ assert.equal(release.activeVersion,a);assert.equal(release.approvedVersions,undefined);
+ assert.equal((await releaseOp(f,'activate',b,2)).status,200);
+ const next=db.rows.get('releases/'+id+'.json').data;
+ assert.equal(next.schemaVersion,2);assert.equal(next.activeVersion,b);assert.equal(next.rollbackVersion,a);
+ assert.equal(next.approvedVersions,undefined);assert.equal(next.history.at(-1).action,'approve');
+ assert.equal((await handler(request('PATCH',query,reviewInput({revision:1,style:'Bold'})))).status,200);
+ assert.doesNotMatch(await (await handler(request('GET',query+'&review=1'))).text(),/rights|Private reference|reviewCompleted|licensed/i);
+ assert.equal((await (await handler(request('GET',releaseQuery))).json()).release.activeVersion,null);
+});
+test('withdrawal or reclassification invalidates the previous active version',async()=>{
  const f=await releaseFixture(),{a,handler,query,adaptQuery,releaseQuery}=f;
- assert.equal((await releaseOp(f,'approve',a,0)).status,200);assert.equal((await releaseOp(f,'activate',a,1)).status,200);
- assert.equal((await handler(request('PATCH',query,reviewInput({revision:1,decision:'rejected',note:'Rights withdrawn.'})))).status,200);
+ assert.equal((await releaseOp(f,'activate',a,0)).status,200);
+ assert.equal((await handler(request('PATCH',query,reviewInput({revision:1,decision:'rejected',note:'Design withdrawn.'})))).status,200);
  const stale=(await (await handler(request('GET',releaseQuery))).json()).release;
- assert.equal(stale.stale,true);assert.equal(stale.ready,false);assert.equal(stale.activeVersion,null);assert.deepEqual(stale.approvedVersions,[]);
- assert.equal((await releaseOp(f,'activate',a,2)).status,409);
+ assert.equal(stale.stale,true);assert.equal(stale.ready,false);assert.equal(stale.activeVersion,null);
+ assert.equal((await releaseOp(f,'activate',a,1)).status,409);
  assert.equal((await handler(request('PATCH',query,reviewInput({revision:2})))).status,200);
- assert.equal((await releaseOp(f,'approve',a,2,{reviewRevision:3})).status,409);
+ assert.equal((await releaseOp(f,'activate',a,1,{reviewRevision:3})).status,409);
  const c=(await (await handler(request('PATCH',adaptQuery,choice({reviewRevision:3})))).json()).adaptation.id;
  assert.notEqual(c,a);
- const approved=(await (await releaseOp(f,'approve',c,2,{reviewRevision:3})).json()).release;
- assert.deepEqual(approved.approvedVersions,[c]);assert.equal(approved.activeVersion,null);assert.equal(approved.stale,false);
- assert.equal(approved.history.length,3);
+ const next=(await (await releaseOp(f,'activate',c,1,{reviewRevision:3})).json()).release;
+ assert.equal(next.activeVersion,c);assert.equal(next.stale,false);assert.equal(next.rollbackVersion,null);
+ assert.equal(next.history.length,2);
 });
 test('release CAS rejects concurrent mutations and forged payloads; exact candidate integrity is required',async()=>{
  const f=await releaseFixture(),{a,b,id,db,handler,releaseQuery}=f;
  const before=db.writes();
- for(const [action,version,rev,extra] of [['publish',a,0,{}],['approve',a,0,{runtimeEligible:true}],['approve','../file',0,{}],['approve',a,1,{}],['approve',a,0,{reviewRevision:0}]])assert([400,409].includes((await releaseOp(f,action,version,rev,extra)).status));
+ for(const [action,version,rev,extra] of [['publish',a,0,{}],['activate',a,0,{runtimeEligible:true}],['activate','../file',0,{}],['activate',a,1,{}],['activate',a,0,{reviewRevision:0}]])assert([400,409].includes((await releaseOp(f,action,version,rev,extra)).status));
  assert.equal(db.writes(),before);
- const concurrent=await Promise.all([releaseOp(f,'approve',a,0),releaseOp(f,'approve',b,0)]);
+ const concurrent=await Promise.all([releaseOp(f,'activate',a,0),releaseOp(f,'activate',b,0)]);
  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
  const current=(await (await handler(request('GET',releaseQuery))).json()).release;
- const approved=current.approvedVersions[0];
- db.rows.get('adaptations/'+id+'/'+approved+'.json').data.recipe.design.style='Bold';
- assert.equal((await releaseOp(f,'activate',approved,1)).status,503);
+ const selected=current.activeVersion;
+ db.rows.get('adaptations/'+id+'/'+selected+'.json').data.recipe.design.style='Bold';
+ assert.equal((await releaseOp(f,'activate',selected,1)).status,503);
  db.rows.get('releases/'+id+'.json').data.activeVersion='c'.repeat(64);
  assert.equal((await handler(request('GET',releaseQuery))).status,503);
 });
@@ -400,24 +414,23 @@ test('release GET/PATCH are administrator-only, same-origin and never open the s
  for(const status of [401,403]){
   const handler=createTemplateImportHandler({authorize:forbidden(status),getStore:()=>{opens++;throw Error('must not open')}});
   assert.equal((await handler(request('GET',query))).status,status);
-  assert.equal((await handler(request('PATCH',query,releaseInput('approve','b'.repeat(64),0)))).status,status);
+  assert.equal((await handler(request('PATCH',query,releaseInput('activate','b'.repeat(64),0)))).status,status);
  }
  const handler=createTemplateImportHandler({authorize:admin,getStore:()=>{opens++;throw Error('must not open')}});
- assert.equal((await handler(request('PATCH',query,releaseInput('approve','b'.repeat(64),0),{Origin:'https://other.example.invalid'}))).status,403);assert.equal(opens,0);
+ assert.equal((await handler(request('PATCH',query,releaseInput('activate','b'.repeat(64),0),{Origin:'https://other.example.invalid'}))).status,403);assert.equal(opens,0);
 });
 test('a review withdrawn during the release CAS cannot produce an effective active version',async()=>{
  const f=await releaseFixture(),{a,id,db,handler,query,releaseQuery}=f;
- assert.equal((await releaseOp(f,'approve',a,0)).status,200);
  const original=db.store.setJSON;
  let race=false;
  db.store.setJSON=async(key,data,options)=>{
   if(key==='releases/'+id+'.json'&&!race){
    race=true;
-   assert.equal((await handler(request('PATCH',query,reviewInput({revision:1,decision:'rejected',note:'Rights revoked during activation.'})))).status,200);
+   assert.equal((await handler(request('PATCH',query,reviewInput({revision:1,decision:'rejected',note:'Withdrawn during activation.'})))).status,200);
   }
   return original(key,data,options);
  };
- const response=await releaseOp(f,'activate',a,1);
+ const response=await releaseOp(f,'activate',a,0);
  assert.equal(response.status,200,await response.clone().text());
  const {release}=await response.json();
  assert.equal(release.stale,true);assert.equal(release.activeVersion,null);assert.equal(release.runtimeEligible,false);
@@ -425,7 +438,7 @@ test('a review withdrawn during the release CAS cannot produce an effective acti
 });
 test('release audit retains only the most recent twenty decisions with monotonic revisions',async()=>{
  const f=await releaseFixture(),{a,id,db,releaseQuery,handler}=f;
- for(let i=0;i<24;i++)assert.equal((await releaseOp(f,i%2?'revoke':'approve',a,i)).status,200);
+ for(let i=0;i<24;i++)assert.equal((await releaseOp(f,i%2?'deactivate':'activate',a,i)).status,200);
  const {release}=await (await handler(request('GET',releaseQuery))).json();
  assert.equal(release.revision,24);assert.equal(release.history.length,20);assert.equal(release.history.at(-1).revision,5);
  assert.equal(db.rows.get('releases/'+id+'.json').data.history.length,20);
@@ -433,12 +446,12 @@ test('release audit retains only the most recent twenty decisions with monotonic
 
 import {listApprovedTemplateRecipes,resolveApprovedTemplateRecipe,describeApprovedTemplateRecipe,selectOfferedTemplateRecipe,previewApprovedTemplateRecipe,approvedTemplateRecipesEnabled} from './approved-template-resources.mjs';
 const approvedDeps=f=>({enabled:true,getStore:()=>f.db.store});
-test('approved recipe discovery uses only the active release pointer, not merely reviewed or approved archives',async()=>{
+test('approved recipe discovery uses only the active release pointer, never a configuration or an obsolete approval request',async()=>{
  const f=await releaseFixture(),deps=approvedDeps(f),ref='native:'+f.id+':'+f.a;
  assert.deepEqual((await listApprovedTemplateRecipes({},deps)).recipes,[]);
- assert.equal((await releaseOp(f,'approve',f.a,0)).status,200);
+ assert.equal((await releaseOp(f,'approve',f.a,0)).status,400);
  assert.deepEqual((await listApprovedTemplateRecipes({},deps)).recipes,[]);
- assert.equal((await releaseOp(f,'activate',f.a,1)).status,200);
+ assert.equal((await releaseOp(f,'activate',f.a,0)).status,200);
  const page=await listApprovedTemplateRecipes({},deps);assert.equal(page.enabled,true);assert.equal(page.recipes.length,1);
  assert.equal(page.recipes[0].reference,ref);assert.equal(page.recipes[0].sourceBehavior,'not_imported');
  const selected=await resolveApprovedTemplateRecipe(ref,deps);assert.deepEqual(selected,page.recipes[0]);
@@ -451,26 +464,26 @@ test('approved recipe discovery uses only the active release pointer, not merely
 });
 test('active selection follows rollback and revocation, and a stale review is never offered to a model',async()=>{
  const f=await releaseFixture(),deps=approvedDeps(f),ref='native:'+f.id+':'+f.a;
- for(const [action,version,revision] of [['approve',f.a,0],['activate',f.a,1],['approve',f.b,2],['activate',f.b,3]])assert.equal((await releaseOp(f,action,version,revision)).status,200);
+ for(const [action,version,revision] of [['activate',f.a,0],['activate',f.b,1]])assert.equal((await releaseOp(f,action,version,revision)).status,200);
  await assert.rejects(resolveApprovedTemplateRecipe(ref,deps),{status:409});
- assert.equal((await releaseOp(f,'rollback',f.a,4)).status,200);
+ assert.equal((await releaseOp(f,'rollback',f.a,2)).status,200);
  const offered=(await listApprovedTemplateRecipes({},deps)).recipes.map(describeApprovedTemplateRecipe);
  assert.equal(offered[0].reference,ref);
  assert.equal((await selectOfferedTemplateRecipe({recipeRef:ref},offered,{resolve:value=>resolveApprovedTemplateRecipe(value,deps)})).reference,ref);
  await assert.rejects(selectOfferedTemplateRecipe({recipeRef:'native:'+f.id+':'+f.b},offered,{resolve:()=>assert.fail('Unlisted reference resolved')}),{status:409});
- assert.equal((await f.handler(request('PATCH',f.query,reviewInput({revision:1,decision:'rejected',note:'Rights withdrawn.'})))).status,200);
+ assert.equal((await f.handler(request('PATCH',f.query,reviewInput({revision:1,decision:'rejected',note:'Design withdrawn.'})))).status,200);
  assert.deepEqual((await listApprovedTemplateRecipes({},deps)).recipes,[]);
  await assert.rejects(selectOfferedTemplateRecipe({recipeRef:ref},offered,{resolve:value=>resolveApprovedTemplateRecipe(value,deps)}),{status:409});
 });
 test('MCP recipe preview is design-only, checks exact active identity and performs no write',async()=>{
  const f=await releaseFixture(),deps=approvedDeps(f),ref='native:'+f.id+':'+f.a;
- await releaseOp(f,'approve',f.a,0);await releaseOp(f,'activate',f.a,1);
+ await releaseOp(f,'activate',f.a,0);
  const site={revision:14,design:{templateSlug:'balance-wellness',style:'Bold'},business:{name:'Tenant only',phone:'Private'},catalog:[{id:'item'}],features:{cart:true},paymentRules:{methods:{stripe:true}}};
  const before=structuredClone(site),writes=f.db.writes(),preview=await previewApprovedTemplateRecipe(site,ref,deps);
  assert.equal(preview.revision,14);assert.equal(preview.previewOnly,true);assert.equal(preview.design.templateSlug,'northline-barber');
  assert(preview.changes.every(row=>row.section==='design'));assert(!JSON.stringify(preview).includes('Tenant only'));
  assert.deepEqual(site,before);assert.equal(f.db.writes(),writes);
- await releaseOp(f,'deactivate',f.a,2);
+ await releaseOp(f,'deactivate',f.a,1);
  await assert.rejects(previewApprovedTemplateRecipe(site,ref,deps),{status:409});
 });
 test('disabled deployments open no storage; corrupt candidates never enter the offered catalog',async()=>{
@@ -478,7 +491,7 @@ test('disabled deployments open no storage; corrupt candidates never enter the o
  const forbidden={enabled:false,getStore:()=>assert.fail('Disabled catalog opened private storage')};
  assert.deepEqual(await listApprovedTemplateRecipes({},forbidden),{enabled:false,recipes:[],nextOffset:null,unavailable:false});
  await assert.rejects(resolveApprovedTemplateRecipe(ref,forbidden),{status:409});
- await releaseOp(f,'approve',f.a,0);await releaseOp(f,'activate',f.a,1);
+ await releaseOp(f,'activate',f.a,0);
  f.db.rows.get('adaptations/'+f.id+'/'+f.a+'.json').data.recipe.design.style='Bold';
  const page=await listApprovedTemplateRecipes({},approvedDeps(f));
  assert.deepEqual(page.recipes,[]);assert.equal(page.unavailable,true);
@@ -487,7 +500,7 @@ test('disabled deployments open no storage; corrupt candidates never enter the o
 test('recipe discovery is bounded and resumes even after pages with no active versions',async()=>{
  const f=await releaseFixture(),deps=approvedDeps(f);
  for(let i=0;i<12;i++)f.db.rows.set('releases/'+i.toString(16).padStart(64,'0')+'.json',{data:null,etag:'fixture'});
- await releaseOp(f,'approve',f.a,0);await releaseOp(f,'activate',f.a,1);
+ await releaseOp(f,'activate',f.a,0);
  const page=await listApprovedTemplateRecipes({},deps);
  assert.equal(page.recipes.length,0);assert.equal(page.nextOffset,8);assert.equal(page.unavailable,true);
  const next=await listApprovedTemplateRecipes({offset:page.nextOffset},deps);
@@ -508,7 +521,7 @@ test('production recipe selection is opt-in while an isolated deploy preview is 
 import {applyRecipeDesign,resolveRecipeRedesign,recipeDesignChanges,validateRecipeRedesignInput} from './approved-template-resources.mjs';
 test('approved recipe application is owner-bound, revision-bound, design-only and rechecks live activation',async()=>{
  const f=await releaseFixture(),deps=approvedDeps(f),recipeRef='native:'+f.id+':'+f.a;
- await releaseOp(f,'approve',f.a,0);await releaseOp(f,'activate',f.a,1);
+ await releaseOp(f,'activate',f.a,0);
  const site={siteId:'tenant-a',revision:8,servicePlan:{subscriptionStatus:'active'},design:{templateSlug:'balance-wellness',style:'Bold',primary:'#112233',secondary:'#445566',templateOverrides:['primary'],other:'preserve'},business:{name:'Private business'},catalog:[{id:'product'}],employees:[{id:'staff'}],features:{bookings:false},hours:{Monday:{}},paymentRules:{stripe:true},integrations:{calendar:true}};
  const grant={siteId:site.siteId,platform:false,scopes:['webfactory.read','webfactory.execute']},owner={role:'owner'},input={revision:8,recipeRef,design:{}};
  const before=structuredClone(site);
@@ -524,7 +537,7 @@ test('approved recipe application is owner-bound, revision-bound, design-only an
  assert.deepEqual(design.templateOverrides,['style']);assert.equal(design.other,'preserve');assert.deepEqual(design.composition,recipe.design.composition);assert.equal(design.publishedComposition,undefined);
  const preview=await previewApprovedTemplateRecipe(site,recipeRef,deps);assert.deepEqual(preview.changes,recipeDesignChanges(site.design,design));assert.equal(f.db.writes(),beforeWrites);
  const same=applyRecipeDesign({...next,design:{...design,templateOverrides:['primary','style']}},input,recipe);assert.deepEqual(same.design.templateOverrides,['style','primary']);
- await releaseOp(f,'deactivate',f.a,2);
+ await releaseOp(f,'deactivate',f.a,1);
  await assert.rejects(resolveRecipeRedesign(site,'redesign',input,grant,owner,deps),{status:409});
  assert.deepEqual(next.design.composition,recipe.design.composition); // Existing native snapshots survive release withdrawal.
 });
@@ -540,14 +553,13 @@ test('approved native motion recipes expose only fixed motion presets after revi
  assert.equal((await f.handler(request('PATCH',f.adaptQuery,invalid))).status,400);
  const candidate=await f.handler(request('PATCH',f.adaptQuery,choice({selections})));assert.equal(candidate.status,201,await candidate.clone().text());
  const version=(await candidate.json()).adaptation.id,ref='native:'+f.id+':'+version;
- await releaseOp(f,'approve',version,0);
  await assert.rejects(resolveApprovedTemplateRecipe(ref,deps),{status:409});
- await releaseOp(f,'activate',version,1);
+ await releaseOp(f,'activate',version,0);
  const selected=await resolveApprovedTemplateRecipe(ref,deps);
  assert.equal(selected.sourceBehavior,'not_imported');
  assert.deepEqual(describeApprovedTemplateRecipe(selected).sections,selections.map((row,i)=>({...row,motionPreset:i===0?'editorial-image-reveal-v1':'gallery-image-reveal-v1'})));
  assert.deepEqual(selected.design.composition.selections,selections);
  const preview=await previewApprovedTemplateRecipe({revision:1,design:{templateSlug:'northline-barber'}},ref,deps);
  assert.deepEqual(preview.sections,selected.sections);assert.equal(preview.previewOnly,true);
- await releaseOp(f,'deactivate',version,2);await assert.rejects(resolveApprovedTemplateRecipe(ref,deps),{status:409});
+ await releaseOp(f,'deactivate',version,1);await assert.rejects(resolveApprovedTemplateRecipe(ref,deps),{status:409});
 });

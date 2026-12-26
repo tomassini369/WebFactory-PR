@@ -100,7 +100,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
    if(expanded){
     const uploaded=await uploadTemplateProject(file,signal,report,setPhase)
     result=uploaded.result
-    preparation=' · '+t('Original verificado','Original verified')+' ('+uploaded.sourceEntries+' '+t('entradas','entries')+') · '+uploaded.retained+' '+t('archivos para revisión','files for review')
+    preparation=' · '+t('Original verificado','Original verified')+' ('+uploaded.sourceEntries+' '+t('entradas','entries')+') · '+uploaded.retained+' '+t('archivos para análisis','files for analysis')
    }else{
     const bytes=await file.arrayBuffer()
     if(signal.aborted)return
@@ -110,7 +110,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
    if(!isRow(result.import))throw new Error('Invalid import response.')
    const row=result.import as ImportRow
    if(input.current)input.current.value=''
-   setTransfer({state:'success'});setNotice((result.duplicate?t('Este archivo ya está en cuarentena: ','This file is already quarantined: ')+row.name:t('Archivo guardado en cuarentena: ','File stored in quarantine: ')+row.name)+preparation)
+   setTransfer({state:'success'});setNotice((result.duplicate?t('El archivo ya estaba guardado · ','File already saved · ')+row.name:t('Archivo guardado · ','File saved · ')+row.name)+preparation)
    if(row.id.startsWith(appliedPrefix)){
     const next=[row,...rows.filter(item=>item.id!==row.id)].sort((a,b)=>b.uploadedAt.localeCompare(a.uploadedAt))
     setRows(next.slice(0,50));if(next.length>50)setTruncated(true);setLoaded(true)
@@ -120,21 +120,21 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
  const search=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();void refresh(prefix.trim().toLowerCase())}
  return <PortalPanel className="wfa-card wfa-template-import">
   <header><h2>{t('Biblioteca de plantillas','Template library')}</h2><button type="button" disabled={busy!==null} onClick={()=>void refresh()}>{t('Actualizar archivos','Refresh files')}</button></header>
-  <p>{t('Importa páginas y proyectos propios o con licencia para revisión. Los archivos en cuarentena no se ejecutan, publican ni están disponibles para Factory AI.','Import pages and projects you own or are licensed to use for review. Quarantined files are not executed, published or available to Factory AI.')}</p>
+  <p>{t('Guarda el ZIP en tu biblioteca privada. El sistema comprueba el archivo sin ejecutar su código. Puedes configurar una plantilla y elegir qué versión usar en Factory AI.','Save the ZIP in your private library. The system checks the file without running its code. You can configure a template and choose which version to use in Factory AI.')}</p>
   <form action={endpoint} method="post" encType="multipart/form-data" onSubmit={upload} aria-labelledby={id+'-form'} className="wfa-template-upload">
    <h3 id={id+'-form'}>{t('Importar plantilla','Import template')}</h3>
    <label htmlFor={id+'-file'}>{t('Archivo ZIP (requerido)','ZIP file (required)')}</label>
    <LiquidFileInput lang={lang} id={id+'-file'} inputRef={input} transfer={transfer} name="file" accept=".zip,application/zip" required disabled={busy!==null} aria-describedby={id+'-help'} onChange={e=>{e.currentTarget.setCustomValidity('');setError('');setNotice('');setTransfer({state:'idle'})}}/>
    <label className="wfa-project-check"><input type="checkbox" checked={project} disabled={busy!==null} onChange={e=>setProject(e.target.checked)}/>{t('Proyecto completo (React, Vite o sitio estático)','Full project (React, Vite or static site)')}</label>
-   <p id={id+'-help'} className="wfa-note">{t('Incluye index.html y retira las credenciales. Guardamos el ZIP completo en privado (hasta 250 MiB y 25,000 entradas). La copia de revisión omite dependencias y configuraciones y admite hasta 64 MiB comprimidos.','Include index.html and remove credentials. We keep the complete ZIP private (up to 250 MiB and 25,000 entries). The review copy excludes dependencies and configuration and is limited to 64 MiB compressed.')}</p>
-   <button type="submit" disabled={busy!==null}>{busy==='upload'?(phase==='prepare'?t('Preparando proyecto…','Preparing project…'):phase==='inspect'?t('Inspeccionando proyecto…','Inspecting project…'):t('Subiendo archivo…','Uploading file…')):t('Enviar a cuarentena','Send to quarantine')}</button>
+   <p id={id+'-help'} className="wfa-note">{t('Incluye index.html y retira las credenciales. Guardamos el ZIP completo en privado (hasta 250 MiB y 25,000 entradas). La copia de análisis omite dependencias y configuraciones y admite hasta 64 MiB comprimidos.','Include index.html and remove credentials. We keep the complete ZIP private (up to 250 MiB and 25,000 entries). The analysis copy excludes dependencies and configuration and is limited to 64 MiB compressed.')}</p>
+   <button type="submit" disabled={busy!==null}>{busy==='upload'?(phase==='prepare'?t('Preparando proyecto…','Preparing project…'):phase==='inspect'?t('Inspeccionando proyecto…','Inspecting project…'):t('Subiendo archivo…','Uploading file…')):t('Guardar ZIP','Save ZIP')}</button>
   </form>
   {busy==='upload'&&<button type="button" onClick={()=>{pending.current?.abort();setTransfer({state:'idle'});setNotice(t('Carga detenida. Si el inspector ya comenzó, terminará en segundo plano.','Upload stopped. If inspection already started, it will finish in the background.'))}}>{t('Detener carga','Stop upload')}</button>}
   {busy===null&&error&&<button type="button" onClick={()=>void run('list',async signal=>{const current=await requestProject({},signal);const result=await requestProject({id:current.id},signal,{method:'DELETE'});setNotice(result.state==='cancelled'?t('Carga pendiente cancelada.','Pending upload cancelled.'):t('La carga ya terminó. Actualiza la lista.','The upload has already ended. Refresh the list.'))})}>{t('Cancelar carga pendiente','Cancel pending upload')}</button>}
   {busy==='list'&&<p role="status">{t('Consultando archivos…','Loading imports…')}</p>}
   {notice&&<p role="status">{notice}</p>}
   {error&&<p role="alert" ref={errorRef} tabIndex={-1}>{error}</p>}
-  <h3>{t('Importaciones en cuarentena','Quarantined imports')}</h3>
+  <h3>{t('Archivos guardados','Saved files')}</h3>
   {(truncated||appliedPrefix||prefix)&&<form onSubmit={search} method="get" action={endpoint} className="wfa-template-upload" aria-labelledby={id+'-search-label'}>
    <label id={id+'-search-label'} htmlFor={id+'-prefix'}>{t('Buscar por inicio de referencia','Find by reference prefix')}</label>
    <input id={id+'-prefix'} name="prefix" value={prefix} onChange={e=>setPrefix(e.target.value)} type="text" pattern="[a-fA-F0-9]*" maxLength={64} autoCapitalize="none" spellCheck={false} disabled={busy!==null}/>
@@ -144,18 +144,18 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
   {loaded&&!rows.length&&<p className="wfa-note">{t('No hay archivos en esta lista.','There are no files in this list.')}</p>}
   {rows.length>0&&<ul className="wfa-template-import-list">{rows.map(row=><li key={row.id}>
    <strong>{row.name}</strong>
-   <p>{t('Fuente en cuarentena','Source quarantined')}</p>
+   <p>{t('Original privado','Private original')}</p>
    {row.sourceBytes!==undefined&&<p className="wfa-note">{t('ZIP original','Original ZIP')} · {sizes(row.sourceBytes,lang)} · {row.sourceEntries} {t('entradas','entries')}</p>}
-   <p className="wfa-note">{row.analysisSha256?t('Copia de revisión · ','Review copy · '):''}{sizes(row.archiveBytes,lang)} · {row.fileCount} {t('archivos','files')} · {new Date(row.uploadedAt).toLocaleString(es?'es-PR':'en-US')}</p>
+   <p className="wfa-note">{row.analysisSha256?t('Copia de análisis · ','Analysis copy · '):''}{sizes(row.archiveBytes,lang)} · {row.fileCount} {t('archivos','files')} · {new Date(row.uploadedAt).toLocaleString(es?'es-PR':'en-US')}</p>
    <p>{countKeys.map((k,i)=>row.counts[k]?row.counts[k]+' '+labels[lang][i]:null).filter(Boolean).join(' · ')}</p>
    <details><summary>{t('Detalles de inspección','Inspection details')}</summary><dl>
     <dt>{t('Entrada','Entry point')}</dt><dd><code>{row.entrypoint}</code></dd>
     <dt>{t('Tamaño expandido','Expanded size')}</dt><dd>{sizes(row.expandedBytes,lang)}</dd>
     <dt>{row.analysisSha256?t('SHA-256 del original','Original SHA-256'):t('Referencia SHA-256','SHA-256 reference')}</dt><dd><code>{row.id}</code></dd>
-    {row.analysisSha256&&<><dt>{t('SHA-256 de la copia de revisión','Review copy SHA-256')}</dt><dd><code>{row.analysisSha256}</code></dd></>}
+    {row.analysisSha256&&<><dt>{t('SHA-256 de la copia de análisis','Analysis copy SHA-256')}</dt><dd><code>{row.analysisSha256}</code></dd></>}
    </dl></details>
    {typeof __WF_PREVIEW_REVIEW__!=='undefined'&&__WF_PREVIEW_REVIEW__&&import.meta.env.PROD&&row.id===uploadV2Digest&&<p><a href="/design-preview/upload/index.html" target="_blank" rel="noopener noreferrer">{t('Probar animación original (simulación sin envío)','Try original animation (simulation only)')}</a></p>}
-   {selected===row.id?<TemplateImportReview key={row.id} archive={row} lang={lang} onClose={()=>setSelected(null)}/>:<button type="button" disabled={busy!==null} onClick={()=>setSelected(row.id)}>{t('Revisar archivo','Review archive')}</button>}
+   {selected===row.id?<TemplateImportReview key={row.id} archive={row} lang={lang} onClose={()=>setSelected(null)}/>:<button type="button" disabled={busy!==null} onClick={()=>setSelected(row.id)}>{t('Configurar plantilla','Configure template')}</button>}
   </li>)}</ul>}
  </PortalPanel>
 }

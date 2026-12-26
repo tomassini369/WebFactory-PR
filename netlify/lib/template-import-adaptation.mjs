@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {getFactoryTemplateResources,getNativeTemplate,FACTORY_STYLES,TEMPLATE_LIBRARY_REVISION} from '../../shared/template-library.mjs';
 import {getNativeCompositionCandidates,validateTemplateComposition,TEMPLATE_COMPOSITION_SCHEMA_VERSION,TEMPLATE_COMPOSITION_REVISION} from '../../shared/template-composition.mjs';
-import {templateReviewDetail,REVIEW_OPTIONS} from './template-import-review.mjs';
+import {templateReviewDetail,REVIEW_OPTIONS,isTemplateConfigured} from './template-import-review.mjs';
 
 // An adaptation is a manually mapped native recipe, not compiled source.
 // The archive stays quarantined; only the server's approved-recipe reader
@@ -15,11 +15,10 @@ const prefix=id=>'adaptations/'+id+'/';
 const key=(id,version)=>prefix(id)+version+'.json';
 const exact=(value,fields)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===fields.length&&fields.every(field=>Object.hasOwn(value,field));
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const ready=review=>review?.current.decision==='ready_for_conversion'&&review.current.reviewCompleted===true&&review.current.rights!=='unverified';
 
 function buildRecipe(id,review,input) {
  if(!validId(id)||!exact(input,['reviewRevision','baseTemplateSlug','selections']))fail('Invalid adaptation fields.');
- if(!ready(review)||input.reviewRevision!==review.revision)fail('The current review must be ready for conversion. Reload before creating an adaptation.',409);
+ if(!isTemplateConfigured(review)||input.reviewRevision!==review.revision)fail('Reload the current template configuration before creating an adaptation.',409);
  const base=getNativeTemplate(input.baseTemplateSlug);
  if(!base||!Array.isArray(input.selections))fail('Select a native template and compatible sections.');
  const classified=review.current.sections;
@@ -30,7 +29,7 @@ function buildRecipe(id,review,input) {
    baseTemplateSlug:base.slug,selections:input.selections
   },base.slug);
  }catch{fail('Invalid native section selection.')}
- if(composition.selections.some(row=>!classified.includes(row.slot)))fail('Only reviewed sections can be mapped.');
+ if(composition.selections.some(row=>!classified.includes(row.slot)))fail('Only configured sections can be mapped.');
  const mapped=composition.selections.map(row=>row.slot);
  return {
   schemaVersion:1,adapterRevision,nativeRegistryRevision:TEMPLATE_LIBRARY_REVISION,
@@ -53,14 +52,14 @@ function validateRecord(id,version,record){
   !exact(recipe.design,['templateSlug','style','templateOverrides','composition'])||!FACTORY_STYLES.includes(recipe.design.style))fail('Adaptation record unavailable.',503);
  // Rebuild from the pinned review classification and exact native manifest;
  // reject extra/mutated fields, rather than executing or projecting them.
- const pinned={revision:recipe.reviewRevision,current:{name:recipe.name,category:recipe.category,style:recipe.design.style,sections:recipe.reviewedSections,decision:'ready_for_conversion',reviewCompleted:true,rights:'owned'}};
+ const pinned={revision:recipe.reviewRevision,current:{name:recipe.name,category:recipe.category,style:recipe.design.style,sections:recipe.reviewedSections,decision:'ready_for_conversion'}};
  let canonical;
  try{canonical=buildRecipe(id,pinned,{reviewRevision:recipe.reviewRevision,baseTemplateSlug:recipe.design.templateSlug,selections:recipe.design.composition?.selections??[]})}catch{fail('Adaptation record unavailable.',503)}
  if(!isDeepStrictEqual(canonical,recipe)||digest(canonical)!==version)fail('Adaptation record unavailable.',503);
  return record;
 }
 function project(record,review){
- const currentReview=ready(review)&&review.revision===record.recipe.reviewRevision;
+ const currentReview=isTemplateConfigured(review)&&review.revision===record.recipe.reviewRevision;
  return {id:record.id,recipe:record.recipe,createdAt:record.createdAt,currentReview:Boolean(currentReview),runtimeEligible:false};
 }
 async function readVersion(store,id,version){
@@ -94,7 +93,7 @@ export async function templateAdaptationDetail(store,id,version=null){
   rows.push(...batch.filter(Boolean));
  }
  const resources=getNativeCompositionCandidates().resources.filter(resource=>review?.current.sections.includes(resource.slot));
- return {id,reviewRevision:review?.revision??0,ready:Boolean(ready(review)),adaptations:rows.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id)),truncated,
+ return {id,reviewRevision:review?.revision??0,ready:Boolean(isTemplateConfigured(review)),adaptations:rows.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id)),truncated,
   options:{bases:getFactoryTemplateResources().templates.map(({slug,category,name,defaultStyle})=>({slug,category,name,defaultStyle})),resources},
   runtimeEligible:false};
 }

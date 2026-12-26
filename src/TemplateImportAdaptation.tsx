@@ -58,7 +58,7 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
   if(pending.current)return
   const controller=new AbortController();pending.current=controller;setBusy(true);setError('');setNotice('')
   try{await action(controller.signal)}
-  catch(e){if(!controller.signal.aborted){setError(es?'No se pudo completar la adaptación. Recarga y verifica la revisión actual.':e instanceof Error?e.message:'Adaptation request failed.');requestAnimationFrame(()=>errorRef.current?.focus())}}
+  catch(e){if(!controller.signal.aborted){setError(es?'No se pudo completar la adaptación. Recarga y verifica la configuración actual.':e instanceof Error?e.message:'Adaptation request failed.');requestAnimationFrame(()=>errorRef.current?.focus())}}
   finally{if(pending.current===controller){pending.current=null;setBusy(false)}}
  }
  async function refresh(){
@@ -91,7 +91,7 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
    const a=result.adaptation as Adaptation
    setDetail(old=>old?{...old,ready:a.currentReview,truncated:old.truncated||(old.adaptations.length>=20&&!old.adaptations.some(row=>row.id===a.id)),adaptations:[a,...old.adaptations.filter(x=>x.id!==a.id)].slice(0,20)}:old)
    setPreview(a.currentReview?a:null)
-   setNotice(a.currentReview?(result.duplicate?t('La versión ya existía.','This version already existed.'):t('Versión de adaptación creada.','Adaptation version created.')):t('La revisión cambió. La versión no está disponible para vista previa.','The review changed. This version is not available for preview.'))
+   setNotice(a.currentReview?(result.duplicate?t('La versión ya existía.','This version already existed.'):t('Versión de adaptación creada.','Adaptation version created.')):t('La configuración cambió. La versión no está disponible para vista previa.','The configuration changed. This version is not available for preview.'))
   })
  }
  async function showVersion(value:string){
@@ -101,25 +101,25 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
    if(signal.aborted)return
    if(!isAdaptation(result.adaptation,archiveId)||result.adaptation.id!==value)throw new Error('Invalid adaptation response.')
    const a=result.adaptation as Adaptation
-   if(!a.currentReview){setNotice(t('Esta versión no corresponde a la revisión actual.','This version does not match the current review.'));setDetail(old=>old?{...old,adaptations:old.adaptations.map(row=>row.id===a.id?a:row)}:old);return}
+   if(!a.currentReview){setNotice(t('Esta versión no corresponde a la configuración actual.','This version does not match the current configuration.'));setDetail(old=>old?{...old,adaptations:old.adaptations.map(row=>row.id===a.id?a:row)}:old);return}
    setPreview(a)
   })
  }
  return <section className="wfa-template-adaptation" aria-labelledby={id+'-title'}>
   <h4 id={id+'-title'}>{t('Adaptación nativa y vista previa','Native adaptation and preview')}</h4>
-  <p>{t('Selecciona una base y variantes nativas para aproximar el diseño revisado. Las variantes con movimiento utilizan efectos nativos de WebFactory. No se importa el código, las animaciones, el contenido ni las imágenes del ZIP. La vista previa utiliza recursos de demostración de WebFactory y no habilita la versión para Factory AI.','Select a native base and variants to approximate the reviewed design. Motion variants use native WebFactory effects. ZIP code, animations, content and images are not imported. The preview uses WebFactory demo resources and does not enable the version for Factory AI.')}</p>
+  <p>{t('Selecciona una base y variantes nativas para aproximar el diseño. Las variantes con movimiento utilizan efectos nativos de WebFactory. No se importa el código, las animaciones, el contenido ni las imágenes del ZIP. La vista previa utiliza recursos de demostración de WebFactory y no habilita la versión para Factory AI.','Select a native base and variants to approximate the design. Motion variants use native WebFactory effects. ZIP code, animations, content and images are not imported. The preview uses WebFactory demo resources and does not enable the version for Factory AI.')}</p>
   <button type="button" onClick={()=>void refresh()} disabled={busy}>{t('Actualizar versiones','Refresh versions')}</button>
   {busy&&<p role="status">{t('Procesando adaptación…','Processing adaptation…')}</p>}
   {error&&<p ref={errorRef} tabIndex={-1} role="alert">{error}</p>}
   {notice&&<p role="status">{notice}</p>}
-  {detail&&!detail.ready&&<p>{t('La revisión actual no permite crear o previsualizar una versión.','The current review does not allow creating or previewing a version.')}</p>}
+  {detail&&!detail.ready&&<p>{t('Guarda la configuración para crear una versión.','Save the configuration to create a version.')}</p>}
   {detail?.ready&&<form className="wfa-template-upload" onSubmit={create} method="post" action={endpoint} aria-labelledby={id+'-form'}>
    <h5 id={id+'-form'}>{t('Crear versión de adaptación','Create adaptation version')}</h5>
    <label htmlFor={id+'-base'}>{t('Plantilla base nativa','Native base template')}</label>
    <select id={id+'-base'} name="base" value={base} onChange={e=>setBase(e.target.value)} disabled={busy} required>
-    {detail.options.bases.map(b=><option key={b.slug} value={b.slug}>{b.name} · {b.category===category?t('Categoría revisada','Reviewed category'):b.category} · {label(b.defaultStyle)}</option>)}
+    {detail.options.bases.map(b=><option key={b.slug} value={b.slug}>{b.name} · {b.category===category?t('Categoría seleccionada','Selected category'):b.category} · {label(b.defaultStyle)}</option>)}
    </select>
-   <p>{t('Estilo de la revisión: ','Reviewed style: ')}{label(style)}</p>
+   <p>{t('Estilo seleccionado · ','Selected style · ')}{label(style)}</p>
    {candidates.slots.map(slot=>{
     const resources=detail.options.resources.filter(r=>r.slot===slot)
     if(!resources.length)return null
@@ -133,7 +133,7 @@ export default function TemplateImportAdaptation({archiveId,category,style,lang}
   </form>}
   {detail?.adaptations.length? <ul className="wfa-template-adaptation-list">{detail.adaptations.map(a=><li key={a.id}>
    <strong>{getNativeTemplate(a.recipe.design.templateSlug)?.name} · {label(a.recipe.design.style)}</strong>
-   <p>{t('Revisión','Review')} {a.recipe.reviewRevision} · {a.currentReview?t('Candidata privada','Private candidate'):t('Revisión desactualizada','Stale review')}</p>
+   <p>{t('Configuración','Configuration')} {a.recipe.reviewRevision} · {a.currentReview?t('Candidata privada','Private candidate'):t('Configuración anterior','Previous configuration')}</p>
    <p><code>{a.id}</code></p>
    {a.currentReview&&<button type="button" onClick={()=>void showVersion(a.id)} disabled={busy}>{t('Ver versión','View version')}</button>}
   </li>)}</ul>:detail&&<p>{t('No hay versiones de adaptación.','No adaptation versions yet.')}</p>}

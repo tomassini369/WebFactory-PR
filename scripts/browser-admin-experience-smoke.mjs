@@ -16,7 +16,7 @@ try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block',...(isWebKit?{hasTouch:true}: {})}),page=await context.newPage();const errors=[];let writes=0
   let uploadedTemplate=null,fixtureImports=0,fixtureReview=null,fixtureAdaptation=null
-  let fixtureRelease={revision:0,reviewRevision:1,ready:true,stale:false,approvedVersions:[],activeVersion:null,rollbackVersion:null,history:[],runtimeEligible:false}
+  let fixtureRelease={revision:0,reviewRevision:1,ready:true,stale:false,activeVersion:null,rollbackVersion:null,history:[],runtimeEligible:false}
   const fixtureZip=Buffer.concat([Buffer.from('isolated-import-transport-fixture'),Buffer.from([0,127,128,255])])
   const importMetadata={id:createHash('sha256').update(fixtureZip).digest('hex'),name:'fixture.zip',status:'quarantined',uploadedAt:admin.generatedAt,archiveBytes:fixtureZip.length,expandedBytes:48,fileCount:2,entrypoint:'index.html',counts:{pages:1,styles:1,scripts:0,data:0,documents:0,images:0,fonts:0},inspection:'static-zip-v1'}
   page.on('pageerror',error=>errors.push(error.message))
@@ -29,9 +29,9 @@ try{
     if(new URL(request.url()).searchParams.get('release')==='1'){
      assert.equal(width,390);assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
      if(request.method()==='PATCH'){
-      const input=request.postDataJSON(),expected=['approve','activate','deactivate'][fixtureRelease.revision]
-      assert.deepEqual(input,{action:expected,version:fixtureAdaptation.id,revision:fixtureRelease.revision,reviewRevision:1,confirmed:true})
-      fixtureRelease={...fixtureRelease,revision:fixtureRelease.revision+1,approvedVersions:[fixtureAdaptation.id],activeVersion:expected==='activate'?fixtureAdaptation.id:null,history:[{action:expected,version:fixtureAdaptation.id,revision:fixtureRelease.revision+1,reviewRevision:1,changedAt:admin.generatedAt},...fixtureRelease.history]}
+      const input=request.postDataJSON(),expected=['activate','deactivate'][fixtureRelease.revision]
+      assert.deepEqual(input,{action:expected,version:fixtureAdaptation.id,revision:fixtureRelease.revision,reviewRevision:1})
+      fixtureRelease={...fixtureRelease,revision:fixtureRelease.revision+1,activeVersion:expected==='activate'?fixtureAdaptation.id:null,history:[{action:expected,version:fixtureAdaptation.id,revision:fixtureRelease.revision+1,reviewRevision:1,changedAt:admin.generatedAt},...fixtureRelease.history]}
      }
      return route.fulfill({json:{ok:true,id:importMetadata.id,release:fixtureRelease}})
     }
@@ -53,13 +53,13 @@ try{
      assert.equal(width,390);assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
      const draft=request.postDataJSON()
      assert.equal(draft.revision,0);assert.equal(draft.category,'Barber');assert.equal(draft.style,'Minimal');assert.deepEqual(draft.sections,['hero','gallery'])
-     assert.equal(draft.rights,'owned');assert.equal(draft.decision,'ready_for_conversion');assert.equal(draft.reviewCompleted,true)
-     fixtureReview={revision:1,current:{...draft,revision:1,reviewedAt:admin.generatedAt},history:[],runtimeEligible:false}
+     assert.deepEqual(Object.keys(draft).sort(),['category','name','revision','sections','style'])
+     fixtureReview={revision:1,current:{...draft,revision:1,decision:'ready_for_conversion',reviewedAt:admin.generatedAt},history:[],runtimeEligible:false}
      return route.fulfill({json:{ok:true,review:fixtureReview}})
     }
     if(new URL(request.url()).searchParams.get('review')==='1'){
      assert.equal(new URL(request.url()).searchParams.get('id'),importMetadata.id)
-     return route.fulfill({json:{ok:true,id:importMetadata.id,inventory:[{path:'index.html',kind:'pages',bytes:24,signals:[]},{path:'style.css',kind:'styles',bytes:24,signals:['cssAnimation']}],review:fixtureReview,options:{categories:['Barber'],styles:['Minimal'],sections:['hero','gallery'],decisions:['needs_review','ready_for_conversion','rejected'],rights:['unverified','owned','licensed']},runtimeEligible:false}})
+     return route.fulfill({json:{ok:true,id:importMetadata.id,inventory:[{path:'index.html',kind:'pages',bytes:24,signals:[]},{path:'style.css',kind:'styles',bytes:24,signals:['cssAnimation']}],review:fixtureReview,options:{categories:['Barber'],styles:['Minimal'],sections:['hero','gallery']},runtimeEligible:false}})
     }
     if(request.method()==='POST'){
      assert.equal(width,390);assert.equal(request.headers()['content-type'],'application/zip')
@@ -97,7 +97,7 @@ try{
     assert(await paper.evaluate(el=>{const r=el.getBoundingClientRect(),w=el.closest('.wf-liquid-upload-wrap').getBoundingClientRect();return r.top>=w.top-1&&r.bottom<=w.bottom+1&&r.left>=w.left-1&&r.right<=w.right+1}),'floating paper fits its responsive wrapper')
     assert.equal(await panel.locator('input[type=file]').evaluate(el=>el.files.length),0,'illustration is not a selected file')
     if(width===390){
-     const send=panel.getByRole('button',{name:lang==='es'?'Enviar a cuarentena':'Send to quarantine',exact:true})
+     const send=panel.getByRole('button',{name:lang==='es'?'Guardar ZIP':'Save ZIP',exact:true})
      for(let i=0;i<2;i++){
       const fixtureFile={name:'fixture.zip',mimeType:'application/zip',buffer:fixtureZip}
       if(i===0){
@@ -137,7 +137,7 @@ try{
        })
       }
       await send.click()
-      const result=i?(lang==='es'?'Este archivo ya está en cuarentena: fixture.zip':'This file is already quarantined: fixture.zip'):(lang==='es'?'Archivo guardado en cuarentena: fixture.zip':'File stored in quarantine: fixture.zip')
+      const result=i?(lang==='es'?'El archivo ya estaba guardado · fixture.zip':'File already saved · fixture.zip'):(lang==='es'?'Archivo guardado · fixture.zip':'File saved · fixture.zip')
       await panel.getByRole('status').filter({hasText:result}).waitFor()
       if(fullMotion)await page.waitForFunction(()=>{
        const el=document.querySelector('.wfa-template-import .wf-liquid-upload')
@@ -156,23 +156,26 @@ try{
      await panel.locator('.wfa-template-import-list li').getByText('fixture.zip',{exact:true}).waitFor()
      await panel.locator('details summary').click()
      await panel.getByText(importMetadata.id,{exact:true}).waitFor()
-     await panel.getByRole('button',{name:lang==='es'?'Revisar archivo':'Review archive',exact:true}).click()
+     await panel.getByRole('button',{name:lang==='es'?'Configurar plantilla':'Configure template',exact:true}).click()
      const review=panel.locator('.wfa-template-review')
      await review.getByLabel(lang==='es'?'Categoría':'Category',{exact:true}).selectOption('Barber')
      await review.getByLabel(lang==='es'?'Estilo visual':'Visual style',{exact:true}).selectOption('Minimal')
+     const save=review.getByRole('button',{name:lang==='es'?'Guardar configuración':'Save configuration',exact:true})
+     assert.equal(await review.locator('[name=rights],[name=rightsReference],[name=decision],[name=reviewCompleted],[name=note]').count(),0)
+     assert.doesNotMatch(await review.innerText(),/derechos|licencia|rights|licen[cs]e/i)
+     await save.click()
+     await review.getByRole('alert').filter({hasText:lang==='es'?'Selecciona al menos una sección.':'Select at least one section.'}).waitFor()
+     assert.equal(fixtureReview,null)
      await review.getByRole('checkbox',{name:lang==='es'?'Portada':'hero',exact:true}).check()
      await review.getByRole('checkbox',{name:lang==='es'?'Galería':'gallery',exact:true}).check()
-     await review.getByLabel(lang==='es'?'Derechos de uso':'Usage rights',{exact:true}).selectOption('owned')
-     await review.getByLabel(lang==='es'?'Referencia de licencia o autorización (sin credenciales)':'License or authorization reference (no credentials)',{exact:true}).fill('Fixture rights reference')
-     await review.getByLabel(lang==='es'?'Decisión':'Decision',{exact:true}).selectOption('ready_for_conversion')
-     await review.getByLabel(lang==='es'?'Nota de revisión':'Review note',{exact:true}).fill('Fixture reviewed; conversion pending.')
-     await review.getByRole('checkbox',{name:/Confirmo la revisión|I confirm the review/}).check()
-     await review.getByRole('button',{name:lang==='es'?'Guardar revisión':'Save review',exact:true}).click()
-     await review.getByRole('status').filter({hasText:lang==='es'?'Revisión guardada. El archivo sigue en cuarentena.':'Review saved. The file remains quarantined.'}).waitFor()
+     await save.press('Enter')
+     await review.getByRole('status').filter({hasText:lang==='es'?'Configuración guardada.':'Configuration saved.'}).waitFor()
+     await review.locator('.wfa-template-adaptation').waitFor()
+     assert.equal(await save.isDisabled(),true)
      assert.equal(fixtureReview.runtimeEligible,false)
-     await review.getByRole('button',{name:lang==='es'?'Cerrar revisión':'Close review',exact:true}).click()
-     await panel.getByRole('button',{name:lang==='es'?'Revisar archivo':'Review archive',exact:true}).click()
-     await review.getByText(lang==='es'?'Estado de revisión: Listo para conversión':'Review status: Ready for conversion',{exact:true}).waitFor()
+     await review.getByRole('button',{name:lang==='es'?'Cerrar configuración':'Close configuration',exact:true}).click()
+     await panel.getByRole('button',{name:lang==='es'?'Configurar plantilla':'Configure template',exact:true}).click()
+     await review.getByText(lang==='es'?'Plantilla configurada':'Template configured',{exact:true}).waitFor()
      await review.getByRole('button',{name:lang==='es'?'Ver adaptaciones':'View adaptations',exact:true}).click()
      const adaptation=review.locator('.wfa-template-adaptation')
      await adaptation.getByLabel(lang==='es'?'Plantilla base nativa':'Native base template',{exact:true}).selectOption('northline-barber')
@@ -193,13 +196,17 @@ try{
      await frame.locator('[data-template-composition-resource="gallery-luxury-image-motion-v1"]').waitFor()
      assert.equal(fixtureAdaptation.runtimeEligible,false)
      const release=adaptation.locator('.wfa-template-release')
-     for(const [esLabel,enLabel] of [['Aprobar versión revisada','Approve reviewed version'],['Activar versión aprobada','Activate approved version'],['Desactivar versión','Deactivate version']]){
-      await release.getByRole('radio',{name:lang==='es'?esLabel:enLabel,exact:true}).check()
-      await release.getByRole('checkbox',{name:/Confirmo esta decisión|I confirm this decision/}).check()
-      await release.getByRole('button',{name:lang==='es'?'Registrar decisión':'Save decision',exact:true}).click()
-      await release.getByRole('status').filter({hasText:lang==='es'?'Decisión registrada.':'Decision saved.'}).waitFor()
-     }
-     assert.equal(fixtureRelease.revision,3);assert.equal(fixtureRelease.activeVersion,null);assert.equal(fixtureRelease.runtimeEligible,false)
+     await release.getByText(lang==='es'?'Sin versión activa':'No active version',{exact:true}).waitFor()
+     assert.equal(fixtureRelease.revision,0)
+     assert.equal(await release.locator('input').count(),0)
+     assert.doesNotMatch(await release.innerText(),/aprob|approv|confirm/i)
+     const activate=release.getByRole('button',{name:lang==='es'?'Activar para Factory AI':'Activate for Factory AI',exact:true})
+     await activate.press('Enter')
+     await release.getByRole('status').filter({hasText:lang==='es'?'Versión activada.':'Version activated.'}).waitFor()
+     assert.equal(fixtureRelease.revision,1);assert.equal(fixtureRelease.activeVersion,fixtureAdaptation.id)
+     await release.getByRole('button',{name:lang==='es'?'Desactivar versión':'Deactivate version',exact:true}).click()
+     await release.getByRole('status').filter({hasText:lang==='es'?'Versión desactivada.':'Version deactivated.'}).waitFor()
+     assert.equal(fixtureRelease.revision,2);assert.equal(fixtureRelease.activeVersion,null);assert.equal(fixtureRelease.runtimeEligible,false)
      assert.equal(await panel.getByRole('button',{name:/publish|publicar|approve|aprobar/i}).count(),0)
     }
    }

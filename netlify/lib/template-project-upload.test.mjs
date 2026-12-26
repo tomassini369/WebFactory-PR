@@ -139,21 +139,21 @@ test('a static ZIP previously archived as one blob can also be submitted in proj
  assert.equal(rows.size,2);
  assert.deepEqual(Buffer.from(await (await readOriginal(store,report.sha256)).arrayBuffer()),source);
 });
-test('only the approved and active native adaptation reaches the Factory AI and MCP catalog',async()=>{
+test('only the active native adaptation reaches the Factory AI and MCP catalog',async()=>{
  const {store}=storage(),deps={enabled:true,getStore:()=>store};
  const {id}=(await sendOriginal(store,project())).result.import;
  const list=async()=>(await listApprovedTemplateRecipes({},deps)).recipes;
  assert.deepEqual(await list(),[]);
- await saveTemplateReview(store,id,{revision:0,name:'Fixture',category:'Barber',style:'Luxury',sections:['gallery'],decision:'ready_for_conversion',rights:'owned',rightsReference:'Synthetic fixture',note:'Local fixture only',reviewCompleted:true},admin);
+ await saveTemplateReview(store,id,{revision:0,name:'Fixture',category:'Barber',style:'Luxury',sections:['gallery']},admin);
  const {adaptation}=await createTemplateAdaptation(store,id,{reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[{slot:'gallery',resourceId:'gallery-luxury-image-motion-v1',sourceTemplateSlug:'isla-living'}]},admin);
- const release=(action,revision)=>changeTemplateRelease(store,id,{action,version:adaptation.id,reviewRevision:1,revision,confirmed:true},admin);
- await release('approve',0);assert.deepEqual(await list(),[]);
- await release('activate',1);
+ const release=(action,revision)=>changeTemplateRelease(store,id,{action,version:adaptation.id,reviewRevision:1,revision},admin);
+ assert.deepEqual(await list(),[]);
+ await release('activate',0);
  const offered=(await list()).map(describeApprovedTemplateRecipe);
  assert.equal(offered.length,1);assert.equal(offered[0].sections[0].motionPreset,'gallery-image-reveal-v1');
  assert.doesNotMatch(JSON.stringify(offered),/node_modules|App.tsx|Local fixture|vite.config/);
  const select=()=>selectOfferedTemplateRecipe({recipeRef:offered[0].reference},offered,{resolve:ref=>resolveApprovedTemplateRecipe(ref,deps)});
  assert.equal((await select()).sourceBehavior,'not_imported');
- await release('deactivate',2);assert.deepEqual(await list(),[]);
+ await release('deactivate',1);assert.deepEqual(await list(),[]);
  await assert.rejects(select(),{status:409});
 });

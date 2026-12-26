@@ -11,6 +11,7 @@ import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.m
 import {createProjectUploadHandler} from '../netlify/functions/admin-template-project-upload.mjs'
 import {createTemplateImportHandler} from '../netlify/functions/admin-template-imports.mjs'
 import {processProjectUpload} from '../netlify/lib/template-project-upload.mjs'
+import {listApprovedTemplateRecipes} from '../netlify/lib/approved-template-resources.mjs'
 import {readOriginal} from '../netlify/lib/template-original.mjs'
 import {PROJECT_LIMITS,prepareTemplateProject} from '../shared/template-project-zip.mjs'
 
@@ -46,7 +47,7 @@ try{
   try{
    if(name==='admin-template-project-upload'||name==='admin-template-imports'){
     const request=new Request(url,{method:req.method(),headers:req.headers(),body:req.postDataBuffer()})
-    if(req.method()==='PATCH')chunkCount++
+    if(name==='admin-template-project-upload'&&req.method()==='PATCH')chunkCount++
     const response=await (name==='admin-template-imports'?imports:project)(request)
     const json=await response.json()
     assert.ok(response.ok,JSON.stringify(json))
@@ -74,7 +75,7 @@ try{
  await panel.locator('input[type=file]').setInputFiles(path||{name:sourceName,mimeType:'application/zip',buffer:bytes})
  await panel.locator('.wf-liquid-upload[data-phase=selected]').waitFor()
  assert.equal(await control.locator('[data-part=badgeText]').textContent(),'ZIP')
- await panel.getByRole('button',{name:'Send to quarantine'}).click()
+ await panel.getByRole('button',{name:'Save ZIP'}).click()
  await page.waitForFunction(()=>{
   const root=document.querySelector('.wfa-template-import .wf-liquid-upload')
   const pct=root.querySelector('[data-part=pct]')
@@ -103,6 +104,35 @@ try{
  const reference='/design-preview/upload/index.html'
  const known=digest==='7a19d64c1d2e8dad20c9d29c12c4d66e4aaa271bae8a4f7eb50c9fe7ce6d6f09'
  assert.equal(await panel.locator('a[href="'+reference+'"]').count(),known?1:0)
+ // Verify the actual private API, with a synthetic native mapping kept only
+ // in this test's in-memory store. No source file is loaded by Factory AI.
+ const catalog=async()=>(await listApprovedTemplateRecipes({},{enabled:true,getStore:()=>store})).recipes
+ await panel.getByRole('button',{name:'Configure template',exact:true}).click()
+ const config=panel.locator('.wfa-template-review')
+ await config.getByLabel('Category',{exact:true}).selectOption('Barber')
+ await config.getByLabel('Visual style',{exact:true}).selectOption('Minimal')
+ await config.getByRole('checkbox',{name:'gallery',exact:true}).check()
+ assert.doesNotMatch(await config.innerText(),/rights|license|approve/i)
+ await config.getByRole('button',{name:'Save configuration',exact:true}).click()
+ const adaptation=config.locator('.wfa-template-adaptation')
+ await adaptation.getByLabel('Native base template',{exact:true}).selectOption('northline-barber')
+ await adaptation.getByLabel('Variant for gallery',{exact:true}).selectOption('gallery-luxury-image-motion-v1|isla-living')
+ await adaptation.getByRole('button',{name:'Create version and preview',exact:true}).click()
+ const release=adaptation.locator('.wfa-template-release')
+ const activate=release.getByRole('button',{name:'Activate for Factory AI',exact:true})
+ await activate.waitFor()
+ assert.deepEqual(await catalog(),[])
+ assert.equal(await release.locator('input').count(),0)
+ await activate.click()
+ await release.getByText('Version activated.',{exact:true}).waitFor()
+ const active=await catalog()
+ assert.equal(active.length,1);assert.equal(active[0].sourceBehavior,'not_imported')
+ assert.equal(rows.get('releases/'+digest+'.json').data.revision,1)
+ await release.getByRole('button',{name:'Deactivate version',exact:true}).click()
+ await release.getByText('Version deactivated.',{exact:true}).waitFor()
+ assert.deepEqual(await catalog(),[])
+ assert.ok(bytes.equals(Buffer.from(await (await readOriginal(store,digest)).arrayBuffer())))
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)
  // Exercise the fixed, reviewed preview build in its own sandbox. Neither
  // the user-selected ZIP nor an uploaded JavaScript module is served here.
  const demo=await browser.newPage({viewport:{width,height:950},hasTouch:true})

@@ -6,8 +6,8 @@ The original spring geometry, SVG layers, file card, progress ride, green
 finish, tick, bubbles and error states are retained. Names and styles are
 scoped; native input names, accepted types, multiple-selection, labels,
 and existing storage/authorization flows remain. The original ZIP and its
-bundled dependencies are not committed. Confirm distribution/usage rights
-before production release; the supplied README did not state a license.
+bundled dependencies are not committed. The supplied README did not state
+a license. The library collects no license declarations or evidence of ownership.
 
 The same component covers the administrative library, business builder,
 visual editor, catalog/employee/media uploads, profile and wallpaper,
@@ -31,15 +31,30 @@ timer declares success; a verified application result does.
   accepted that archive under the project profile.
 - Browser admin QA checks the scoped component, light/dark icon contrast,
   native picker, selected and successful states, binary transport,
-  no overflow and existing template review/release in Chromium and WebKit.
+  no overflow and template configuration and activation in Chromium and WebKit.
 - In an isolated deploy preview, sign in as platform administrator,
   import the original ZIP (not production), confirm its retained file counts
   and quarantine status, inspect its inventory, cancel an incomplete transfer,
-  retry, verify deduplication and review. Check the actual animation
+  retry and verify deduplication and the inventory. Check the actual animation
   with normal/reduced motion and portrait/desktop. Confirm real uploads for
   a small image, a larger media file and a failed request; validate the
   existing destinations and no payment, publishing or permission changes.
 - Deployment must remain preview-only until QA and explicit approval.
+
+### Administrative ZIP workflow
+
+1. Save a ZIP. Check that the original remains byte-for-byte intact and that
+   its inventory opens without a licensing prompt or review checklist.
+2. In the isolated browser test, select a native category, style and section.
+   Save the configuration and create a preview. Verify the catalog stays empty.
+3. Activate the preview in one request. Verify the catalog offers only the
+   selected native mapping and deactivation removes it from new selections.
+   Repeat with a prior record to check that private references remain hidden.
+4. Verify missing sections, stale revisions, corrupt archives, unauthorized
+   requests and foreign origins still fail. Check the original again.
+5. The design audit reported the same 38 findings across the existing app,
+   with none in the four template import components. The existing layout,
+   theme controls and motion settings remain in place.
 
 ### Follow-up regression repair (PR #175)
 

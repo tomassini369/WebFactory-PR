@@ -170,11 +170,11 @@ async function approvedRecipeFixture(t){
  const source=Buffer.from('UEsDBBQAAAAIADurmF3lJciIJwAAADAAAAAKAAAAaW5kZXguaHRtbLNRTMlPLqksSFXIKMnNsbOBkEn5KZV2bpkVJaVFqTb6YJ6NPlgKAFBLAQIUAxQAAAAIADurmF3lJciIJwAAADAAAAAKAAAAAAAAAAAAAACAAQAAAABpbmRleC5odG1sUEsFBgAAAAABAAEAOAAAAE8AAAAAAA==','base64');
  const report=inspectTemplateArchive(source),id=report.sha256,store=templateImportStore(),actor={id:'fixture-admin'};
  f.rows.set(store.name+'/archives/'+id+'.zip',{data:Uint8Array.from(source).buffer,metadata:{...report,status:'quarantined'},etag:'fixture-source'});
- await saveTemplateReview(store,id,{revision:0,name:'Fixture',category:'Barber',style:'Luxury',sections:['gallery'],decision:'ready_for_conversion',rights:'owned',rightsReference:'Fixture ownership',note:'Fixture review',reviewCompleted:true},actor);
+ await saveTemplateReview(store,id,{revision:0,name:'Fixture',category:'Barber',style:'Luxury',sections:['gallery']},actor);
  const adaptation=await createTemplateAdaptation(store,id,{reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[{slot:'gallery',resourceId:'gallery-luxury-image-motion-v1',sourceTemplateSlug:'isla-living'}]},actor);
  const version=adaptation.adaptation.id;
- const release=(action,revision,selected=version)=>changeTemplateRelease(store,id,{action,version:selected,revision,reviewRevision:1,confirmed:true},actor);
- await release('approve',0);await release('activate',1);
+ const release=(action,revision,selected=version)=>changeTemplateRelease(store,id,{action,version:selected,revision,reviewRevision:1},actor);
+ await release('activate',0);
  return {...f,release,sourceId:id,templateStore:store,templateActor:actor,recipeRef:'native:'+id+':'+version,request:new Request('https://webfactorypr.com/mcp')};
 }
 test('approved native recipe requires exact chat confirmation and produces a verified design-only receipt',async t=>{
@@ -205,7 +205,7 @@ test('withdrawn approved recipe cannot be confirmed or applied after confirmatio
  const f=await approvedRecipeFixture(t),input={revision:1,recipeRef:f.recipeRef,design:{}};
  const prepare=()=>prepareProposal(f.grant,f.user,{operation:'redesign',input,requestId:crypto.randomUUID()},'https://webfactorypr.com');
  const pending=await prepare(),confirmed=await prepare();await confirmExecutableProposal(confirmed.id,f.user,confirmed.requiredConfirmation);
- await f.release('deactivate',2);
+ await f.release('deactivate',1);
  await assert.rejects(confirmExecutableProposal(pending.id,f.user,pending.requiredConfirmation),{status:409});
  await assert.rejects(executeConfirmedProposal(confirmed.id,f.user,f.grant),{status:409});
  assert.equal((await getClientSite(f.site.siteId)).revision,1);
@@ -217,7 +217,7 @@ test('approved recipe withdrawn after the execution claim fails closed with an a
  const proto=Object.getPrototypeOf(clientOAuthStore()),original=proto.setJSON;let withdrawn=false;
  t.mock.method(proto,'setJSON',async function(k,data,opts){
   const result=await original.call(this,k,data,opts);
-  if(!withdrawn&&k.startsWith('chatgpt/audit/')&&data.result==='started'){withdrawn=true;await f.release('deactivate',2);}
+  if(!withdrawn&&k.startsWith('chatgpt/audit/')&&data.result==='started'){withdrawn=true;await f.release('deactivate',1);}
   return result;
  });
  const result=await executeConfirmedProposal(p.id,f.user,f.grant);
@@ -245,7 +245,7 @@ test('MCP history restores composition-only changes and the exact earlier palett
  const first=await getClientSite(f.site.siteId);assert.equal(first.design.composition.selections.length,1);
  const secondRecipe=await createTemplateAdaptation(f.templateStore,f.sourceId,{reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[]},f.templateActor);
  const version=secondRecipe.adaptation.id;
- await f.release('approve',2,version);await f.release('activate',3,version);
+ await f.release('activate',1,version);
  const two=await confirmedRecipe(f,'native:'+f.sourceId+':'+version,2);
  const second=await getClientSite(f.site.siteId);assert.equal(second.design.composition,undefined);
  assert.equal(second.design.templateSlug,first.design.templateSlug);assert.equal(second.design.style,first.design.style);

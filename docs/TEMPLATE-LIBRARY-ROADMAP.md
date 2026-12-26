@@ -61,22 +61,21 @@ the candidate's existing workflows, tests and unrelated changes.
   expansion ratio and processing time; reject traversal, symlinks, executable
   configuration, untrusted network requests and secret files. No auto execution,
   dependency installation, server-side evaluation or public serving of raw source.
-  Review licenses, compile/convert in isolated authorized worker with no tenant
-  credentials; only approved versioned data/component outputs reach the runtime.
-  Show status, reports, preview, approval, activation, rollback and deactivation.
+  Process the ZIP in isolation without tenant credentials. Only active, validated
+  native adaptations are available for selection. Show the inventory, preview,
+  activation, rollback and deactivation in the private library.
   **Intake implemented:** Control Center → Resources → Template library.
   A platform administrator can upload a conventional static-site ZIP to a
   private, deploy-scoped (preview) or site-scoped (production) quarantine.
   The original bytes and bounded metadata are saved atomically under a SHA-256
   reference; duplicate content is idempotent. The UI lists inspected counts,
-  entry point, size, timestamp and pending-review state; it never loads source.
+  entry point, size and timestamp. It never loads source code.
   Initial limits: 3 MiB ZIP, 12 MiB expanded, 4 MiB per file, 150 entries,
   100:1 expansion ratio and bounded inspection time. Only a root index.html
   or one enclosing folder is supported. Known external URL/network-call and
   secret patterns, unsafe paths, links, executable configuration and unsupported
-  extensions or ZIP constructs are rejected before storage. Inspection is not
-  a security proof; no source may execute or become a candidate until a separate
-  isolated conversion, license and runtime approval gate is implemented.
+  extensions or ZIP constructs are rejected before storage. The source remains
+  isolated even after a native adaptation becomes available to Factory AI.
   **Expanded project intake** accepts React, Vite or static projects with an
   index.html file. ZIPs above the static limit use the project route. The
   browser checks the directory, hashes the entire ZIP and sends its original
@@ -95,43 +94,38 @@ the candidate's existing workflows, tests and unrelated changes.
   dependencies are opaque and must be treated as untrusted.
   Project review supports JSX/TSX and inert package manifests. The server
   never installs or executes the uploaded project. Factory AI and MCP may
-  use only a reviewed, approved and active native adaptation.
-  **Review implemented:** Select Review archive in the same console. The
-  server verifies the ZIP digest and returns file paths, sizes, kinds and
-  heuristic animation/interaction hints only, without sending executable
-  content. Record a name, native category, visual style, candidate sections,
-  ownership/license reference, notes and a decision. Ready for conversion
-  requires explicitly documented rights and completed review; it is not
-  runtime approval. Separate quarantine review records enforce revision CAS,
-  retain ten prior decisions and never modify the immutable archive or native
-  registry. The source remains quarantined for every decision.
-  **Native adaptation implemented:** A reviewed, rights-cleared archive can
-  be mapped manually to a native base and supported, classified section
-  variants. A data-only candidate is versioned by SHA-256 of its exact recipe
-  (including registry and review revisions) in the private quarantine store.
-  Duplicates return the same version. The console lists versions and can
-  look up any exact reference; a new/rejected review makes prior versions
-  stale. The shared storefront iframe preview uses native demo content,
-  never imported code, assets, commerce configuration or behavior. It
-  supports mobile/tablet/desktop and reports independently mapped and unmapped
-  sections. **Administrative activation implemented:** for each quarantine
-  archive, an administrator can explicitly approve a reviewed native recipe,
-  designate one approved version as privately active, roll back to the
-  previous approved version, deactivate or revoke an approval. A single
-  CAS-protected release record retains the last 20 decisions with actor hashes;
-  only exact validated candidate references are accepted. Renewing or
-  withdrawing rights invalidates all approvals from the prior review.
-  Activation does not modify a raw source or public renderer registry. The
-  administrative record is not runtime authority (runtimeEligible=false).
-  **Approved native selection implemented in isolated Deploy Previews:**
-  the server validates the current rights review, immutable recipe and active
+  use only an active native adaptation.
+  **Configuration implemented.** Select Configure template in the same console.
+  The server verifies the ZIP digest and returns paths, sizes, kinds and
+  animation or interaction hints without serving executable content. Save
+  the name, category, visual style and sections to open the adaptation editor.
+  Uploads and configurations make no ownership or licensing declarations.
+  The server checks the current revision and retains ten previous revisions.
+  Existing drafts and withdrawn versions stay inactive. Old references remain
+  private. Saving a configuration never modifies an archive or native registry.
+  **Native adaptation implemented.** Map a configured template to a native
+  base and supported section variants. A data-only candidate is versioned by
+  SHA-256 of its exact recipe, including registry and configuration revisions.
+  Duplicates return the same version. The console lists versions and supports
+  lookup by exact reference. A configuration change makes prior versions
+  stale. The shared storefront preview uses native demo content and shows
+  which sections are mapped on mobile, tablet and desktop.
+  **Administrative activation implemented.** Select Activate for Factory AI
+  from the native preview to switch versions in one request. Administrators
+  can restore the previous version or deactivate the current one. The private
+  record tracks active and rollback versions with a revision check on every
+  write and an audit trail of the last 20 events. Version 1 records remain
+  readable. Only an existing active pointer carries over and unused approvals
+  never activate versions. Version 2 stores no approval list. Activation keeps
+  the original ZIP private and does not publish pages.
+  **Native selection implemented in isolated Deploy Previews.** The server
+  validates the current configuration, immutable recipe and active
   release pointer before listing or resolving a reference. The model receives
   only code-owned base names, classifications, section descriptors and exact
-  opaque references, not administrator notes, content, rights records, or
-  assets. Discovery is bounded (up to 8 release checks and 24 keys per page);
+  opaque references. Archive content and private records are excluded. Discovery is bounded (up to 8 release checks and 24 keys per page);
   MCP exposes category filtering and continuation even for an empty page.
   The Factory AI stream and JSON editor validate the offered reference again
-  after inference. Approved selection is design-only; the Builder keeps all
+  after inference. Selection affects design only. The Builder keeps all
   other state unchanged and renders the native snapshot. Process separately
   supplied content in normal conversational turns. Existing reviewed native
   publication flow still applies; no automatic publication or payment. A
@@ -140,7 +134,7 @@ the candidate's existing workflows, tests and unrelated changes.
   Production is OFF until explicit future rollout with
   WEBFACTORY_APPROVED_TEMPLATE_RECIPES=true (false also disables preview).
   **MCP discovery/preview implemented:** wf_template_resources lists native
-  resources and active approved recipes with existing website authorization;
+  resources and active native recipes with existing website authorization;
   wf_preview_redesign accepts exactly one recipeRef or its existing edit
   input. Both are read-only and the preview returns configuration, not a
   rendered website. The existing wf_redesign accepts the exact recipeRef,
