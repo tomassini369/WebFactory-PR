@@ -9,6 +9,7 @@ import {BUSINESS_WEEK} from '../shared/business-hours.mjs'
 import {readFactoryReply} from '../shared/factory-stream.mjs'
 import factoryBrand from './factory-ai-welcome.jpeg'
 import './factory-ai.css'
+import FactoryPhoto,{canEdit} from './FactoryPhoto'
 import FactoryViewControls,{FactoryActionButton} from './FactoryViewControls'
 
 type Lang='es'|'en'
@@ -75,6 +76,17 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
  const [finalizing,setFinalizing]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[review,setReview]=useState(false),[view,setView]=useState<'split'|'chat'|'preview'>('split')
  const [attachments,setAttachments]=useState<LocalAsset[]>([])
+ const [editor,setEditor]=useState(false)
+ const [suggested,setSuggested]=useState<{url:string;subject:string}>()
+ const hasPhotos=attachments.some(a=>canEdit(a.file))
+ useEffect(()=>{
+  if(!hasPhotos)return
+  const controller=new AbortController()
+  fetch('/.netlify/functions/factory-photo',{signal:controller.signal,cache:'no-store'})
+   .then(async res=>{const ok=res.ok&&(await res.json()).code==='capability';if(!controller.signal.aborted)setEditor(ok)})
+   .catch(()=>{if(!controller.signal.aborted)setEditor(false)})
+  return ()=>controller.abort()
+ },[fetch,hasPhotos])
  const [questions,setQuestions]=useState<string[]>([])
  const [narrow,setNarrow]=useState(()=>window.matchMedia('(max-width: 767px)').matches)
  useEffect(()=>{const media=window.matchMedia('(max-width: 767px)');const sync=()=>setNarrow(media.matches);sync();media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync)},[])
@@ -110,7 +122,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
   assets.current.push(...newAssets);setAttachments(rows=>[...rows,...newAssets])
   // Carry unassigned media into follow-up turns; stable indexes identify files only within this request.
   const turnAssets=[...newAssets,...attachments].slice(0,10)
-  const visualAssets=new Set(turnAssets.filter(a=>['image/png','image/jpeg','image/webp'].includes(a.file.type)).slice(0,2))
+  const visualAssets=new Set(turnAssets.filter(a=>canEdit(a.file)).slice(0,5))
   if(!message&&!files.length)return
   const outgoing={role:'user' as const,text:[message,...files.map(f=>'📎 '+f.name)].filter(Boolean).join('\n')}
   addMessage(outgoing);setError('');setProvisional(null)
@@ -121,12 +133,15 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
    // Configuration, metadata, and small image previews; no account tokens or original uploads.
    const {logo,hero,gallery,galleryAssets,logoAssetKey,heroAssetKey,...business}=draft.business
    const result=await fetch('/api/builder-ai',{method:'POST',headers:{'Content-Type':'application/json','Accept':'text/event-stream'},signal:controller.signal,body:JSON.stringify({mode:'conversation',prompt:message||t('Revisa los archivos adjuntos según el tipo disponible y pregúntame cómo utilizarlos.','Review the attached files according to their supported type and ask how to use them.'),history:messages.slice(-24),attachments:await Promise.all(turnAssets.map(async asset=>({name:asset.file.name,type:asset.file.type,preview:visualAssets.has(asset)?await imagePreview(asset.file):undefined,document:asset.file.type.startsWith("text/")?(await asset.file.text()).slice(0,12000):undefined}))),current:{business,design:draft.design,features:draft.features,hours:draft.hours,payments:{methods:draft.payments.methods,productPayment:draft.payments.productPayment,bookingPayment:draft.payments.bookingPayment,bookingDepositPercent:draft.payments.bookingDepositPercent,sendCustomerReceipt:draft.payments.sendCustomerReceipt,allowTips:draft.payments.allowTips},policies:draft.business.policies,catalog:draft.catalog.map(({image,imageAssetKey,...item})=>item),team:draft.team.map(({photoUrl,photoAssetKey,...member})=>member),music:draft.music?.tracks.map(({id,title})=>({id,title}))}})})
-   const proposal:Proposal=await readFactoryReply(result,part=>{if(!controller.signal.aborted)setProvisional(part)})
+   const proposal:Proposal & {photoSubject?:{index:number;subject:string}}=await readFactoryReply(result,part=>{if(!controller.signal.aborted)setProvisional(part)})
    if(controller.signal.aborted)throw Error('FACTORY_CANCELLED')
    let next=applyFactoryProposal(stateRef.current,proposal,lockedEmail,true)
    for(const target of proposal.clearMediaTargets||[])next=clearMedia(next,target)
    const assigned=new Set<string>(),unapplied:string[]=[]
-   for(const assignment of proposal.mediaAssignments||[]){const asset=turnAssets[assignment.index];if(!asset||assigned.has(asset.url))continue;const updated=assignAsset(next,asset,assignment.target);if(updated!==next){next=updated;assigned.add(asset.url)}else unapplied.push(asset.file.name)}
+   const suggestion=proposal.photoSubject
+   const source=suggestion&&turnAssets[suggestion.index]
+   if(suggestion&&source&&canEdit(source.file))setSuggested({url:source.url,subject:suggestion.subject})
+   for(const assignment of proposal.mediaAssignments||[]){const asset=turnAssets[assignment.index];if(asset===source)continue;if(!asset||assigned.has(asset.url))continue;const updated=assignAsset(next,asset,assignment.target);if(updated!==next){next=updated;assigned.add(asset.url)}else unapplied.push(asset.file.name)}
    const processedDocuments=new Set(turnAssets.filter(row=>row.file.type.startsWith('text/')).map(row=>row.url))
    setAttachments(rows=>rows.filter(row=>!assigned.has(row.url)&&!processedDocuments.has(row.url)))
    const before=stateRef.current
@@ -209,6 +224,17 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
      {messages.map((row,i)=><div className={'factory-message '+row.role} key={i}><span className="factory-author">{row.role==='assistant'?'Factory AI':t('Tú','You')}</span><p>{row.text}</p>{row.status&&<small>{row.status}</small>}</div>)}
      {busy&&provisional&&<div className="factory-message assistant factory-provisional" aria-hidden="true" lang={provisional.language}><span className="factory-author">Factory AI</span><p>{provisional.text}</p></div>}
      {!!attachments.length&&<div className="factory-attachments"><strong>{t('Asignar archivos','Assign files')}</strong>{attachments.map(asset=><div className="factory-attachment" key={asset.url}>{asset.file.type.startsWith("image/")?<img src={asset.url} alt=""/>:<span aria-hidden="true">♫</span>}<span>{asset.file.name}</span>{asset.file.type.startsWith('text/')?<small>{t('Texto para analizar','Text for analysis')}</small>:<select disabled={busy||review} value="" aria-label={t('Destino del archivo','File destination')} onChange={e=>assign(asset,e.target.value)}><option value="">{t('Usar como…','Use as…')}</option>{asset.file.type==='audio/mpeg'?<option value="music" disabled={!siteCanPublishMusic(state)}>{t('Reproductor (Artist/DJ)','Music player (Artist/DJ)')}</option>:<><option value="logo">Logo</option><option value="hero">{t('Portada','Cover')}</option><option value="gallery">{t('Galería','Gallery')}</option>{state.catalog.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}{state.team.map(member=><option key={member.id} value={'employee:'+member.id}>{member.name}</option>)}{state.music?.tracks.map(track=><option key={track.id} value={'cover:'+track.id}>{t('Portada: ','Cover: ')+track.title}</option>)}</>}</select>}<button disabled={busy||review} aria-label={t('Quitar archivo','Remove file')} onClick={()=>setAttachments(rows=>rows.filter(row=>row.url!==asset.url))}>×</button></div>)}</div>}
+     {editor&&hasPhotos&&!review&&<div className="factory-attachments">{attachments.filter(a=>canEdit(a.file)).map(asset=>
+      <FactoryPhoto key={asset.url} source={asset} disabled={busy||blocked} es={es} suggestion={suggested?.url===asset.url?suggested.subject:''} accept={file=>{
+       if(attachments.length>=10||assets.current.length>=100||assets.current.reduce((n,a)=>n+a.file.size,file.size)>80*1024*1024){
+        setError(t('Retira archivos pendientes o revisa el límite de la sesión.','Remove pending files or check the session limit.'));return false
+       }
+       const cutout={file,url:URL.createObjectURL(file)}
+       assets.current.push(cutout);setAttachments(rows=>[cutout,...rows]);setError('')
+       addMessage({role:'assistant',text:t('El recorte está listo. Elige dónde usarlo o indícamelo en el chat.','Your cutout is ready. Choose a destination or tell me where to use it.')})
+       return true
+      }}/>
+     )}</div>}
      {state.features.bookings&&state.business.name&&!review?<div className="factory-attachments">
        <button disabled={busy} onClick={()=>{setScheduleDays(BUSINESS_WEEK.filter(day=>state.hours[day.es]?.enabled).map(day=>day.es));setScheduleOpen(value=>!value)}} aria-expanded={scheduleOpen}>{t('Configurar horario colectivo','Set business-wide hours')}</button>
        {scheduleOpen&&<div className="factory-schedule"><p>{t('Los empleados sin horario propio heredan este horario.','Employees without their own schedule inherit these hours.')}</p><div className="factory-schedule-presets" role="group" aria-label={t('Selección de días','Day selection')}><button type="button" onClick={()=>setScheduleDays(BUSINESS_WEEK.filter(day=>day.es!=='Sábado'&&day.es!=='Domingo').map(day=>day.es))}>{t('Lun–Vie','Mon–Fri')}</button><button type="button" onClick={()=>setScheduleDays(BUSINESS_WEEK.filter(day=>day.es!=='Domingo').map(day=>day.es))}>{t('Lun–Sáb','Mon–Sat')}</button><button type="button" onClick={()=>setScheduleDays(BUSINESS_WEEK.map(day=>day.es))}>{t('Todos','All days')}</button></div><div className="factory-days">{BUSINESS_WEEK.map(day=><label key={day.es}><input type="checkbox" checked={scheduleDays.includes(day.es)} onChange={e=>setScheduleDays(rows=>e.target.checked?[...rows,day.es]:rows.filter(x=>x!==day.es))}/>{es?day.es:day.en}</label>)}</div><div className="factory-time"><label>{t('Apertura','Opening')}<input type="time" value={scheduleStart} onChange={e=>setScheduleStart(e.target.value)}/></label><label>{t('Cierre','Closing')}<input type="time" value={scheduleEnd} onChange={e=>setScheduleEnd(e.target.value)}/></label></div><button disabled={!scheduleDays.length||!scheduleStart||!scheduleEnd||scheduleStart>=scheduleEnd||busy} onClick={changeSchedule}>{t('Aplicar horario','Apply hours')}</button></div>}

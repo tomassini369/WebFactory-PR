@@ -1,0 +1,80 @@
+import {useEffect,useRef,useState} from 'react'
+import {useWorkspaceFetch,type WorkspaceFetch} from './training/workspace-services'
+import './factory-photo.css'
+
+const endpoint='/.netlify/functions/factory-photo'
+export const canEdit=(file:File)=>['image/jpeg','image/png','image/webp'].includes(file.type)
+
+async function isolate(fetch:WorkspaceFetch,file:File,subject:string,signal:AbortSignal){
+ const key=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
+ const headers={'X-Photo-Key':key}
+ const form=new FormData()
+ form.set('subject',subject)
+ form.set('photo',file)
+ const check=async(r:Response)=>{
+  if(!r.ok)throw Error(r.status===429?'limit':(await r.json().catch(()=>null))?.code||'failed')
+  return r
+ }
+ try{
+  await check(await fetch(endpoint,{method:'POST',headers,body:form,signal}))
+  await check(await fetch(endpoint+'-background',{method:'POST',headers,signal}))
+  for(let i=0;i<65;i++){
+   await new Promise(resolve=>setTimeout(resolve,3000))
+   signal.throwIfAborted()
+   const response=await check(await fetch(endpoint,{headers,signal,cache:'no-store'}))
+   if(response.status===202)continue
+   const blob=await response.blob()
+   if(blob.type!=='image/webp'||!blob.size)throw Error('failed')
+   return new File([blob],file.name.replace(/\.[^.]+$/,'')+'-cutout.webp',{type:blob.type})
+  }
+  throw Error('timeout')
+ }finally{
+  void fetch(endpoint,{method:'DELETE',headers,keepalive:true}).catch(()=>{})
+ }
+}
+
+type Props={es:boolean;source:{file:File;url:string};suggestion:string;disabled:boolean;accept:(file:File)=>boolean}
+export default function FactoryPhoto({es,source,suggestion,disabled,accept}:Props){
+ const fetch=useWorkspaceFetch()
+ const t=(a:string,b:string)=>es?a:b
+ const [subject,setSubject]=useState(suggestion)
+ const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [result,setResult]=useState<{file:File;url:string}>()
+ const request=useRef<AbortController|null>(null)
+ useEffect(()=>()=>request.current?.abort(),[])
+ useEffect(()=>()=>{if(result)URL.revokeObjectURL(result.url)},[result])
+ async function start(){
+  if(request.current||!subject.trim())return
+  const controller=new AbortController()
+  request.current=controller
+  setBusy(true);setResult(undefined);setError('')
+  try{
+   const file=await isolate(fetch,source.file,subject.trim(),controller.signal)
+   if(!controller.signal.aborted)setResult({file,url:URL.createObjectURL(file)})
+  }catch(e){
+   if(!controller.signal.aborted){
+    const reason=e instanceof Error?e.message:''
+    setError(reason==='opaque'?t('El resultado no tiene transparencia. Prueba con otra foto.','No transparency detected. Try another photo.'):
+     reason==='limit'?t('Espera un minuto antes de volver a intentar.','Wait a minute before trying again.'):
+     reason==='format'?t('Usa una foto de hasta 25 megapíxeles.','Use a photo up to 25 megapixels.'):
+     t('No se pudo obtener el recorte. Conservamos la foto original.','Cutout unavailable. Your original is unchanged.'))
+   }
+  }finally{request.current=null;setBusy(false)}
+ }
+ return <details className="factory-photo" open={suggestion?true:undefined}>
+  <summary>{t('Recortar con IA','AI cutout')} · {source.file.name}</summary>
+  <div className="factory-photo-pair">
+   <img src={source.url} alt={t('Original','Original')}/>
+   {result&&<img src={result.url} alt={t('Recorte con transparencia','Transparent cutout')}/>}
+  </div>
+  <label>{t('¿Qué quieres conservar?','What should stay?')}
+   <input maxLength={180} value={subject} disabled={busy||disabled} placeholder={t('La empanadilla a la izquierda','The pastry on the left')} onChange={e=>{setSubject(e.target.value);setResult(undefined);setError('')}}/>
+  </label>
+  <small>{t('Envía esta foto a OpenAI mediante Netlify. Consume créditos. Revisa los detalles antes de usar el recorte.','Sends this photo to OpenAI through Netlify. Uses credits. Check details before using the cutout.')}</small>
+  {source.file.size>4194304?<p>{t('Usa una imagen de hasta 4 MiB.','Choose an image up to 4 MiB.')}</p>:
+   busy?<div role="status">{t('Separando el fondo…','Removing background…')} <button type="button" onClick={()=>request.current?.abort()}>{t('Cancelar','Cancel')}</button></div>:
+   result?<button type="button" disabled={disabled} onClick={()=>{if(accept(result.file))setResult(undefined)}}>{t('Añadir recorte al chat','Add cutout to chat')}</button>:
+   <button type="button" disabled={disabled||!subject.trim()} onClick={start}>{t('Quitar fondo','Remove background')}</button>}
+  {error&&<p role="alert">{error}</p>}
+ </details>
+}
