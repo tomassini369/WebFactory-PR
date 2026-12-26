@@ -39,3 +39,26 @@ timer declares success; a verified application result does.
   a small image, a larger media file and a failed request; validate the
   existing destinations and no payment, publishing or permission changes.
 - Deployment must remain preview-only until QA and explicit approval.
+
+### Follow-up regression repair (PR #175)
+
+The first full CI detected four underlying integration issues (five browser jobs
+and the aggregate gate): Builder navigation cancelled an in-flight image upload,
+the native File was cleared before WebKit's request fixture could inspect its
+bytes, decorative upload text polluted implicit file-input labels, and the
+administrative fixture matched the animated filename instead of the stored row.
+The Builder now owns and cancels transfers at the Builder lifetime boundary,
+keeps its publish/new-upload guard active between steps, and the file input
+retains native selection until transfer settlement. Explicit localized names
+match the existing visible field labels; the admin check targets the stored
+list row without weakening the binary transport, review, or release checks.
+The Builder's held-request browser regression also returns to the prior step
+while the transfer is in flight. Production, auth, payments, storage destinations
+and the supplied motion engine are unchanged.
+
+The pinned Modern Web Guidance forms/accessibility guidance was retrieved for
+stable native file labels and actual transfer state. Impeccable's existing
+source audit reported 38 recommendations across the application; no unrelated
+visual redesign was attempted. Local Playwright browser binaries were absent
+and their download was unavailable in this environment, so the unchanged
+Chromium/WebKit suites are required on the new GitHub CI revision.

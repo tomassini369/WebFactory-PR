@@ -80,17 +80,27 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
   const state=transfer??local
   useEffect(()=>engine.current?.setTransfer(state.state,state.progress??null),[state.state,state.progress])
   const change=(event:ChangeEvent<HTMLInputElement>)=>{
-    const file=event.target.files?.[0]
+    const input=event.currentTarget,file=input.files?.[0]
     if(!file)return
     if(!onUpload){onChange?.(event);return}
     if(task.current)return
     const c=new AbortController();task.current=c;setLocal({state:'uploading'})
     onChange?.(event)
-    Promise.resolve().then(()=>onUpload(file,progress=>{if(!c.signal.aborted&&Number.isFinite(progress))setLocal({state:'uploading',progress:Math.min(1,Math.max(0,progress))})},c.signal)).then(ok=>{
-      if(!c.signal.aborted)setLocal({state:ok===true?'success':'error'})
-    },()=>{if(!c.signal.aborted)setLocal({state:'error'})}).finally(()=>{if(task.current===c)task.current=null})
-    // Selecting the same file again is allowed for a real retry.
-    event.target.value=''
+    // Start synchronously so the caller can lock its owning workflow before
+    // the user navigates. Keep the native File selected until the actual
+    // transfer ends (including Safari's File-backed request body).
+    void (async()=>{
+      let ok=false
+      try{ok=await onUpload(file,progress=>{if(!c.signal.aborted&&Number.isFinite(progress))setLocal({state:'uploading',progress:Math.min(1,Math.max(0,progress))})},c.signal)}
+      catch{/* The caller owns detailed error feedback. */}
+      finally{
+        if(task.current===c){
+          task.current=null
+          input.value='' // Allow retrying the same file, only after settlement.
+          if(!c.signal.aborted)setLocal({state:ok===true?'success':'error'})
+        }
+      }
+    })()
   }
   return (
     <span className="wf-liquid-upload-wrap" ref={outer} data-compact={compact} data-transfer={state.state} style={{'--lu-fit':scale,'--lu-hit-height':(44/scale)+'px'} as CSSProperties}>

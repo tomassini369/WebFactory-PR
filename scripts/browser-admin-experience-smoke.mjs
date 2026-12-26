@@ -102,7 +102,7 @@ try{
      }
      assert.equal(fixtureImports,2);assert.equal(await panel.locator('.wfa-template-import-list li').count(),1)
      await panel.getByRole('button',{name:lang==='es'?'Actualizar archivos':'Refresh files',exact:true}).click()
-     await panel.getByText('fixture.zip',{exact:true}).waitFor()
+     await panel.locator('.wfa-template-import-list li').getByText('fixture.zip',{exact:true}).waitFor()
      await panel.locator('details summary').click()
      await panel.getByText(importMetadata.id,{exact:true}).waitFor()
      await panel.getByRole('button',{name:lang==='es'?'Revisar archivo':'Review archive',exact:true}).click()

@@ -43,7 +43,7 @@ export default function ProfessionalEditor({site,setSite,lang,onSave,busy,bookin
   <legend>{t('Foto pública del integrante','Public team photo')}</legend>
   {employee.photoAssetKey&&<img src={teamPhotoUrl(site.siteId,employee.photoAssetKey)} width={80} height={80} alt="" style={{borderRadius:14,objectFit:'cover'}}/>}
   <label>{employee.photoAssetKey?t('Reemplazar foto','Replace photo'):t('Subir foto','Upload photo')}
-   <LiquidFileInput lang={lang} compact accept="image/jpeg,image/png,image/webp,image/gif" disabled={busy||Boolean(uploading)} onUpload={(file,progress,signal)=>uploadPhoto(employee.id,file,progress,signal)}/>
+   <LiquidFileInput lang={lang} compact aria-label={employee.photoAssetKey?t('Reemplazar foto','Replace photo'):t('Subir foto','Upload photo')} accept="image/jpeg,image/png,image/webp,image/gif" disabled={busy||Boolean(uploading)} onUpload={(file,progress,signal)=>uploadPhoto(employee.id,file,progress,signal)}/>
   </label>
   {uploading===employee.id&&<p role="status">{t('Subiendo foto…','Uploading photo…')}</p>}
   {employee.photoAssetKey&&<button type="button" disabled={busy||Boolean(uploading)} onClick={()=>update(index,{photoAssetKey:''})}>{t('Quitar foto','Remove photo')}</button>}

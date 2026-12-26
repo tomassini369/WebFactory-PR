@@ -90,7 +90,7 @@ export function SiteMusicEditor({siteId,value,lang,busy,onSave}:{siteId:string;v
   }
   return <div className="wf-media-editor" data-page-section="music" tabIndex={-1}>
     <label>{es?'Subir canción · MP3 de hasta 4 MB':'Upload track · MP3 up to 4 MB'}
-      <LiquidFileInput lang={lang} compact accept=".mp3,audio/mpeg" disabled={disabled||music.tracks.length>=musicTrackLimit} onUpload={add}/>
+      <LiquidFileInput lang={lang} compact aria-label={es?'Subir canción · MP3 de hasta 4 MB':'Upload track · MP3 up to 4 MB'} accept=".mp3,audio/mpeg" disabled={disabled||music.tracks.length>=musicTrackLimit} onUpload={add}/>
     </label>
     {working&&<p role="status">{es?'Subiendo archivo…':'Uploading file…'}</p>}
     {error&&<p role="alert">{error}</p>}
@@ -98,7 +98,7 @@ export function SiteMusicEditor({siteId,value,lang,busy,onSave}:{siteId:string;v
       <legend>{index+1}. {track.title}</legend>
       <MusicCover key={track.coverKey} src={track.coverKey&&(covers[track.id]||siteAssetUrl(siteId,track.coverKey))}/>
       <label>{es?'Título':'Title'}<input value={track.title} maxLength={120} onChange={event=>edit(track.id,{title:event.target.value})}/></label>
-      <label>{es?'Portada opcional':'Optional cover'}<LiquidFileInput lang={lang} compact accept="image/jpeg,image/png,image/webp,image/gif" onUpload={(file,progress,signal)=>cover(track.id,file,progress,signal)}/></label>
+      <label>{es?'Portada opcional':'Optional cover'}<LiquidFileInput lang={lang} compact aria-label={es?'Portada opcional':'Optional cover'} accept="image/jpeg,image/png,image/webp,image/gif" onUpload={(file,progress,signal)=>cover(track.id,file,progress,signal)}/></label>
       <div className="wf-media-actions">
         {track.coverKey&&<button type="button" className="btn secondary" onClick={()=>edit(track.id,{coverKey:''})}>{es?'Quitar portada':'Remove cover'}</button>}
         <button type="button" className="btn secondary" disabled={!index} onClick={()=>setMusic(previous=>{

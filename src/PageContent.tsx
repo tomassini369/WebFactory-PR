@@ -106,7 +106,7 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog,onTea
     if(input.type==='file')input.click()
   }
   const file=(label:string,apply:(key:string)=>void,field?:string)=><label className="wf-page-file">{label}
-    <LiquidFileInput lang={lang} compact data-page-field={field} accept="image/jpeg,image/png,image/webp,image/gif" disabled={pending||busy} onUpload={(photo,progress,signal)=>run(async()=>{
+    <LiquidFileInput lang={lang} compact aria-label={label} data-page-field={field} accept="image/jpeg,image/png,image/webp,image/gif" disabled={pending||busy} onUpload={(photo,progress,signal)=>run(async()=>{
         const key=await uploadPortalPhoto(api,siteId,photo,progress,signal)
         if(!root.current?.isConnected)throw Error(es?'Editor cerrado.':'Editor closed.')
         local.current.set(key,URL.createObjectURL(photo))
