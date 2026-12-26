@@ -78,3 +78,28 @@ test('cancelled requests cannot restore a result',async()=>{
  await photoHandler(true,{...options,edit:async()=>{await api(request('DELETE'));return cut}})(request('POST'))
  assert.equal(options.rows.size,0)
 })
+
+import {photoActor} from './factory-photo.mjs'
+import {inferenceEstimate} from './factory-usage.mjs'
+import {normalizeOutline} from '../functions/builder-ai.mjs'
+test('photo editing admits owners and administrators only',()=>{
+ const user={id:'owner-1'}
+ assert.throws(()=>photoActor({user,sites:[]}),/owner/)
+ assert.throws(()=>photoActor({user,sites:[{membership:{role:'employee'}}]}),/owner/)
+ assert.equal(photoActor({user,sites:[{membership:{role:'owner'}}]}),user)
+ assert.equal(photoActor({user:{...user,roles:['admin']},sites:[]}).id,user.id)
+})
+test('outline is bounded and rejects malformed model output',()=>{
+ const tri=[[0,0],[1000,0],[450,500]]
+ assert.deepEqual(normalizeOutline(tri),tri)
+ for(const bad of [null,[],tri.slice(1),[...tri,[1,1001]],Array(65).fill([11,11]),[...tri,[true,0]]])assert.deepEqual(normalizeOutline(bad),[])
+})
+test('usage is estimated only for known complete token reports',()=>{
+ const model='gpt-image-2.6-flare'
+ const usage={input_tokens:1100,output_tokens:100,input_tokens_details:{text_tokens:100,image_tokens:1000}}
+ assert.deepEqual(inferenceEstimate(model,usage),{tokens:1200,credits:2.07})
+ assert.deepEqual(inferenceEstimate('claude-sonnet-5',usage),{tokens:1200,credits:0.576})
+ assert.equal(inferenceEstimate('unknown',usage),null)
+ assert.equal(inferenceEstimate(model,{...usage,input_tokens:42}),null)
+ assert.equal(inferenceEstimate(model,null),null)
+})

@@ -1,3 +1,4 @@
+import {RestaurantMotion,useRestaurantMotion} from './RestaurantMotion'
 import { motion } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import type { TemplateConfig, TemplateItem } from './templateData'
@@ -25,6 +26,7 @@ type Props = {
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
 export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+ const layers=useRestaurantMotion()
  const [menuOpen,setMenuOpen] = useState(false)
  const [mobileMenu,setMobileMenu] = useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:820px)').matches)
  const menuTrigger=useRef<HTMLButtonElement>(null),menuNav=useRef<HTMLElement>(null)
@@ -96,9 +98,9 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
       </header>
 
       <main id="template-top" className={mainClass}>
-        <section className="template-hero">
-          {(config.heroImage)&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
-          <div className="template-hero-overlay" />
+        <section className={layers?"template-hero wf-food-cover":"template-hero"}>
+          {layers?<RestaurantMotion layers={layers}/>: (config.heroImage)&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
+          {!layers&&<div className="template-hero-overlay" />}
           <div className="template-hero-content">
             {onPageEdit&&<button type="button" className="wf-edit-chip" onClick={()=>onPageEdit('hero')}>{es?'Editar portada':'Edit cover'}</button>}
             <p {...editable('category',es?'Categoría':'Category')}>{config.kicker}</p>

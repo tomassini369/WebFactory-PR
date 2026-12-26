@@ -2,7 +2,8 @@ import {createHash,createCipheriv,createDecipheriv,randomBytes} from 'node:crypt
 import {getDeployStore} from '@netlify/blobs'
 import OpenAI from 'openai'
 import sharp from 'sharp'
-import {assertSameOrigin,requirePlatformAdmin} from './client-auth.mjs'
+import {inferenceEstimate} from './factory-usage.mjs'
+import {assertSameOrigin,authorizedSites,isPlatformAdmin} from './client-auth.mjs'
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
 const reply=(status,code)=>Response.json({code},{status,headers})
@@ -10,6 +11,12 @@ const digest=value=>createHash('sha256').update(value).digest('hex')
 const maxBytes=4*1024*1024
 const lifetime=10*60*1000
 const model='gpt-image-2.6-flare'
+export function photoActor({user,sites}){
+ if(isPlatformAdmin(user))return user
+ if(sites.some(({membership})=>membership.role==='owner'))return user
+ throw Object.assign(Error('owner'),{status:403})
+}
+async function authorizePhoto(){return photoActor(await authorizedSites())}
 export function gatewayReady(env=process.env){
  try{
   const url=new URL(env.OPENAI_BASE_URL)
@@ -30,12 +37,13 @@ function open(data,key){
  cipher.setAuthTag(b.subarray(12,28))
  return Buffer.concat([cipher.update(b.subarray(28)),cipher.final()])
 }
-export async function editPhoto(image,subject,client=new OpenAI({maxRetries:0,timeout:150000,logLevel:'off'})){
+export async function editPhoto(image,subject,client=new OpenAI({maxRetries:0,timeout:150000,logLevel:'off'}),report=()=>{}){
  const result=await client.images.edit({
   model,images:[{image_url:'data:image/png;base64,'+image.toString('base64')}],
   prompt:'Isolate only the visible requested subject from the supplied photograph. Preserve exact colors, textures, proportions and real details. Remove the entire surrounding background. No text, invented parts or extra objects. Subject: '+subject,
   background:'transparent',output_format:'png',size:'1024x1024',quality:'low',n:1,store:false
  })
+ report(inferenceEstimate(model,result.usage))
  const data=result.data?.[0]?.b64_json
  if(!data||data.length>16*1024*1024)throw Error('invalid-result')
  const output=sharp(Buffer.from(data,'base64'),{limitInputPixels:4096*4096})
@@ -47,7 +55,7 @@ export async function editPhoto(image,subject,client=new OpenAI({maxRetries:0,ti
 }
 export function photoHandler(worker=false,{
  preview=()=>globalThis.Netlify?.context?.deploy?.context==='deploy-preview',
- authorize=requirePlatformAdmin,ready=gatewayReady,edit=editPhoto,
+ authorize=authorizePhoto,ready=gatewayReady,edit=editPhoto,
  storage=()=>getDeployStore('factory-photo-preview',{consistency:'strong'})
 }={}){
  return async req=>{
@@ -83,10 +91,10 @@ export function photoHandler(worker=false,{
    if(req.method!==(worker?'POST':'GET'))return reply(405,'method')
    const record=await store.getWithMetadata(path,{type:'arrayBuffer'})
    if(!record)return reply(404,'missing')
-   const {metadata:{state,expires},data,etag}=record
+   const {metadata:{state,expires,usage},data,etag}=record
    if(Date.now()>=expires){await store.delete(path);return reply(410,'expired')}
    if(!worker){
-    if(state==='done')return new Response(open(data,key),{headers:{...headers,'Content-Type':'image/webp'}})
+    if(state==='done')return new Response(open(data,key),{headers:{...headers,'Content-Type':'image/webp',...(usage?{'X-Factory-Tokens':String(usage.tokens),'X-Factory-Estimate':String(usage.credits)}:{})}})
     if(state==='failed'||state==='opaque')return reply(422,state)
     return reply(202,state)
    }
@@ -96,16 +104,16 @@ export function photoHandler(worker=false,{
    const claim=await store.set(path,'running',{onlyIfMatch:etag,metadata:{state:'running',expires}})
    if(!claim.modified)return reply(409,'duplicate')
    if(!claim.etag)return reply(409,'missing-version')
-   let status='done',bytes
+   let status='done',bytes,estimate=null
    try{
-    bytes=await edit(payload.subarray(split+1),JSON.parse(payload.subarray(0,split).toString()))
+    bytes=await edit(payload.subarray(split+1),JSON.parse(payload.subarray(0,split).toString()),undefined,value=>{estimate=value})
     if(!bytes.length||bytes.length>maxBytes)throw Error('size')
    }catch(e){
     status=e.message==='opaque'?'opaque':'failed'
     console.warn('Factory photo preview',model,status,Number(e.status)||0)
    }
    // Cancellation deletes the claim, so a late result cannot recreate it.
-   await store.set(path,status==='done'?seal(bytes,key):status,{onlyIfMatch:claim.etag,metadata:{state:status,expires}})
+   await store.set(path,status==='done'?seal(bytes,key):status,{onlyIfMatch:claim.etag,metadata:{state:status,expires,usage:estimate}})
    return reply(200,status)
   }catch(e){return [401,403].includes(e.status)?reply(e.status,'admin'):reply(500,'failed')}
  }
