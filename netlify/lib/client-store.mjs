@@ -189,6 +189,8 @@ export function publicClientSite(site) {
       logoUrl: site.business?.logoAssetKey
         ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(site.business.logoAssetKey)}`
         : "",
+      ...(site.business?.motionAssetKeys?{motionUrls:Object.fromEntries(Object.entries(site.business.motionAssetKeys).map(([slot,key])=>
+        [slot,'/.netlify/functions/client-asset?siteId='+encodeURIComponent(site.siteId)+'&key='+encodeURIComponent(key)]))}:{}),
       heroUrl: site.business?.heroAssetKey
         ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(site.business.heroAssetKey)}`
         : "",

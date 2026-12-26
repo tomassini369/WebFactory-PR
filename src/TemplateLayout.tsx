@@ -26,7 +26,7 @@ type Props = {
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
 export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
- const layers=useRestaurantMotion()
+ const layers=useRestaurantMotion()??config.motionUrls??(config.slug==='mesa-viva'?{}:null)
  const [menuOpen,setMenuOpen] = useState(false)
  const [mobileMenu,setMobileMenu] = useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:820px)').matches)
  const menuTrigger=useRef<HTMLButtonElement>(null),menuNav=useRef<HTMLElement>(null)
@@ -97,7 +97,7 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
         </div>
       </header>
 
-      <main id="template-top" className={mainClass}>
+      <main id="template-top" className={mainClass} data-restaurant={config.slug==='mesa-viva'?'mesa-viva':undefined}>
         <section className={layers?"template-hero wf-food-cover":"template-hero"}>
           {layers?<RestaurantMotion layers={layers}/>: (config.heroImage)&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
           {!layers&&<div className="template-hero-overlay" />}
@@ -130,6 +130,11 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
           </div>
           {manage('featured',(es?'Administrar destacados':'Manage highlights')+' · '+(Array.isArray(featured)?config.items.filter(item=>featured.includes(item.id)).length:Math.min(config.items.length,3))+'/10')}
           <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language}/>
+          {config.slug==='mesa-viva'&&<div className="wf-menu-banner">
+            <img loading="lazy" src={aboutUrls?.[1]||config.gallery[1]||layers?.sushi||'/mesa-viva/banner.webp'} alt=""/>
+            <div><strong>{config.name}</strong><p>{config.hours}</p></div>
+            <button type="button" className="template-glass large" onClick={()=>setCatalogOpen(true)}>{ui.exploreCatalog}</button>
+          </div>}
           {music}
         </section>
 

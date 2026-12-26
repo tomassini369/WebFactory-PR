@@ -342,6 +342,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const layoutConfig: TemplateConfig = {
     slug: template?.slug || 'custom', category: businessCategory || '', name: businessName, shortName: businessName,
     kicker: site.business.kicker || businessCategory || '', headline: site.business.headline || businessName,
+    motionUrls:site.business.motionUrls,
     description: businessDescription || '', heroImage, gallery: galleryImages, location: site.business.address || '', phone: site.features.calls ? site.business.phone || '' : '', hours,
     accent, accent2, dark:primary, cream,
     features: [], items: visibleCatalog.map(item=>({id:item.id,type:item.type,name:itemName(item),description:itemDescription(item),price:item.price,image:item.imageUrl,appointment:item.requiresAppointment,employeeIds:site.employees.filter(employee=>employee.serviceIds.includes(item.id)).map(employee=>employee.id)})),

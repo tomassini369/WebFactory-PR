@@ -133,3 +133,27 @@ test('portal theme history captures actual appearance overrides for explicit res
  assert.deepEqual(restored.design.templateOverrides,['primary']);assert.equal(restored.design.composition,undefined);
  assert.deepEqual(restored.catalog,site.catalog);assert.deepEqual(restored.employees,site.employees);
 });
+
+test('animated restaurant cover validates ownership, publishes URLs and supports removal',async t=>{
+ const f=fixture(t);await f.prepare()
+ const data=draft(f.a),burger='sites/'+f.a.siteId+'/burger.webp'
+ data.business.motionAssetKeys={burger}
+ const patch=await normalizeBuilderUpdate(f.a,data,{}, {role:'owner'},async()=>({metadata:{contentType:'image/webp'}}))
+ const site={...f.a,...patch}
+ assert.deepEqual(site.business.motionAssetKeys,{burger})
+ assert.equal(publicClientSite(site).business.motionUrls.burger,'/.netlify/functions/client-asset?siteId='+encodeURIComponent(f.a.siteId)+'&key='+encodeURIComponent(burger))
+ for(const keys of [{burger:'sites/other/burger.png'},{other:burger},{pizza:'drafts/foreign/x.png'},{plate:'https://example.com/a'}]){
+  data.business.motionAssetKeys=keys
+  await assert.rejects(normalizeBuilderUpdate(f.a,data,{}, {role:'owner'},async()=>({metadata:{contentType:'image/webp'}})))
+ }
+ data.business.motionAssetKeys=null
+ assert.equal((await normalizeBuilderUpdate(site,data,{}, {role:'owner'})).business.motionAssetKeys,null)
+})
+test('temporary cover images must come from the submitting draft',async()=>{
+ const {motionKeys}=await import('./restaurant-motion.mjs')
+ const key='drafts/own/burger.png'
+ assert.deepEqual(motionKeys({burger:key},'own'),{burger:key})
+ for(const k of ['drafts/other/a','drafts/own/../other/a','blob:abc','drafts/own/%2f','drafts/own/']){
+  assert.throws(()=>motionKeys({pizza:k},'own'))
+ }
+})

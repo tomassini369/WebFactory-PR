@@ -1,3 +1,4 @@
+import {slots,names,type Layers} from './RestaurantMotion'
 import {uploadProgressFetch,type UploadProgress} from './upload-progress'
 import LiquidFileInput from './LiquidFileInput'
 import type {NativeTemplateComposition} from '../shared/template-composition.mjs'
@@ -115,6 +116,8 @@ export type BuilderState = {
     facebook: string
     x: string
     hero?: string
+    motionAssetKeys?: Layers|null
+    motionUrls?: Layers|null
     heroAssetKey?: string
     heroAssetName?: string
     heroAssetType?: string
@@ -459,6 +462,13 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
     }
   }
 
+  const motionActive=state.design.templateSlug==='mesa-viva'||!!state.business.motionAssetKeys
+  const updateLayer=(slot:typeof slots[number],url?:string,key?:string)=>setState(current=>{
+    const motionUrls={...current.business.motionUrls},motionAssetKeys={...current.business.motionAssetKeys}
+    if(url&&key){motionUrls[slot]=url;motionAssetKeys[slot]=key}
+    else{delete motionUrls[slot];delete motionAssetKeys[slot]}
+    return {...current,business:{...current.business,motionUrls,motionAssetKeys}}
+  })
   const uploadHero = async (file:File,progress:UploadProgress) => {
     if (!file) return false
     setUploadingLogo(true)
@@ -549,6 +559,24 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
       </label>
       {state.business.logoAssetKey&&<button type="button" disabled={uploadingLogo} onClick={()=>setState(current=>({...current,business:{...current.business,logo:'',logoAssetKey:'',logoAssetName:'',logoAssetType:''}}))}>{lang==='es'?'Quitar logo personalizado':'Remove custom logo image'}</button>}
       <div className="wf-step-intro compact"><small>{lang==='es'?'FOTOS DE LA PLANTILLA':'TEMPLATE PHOTOS'}</small><h3>{lang==='es'?'Usa las fotos reales de tu negocio.':'Use your real business photos.'}</h3><p>{lang==='es'?'La composición del Template se conserva; solo reemplazamos las imágenes de muestra.':'The Template composition is preserved; only the sample photography is replaced.'}</p></div>
+      {editing&&(motionActive||state.design.templateSlug==='brisa-cocina'||state.business.category==='Restaurant')&&<fieldset className="wf-step-content">
+        <legend>{lang==='es'?'Portada animada':'Animated cover'}</legend>
+        <button type="button" disabled={uploadingLogo} onClick={()=>setState(current=>({...current,
+          business:{...current.business,motionAssetKeys:motionActive?null:{},motionUrls:motionActive?null:{}},
+          design:motionActive&&current.design.templateSlug==='mesa-viva'?{...current.design,templateSlug:'brisa-cocina',composition:null}:current.design
+        }))}>{motionActive?(lang==='es'?'Usar portada estática':'Use static cover'):(lang==='es'?'Activar animación':'Enable animation')}</button>
+        {motionActive&&slots.map(slot=><div key={slot} className="wf-upload">
+          <span>{names[slot][lang==='es'?0:1]}</span>
+          {state.business.motionUrls?.[slot]&&<img src={state.business.motionUrls[slot]} width="84" alt=""/>}
+          <LiquidFileInput lang={lang} compact accept="image/png,image/jpeg,image/webp" disabled={uploadingLogo}
+            aria-label={names[slot][lang==='es'?0:1]} onUpload={async(file,progress)=>{
+             setUploadingLogo(true);setUploadError('')
+             try{const {preview,asset}=await uploadAsset(file,'motion-'+slot,progress);updateLayer(slot,preview,asset.assetKey);return true}
+             catch(e){setUploadError(String(e));return false}finally{setUploadingLogo(false)}
+            }}/>
+          {state.business.motionAssetKeys?.[slot]&&<button type="button" disabled={uploadingLogo} onClick={()=>updateLayer(slot)}>{lang==='es'?'Restaurar muestra':'Restore sample'}</button>}
+        </div>)}
+      </fieldset>}
       <label className="wf-upload">
         <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir imagen principal / Hero':'Upload main / Hero image'} onUpload={uploadHero} />
         <small>{lang==='es'?'Elige una foto horizontal, nítida y con espacio libre para el texto. El preview muestra cómo se recorta en móvil.':'Choose a clear landscape photo with space for text. Preview shows how it crops on mobile.'}</small>
@@ -595,6 +623,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
     setState((current)=>({
       ...current,
       ...(template&&!editing?templateDefaults(current,template):{}),
+      ...(editing&&slug!==current.design.templateSlug&&slug!=='mesa-viva'?{business:{...current.business,motionAssetKeys:null,motionUrls:null}}:{}),
       design:{
         ...current.design,
         templateSlug:slug,
@@ -1085,8 +1114,9 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
           },
         }),
       },{fetcher:fetch,requireOk:true})
+      if(!result.siteId||!result.portalUrl)throw Error(lang==='es'?'Falta confirmar la creación. Intenta de nuevo.':'Creation could not be confirmed. Try again.')
       setCreated({portalUrl:result.portalUrl,publicUrl:result.publicUrl})
-      temporary?.onCreated()
+      await temporary?.onCreated()
       feedback.success()
       try{const context=JSON.stringify({siteId:result.siteId,draftId,name:state.business.contactName,email:state.business.email,registrationRequired:result.registrationRequired!==false,expiresAt:Date.now()+86400000});sessionStorage.setItem('wf-business-onboarding',context);localStorage.setItem('wf-business-onboarding',context)}catch{}
       window.location.assign(result.portalUrl)
@@ -1250,7 +1280,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     setStep(0)
   }
 
-  if(simplified)return <FactoryConversation state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
+  if(simplified)return <FactoryConversation draftId={temporaryDraftId} state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
     notice={<>{complimentaryInviteError&&<p role="alert">{complimentaryInviteError}</p>}{onboardingResume&&<a href="/client-admin?onboarding=1">{lang==='es'?'Continuar registro existente':'Continue existing registration'}</a>}{(complimentaryInviteToken||trialInviteToken)&&<p className="wf-invite-banner">{lang==='es'?'Invitación activa.':'Invitation active.'}</p>}</>}
     preview={<Preview state={state} device={device} lang={lang}/>}
     previewControls={<FactoryDeviceControls lang={lang} device={device} onDevice={setDevice}/>}

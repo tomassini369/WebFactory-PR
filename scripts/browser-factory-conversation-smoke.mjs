@@ -227,7 +227,10 @@ try{
      assert.equal(resetDialogs,2,'Confirm reset discards the temporary conversation')
     }else await page.reload()
     await composer.locator('textarea').waitFor()
-    assert.equal(await page.getByText('¿Algo más?',{exact:true}).count(),0)
+    if(width===390&&lang==='en'){
+     assert.equal(await page.getByText('¿Algo más?',{exact:true}).count(),0)
+     await composer.locator('textarea:enabled').waitFor()
+    }else await page.getByText('Se deshicieron los últimos cambios del borrador.',{exact:true}).waitFor()
     assert.equal(await composer.locator('textarea').inputValue(),'')
    }
   }catch(error){

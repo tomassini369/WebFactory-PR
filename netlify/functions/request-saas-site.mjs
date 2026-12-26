@@ -111,6 +111,8 @@ export default async (req) => {
     }
 
     let site = reusable || slugOwner;
+    if(site&&site.sourceDraftId!==order.draftId&&order.business.motionAssetKeys)
+      throw Object.assign(Error('This address already belongs to another draft. Edit the existing site in the dashboard or choose another address.'),{status:409});
     const redeemed=complimentaryInvite?.status==="redeemed"?complimentaryInvite:trialInvite?.status==="redeemed"?trialInvite:null;
     if(redeemed&&(!site||redeemed.siteId!==site.siteId||site.sourceDraftId!==order.draftId)){
       throw Object.assign(new Error("This invitation has already been used."), {status:403});
@@ -122,6 +124,11 @@ export default async (req) => {
       const siteId = `site-${crypto.randomUUID()}`;
       const logoAssetKey = await copyDraftAsset(order.business.logoAssetKey, siteId, "logo");
       const heroAssetKey = await copyDraftAsset(order.business.heroAssetKey, siteId, "hero");
+      const motionAssetKeys=order.business.motionAssetKeys?{}:null;
+      for(const [slot,key] of Object.entries(order.business.motionAssetKeys||{})){
+        motionAssetKeys[slot]=await copyDraftAsset(key,siteId,'motion-'+slot);
+        if(!motionAssetKeys[slot])throw Object.assign(Error('Cover upload incomplete.'),{status:400});
+      }
       const galleryAssetKeys = [];
       for (const [index, asset] of (order.business.galleryAssets || []).slice(0,100).entries()) {
         const key = await copyDraftAsset(asset.assetKey, siteId, `gallery-${index + 1}`);
@@ -157,7 +164,7 @@ export default async (req) => {
         updatedAt: now,
         revision: 1,
         members: [{ email: ownerEmail, role: "owner", ...(confirmedIdentity?{userId:identityUser.id}:{pendingOwnerRegistration:true}) }],
-        business: { ...order.business, logoAssetKey, heroAssetKey, galleryAssetKeys },
+        business: { ...order.business, logoAssetKey, heroAssetKey, motionAssetKeys, galleryAssetKeys, galleryAssets:galleryAssetKeys.map(assetKey=>({assetKey})) },
         design: { ...order.design },
         features: { ...order.features },
         catalog,
@@ -206,7 +213,7 @@ export default async (req) => {
       });
     }
     // Only remove staged assets after the site and any invitation redemption are committed.
-    const stagedKeys=[order.business.logoAssetKey,order.business.heroAssetKey,...order.business.galleryAssets.map(row=>row.assetKey),...order.catalog.map(row=>row.imageAssetKey),...order.team.map(row=>row.photoAssetKey),...order.music.tracks.flatMap(row=>[row.audioAssetKey,row.coverAssetKey])].filter(Boolean);
+    const stagedKeys=[...Object.values(order.business.motionAssetKeys||{}),order.business.logoAssetKey,order.business.heroAssetKey,...order.business.galleryAssets.map(row=>row.assetKey),...order.catalog.map(row=>row.imageAssetKey),...order.team.map(row=>row.photoAssetKey),...order.music.tracks.flatMap(row=>[row.audioAssetKey,row.coverAssetKey])].filter(Boolean);
     await Promise.allSettled([...new Set(stagedKeys)].map(key=>builderDraftAssetStore().delete(key)));
     const origin = new URL(req.url).origin;
     return Response.json({

@@ -1,3 +1,4 @@
+import {motionKeys} from '../lib/restaurant-motion.mjs'
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
 import {normalizeTemplateOverrides} from "../../shared/template-overrides.mjs";
 import {normalizeHoursWindow, BUSINESS_WEEK, daySchedule} from '../../shared/business-hours.mjs';
@@ -152,6 +153,7 @@ export function sanitizeBuilderRequest(payload) {
       instagram: cleanText(b.instagram, 300),
       facebook: cleanText(b.facebook, 500),
       x: cleanText(b.x, 500),
+      motionAssetKeys: motionKeys(b.motionAssetKeys,draftId),
       heroAssetKey: assetRef(b.heroAssetKey, draftId),
       heroAssetName: cleanText(b.heroAssetName, 200),
       heroAssetType: cleanText(b.heroAssetType, 120),

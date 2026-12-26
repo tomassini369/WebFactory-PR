@@ -87,7 +87,7 @@ export default function TemplatesPage({lang}:{lang:Language}) {
           {templates.map(({template:baseTemplate,profile})=>{
             const template = localizeTemplate(baseTemplate,lang)
             return (
-            <article className={`template-card visual-${templateVisualStyle(baseTemplate.category)}`} key={template.slug}>
+            <article data-restaurant={baseTemplate.slug==='mesa-viva'?'mesa-viva':undefined} className={`template-card visual-${templateVisualStyle(baseTemplate.category)}`} key={template.slug}>
               <a className="template-card-art" aria-label={`${lang==='es'?'Ver':'View'} ${template.name}`} href={'/templates/'+template.slug} style={{backgroundImage:`linear-gradient(180deg,rgba(5,10,16,.05),rgba(5,10,16,.55)),url(${template.heroImage})`}}>
                 <span>{template.category}</span>
               </a>

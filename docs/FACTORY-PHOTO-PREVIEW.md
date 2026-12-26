@@ -1,4 +1,4 @@
-# Factory AI photo cutout preview
+# Factory AI photos and draft recovery
 
 Use production or a Deploy Preview with Netlify AI Gateway enabled. Sign in on the same host and open /builder in the same browser. OpenAI edits require a platform administrator or the authenticated owner of an active business membership. The local outline tool also works for guests. No public template is created by editing a photo.
 
@@ -15,6 +15,14 @@ Run npm test and npm run build. With the app served locally on port 5444 run nod
 
 Open the original-pixel tool to inspect the suggested contour. Points use the 0–1000 image coordinate system. Drag handles or use arrow keys, or redraw. The browser clips the source into a PNG. This does not invoke the image model. The vision turn can still incur Claude usage. A suggested contour is approximate. A generated image can alter details.
 
-For Restaurant or Brisa Cocina, choose Try animated restaurant cover. Assign the tray, utensils and up to three dishes from the session images. The five sample images are optimized derivatives from the supplied Restaurant Landing Page ZIP. Its original entrance transforms and timings are scoped to this preview. The native storefront, cart and calls to action remain in place. No animation settings are persisted to a customer website. A reload clears this experiment.
+Mesa Viva is a native Restaurant template based on the Restaurant Landing Page archive. It uses the original artwork, the animated five-layer cover, story, menu, banner and the platform's commerce and contact components. No uploaded JavaScript executes in a business website. The AI can select mesa-viva. Brisa Cocina also supports the optional animated cover. The owner chooses the five images. Unset slots display samples.
+
+## Draft lifecycle
+
+Wait for Saved in this tab before refreshing. A per-tab sessionStorage pointer references an IndexedDB record containing the configuration, conversation, undo history, files, pending attachments, preview mode and review step. Unsent text stays in sessionStorage. Restoring creates fresh browser URLs and never automatically replays a provider call or legal consent. A tab reload can resume a saved draft for 24 hours since the last save. Abandoned records expire and are swept on subsequent Builder opens. Storage restrictions, changing devices, opening a new session or clearing browser data can prevent recovery.
+
+A failed creation keeps the draft. Confirmed creation copies selected assets into business storage before cleaning the staging area and removing the browser draft. Site setup maintains its separate 24-hour registration handoff. Reset discards the draft. The Dashboard redesign editor can replace the five images or switch back to a static cover. Server validation rejects images from another business.
+
+Run scripts/browser-factory-resume-smoke.mjs against an isolated local build to exercise the template, temporary uploads, failed submission, reload, retry and cleanup. The test simulates the API and creates no real accounts.
 
 Cost labels are estimates based on reported tokens and known standard prices, not invoices. Missing or incompatible reports have no estimate. They exclude hosting, storage and data transfer. Review Netlify billing for actual consumption.
