@@ -57,6 +57,20 @@ const openReports=async(page,lang)=>{
 }
 const noOverflow=async(page)=>{const info=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width}))}));if(info.scroll>info.width+1){console.error('OVERFLOW',JSON.stringify(info));await page.screenshot({path:output+'/overflow.png',fullPage:true})}assert(info.scroll<=info.width+1,'No page overflow')}
 
+async function checkWorkspaceTargets(page) {
+ const boxes=await page.locator('.g-dock__item, .pc__top > button, .pc__contacts button, .g-pagehead button').evaluateAll(nodes=>nodes.map(node=>{
+  const {width,height,left,top,right,bottom}=node.getBoundingClientRect()
+  return {label:node.getAttribute('aria-label')||node.textContent,width,height,left,top,right,bottom,dock:node.matches('.g-dock__item')}
+ }))
+ assert(boxes.some(box=>box.dock),'Quick navigation must be present')
+ for(const box of boxes){
+  const message=JSON.stringify({viewport:page.viewportSize(),box})
+  assert(box.width>=43.5&&box.height>=43.5,'Small dashboard control '+message)
+  assert(box.left>=-0.5&&box.right<=page.viewportSize().width+0.5,'Clipped dashboard control '+message)
+  if(box.dock)assert(box.top>=0&&box.bottom<=page.viewportSize().height,'Dock outside viewport '+message)
+ }
+}
+
 async function checkChartContrast(page,theme){
  const colors=await page.locator('.gd-revenue').evaluate(el=>({glass:getComputedStyle(el,'::before').backgroundColor,surface:getComputedStyle(el.querySelector('.wf-data-chart-detail')).backgroundColor,ink:getComputedStyle(el.querySelector('.wf-data-chart-detail>span')).color}));
  const rgba=s=>{const values=s.match(/[\d.]+/g).map(Number);return [...values.slice(0,3),values[3]??1]};
@@ -85,6 +99,7 @@ try{
   role='owner';const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text())});await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page)
   for(const path of ['/client-admin','/webfactory-admin']){
    await page.goto(origin+path);try{await workspaceReady(page)}catch(error){console.error('BOOTSTRAP',path,errors,await page.locator('body').innerText());await page.screenshot({path:output+'/failed.png',fullPage:true});throw error};await setPortalLanguage(page,lang);await noOverflow(page);assert.equal(await page.locator('.sidebar-primary-navigation,.wf-experience').count(),0)
+   await checkWorkspaceTargets(page)
    assert.equal(await page.locator('.g-bg__img').evaluate(e=>getComputedStyle(e).backgroundImage.includes('/dashboard/room.webp')),true)
    assert.equal((await page.request.get(origin+'/dashboard/room.webp')).status(),200)
    if(path==='/client-admin'){
