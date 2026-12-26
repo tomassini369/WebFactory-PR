@@ -56,7 +56,13 @@ export class VsPrompt extends HTMLElement{
     this.send=shadow.querySelector('.tb__send')!
     this.add=shadow.querySelector('.tb__add')!
     this.status=shadow.querySelector('[role=status]')!
-    this.add.onclick=()=>{this.animateAction(this.add);this.pickerPanel.hidden=false;this.picker?.click()}
+    this.add.onclick=()=>{
+      this.animateAction(this.add)
+      // Do not expand the chat for a cancelled native chooser. A real
+      // selection reveals the original upload animation via onChange.
+      if(this.picker)this.picker.click()
+      else this.pickerPanel.hidden=false
+    }
     this.send.onclick=()=>this.submit()
     this.input.oninput=()=>{this.grow();this.sync();this.dispatchEvent(new CustomEvent('input',{detail:{value:this.value},bubbles:true,composed:true}))}
     this.input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();this.submit()}}

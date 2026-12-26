@@ -85,3 +85,32 @@ reported the same 38 existing recommendations (including the two original
 elastic curves, deliberately retained per owner request). Playwright's browser
 binary download failed locally, so the strengthened Chrome/WebKit Preview
 checks must finish in GitHub CI before sign-off.
+
+### Original paced ride restoration
+
+The supplied reference video shows an absorbed paper moving through several
+visible progress stages before turning green. Comparing the original ZIP
+confirmed that the six progress legs, quadratic easing, PACE/PAUSES constants
+and jitter were in its `lib/upload.js`. The previous adaptation fed full
+rapid transfer completion straight into the spring, shortening its ride to
+roughly 0.6 seconds. `src/liquid-upload/upload.mjs` now adapts those original
+visual timing constants with a confirmed-progress ceiling. Fast confirmed
+uploads play the original nominal two-second sequence; slow transfers extend
+pauses instead of inventing bytes; unknown processing has no fabricated
+percentage; only a verified result can release the final green animation.
+Reduced motion skips spatial pacing. The real upload remains immediate so
+Builder navigation guards, security, native file retention, and authorization
+remain unchanged. Early acknowledgements survive the glide/absorption, and
+selecting a real file after the illustrated drag resumes the drop entrance.
+A cancelled Factory AI attachment chooser now leaves the composer collapsed,
+fixing the clipped welcome privacy notice in the previous CI. The admin
+browser fixture captures normal-motion phase timings and intermediate
+progress as well as existing reduced-motion and raw byte checks. The focused
+unit regressions check all six original legs, fast, slow, unknown, error,
+reduced-motion and actual picker behavior. Modern Web Guidance (progress,
+motion) informed the confirmed/indeterminate distinction and reduced motion.
+
+Local suite: 1,263 passed and production build succeeded. Impeccable reported
+38 recommendations, unchanged; the original elastic motion remains deliberate.
+The browser smoke scripts could not launch locally because Chromium/WebKit
+binaries are unavailable. The matching preview CI must finish before release.

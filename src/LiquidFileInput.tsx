@@ -51,6 +51,8 @@ type Props=Omit<ComponentPropsWithRef<'input'>,'type'|'onChange'|'lang'|'ref'> &
 }
 export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfer,compact=false,disabled,...props}:Props) {
   const es=lang==='es'
+  const locale=useRef(es)
+  locale.current=es
   const root=useRef<HTMLSpanElement>(null),outer=useRef<HTMLSpanElement>(null),engine=useRef<UploadEngine|null>(null)
   const task=useRef<AbortController|null>(null)
   const [local,setLocal]=useState<Transfer>({state:'idle'})
@@ -59,14 +61,14 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
   useEffect(()=>{
     const node=root.current
     if(!node)return
-    const instance=new UploadEngine(node,{text:{choose:()=>es?'Seleccionar archivo':'Choose file',uploading:()=>es?'Subiendo archivo':'Uploading file',selected:()=>es?'Archivo seleccionado':'File selected',uploaded:()=>es?'Archivo cargado':'File uploaded',failed:()=>es?'Error al subir':'Upload failed'}})
+    const instance=new UploadEngine(node,{text:{choose:()=>locale.current?'Seleccionar archivo':'Choose file',uploading:()=>locale.current?'Subiendo archivo':'Uploading file',selected:()=>locale.current?'Archivo seleccionado':'File selected',uploaded:()=>locale.current?'Archivo cargado':'File uploaded',failed:()=>locale.current?'Error al subir':'Upload failed'}})
     engine.current=instance
     const updateTheme=()=>{const theme=document.documentElement.dataset.wfTheme??document.documentElement.dataset.theme; if(outer.current)outer.current.dataset.theme=theme??'';instance.wake()}
     updateTheme()
     const themeObserver=new MutationObserver(updateTheme)
     themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-wf-theme','data-theme','class']})
     return()=>{themeObserver.disconnect(); instance.destroy();engine.current=null}
-  },[es])
+  },[])
   useEffect(()=>{
     const node=outer.current
     if(!node)return
@@ -78,7 +80,7 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
   },[compact])
   useEffect(()=>()=>{task.current?.abort()},[])
   const state=transfer??local
-  useEffect(()=>engine.current?.setTransfer(state.state,state.progress??null),[state.state,state.progress])
+  useEffect(()=>engine.current?.setTransfer(state.state,state.progress??null),[state])
   // Re-evaluate the interactive paper when an enclosing fieldset or caller changes.
   useEffect(()=>{engine.current?.wake()})
   const change=(event:ChangeEvent<HTMLInputElement>)=>{
@@ -93,7 +95,7 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
     // transfer ends (including Safari's File-backed request body).
     void (async()=>{
       let ok=false
-      try{ok=await onUpload(file,progress=>{if(!c.signal.aborted&&Number.isFinite(progress))setLocal({state:'uploading',progress:Math.min(1,Math.max(0,progress))})},c.signal)}
+      try{ok=await onUpload(file,progress=>{if(task.current===c&&!c.signal.aborted&&Number.isFinite(progress))setLocal({state:'uploading',progress:Math.min(1,Math.max(0,progress))})},c.signal)}
       catch{/* The caller owns detailed error feedback. */}
       finally{
         if(task.current===c){

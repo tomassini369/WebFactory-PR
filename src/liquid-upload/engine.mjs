@@ -7,6 +7,7 @@
 
 import { makeField, roundCut, trace } from './shape.mjs'
 import { Value, ease } from './motion.mjs'
+import { UploadPace } from './upload.mjs'
 
 export const W = 424 // the pill, rim included
 export const H = 117
@@ -93,6 +94,7 @@ export class UploadEngine {
     this.timers = []
     this.run = 0
     this.progress = 0
+    this.confirmed = 0
     this.finished = false
     this.shown = -1
     this.shapeKey = ''
@@ -121,6 +123,10 @@ export class UploadEngine {
         this.chooseRealFile()
       }
     })
+    this.on(this.$.input, 'click', () => {
+      if (!this.openingPickerFromPaper) this.pickerDropPoint = null
+    })
+    this.on(this.$.input, 'cancel', () => { this.pickerDropPoint = null })
     this.on(this.$.input, 'change', this.picked)
     this.on(root, 'dragover', this.filesOver)
     this.on(root, 'dragleave', e => { if (!root.contains(e.relatedTarget)) this.filesGone() })
@@ -186,9 +192,12 @@ export class UploadEngine {
     if (this.$.card.getAttribute('aria-disabled') !== disabled) this.$.card.setAttribute('aria-disabled', disabled)
   }
 
-  chooseRealFile() {
+  chooseRealFile(point = null) {
     if (!this.canChoose()) return
-    this.$.input.click()
+    this.pickerDropPoint = point
+    this.openingPickerFromPaper = true
+    try { this.$.input.click() }
+    finally { this.openingPickerFromPaper = false }
   }
 
   label(which) {
@@ -309,7 +318,7 @@ export class UploadEngine {
     this.goHome()
     // Keep native picker activation inside the trusted pointerup gesture.
     // A cancelled chooser leaves the original paper at home and sends nothing.
-    if (accepts) this.chooseRealFile()
+    if (accepts) this.chooseRealFile(tap ? null : this.local(e))
   }
 
   cancelDrag = (e) => {
@@ -410,17 +419,21 @@ export class UploadEngine {
     v.ix.set(SLOT); v.iy.set(CY); v.is.set(1); v.arrow.set(1); v.cloud.set(1); v.io.set(1); v.wi.set(0)
     v.chk.set(0); v.cho.set(0); v.po.set(0); v.p.set(0); v.dim.set(1)
     v.tint.set(0); v.dash.set(0)
+    this.progress = 0; this.confirmed = 0; this.finished = false; this.pace = null
     this.lastAnnouncement=''; this.hover=false; this.cardState(''); this.label('drop'); this.setPhase('idle')
   }
 
   picked = () => {
     const file = this.$.input.files?.[0]
+    const point = this.dropPoint ?? this.pickerDropPoint
+    this.pickerDropPoint = null
     if (!file || this.$.input.matches(':disabled') || this.external.state === 'uploading') return
     this.readyForPick()
     this.external = {state:'idle', progress:null}
-    if (this.dropPoint) {
-      // Restore the original drop-at-pointer entrance for actual desktop files.
-      const p = this.dropPoint, v = this.v
+    if (point) {
+      // A real desktop drop or a real file chosen from the illustrated drag.
+      // Resume the original absorption at the drop position after selection.
+      const p = point, v = this.v
       this.useFile(file)
       v.cx.set(clamp(p.x, 25, W - 25))
       v.cy.set(Math.min(p.y, -38))
@@ -431,10 +444,28 @@ export class UploadEngine {
   }
 
   setTransfer(state, progress = null) {
+    const previous = this.external.state
     this.external = {state, progress}
     this.syncCard()
     if (!this.file?.real) { this.wake(); return }
-    if (state === 'idle') { if(this.phase==='uploading'){this.setPhase('selected');this.label('name');this.v.po.set(0);this.wake()} return }
+    if (state === 'idle') {
+      this.confirmed = 0
+      this.finished = false
+      if(this.phase==='uploading'){this.setPhase('selected');this.label('name');this.v.po.set(0);this.wake()}
+      return
+    }
+    // Collect acknowledgements even during the original glide/sink sequence.
+    // A retry may start fresh; never inherit the prior file's progress.
+    if (previous === 'error' && state === 'uploading') {
+      this.confirmed = 0
+      this.finished = false
+    }
+    if (state === 'success') {
+      this.confirmed = 1
+      this.finished = true
+    } else if (state === 'uploading' && Number.isFinite(progress)) {
+      this.confirmed = Math.max(this.confirmed, clamp(progress, 0, 0.99))
+    }
     if (this.phase === 'selected' || this.phase === 'failed') {
       if(state === 'error') this.fail()
       else this.start(this.run)
@@ -446,10 +477,14 @@ export class UploadEngine {
   applyTransfer() {
     const {state,progress} = this.external
     if(state === 'error') { this.fail(); return }
-    if(state === 'success') { this.progress = 1; this.finished = true; this.v.po.set(1); return }
-    if(Number.isFinite(progress)) { this.progress = Math.max(this.progress, clamp(progress, 0, 0.99)); this.v.po.set(1) }
-    else { this.v.po.set(0) }
-    if(this.lastAnnouncement!=='uploading'){this.lastAnnouncement='uploading';this.say(this.options.text.uploading())}
+    if(state === 'success' || Number.isFinite(progress)) {
+      if (this.v.po.target !== 1) this.v.po.tween(1, 260, ease.out)
+    } else {
+      // During preparation/server inspection with no byte count, do not
+      // invent a percentage. The host's processing status stays visible.
+      this.v.po.set(0)
+    }
+    if(state==='uploading'&&this.lastAnnouncement!=='uploading'){this.lastAnnouncement='uploading';this.say(this.options.text.uploading())}
   }
 
   /* ---------- the upload ---------- */
@@ -492,7 +527,8 @@ export class UploadEngine {
     const v = this.v
     this.setPhase('uploading')
     this.progress = 0
-    this.finished = false
+    this.pace = new UploadPace()
+    this.finished = this.external.state === 'success'
     this.shown = -1
     v.p.set(0)
     v.plift.set(0)
@@ -510,10 +546,11 @@ export class UploadEngine {
   }
 
   // runs every frame while uploading: the file rides along the pill with the progress
-  ride() {
+  ride(dt) {
     const v = this.v
+    this.progress = this.pace.advance(this.still ? Infinity : dt * 1000, this.confirmed)
     v.p.spring(this.progress)
-    const p = clamp(v.p.v, 0, 1)
+    const p = clamp(v.p.v, 0, this.confirmed)
     const x = LAND + p * (END - LAND)
     v.bx.set(x)
     v.cx.set(x)
@@ -522,13 +559,13 @@ export class UploadEngine {
     v.bh.spring(CARRY.bh - clamp(speed * 0.01, 0, 5), 260, 18)
     v.dim.set(1 - 0.75 * smooth(0.8, 0.99, p))
     if (p > 0.07 && v.io.target < 1) v.io.tween(1, 280, ease.out)
-    const n = Math.min(99, Math.round(p * 100))
+    const n = Math.max(this.shown, Math.min(99, Math.round(p * 100), Math.floor(this.confirmed * 100 + 1e-8)))
     if (n !== this.shown) {
       this.shown = n
       this.$.pct.textContent = `${n}%`
       this.$.pct.dataset.tone = n >= 60 ? 'warm' : ''
     }
-    if (this.finished && p > 0.996) this.finish()
+    if (this.finished && !this.pace.hasWork(1) && p > 0.996) this.finish()
   }
 
   finish() {
@@ -716,14 +753,14 @@ export class UploadEngine {
       due.sort((a, b) => a.at - b.at).forEach((t) => t.fn())
     }
     if (this.drag) this.steer(dt)
-    if (this.phase === 'uploading') this.ride()
+    if (this.phase === 'uploading') this.ride(dt)
     if (this.phase === 'files' && now - this.lastOver > 260) this.filesGone()
 
     const n = Math.ceil(dt * 240)
     for (let i = 0; i < n; i++) for (const value of this.values) { if (this.still) value.set(value.target); else value.step(dt / n) }
     this.draw()
     this.inFrame = false
-    if(this.timers.length || this.phase === 'files' || this.drag || (this.inView && !this.still && this.canChoose()) || this.values.some(value => value.tw || Math.abs(value.v-value.target)>.01 || Math.abs(value.vel)>.01) || (this.phase === 'uploading' && this.finished)) this.raf=requestAnimationFrame(this.frame)
+    if(this.timers.length || this.phase === 'files' || this.drag || (this.inView && !this.still && this.canChoose()) || this.values.some(value => value.tw || Math.abs(value.v-value.target)>.01 || Math.abs(value.vel)>.01) || (this.phase === 'uploading' && (this.finished || this.pace?.hasWork(this.confirmed)))) this.raf=requestAnimationFrame(this.frame)
   }
 
   draw() {

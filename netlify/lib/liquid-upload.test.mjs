@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {UploadEngine,describe} from '../../src/liquid-upload/engine.mjs';
+import {UploadPace} from '../../src/liquid-upload/upload.mjs';
 function fixture(t,still){
  const previous={window:globalThis.window,document:globalThis.document,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame};
  const frames=new Map();let seq=0,now=0;
@@ -27,7 +28,7 @@ test('actual success is required for the green finish and percentage is supplied
  engine.setTransfer('uploading',.42);advance(1800);assert.equal(root.dataset.phase,'uploading');assert.equal(engine.$.pct.textContent,'42%');
  engine.setTransfer('uploading',null);advance(500);assert.equal(engine.v.po.v,0);
  engine.setTransfer('error');advance(500);assert.equal(root.dataset.phase,'failed');assert.notEqual(root.dataset.done,'on');
- select('retry.zip');engine.setTransfer('uploading',1);advance(2300);assert.notEqual(root.dataset.done,'on');assert.equal(engine.$.pct.textContent,'99%');
+ select('retry.zip');engine.setTransfer('uploading',1);advance(4500);assert.notEqual(root.dataset.done,'on');assert.equal(engine.$.pct.textContent,'99%');
  engine.setTransfer('success');advance(4500);assert.equal(root.dataset.phase,'done');assert.equal(root.dataset.done,'on');assert.match(engine.$.live.textContent,/Uploaded: retry.zip/);
  engine.destroy();assert.equal(frames.size,0);
 });
@@ -48,7 +49,7 @@ test('original idle paper floats only on screen and is restored after real succe
  const home=engine.$.card.style.transform;
  engine.inView=true;engine.wake();advance(400);assert.notEqual(engine.$.card.style.transform,home);
  engine.inView=false;advance(100);assert.equal(frames.size,0,'off-screen idle paper must not sustain an animation frame loop');
- select('actual.png');engine.setTransfer('success');advance(5000);assert.equal(root.dataset.phase,'done');
+ select('actual.png');engine.setTransfer('success');advance(7500);assert.equal(root.dataset.phase,'done');
  advance(7200);assert.equal(root.dataset.phase,'idle');assert.equal(engine.$.card.style.opacity,1);
  assert.equal(engine.file.real,false);assert.equal(engine.$.badgeText.textContent,'PDF');
  engine.destroy();
@@ -69,5 +70,66 @@ test('dragging the illustrative paper opens the real chooser without an upload; 
  engine.$.input.disabled=false;engine.chooseRealFile();assert.equal(engine.$.input.clicks,2);
  select('real.zip');advance(150);assert.equal(root.dataset.phase,'selected');assert.equal(engine.file.name,'real.zip');
  assert.notEqual(root.dataset.done,'on');
+ engine.destroy();
+});
+
+test('original six pushes and pauses are bounded by confirmed real transfer',()=>{
+ const pace=new UploadPace(()=>.5);
+ assert.deepEqual(pace.legs.map(leg=>leg.to),[.14,.28,.4,.55,.7,1]);
+ assert.equal(pace.advance(500,.10),.10);
+ assert.equal(pace.hasWork(.10),false);
+ assert.equal(pace.advance(500,.10),.10,'a slow transfer cannot be visually overtaken');
+ const next=pace.advance(20,.28);assert.ok(next>.10&&next<.14);
+ assert.equal(pace.advance(1000,.28),.28);
+ assert.equal(pace.hasWork(.28),false);
+ const fast=new UploadPace(()=>.5);
+ assert.ok(fast.advance(1000,1)>.4&&fast.advance(100,1)<.7);
+ assert.ok(fast.hasWork(1),'even completed fast transfers retain the original paced ride');
+ assert.equal(fast.advance(2000,1),1);
+ assert.equal(fast.hasWork(1),false);
+});
+
+test('fast confirmed upload runs a full original ride instead of jumping to the finish',t=>{
+ const {engine,root,select,advance}=fixture(t,false);
+ select('quick.png');engine.setTransfer('success');
+ advance(1950);
+ assert.equal(root.dataset.phase,'uploading');
+ const pct=Number.parseInt(engine.$.pct.textContent,10);
+ assert.ok(pct>0&&pct<70,'visible intermediate progress after a sub-frame real transfer');
+ assert.notEqual(root.dataset.done,'on');
+ advance(1100);
+ assert.ok(['uploading','finishing'].includes(root.dataset.phase));
+ advance(4500);
+ assert.equal(root.dataset.phase,'done');
+ assert.equal(engine.$.pct.textContent,'100%');
+ engine.destroy();
+});
+
+test('acknowledgements received before absorption survive indeterminate processing and cannot trigger fake success',t=>{
+ const {engine,root,select,advance}=fixture(t,false);
+ select('processing.zip');engine.setTransfer('uploading',.28);engine.setTransfer('uploading',null);
+ advance(3600);
+ assert.equal(root.dataset.phase,'uploading');
+ assert.equal(engine.confirmed,.28);
+ assert.equal(engine.$.pct.textContent,'28%');
+ assert.equal(engine.v.po.v,0,'hide percentage while server processing has no byte count');
+ assert.notEqual(root.dataset.done,'on');
+ engine.setTransfer('uploading',1);advance(2800);
+ assert.equal(engine.$.pct.textContent,'99%');assert.equal(root.dataset.phase,'uploading');
+ engine.setTransfer('error');advance(400);assert.equal(root.dataset.phase,'failed');
+ assert.notEqual(root.dataset.done,'on');
+ engine.destroy();
+});
+
+
+test('a real file selected after releasing the illustrative paper resumes the original drop entrance',t=>{
+ const {engine,root,advance,select}=fixture(t,false);
+ engine.grab(pointer(194,-100));engine.move(pointer(194,35));engine.wake();advance(100);
+ engine.letGo(pointer(194,35));
+ assert.equal(engine.$.input.clicks,1);
+ assert.equal(engine.file.real,false);
+ select('actual.zip');
+ assert.equal(root.dataset.phase,'sinking','resume absorption at the original release point');
+ advance(2000);assert.equal(root.dataset.phase,'selected');assert.notEqual(root.dataset.done,'on');
  engine.destroy();
 });

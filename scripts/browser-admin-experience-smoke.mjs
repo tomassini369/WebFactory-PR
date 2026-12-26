@@ -113,10 +113,33 @@ try{
        await chooser.setFiles(fixtureFile)
       }else await panel.locator('input[type=file]').setInputFiles(fixtureFile)
       await panel.locator('.wf-liquid-upload[data-phase=selected]').waitFor({state:'attached'})
+      // Exercise normal motion on one actual binary fixture per browser, in
+      // addition to the reduced-motion matrix. A fast HTTP result must still
+      // display the original paced ride before the green finish.
+      const fullMotion=i===0&&lang==='en'&&theme==='dark'
+      if(fullMotion){
+       await page.emulateMedia({reducedMotion:'no-preference'})
+       await liquid.evaluate(el=>{
+        const times={}
+        const observer=new MutationObserver(()=>{const phase=el.dataset.phase;if(!(phase in times))times[phase]=performance.now()})
+        observer.observe(el,{attributes:true,attributeFilter:['data-phase']})
+        el.__uploadMotion={times,observer}
+       })
+      }
       await send.click()
       const result=i?(lang==='es'?'Este archivo ya está en cuarentena: fixture.zip':'This file is already quarantined: fixture.zip'):(lang==='es'?'Archivo guardado en cuarentena: fixture.zip':'File stored in quarantine: fixture.zip')
       await panel.getByRole('status').filter({hasText:result}).waitFor()
+      if(fullMotion)await page.waitForFunction(()=>{
+       const el=document.querySelector('.wfa-template-import .wf-liquid-upload')
+       const pct=Number.parseInt(el?.querySelector('[data-part=pct]')?.textContent||'',10)
+       return el?.dataset.phase==='uploading'&&pct>=10&&pct<90
+      })
       await panel.locator('.wf-liquid-upload[data-phase=done]').waitFor({state:'attached'})
+      if(fullMotion){
+       const times=await liquid.evaluate(el=>{const {times,observer}=el.__uploadMotion;observer.disconnect();delete el.__uploadMotion;return times})
+       assert.ok(times.finishing-times.uploading>=1500,'fast confirmed transfer retains original staged progress timing')
+       await page.emulateMedia({reducedMotion:'reduce'})
+      }
      }
      assert.equal(fixtureImports,2);assert.equal(await panel.locator('.wfa-template-import-list li').count(),1)
      await panel.getByRole('button',{name:lang==='es'?'Actualizar archivos':'Refresh files',exact:true}).click()

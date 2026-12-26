@@ -36,6 +36,7 @@ try{
     const chooserPromise=page.waitForEvent('filechooser')
     await attach.click()
     await (await chooserPromise).setFiles([])
+    await composer.locator('.tb__picker-panel').waitFor({state:'hidden'})
     assert.ok(await attach.locator('.tb__icon').evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::before').animationName==='factory-radio-particles'),'Opening the native picker triggers shared motion')
     await page.emulateMedia({reducedMotion:'reduce'})
     assert.ok(await attach.locator('.tb__icon').evaluate(el=>getComputedStyle(el).animationName==='none'&&getComputedStyle(el,'::before').animationName==='none'))
