@@ -245,12 +245,18 @@ export default function Workspace(p) {
   }
   const title = tr("My Profile", "Mi perfil"),
     role = p.overview.role;
+  const activityTime = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium", timeStyle: "short", timeZone: p.overview.timezone,
+  });
+  const selectedLabel = selected && new Date(selected + "T12:00:00").toLocaleDateString(
+    locale, { month: "long", day: "numeric", year: "numeric" },
+  );
   const detailsRows = [
-    [tr("Full name", "Nombre completo"), name, "profile"],
-    ["Email", p.email, "profile"],
-    [tr("Workspace", "Portal"), p.name, "detail"],
-    [tr("Role", "Rol"), role, "profile"],
-    [tr("Time zone", "Zona horaria"), p.overview.timezone, "detail"],
+    [tr("Full name", "Nombre completo"), name === p.email ? tr("Not provided", "Sin especificar") : name, "profile", "user"],
+    ["Email", p.email, "profile", "mail"],
+    [tr("Workspace", "Portal"), p.name, "detail", "briefcase"],
+    [tr("Role", "Rol"), role, "profile", "info"],
+    [tr("Time zone", "Zona horaria"), p.overview.timezone, "detail", "globe"],
   ];
   const skin = {
     "--ui-scale": scale,
@@ -582,32 +588,24 @@ export default function Workspace(p) {
                           className="di"
                         >
                           <ul className="di__list">
-                            {detailsRows.map(([label, value, id], j) => (
+                            {detailsRows.map(([label, value, id, icon], j) => (
                               <li
                                 key={label}
-                                className={
-                                  "di__row g-item" + (!j ? " is-selected" : "")
-                                }
+                                className="di__row g-item"
                                 style={{ "--j": j }}
                               >
                                 <button
+                                  type="button"
                                   className="di__main"
-                                  onClick={() =>
-                                    id === "detail" || module(id)
-                                      ? go(id)
-                                      : openMenu()
-                                  }
+                                  onClick={() => id === "detail" || module(id) ? go(id) : openMenu()}
                                 >
-                                  <span className="di__radio" />
+                                  <Icon name={icon} size={18} />
                                   <span className="di__text">
                                     <span>{label}</span>
-                                    <strong>{value}</strong>
+                                    <strong>{value || tr("Not provided", "Sin especificar")}</strong>
                                   </span>
+                                  <Icon name="chevronRight" size={16} />
                                 </button>
-                                <Icon
-                                  name={j === 1 ? "mail" : "info"}
-                                  size={18}
-                                />
                               </li>
                             ))}
                           </ul>
@@ -640,7 +638,7 @@ export default function Workspace(p) {
                               label={tr("Previous month", "Mes anterior")}
                               onClick={() => moveMonth(-1)}
                             />
-                            <h3 className="cc__month">{monthLabel}</h3>
+                            <h3 className="cc__month" aria-live="polite">{monthLabel}</h3>
                             <IconButton
                               icon="arrowRight"
                               variant="outline"
@@ -649,19 +647,28 @@ export default function Workspace(p) {
                             />
                           </div>
                           <MonthGrid
+                            key={month.getFullYear() + "-" + month.getMonth()}
+                            label={monthLabel}
+                            markedLabel={tr("Has activity", "Con actividad")}
                             locale={locale}
                             year={month.getFullYear()}
                             month={month.getMonth()}
                             tones={tones}
                             selected={selected ? +selected.slice(8) : undefined}
                             today={
-                              today.slice(0, 7) ===
-                              dateKey(month, "UTC").slice(0, 7)
+                              +today.slice(0, 4) === month.getFullYear() &&
+                              +today.slice(5, 7) === month.getMonth() + 1
                                 ? +today.slice(8)
                                 : undefined
                             }
                             onSelect={selectDay}
                           />
+                          <div className="cc__selection" role="status">
+                            {selected && <time dateTime={selected}>{selectedLabel}</time>}
+                            {selected && (list.length
+                              ? tr(`Activity: ${list.length}`, `Actividad: ${list.length}`)
+                              : tr("No activity", "Sin actividad"))}
+                          </div>
                         </Panel>
                         <Panel
                           i={4}
@@ -681,22 +688,24 @@ export default function Workspace(p) {
                             />
                           }
                         >
+                          {selected && <time className="ib__date" dateTime={selected}>{selectedLabel}</time>}
                           <ul className="ib__list">
-                            {list.slice(0, 5).map((r, j) => (
+                            {list.slice(0, 5).map((r) => (
                               <li
                                 key={r.module + r.id}
-                                className={
-                                  "ib__msg g-item" + (!j ? " is-active" : "")
-                                }
+                                className="ib__msg g-item"
                               >
                                 <button
                                   className="ib__body"
                                   onClick={() => go(r.module)}
                                 >
-                                  <Avatar name={r.title} size={48} />
+                                  <Avatar name={r.title} size={36} aria-hidden="true" />
                                   <span className="ib__text">
                                     <strong>{r.title}</strong>
                                     <span>{r.description}</span>
+                                    <time dateTime={new Date(r.date).toISOString()}>
+                                      {activityTime.format(new Date(r.date))}
+                                    </time>
                                   </span>
                                 </button>
                               </li>

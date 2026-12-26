@@ -77,6 +77,32 @@ async function checkWorkspaceTargets(page) {
  }
 }
 
+async function checkCalendarAndDetails(page) {
+ const grid=page.locator('.cc .g-month')
+ const days=grid.locator('button[data-day]')
+ assert.equal(await grid.locator('button[tabindex="0"]').count(),1)
+ assert.equal(await grid.locator('[aria-current="date"]').count(),1)
+ assert(await page.locator('.di__text strong').evaluateAll(items=>items.length===5&&items.every(e=>e.scrollWidth<=e.clientWidth+1)),'All profile values fit')
+ assert(await page.locator('.cc__nav button,.cc .g-ibtn,.ib .g-ibtn,.di__main').evaluateAll(nodes=>nodes.every(e=>{
+  const rect=e.getBoundingClientRect()
+  return rect.width>=43.5&&rect.height>=43.5&&rect.left>=-1&&rect.right<=innerWidth+1
+ })),'Calendar and detail controls remain reachable')
+ const first=days.first()
+ await first.focus()
+ await page.keyboard.press('ArrowDown')
+ assert(await days.nth(7).evaluate(e=>e.matches(':focus')),'ArrowDown moves one week')
+ await page.keyboard.press('ArrowRight')
+ await page.keyboard.press('Enter')
+ assert.equal(await days.nth(8).getAttribute('aria-selected'),'true')
+ assert.match(await page.locator('.ib__date').getAttribute('datetime'),/-09$/)
+ await page.locator('.cc__nav button').last().click()
+ assert.equal(await page.locator('.ib__date').count(),0,'Changing month clears the activity filter')
+ await page.locator('.cc .g-panel__actions button').click()
+ assert.equal(await grid.locator('[aria-current="date"]').getAttribute('aria-selected'),'true')
+ await page.locator('.ib .g-panel__title button').click()
+ assert.equal(await grid.locator('[aria-selected="true"]').count(),0)
+}
+
 async function checkChartContrast(page,theme){
  const colors=await page.locator('.gd-revenue').evaluate(el=>({glass:getComputedStyle(el,'::before').backgroundColor,surface:getComputedStyle(el.querySelector('.wf-data-chart-detail')).backgroundColor,ink:getComputedStyle(el.querySelector('.wf-data-chart-detail>span')).color}));
  const rgba=s=>{const values=s.match(/[\d.]+/g).map(Number);return [...values.slice(0,3),values[3]??1]};
@@ -106,6 +132,7 @@ try{
   for(const path of ['/client-admin','/webfactory-admin']){
    await page.goto(origin+path);try{await workspaceReady(page)}catch(error){console.error('BOOTSTRAP',path,errors,await page.locator('body').innerText());await page.screenshot({path:output+'/failed.png',fullPage:true});throw error};await setPortalLanguage(page,lang);await noOverflow(page);assert.equal(await page.locator('.sidebar-primary-navigation,.wf-experience').count(),0)
    await checkWorkspaceTargets(page)
+   await checkCalendarAndDetails(page)
    assert.equal(await page.locator('.g-bg__img').evaluate(e=>getComputedStyle(e).backgroundImage.includes('/dashboard/room.webp')),true)
    assert.equal((await page.request.get(origin+'/dashboard/room.webp')).status(),200)
    if(path==='/client-admin'){
