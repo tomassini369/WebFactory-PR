@@ -55,7 +55,7 @@ export function describe(name) {
 export class UploadEngine {
   constructor(root, options) {
     this.root = root
-    this.options = options // { getUpload, onUploaded, demoName }
+    this.options = options // Localized status text; real transfer state is supplied by the host.
     const part = (name) => root.querySelector(`[data-part="${name}"]`)
     this.$ = {}
     for (const name of [
@@ -67,7 +67,9 @@ export class UploadEngine {
       const g = part(name)
       return { g, cloud: g.querySelector('[data-cloud]'), arrow: g.querySelector('[data-arrow]') }
     })
-    this.still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    this.still = motionPreference?.matches ?? false
+    if (motionPreference?.addEventListener) this.on(motionPreference, 'change', e => { this.still = e.matches })
 
     const V = (v, k, c) => new Value(v, k, c)
     this.external = { state: 'idle', progress: null }
@@ -76,7 +78,7 @@ export class UploadEngine {
       gap: V(GAP), corner: V(CORNER),
       bx: V(SLOT, 220, 20), by: V(CY, 220, 20), bw: V(0, 220, 20), bh: V(0, 220, 20), br: V(0, 220, 20), bk: V(35, 200, 24),
       tint: V(0), dash: V(0),
-      cx: V(HOME.x, 600, 42), cy: V(HOME.y, 600, 42), cs: V(PAGE, 420, 30), cr: V(HOME.r, 320, 24), co: V(0), flash: V(0), float: V(0, 60, 16),
+      cx: V(HOME.x, 600, 42), cy: V(HOME.y, 600, 42), cs: V(PAGE, 420, 30), cr: V(HOME.r, 320, 24), co: V(1), flash: V(0), float: V(1, 60, 16),
       gx: V(W + 80), ga: V(1), haze: V(0),
       ix: V(SLOT), iy: V(CY), is: V(1), io: V(1), arrow: V(1), cloud: V(1), wi: V(0),
       chx: V(CX), chs: V(0.6, 320, 13), chk: V(0), cho: V(0),
@@ -99,11 +101,41 @@ export class UploadEngine {
     this.label('drop')
     this.setPhase('idle')
 
-        this.on(this.$.input, 'change', this.picked)
+    // Restore the original floating paper gesture. The paper is an illustration,
+    // never a File: tapping or dropping it opens the one real native chooser.
+    this.on(this.$.card, 'pointerdown', this.grab)
+    this.on(this.$.card, 'pointermove', this.move)
+    this.on(this.$.card, 'pointerup', this.letGo)
+    this.on(this.$.card, 'pointercancel', this.cancelDrag)
+    this.on(this.$.card, 'lostpointercapture', this.cancelDrag)
+    if (window.addEventListener) this.on(window, 'keydown', e => { if (e.key === 'Escape' && this.drag) this.cancelDrag() })
+    this.on(this.$.card, 'click', e => {
+      // Prevent a surrounding form label from opening a second chooser.
+      e.preventDefault(); e.stopPropagation()
+      if (e.detail === 0) this.chooseRealFile()
+    })
+    this.on(this.$.card, 'keydown', e => {
+      if (e.key === 'Escape') this.cancelDrag()
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault(); e.stopPropagation()
+        this.chooseRealFile()
+      }
+    })
+    this.on(this.$.input, 'change', this.picked)
     this.on(root, 'dragover', this.filesOver)
     this.on(root, 'dragleave', e => { if (!root.contains(e.relatedTarget)) this.filesGone() })
     this.on(root, 'drop', this.filesDropped)
     this.on(this.$.input, 'keydown', e => { if (e.key === 'Escape' && this.phase === 'files') this.filesGone() })
+    // The original idle bob is only animated while the control is visible.
+    // On older browsers the illustration stays visible, but still, until used.
+    this.inView = false
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.visibility = new IntersectionObserver(entries => {
+        this.inView = entries.some(entry => entry.isIntersecting)
+        if (this.inView) this.wake()
+      })
+      this.visibility.observe(root)
+    }
     this.draw()
   }
 
@@ -116,6 +148,7 @@ export class UploadEngine {
   destroy() {
     this.destroyed = true
     this.clearTimers()
+    this.visibility?.disconnect()
     cancelAnimationFrame(this.raf)
     this.offs?.forEach((off) => off())
     this.$.bubbles.getAnimations?.({subtree:true}).forEach(a=>a.cancel())
@@ -138,7 +171,24 @@ export class UploadEngine {
     this.phase = phase
     this.root.dataset.phase = phase
     this.$.hit.dataset.phase = phase
-    this.root.dataset.locked = ['auto','sinking','uploading','finishing','resetting'].includes(phase) ? 'true' : 'false'
+    this.root.dataset.locked = ['auto','drag','sinking','uploading','finishing','resetting'].includes(phase) ? 'true' : 'false'
+    this.syncCard()
+  }
+
+  canChoose() {
+    return this.phase === 'idle' && !this.$.input.matches(':disabled') && this.external.state !== 'uploading'
+  }
+
+  syncCard() {
+    const enabled = this.canChoose()
+    const index = enabled ? 0 : -1, disabled = String(!enabled)
+    if (this.$.card.tabIndex !== index) this.$.card.tabIndex = index
+    if (this.$.card.getAttribute('aria-disabled') !== disabled) this.$.card.setAttribute('aria-disabled', disabled)
+  }
+
+  chooseRealFile() {
+    if (!this.canChoose()) return
+    this.$.input.click()
   }
 
   label(which) {
@@ -159,7 +209,7 @@ export class UploadEngine {
   useFile(file) {
     const name = file?.name ?? ''
     this.file = { name, blob: file, real: Boolean(file) }
-    const kind = describe(name)
+    const kind = describe(file ? name : 'illustration.pdf')
     this.$.badge.setAttribute('fill', kind.colour)
     this.$.badgeText.textContent = kind.label
     this.$.name.textContent = name
@@ -206,6 +256,81 @@ export class UploadEngine {
     v.by.spring(CY, stiffness, damping)
   }
 
+  /* ---------- dragging the sample file ---------- */
+
+  grab = (e) => {
+    if (!this.canChoose() || e.button !== 0 || e.isPrimary === false) return
+    e.preventDefault(); e.stopPropagation()
+    this.$.card.setPointerCapture?.(e.pointerId)
+    const p = this.local(e)
+    const now = performance.now()
+    this.drag = { id: e.pointerId, dx: p.x - this.v.cx.v, dy: p.y - this.v.cy.v, x0: p.x, y0: p.y, t0: now, moved: 0, lx: p.x, lt: now, vx: 0 }
+    this.setPhase('drag')
+    this.v.float.spring(0, 120, 22)
+    this.v.cs.spring(PAGE * 1.05)
+    this.cardState('held')
+  }
+
+  move = (e) => {
+    const d = this.drag
+    if (!d || e.pointerId !== d.id) return
+    const p = this.local(e)
+    const now = performance.now()
+    const dt = Math.max(now - d.lt, 8) / 1000
+    d.vx = mix(d.vx, (p.x - d.lx) / dt, 0.35)
+    d.lx = p.x
+    d.lt = now
+    d.moved = Math.max(d.moved, Math.hypot(p.x - d.x0, p.y - d.y0))
+    this.v.cx.spring(p.x - d.dx, 600, 42)
+    this.v.cy.spring(p.y - d.dy, 600, 42)
+  }
+
+  // runs every frame while the file is held
+  steer(dt) {
+    const d = this.drag
+    d.vx *= Math.pow(0.04, dt)
+    const x = this.v.cx.target
+    const y = this.v.cy.target
+    const away = Math.hypot(Math.max(-x, 0, x - W), Math.max(-y, 0, y - H))
+    const near = away < REACH
+    this.reach(near, x, clamp((REACH - away) / 50, 0, 1))
+    this.v.cr.spring((near ? 0 : HOME.r) + clamp(d.vx * 0.018, -14, 14), 320, 24)
+    this.v.cs.spring(PAGE * (near ? 0.9 : 1.05))
+  }
+
+  letGo = (e) => {
+    const d = this.drag
+    if (!d || e.pointerId !== d.id) return
+    this.move(e)
+    this.steer(0)
+    const tap = d.moved < 5
+    const accepts = tap || this.hover
+    this.drag = null
+    this.goHome()
+    // Keep native picker activation inside the trusted pointerup gesture.
+    // A cancelled chooser leaves the original paper at home and sends nothing.
+    if (accepts) this.chooseRealFile()
+  }
+
+  cancelDrag = (e) => {
+    if (!this.drag || (e?.pointerId != null && e.pointerId !== this.drag.id)) return
+    this.drag = null
+    this.reach(false)
+    this.goHome()
+  }
+
+  goHome() {
+    const v = this.v
+    this.reach(false)
+    this.setPhase('idle')
+    this.cardState('')
+    v.cx.spring(HOME.x, 170, 19)
+    v.cy.spring(HOME.y, 170, 19)
+    v.cr.spring(HOME.r, 170, 14)
+    v.cs.spring(PAGE, 220, 20)
+    v.float.spring(1, 40, 12)
+  }
+
   // a tap (or a picked file): the card floats over the slot by itself, then drops in
   glideIn(file) {
     if (file !== this.file) this.useFile(file?.blob ?? file)
@@ -247,7 +372,9 @@ export class UploadEngine {
     if (this.phase !== 'files') return
     this.reach(false)
     this.setPhase('idle')
-    this.v.co.tween(0, 220)
+    this.useFile(null)
+    this.v.co.tween(1, 220)
+    this.v.float.spring(1, 40, 12)
   }
 
   filesDropped = (e) => {
@@ -264,8 +391,10 @@ export class UploadEngine {
       const accepted = new DataTransfer()
       for(const item of this.$.input.multiple?Array.from(e.dataTransfer.files):[file])accepted.items.add(item)
       this.$.input.files = accepted.files
+      this.dropPoint = this.local(e)
       this.$.input.dispatchEvent(new Event('change', { bubbles: true }))
     } catch { this.filesGone(); this.say(this.options.text.choose()) }
+    finally { this.dropPoint = null }
   }
 
   readyForPick() {
@@ -289,12 +418,22 @@ export class UploadEngine {
     if (!file || this.$.input.matches(':disabled') || this.external.state === 'uploading') return
     this.readyForPick()
     this.external = {state:'idle', progress:null}
-    this.glideIn(file)
+    if (this.dropPoint) {
+      // Restore the original drop-at-pointer entrance for actual desktop files.
+      const p = this.dropPoint, v = this.v
+      this.useFile(file)
+      v.cx.set(clamp(p.x, 25, W - 25))
+      v.cy.set(Math.min(p.y, -38))
+      v.cs.set(PAGE * 0.55).spring(PAGE * 0.9, 300, 20)
+      v.cr.set(0); v.float.set(0); v.co.tween(1, 120, ease.out)
+      this.sink()
+    } else this.glideIn(file)
   }
 
   setTransfer(state, progress = null) {
     this.external = {state, progress}
-    if (!this.file?.real) return
+    this.syncCard()
+    if (!this.file?.real) { this.wake(); return }
     if (state === 'idle') { if(this.phase==='uploading'){this.setPhase('selected');this.label('name');this.v.po.set(0);this.wake()} return }
     if (this.phase === 'selected' || this.phase === 'failed') {
       if(state === 'error') this.fail()
@@ -316,6 +455,7 @@ export class UploadEngine {
   /* ---------- the upload ---------- */
 
   sink() {
+    if (!this.file?.real) return this.goHome()
     const v = this.v
     const run = ++this.run
     this.clearTimers()
@@ -546,8 +686,8 @@ export class UploadEngine {
       v.cy.set(HOME.y - 26).spring(HOME.y, 170, 18)
       v.cs.set(PAGE * 0.9).spring(PAGE, 200, 16)
       v.cr.set(HOME.r - 6).spring(HOME.r, 120, 12)
-      v.co.set(0)
-      v.float.set(0)
+      v.co.tween(1, 280, ease.out)
+      v.float.spring(1, 40, 12)
     })
     this.after(660, () => {
       this.$.pct.dataset.tone = ''
@@ -575,6 +715,7 @@ export class UploadEngine {
       this.timers = this.timers.filter((t) => t.at > this.clock)
       due.sort((a, b) => a.at - b.at).forEach((t) => t.fn())
     }
+    if (this.drag) this.steer(dt)
     if (this.phase === 'uploading') this.ride()
     if (this.phase === 'files' && now - this.lastOver > 260) this.filesGone()
 
@@ -582,11 +723,12 @@ export class UploadEngine {
     for (let i = 0; i < n; i++) for (const value of this.values) { if (this.still) value.set(value.target); else value.step(dt / n) }
     this.draw()
     this.inFrame = false
-    if(this.timers.length || this.phase === 'files' || this.values.some(value => value.tw || Math.abs(value.v-value.target)>.01 || Math.abs(value.vel)>.01) || (this.phase === 'uploading' && this.finished)) this.raf=requestAnimationFrame(this.frame)
+    if(this.timers.length || this.phase === 'files' || this.drag || (this.inView && !this.still && this.canChoose()) || this.values.some(value => value.tw || Math.abs(value.v-value.target)>.01 || Math.abs(value.vel)>.01) || (this.phase === 'uploading' && this.finished)) this.raf=requestAnimationFrame(this.frame)
   }
 
   draw() {
     const { v, $ } = this
+    this.syncCard()
 
     // the outline only has to be traced again when its shape has changed
     const key = [v.pw, v.ph, v.gap, v.corner, v.bx, v.by, v.bw, v.bh, v.br, v.bk].map((x) => x.v.toFixed(2)).join() + (v.dash.v > 0.01)

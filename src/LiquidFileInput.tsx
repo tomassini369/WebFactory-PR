@@ -79,6 +79,8 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
   useEffect(()=>()=>{task.current?.abort()},[])
   const state=transfer??local
   useEffect(()=>engine.current?.setTransfer(state.state,state.progress??null),[state.state,state.progress])
+  // Re-evaluate the interactive paper when an enclosing fieldset or caller changes.
+  useEffect(()=>{engine.current?.wake()})
   const change=(event:ChangeEvent<HTMLInputElement>)=>{
     const input=event.currentTarget,file=input.files?.[0]
     if(!file)return
@@ -121,7 +123,7 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
         <ellipse data-part="shade" clipPath={`url(#${id}-cl)`} fill={`url(#${id}-sh)`} opacity="0" />
       </svg>
 
-      <span className="lu-card" data-part="card" aria-hidden="true">
+      <span className="lu-card" data-part="card" role="button" tabIndex={disabled?-1:0} aria-label={es?'Seleccionar archivo con el documento':'Choose file with the document'} aria-disabled={Boolean(disabled)}>
         <Paper />
       </span>
 

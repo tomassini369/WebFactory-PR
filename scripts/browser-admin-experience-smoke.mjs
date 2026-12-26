@@ -90,10 +90,28 @@ try{
     const liquid=panel.locator('.wf-liquid-upload');await liquid.locator('[data-part=outer][d]').waitFor({state:'attached'})
     assert.equal(await liquid.locator('[data-part=iconDark]').evaluate(el=>getComputedStyle(el).stroke),theme==='dark'?'rgb(246, 246, 245)':'rgb(28, 28, 24)')
     assert.equal(await liquid.getAttribute('data-phase'),'idle');await noOverflow(page)
+    const paper=liquid.locator('[data-part=card]')
+    assert.equal(await paper.evaluate(el=>getComputedStyle(el).opacity),'1','original idle document is visible')
+    assert.equal(await paper.locator('[data-part=badgeText]').textContent(),'PDF')
+    assert(await paper.evaluate(el=>{const r=el.getBoundingClientRect(),w=el.closest('.wf-liquid-upload-wrap').getBoundingClientRect();return r.top>=w.top-1&&r.bottom<=w.bottom+1&&r.left>=w.left-1&&r.right<=w.right+1}),'floating paper fits its responsive wrapper')
+    assert.equal(await panel.locator('input[type=file]').evaluate(el=>el.files.length),0,'illustration is not a selected file')
     if(width===390){
      const send=panel.getByRole('button',{name:lang==='es'?'Enviar a cuarentena':'Send to quarantine',exact:true})
      for(let i=0;i<2;i++){
-      await panel.locator('input[type=file]').setInputFiles({name:'fixture.zip',mimeType:'application/zip',buffer:fixtureZip})
+      const fixtureFile={name:'fixture.zip',mimeType:'application/zip',buffer:fixtureZip}
+      if(i===0){
+       // The original drag gesture must open one real native picker, without sending a demo file.
+       await panel.locator('.wf-liquid-upload-wrap').scrollIntoViewIfNeeded()
+       const doc=await paper.boundingBox(),pill=await liquid.boundingBox()
+       assert.ok(doc&&pill)
+       await page.mouse.move(doc.x+doc.width/2,doc.y+doc.height/2)
+       await page.mouse.down()
+       await page.mouse.move(pill.x+pill.width/2,pill.y+pill.height/3,{steps:8})
+       await page.waitForFunction(()=>document.querySelector('.wfa-template-import .wf-liquid-upload')?.dataset.label==='release')
+       const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.mouse.up()])
+       assert.equal(fixtureImports,0);assert.equal(await panel.locator('input[type=file]').evaluate(el=>el.files.length),0)
+       await chooser.setFiles(fixtureFile)
+      }else await panel.locator('input[type=file]').setInputFiles(fixtureFile)
       await panel.locator('.wf-liquid-upload[data-phase=selected]').waitFor({state:'attached'})
       await send.click()
       const result=i?(lang==='es'?'Este archivo ya está en cuarentena: fixture.zip':'This file is already quarantined: fixture.zip'):(lang==='es'?'Archivo guardado en cuarentena: fixture.zip':'File stored in quarantine: fixture.zip')

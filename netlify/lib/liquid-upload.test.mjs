@@ -9,7 +9,11 @@ function fixture(t,still){
  globalThis.requestAnimationFrame=fn=>{frames.set(++seq,fn);return seq};
  globalThis.cancelAnimationFrame=id=>frames.delete(id);
  t.after(()=>{for(const [key,value] of Object.entries(previous))if(value===undefined)delete globalThis[key];else globalThis[key]=value});
- const node=()=>({dataset:{},style:{},textContent:'',offsetWidth:130,files:[],setAttribute(){},getAttribute(){},addEventListener(){},removeEventListener(){},replaceChildren(){},matches(){return false},querySelector(){return node()}});
+ const node=()=>({dataset:{},style:{},textContent:'',offsetWidth:130,files:[],attrs:{},disabled:false,clicks:0,
+  setAttribute(k,v){this.attrs[k]=String(v)},getAttribute(k){return this.attrs[k]},addEventListener(){},removeEventListener(){},
+  replaceChildren(){},matches(selector){return selector===':disabled'&&this.disabled},click(){this.clicks++},
+  getBoundingClientRect(){return {width:424,left:0,top:0}},setPointerCapture(){},querySelector(){return node()}});
+
  const root=node(),parts=new Map();root.querySelector=key=>{if(!parts.has(key))parts.set(key,node());return parts.get(key)};
  const text={choose:()=> 'Choose',uploading:()=> 'Uploading',selected:()=> 'Selected',uploaded:()=> 'Uploaded',failed:()=> 'Failed'};
  const engine=new UploadEngine(root,{text});
@@ -34,4 +38,36 @@ test('reduced-motion selection, verified success and a persistent accessible ach
  advance(1000);assert.equal(root.dataset.phase,'done');
  engine.destroy();
  assert.equal(describe('file.zip').label,'ZIP');assert.equal(describe('photo.jpeg').label,'JPEG');
+});
+
+const pointer=(x,y,id=1)=>({pointerId:id,isPrimary:true,button:0,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
+test('original idle paper floats only on screen and is restored after real success',t=>{
+ const {engine,root,advance,select,frames}=fixture(t,false);
+ assert.equal(engine.$.card.style.opacity,1);assert.equal(engine.$.badgeText.textContent,'PDF');
+ assert.equal(engine.file.real,false);assert.equal(engine.file.blob,null);assert.equal(engine.$.name.textContent,'');
+ const home=engine.$.card.style.transform;
+ engine.inView=true;engine.wake();advance(400);assert.notEqual(engine.$.card.style.transform,home);
+ engine.inView=false;advance(100);assert.equal(frames.size,0,'off-screen idle paper must not sustain an animation frame loop');
+ select('actual.png');engine.setTransfer('success');advance(5000);assert.equal(root.dataset.phase,'done');
+ advance(7200);assert.equal(root.dataset.phase,'idle');assert.equal(engine.$.card.style.opacity,1);
+ assert.equal(engine.file.real,false);assert.equal(engine.$.badgeText.textContent,'PDF');
+ engine.destroy();
+});
+test('dragging the illustrative paper opens the real chooser without an upload; cancellation and disabled input are safe',t=>{
+ const {engine,root,advance,select}=fixture(t,true);
+ engine.grab(pointer(194,-100));assert.equal(root.dataset.phase,'drag');
+ engine.move(pointer(194,-180));engine.wake();advance(40);
+ engine.letGo(pointer(194,-180));assert.equal(root.dataset.phase,'idle');assert.equal(engine.$.input.clicks,0);
+ engine.grab(pointer(194,-100));engine.cancelDrag({pointerId:1});assert.equal(root.dataset.phase,'idle');
+ engine.grab(pointer(194,-100));engine.move(pointer(194,35));engine.wake();advance(40);
+ assert.equal(root.dataset.label,'release');
+ engine.letGo(pointer(194,35));assert.equal(engine.$.input.clicks,1);
+ advance(5000);assert.equal(root.dataset.phase,'idle');assert.equal(engine.file.real,false);
+ assert.notEqual(root.dataset.done,'on');assert.equal(engine.$.input.files.length,0);
+ engine.$.input.disabled=true;engine.grab(pointer(194,-100));engine.chooseRealFile();
+ assert.equal(root.dataset.phase,'idle');assert.equal(engine.$.input.clicks,1);
+ engine.$.input.disabled=false;engine.chooseRealFile();assert.equal(engine.$.input.clicks,2);
+ select('real.zip');advance(150);assert.equal(root.dataset.phase,'selected');assert.equal(engine.file.name,'real.zip');
+ assert.notEqual(root.dataset.done,'on');
+ engine.destroy();
 });

@@ -62,3 +62,26 @@ source audit reported 38 recommendations across the application; no unrelated
 visual redesign was attempted. Local Playwright browser binaries were absent
 and their download was unavailable in this environment, so the unchanged
 Chromium/WebKit suites are required on the new GitHub CI revision.
+
+
+### Original floating paper restoration (PR #175)
+
+The owner requested the missing illustration and original drag interaction.
+Restore the source paper, idle floating geometry, pointer capture, reachable
+pill and spring return, plus the original real-file drop entrance and
+post-success return. The illustration is never a synthetic File. Tapping,
+keyboard activation or releasing it over the pill opens the single native
+file picker; selection/cancellation cannot initiate a simulated upload. The
+existing real file handlers and verified-transfer progress/finish remain.
+The responsive wrapper reserves the original paper's full height; idle
+motion stops off-screen and the reduced-motion preference remains supported.
+Modern Web Guidance (drag, natural interactions, accessibility) informed the
+pointer capture and alternative activation. Browser fixtures now check the
+visible, uncut paper and the native drag-to-chooser flow before quarantining
+the exact real fixture bytes.
+
+Local Node suite: 1,259 passing; build successful. The Impeccable detector
+reported the same 38 existing recommendations (including the two original
+elastic curves, deliberately retained per owner request). Playwright's browser
+binary download failed locally, so the strengthened Chrome/WebKit Preview
+checks must finish in GitHub CI before sign-off.
