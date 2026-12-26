@@ -1,4 +1,8 @@
-// Preview estimate only. Source: Netlify pricing for AI features and standard
+export function factoryPhotosEnabled(context=globalThis.Netlify?.context?.deploy?.context){
+ return context==='production'||context==='deploy-preview'
+}
+
+// Usage estimate only. Source: Netlify pricing for AI features and standard
 // provider rates (USD per million tokens, Dec 2026). Never infer missing usage.
 export function inferenceEstimate(model,usage){
  if(!usage)return null

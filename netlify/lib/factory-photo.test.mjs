@@ -1,3 +1,4 @@
+import {factoryPhotosEnabled} from './factory-usage.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
@@ -26,11 +27,15 @@ function fixture(){
    return {modified:true,etag}
   }
  }
- return {storage:()=>store,authorize:async()=>({id:'admin'}),preview:()=>true,ready:()=>true,rows}
+ return {storage:()=>store,authorize:async()=>({id:'admin'}),enabled:()=>true,ready:()=>true,rows}
 }
-test('no production, unauthenticated, cross-origin or direct provider fallback',async()=>{
+test('photo tools ship to production and deploy previews only',()=>{
+ for(const context of ['production','deploy-preview'])assert.equal(factoryPhotosEnabled(context),true)
+ for(const context of ['branch-deploy','dev',null])assert.equal(factoryPhotosEnabled(context),false)
+})
+test('no disabled, unauthenticated, cross-origin or direct provider fallback',async()=>{
  const options=fixture()
- assert.equal((await photoHandler(false,{...options,preview:()=>false})(request('GET'))).status,404)
+ assert.equal((await photoHandler(false,{...options,enabled:()=>false})(request('GET'))).status,404)
  assert.equal((await photoHandler(false,{...options,authorize:async()=>null})(request('GET'))).status,403)
  assert.equal((await photoHandler(false,options)(request('POST',true,'https://other.invalid'))).status,403)
  assert.equal((await photoHandler(false,{...options,ready:()=>false})(request('POST',true))).status,503)

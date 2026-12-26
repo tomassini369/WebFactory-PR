@@ -1,4 +1,4 @@
-import {inferenceEstimate} from './factory-usage.mjs'
+import {factoryPhotosEnabled,inferenceEstimate} from './factory-usage.mjs'
 import {readFactoryEvents, provisionalFactoryReply} from '../../shared/factory-stream.mjs'
 
 // No draft mutation or storage here. Only a completed, sanitized proposal can
@@ -28,7 +28,7 @@ export function streamFactoryProposal(events,{abort,finish}){
         if(!stopped||!['end_turn','stop_sequence'].includes(reason))throw Error('Incomplete provider response')
         const proposal=await finish(raw)
         if(cancelled)return
-        const estimate=globalThis.Netlify?.context?.deploy?.context==='deploy-preview'&&inferenceEstimate(model,usage)
+        const estimate=factoryPhotosEnabled()&&inferenceEstimate(model,usage)
         send({type:'complete',proposal:estimate?{...proposal,estimate}:proposal,model})
       }catch{send({type:'error',code:'FACTORY_FAILED'})}
       finally{if(!cancelled)controller.close();abort.abort()}

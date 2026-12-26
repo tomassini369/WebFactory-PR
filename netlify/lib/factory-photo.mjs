@@ -2,7 +2,7 @@ import {createHash,createCipheriv,createDecipheriv,randomBytes} from 'node:crypt
 import {getDeployStore} from '@netlify/blobs'
 import OpenAI from 'openai'
 import sharp from 'sharp'
-import {inferenceEstimate} from './factory-usage.mjs'
+import {factoryPhotosEnabled,inferenceEstimate} from './factory-usage.mjs'
 import {assertSameOrigin,authorizedSites,isPlatformAdmin} from './client-auth.mjs'
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
@@ -54,12 +54,12 @@ export async function editPhoto(image,subject,client=new OpenAI({maxRetries:0,ti
  return sharp(Buffer.from(data,'base64')).webp({lossless:true}).toBuffer()
 }
 export function photoHandler(worker=false,{
- preview=()=>globalThis.Netlify?.context?.deploy?.context==='deploy-preview',
+ enabled=factoryPhotosEnabled,
  authorize=authorizePhoto,ready=gatewayReady,edit=editPhoto,
  storage=()=>getDeployStore('factory-photo-preview',{consistency:'strong'})
 }={}){
  return async req=>{
-  if(!preview())return reply(404,'unavailable')
+  if(!enabled())return reply(404,'unavailable')
   try{
    assertSameOrigin(req)
    const actor=await authorize()

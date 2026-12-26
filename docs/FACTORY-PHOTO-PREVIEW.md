@@ -1,6 +1,6 @@
 # Factory AI photo cutout preview
 
-Use a Deploy Preview with Netlify AI Gateway enabled. Sign in on that preview host and open /builder in the same browser. OpenAI edits require a platform administrator or the authenticated owner of an active business membership. The local outline tool also works for guests. Both are restricted to previews. No public template is created by editing a photo.
+Use production or a Deploy Preview with Netlify AI Gateway enabled. Sign in on the same host and open /builder in the same browser. OpenAI edits require a platform administrator or the authenticated owner of an active business membership. The local outline tool also works for guests. No public template is created by editing a photo.
 
 1. Attach a PNG, JPEG or WebP up to 4 MiB and 25 megapixels. Ask to isolate a visible item. Claude sees up to five small previews. If the requested crop is unclear, name the object and its position.
 2. In AI cutout, review the subject. Remove background sends one photo to OpenAI via the gateway. The server applies orientation and limits the longer edge to 2048 pixels. A paid request can finish even after cancellation. No automatic provider retries.

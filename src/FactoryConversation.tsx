@@ -82,7 +82,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
  const [suggested,setSuggested]=useState<{url:string;subject:string;outline?:[number,number][]}>()
  const hasPhotos=attachments.some(a=>canEdit(a.file))
  useEffect(()=>{
-  if(!hasPhotos||!__WF_PREVIEW_REVIEW__)return
+  if(!hasPhotos)return
   const controller=new AbortController()
   const refresh=()=>{void fetch('/.netlify/functions/factory-photo',{signal:controller.signal,cache:'no-store'})
    .then(async res=>{const ok=res.ok&&(await res.json()).code==='capability';if(!controller.signal.aborted)setEditor(ok)})
@@ -229,10 +229,10 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
      {messages.map((row,i)=><div className={'factory-message '+row.role} key={i}><span className="factory-author">{row.role==='assistant'?'Factory AI':t('Tú','You')}</span><p>{row.text}</p>{row.status&&<small>{row.status}</small>}</div>)}
      {busy&&provisional&&<div className="factory-message assistant factory-provisional" aria-hidden="true" lang={provisional.language}><span className="factory-author">Factory AI</span><p>{provisional.text}</p></div>}
      {!!attachments.length&&<div className="factory-attachments"><strong>{t('Asignar archivos','Assign files')}</strong>{attachments.map(asset=><div className="factory-attachment" key={asset.url}>{asset.file.type.startsWith("image/")?<img src={asset.url} alt=""/>:<span aria-hidden="true">♫</span>}<span>{asset.file.name}</span>{asset.file.type.startsWith('text/')?<small>{t('Texto para analizar','Text for analysis')}</small>:<select disabled={busy||review} value="" aria-label={t('Destino del archivo','File destination')} onChange={e=>assign(asset,e.target.value)}><option value="">{t('Usar como…','Use as…')}</option>{asset.file.type==='audio/mpeg'?<option value="music" disabled={!siteCanPublishMusic(state)}>{t('Reproductor (Artist/DJ)','Music player (Artist/DJ)')}</option>:<><option value="logo">Logo</option><option value="hero">{t('Portada','Cover')}</option><option value="gallery">{t('Galería','Gallery')}</option>{state.catalog.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}{state.team.map(member=><option key={member.id} value={'employee:'+member.id}>{member.name}</option>)}{state.music?.tracks.map(track=><option key={track.id} value={'cover:'+track.id}>{t('Portada: ','Cover: ')+track.title}</option>)}</>}</select>}<button disabled={busy||review} aria-label={t('Quitar archivo','Remove file')} onClick={()=>setAttachments(rows=>rows.filter(row=>row.url!==asset.url))}>×</button></div>)}</div>}
-     {__WF_PREVIEW_REVIEW__&&!review&&(layers||state.design.templateSlug==='brisa-cocina'||state.business.category?.toLowerCase()==='restaurant')&&
+     {!review&&(layers||state.design.templateSlug==='brisa-cocina'||state.business.category?.toLowerCase()==='restaurant')&&
       <MotionControls es={es} layers={layers} disabled={busy||blocked} update={setLayers}
        photos={assets.current.filter(a=>canEdit(a.file)&&(attachments.includes(a)||usedMedia(state).has(a.url)||Object.values(layers||{}).includes(a.url)))}/>}
-     {__WF_PREVIEW_REVIEW__&&hasPhotos&&!review&&<div className="factory-attachments">{attachments.filter(a=>canEdit(a.file)).map(asset=>
+     {hasPhotos&&!review&&<div className="factory-attachments">{attachments.filter(a=>canEdit(a.file)).map(asset=>
       <FactoryPhoto paid={editor} outline={suggested?.url===asset.url?suggested.outline:undefined} key={asset.url} source={asset} disabled={busy||blocked} es={es} suggestion={suggested?.url===asset.url?suggested.subject:''} accept={file=>{
        if(attachments.length>=10||assets.current.length>=100||assets.current.reduce((n,a)=>n+a.file.size,file.size)>80*1024*1024){
         setError(t('Retira archivos pendientes o revisa el límite de la sesión.','Remove pending files or check the session limit.'));return false
