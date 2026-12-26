@@ -1,3 +1,6 @@
+import {uploadProgressFetch,type UploadProgress} from './upload-progress'
+import LiquidFileInput from './LiquidFileInput'
+import type {NativeTemplateComposition} from '../shared/template-composition.mjs'
 import { BUSINESS_WEEK } from '../shared/business-hours.mjs'
 import {requestJson} from '../shared/http-client.mjs'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
@@ -124,6 +127,7 @@ export type BuilderState = {
   }
   design: {
     templateSlug: string
+    composition?: NativeTemplateComposition|null
     customLayout: 'split' | 'centered' | 'editorial' | 'showcase'
     sectionOrder: string[]
     templateOverrides?: Array<'style'|'primary'|'secondary'>
@@ -141,21 +145,27 @@ export type BuilderState = {
 export type BuilderAsset = {assetKey:string;fileName:string;contentType:string;size:number;imageUrl?:string}
 export type BuilderEditing = {
   initialState:BuilderState; revision:number; saving:boolean; publicUrl:string; timezone?:string; teamBookingEnabled?:boolean;
-  upload:(file:File)=>Promise<BuilderAsset>;
+  upload:(file:File,progress?:UploadProgress,signal?:AbortSignal)=>Promise<BuilderAsset>;
   publish:(state:BuilderState)=>Promise<BuilderState>;
 }
 const EditingContext = createContext<BuilderEditing|undefined>(undefined)
-const PendingUploadsContext = createContext<(delta:number)=>void>(()=>{})
+// The Builder owns its upload lifetime, not the current step or picker.
+// Steps may unmount during normal navigation while the parent stays active.
+type PendingUploads={busy:boolean;begin:()=>AbortController;finish:(controller:AbortController)=>void}
+const PendingUploadsContext = createContext<PendingUploads|null>(null)
 function useBuilderUpload() {
   const practice=usePractice(),editing=useContext(EditingContext),pending=useContext(PendingUploadsContext)
-  return async(file:File,id:string) => {
+  if(!pending)throw Error('Builder upload scope unavailable')
+  return async(file:File,id:string,progress?:UploadProgress) => {
     if(practice)throw new Error('File uploads are disabled in Training. / Los archivos no se suben durante Training.')
-    pending(1)
+    const controller=pending.begin()
     try {
-      const asset:BuilderAsset=editing?await editing.upload(file):await uploadOrderAsset(file,id)
+      const signal=controller.signal
+      const asset:BuilderAsset=editing?await editing.upload(file,progress,signal):await uploadOrderAsset(file,id,false,undefined,progress,signal)
       const preview=asset.imageUrl||await readFile(file)
+      signal.throwIfAborted()
       return {asset,preview}
-    } finally {pending(-1)}
+    } finally {pending.finish(controller)}
   }
 }
 
@@ -334,7 +344,7 @@ const getDraftId = () => {
   return next
 }
 
-const uploadOrderAsset = async (file:File,itemId:string,practice=false,draftId?:string) => {
+const uploadOrderAsset = async (file:File,itemId:string,practice=false,draftId?:string,progress?:UploadProgress,signal?:AbortSignal) => {
   if(practice)throw new Error('File uploads are disabled in Training. / Los archivos no se suben durante Training.')
   const form = new FormData()
   form.append('draftId',draftId||getDraftId())
@@ -342,8 +352,8 @@ const uploadOrderAsset = async (file:File,itemId:string,practice=false,draftId?:
   form.append('file',file)
   const result = await requestJson('/.netlify/functions/upload-builder-asset',{
     method:'POST',
-    body:form,
-  },{requireOk:true,timeoutMs:60000})
+    body:form,signal,
+  },{requireOk:true,timeoutMs:60000,...(progress?{fetcher:uploadProgressFetch(progress)}:{})})
   if(typeof result.assetKey!=='string'||!result.assetKey)throw new Error('No se pudo validar el archivo. / The uploaded file could not be validated.')
   return result as {assetKey:string;fileName:string;contentType:string;size:number}
 }
@@ -416,18 +426,20 @@ function BusinessBasics({state,setState,lang,lockedEmail}:{state:BuilderState;se
 function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language;lockedEmail?:string}) {
   const uploadAsset=useBuilderUpload()
   const editing=useContext(EditingContext)
-  const [uploadingLogo,setUploadingLogo] = useState(false)
+  const [uploadingLocal,setUploadingLogo] = useState(false)
+  const uploadBusy=Boolean(useContext(PendingUploadsContext)?.busy)
+  const uploadingLogo=uploadingLocal||uploadBusy
   const [uploadError,setUploadError] = useState('')
   const [optionalOpen,setOptionalOpen] = useState(()=>Boolean(state.business.socialLinks?.length||state.business.instagram||state.business.facebook||state.business.x||state.business.mapsUrl||state.business.logoAssetKey||state.business.heroAssetKey||state.business.galleryAssets?.length))
   const setBusiness = <K extends keyof BuilderState['business']>(key:K, value:BuilderState['business'][K]) =>
     setState((current)=>({...current,business:{...current.business,[key]:value}}))
 
-  const uploadLogo = async (file?:File) => {
-    if (!file) return
+  const uploadLogo = async (file:File,progress:UploadProgress) => {
+    if (!file) return false
     setUploadingLogo(true)
     setUploadError('')
     try {
-      const {preview,asset} = await uploadAsset(file,'business-logo')
+      const {preview,asset} = await uploadAsset(file,'business-logo',progress)
       setState((current)=>({
         ...current,
         business:{
@@ -438,41 +450,47 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
           logoAssetType:asset.contentType,
         },
       }))
+      return true
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : (lang==='es'?'No se pudo guardar el logo.':'The logo could not be saved.'))
+      return false
     } finally {
       setUploadingLogo(false)
     }
   }
 
-  const uploadHero = async (file?:File) => {
-    if (!file) return
+  const uploadHero = async (file:File,progress:UploadProgress) => {
+    if (!file) return false
     setUploadingLogo(true)
     setUploadError('')
     try {
-      const {preview,asset} = await uploadAsset(file,'business-hero')
+      const {preview,asset} = await uploadAsset(file,'business-hero',progress)
       setState((current)=>({...current,business:{...current.business,hero:preview,heroAssetKey:asset.assetKey,heroAssetName:asset.fileName,heroAssetType:asset.contentType}}))
+      return true
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : (lang==='es'?'No se pudo guardar la imagen principal.':'The hero image could not be saved.'))
+      return false
     } finally {
       setUploadingLogo(false)
     }
   }
 
-  const uploadGallery = async (file?:File) => {
-    if (!file || (state.business.galleryAssets?.length||0)>=100) return
+  const uploadGallery = async (file:File,progress:UploadProgress) => {
+    if (!file || (state.business.galleryAssets?.length||0)>=100) return false
     const currentCount = state.business.galleryAssets?.length || 0
     setUploadingLogo(true)
     setUploadError('')
     try {
-      const {preview,asset} = await uploadAsset(file,'business-gallery-'+String(currentCount+1))
+      const {preview,asset} = await uploadAsset(file,'business-gallery-'+String(currentCount+1),progress)
       setState((current)=>({...current,business:{
         ...current.business,
         gallery:[...(current.business.gallery||[]),preview],
         galleryAssets:[...(current.business.galleryAssets||[]),{assetKey:asset.assetKey,fileName:asset.fileName,contentType:asset.contentType}],
       }}))
+      return true
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : (lang==='es'?'No se pudo guardar la imagen de galería.':'The gallery image could not be saved.'))
+      return false
     } finally {
       setUploadingLogo(false)
     }
@@ -525,21 +543,21 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
         </small>
       </label>
       <label className="wf-upload">
-        <input type="file" accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} onChange={(event)=>{const file=event.target.files?.[0];event.target.value='';void uploadLogo(file)}} />
+        <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir logo del cliente':'Upload customer logo'} onUpload={uploadLogo} />
         <span>{uploadingLogo?(lang==='es'?'Guardando logo…':'Saving logo…'):state.business.logoAssetKey?(lang==='es'?'✓ Logo guardado':'✓ Logo saved'):(lang==='es'?'Subir logo del cliente':'Upload customer logo')}</span>
         <small>{lang==='es'?'El archivo se guarda de forma segura para tu website y portal administrativo.':'The file is stored securely for your website and administrative portal.'}</small>
       </label>
       {state.business.logoAssetKey&&<button type="button" disabled={uploadingLogo} onClick={()=>setState(current=>({...current,business:{...current.business,logo:'',logoAssetKey:'',logoAssetName:'',logoAssetType:''}}))}>{lang==='es'?'Quitar logo personalizado':'Remove custom logo image'}</button>}
       <div className="wf-step-intro compact"><small>{lang==='es'?'FOTOS DE LA PLANTILLA':'TEMPLATE PHOTOS'}</small><h3>{lang==='es'?'Usa las fotos reales de tu negocio.':'Use your real business photos.'}</h3><p>{lang==='es'?'La composición del Template se conserva; solo reemplazamos las imágenes de muestra.':'The Template composition is preserved; only the sample photography is replaced.'}</p></div>
       <label className="wf-upload">
-        <input type="file" accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} onChange={(event)=>{const file=event.target.files?.[0];event.target.value='';void uploadHero(file)}} />
+        <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir imagen principal / Hero':'Upload main / Hero image'} onUpload={uploadHero} />
         <small>{lang==='es'?'Elige una foto horizontal, nítida y con espacio libre para el texto. El preview muestra cómo se recorta en móvil.':'Choose a clear landscape photo with space for text. Preview shows how it crops on mobile.'}</small>
         <span>{state.business.heroAssetKey?(lang==='es'?'✓ Imagen principal guardada':'✓ Hero image saved'):(lang==='es'?'Subir imagen principal / Hero':'Upload main / Hero image')}</span>
         <small>{lang==='es'?'Mantendrá el encuadre y estilo visual del Template seleccionado.':'It will preserve the framing and visual style of the selected Template.'}</small>
       </label>
       {state.business.heroAssetKey&&<button type="button" disabled={uploadingLogo} onClick={()=>setState(current=>({...current,business:{...current.business,hero:'',heroAssetKey:'',heroAssetName:'',heroAssetType:''}}))}>{lang==='es'?'Quitar imagen principal personalizada':'Remove custom hero image'}</button>}
       <label className="wf-upload">
-        <input type="file" accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo||(state.business.galleryAssets?.length||0)>=100} onChange={(event)=>{const file=event.target.files?.[0];event.target.value='';void uploadGallery(file)}} />
+        <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo||(state.business.galleryAssets?.length||0)>=100} aria-label={lang==='es'?'Añadir foto de galería':'Add gallery photo'} onUpload={uploadGallery} />
         <span>{lang==='es'?'Añadir foto de galería':'Add gallery photo'} ({state.business.galleryAssets?.length||0})</span>
         <small>{lang==='es'?'Puedes añadir hasta 100 fotos de galería. No cuentan dentro del límite de 100 productos/servicios.':'Add up to 100 gallery photos. They do not count toward the 100 products/services limit.'}</small>
       </label>
@@ -580,6 +598,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
       design:{
         ...current.design,
         templateSlug:slug,
+        ...(slug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),
         templateOverrides:[],
         ...(template ? {primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]} : {}),
       },
@@ -755,22 +774,25 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
   }
 
   const [uploadingId,setUploadingId] = useState<string | null>(null)
+  const anyUpload=Boolean(useContext(PendingUploadsContext)?.busy)
   const [uploadError,setUploadError] = useState('')
 
-  const uploadImage = async (id:string,file?:File) => {
-    if (!file) return
+  const uploadImage = async (id:string,file:File,progress:UploadProgress) => {
+    if (!file) return false
     setUploadingId(id)
     setUploadError('')
     try {
-      const {preview,asset} = await uploadAsset(file,id)
+      const {preview,asset} = await uploadAsset(file,id,progress)
       update(id,{
         image:preview,
         imageAssetKey:asset.assetKey,
         imageName:asset.fileName,
         imageType:asset.contentType,
       })
+      return true
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : (lang==='es'?'No se pudo guardar la imagen.':'The image could not be saved.'))
+      return false
     } finally {
       setUploadingId(null)
     }
@@ -811,11 +833,11 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
             {uploadError&&<p className="wf-upload-error" role="alert">{uploadError}</p>}
             <div className="wf-item-editor modal">
               <label className="wf-item-image">
-                <input type="file" accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingId===editingItem.id} onChange={(e)=>{const file=e.target.files?.[0];e.target.value='';void uploadImage(editingItem.id,file)}} />
+                <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={anyUpload||uploadingId===editingItem.id} aria-label={lang==='es'?'Subir imagen del artículo':'Upload item image'} onUpload={(file,progress)=>uploadImage(editingItem.id,file,progress)} />
                 {editingItem.image?<img src={editingItem.image} alt="" />:<span>{uploadingId===editingItem.id?(lang==='es'?'Guardando…':'Saving…'):(lang==='es'?'+ Imagen':'+ Image')}</span>}
               </label>
               <div>
-                {editingItem.imageAssetKey&&<button type="button" disabled={uploadingId===editingItem.id} onClick={()=>update(editingItem.id,{image:'',imageAssetKey:'',imageName:'',imageType:''})}>{lang==='es'?'Quitar imagen personalizada':'Remove custom image'}</button>}
+                {editingItem.imageAssetKey&&<button type="button" disabled={anyUpload||uploadingId===editingItem.id} onClick={()=>update(editingItem.id,{image:'',imageAssetKey:'',imageName:'',imageType:''})}>{lang==='es'?'Quitar imagen personalizada':'Remove custom image'}</button>}
                 <div className="wf-bilingual-grid">
                   <Field label="Name · English" value={editingItem.nameEn ?? editingItem.name} onChange={(v)=>update(editingItem.id,{name:v,nameEn:v})} />
                   <Field label="Nombre · Español" value={editingItem.nameEs ?? ''} onChange={(v)=>update(editingItem.id,{nameEs:v})} />
@@ -1128,6 +1150,13 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
 export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?:BuilderEditing}) {
   const practice=usePractice(),fetch=useWorkspaceFetch()
   const [pendingUploads,setPendingUploads]=useState(0)
+  const activeUploads=useRef(new Set<AbortController>())
+  useEffect(()=>()=>{for(const controller of activeUploads.current)controller.abort();activeUploads.current.clear()},[])
+  const uploadScope:PendingUploads={
+    busy:pendingUploads>0,
+    begin:()=>{const controller=new AbortController();activeUploads.current.add(controller);setPendingUploads(activeUploads.current.size);return controller},
+    finish:controller=>{if(activeUploads.current.delete(controller))setPendingUploads(activeUploads.current.size)}
+  }
   const [publishError,setPublishError]=useState('')
   const [published,setPublished]=useState(false)
   const [state,setState] = useState<BuilderState>(() => {
@@ -1169,7 +1198,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       setState((current)=>({
         ...current,
         ...(editing?{}:templateDefaults(current,template)),
-        design:{...current.design,templateSlug:template.slug,templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
+        design:{...current.design,templateSlug:template.slug,...(template.slug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
       }))
       setStep(0)
     }
@@ -1254,7 +1283,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   </div>):stepContents[step]
 
   return (
-    <EditingContext.Provider value={editing}><PendingUploadsContext.Provider value={delta=>setPendingUploads(count=>count+delta)}><div className={"wf-builder-app wf-experience"+(simplified?" wf-simplified-builder":"")} data-mobile-view={mobileView}>
+    <EditingContext.Provider value={editing}><PendingUploadsContext.Provider value={uploadScope}><div className={"wf-builder-app wf-experience"+(simplified?" wf-simplified-builder":"")} data-mobile-view={mobileView}>
       <div className="wf-builder-topbar">
         <div>
           <span>WEBFACTORY BUILDER</span>

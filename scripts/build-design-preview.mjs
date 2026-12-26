@@ -1,5 +1,6 @@
 // A separate preview bundle uses the existing visual-review identity adapter.
 // Production never compiles or ships that adapter or the sample portal.
+import { buildUploadReference } from './build-upload-reference.mjs'
 import { build } from 'vite'
 import { readFile, writeFile, rm } from 'node:fs/promises'
 
@@ -30,3 +31,6 @@ if (process.env.CONTEXT === 'production') {
   await writeFile('dist/design-preview/index.html', await readFile('preview/review.html', 'utf8'))
   console.log('Built isolated sample portal at /design-preview/portal/preview.html')
 }
+
+// Match the review flag for local builds as well as Netlify previews.
+if(process.env.CONTEXT!=='production')await buildUploadReference()

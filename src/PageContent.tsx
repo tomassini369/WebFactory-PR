@@ -1,3 +1,4 @@
+import LiquidFileInput from './LiquidFileInput'
 import PageCarousel,{type Selection} from './PageCarousel'
 import {eligibleMembers,eligibleProducts} from '../shared/page-carousels.mjs'
 import {lazy,Suspense,useEffect,useRef,useState,type ComponentType} from 'react'
@@ -61,10 +62,10 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog,onTea
   const featured=site.catalog.find(item=>item.active!==false&&item.imageAssetKey)
   const cover=url(hero)||template?.heroImage||url(featured?.imageAssetKey||'')
   const run=async(action:()=>Promise<void>)=>{
-    if(pending||busy)return
+    if(pending||busy)return false
     setPending(true)
     setError('')
-    try{await action()}catch(err){setError(err instanceof Error?err.message:es?'Inténtalo de nuevo.':'Please try again.')}
+    try{await action();return true}catch(err){setError(err instanceof Error?err.message:es?'Inténtalo de nuevo.':'Please try again.');return false}
     finally{setPending(false)}
   }
   const openPreview=()=>run(async()=>{
@@ -105,16 +106,12 @@ export function PageContent({site,Fields,lang,busy,save,draftRef,onCatalog,onTea
     if(input.type==='file')input.click()
   }
   const file=(label:string,apply:(key:string)=>void,field?:string)=><label className="wf-page-file">{label}
-    <input data-page-field={field} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{
-      const input=event.currentTarget,photo=input.files?.[0]
-      input.value=''
-      if(photo)void run(async()=>{
-        const key=await uploadPortalPhoto(api,siteId,photo)
-        if(!input.isConnected)return
+    <LiquidFileInput lang={lang} compact aria-label={label} data-page-field={field} accept="image/jpeg,image/png,image/webp,image/gif" disabled={pending||busy} onUpload={(photo,progress,signal)=>run(async()=>{
+        const key=await uploadPortalPhoto(api,siteId,photo,progress,signal)
+        if(!root.current?.isConnected)throw Error(es?'Editor cerrado.':'Editor closed.')
         local.current.set(key,URL.createObjectURL(photo))
         apply(key)
-      })
-    }}/>
+      })}/>
   </label>
   const remove=es?'Quitar':'Remove'
   const move=(from:number,to:number)=>{

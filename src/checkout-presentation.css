@@ -1,0 +1,69 @@
+/* Shared checkout presentation; tenant theme tokens are inherited from templateAppearance. */
+.wf-checkout-brand{display:flex;align-items:center;min-width:0;gap:12px;overflow-wrap:anywhere}
+.wf-checkout-brand img{max-width:min(200px,100%);max-height:58px;width:auto;height:auto;object-fit:contain}
+.wf-checkout-brand strong{font-size:1.2rem;font-weight:750}
+.cs-modal.cs-checkout-overlay{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.wf-demo-booking-checkout,.cs-modal>.wf-universal-checkout{--co-canvas:#fff;--co-panel:#f6f8fc;--co-field:#fff;--co-text:#142238;--co-muted:#46556a;--co-border:#8694a6;--co-focus:#225ba2}
+.cs-modal>.wf-universal-checkout{width:min(100%,620px)!important;max-height:min(92vh,calc(100dvh - 16px));background:var(--co-canvas);color:var(--co-text);padding:clamp(14px,3vw,24px);border-radius:18px;scroll-padding-block:12px;overscroll-behavior:contain;container:checkout / inline-size}
+.wf-demo-booking-checkout[data-checkout-theme=dark],.cs-modal>.wf-universal-checkout[data-checkout-theme=dark]{--co-canvas:#11151b;--co-panel:#191f28;--co-field:#252c36;--co-text:#f5f7fb;--co-muted:#c0ccdc;--co-border:#8490a0;--co-focus:#a9d0ff;color-scheme:dark}
+.cs-modal>.wf-universal-checkout>header{padding-bottom:12px;margin-bottom:12px;border-color:var(--co-border);gap:12px}
+.cs-modal>.wf-universal-checkout>header>button{flex:none;width:44px;height:44px;background:var(--co-panel);color:var(--co-text);border:1px solid var(--co-border)}
+.cs-modal>.wf-universal-checkout>h2{font-size:clamp(1.35rem,3vw,1.8rem);line-height:1.2;margin:0 0 14px;text-wrap:balance}
+.wf-universal-checkout form{gap:12px}
+.wf-checkout-section{border:1px solid var(--co-border);border-radius:12px;background:var(--co-panel);padding:12px;min-width:0;display:grid;gap:10px}
+.wf-checkout-section h3{display:flex;align-items:center;gap:8px;font-size:1rem;line-height:1.35;margin:0;color:var(--co-text);font-weight:750}
+.wf-checkout-section h3 svg{flex:none}
+.wf-checkout-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@container checkout (min-width:450px){.wf-checkout-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wf-universal-checkout label{color:var(--co-text);font-size:.875rem;min-width:0;gap:5px}
+.wf-universal-checkout :is(input:not([type=checkbox]):not([type=radio]),select){background:var(--co-field);color:var(--co-text);border:1px solid var(--co-border);border-radius:10px;padding:10px 12px;font-size:1rem;min-height:44px;width:100%;min-width:0;box-sizing:border-box}
+.wf-universal-checkout .cs-location-select{margin:0}
+.wf-checkout-appointment{display:grid;gap:6px;overflow-wrap:anywhere}
+.wf-checkout-appointment span,.wf-checkout-note{color:var(--co-muted);font-size:.875rem;line-height:1.45;margin:0}
+.wf-universal-checkout .cs-cart-lines{margin:0;gap:8px}
+.wf-universal-checkout .cs-cart-lines .cs-cart-line{border-color:var(--co-border);grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+.wf-universal-checkout .cs-cart-lines .wf-checkout-item{display:flex;align-items:center;gap:10px;border:0;padding:0;min-width:0;justify-content:flex-start}
+.wf-checkout-item img{width:56px;height:56px;flex:none;border-radius:8px;object-fit:cover}
+.wf-checkout-item span{min-width:0;overflow-wrap:anywhere;font-weight:650}
+.wf-checkout-item small{display:block;color:var(--co-muted);font-weight:400;font-size:.8rem}
+.wf-universal-checkout .cs-cart-remove{background:transparent;color:var(--co-text);border:0;text-decoration:underline;padding-inline:4px}
+.wf-universal-checkout .cs-cart-lines>strong{border-color:var(--co-border);gap:10px}
+.wf-checkout-summary{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.wf-checkout-policies{display:grid;gap:8px;min-width:0}
+.wf-checkout-policies .check{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:500}
+.wf-checkout-policies .check input{width:18px;height:18px;flex:none;accent-color:var(--template-accent,#285fa6)}
+.wf-universal-checkout .customer-data-notice{color:var(--co-muted)}
+.wf-universal-checkout form>button{background:var(--template-accent,#285fa6);color:var(--template-button-ink,#fff);min-height:48px;border-radius:12px;font-weight:750}
+.wf-universal-checkout button:disabled{opacity:.65;cursor:not-allowed}
+.wf-universal-checkout :is(button,input,select,a):focus-visible{outline:3px solid var(--co-focus);outline-offset:2px}
+.wf-universal-checkout .wf-checkout-note:last-child{margin-block-start:12px;color:var(--co-muted)}
+.wf-checkout-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(forced-colors:active){.wf-universal-checkout,.wf-universal-checkout .wf-checkout-section{background:Canvas;color:CanvasText;border-color:CanvasText}.wf-universal-checkout button:focus-visible{outline-color:Highlight}}
+
+.wf-checkout-payment{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;border:0;padding:0;margin:0;min-width:0}
+.wf-universal-checkout .wf-checkout-payment label{display:flex;align-items:center;gap:8px;min-height:48px;border:1px solid var(--co-border);border-radius:10px;background:var(--co-field);padding:8px 10px;cursor:pointer}
+.wf-universal-checkout .wf-checkout-payment input[type=radio]{width:18px;height:18px;min-height:0;padding:0;flex:none;accent-color:var(--template-accent,#285fa6)}
+.wf-universal-checkout .wf-checkout-payment label:has(input:checked){border-color:var(--co-focus);box-shadow:inset 0 0 0 1px var(--co-focus)}
+
+.wf-pay-card .wf-checkout-brand{justify-content:center}
+
+/* The library demo and public storefront use the same frame even when lazy-loaded independently. */
+.cs-modal.cs-checkout-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:auto;background:rgba(2,8,23,.75)}
+.cs-modal>.wf-universal-checkout{box-sizing:border-box;overflow:auto}
+.cs-modal>.wf-universal-checkout>header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--co-border)}
+.cs-modal>.wf-universal-checkout>header>button{border-radius:50%;font-size:1.5rem;cursor:pointer}
+.wf-universal-checkout form{display:grid}
+.wf-universal-checkout .cs-cart-lines{display:grid}
+.wf-universal-checkout .cs-cart-line{display:grid;align-items:center;border-bottom:1px solid var(--co-border);padding-block:8px}
+.wf-universal-checkout .cs-cart-remove{justify-self:start}
+.wf-universal-checkout form>button{border:0;padding:12px;cursor:pointer}
+.wf-demo-booking-checkout{display:grid;gap:12px;background:var(--co-canvas);color:var(--co-text);padding:8px;border-radius:12px}
+.wf-demo-booking-checkout .wf-checkout-payment label{display:flex;align-items:center;gap:8px;min-height:48px;border:1px solid var(--co-border);border-radius:10px;background:var(--co-field);color:var(--co-text);padding:8px 10px;cursor:pointer}
+.wf-demo-booking-checkout .wf-checkout-payment input{width:18px;height:18px;flex:none;accent-color:var(--template-accent)}
+.wf-demo-booking-checkout .wf-checkout-payment label:has(input:checked){border-color:var(--co-focus);box-shadow:inset 0 0 0 1px var(--co-focus)}
+.wf-demo-booking-checkout .template-customer-grid input{background:var(--co-field);color:var(--co-text);border:1px solid var(--co-border);min-height:44px;font-size:1rem}
+.wf-demo-booking-checkout .template-booking-order{margin:0}
+
+.wf-checkout-import{display:grid;gap:6px;min-width:0}
+.wf-universal-checkout .wf-checkout-import button{min-height:44px;width:100%;padding:8px 12px;background:var(--co-field);color:var(--co-text);border:1px solid var(--co-border);border-radius:10px;font:inherit;font-weight:650;text-align:center}
+.wf-checkout-import small{color:var(--co-muted);overflow-wrap:anywhere}

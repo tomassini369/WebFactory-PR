@@ -3,13 +3,15 @@ import {streamFactoryProposal} from "../lib/factory-provider-stream.mjs";
 import { BUSINESS_WEEK, isBusinessTime } from '../../shared/business-hours.mjs';
 const validEmail=value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 import {TEMPLATE_CATALOG,FACTORY_FEATURES,FACTORY_SECTIONS,FACTORY_LAYOUTS,FACTORY_STYLES,FACTORY_DEPOSIT_PERCENTS,factoryDraftReadiness} from "../../shared/builder-capabilities.mjs";
+import {describeFactoryTemplateResources,getFactoryTemplateResources} from "../../shared/template-library.mjs";
+import {describeApprovedTemplateRecipe,listApprovedTemplateRecipes,selectOfferedTemplateRecipe} from "../lib/approved-template-resources.mjs";
 const TEMPLATE_SLUGS=new Set(Object.keys(TEMPLATE_CATALOG));
 const ALLOWED_FEATURES=new Set(FACTORY_FEATURES);
 const ALLOWED_SECTIONS=new Set(FACTORY_SECTIONS);
 const ALLOWED_LAYOUTS=new Set(FACTORY_LAYOUTS);
 const ALLOWED_STYLES=new Set(FACTORY_STYLES);
 
-export const factoryDesignOptions={templates:[...TEMPLATE_SLUGS],styles:[...ALLOWED_STYLES],features:[...ALLOWED_FEATURES]};
+export const factoryDesignOptions={templates:[...TEMPLATE_SLUGS],styles:[...ALLOWED_STYLES],features:[...ALLOWED_FEATURES],resources:getFactoryTemplateResources()};
 
 function env(name) {
   return globalThis.Netlify?.env?.get(name) || process.env[name] || "";
@@ -191,6 +193,26 @@ export function sanitizeFactoryProposal(result = {}, {partial=false} = {}) {
   };
 }
 
+// The model can choose a reference, not manufacture a composition. Both
+// streaming and JSON responses resolve the exact offered reference again
+// after inference. A stale or fabricated reference fails the entire turn.
+export async function finishFactoryProposal(decoded,current,{conversation=false,offered=[],resolve}={}){
+  const selected=await selectOfferedTemplateRecipe(decoded,offered,{resolve});
+  if(!selected)return sanitizeFactoryProposal(conversation?reconcileFactoryProposal(decoded,current):decoded,{partial:conversation});
+  // Selecting a recipe is a design-only turn. Do not let a provider merge
+  // incidental commercial defaults or unrelated mutations into that choice.
+  // The user can supply business content through subsequent normal turns.
+  const es=decoded.language==="es";
+  const proposal=sanitizeFactoryProposal({
+    language:es?"es":"en",
+    reply:es?"Usaré la versión de diseño autorizada en la vista previa. Los datos y funciones del negocio se conservarán; podemos continuar con el contenido que suministraste en el siguiente turno.":"I'll use the approved design version in the preview. Business data and features will stay unchanged; we can continue with your supplied content in the next turn.",
+    summaryEn:"Approved native design selection",summaryEs:"Selección de diseño nativo autorizado"
+  },{partial:conversation});
+  proposal.design={...selected.design};
+  proposal.approvedTemplateRecipe=selected.reference;
+  return proposal;
+}
+
 export default async (req) => {
   if (req.method !== "POST") return Response.json({ok:false,message:"Method not allowed."},{status:405});
   try {
@@ -209,6 +231,11 @@ export default async (req) => {
     }
 
     const current = body?.current && typeof body.current === "object" ? body.current : {};
+    // Fail closed to the existing native catalog if private storage is
+    // unavailable. Filter only verified code-owned descriptors into prompts.
+    let approvedCatalog={enabled:false,recipes:[],nextOffset:null,unavailable:false};
+    try{approvedCatalog=await listApprovedTemplateRecipes()}catch{}
+    const offered=approvedCatalog.recipes.map(describeApprovedTemplateRecipe);
     const system = `You are Factory AI, a website configuration assistant inside the existing WebFactory PR multi-tenant SaaS.
 
 CRITICAL ARCHITECTURE RULES:
@@ -218,7 +245,8 @@ CRITICAL ARCHITECTURE RULES:
 - Do not return HTML, JavaScript, markdown, shell commands, or prose outside JSON.
 - English is primary and Spanish is secondary. Generate both languages for customer-facing content.
 - Preserve factual user data. Never invent phone numbers, emails, addresses, credentials, licenses, certifications, or claims the user did not provide.
-- You may recommend one existing Template or Custom. Existing Template slugs and categories: ${Object.entries(TEMPLATE_CATALOG).map(([slug,template])=>slug+" ("+template.category+")").join(", ")}.
+- ${describeFactoryTemplateResources()}
+- Exception for a pre-approved native recipe listed in approvedNativeRecipes: when the user asks for such a design, you may return the exact reference in top-level recipeRef. Never generate a recipe reference, arbitrary composition, imported behavior, HTML or code. The server resolves and applies only the recipe's validated base, style and section variants. A listed section motionPreset is a fixed native progressive enhancement, not imported source animation; do not claim custom animation or behavior. The recipe does not add business content, commercial features, employee data or payment settings. Do not infer or change them from the recipe; ask if they are needed. If none are offered or the requested design is unavailable, select an existing native base or explain the limitation. If a recipe is selected, make that turn design-only: omit all other configuration changes, including business and commerce; the next conversation turn can process the already supplied facts. The server ignores the other proposed changes for that turn. Omit recipeRef unless deliberately selecting a different approved recipe.
 - Catalog may contain at most 20 proposed starter items in one response (existing business catalog limit is 100). Team may contain at most 12 proposed members per response. Ask to continue for larger catalogs.
 - For team.serviceIndexes use zero-based indexes into the catalog array you return. Only return employee schedules if the owner specified working days and times; omit schedule for employees who inherit business hours.
 - Apply explicitly provided business contact details only; never invent them. Copy employee names, services, prices and hours only when supplied or clearly present in the current draft; do not fabricate staff, prices or availability. Ask succinct questions about missing operational facts.
@@ -230,6 +258,7 @@ Return ONLY valid JSON with this exact top-level shape:
 {
  "summaryEn":"",
  "summaryEs":"",
+ "recipeRef":null,
  "business":{"nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","category":"","contactName":"","phone":"","whatsapp":"","email":"","address":"","mapsUrl":"","instagram":"","facebook":"","x":""},
  "design":{"templateSlug":"","customLayout":"split|centered|editorial|showcase","style":"Modern|Luxury|Minimal|Bold","primary":"#RRGGBB","secondary":"#RRGGBB","sectionOrder":["catalog","team","about","gallery","contact"]},
  "features":{"products":true,"services":true,"cart":true,"whatsapp":true,"calls":true,"social":true,"form":true,"maps":true,"bookings":true,"calendar":true},
@@ -254,6 +283,8 @@ CONVERSATION MODE (overrides the proposal presentation instructions, not securit
 
     const userPayload = {
       request: prompt,
+      approvedNativeRecipes: offered,
+      approvedRecipeCatalogPartial: approvedCatalog.nextOffset!==null||approvedCatalog.unavailable,
       ...(conversation?{
         conversation: Array.isArray(body.history)?body.history.slice(-24).filter(row=>row?.role==="user"||row?.role==="assistant").map(row=>({role:row.role,text:text(row.text,4000)})):[],
         attachments:Array.isArray(body.attachments)?body.attachments.slice(0,10).map(row=>({name:text(row?.name,200),type:text(row?.type,100),document:text(row?.document,12000)})):[],
@@ -318,7 +349,7 @@ CONVERSATION MODE (overrides the proposal presentation instructions, not securit
     };
     if(wantsStream){
       const events=await anthropic.messages.create({...params,stream:true},{signal});
-      return streamFactoryProposal(events,{abort:upstream,finish:raw=>sanitizeFactoryProposal(reconcileFactoryProposal(extractJson(raw),userPayload.current),{partial:true})});
+      return streamFactoryProposal(events,{abort:upstream,finish:raw=>finishFactoryProposal(extractJson(raw),userPayload.current,{conversation:true,offered})});
     }
     // Preserve the JSON response contract for the existing non-stream editor.
     const result=await anthropic.messages.create(params,{signal});
@@ -326,7 +357,7 @@ CONVERSATION MODE (overrides the proposal presentation instructions, not securit
     if(result?.stop_reason==="max_tokens")throw new Error("The proposal was too long. Try a smaller request.");
     if(result?.stop_reason==="refusal")throw new Error("Factory AI did not return a configuration.");
     const decoded=extractJson(raw);
-    const proposal = sanitizeFactoryProposal(conversation?reconcileFactoryProposal(decoded,userPayload.current):decoded,{partial:conversation});
+    const proposal = await finishFactoryProposal(decoded,userPayload.current,{conversation,offered});
     return Response.json({ok:true,proposal,model:result?.model || env("WEBFACTORY_AI_MODEL") || "claude-sonnet-5"},{headers:{"Cache-Control":"no-store"}});
   } catch (error) {
     // Do not return or log SDK error bodies, which may contain prompt data.
@@ -343,4 +374,6 @@ export const config = {
     aggregateBy: ["ip"],
   },
 };
+
+
 

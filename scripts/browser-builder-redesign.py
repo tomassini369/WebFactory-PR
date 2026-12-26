@@ -98,6 +98,12 @@ with sync_playwright() as p:
      photo.nth(i).set_input_files({'name':f'fixture-{i}.png','mimeType':'image/png','buffer':PNG})
      if args.faults and i==1:
       page.locator('.wf-builder-nav button').last.click();expect(page.get_by_role('button',name='Subiendo imágenes…' if lang=='es' else 'Uploading images…')).to_be_disabled();assert len(held)==1
+      # Returning to the picker must not cancel or duplicate the in-flight
+      # Builder-owned transfer, and new file selections remain locked.
+      page.locator('.wf-builder-nav button').first.click()
+      expect(photo.nth(i)).to_be_disabled()
+      page.locator('.wf-builder-nav button').last.click()
+      expect(page.get_by_role('button',name='Subiendo imágenes…' if lang=='es' else 'Uploading images…')).to_be_disabled();assert len(held)==1
       key=f'sites/fixture-redesign/upload-{len(uploads)}.png';uploads.append(key);control['hold']=False;held.pop().fulfill(json={'ok':True,'assetKey':key,'imageUrl':f'/.netlify/functions/client-asset?siteId=fixture-redesign&key={key}'})
       expect(page.get_by_role('button',name='Guardar y publicar' if lang=='es' else 'Save and publish',exact=True)).to_be_enabled();page.locator('.wf-builder-nav button').first.click()
      expect(photo.nth(i)).to_be_enabled()

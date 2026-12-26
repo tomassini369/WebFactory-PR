@@ -311,6 +311,11 @@ jobs:
       - name: Check template library and Builder responsive parity
         if: matrix.suite == 'experience-templates'
         run: node scripts/browser-template-workspace-smoke.mjs
+      - name: Check scoped native template composition in preview only
+        if: matrix.suite == 'experience-templates'
+        run: |
+          QA_ENGINE=chromium node scripts/browser-template-composition-smoke.mjs
+          QA_ENGINE=webkit node scripts/browser-template-composition-smoke.mjs
       - name: Check shared glass composition and motion
         if: matrix.suite == 'experience-templates'
         run: node scripts/browser-template-glass-smoke.mjs
@@ -584,7 +589,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Includes matching-deploy wait, setup, and 25 verification steps. Preserve
     # every assertion while allowing the complete deployed suite to finish.
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
       statuses: read

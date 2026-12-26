@@ -35,7 +35,7 @@ export async function previewBarberData(ownerEmail,accountId='',now=new Date()){
   const site={siteId:fixtureSiteId,slug:draft.business.slug,status:'active',revision:1,createdAt,updatedAt:createdAt,
     previewFixture:'faro-norte-v1',members:[{email,role:'owner'}],
     business:{...draft.business,email:'faro-norte@example.invalid',contactName:'Equipo de pruebas WebFactory PR',logoAssetKey:assetKey('logo'),heroAssetKey:assetKey('logo'),galleryAssetKeys:[],
-      locations:[{id:locationId,name:'Arecibo · PRUEBAS',active:true,address:'Arecibo, Puerto Rico · ubicación de prueba',phone:'',mapsUrl:'',hours:draft.hours}]},
+      locations:[{id:locationId,name:'Arecibo · PRUEBAS',active:true,address:'Arecibo, Puerto Rico · punto ficticio de prueba (no visitar)',phone:'',mapsUrl:'https://maps.google.com/?q=18.47,-66.73',hours:draft.hours}]},
     design:{...draft.design,mode:'template_base',templateCategory:'Barber',templateName:'Northline Barber Studio',templateRoute:'/templates/northline-barber',preserveTemplateStructure:true},
     features:draft.features,hours:draft.hours,
     catalog:draft.catalog.map(item=>({...item,active:true,bufferMinutes:5,taxable:item.taxable!==false,imageAssetKey:assetKey(item.imageName.replace('.webp',''))})),

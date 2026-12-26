@@ -1,3 +1,4 @@
+import {publicStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import crypto from "node:crypto";
 import { clientCommerceStore, clientOrderTurnIndexStore, commerceKey, getClientSite } from "../lib/client-store.mjs";
 
@@ -79,12 +80,24 @@ export function createPublicOrderTrackingHandler({ getStore = clientCommerceStor
       || await store.get(commerceKey(pointer.siteId, "transactions", pointer.transactionId), { type: "json" });
     if (!record || (record.siteId && record.siteId !== pointer.siteId) || record.trackingHash !== hash) return Response.json({ ok: false, message: "Order not found." }, { status: 404 });
     let turnNumber = 0;
+    const wantsBrand = new URL(req.url).searchParams.get("brand") === "1";
+    let site;
     if (record.kind === "order" && record.queueNumber && record.paidAt) {
-      const site = await getSite(pointer.siteId);
+      site = await getSite(pointer.siteId);
       const timeZone = site?.settings?.timezone || "America/Puerto_Rico";
       turnNumber = await getTurn(store, pointer.siteId, record, timeZone);
     }
-    return Response.json({ ok: true, order: {
+    // The optional branding lookup happens only after validating the private tracking token.
+    // Old callers receive the same response; the client requests branding once, not every poll.
+    if (wantsBrand && !site) {
+      try { site = await getSite(pointer.siteId); } catch { /* Branding must not block tracking. */ }
+    }
+    const business = wantsBrand && site && (!site.siteId || site.siteId === pointer.siteId) ? {
+      name: String(site.business?.name || site.business?.nameEn || site.business?.nameEs || ""),
+      logo: site.business?.logoAssetKey ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(pointer.siteId)}&key=${encodeURIComponent(site.business.logoAssetKey)}` : "",
+    } : null;
+    return Response.json({ ok: true, ...(wantsBrand ? { business } : {}), order: {
+      ...(publicStorefrontFulfillment(record)?{fulfillment:publicStorefrontFulfillment(record)}:{}),
       kind: record.kind, items: (record.items || []).map(({ name, quantity }) => ({ name, quantity })),
       status: record.status, paymentStatus: record.paymentStatus, kitchenStatus: record.kitchenStatus || "",
       queueNumber: record.queueNumber || "", turnNumber, locationName: record.locationName || "",

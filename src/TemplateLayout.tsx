@@ -11,6 +11,7 @@ import './template-sonido-vivo.css'
 import {mountAtlas} from './vendor/atlas-runtime.mjs'
 import TemplateHighlights from './TemplateHighlights'
 import MenuBurger from './MenuBurger'
+import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared/template-composition.mjs'
 
 export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
@@ -18,10 +19,12 @@ type Props = {
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
+ /** Exact data-only manifest: preview draft or server-projected publication. */
+ compositionManifest?: unknown;
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref}: Props) {
+export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const [menuOpen,setMenuOpen] = useState(false)
  const [mobileMenu,setMobileMenu] = useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:820px)').matches)
  const menuTrigger=useRef<HTMLButtonElement>(null),menuNav=useRef<HTMLElement>(null)
@@ -58,6 +61,15 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
  }:undefined
  const storyImage=(index:number)=>aboutUrls?.[index]||config.gallery[index]||config.heroImage
  const manage=(field:string,label:string)=>onPageEdit&&<button className="wf-edit-chip" type="button" onClick={()=>onPageEdit(field)}>{label}</button>
+ // The renderer never trusts selector text, source content or executable input.
+ // Invalid, stale and legacy manifests render the unchanged template base.
+ let composition:ReturnType<typeof resolveTemplateComposition>=null
+ try { composition=resolveTemplateComposition(compositionManifest,config.slug) } catch { /* keep native base */ }
+ const resourceAttributes=(slot:TemplateCompositionSlot)=>{
+   const resource=composition?.sections[slot]
+   return resource?{'data-template-composition-style':resource.visualStyle,'data-template-composition-resource':resource.id,
+     'data-template-composition-motion':resource.motionPreset}:{}
+ }
  const sectionStyle = (key:string): CSSProperties | undefined => sectionOrder ? {order:sectionOrder.includes(key)?sectionOrder.indexOf(key)+2:99} : undefined
  return <>      <header className="template-header">
         <a {...editable('logo','Logo')} className="template-brand" href="#template-top">{logoUrl ? <img className="cs-template-logo" src={logoUrl} alt={config.shortName}/> : config.shortName}</a>
@@ -138,7 +150,7 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
         )}
 
         {manage('about',es?'Editar Acerca de':'Edit About')}
-        {!hideAbout&&<section className="template-story" id="about" style={sectionStyle("about")}>
+        {!hideAbout&&<section className="template-story" id="about" style={sectionStyle("about")} {...resourceAttributes("about")}>
           <div className="template-story-copy">
             <small>{ui.aboutTemplate}</small>
             <h2 {...editable(es?'nameEs':'nameEn',es?'Nombre':'Name')}>{config.aboutTitle}</h2>
@@ -153,7 +165,7 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
         </section>}
 
         {manage('gallery',es?'Editar galería':'Edit gallery')}
-        {config.gallery.length>0&&<section className="template-gallery" style={sectionStyle("gallery")}>
+        {config.gallery.length>0&&<section className="template-gallery" style={sectionStyle("gallery")} {...resourceAttributes("gallery")}>
           {config.gallery.map((image, index) => (
             <figure key={image} className={index === 0 ? 'wide' : ''}>
               <img {...editable('gallery-'+index,(es?'Galería ':'Gallery ')+(index+1))} src={image} alt="" loading="lazy" />

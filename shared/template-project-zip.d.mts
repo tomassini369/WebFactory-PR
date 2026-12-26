@@ -1,0 +1,2 @@
+export const PROJECT_LIMITS:Readonly<{sourceBytes:number;sourceEntries:number;archiveBytes:number;expandedBytes:number;fileBytes:number;entries:number;pathBytes:number;ratio:number;inspectionMs:number;chunkBytes:number}>;
+export function prepareTemplateProject(blob:Blob,options?:{signal?:AbortSignal;onProgress?:(n:number)=>void}):Promise<{archive:Blob;skipped:number;retained:number;sourceEntries:number}>;

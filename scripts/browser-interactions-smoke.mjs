@@ -32,8 +32,9 @@ try{
   try{await frame.locator('.cs-cart-lines').waitFor({timeout:5000})}catch(error){console.error('Cart diagnostic',await frame.locator('body').innerText());throw error}
   const confirmPreview=frame.getByRole('button',{name:'Simulate payment · View receipt',exact:true});
   assert.equal(await confirmPreview.isEnabled(),true);
-  assert.equal((await frame.locator('.cs-cart-lines strong').innerText()).replace(/\s+/g,' '),'Total $20.00');await frame.getByRole('button',{name:'Remove QA product',exact:true}).click();assert.equal(await frame.locator('.cs-cart-line').count(),0);assert.equal(await confirmPreview.isDisabled(),true);
-  await frame.getByRole('button',{name:'Undo',exact:true}).click();assert.equal(await frame.locator('.cs-cart-line').count(),1);assert.equal((await frame.locator('.cs-cart-lines strong').innerText()).replace(/\s+/g,' '),'Total $20.00');assert.equal(await confirmPreview.isEnabled(),true);
+  assert.match(await frame.locator('.cs-cart-lines .wf-checkout-note').innerText(),/taxes and the final total are calculated by the server/i);
+  assert.equal((await frame.locator('.cs-cart-lines strong').innerText()).replace(/\s+/g,' '),'Subtotal $20.00');await frame.getByRole('button',{name:'Remove QA product',exact:true}).click();assert.equal(await frame.locator('.cs-cart-line').count(),0);assert.equal((await frame.locator('.cs-cart-lines strong').innerText()).replace(/\s+/g,' '),'Subtotal $0.00');assert.equal(await confirmPreview.isDisabled(),true);
+  await frame.getByRole('button',{name:'Undo',exact:true}).click();assert.equal(await frame.locator('.cs-cart-line').count(),1);assert.equal((await frame.locator('.cs-cart-lines strong').innerText()).replace(/\s+/g,' '),'Subtotal $20.00');assert.equal(await confirmPreview.isEnabled(),true);
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.getByRole('button',{name:'Save draft',exact:true}).evaluate(el=>getComputedStyle(el).scale),'none');
   console.log('Draft cancellation, saved state, Builder iframe cart remove/undo and reduced motion:',width);
  }

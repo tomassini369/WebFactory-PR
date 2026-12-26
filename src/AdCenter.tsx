@@ -133,7 +133,7 @@ export default function AdCenter({account,es,rows,offer,external,siteId,slug,lin
    const target=entry.destination||''
    edit({id:crypto.randomUUID(),brand:entry.brand||'',title:entry.title,body:entry.body,files,
     municipality:('municipalities' in entry?entry.municipalities[0]:entry.municipality)||'',category:entry.category||'',
-    destination:target.startsWith('https://')?target:'',promotion:'promotion' in entry?entry.promotion:'',
+    publicLocation:'publicLocation' in entry?entry.publicLocation:undefined,destination:target.startsWith('https://')?target:'',promotion:'promotion' in entry?entry.promotion:'',
     item:target.startsWith('/sites/')?new URL(target,location.origin).searchParams.get('item')||'':''},publish)
   }catch{setIssue(tr('No se pudo abrir el archivo. Vuelve a intentarlo.','Could not open this media. Please try again.'))}
   finally{setSaving(false)}

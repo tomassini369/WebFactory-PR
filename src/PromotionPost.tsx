@@ -10,7 +10,7 @@ import {MediaController,MediaControlBar,MediaPlayButton,MediaMuteButton,MediaSee
 import {MapPin,Heart,Bookmark,Share2,UserRoundPlus,UserRoundCheck,ChevronLeft,ChevronRight} from 'lucide-react'
 import './promotion-post.css'
 export type PostMedia={url:string;type:string;coverTime?:number}
-export type PromotionPostData={adId?:string;advertiserKey?:string;catalogItem?:{id:string;type:string;price?:number|null};serviceMunicipalities?:string[];slug?:string;municipalities?:string[];category?:string;keywords?:string;id:string;brand:string;title:string;body:string;media:PostMedia[];href?:string;cta?:string;sponsored?:boolean;ends?:number}
+export type PromotionPostData={locations?:import("./ExploreCard").ExploreLocation[];adId?:string;advertiserKey?:string;catalogItem?:{id:string;type:string;price?:number|null};serviceMunicipalities?:string[];slug?:string;municipalities?:string[];category?:string;keywords?:string;id:string;brand:string;title:string;body:string;media:PostMedia[];href?:string;cta?:string;sponsored?:boolean;ends?:number}
 function Clip({src,active}:{src:string;active:boolean}){
  const ref=useRef<HTMLVideoElement>(null)
  const manuallyPaused=useRef(false)

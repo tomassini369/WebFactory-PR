@@ -1,33 +1,5 @@
-export const TEMPLATE_CATALOG = {
-  "brisa-cocina": { category: "Restaurant", name: "Brisa Cocina" },
-  "northline-barber": { category: "Barber", name: "Northline Barber Studio" },
-  "aura-beauty": { category: "Beauty", name: "Aura Beauty Lab" },
-  "balance-wellness": { category: "Wellness", name: "Balance Wellness Room" },
-  "luna-market": { category: "Retail", name: "Luna Market Boutique" },
-  "summit-advisory": { category: "Professional Services", name: "Summit Advisory Group" },
-  "isla-living": { category: "Real Estate", name: "Isla Living Realty" },
-  "atelier-nueve": { category: "Other", name: "Atelier Nueve" },
-  "aqua-shine-carwash": { category: "Car Wash", name: "Aqua Shine Car Wash" },
-  "verde-vivo-landscaping": { category: "Landscaping", name: "Verde Vivo Landscaping" },
-  "sonido-vivo-artist": { category: "Music Artist", name: "Sonido Vivo" },
-  "motorlab-garage": { category: "Auto Repair", name: "MotorLab Garage" },
-  "manos-de-confianza-care": { category: "Care Services", name: "Manos de Confianza" },
-  "pour-house-bartending": { category: "Bartending", name: "Pour House Events" },
-  "mesa-boricua-catering": { category: "Catering", name: "Mesa Boricua Catering" },
-  "pulse-dj-services": { category: "DJ Services", name: "Pulse DJ Services" },
-  "solid-build-construction": { category: "Construction", name: "Solid Build Construction" },
-  "fresh-home-cleaning": { category: "House Cleaning", name: "Fresh Home Cleaning" },
-  "sealpro-roofing": { category: "Roof Sealing", name: "SealPro Roofing" },
-  "agua-clara-plumbing": { category: "Plumbing", name: "Agua Clara Plumbing" },
-  "volt-pro-electric": { category: "Electrician", name: "Volt Pro Electric" },
-  "precision-auto-body": { category: "Auto Body", name: "Precision Auto Body" },
-  "bella-vita-salon": { category: "Cosmetology", name: "Bella Vita Salon" },
-};
-// Actual fields accepted by the current draft agent. Server checks remain authoritative.
-export const FACTORY_FEATURES=Object.freeze(["products","services","cart","whatsapp","calls","social","form","maps","bookings","calendar"]);
-export const FACTORY_SECTIONS=Object.freeze(["catalog","team","about","gallery","contact"]);
-export const FACTORY_LAYOUTS=Object.freeze(["split","centered","editorial","showcase"]);
-export const FACTORY_STYLES=Object.freeze(["Modern","Luxury","Minimal","Bold"]);
+// Keep the existing public contract; template metadata now comes from the code-owned resource registry.
+export {TEMPLATE_CATALOG,FACTORY_FEATURES,FACTORY_SECTIONS,FACTORY_LAYOUTS,FACTORY_STYLES} from "./template-library.mjs";
 export const FACTORY_DEPOSIT_PERCENTS=Object.freeze([10,20,25,30,50]);
 
 import {siteCanPublishMusic,musicTrackLimit} from "./site-music.mjs";
@@ -67,3 +39,4 @@ export function factoryDraftReadiness(current={}){
  }
  return {required,recommendations};
 }
+

@@ -1,4 +1,4 @@
-import {themeControl} from './qa-theme-control.mjs'
+import {themeControl,selectPortalLanguage,selectPortalTheme} from './qa-theme-control.mjs'
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -19,7 +19,23 @@ try {
    const email=page.locator('input[type="email"]'),password=page.locator('input[autocomplete="current-password"]');
    try{await email.waitFor({state:'visible'});await page.locator('.ca-login,.wfa-login').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))}catch(error){console.error('Login fixture diagnostic',path,await page.locator('body').innerText(),errors);throw error}
    for(const theme of ['light','dark']){
-    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click();
+    await selectPortalTheme(page,theme);
+    assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme);
+    const header=page.locator('.wf-portal-access-header'),trigger=header.locator('.wf-menu-trigger');
+    const brand=header.getByRole('link',{name:'WebFactory PR Marketplace',exact:true});
+    assert.equal(await brand.count(),1);assert.equal(await brand.getAttribute('href'),'/');assert(await brand.isVisible());
+    assert.equal(await trigger.count(),1);assert(await trigger.isVisible());
+    const aligned=await header.evaluate(el=>{
+     const a=el.querySelector('.mk-brand').getBoundingClientRect(),b=el.querySelector('.wf-menu-trigger').getBoundingClientRect();
+     return Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)<2&&!(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)
+    });assert(aligned,'Brand and menu must share the header row without overlap');
+    await trigger.click();
+    await themeControl(header).waitFor();assert.equal(await themeControl(header).count(),1);
+    const home=header.getByRole('link',{name:'Marketplace',exact:true});
+    await home.waitFor();assert.equal(await home.getAttribute('href'),'/');
+    await page.keyboard.press('Escape');
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+    assert(await trigger.evaluate(el=>document.activeElement===el),'Escape must return focus to menu trigger');
     const layout=await page.locator('main').evaluate(shell=>({overflow:getComputedStyle(shell).overflowY,height:shell.clientHeight,scrollHeight:shell.scrollHeight}));
     if(viewport.width>820)assert.notEqual(layout.overflow,'hidden','Desktop login must not clip a tall form');
     else {
@@ -30,16 +46,17 @@ try {
     await password.click();await password.fill('disposable-layout-test');assert.equal(await password.inputValue(),'disposable-layout-test');
     await page.locator('.portal-password-field button').click();assert.equal(await password.getAttribute('type'),'text');
     await page.locator('.portal-password-field button').click();assert.equal(await password.getAttribute('type'),'password');
-    for(const language of ['ES','EN']){await page.locator('.portal-language').getByRole('button',{name:language,exact:true}).click();assert.equal(await page.locator('html').getAttribute('lang'),language.toLowerCase())}
+    for(const language of ['es','en']){await selectPortalLanguage(page,language);assert.equal(await page.locator('html').getAttribute('lang'),language)}
+    assert.equal(await email.inputValue(),'layout-test@example.invalid','Language changes preserve the login email');
+    assert.equal(await password.inputValue(),'disposable-layout-test','Language changes preserve the password');
     const submit=page.locator('form button:not([type="button"])');
     await submit.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
     const reachable=await submit.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===el});
     if(!reachable){await page.screenshot({path:'/tmp/login-layout-failure.png'});console.log(await submit.evaluate(el=>{const r=el.getBoundingClientRect();return {rect:r.toJSON(),hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.outerHTML,card:el.closest('section')?.getBoundingClientRect().toJSON(),main:el.closest('main')?.getBoundingClientRect().toJSON()}}))}
     assert(reachable,`Submit must be visible and reachable: ${path} ${viewport.width}x${viewport.height} ${theme}`);
-    assert.equal(await themeControl(page).count(),1);
-    assert.equal(await page.locator('button.portal-return-home').count(),1);
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('button.portal-return-home').count(),0,'Unified access uses the shared header return links, not the old duplicated Home button');
     const cardStyle=await page.locator('.ca-login,.wfa-login').evaluate(el=>({radius:getComputedStyle(el).borderRadius,shadow:getComputedStyle(el).boxShadow}));assert.notEqual(cardStyle.radius,'0px');assert.notEqual(cardStyle.shadow,'none');
-    const row=await page.locator('.portal-return-home').evaluate(el=>{const a=el.getBoundingClientRect(),group=el.closest('.portal-language');return {inside:!!group,aligned:!!group&&Array.from(group.children).filter(node=>node!==el).every(node=>{const b=node.getBoundingClientRect();return Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)<2&&!(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)})}});assert(row.inside&&row.aligned,'Home icon must share the language row without overlapping other controls');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Login must not overflow horizontally');
    }
    if(process.env.QA_SCREENSHOT_DIR&&viewport.width===390&&viewport.height===844)await page.screenshot({path:`${process.env.QA_SCREENSHOT_DIR}/${path.includes('client')?'client-login':'admin-login'}.png`});
@@ -52,16 +69,16 @@ try {
   assert.equal(await page.locator('input[type=email]').evaluate(el=>getComputedStyle(el).fontSize),'17px');
   await page.setViewportSize({width:390,height:400});
   await page.waitForFunction(()=>document.documentElement.hasAttribute('data-pg-keyboard'));
-  assert(await page.locator('.wf-adaptive-logo-slot').isVisible(),'AutoFill must not remove the logo');
+  assert(await page.locator('.ca-login .wf-adaptive-logo-slot,.wfa-login .wf-adaptive-logo-slot').isVisible(),'AutoFill must not remove the logo');
   assert(await page.locator('h1').isVisible(),'AutoFill must not remove the heading');
-  for(const selector of ['.portal-return-home','input[type=email]','input[autocomplete=current-password]','form>button','.ca-link,.wfa-text-button']){
+  for(const selector of ['.wf-portal-access-header .mk-brand','.wf-portal-access-header .wf-menu-trigger','input[type=email]','input[autocomplete=current-password]','form>button','.ca-link,.wfa-text-button']){
    await page.locator(selector).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
    assert(await page.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=visualViewport.height}),`Keyboard viewport must keep ${selector} reachable by scrolling`);
   }
   assert.equal(await page.evaluate(()=>visualViewport.scale),1);
   await page.setViewportSize({width:390,height:844});
   await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-pg-keyboard'));
-  assert(await page.locator('.wf-adaptive-logo-slot').isVisible());
+  assert(await page.locator('.ca-login .wf-adaptive-logo-slot,.wfa-login .wf-adaptive-logo-slot').isVisible());
   console.log('PASS keyboard viewport and focus text size:',path);
  }
  assert.deepEqual(errors,[]);

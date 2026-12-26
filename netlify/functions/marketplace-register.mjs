@@ -7,7 +7,7 @@ import {withHttpOnlyIdentityCookies} from '../lib/http-only-auth.mjs';
 import {sendEmail} from '../lib/email.mjs';
 export default consumerRegistration({
  settings:getSettings,
- recordConsent:(user,consent,name)=>recordConsumerConsent(clientSiteStore(),user,consent,name),
+ recordConsent:(user,consent,name,contact)=>recordConsumerConsent(clientSiteStore(),user,consent,name,contact),
  signup:(email,password,data,context)=>withHttpOnlyIdentityCookies(context,async()=>{
   const user=await signup(email,password,data);
   // Auto-confirming providers can return a token envelope without a top-level user ID.

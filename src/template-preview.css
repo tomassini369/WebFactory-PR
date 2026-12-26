@@ -154,10 +154,10 @@ body.template-overlay-open{overflow:hidden}
 /* Luxury: editorial composition, softer motion, premium typography treatment */
 .template-site.visual-luxury .template-hero-content{width:min(860px,84%)}
 .template-site.visual-luxury .template-hero-content h1{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:-.045em}
-.template-site.visual-luxury .template-section-heading h2,.template-site.visual-luxury .template-story-copy h2,.template-site.visual-luxury .template-booking-showcase h2,.template-site.visual-luxury .template-contact h2{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:-.045em}
-.template-site.visual-luxury .template-story{grid-template-columns:.78fr 1.22fr}
-.template-site.visual-luxury .template-story-images img{border-radius:4px}
-.template-site.visual-luxury .template-gallery{gap:6px}.template-site.visual-luxury .template-gallery figure{border-radius:4px}
+.template-site.visual-luxury .template-section-heading h2,.template-site.visual-luxury .template-story-copy:not(:where([data-template-composition-style] *)) h2,.template-site :where(.template-story)[data-template-composition-style="luxury"] .template-story-copy h2,.template-site.visual-luxury .template-booking-showcase h2,.template-site.visual-luxury .template-contact h2{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:-.045em}
+.template-site.visual-luxury .template-story:not(:where([data-template-composition-style])),.template-site .template-story[data-template-composition-style="luxury"]{grid-template-columns:.78fr 1.22fr}
+.template-site.visual-luxury .template-story-images:not(:where([data-template-composition-style] *)) img,.template-site :where(.template-story)[data-template-composition-style="luxury"] .template-story-images img{border-radius:4px}
+.template-site.visual-luxury .template-gallery:not(:where([data-template-composition-style])),.template-site .template-gallery[data-template-composition-style="luxury"]{gap:6px}.template-site.visual-luxury .template-gallery:not(:where([data-template-composition-style])) figure,.template-site .template-gallery[data-template-composition-style="luxury"] figure{border-radius:4px}
 .template-site.visual-luxury .template-team-grid article:nth-child(odd){transform:translateY(16px)}
 .template-site.visual-luxury .template-team-grid article:nth-child(odd):hover{transform:translateY(10px)}
 .template-site.visual-luxury .template-solid{border-radius:4px}
@@ -167,10 +167,10 @@ body.template-overlay-open{overflow:hidden}
 .template-site.visual-minimal .template-feature-strip{background:#fff;color:var(--template-dark);border-top:1px solid rgba(20,35,48,.09);border-bottom:1px solid rgba(20,35,48,.09)}
 .template-site.visual-minimal .template-feature-strip div{border-color:rgba(20,35,48,.08)}
 .template-site.visual-minimal .template-catalog-gateway,.template-site.visual-minimal .template-team-grid article,.template-site.visual-minimal .template-showcase-card,.template-site.visual-minimal .template-contact-grid article{box-shadow:none;border-radius:8px}
-.template-site.visual-minimal .template-story{background:#fff;color:var(--template-dark);border-block:1px solid rgba(20,35,48,.08)}
-.template-site.visual-minimal .template-story-copy p{color:#667079}
-.template-site.visual-minimal .template-trust-row span{border-color:rgba(20,35,48,.12);color:#65707a}
-.template-site.visual-minimal .template-story-images img{border-radius:6px;box-shadow:0 18px 50px rgba(20,30,40,.09)}
+.template-site.visual-minimal .template-story:not(:where([data-template-composition-style])),.template-site .template-story[data-template-composition-style="minimal"]{background:#fff;color:var(--template-dark);border-block:1px solid rgba(20,35,48,.08)}
+.template-site.visual-minimal .template-story-copy:not(:where([data-template-composition-style] *)) p,.template-site :where(.template-story)[data-template-composition-style="minimal"] .template-story-copy p{color:#667079}
+.template-site.visual-minimal .template-trust-row:not(:where([data-template-composition-style] *)) span,.template-site :where(.template-story)[data-template-composition-style="minimal"] .template-trust-row span{border-color:rgba(20,35,48,.12);color:#65707a}
+.template-site.visual-minimal .template-story-images:not(:where([data-template-composition-style] *)) img,.template-site :where(.template-story)[data-template-composition-style="minimal"] .template-story-images img{border-radius:6px;box-shadow:0 18px 50px rgba(20,30,40,.09)}
 
 /* Bold: broken grid, stronger dopamine accent and playful offsets */
 .template-site.visual-bold .template-hero-content{transform:translateX(2vw)}
@@ -192,6 +192,28 @@ body.template-overlay-open{overflow:hidden}
     animation:templateReveal linear both;animation-timeline:view();animation-range:entry 0% cover 24%;
   }
   @keyframes templateReveal{from{opacity:.15;transform:translateY(24px)}to{opacity:1;transform:none}}
+}
+/* Versioned native composition motion, scoped to selected resources. The
+   static state remains visible, including unsupported/partial browsers and
+   the live editing surface. Existing non-motion resource IDs are unchanged. */
+.template-site [data-template-composition-motion="editorial-image-reveal-v1"] .template-story-images{
+  animation:none;
+}
+@media (prefers-reduced-motion: no-preference){
+  @supports ((animation-timeline: view()) and (animation-range: entry)){
+    .template-site:not([data-wf-editing]) [data-template-composition-motion="editorial-image-reveal-v1"] .template-story-images{
+      animation:wfNativeEditorialImageReveal auto linear both;
+      animation-timeline:view();
+      animation-range:entry 0% cover 22%;
+    }
+    .template-site:not([data-wf-editing]) [data-template-composition-motion="gallery-image-reveal-v1"] figure{
+      animation:wfNativeGalleryImageReveal auto linear both;
+      animation-timeline:view();
+      animation-range:entry 0% cover 18%;
+    }
+    @keyframes wfNativeEditorialImageReveal{from{opacity:.82;transform:translateY(12px)}to{opacity:1;transform:none}}
+    @keyframes wfNativeGalleryImageReveal{from{opacity:.72;translate:0 10px}to{opacity:1;translate:none}}
+  }
 }
 @media(prefers-reduced-motion:reduce){
   .template-site *{scroll-behavior:auto!important;animation:none!important;transition-duration:.01ms!important}

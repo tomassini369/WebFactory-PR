@@ -7,6 +7,7 @@ await server.listen()
 const origin='http://127.0.0.1:5188'
 const {templateConfigs,templateVisualStyle}=await server.ssrLoadModule('/src/templateData.ts')
 const {localizeTemplate}=await server.ssrLoadModule('/src/templateI18n.ts')
+const {getNativeTemplate}=await server.ssrLoadModule('/shared/template-library.mjs')
 const representatives=[...new Map(templateConfigs.map(t=>[templateVisualStyle(t.category),t])).values()]
 const launch=()=>chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--single-process','--no-sandbox']}:undefined)
 async function geometry(page,selector){return page.locator(selector).evaluateAll(elements=>elements.filter(e=>e.getBoundingClientRect().width>0).map(e=>{const r=e.getBoundingClientRect();return {text:e.textContent,width:r.width,height:r.height}}))}
@@ -32,6 +33,24 @@ try{
     const card=page.locator('.template-card').first()
     const href=await card.locator('a.primary').getAttribute('href');const config=templateConfigs.find(t=>href.endsWith(t.slug))
     assert.equal(await card.locator('p').textContent(),localizeTemplate(config,lang).description)
+    const style=page.getByLabel(lang==='es'?'Estilo base':'Base style',{exact:true})
+    await style.selectOption('Luxury')
+    assert.equal(await page.locator('.template-card').count(),0,'Care category has no luxury base')
+    await page.locator('.template-empty button').click()
+    assert.equal(await page.locator('.template-card').count(),templateConfigs.length)
+    await style.selectOption('Luxury')
+    const expected=templateConfigs.filter(t=>getNativeTemplate(t.slug).defaultStyle==='Luxury')
+    const cards=page.locator('.template-card')
+    assert.equal(await cards.count(),expected.length)
+    for(let index=0;index<expected.length;index++){
+     const native=getNativeTemplate(expected[index].slug),entry=cards.nth(index)
+     assert.equal(await entry.locator('a.primary').getAttribute('href'),'/builder?template='+native.slug)
+     assert.equal(await entry.locator('.template-resource-details dd').first().textContent(),lang==='es'?'Lujo':'Luxury')
+     const names=lang==='es'?{products:'Productos',services:'Servicios',cart:'Carrito',bookings:'Reservaciones'}:{products:'Products',services:'Services',cart:'Cart',bookings:'Bookings'}
+     assert.equal(await entry.locator('.template-resource-details dd').last().textContent(),Object.keys(names).filter(k=>native.defaults[k]).map(k=>names[k]).join(' · '))
+    }
+    await noOverflow(page,`filtered library ${width}/${lang}`)
+    await style.selectOption('all')
     checked++
    }
    }
@@ -59,9 +78,12 @@ try{
     if(config.cartEnabled&&buyable){
      const card=page.locator('.template-catalog-modal .template-catalog-card').filter({has:page.getByRole('heading',{name:buyable.name,exact:true})})
      await card.locator('.template-solid').click()
-     await page.locator('.template-cart-drawer').waitFor()
-     assert.ok((await page.locator('.template-cart-drawer').textContent()).includes(buyable.name))
-     await page.locator('.template-cart-drawer').getByRole('button',{name:'×',exact:true}).click()
+     await page.locator('.wf-universal-checkout').waitFor()
+     assert.ok((await page.locator('.wf-universal-checkout').textContent()).includes(buyable.name))
+     assert.equal(await page.locator('.wf-universal-checkout .wf-checkout-section').count(),2)
+     assert.equal(await page.locator('.wf-universal-checkout input[type=radio]:checked').count(),1)
+     await noOverflow(page,`checkout ${config.slug}/${width}`)
+     await page.locator('.wf-universal-checkout').getByRole('button',{name:'Close checkout',exact:true}).click()
      await page.locator('.template-catalog-modal').waitFor({state:'visible'})
      await page.locator('.catalog-close').click()
     }else await page.locator('.template-catalog-modal .catalog-close').click()

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getStore} from '@netlify/blobs';
 import handler,{normalizeBuilderUpdate} from '../functions/client-admin.mjs';
-import {clientSiteStore,getClientSite} from './client-store.mjs';
+import {clientSiteStore,getClientSite,publicClientSite} from './client-store.mjs';
 function fixture(t){
   globalThis.netlifyBlobsContext=Buffer.from(JSON.stringify({siteID:'fixture',token:'fixture',deployID:'fixture'})).toString('base64');
   globalThis.Netlify={env:{get:()=>''}};
@@ -82,4 +82,54 @@ test('all settings edits reject missing and stale client revisions without overw
   const response=await handler(req);assert.equal(response.status,409,section+' '+await response.text());
  }
  assert.equal((await getClientSite(f.a.siteId)).revision,3);
+});
+
+const nativeComposition=(baseTemplateSlug='northline-barber')=>({schemaVersion:1,revision:'native-sections-v1',baseTemplateSlug,selections:[
+ {slot:'about',resourceId:'about-minimal-v1',sourceTemplateSlug:'balance-wellness'},
+ {slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'}
+]});
+test('owner Builder saves a native composition and public projection, then resets and restores using theme history',async t=>{
+ const f=fixture(t);f.a.design={templateSlug:'northline-barber',style:'Modern',primary:'#123456',secondary:'#234567'};await f.prepare();
+ const value=draft(f.a);value.design.templateSlug='northline-barber';value.design.composition=nativeComposition();
+ const response=await handler(request(f.a,value));assert.equal(response.status,200,await response.clone().text());
+ const result=await response.json();const site=result.site;
+ assert.deepEqual(site.design.composition,nativeComposition());
+ assert.deepEqual(result.publicSite.design.publishedComposition,nativeComposition());
+ assert.equal(result.publicSite.design.composition,undefined);
+ assert.deepEqual(publicClientSite(await getClientSite(f.a.siteId)).design.publishedComposition,nativeComposition());
+ assert.deepEqual(site.catalog.map(({id,price,inventory})=>({id,price,inventory})),f.a.catalog.map(({id,price,inventory})=>({id,price,inventory})));
+ assert.deepEqual(site.stockOperations,f.a.stockOperations);
+ assert.equal(site.employees[0].calendarId,'keep-calendar');
+ const reset=draft(site);reset.design.templateSlug='northline-barber';reset.design.composition=null;
+ const resetResponse=await handler(request(site,reset));assert.equal(resetResponse.status,200,await resetResponse.clone().text());
+ const resetSite=(await resetResponse.json()).site;
+ assert.equal(resetSite.design.composition,undefined);assert.deepEqual(resetSite.themeHistory[0].theme.composition,nativeComposition());
+ const restore=draft(resetSite);restore.design={...restore.design,...resetSite.themeHistory[0].theme};
+ const restored=await handler(request(resetSite,restore));assert.equal(restored.status,200,await restored.clone().text());
+ assert.deepEqual((await restored.json()).site.design.composition,nativeComposition());
+});
+test('invalid composition and stale saves cannot change site records, and projected field cannot grant a selection',async t=>{
+ const f=fixture(t);f.a.design={templateSlug:'northline-barber',style:'Modern',primary:'#123456',secondary:'#234567'};await f.prepare();
+ const value=draft(f.a);value.design.templateSlug='northline-barber';value.design.composition={...nativeComposition(),css:'body{display:none}'};
+ assert.equal((await handler(request(f.a,value))).status,400);assert.equal(f.writes(),0);
+ value.design.composition=nativeComposition();assert.equal((await handler(request(f.a,value,2))).status,409);assert.equal(f.writes(),0);
+ delete value.design.composition;value.design.publishedComposition=nativeComposition();
+ const response=await handler(request(f.a,value));assert.equal(response.status,200,await response.clone().text());
+ const result=await response.json();assert.equal(result.site.design.composition,undefined);assert.equal(result.publicSite.design.publishedComposition,undefined);
+ assert.equal((await getClientSite(f.b.siteId)).revision,3);
+});
+
+
+test('portal theme history captures actual appearance overrides for explicit restoration',async t=>{
+ const f=fixture(t);f.a.design={templateSlug:'northline-barber',style:'Modern',primary:'#123456',secondary:'#234567',templateOverrides:['primary']};await f.prepare();
+ const value=draft(f.a);value.design.templateSlug='northline-barber';value.design.templateOverrides=['style'];value.design.style='Luxury';value.design.composition=nativeComposition();
+ const result=await handler(request(f.a,value));assert.equal(result.status,200,await result.clone().text());
+ const site=(await result.json()).site;
+ assert.deepEqual(site.design.templateOverrides,['style']);assert.deepEqual(site.themeHistory[0].theme.templateOverrides,['primary']);
+ const theme=site.themeHistory[0].theme;
+ const response=await handler(new Request('https://pos.example.invalid/.netlify/functions/client-admin',{method:'PATCH',headers:{Origin:'https://pos.example.invalid','Content-Type':'application/json'},body:JSON.stringify({siteId:site.siteId,section:'design',revision:site.revision,value:{...theme,composition:theme.composition??null}})}));
+ assert.equal(response.status,200,await response.clone().text());
+ const restored=(await response.json()).site;
+ assert.deepEqual(restored.design.templateOverrides,['primary']);assert.equal(restored.design.composition,undefined);
+ assert.deepEqual(restored.catalog,site.catalog);assert.deepEqual(restored.employees,site.employees);
 });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {selectPortalLanguage} from './qa-theme-control.mjs'
 import {createServer,preview} from 'vite'
 import {chromium} from 'playwright'
 const server=process.env.PREVIEW_URL?null:process.env.QA_BUILT?await preview({preview:{host:'127.0.0.1',port:5199,strictPort:true}}):await createServer({server:{host:'127.0.0.1',port:5199,strictPort:true}})
@@ -11,7 +12,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'})
   const errors=[];page.on('pageerror',e=>errors.push(e.message));let signedIn=false
   await page.addInitScript(theme=>{
-   localStorage.setItem('webfactory-theme-v2',theme)
+   for(const area of ['business','platform'])localStorage.setItem('webfactory-theme-v3-'+area,theme)
    // Synthetic viewport isolates keyboard/toolbar changes without resizing the layout viewport.
    const viewport=new EventTarget();Object.assign(viewport,{height:844,offsetTop:0,scale:1})
    Object.defineProperty(window,'visualViewport',{value:viewport,configurable:true})
@@ -36,7 +37,9 @@ try{
   assert.equal(await page.locator('.ca-login').evaluate(el=>el.getBoundingClientRect().y),login.y,'Toolbar motion must not recenter the card')
   await page.locator('input[type=email]').fill('stability@example.invalid')
   await page.evaluate(()=>window.__setViewport(400,20));await page.waitForFunction(()=>document.documentElement.hasAttribute('data-pg-keyboard'))
-  assert(await page.locator('h1').isVisible());assert(await page.locator('.wf-adaptive-logo-slot').isVisible())
+  const card=page.locator('.ca-login');const header=page.locator('.wf-portal-access-header')
+  assert(await card.locator('h1').isVisible());assert(await card.locator('.wf-adaptive-logo-slot').isVisible())
+  assert(await header.locator('.mk-brand .wf-adaptive-logo-slot').isVisible(),'Header and login card keep their own logos')
   assert.equal(await page.locator('h1').evaluate(el=>getComputedStyle(el).position),'static','Keyboard must not visually hide the heading')
   for(const control of ['input[type=email]','input[autocomplete=current-password]','form>button','.ca-link']){
    const target=page.locator(control);await target.scrollIntoViewIfNeeded()
@@ -45,20 +48,28 @@ try{
   await page.locator('input[autocomplete=current-password]').fill('isolated-fixture-only')
   await page.evaluate(()=>{document.activeElement?.blur();window.__setViewport(844)})
   await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-pg-keyboard'))
-  await page.locator('.portal-language').getByRole('button',{name:'ES',exact:true}).click()
+  const menuTrigger=header.locator('.wf-menu-trigger');await menuTrigger.click()
+  assert.equal(await menuTrigger.getAttribute('aria-expanded'),'true')
+  const loginLanguage=header.getByRole('switch',{name:/Idioma inglés|English language/})
+  if(await loginLanguage.isChecked())await loginLanguage.press('Space')
+  await page.waitForFunction(()=>document.documentElement.lang==='es')
+  assert.equal(await loginLanguage.isChecked(),false)
+  await page.keyboard.press('Escape');assert.equal(await menuTrigger.getAttribute('aria-expanded'),'false')
   await page.locator('form>button').click();await page.locator('.mfa-login-card').waitFor()
   await page.getByRole('heading',{name:'Seguridad de la cuenta',exact:true}).waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'),'es','MFA must preserve the login language')
   const mfa=await page.locator('.ca-login').boundingBox()
   for(const key of ['x','y','width','height'])assert(Math.abs(login[key]-mfa[key])<2,`MFA/login ${key} must stay stable`)
   assert(await page.getByRole('button',{name:'Configurar Authenticator',exact:true}).isVisible())
-  await page.locator('.portal-language').getByRole('button',{name:'EN',exact:true}).click()
+  await selectPortalLanguage(page,'en')
   await page.getByRole('heading',{name:'Account security',exact:true}).waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'),'en','MFA locale updates the document')
-  await page.locator('.portal-language').getByRole('button',{name:'ES',exact:true}).click()
+  await selectPortalLanguage(page,'es')
   await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();await page.locator('input[type=email]').waitFor()
-  assert.equal(await page.locator('.portal-language .active').innerText(),'ES','Logout must preserve the selected language')
-  await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'),'es','Logout must preserve the selected language')
+  await menuTrigger.click();assert.equal(await loginLanguage.isChecked(),false,'Logout must preserve the Spanish switch state')
+  await page.keyboard.press('Escape')
+  await header.getByRole('link',{name:'WebFactory PR Marketplace',exact:true}).click();await page.locator('.mk-root.mk-street-page').waitFor()
   await page.locator('.mk-business-cta a[href="/crear"]').click();await page.locator('.wf-hero').waitFor()
   const scrim=await page.locator('.wf-hero-scrim').evaluate(el=>getComputedStyle(el).backgroundImage)
   assert(scrim.includes('0.94')&&scrim.includes('0.91'),'Mobile video must not compete with foreground text')

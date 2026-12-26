@@ -1,3 +1,4 @@
+import {resolveStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import {manualSplit, qrSplit} from '../lib/manual-split.mjs';
 import {audienceDay,linkedVisit} from '../lib/marketplace-audience.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
@@ -100,6 +101,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     }
     const selectedLocation = locations.find((location) => location.id === locationId);
     let hold = null;
+    let fulfillment;
     let items;
     let kind;
     let balanceTaxCents=0;
@@ -112,6 +114,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       items=[{id:balanceBooking.serviceId,name:lang==="es"?"Saldo de cita":"Booking balance",quantity:1,unitAmount:balance.due-(balanceBooking.pricesIncludeTax?0:balanceTaxCents)}];
     } else if (payload.booking) {
       kind = "booking";
+      fulfillment=resolveStorefrontFulfillment(site,{kind,kiosk:kiosk||Boolean(series),requested:payload.fulfillment,locationId});
       if(site.settings?.bookingApproval==='manual'&&site.paymentRules?.bookingPayment!=='in_person')throw Object.assign(new Error('Manual approval requires in-person payment.'),{status:409});
       const service = (site.catalog || []).find((item) => item.id === payload.booking.serviceId && item.type === "service" && item.requiresAppointment && item.active !== false);
       if (!service) throw Object.assign(new Error("The selected service is unavailable."), { status: 409 });
@@ -128,6 +131,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       items = canonicalCart(site, payload.items, lang);
     }
 
+    if(kind==='order')fulfillment=resolveStorefrontFulfillment(site,{kind,kiosk,requested:payload.fulfillment,locationId,productsOnly:items.every(item=>site.catalog?.find(row=>row.id===item.id)?.type==='product')});
     const inPerson = balanceBooking ? false : kind === "booking"
       ? site.paymentRules?.bookingPayment === "in_person"
       : kiosk ? payload.paymentProvider === 'in_person' : site.paymentRules?.productPayment === "in_person";
@@ -167,6 +171,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     const originVisit=!kiosk&&await linkedVisit(clientCommerceStore(),site.siteId,payload.marketplaceVisit).catch(()=>null);
     let record = {
       ...(originVisit?{marketplaceOrigin:{source:originVisit.source,promotion:originVisit.promotion}}:{}),
+      ...(fulfillment?{fulfillment}:{}),
       transactionId, siteId: site.siteId, kind, customer, items, locationId, locationName: selectedLocation?.name || "", holdId: hold?.holdId || "",
       ...(series?{seriesId:series.id,seriesOccurrence:series.occurrence}:{}),
       serviceId: balanceBooking?.serviceId || hold?.serviceId || "", employeeId: balanceBooking?.employeeId || hold?.employeeId || "", start: hold?.start || "", end: hold?.end || "",

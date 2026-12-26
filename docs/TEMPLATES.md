@@ -44,3 +44,24 @@ Template previews may simulate cart, checkout, booking, deposits, employee selec
 ## Custom mode
 
 Custom is not a Template. It supports the flexible layout system and section ordering defined in the Builder.
+
+
+## Native resource registry — first migration
+
+`shared/template-library.mjs` defines the existing template identities, default
+styles and commercial capability profiles and the native configuration controls
+available to Factory AI. Existing imports from `shared/builder-capabilities.mjs`
+continue to work. The Factory AI server receives its allowed resource guidance
+from the registry and the onboarding sanitizer resolves only registered IDs.
+The parity regression checks the registry against every existing
+`src/templateData.ts` record. No template slug, route, renderer, sample content,
+business setting or publication state changes in this migration.
+
+This registry describes the current implementation, not permission to enable a
+business capability. Custom layout, visual style, colors and section ordering
+are existing controls; cross-template component/animation mixing and file
+imports are not supported yet. Never represent these as enabled until the
+renderer, validation and version resolution are implemented.
+
+See [Template Library and Engineering Suite roadmap](TEMPLATE-LIBRARY-ROADMAP.md)
+for the remaining delivery gates.

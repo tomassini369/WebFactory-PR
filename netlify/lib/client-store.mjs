@@ -1,3 +1,4 @@
+import {storefrontFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {publicCarousels,eligibleMembers} from '../../shared/page-carousels.mjs';
 import {withReviewExperiences} from './review-experiences.mjs';
 import {withV3RecordIndex} from './v3-record-index.mjs';
@@ -13,6 +14,8 @@ import {currentIndexedSites,repairMemberIndex,changedMembershipEmails} from "./m
 import { claimPublicSiteSlug, renamePublicSiteSlug } from "./client-site-slug.mjs";
 import { getDeployStore, getStore } from "@netlify/blobs";
 import { cleanText } from "./platform-utils.mjs";
+import {normalizeTemplateOverrides} from '../../shared/template-overrides.mjs';
+import {readSiteComposition,publicSiteComposition,prepareCompositionForSave} from './native-composition-persistence.mjs';
 
 function isProduction() {
   return globalThis.Netlify?.context?.deploy?.context === "production";
@@ -34,7 +37,7 @@ export const clientOAuthStore = () => scopedStore("webfactory-client-oauth");
 
 export function normalizeSiteDesign(design = {}) {
   const templateSlug = cleanText(design.templateSlug, 80);
-  return {
+  return readSiteComposition({
     ...design,
     mode: design.mode || (templateSlug ? "template_base" : "custom"),
     templateSlug,
@@ -44,7 +47,7 @@ export function normalizeSiteDesign(design = {}) {
       ? cleanText(design.templateRoute, 500) || `/templates/${templateSlug}`
       : "",
     preserveTemplateStructure: Boolean(design.preserveTemplateStructure ?? templateSlug),
-  };
+  });
 }
 
 export function normalizeEmail(value) {
@@ -86,13 +89,15 @@ function themeSnapshot(design){
   const {templateSlug='',templateName='',templateCategory='',style='Modern',primary='#0B1529',secondary='#3C86F6'}=design;
   if(!['Modern','Luxury','Minimal','Bold'].includes(style)||![primary,secondary].every(v=>/^#[a-f0-9]{6}$/i.test(v))||
      (templateSlug&&!/^[a-z0-9-]{1,80}$/.test(templateSlug)))return null;
-  return {templateSlug,templateName,templateCategory,style,primary,secondary};
+  const {composition}=readSiteComposition(design);
+  return {templateSlug,templateName,templateCategory,style,primary,secondary,templateOverrides:normalizeTemplateOverrides(design.templateOverrides),...(composition?{composition}:{})};
 }
 
 export async function saveClientSite(site) {
   if (!site?.siteId || !site?.slug) throw new Error("Client site requires siteId and slug.");
   const store=clientSiteStore();
   const previous=await store.getWithMetadata(siteKey(site.siteId),{type:'json'});
+  if(site.design)site={...site,design:prepareCompositionForSave(site.design,previous?.data?.design)};
   if(previous){
     if(!previous.etag)throw Object.assign(new Error('Business concurrency metadata unavailable.'),{status:503});
     if(Number(site.revision)!==Number(previous.data.revision||0)+1)throw Object.assign(new Error('Business changed. Reload before saving.'),{status:409});
@@ -196,7 +201,7 @@ export function publicClientSite(site) {
         ? site.business.galleryAssetKeys.map((key) => `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(key)}`)
         : [],
     },
-    design: normalizeSiteDesign(site.design || {}),
+    design: publicSiteComposition(normalizeSiteDesign(site.design || {})),
     music: publicSiteMusic(site),
     features: { ...site.features, ...(basic?{cart:false}:{}), calendar: Boolean(site.features?.calendar && site.googleCalendar?.connected) },
     catalog: (site.catalog || []).filter((item) => item.active !== false).map((item) => ({
@@ -228,7 +233,7 @@ export function publicClientSite(site) {
       locationIds: member.locationIds || [],
     })),
     hours: site.hours || {},
-    settings: {timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
+    settings: {...(Object.values(storefrontFulfillmentSettings(site)).some(Boolean)?{fulfillment:storefrontFulfillmentSettings(site)}:{}),timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
     paymentRules: {
       bookingWithoutPayment: basic,
       methods: basic ? {} : site.paymentRules?.methods || {},

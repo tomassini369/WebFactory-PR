@@ -3,7 +3,7 @@ const profileSections = new Set<string>(profileViews)
 
 export function consumerSection(page:URL){
  const section=page.pathname.replace(/\/$/,'')==='/cuenta'
-  ? page.hash.slice(1)||'inicio'
+  ? page.hash.slice(1).split('/')[0]||'inicio'
   : page.searchParams.get('desdePerfil')
  return section && profileSections.has(section) ? section : null
 }

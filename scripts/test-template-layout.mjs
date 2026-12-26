@@ -62,6 +62,18 @@ try {
   const canonical={siteId:'custom-preview',slug:'custom',business:{name:'Custom business',description:'Own content',category:'Barber',heroUrl:'/own-hero.jpg',galleryUrls:['/own-1.jpg','/own-2.jpg']},design:{templateSlug:'northline-barber',style:'Modern',templateOverrides:['style','primary','secondary'],primary:'#123456',secondary:'#abcdef'},features:{services:true,products:false,bookings:false,cart:false},catalog:[],employees:[],hours:{},paymentRules:{},settings:{}}
   const main=html=>html.match(/<main[^>]*>[\s\S]*?<\/main>/)[0]
   const expected=main(renderToStaticMarkup(React.createElement(Storefront,{slug:'custom',previewSite:canonical})))
+  const composition={schemaVersion:1,revision:'native-sections-v1',baseTemplateSlug:'northline-barber',selections:[
+    {slot:'about',resourceId:'about-minimal-v1',sourceTemplateSlug:'balance-wellness'},
+    {slot:'gallery',resourceId:'gallery-luxury-v1',sourceTemplateSlug:'isla-living'},
+  ]}
+  const composed=main(renderToStaticMarkup(React.createElement(Storefront,{slug:'custom',previewSite:{...canonical,design:{...canonical.design,composition}}})))
+  assert.ok(composed.includes('data-template-composition-resource="about-minimal-v1"'))
+  assert.ok(composed.includes('data-template-composition-resource="gallery-luxury-v1"'))
+  assert.equal(composed.replace(/ data-template-composition-(?:style|resource)="[^"]+"/g,''),expected,'Composition changes only scoped visual attributes; all content, actions and markup stay native')
+  const invalid=main(renderToStaticMarkup(React.createElement(Storefront,{slug:'custom',previewSite:{...canonical,design:{...canonical.design,composition:{...composition,revision:'unsupported'}}}})))
+  assert.equal(invalid,expected,'Unknown revision falls back to unmodified base')
+  const hidden=main(renderToStaticMarkup(React.createElement(Storefront,{slug:'custom',previewSite:{...canonical,business:{...canonical.business,hiddenSections:['about','gallery']},design:{...canonical.design,composition}}})))
+  assert.ok(!hidden.includes('data-template-composition-resource'),'Composition cannot re-enable hidden business sections')
   for(const legacyLayout of ['split','centered','editorial','showcase']) {
     const custom=renderToStaticMarkup(React.createElement(Storefront,{slug:'custom',previewSite:{...canonical,design:{...canonical.design,templateSlug:'',customLayout:legacyLayout,sectionOrder:['contact','gallery','about','team','catalog']}}}))
     assert.equal(main(custom),expected, `Custom with legacy ${legacyLayout} must use identical product layout and section order`)

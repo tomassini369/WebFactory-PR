@@ -1045,7 +1045,7 @@ test('review analysis filters by branch, time and reply before pagination and ex
 });
 test('website preview, revision check and verified theme rollback preserve non-design records',async t=>{
  const f=await posFixture(t),site=await getClientSite('tenant-a');
- const design={...site.design,primary:'#112233',secondary:'#345678',style:'Modern',templateOverrides:{preserve:true}};
+ const design={...site.design,primary:'#112233',secondary:'#345678',style:'Modern',templateOverrides:['style','primary']};
  await clientSiteStore().setJSON('sites/tenant-a.json',{...site,design});
  const input={design:{primary:'#abcdef',style:'Bold',templateSlug:'northline-barber'}};
  const preview=await f.call('wf_preview_redesign',{input});
@@ -1060,6 +1060,8 @@ test('website preview, revision check and verified theme rollback preserve non-d
  assert.equal(history.rows.length,1);
  const [{actionId,before}]=history.rows;
  assert.equal(before.primary,'#112233');
+ assert.deepEqual(before.templateOverrides,design.templateOverrides);
+ assert.equal(before.composition,null);
  const restore=patch=>f.call('wf_restore_design',{requestId:crypto.randomUUID(),input:{actionId,design:before,revision:history.revision,...patch}});
  assert((await restore({design:{...before,primary:'#111111'}})).error);
  assert((await restore({actionId:crypto.randomUUID()})).error);

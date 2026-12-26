@@ -143,3 +143,12 @@ test('official SDK preserves JSON editor responses and does not retry billed cal
     for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value
   }
 })
+
+
+test('stream awaits asynchronous recipe authorization before emitting the final proposal',async()=>{
+ const raw=JSON.stringify(proposal);
+ const out=streamFactoryProposal(upstream([started,delta(raw),...end]),{abort:new AbortController(),finish:async()=>{await new Promise(resolve=>setTimeout(resolve,5));return {...proposal,approvedTemplateRecipe:'fixture'}}});
+ assert.equal((await readFactoryReply(out)).approvedTemplateRecipe,'fixture');
+ const denied=streamFactoryProposal(upstream([started,delta(raw),...end]),{abort:new AbortController(),finish:async()=>{throw Error('Release withdrawn')}});
+ await assert.rejects(readFactoryReply(denied));
+});

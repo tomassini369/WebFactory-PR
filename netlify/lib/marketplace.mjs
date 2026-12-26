@@ -1,4 +1,7 @@
+import {BUSINESS_WEEK,daySchedule,isBusinessTime} from '../../shared/business-hours.mjs';
+import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
 import {audienceDay} from './marketplace-audience.mjs';
+import {normalizeConsumerPhone} from './consumer-contact.mjs';
 import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
 import crypto from 'node:crypto';
 import {publicClientSite} from './client-store.mjs';
@@ -20,11 +23,23 @@ function categoryFor(site){
 function addressTowns(address){
  return municipalities.filter(town=>new RegExp(`(?:^|[^a-z])${fold(town)}(?:$|[^a-z])`).test(fold(address)));
 }
+// Only the already-public business and branch schedules, never employee/calendar data.
+function directoryHours(general,branch){
+ return Object.fromEntries(BUSINESS_WEEK.flatMap(({en})=>{
+  const windows=[daySchedule(general,en),daySchedule(branch,en)].filter(Boolean);
+  if(!windows.length)return [];
+  if(windows.some(window=>window.enabled===false))return [[en,{enabled:false}]];
+  if(windows.some(window=>window.enabled!==true||!isBusinessTime(window.open)||!isBusinessTime(window.close)))return [];
+  const open=windows.map(window=>window.open).sort().at(-1),close=windows.map(window=>window.close).sort()[0];
+  return [[en,open<close?{enabled:true,open,close}:{enabled:false}]];
+ }));
+}
 export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  if(!discoverableSite(site))return null;
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
- const locations=b.locations.map(l=>({id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl:safeMap(l.mapsUrl)}));
+ const sourceLocations=b.locations.length?b.locations:(b.mapsUrl||b.address)?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl}]:[];
+ const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=publicBusinessPoint(mapsUrl);return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,hours:directoryHours(pub.hours,l.hours),...(point?{point}:{})}});
  const mainTowns=addressTowns(b.address);
  const towns=municipalities.filter(town=>locations.some(l=>l.municipalities.includes(town))||mainTowns.includes(town));
  const category=categoryFor(site);
@@ -79,7 +94,7 @@ export function publicConsumer(profile,user){
  const restricted=profile?.status==='minor_review',deleted=profile?.status==='deleted';
  const needsAcceptance=profile?.consent?.version!==CONSUMER_POLICY_VERSION||deleted;
  if(restricted||needsAcceptance)return {name:'',municipality:'',favorites:[],following:[],revision:Number(profile?.revision||0),needsAcceptance,restricted};
- return {likedItems:Array.isArray(profile?.likedItems)?profile.likedItems.slice(0,100):[],likedPromotions:Array.isArray(profile?.likedPromotions)?profile.likedPromotions.slice(0,100):[],savedPromotions:Array.isArray(profile?.savedPromotions)?profile.savedPromotions.slice(0,100):[],...(profile?.photo?{photo:profile.photo}:{}),needsAcceptance:false,restricted:false,name:text(profile?.name||user.name,100),municipality:municipalities.includes(profile?.municipality)?profile.municipality:'',following:Array.isArray(profile?.following)?profile.following.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],favorites:Array.isArray(profile?.favorites)?profile.favorites.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],revision:Number(profile?.revision||0)};
+ return {likedItems:Array.isArray(profile?.likedItems)?profile.likedItems.slice(0,100):[],likedPromotions:Array.isArray(profile?.likedPromotions)?profile.likedPromotions.slice(0,100):[],savedPromotions:Array.isArray(profile?.savedPromotions)?profile.savedPromotions.slice(0,100):[],...(profile?.photo?{photo:profile.photo}:{}),needsAcceptance:false,restricted:false,name:text(profile?.name||user.name,100),phone:normalizeConsumerPhone(profile?.phone),municipality:municipalities.includes(profile?.municipality)?profile.municipality:'',following:Array.isArray(profile?.following)?profile.following.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],favorites:Array.isArray(profile?.favorites)?profile.favorites.filter(v=>typeof v==='string'&&v.length<=64&&slugPattern.test(v)).slice(0,100):[],revision:Number(profile?.revision||0)};
 }
 export async function updateConsumer(store,user,payload,loadBySlug,onInteraction){
  let interaction;
@@ -99,6 +114,7 @@ export async function updateConsumer(store,user,payload,loadBySlug,onInteraction
   const name=text(payload.name,100),municipality=text(payload.municipality);
   if(!name||municipality&&!municipalities.includes(municipality))throw Object.assign(new Error('Invalid profile.'),{status:400});
   next={...current,name,municipality};
+  if(payload.phone!==undefined){const phone=normalizeConsumerPhone(payload.phone);if(payload.phone!==''&&!phone)throw Object.assign(new Error('Invalid phone.'),{status:400});next.phone=phone;}
   if(payload.photo!==undefined){
    if(payload.photo==='')next.photo='';
    else{
@@ -157,8 +173,8 @@ export async function updateConsumer(store,user,payload,loadBySlug,onInteraction
  }
  return publicConsumer(next,user);
 }
-export async function recordConsumerConsent(store,user,consent,name=''){
+export async function recordConsumerConsent(store,user,consent,name='',contact={}){
  const key=consumerKey(user.id);
  // Signup never overwrites an existing profile, restriction or acceptance.
- return store.setJSON(key,{name,municipality:'',favorites:[],following:[],revision:0,status:'active',consent},{onlyIfNew:true});
+ return store.setJSON(key,{name,municipality:municipalities.includes(contact.municipality)?contact.municipality:'',phone:normalizeConsumerPhone(contact.phone),favorites:[],following:[],revision:0,status:'active',consent},{onlyIfNew:true});
 }

@@ -1,0 +1,38 @@
+/* The existing portal owns material, inputs, buttons, color and focus. */
+.wfa-template-import .wfa-template-upload{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:42rem;margin-block:16px}
+.wfa-template-import .wfa-template-upload h3,.wfa-template-import .wfa-template-upload p{margin:0}
+.wfa-template-import .wfa-template-upload input{width:100%;min-width:0;box-sizing:border-box}
+.wfa-template-import .wfa-template-upload input[type=file]{overflow:hidden}
+.wfa-template-import .wfa-template-upload button{justify-self:start;min-height:48px}
+.wfa-template-import .wfa-template-import-list{list-style:none;margin:0;padding:0}
+.wfa-template-import .wfa-template-import-list li{border-block-start:1px solid var(--pg-line);padding-block:14px;min-width:0;overflow-wrap:anywhere}
+.wfa-template-import .wfa-template-import-list li p{margin:4px 0}
+.wfa-template-import .wfa-template-import-list summary{cursor:pointer;min-height:44px;align-content:center}
+.wfa-template-import .wfa-template-import-list dd{text-align:start;margin:0 0 8px;overflow-wrap:anywhere}
+@media(max-width:560px){.wfa-template-import .wfa-template-upload button{justify-self:stretch}}
+
+.wfa-template-import .wfa-template-review{margin-block:16px;padding-block:12px;border-block-start:1px solid var(--pg-line);min-width:0}
+.wfa-template-import .wfa-template-review fieldset{min-width:0;display:grid;gap:4px;border:1px solid var(--pg-line);padding:10px}
+.wfa-template-import .wfa-template-review .wfa-template-review-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.wfa-template-import .wfa-template-review .wfa-template-review-check input{width:20px;min-width:20px;min-height:20px;flex:none}
+.wfa-template-import .wfa-template-review-files{list-style:none;padding:0;margin:0}
+.wfa-template-import .wfa-template-review-files li{padding-block:8px}
+.wfa-template-import .wfa-template-review-files code{white-space:normal;overflow-wrap:anywhere}
+
+.wfa-template-import .wfa-template-adaptation{min-width:0;margin-block:16px;padding-block:12px;border-block-start:1px solid var(--pg-line)}
+.wfa-template-import .wfa-template-adaptation select{display:block;min-width:0;max-width:100%}
+.wfa-template-import .wfa-template-adaptation-list{list-style:none;margin:0;padding:0}
+.wfa-template-import .wfa-template-adaptation-list code{white-space:normal;overflow-wrap:anywhere}
+.wfa-template-import .wfa-template-adaptation-preview{min-width:0;max-width:100%;margin-block:12px}
+.wfa-template-import .wfa-template-adaptation-preview .wf-template-preview-shell{max-width:100%;margin-block:12px}
+
+.wfa-template-import .wfa-template-release{min-width:0;border-block-start:1px solid var(--pg-line);margin-block:16px;padding-block:12px;overflow-wrap:anywhere}
+.wfa-template-import .wfa-template-release code{white-space:normal;overflow-wrap:anywhere}
+.wfa-template-import .wfa-project-check{display:flex;gap:10px;align-items:center;min-height:44px}
+.wfa-template-import .wfa-project-check input{width:20px;min-width:20px;min-height:20px;flex:none}
+
+/* Keep the fixed mobile dock clear of the file target on focus and drag. */
+.wfa-template-import :is(.wf-liquid-upload-wrap,.wf-liquid-native,.lu-card,[role=status]){scroll-margin-block:110px calc(100px + env(safe-area-inset-bottom))}
+@media(max-width:900px){
+ .gd-admin-dashboard:has(.wfa-template-import .wf-liquid-upload:is([data-phase=drag],[data-phase=files])) .g-dock-wrap{visibility:hidden}
+}

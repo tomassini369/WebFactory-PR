@@ -12,8 +12,8 @@ html body #root .wf-login-form>button:active:not(:disabled){transform:translateY
 html body #root :is(.ca-login,.wfa-login,.mk-auth-card) form.wf-login-form>button[aria-busy=true]:disabled{background:var(--login-submit)!important;border-color:var(--login-submit)!important;color:var(--login-submit-ink,#fff)!important;opacity:1!important;box-shadow:0 8px 22px #17171730!important;filter:none;cursor:progress}
 /* The consumer cold shell is inert, not an in-flight submit. Preserve the exact ready paint. */
 html body #root .consumer-access-loading form.wf-login-form>button[aria-busy=true]:disabled {
- background:linear-gradient(135deg,#383838,#111) #171717!important;
- border-color:#888!important;
+ background:var(--login-submit)!important;
+ border-color:var(--login-submit)!important;
  box-shadow:none!important;
 }
 html body #root .wf-login-form input:not([type=checkbox]):focus{border-color:var(--login-focus)!important;box-shadow:0 0 15px color-mix(in srgb,var(--login-focus) 45%,transparent),inset 0 1px 2px #ffffff33!important;outline:3px solid var(--login-focus);outline-offset:3px}
@@ -92,7 +92,8 @@ html[data-wf-theme=dark] body #root .wf-unified-access :is(.ca-link,.wfa-text-bu
 
 /* Shared responsive access geometry. Keep the original glass, motion and
    controls; the cold shell and hydrated forms have the same sizing contract.
-   No device detection or transform:scale, and no minimum card height. */
+   No device detection or transform:scale. The credential and MFA cards share
+   a bounded scroll surface, without sizing changes on language handoff. */
 html body #root :is(.wf-unified-access,.mk-consumer-access){
  --wf-auth-card-width:26.25rem;
  --wf-auth-card-padding:clamp(1rem,3.5vw,1.5rem);
@@ -102,6 +103,13 @@ html body #root :is(.wf-unified-access,.mk-consumer-access) :is(.ca-login,.wfa-l
  box-sizing:border-box;width:min(100%,var(--wf-auth-card-width))!important;
  min-width:0;max-width:100%!important;height:auto!important;min-height:0!important;
  padding:var(--wf-auth-card-padding)!important;
+}
+html body #root .wf-unified-access>:is(.portal-loading-card,.portal-login-card:has(input[autocomplete=current-password]),.mfa-login-card){
+ height:min(var(--wf-auth-card-height,38rem),100%)!important;overflow-y:auto;overscroll-behavior:contain;
+}
+@media(min-width:821px){html body #root .wf-unified-access{--wf-auth-card-height:40rem;--wf-auth-card-padding:1.25rem;--wf-auth-form-gap:10px}}
+html body #root .wf-unified-access .mfa-panel :is(button,input){
+ transition-property:transform,opacity,box-shadow!important;
 }
 html body #root .wf-unified-access>:is(.ca-login,.wfa-login)>.wf-adaptive-logo-slot{
  width:clamp(108px,30vw,128px)!important;margin:0 0 8px!important;
@@ -149,4 +157,14 @@ html body #root .wf-login-form>button :is(.portal-login-progress,.portal-login-p
  color:inherit!important;-webkit-text-fill-color:currentColor!important;
  background:transparent!important;box-shadow:none!important;text-shadow:none;
  user-select:none;-webkit-user-select:none;
+}
+
+
+/* Short mobile viewports can wrap the Spanish administrator title/copy.
+   Recover space from spacing only; keep original field and button targets. */
+@media(max-width:820px) and (max-height:700px){
+ html body #root .wf-unified-access.wfa-login-page{--wf-auth-card-padding:.75rem;--wf-auth-form-gap:8px}
+ html body #root .wf-unified-access.wfa-login-page>.wfa-login>.wf-adaptive-logo-slot{margin-bottom:6px!important}
+ html body #root .wf-unified-access.wfa-login-page>.wfa-login>h1{margin-block:6px!important}
+ html body #root .wf-unified-access.wfa-login-page>.wfa-login>form{margin-top:10px!important}
 }

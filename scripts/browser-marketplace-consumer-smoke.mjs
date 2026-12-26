@@ -9,7 +9,7 @@ const port=Number(process.env.QA_PORT||5342)
 const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}}),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const launch=engine==='webkit'?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{})
 const browser=await(engine==='webkit'?webkit:chromium).launch({...launch,...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})}),artifact='/tmp/webfactory-marketplace-consumer';await mkdir(artifact,{recursive:true})
-const fixture={slug:'qa-fixture',name:'QA fixture business',nameEn:'QA fixture business',nameEs:'Negocio de prueba QA',category:'barberias',categoryLabel:'Barbería',description:'Isolated test fixture',descriptionEs:'Datos aislados de prueba',descriptionEn:'Isolated test fixture',municipalities:['Arecibo'],locations:[{name:'QA location',address:'Arecibo, PR',mapsUrl:'https://maps.google.com/?q=Arecibo'}],heroUrl:'/marketplace/old-san-juan-960.webp',logoUrl:'',galleryUrls:['/marketplace/old-san-juan-960.webp'],services:[{id:'test-service',name:'QA service',nameEn:'QA service',nameEs:'Servicio de prueba',price:20,type:'service',imageUrl:'/marketplace/old-san-juan-960.webp',requiresAppointment:true}]}
+const fixture={slug:'qa-fixture',name:'QA fixture business',nameEn:'QA fixture business',nameEs:'Negocio de prueba QA',category:'barberias',categoryLabel:'Barbería',description:'Isolated test fixture',descriptionEs:'Datos aislados de prueba',descriptionEn:'Isolated test fixture',municipalities:['Arecibo'],locations:[{name:'QA location',municipalities:['Arecibo'],address:'Arecibo, PR',mapsUrl:'https://maps.google.com/?q=Arecibo',point:{lat:18.45,lng:-66.1}}],heroUrl:'/marketplace/old-san-juan-960.webp',logoUrl:'',galleryUrls:['/marketplace/old-san-juan-960.webp'],services:[{id:'test-service',name:'QA service',nameEn:'QA service',nameEs:'Servicio de prueba',price:20,type:'service',imageUrl:'/marketplace/old-san-juan-960.webp',requiresAppointment:true}]}
 const overflow=async p=>{
  const snapshot=await p.evaluate(()=>{
   const width=innerWidth,scrollWidth=document.documentElement.scrollWidth
@@ -84,6 +84,8 @@ async function checkRegistrationHandoff(browser,origin,reduced){
    if(path==='settings')return reply({disable_signup:false,external:{email:true}})
    if(path==='portal-session')return reply({ok:true,user:signedIn?{id:'handoff-qa',email:'qa@example.invalid',roles:[],mfa:{required:false}}:null})
    if(path==='marketplace-register'){
+    const payload=route.request().postDataJSON()
+    assert.equal(payload.name,'QA User');assert.equal(payload.phone,'7875550199');assert.equal(payload.municipality,'Arecibo');assert.equal(payload.territory,'PR')
     submits++
     await registration.promise
     return reply({ok:true,confirmationRequired:false})
@@ -101,8 +103,11 @@ async function checkRegistrationHandoff(browser,origin,reduced){
   })
   await page.goto(origin+'/cuenta?modo=crear',{waitUntil:'domcontentloaded'})
   const form=page.locator('.mk-auth-form:not([inert])')
-  for(const [name,value] of Object.entries({name:'QA',surname:'User',email:'qa@example.invalid',repeatEmail:'wrong@example.invalid',password:'isolated test pass',repeatPassword:'isolated test pass'}))
+  for(const [name,value] of Object.entries({name:'QA User',phone:'7875550199',email:'qa@example.invalid',repeatEmail:'wrong@example.invalid',password:'isolated test pass',repeatPassword:'isolated test pass'}))
    await form.locator('input[name='+name+']').fill(value)
+  await form.locator('select[name=municipality]').selectOption('Arecibo')
+  assert.equal(await form.locator('input[name=territory]').inputValue(),'Puerto Rico')
+  assert(await form.locator('input[name=territory]').evaluate(input=>input.readOnly))
   await form.locator('input[type=checkbox]').nth(0).check()
   await form.locator('input[type=checkbox]').nth(1).check()
   const submit=form.locator(':scope > button')
@@ -112,7 +117,9 @@ async function checkRegistrationHandoff(browser,origin,reduced){
   await form.locator('input[name=repeatEmail]').fill('qa@example.invalid')
   await submit.click()
   await form.locator('button[aria-busy=true]').waitFor()
-  assert.equal(await form.locator('input:enabled').count(),0)
+  assert.equal(await form.locator('input:not([readonly]):enabled,select:enabled').count(),0)
+  assert(await submit.isDisabled())
+  assert(await form.locator('input[name=territory]').evaluate(input=>input.readOnly))
   await page.evaluate(()=>{window.sameRegistrationPage=true;window.handoffMotion=[]})
   registration.resolve()
   const skeleton=page.locator('.wf-profile-skeleton')
@@ -177,15 +184,15 @@ try{
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
   await page.locator('.mk-hero .mk-search-button').click();await page.locator('.mk-explore-header').waitFor();
-  try{await page.locator('.mk-directory-rail a.mk-feed-tile').waitFor()}catch(error){
+  try{await page.locator('.wf-explore-card:not([data-sponsored])').waitFor()}catch(error){
    await page.screenshot({path:`${artifact}/load-failure-${width}-${theme}-${lang}-${engine}.png`,fullPage:true}).catch(()=>{});
    const rendered=await page.locator('body').innerText({timeout:2000}).catch(()=>'Page unavailable');
    console.error('CONSUMER_LOAD_FAILURE',JSON.stringify({engine,width,theme,lang,pageErrors:errors,assetFailures,rendered:rendered.slice(0,1800)}));throw error;
   }
   await overflow(page)
-  const tile=page.locator('.mk-directory-rail a.mk-feed-tile')
-  assert.equal(await tile.locator('strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
-  await tile.click()
+  const tile=page.locator('.wf-explore-card:not([data-sponsored])')
+  assert.equal(await tile.locator('.wf-explore-info > strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
+  await tile.locator('.wf-explore-primary').click()
   await page.waitForURL('**/#feed-negocios/qa-fixture')
   const feedProfile=page.locator('.mk-directory-feed .cs-card header a')
   assert.equal(await feedProfile.getAttribute('href'),'/negocios/qa-fixture?desde=marketplace')
@@ -252,7 +259,7 @@ try{
    await reviews.locator('summary').first().click()
    await overflow(page)
   }
-  await page.locator('.mk-gallery-open').click();assert(await page.locator('dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('dialog').evaluate(n=>n.open))
+  await page.locator('.mk-gallery-open').click();assert(await page.locator('.mk-gallery-dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('.mk-gallery-dialog').evaluate(n=>n.open))
   const serviceLink=new URL(await page.locator('.mk-service-grid a').getAttribute('href'),origin);assert.equal(serviceLink.pathname,'/sites/qa-fixture');assert.equal(serviceLink.searchParams.get('item'),'test-service');assert.equal(serviceLink.searchParams.get('desde'),'marketplace');assert(!await page.locator('#servicios').innerText().then(t=>/142|4\.9/.test(t)))
   await page.locator('.mk-profile-actions').getByRole('link',{name:lang==='es'?'Enviar mensaje':'Send message',exact:true}).click();await page.locator('.mk-auth-card input[type=email]').waitFor();
   assert.equal(new URL(page.url()).pathname,'/cuenta');assert.equal(new URL(page.url()).hash,'#mensajes');await overflow(page)
@@ -284,7 +291,7 @@ try{
   const registerBox=await accessCard.boundingBox();assert(registerBox&&registerBox.width<=421&&registerBox.x>=-1&&registerBox.x+registerBox.width<=width+1,'Registration shares the responsive width');await overflow(page)
   assert.equal(signedIn,false)
   assert.equal(writes.length,0)
-  await page.locator('input[name="name"]').fill('QA');await page.locator('input[name=surname]').fill('consumer');await page.locator('input[name=repeatEmail]').fill('consumer@example.invalid');await page.locator('input[name=repeatPassword]').fill('QA fixture password only');await page.locator('input[name="email"]').fill('consumer@example.invalid');await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form input[type="checkbox"]').nth(0).check();await page.locator('.mk-auth-form input[type="checkbox"]').nth(1).check();await page.locator('.mk-auth-form > button').click();await page.locator('[role="status"]').filter({hasText:lang==='es'?'Revisa':'Check'}).waitFor();assert.equal(writes[0].acceptedTerms,true);assert.equal(writes[0].adult,true);assert.equal(writes[0].policyVersion,CONSUMER_POLICY_VERSION)
+  await page.locator('input[name="name"]').fill('QA consumer');await page.locator('input[name=phone]').fill('7875550199');await page.locator('select[name=municipality]').selectOption('Arecibo');await page.locator('input[name=repeatEmail]').fill('consumer@example.invalid');await page.locator('input[name=repeatPassword]').fill('QA fixture password only');await page.locator('input[name="email"]').fill('consumer@example.invalid');await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form input[type="checkbox"]').nth(0).check();await page.locator('.mk-auth-form input[type="checkbox"]').nth(1).check();await page.locator('.mk-auth-form > button').click();await page.locator('[role="status"]').filter({hasText:lang==='es'?'Revisa':'Check'}).waitFor();assert.equal(writes[0].phone,'7875550199');assert.equal(writes[0].municipality,'Arecibo');assert.equal(writes[0].territory,'PR');assert.equal(writes[0].acceptedTerms,true);assert.equal(writes[0].adult,true);assert.equal(writes[0].policyVersion,CONSUMER_POLICY_VERSION)
   await page.locator('input[name="password"]').fill('QA fixture password only');await page.locator('.mk-auth-form > button').click();try{await assertLoginProgress(page)}finally{releaseLogin()}await page.getByRole('alert').filter({hasText:lang==='es'?'Confirma tu correo':'Confirm your email'}).waitFor();assert.equal(await page.getByRole('heading',{name:'Log In',exact:true}).count(),0);assert.equal(await page.locator('.mk-account-aside a[href^="#"]').count(),0);assert.equal(await page.locator('#perfil').count(),0);assert.equal(writes.length,1,'Login failure must not create a consumer profile');rejectProfile=false;await page.getByRole('button',{name:lang==='es'?'Recargar perfil':'Reload profile',exact:true}).click();const eligibility=page.locator('.mk-account-content form').first();await eligibility.waitFor();assert.equal(await page.getByRole('heading',{name:'Log In',exact:true}).count(),0);assert.equal(await page.locator('#perfil').count(),0);await eligibility.locator('input[type=checkbox]').nth(0).check();await eligibility.locator('input[type=checkbox]').nth(1).check();const openedThread=page.waitForResponse(r=>{const url=new URL(r.url());return r.request().method()==='GET'&&url.pathname.endsWith('/marketplace-messages')&&url.searchParams.get('slug')===fixture.slug});
   await eligibility.locator('button').click();
   const messagesScreen=page.locator('main.mc-messages')
@@ -359,9 +366,11 @@ try{
   await linked.locator('[data-action="favorite"][aria-pressed=true]').waitFor()
   await linked.locator('[data-action="follow"]').click()
   await linked.locator('[data-action="follow"][aria-pressed=true]').waitFor()
-  await query.fill('QA fixture');await page.locator('.mk-profile-discovery-start .mk-search-button').click();await page.locator('.mk-profile-exploration .mk-explore-header').waitFor();assert.equal(await page.locator('.mc-tabs,.mk-bottom-nav').count(),0,'Profile exploration has no redundant bottom navigation');assert.equal(await page.locator('.cb-scene').count(),0,'Exploration retains its clean feed canvas');assert.equal(new URL(page.url()).hash,'#explorar');assert.equal(await page.locator('form[role=search]').count(),1);await overflow(page)
+  await query.fill('QA fixture');const homeSearch=page.locator('.mk-profile-discovery-start'),homeUrl=page.url();await homeSearch.locator('select[name=categoria]').selectOption('barberias');await homeSearch.locator('select[name=municipio]').selectOption('Arecibo');await homeSearch.locator('.mk-more-filters summary').click();await homeSearch.locator('input[name=min]').fill('10');await homeSearch.locator('input[name=max]').fill('25');await homeSearch.locator('.mk-filter-apply').click();assert.equal(await page.locator('.mk-profile-exploration').count(),0,'Profile filters do not navigate before search');assert.equal(page.url(),homeUrl);assert.equal(await homeSearch.locator('.mk-more-filters').getAttribute('open'),null);await homeSearch.locator('.mk-search-button').click();await page.locator('.mk-profile-exploration .mk-explore-header').waitFor();assert.equal(await page.locator('.mc-tabs,.mk-bottom-nav').count(),0,'Profile exploration has no redundant bottom navigation');assert.equal(await page.locator('.cb-scene').count(),0,'Exploration retains its clean feed canvas');assert.equal(new URL(page.url()).hash,'#explorar');const selectedFilters=new URL(page.url()).searchParams;for(const [key,value] of Object.entries({q:'QA fixture',categoria:'barberias',municipio:'Arecibo',min:'10',max:'25'}))assert.equal(selectedFilters.get(key),value);assert.equal(await page.locator('form[role=search]').count(),1);await overflow(page)
   const exploreQuery=page.locator('.mk-explore-header input[type=search]');await exploreQuery.click();assert.deepEqual(await exploreQuery.evaluate(el=>[el,el.closest('.cc-search-integrated'),el.closest('.mk-search-integrated')].map(node=>getComputedStyle(node).outlineStyle)),['none','none','none'],'No extra focus rectangle in authenticated exploration')
-  await page.locator('.mk-explore-tabs a[href="#explorar-negocios"]').click();await page.locator('.cs-feed .cs-card').first().waitFor();await page.locator('.mk-explore-back').click();await page.locator('.mk-profile-discovery-start').waitFor();await scene.waitFor();assert.equal(await page.locator('.cb-scene').count(),1);
+  await page.locator('.wf-explore-switch').waitFor();await page.locator('.wf-explore-card').first().waitFor();
+  await page.evaluate(()=>{Object.defineProperty(navigator.geolocation,'getCurrentPosition',{configurable:true,value:ok=>queueMicrotask(()=>ok({coords:{latitude:18.45,longitude:-66.1}}))})});await page.locator('select[name=municipio]').selectOption('__nearby');const profileRadius=page.locator('.mk-nearby-controls input[type=range]');await profileRadius.waitFor();assert.equal(await profileRadius.getAttribute('aria-valuetext'),'5 mi');await profileRadius.press('Home');await page.locator('.wf-explore-card').first().waitFor();assert.equal(await page.locator('.wf-explore-card').count(),1);await overflow(page)
+  await page.locator('.mk-explore-tabs a[href="#explorar-negocios"]').click();await page.locator('.cs-feed .cs-card').first().waitFor();assert.equal(await profileRadius.getAttribute('aria-valuetext'),'1 mi','Nearby radius survives account feed navigation');await profileRadius.press('End');assert.match(await profileRadius.getAttribute('aria-valuetext'),/Todo Puerto Rico|All Puerto Rico/,'Account uses the same whole-island slider');await page.locator('select[name=municipio]').selectOption('Arecibo');assert.equal(await profileRadius.count(),0);await page.locator('.mk-explore-back').click();await page.locator('.mk-profile-discovery-start').waitFor();await scene.waitFor();assert.equal(await page.locator('.cb-scene').count(),1);
   await page.locator('.mc-tabs a[href="#favoritos"]').click()
   const savedRow=page.locator('#favoritos .mk-collection-row')
   await savedRow.locator('a').click()

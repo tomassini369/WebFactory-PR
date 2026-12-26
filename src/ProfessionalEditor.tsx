@@ -1,3 +1,4 @@
+import LiquidFileInput from './LiquidFileInput'
 import {usePageTarget} from './usePageTarget'
 import {useEffect,useRef,useState} from 'react'
 import {useWorkspaceApi} from './training/workspace-services'
@@ -20,16 +21,17 @@ export default function ProfessionalEditor({site,setSite,lang,onSave,busy,bookin
  const es=lang==='es',t=(a:string,b:string)=>es?a:b
  useUnsavedChanges(site.employees,site.revision,(original:any)=>setSite({...site,employees:original}),lang)
  const update=(index:number,patch:any)=>setSite({...site,employees:site.employees.map((employee:any,n:number)=>n===index?{...employee,...patch}:employee)})
- const uploadPhoto=async(employeeId:string,file?:File)=>{
-  if(!file||uploading)return
+ const uploadPhoto=async(employeeId:string,file:File,progress:(fraction:number)=>void,signal:AbortSignal)=>{
+  if(!file||uploading)return false
   setUploading(employeeId);setPhotoError('')
   try{
    const form=new FormData()
    form.set('siteId',site.siteId);form.set('purpose','team-photo');form.set('file',file)
-   const result=await api('/.netlify/functions/client-asset',{method:'POST',body:form})
+   const result=await api('/.netlify/functions/client-asset',{method:'POST',body:form,signal},progress)
    const latest=currentSite.current
    if(latest.siteId===site.siteId)setSite({...latest,employees:latest.employees.map((member:any)=>member.id===employeeId?{...member,photoAssetKey:result.assetKey}:member)})
-  }catch(error){setPhotoError(error instanceof Error?error.message:t('No se pudo subir la foto.','Could not upload the photo.'))}
+   return latest.siteId===site.siteId
+  }catch(error){setPhotoError(error instanceof Error?error.message:t('No se pudo subir la foto.','Could not upload the photo.'));return false}
   finally{setUploading(null)}
  }
  return <PortalPanel className="ca-panel ca-professionals"><header><h2>{t('Profesionales y disponibilidad','Professionals and availability')}</h2><p>{t('Asigna servicios y horarios sin crear una cuenta de portal ni registrar salarios. También puedes añadir al Dueño como profesional y vincular su misma cuenta.','Assign services and hours without creating a portal account or recording wages. You can also add the Owner as a professional and link the same account.')}</p></header>
@@ -41,7 +43,7 @@ export default function ProfessionalEditor({site,setSite,lang,onSave,busy,bookin
   <legend>{t('Foto pública del integrante','Public team photo')}</legend>
   {employee.photoAssetKey&&<img src={teamPhotoUrl(site.siteId,employee.photoAssetKey)} width={80} height={80} alt="" style={{borderRadius:14,objectFit:'cover'}}/>}
   <label>{employee.photoAssetKey?t('Reemplazar foto','Replace photo'):t('Subir foto','Upload photo')}
-   <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={busy||Boolean(uploading)} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';void uploadPhoto(employee.id,file)}}/>
+   <LiquidFileInput lang={lang} compact aria-label={employee.photoAssetKey?t('Reemplazar foto','Replace photo'):t('Subir foto','Upload photo')} accept="image/jpeg,image/png,image/webp,image/gif" disabled={busy||Boolean(uploading)} onUpload={(file,progress,signal)=>uploadPhoto(employee.id,file,progress,signal)}/>
   </label>
   {uploading===employee.id&&<p role="status">{t('Subiendo foto…','Uploading photo…')}</p>}
   {employee.photoAssetKey&&<button type="button" disabled={busy||Boolean(uploading)} onClick={()=>update(index,{photoAssetKey:''})}>{t('Quitar foto','Remove photo')}</button>}

@@ -7,6 +7,8 @@ import {registerPlatform} from './chatgpt-platform.mjs';
 import {reportCapabilities,operationReport,comparePeriods,branchSales,customerSegment,customerHistory} from './chatgpt-reporting.mjs';
 import {moves,batchStatus,previewMoves,previewAbsence,absenceFields} from './chatgpt-agenda.mjs';
 import {registerDesignHistory} from './chatgpt-design-history.mjs';
+import {listApprovedTemplateRecipes,resolveApprovedTemplateRecipe,describeApprovedTemplateRecipe,isApprovedRecipeReference} from './approved-template-resources.mjs';
+import {getFactoryTemplateResources} from '../../shared/template-library.mjs';
 import {registerCatalog} from './chatgpt-catalog.mjs';
 import {registerMarketplace} from './chatgpt-marketplace.mjs';
 import {destination,reportPage,adminResourcePage} from './chatgpt-merchant.mjs';
@@ -49,6 +51,16 @@ export function businessActionResult(value,origin){
  if(['pending','confirmation_required','confirmed','executed','completed','failed','review_required','cancelled','expired','rejected','prepared','uploaded','attached','processing'].includes(value?.status))output.status=value.status;
  if(['CONFIRM','CONFIRM DELETION','CONFIRM SENSITIVE ACTION','DELETE BUSINESS'].includes(value?.requiredConfirmation))output.requiredConfirmation=value.requiredConfirmation;
  if(Object.hasOwn(operations,value?.operation))output.operation=value.operation;
+ // Only whitelisted native design diffs are allowed into the
+ // merchant confirmation response; other private snapshots remain hidden.
+ if(output.status==='confirmation_required'&&output.operation==='redesign'&&isApprovedRecipeReference(value.recipeRef)){
+  output.recipeRef=value.recipeRef;output.recipeChanges=value.recipeChanges;
+  output.next='Review these design-only changes with the user. Ask for the exact confirmation phrase before wf_confirm_action.';
+ }
+ if(output.status==='confirmation_required'&&output.operation==='restore_design'&&/^[a-f0-9-]{36}$/.test(value.historyActionId||'')){
+  output.historyActionId=value.historyActionId;output.restoreChanges=value.restoreChanges;
+  output.next='Review the historical design-only changes with the user. Ask for the exact confirmation phrase before wf_confirm_action.';
+ }
  if(Number.isFinite(value?.expiresAt))output.expiresAt=value.expiresAt;
  if(output.proposalId||output.id)output.reviewUrl=origin+'/chatgpt?proposal='+encodeURIComponent(output.proposalId||output.id);
  if(value?.uploadUrl&&output.uploadId){
@@ -67,7 +79,7 @@ export async function serveMcp(request,grant,user,context={}){
  // Mixed reports and record collections still authorize each selection at dispatch.
  const readCapabilities={
   wf_pos_status:'pos',wf_pos_pending:'pos',wf_storefront_pending:'payments',
-  wf_compare_periods:'analytics',wf_branch_sales:'analytics',wf_accounting:'analytics'
+  wf_compare_periods:'analytics',wf_branch_sales:'analytics',wf_accounting:'analytics',wf_template_resources:'website'
  };
  const server=new McpServer({name:'WebFactory PR',version:'1.0.0'});
  const out=value=>({content:[{type:'text',text:JSON.stringify(value)}]});
@@ -167,6 +179,13 @@ export async function serveMcp(request,grant,user,context={}){
   return safeOutput(await listSchedules(grant,user,args));
  });
  if(!grant.platform) registerDesignHistory({tool,siteId,access,user,grant,preview:redesignSite,fields:operations.redesign.fields});
+ tool('wf_template_resources','Read the native template library and currently active approved native recipes. Use category to filter recipes and follow nextOffset even if a page is empty. Use recipeRef to revalidate one exact reference. Business owners can preview using wf_preview_redesign; to apply, use the existing wf_redesign with that revision and recipeRef, then explicit owner confirmation. This read does not publish or copy imported files.',z.object({siteId,category:z.string().max(80).default(''),offset:z.number().int().min(0).max(1000).default(0),recipeRef:z.string().max(140).optional()}).strict(),async args=>{
+  if(grant.platform){await authorizeGrant(grant,user,'','overview',{platform:true})}
+  else await access(args,'website');
+  if(args.recipeRef)return {recipe:describeApprovedTemplateRecipe(await resolveApprovedTemplateRecipe(args.recipeRef)),previewOnly:true};
+  const page=await listApprovedTemplateRecipes(args);
+  return {native:getFactoryTemplateResources(),...page,recipes:page.recipes.map(describeApprovedTemplateRecipe),previewOnly:true};
+ });
  if(!grant.platform) registerCatalog({tool,access,siteId,origin});
  registerPlatform({tool,grant,user});
  registerMarketplace({tool,grant,user,origin,access,siteId});
@@ -301,3 +320,5 @@ export async function serveMcp(request,grant,user,context={}){
  await server.connect(transport);
  try{return await transport.handleRequest(request);}finally{await server.close();}
 }
+
+

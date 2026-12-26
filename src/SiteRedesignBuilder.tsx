@@ -1,3 +1,4 @@
+import {uploadProgressFetch,type UploadProgress} from './upload-progress'
 import {requestJson} from '../shared/http-client.mjs'
 import {teamPhotoUrl} from '../shared/team-photo.mjs'
 import {publicSiteMusic} from '../shared/site-music.mjs'
@@ -33,7 +34,7 @@ export default function SiteRedesignBuilder({siteId,lang}:{siteId:string;lang:La
   const fetch=useWorkspaceFetch(),practice=usePractice(),es=lang==='es'
   const [site,setSite]=useState<any>(null),[error,setError]=useState(''),[saving,setSaving]=useState(false)
   const [reload,setReload]=useState(0)
-  const request=(url:string,options?:RequestInit)=>requestJson(url,{credentials:'include',...options},{fetcher:fetch,requireOk:true})
+  const request=(url:string,options?:RequestInit,progress?:UploadProgress)=>requestJson(url,{credentials:'include',...options},{fetcher:progress&&!practice?uploadProgressFetch(progress):fetch,requireOk:true})
   useEffect(()=>{
     let active=true;setSite(null);setError('')
     request(`/.netlify/functions/client-admin?siteId=${encodeURIComponent(siteId)}`).then(result=>{
@@ -44,11 +45,11 @@ export default function SiteRedesignBuilder({siteId,lang}:{siteId:string;lang:La
     return()=>{active=false}
   },[siteId,reload])
   const state=useMemo(()=>site?existingBuilderState(site):null,[site])
-  const upload=async(file:File):Promise<BuilderAsset>=>{
+  const upload=async(file:File,progress?:UploadProgress,signal?:AbortSignal):Promise<BuilderAsset>=>{
     if(practice)throw new Error(es?'Los archivos no se suben durante Training.':'Uploads are disabled during Training.')
     if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)||file.size>8*1024*1024)throw new Error(es?'Usa una imagen JPG, PNG, WebP o GIF de hasta 8 MB.':'Use a JPG, PNG, WebP or GIF image up to 8 MB.')
     const form=new FormData();form.append('siteId',siteId);form.append('file',file)
-    const result=await request('/.netlify/functions/client-asset',{method:'POST',body:form})
+    const result=await request('/.netlify/functions/client-asset',{method:'POST',body:form,signal},progress)
     return {assetKey:result.assetKey,imageUrl:result.imageUrl,fileName:file.name,contentType:file.type,size:file.size}
   }
   const publish=async(value:BuilderState)=>{

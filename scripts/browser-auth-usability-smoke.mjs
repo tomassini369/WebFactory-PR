@@ -1,5 +1,5 @@
 import {factoryLanguage,installFactoryFixture,factoryTurn,fixtureBusiness} from './qa-factory-conversation.mjs'
-import {themeControl} from './qa-theme-control.mjs'
+import {selectPortalLanguage,selectPortalTheme} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import {createServer} from 'vite'
@@ -26,8 +26,8 @@ try{
    await page.setViewportSize(viewport);await page.goto(origin+path)
    await page.locator('input[type=email]').waitFor()
    for(const lang of ['en','es'])for(const theme of ['light','dark']){
-    await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
-    if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await themeControl(page).click()
+    await selectPortalLanguage(page,lang)
+    await selectPortalTheme(page,theme)
     const layout=await page.locator('.ca-login,.wfa-login').evaluate(card=>{
      card.scrollTop=0
      const submit=card.querySelector('form>button'),r=submit.getBoundingClientRect(),c=card.getBoundingClientRect()
@@ -38,7 +38,7 @@ try{
     console.log('PASS initial submit without scroll:',path,viewport.width,viewport.height,lang,theme)
    }
   }
-  await page.locator('.portal-language').getByRole('button',{name:'ES',exact:true}).click()
+  await selectPortalLanguage(page,'es')
   await page.locator('input[type=email]').fill('usability@example.invalid')
   const recover=page.locator(path==='/client-admin'?'.ca-link':'.wfa-text-button')
   recoveryFail=true;await recover.click();await page.getByRole('alert').waitFor()
@@ -48,9 +48,9 @@ try{
   assert.equal(await page.getByRole('alert').count(),0)
   recoveryFail=true;await recover.click();await page.getByRole('alert').waitFor()
   assert.equal(await page.locator('.ca-success,.wfa-alert.success').count(),0,'Clear stale success before retries')
-  await page.locator('.portal-return-home').click();await page.locator('.mk-root').waitFor()
+  await page.locator('.wf-portal-access-header .mk-brand').click();await page.locator('.mk-root.mk-street-page').waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'),'es','Portal locale follows back to Home')
-  assert.match(await page.locator('.mk-hero h1').innerText(),/Descubre negocios/)
+  assert.match(await page.locator('.mk-hero h1').innerText(),/Descubre\s+negocios/)
   sessionFail=true;await page.locator('.mk-footer a[href="/client-admin"]').click();await page.getByRole('alert').filter({hasText:'No se pudo comprobar tu sesión.'}).waitFor()
   assert.equal(await page.getByRole('alert').innerText(),'No se pudo comprobar tu sesión.')
   assert(await page.getByRole('button',{name:'Intentar de nuevo',exact:true}).isVisible())

@@ -1,0 +1,271 @@
+/* CodeXr UI · Upload Button v2 — user-provided source, scoped to WebFactory. */
+.wf-liquid-upload-wrap {
+  display:block;position:relative;width:100%;max-width:100%;min-width:0;
+  /* Room for the original floating paper, including its spring and shadow. */
+  --lu-headroom:calc(190px * var(--lu-fit,.72) + 4px);
+  --lu-height:calc(117px * var(--lu-fit,.72) + var(--lu-headroom));
+  min-height:var(--lu-height);
+  padding-top:var(--lu-headroom);box-sizing:border-box;isolation:isolate;overflow:clip;
+  --page:#f4f3f1;--ink:#1c1c18;--rim:#fefdfc;--green:#12904f;--mint-line:#3e9c6c;--muted:#55534f;--warm:#8c600b;--done:#0b8a46;--font:'Inter Tight','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+html[data-wf-theme=dark] .wf-liquid-upload-wrap,html[data-theme=dark] .wf-liquid-upload-wrap{
+ --page:#242426;--ink:#f6f6f5;--rim:#77777a;--muted:#dedede;--warm:#f6bd53;--done:#64dd92;
+}
+.wf-liquid-upload-wrap .wf-liquid-upload{
+ display:block;position:absolute;left:50%;margin:0;top:var(--lu-headroom);transform-origin:top center;
+ transform:translateX(-50%) scale(var(--lu-fit,.72));font-family:var(--font);
+}
+.wf-liquid-upload-wrap .wf-liquid-upload *{box-sizing:border-box}
+.wf-liquid-upload {
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}.wf-liquid-upload .lu-layer {
+  position: absolute;
+  left: -110px;
+  top: -110px;
+  overflow: visible;
+  pointer-events: none;
+}.wf-liquid-upload .lu-body {
+  z-index: 1;
+  filter: drop-shadow(0 9px 18px rgba(70, 58, 46, 0.08)) drop-shadow(0 1px 2px rgba(40, 32, 24, 0.05));
+}.wf-liquid-upload .lu-outer {
+  fill: var(--rim);
+}.wf-liquid-upload .lu-lid {
+  z-index: 3;
+}.wf-liquid-upload .lu-frost {
+  opacity: 0.56;
+}.wf-liquid-upload .lu-dash {
+  fill: none;
+  stroke: var(--mint-line);
+  stroke-width: 1.8;
+  stroke-dasharray: 8 5.5;
+  stroke-linecap: round;
+}
+
+/* the sample file */.wf-liquid-upload .lu-card {
+  position: absolute;
+  left: -49px;
+  top: -64px;
+  width: 98px;
+  height: 128px;
+  z-index: 40;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  will-change: transform;
+  filter: drop-shadow(0 8px 14px rgba(40, 32, 24, 0.1)) drop-shadow(0 1.5px 3px rgba(40, 32, 24, 0.08));
+  transition: filter 0.25s ease;
+}.wf-liquid-upload .lu-card[data-state='held'] {
+  cursor: grabbing;
+  filter: drop-shadow(0 18px 24px rgba(40, 32, 24, 0.14)) drop-shadow(0 3px 6px rgba(40, 32, 24, 0.08));
+}.wf-liquid-upload .lu-card[data-state='in'] {
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 7px 9px rgba(40, 32, 24, 0.12));
+}
+
+/* inside the pill the page shows its edge through the frosted surface */.wf-liquid-upload .lu-card[data-state='in'] .lu-page {
+  stroke: rgba(30, 25, 20, 0.34);
+  stroke-width: 0.9;
+}.wf-liquid-upload .lu-card:focus-visible .lu-paper {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 6px;
+}.wf-liquid-upload .lu-paper {
+  display: block;
+}.wf-liquid-upload .lu-badge-text {
+  font-family: var(--font);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  fill: #fff;
+}
+
+/* the words in the pill */.wf-liquid-upload .lu-labels {
+  position: absolute;
+  left: 139px;
+  right: 30px;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  pointer-events: none;
+}.wf-liquid-upload .lu-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  font-size: 30.4px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}.wf-liquid-upload .lu-label .lu-dim {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}.wf-liquid-upload .lu-label.lu-failed {
+  color: #c0392b;
+}.wf-liquid-upload[data-label='drop'] .lu-drop,
+.wf-liquid-upload[data-label='release'] .lu-release,
+.wf-liquid-upload[data-label='name'] .lu-name,
+.wf-liquid-upload[data-label='failed'] .lu-failed {
+  opacity: 1;
+  transition-delay: 0.08s;
+}.wf-liquid-upload .lu-green {
+  z-index: 5;
+}.wf-liquid-upload .lu-icon {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}.wf-liquid-upload .lu-icon.lu-dark {
+  stroke: var(--ink);
+}.wf-liquid-upload .lu-icon.lu-white {
+  stroke: #fff;
+}.wf-liquid-upload .lu-nudge {
+  transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+}.wf-liquid-upload[data-phase='idle']:has(.wf-liquid-native:hover) .lu-nudge {
+  transform: translateY(-1.6px);
+}.wf-liquid-upload .lu-fill {
+  fill: var(--green);
+}.wf-liquid-upload .lu-check {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 31.9;
+  stroke-dashoffset: 31.9;
+  opacity: 0;
+}.wf-liquid-upload .lu-done-text {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  z-index: 6;
+  color: #fff;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  pointer-events: none;
+}.wf-liquid-upload .lu-done-text span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}.wf-liquid-upload[data-done='on'] .lu-done-text span {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.24s ease, transform 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+  transition-delay: calc(var(--i) * 30ms);
+}.wf-liquid-upload .lu-pct {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: color 0.3s ease;
+  will-change: transform;
+}.wf-liquid-upload .lu-pct[data-tone='warm'] {
+  color: var(--warm);
+}.wf-liquid-upload .lu-pct[data-tone='full'] {
+  color: var(--done);
+}.wf-liquid-upload .lu-bubbles {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}.wf-liquid-upload .lu-bubble {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid #2c8c5a;
+  background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.95) 0 13%, rgba(198, 230, 210, 0.92) 27%, rgba(150, 206, 174, 0.8) 72%);
+  box-shadow: 0 1px 2px rgba(20, 90, 50, 0.15);
+}.wf-liquid-upload .lu-bubble.lu-pop {
+  background: transparent;
+  box-shadow: none;
+}.wf-liquid-upload .lu-droplet {
+  position: absolute;
+  width: 2.4px;
+  height: 2.4px;
+  border-radius: 50%;
+  background: #2c8c5a;
+}
+
+/* the whole pill is one button: click to choose a file, or to start again once it is done */.wf-liquid-upload .lu-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}.wf-liquid-upload .lu-hit:disabled {
+  cursor: default;
+}.wf-liquid-upload .lu-hit:focus-visible {
+  box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
+}.wf-liquid-upload .lu-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+
+/* A single native file input supports chooser, associated label, keyboard and
+   Playwright setInputFiles. The geometry is decorative, never a second input. */
+.wf-liquid-upload-wrap .wf-liquid-upload input[type=file].wf-liquid-native{
+ display:block!important;position:absolute!important;inset:0!important;margin:0!important;padding:0!important;
+ width:100%!important;height:100%!important;max-width:none!important;min-width:0!important;opacity:0!important;
+ cursor:pointer;z-index:10;overflow:hidden;
+}
+.wf-liquid-upload .lu-hit{pointer-events:none}
+.wf-liquid-upload:focus-within .lu-hit{box-shadow:0 0 0 3px var(--page),0 0 0 5px var(--ink)}
+.wf-liquid-upload-wrap:not([data-transfer=uploading]) .wf-liquid-upload:has(input:disabled){opacity:.65}
+.wf-liquid-upload[data-locked=true] .wf-liquid-native{pointer-events:none}
+.wf-liquid-upload .lu-card{pointer-events:none;opacity:0}
+.wf-liquid-upload[data-phase=idle]:not(:has(input:disabled)) .lu-card,
+.wf-liquid-upload[data-phase=drag] .lu-card{pointer-events:auto}
+.wf-liquid-upload .lu-card[aria-disabled=true]:not([data-state=held]){cursor:default}
+.wf-liquid-upload .lu-label{font-family:inherit}
+.wf-liquid-upload[lang=es] .lu-drop,.wf-liquid-upload[lang=es] .lu-release{font-size:27px}
+.wf-liquid-upload .lu-done-text{font-family:inherit}
+.wf-liquid-upload .lu-badge-text{font-family:inherit}
+.wf-liquid-upload .lu-label.lu-failed{color:#a1261c}
+html[data-wf-theme=dark] .wf-liquid-upload .lu-label.lu-failed{color:#ffb4ac}
+.wf-liquid-transfer-note{display:block;position:absolute;inset:auto 0 4px;font-size:.875rem;text-align:center}
+.wf-liquid-upload-wrap:has(>.wf-liquid-transfer-note){min-height:calc(var(--lu-height) + 40px)}
+@media(prefers-reduced-motion:reduce){.wf-liquid-upload *, .wf-liquid-upload *::before,.wf-liquid-upload *::after{transition:none!important;animation:none!important}}
+@media(forced-colors:active){.wf-liquid-upload .lu-hit{outline:2px solid ButtonText}.wf-liquid-upload .lu-label{color:ButtonText}}
+
+
+
+.wf-liquid-upload .lu-labels,.wf-liquid-upload .lu-label,.wf-liquid-upload .lu-done-text,.wf-liquid-upload .lu-pct,.wf-liquid-upload .lu-card,.wf-liquid-upload .lu-hit,.wf-liquid-upload .lu-bubbles{margin:0;min-width:0;max-width:none}
+
+.wf-liquid-upload-wrap .wf-liquid-upload input[type=file].wf-liquid-native{min-height:var(--lu-hit-height,70px)!important}
+
+:host-context(html[data-wf-theme=dark]) .wf-liquid-upload-wrap{--page:#242426;--ink:#f6f6f5;--rim:#77777a;--muted:#dedede;--warm:#f6bd53;--done:#64dd92}
+
+
+.wf-liquid-upload-wrap[data-theme=dark]{--page:#242426;--ink:#f6f6f5;--rim:#77777a;--muted:#dedede;--warm:#f6bd53;--done:#64dd92}

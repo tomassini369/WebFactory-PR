@@ -1,3 +1,4 @@
+import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
 import {isLayoutPreview,pilotConsumer,publicPilot} from '../lib/preview-pilot-feed.mjs';
 import {municipalities,marketplaceCategories} from '../../src/marketplace-model.ts';
 import crypto from 'node:crypto';
@@ -10,7 +11,7 @@ import {publicClientSite} from '../lib/client-store.mjs';
 import {discoverableSite,consumerKey,publicConsumer} from '../lib/marketplace.mjs';
 import {stripeRuntimeState} from '../lib/stripe-runtime.mjs';
 import {campaignState,discardablePlacement,mediaView,adKey,adId,adFail,adText,saveAd,adRows,publicAds,adCheckout,settleAdEvent,validOffer,offerKey} from '../lib/marketplace-ads.mjs';
-const view=(row,admin)=>({media:mediaView(row,admin?'&review=1':'&own=1'),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,slug:row.slug,brand:row.brand,municipality:row.municipality,category:row.category,siteId:row.siteId,title:row.title,body:row.body,status:campaignState(row),createdAt:row.createdAt,hasSession:Boolean(row.checkoutId),paidAt:row.paidAt||null,endsAt:row.endsAt||null,revision:row.revision,offer:row.offer});
+const view=(row,admin)=>({publicLocation:row.kind==='external'?row.publicLocation:undefined,media:mediaView(row,admin?'&review=1':'&own=1'),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,slug:row.slug,brand:row.brand,municipality:row.municipality,category:row.category,siteId:row.siteId,title:row.title,body:row.body,status:campaignState(row),createdAt:row.createdAt,hasSession:Boolean(row.checkoutId),paidAt:row.paidAt||null,endsAt:row.endsAt||null,revision:row.revision,offer:row.offer});
 const env=k=>globalThis.Netlify?.env?.get(k)||'';
 // The cross-preview fixture is supplemental; an outage must not hide native campaigns.
 async function readPilot(lookup){
@@ -66,6 +67,13 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
   if(!external){const business=await site(input.slug);if(!discoverableSite(business)||business.siteId!==input.siteId)throw adFail('Published business required.',409);}
   if(external&&(!municipalities.includes(input.municipality)||!marketplaceCategories.some(c=>c.id===input.category)))throw adFail('Select a valid municipality and business category.');
   const row={id:uuid(),siteId:accountId,...(external?{kind:"external",municipality:input.municipality,category:input.category,brand:adText(input.brand,2,80)}:{slug:input.slug}),title:adText(input.title,5,80),body:adText(input.body,10,350),status:'draft',campaignVersion:2,createdAt:clock(),createdBy:actor.id,offer:{version:offer.version,amount:offer.amount,days:offer.days,terms:offer.terms,acceptedAt:clock(),acceptedBy:actor.id}};
+  if(external&&input.publicLocation!==undefined){
+   const address=typeof input.publicLocation?.address==='string'&&input.publicLocation.address.trim()?adText(input.publicLocation.address,3,350):'';
+   const link=typeof input.publicLocation?.mapsUrl==='string'?input.publicLocation.mapsUrl.trim():'';
+   const point=link?publicBusinessPoint(link):null;
+   if(link&&!point)throw adFail('Use a Google Maps link with explicit Puerto Rico coordinates. / Usa un enlace de Google Maps con coordenadas explícitas de Puerto Rico.');
+   if(address||point)row.publicLocation={address,mapsUrl:point?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point.lat+','+point.lng):''};
+  }
   if(input.destination){
    let target;try{target=new URL(input.destination)}catch{throw adFail('Invalid destination.')}
    if(target.protocol!=='https:'||target.username||target.password||target.port||target.href.length>1500)throw adFail('Use an HTTPS destination.');

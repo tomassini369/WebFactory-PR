@@ -6,7 +6,7 @@
 .template-site .template-hero-content h1{line-height:1.02;font-weight:650;text-wrap:balance;overflow-wrap:anywhere;letter-spacing:-.045em}
 .template-site .template-hero-content>span{color:#edf1f6;line-height:1.65;max-width:58ch}
 .template-site :is(.template-section-heading h2,.template-story-copy h2,.template-booking-showcase h2,.template-contact h2){line-height:1.06;letter-spacing:-.04em;font-weight:650;text-wrap:balance;overflow-wrap:anywhere}
-.template-site.visual-luxury :is(.template-hero-content h1,.template-section-heading h2,.template-story-copy h2,.template-booking-showcase h2,.template-contact h2){font-weight:500}
+.template-site.visual-luxury :is(.template-hero-content h1,.template-section-heading h2,.template-booking-showcase h2,.template-contact h2),.template-site.visual-luxury .template-story-copy:not(:where([data-template-composition-style] *)) h2,.template-site :where(.template-story)[data-template-composition-style="luxury"] .template-story-copy h2{font-weight:500}
 .template-site :is(button,a){-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .template-site :is(.template-solid,.template-outline,.template-glass,.template-cart-button){min-height:44px;font-size:.8125rem;font-weight:650;transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
 .template-site :is(.template-solid,.template-outline,.template-glass,.template-cart-button):not(:disabled):active{transform:scale(.97);transition-duration:80ms}
@@ -22,7 +22,7 @@
 .template-site :is(input,textarea,select){font-size:16px;min-height:44px}
 .template-site :is(.template-story-copy p,.template-section-heading p){line-height:1.75}
 .template-site .template-story-copy p{color:#d6dee7}
-.template-site.visual-minimal .template-story-copy p{color:#52606e}
+.template-site.visual-minimal .template-story-copy:not(:where([data-template-composition-style] *)) p,.template-site :where(.template-story)[data-template-composition-style="minimal"] .template-story-copy p{color:#52606e}
 .template-site.visual-minimal :is(.template-catalog-card,.template-team-grid article,.template-catalog-gateway,.template-showcase-card){box-shadow:none}
 @media(max-width:760px){
  .template-site .template-hero-content h1{font-size:clamp(2.5rem,10.5vw,4.8rem)}

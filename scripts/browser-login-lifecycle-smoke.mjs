@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {selectPortalLanguage} from './qa-theme-control.mjs'
 import {createServer,preview} from 'vite'
 import {chromium,webkit} from 'playwright'
 
@@ -11,7 +12,7 @@ const browser=await engine.launch(process.env.QA_CHROMIUM_PATH&&engine===chromiu
 try{
  for(const path of ['/client-admin/','/webfactory-admin/'])for(const width of [320,375,390,430,768,1024,1440])for(const theme of ['light','dark']){
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'})
-  await context.addInitScript(theme=>{localStorage.setItem('webfactory-theme-v2',theme);if(!sessionStorage.getItem('wf-lifecycle-seeded')){localStorage.setItem('webfactory-language','es');sessionStorage.setItem('wf-lifecycle-seeded','1')}},theme)
+  await context.addInitScript(theme=>{for(const area of ['business','platform'])localStorage.setItem('webfactory-theme-v3-'+area,theme);if(!sessionStorage.getItem('wf-lifecycle-seeded')){localStorage.setItem('webfactory-language','es');sessionStorage.setItem('wf-lifecycle-seeded','1')}},theme)
   const page=await context.newPage(),errors=[],requests=[]
   page.on('pageerror',error=>errors.push(error.message))
   await page.route('**/.netlify/functions/**',async route=>{
@@ -34,7 +35,7 @@ try{
   await page.locator('input[autocomplete=current-password]').fill('disposable-local-fixture')
   await page.evaluate(()=>{window.__loginEmail=document.querySelector('input[type=email]')})
   for(const lang of ['en','es','en','es']){
-   await page.locator('.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click()
+   await selectPortalLanguage(page,lang)
    assert.equal(await page.locator('html').getAttribute('lang'),lang)
    assert.equal(await page.locator('.portal-loading-card').count(),0,'Locale change does not restart auth')
    assert.equal(await page.locator('input[type=email]').inputValue(),'lifecycle@example.invalid')
@@ -47,7 +48,8 @@ try{
   assert.equal(await card.getAttribute('translate'),'no','Native bilingual controls own login translation')
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal overflow')
   await page.reload();await page.locator('input[type=email]').waitFor()
-  assert.equal(await page.locator('.portal-language .active').innerText(),'ES','Reload preserves locale')
+  assert.equal(await page.locator('html').getAttribute('lang'),'es','Reload preserves locale')
+  await page.locator('.wf-portal-access-header .wf-menu-trigger').click();assert.equal(await page.locator('.wf-portal-access-header .wf-menu-language input').isChecked(),false);await page.keyboard.press('Escape')
   assert.deepEqual(errors,[])
   console.log('PASS login lifecycle:',path,width,theme)
   await context.close()
@@ -58,7 +60,7 @@ try{
  const page=await context.newPage()
  await page.route('**/.netlify/functions/portal-session',route=>route.fulfill({json:{ok:true,user:null}}))
  await page.goto(origin+'/client-admin/');await page.locator('input[type=email]').waitFor()
- await page.getByRole('button',{name:'ES',exact:true}).click()
+ await selectPortalLanguage(page,'es')
  assert.equal(await page.locator('html').getAttribute('lang'),'es')
  await context.close()
 }finally{await browser.close();await server?.close()}
