@@ -589,7 +589,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Includes matching-deploy wait, setup, and 25 verification steps. Preserve
     # every assertion while allowing the complete deployed suite to finish.
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
       statuses: read
