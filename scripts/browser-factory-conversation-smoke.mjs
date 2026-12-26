@@ -14,9 +14,10 @@ try{
    // The shared parser's separate legacy JSON regression remains in the Node suite.
    await installFactoryFixture(page,(body,turn)=>{
     turns=turn
+    assert.equal(body.language,turn===1?lang:'en')
     assert.ok(turn===1||turn===2,'Only the two expected fixture turns are permitted')
     if(turn===2){assert.equal(body.current.business.name,'Factory Fixture');assert.equal(body.history.length,2);assert.equal(body.prompt,'Sí')}
-    return {language:turn===1?'en':'es',reply:turn===1?'What else?':'¿Algo más?',summaryEn:'Draft',summaryEs:'Borrador',business:turn===1?{nameEn:'Factory Fixture',nameEs:'Factory Fixture',contactName:'Fixture owner',email:'owner@example.invalid',category:'Restaurant'}:{},design:turn===1?{templateSlug:'brisa-cocina',primary:'#112233'}:{}}
+    return {estimate:{tokens:5813,credits:2.3},language:turn===1?'en':'es',reply:turn===1?'What else?':'¿Algo más?',summaryEn:'Draft',summaryEs:'Borrador',business:turn===1?{nameEn:'Factory Fixture',nameEs:'Factory Fixture',contactName:'Fixture owner',email:'owner@example.invalid',category:'Restaurant'}:{},design:turn===1?{templateSlug:'brisa-cocina',primary:'#112233'}:{}}
    })
    await page.route('**/.netlify/functions/upload-builder-asset',route=>{uploads++;return route.abort()})
    await page.route('**/.netlify/functions/request-saas-site',route=>{creates++;return route.abort()})
@@ -188,6 +189,7 @@ try{
     }
     await factoryTurn(page,'Create a restaurant','What else?',width<768?'button':'keyboard')
     assert.equal(turns,1)
+    assert.doesNotMatch(await page.locator('.factory-messages').innerText(),/5813|estimated credits|créditos estimados/)
     assert.ok(await send.locator('.tb__icon').evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::after').animationName==='factory-radio-particles'),'Sending by button or keyboard uses shared motion')
     await factoryView(page,'preview')
     for(const [index,device,frameWidth] of [[0,'desktop',1280],[1,'tablet',768],[2,'mobile',390]]){

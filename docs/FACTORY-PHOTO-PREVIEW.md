@@ -25,4 +25,4 @@ A failed creation keeps the draft. Confirmed creation copies selected assets int
 
 Run scripts/browser-factory-resume-smoke.mjs against an isolated local build to exercise the template, temporary uploads, failed submission, reload, retry and cleanup. The test simulates the API and creates no real accounts.
 
-Cost labels are estimates based on reported tokens and known standard prices, not invoices. Missing or incompatible reports have no estimate. They exclude hosting, storage and data transfer. Review Netlify billing for actual consumption.
+Usage estimates are internal only. The conversation and photo editor do not expose token counts or credits. Estimates are based on reported tokens and known standard prices, not invoices. Missing or incompatible reports have no estimate. They exclude hosting, storage and data transfer. Review Netlify billing for actual consumption.

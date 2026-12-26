@@ -91,10 +91,10 @@ export function photoHandler(worker=false,{
    if(req.method!==(worker?'POST':'GET'))return reply(405,'method')
    const record=await store.getWithMetadata(path,{type:'arrayBuffer'})
    if(!record)return reply(404,'missing')
-   const {metadata:{state,expires,usage},data,etag}=record
+   const {metadata:{state,expires},data,etag}=record
    if(Date.now()>=expires){await store.delete(path);return reply(410,'expired')}
    if(!worker){
-    if(state==='done')return new Response(open(data,key),{headers:{...headers,'Content-Type':'image/webp',...(usage?{'X-Factory-Tokens':String(usage.tokens),'X-Factory-Estimate':String(usage.credits)}:{})}})
+    if(state==='done')return new Response(open(data,key),{headers:{...headers,'Content-Type':'image/webp'}})
     if(state==='failed'||state==='opaque')return reply(422,state)
     return reply(202,state)
    }

@@ -26,8 +26,7 @@ async function isolate(fetch:WorkspaceFetch,file:File,subject:string,signal:Abor
    if(response.status===202)continue
    const blob=await response.blob()
    if(blob.type!=='image/webp'||!blob.size)throw Error('failed')
-   const credits=response.headers.get('X-Factory-Estimate'),tokens=response.headers.get('X-Factory-Tokens')
-   return {file:new File([blob],file.name.replace(/\.[^.]+$/,'')+'-cutout.webp',{type:blob.type}),estimate:credits&&tokens?{tokens,credits}:undefined}
+   return {file:new File([blob],file.name.replace(/\.[^.]+$/,'')+'-cutout.webp',{type:blob.type})}
   }
   throw Error('timeout')
  }finally{
@@ -43,7 +42,7 @@ export default function FactoryPhoto({es,paid,source,suggestion,outline=[],disab
  const [custom,setCustom]=useState<string>()
  const subject=custom??suggestion
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
- const [result,setResult]=useState<{file:File;url:string;estimate?:{tokens:string;credits:string}}>()
+ const [result,setResult]=useState<{file:File;url:string}>()
  const request=useRef<AbortController|null>(null)
  useEffect(()=>()=>request.current?.abort(),[])
  useEffect(()=>()=>{if(result)URL.revokeObjectURL(result.url)},[result])
@@ -53,8 +52,8 @@ export default function FactoryPhoto({es,paid,source,suggestion,outline=[],disab
   request.current=controller
   setBusy(true);setResult(undefined);setError('')
   try{
-   const {file,estimate}=await isolate(fetch,source.file,subject.trim(),controller.signal)
-   if(!controller.signal.aborted)setResult({file,estimate,url:URL.createObjectURL(file)})
+   const {file}=await isolate(fetch,source.file,subject.trim(),controller.signal)
+   if(!controller.signal.aborted)setResult({file,url:URL.createObjectURL(file)})
   }catch(e){
    if(!controller.signal.aborted){
     const reason=e instanceof Error?e.message:''
@@ -83,9 +82,8 @@ export default function FactoryPhoto({es,paid,source,suggestion,outline=[],disab
   <label>{t('¿Qué quieres conservar?','What should stay?')}
    <input maxLength={180} value={subject} disabled={busy||disabled} placeholder={t('La empanadilla a la izquierda','The pastry on the left')} onChange={e=>{setCustom(e.target.value);setResult(undefined);setError('')}}/>
   </label>
-  <small>{t('Quitar fondo usa OpenAI, consume créditos y puede cambiar detalles. Para conservar el producto, usa el contorno.','Remove background uses OpenAI credits and may change details. Use the outline to preserve original pixels.')}</small>
+  <small>{t('Quitar fondo usa OpenAI y puede cambiar detalles. Para conservar el producto, usa el contorno.','Remove background uses OpenAI and may change details. Use the outline to preserve original pixels.')}</small>
   </>}
-  {result?.estimate&&<small>{result.estimate.tokens} tokens · {result.estimate.credits} {t('créditos estimados','estimated credits')}</small>}
   {result?<div className="wf-outline-tools"><button type="button" disabled={disabled} onClick={()=>{if(accept(result.file))setResult(undefined)}}>{t('Añadir recorte al chat','Add cutout to chat')}</button>
    <button type="button" onClick={()=>setResult(undefined)}>{t('Descartar recorte','Discard cutout')}</button></div>:!paid?<small>{t('El recorte manual está disponible. La edición con OpenAI requiere una sesión de dueño o administrador y conexión al servicio.','Manual cropping is available. OpenAI edits require an owner or administrator session and a connected service.')}</small>:source.file.size>4194304?<p>{t('Usa una imagen de hasta 4 MiB.','Choose an image up to 4 MiB.')}</p>:
    busy?<div role="status">{t('Separando el fondo…','Removing background…')} <button type="button" onClick={()=>request.current?.abort()}>{t('Cancelar','Cancel')}</button></div>:

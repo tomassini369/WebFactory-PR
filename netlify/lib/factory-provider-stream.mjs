@@ -3,7 +3,7 @@ import {readFactoryEvents, provisionalFactoryReply} from '../../shared/factory-s
 
 // No draft mutation or storage here. Only a completed, sanitized proposal can
 // become authoritative. Canceling the downstream stream aborts the upstream call.
-export function streamFactoryProposal(events,{abort,finish}){
+export function streamFactoryProposal(events,{abort,finish,requiredLanguage}){
   const encoder=new TextEncoder()
   let cancelled=false
   return new Response(new ReadableStream({
@@ -23,13 +23,14 @@ export function streamFactoryProposal(events,{abort,finish}){
           if(raw.length>350000)throw Error('Provider response too large')
           if(event.type==='message_stop'){stopped=true;break}
           const partial=provisionalFactoryReply(raw)
-          if(partial?.text&&partial.text!==last){last=partial.text;send({type:'reply',...partial})}
+          if(partial?.text&&(!requiredLanguage||partial.language===requiredLanguage)&&partial.text!==last){last=partial.text;send({type:'reply',...partial})}
         }
         if(!stopped||!['end_turn','stop_sequence'].includes(reason))throw Error('Incomplete provider response')
         const proposal=await finish(raw)
         if(cancelled)return
         const estimate=factoryPhotosEnabled()&&inferenceEstimate(model,usage)
-        send({type:'complete',proposal:estimate?{...proposal,estimate}:proposal,model})
+        if(estimate)console.info('Factory AI usage',estimate)
+        send({type:'complete',proposal,model})
       }catch{send({type:'error',code:'FACTORY_FAILED'})}
       finally{if(!cancelled)controller.close();abort.abort()}
     },

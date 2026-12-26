@@ -39,7 +39,14 @@ async function verifyDropdown(page,width){
  await page.waitForFunction(()=>{const menu=document.querySelector('.wf-public-dropdown');return menu&&getComputedStyle(menu).opacity==='1'})
  await page.waitForFunction(()=>{const first=document.querySelector('.wf-menu-burger > span');return first&&Math.abs(new DOMMatrix(getComputedStyle(first).transform).b-Math.SQRT1_2)<.01})
  assert.equal(await menu.getAttribute('inert'),null)
- assert.ok(await menu.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1}),'Shared dropdown fits viewport')
+ // WebKit can report the panel's transformed bounds before layout settles.
+ await page.evaluate(()=>document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))))
+ const bounds=await menu.evaluate(el=>{
+  const r=el.getBoundingClientRect()
+  return {left:r.left,right:r.right,viewport:innerWidth,scroll:el.scrollWidth,client:el.clientWidth}
+ })
+ assert.ok(bounds.left>=0&&bounds.right<=bounds.viewport+1&&bounds.scroll<=bounds.client+1,
+  'Shared dropdown fits viewport '+engine+' '+new URL(page.url()).pathname+' '+JSON.stringify(bounds))
  const language=menu.locator('.wf-menu-language')
  assert.ok(await language.evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el,'::after');return r.width===76&&r.height>=44&&r.height-parseFloat(s.top)-parseFloat(s.bottom)===36}),'Compact language track')
  await language.click()

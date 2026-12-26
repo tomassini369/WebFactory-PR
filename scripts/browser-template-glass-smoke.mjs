@@ -4,7 +4,8 @@ import {chromium} from 'playwright'
 const server=await createServer({server:{host:'127.0.0.1',port:5194,strictPort:true}})
 const production=await preview({preview:{host:'127.0.0.1',port:5194,strictPort:true}})
 const {templateConfigs,templateVisualStyle}=await server.ssrLoadModule('/src/templateData.ts')
-const representatives=[...new Map(templateConfigs.map(t=>[templateVisualStyle(t.category),t])).values()]
+// Exercise the animated light hero separately without displacing the standard Bold layout.
+const representatives=[...new Map(templateConfigs.filter(t=>t.slug!=='mesa-viva').map(t=>[templateVisualStyle(t.category),t])).values(),templateConfigs.find(t=>t.slug==='mesa-viva')]
 let checked=0
 try {
   for(const width of [390,1440])for(const config of representatives)for(const language of ['en','es']){
@@ -23,7 +24,12 @@ try {
     return {full:a.width>=hero.clientWidth-1,overlap:a.top<=b.top+1&&a.bottom>=b.bottom-1,below:c.top>=b.bottom-1,ink:getComputedStyle(copy).color,blur:getComputedStyle(meta).backdropFilter}
    })
    assert.ok(composition.full&&composition.overlap&&composition.below,JSON.stringify(composition))
-   assert.equal(composition.ink,'rgb(255, 255, 255)');assert.ok(composition.blur.includes('blur'))
+   assert.equal(composition.ink,config.slug==='mesa-viva'?'rgb(35, 25, 20)':'rgb(255, 255, 255)')
+   if(config.slug==='mesa-viva'){
+    assert.equal(await page.locator('.wf-food-scene img').count(),5)
+    assert.equal(await page.locator('.template-hero h1').evaluate(el=>getComputedStyle(el).color),'rgb(35, 25, 20)')
+   }
+   assert.ok(composition.blur.includes('blur'))
    const rail=page.locator('.template-spatial-stage')
    assert.equal(await rail.locator('article').count(),Math.min(3,config.items.length))
    assert.ok((await rail.locator('.glass-card-inner').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).borderRadius))).every(radius=>radius==='32px'), 'All style variants retain the glass card shape')

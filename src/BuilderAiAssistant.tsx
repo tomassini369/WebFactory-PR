@@ -116,6 +116,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
+          language:lang,
           prompt:prompt.trim(),
           current:{
             business:{

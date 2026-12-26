@@ -16,6 +16,11 @@ import FactoryViewControls,{FactoryActionButton} from './FactoryViewControls'
 
 type Lang='es'|'en'
 type Message={role:'user'|'assistant';text:string;status?:string}
+// Older drafts may contain the former usage prefix. Keep useful change labels.
+function cleanStatus(row:Message):Message{
+ if(row.role!=='assistant'||!row.status)return row
+ return {...row,status:row.status.replace(/^\s*[\d,.]+\s+tokens\s*[·•]\s*[\d,.]+\s+(?:estimated credits|créditos estimados)(?:\s*[·•]\s*)?/i,'')}
+}
 type LocalAsset={file:File;url:string}
 async function imagePreview(file:File){
  if(!['image/png','image/jpeg','image/webp'].includes(file.type))return undefined
@@ -69,7 +74,7 @@ function clearMedia(now:BuilderState,target:string):BuilderState{
 }
 type ReviewProps={language:Lang;prepareAssets:()=>Promise<BuilderState>;onBack:()=>void;onCreated:()=>void;onFinalizing:(value:boolean)=>void}
 type Snapshot={
- state:BuilderState;draftId:string;messages:Message[];undo:BuilderState[];language:Lang
+ state:BuilderState;draftId:string;messages:Message[];undo:BuilderState[];language:Lang;portalLanguage?:Lang
  pending:File[];view:'split'|'chat'|'preview'
  assets:LocalAsset[];attachments:LocalAsset[];questions:string[];review:boolean;busy:boolean
  suggested?:{url:string;subject:string;outline?:[number,number][]}
@@ -80,7 +85,8 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
  const host=useRef<HTMLDivElement>(null), composer=useRef<VsPrompt|null>(null), bottom=useRef<HTMLDivElement>(null)
  const [messages,setMessages]=useState<Message[]>([])
  const [language,setLanguage]=useState<Lang>(lang)
- useEffect(()=>setLanguage(lang),[lang])
+ const languageRevision=useRef(0)
+ useEffect(()=>{languageRevision.current++;setLanguage(lang)},[lang])
  const [finalizing,setFinalizing]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[review,setReview]=useState(false),[view,setView]=useState<'split'|'chat'|'preview'>('split')
  const [attachments,setAttachments]=useState<LocalAsset[]>([])
@@ -124,6 +130,7 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
  useEffect(()=>{
   if(blocked||loaded)return
   let active=true
+  const revision=languageRevision.current
   session.open().then(data=>{
    if(!active)return
    if(data){
@@ -132,7 +139,9 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
     assets.current=saved.assets
     undo.current=saved.undo
     setView(saved.view);setPending(saved.pending||[])
-    setState(saved.state);setLanguage(saved.language);setMessages(saved.messages)
+    setState(saved.state)
+    if(revision===languageRevision.current&&saved.portalLanguage===lang)setLanguage(saved.language)
+    setMessages(saved.messages.map(cleanStatus))
     setReview(saved.review);setSuggested(saved.suggested);setQuestions(saved.questions)
     setAttachments(saved.assets.filter(a=>saved.attachments.some(row=>row.url===a.url)))
     if(saved.busy)setError(t('La respuesta se interrumpió. Vuelve a enviar la solicitud.','The reply was interrupted. Please send the request again.'))
@@ -145,11 +154,11 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
   if(!loaded||blocked||finished.current||(!messages.length&&!assets.current.length&&!review&&!undo.current.length&&!state.business.motionUrls&&!pending.length&&storage==='empty'))return
   const id=++sequence.current
   setStorage('saving')
-  session.save({state,view,pending,draftId:draftId.current,messages,language,assets:assets.current,attachments,
+  session.save({state,view,pending,portalLanguage:lang,draftId:draftId.current,messages,language,assets:assets.current,attachments,
    questions,review,busy,suggested,undo:undo.current}).then(()=>{
     if(sequence.current===id)setStorage('saved')
    }).catch(()=>{if(sequence.current===id)setStorage('error')})
- },[loaded,session,pending,view,blocked,state,messages,language,attachments,questions,review,busy,suggested])
+ },[loaded,session,pending,view,lang,blocked,state,messages,language,attachments,questions,review,busy,suggested])
  async function endSession(){
   finished.current=true;request.current?.abort();markSessionEnded?.()
   await session.discard()
@@ -168,6 +177,7 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
  }
  const addMessage=(message:Message)=>setMessages(rows=>[...rows,message])
  async function submit(value:string,files:File[]){
+  const revision=languageRevision.current
   const message=value.trim()
   const newAssets=files.map(file=>({file,url:URL.createObjectURL(file)}))
   assets.current.push(...newAssets);setAttachments(rows=>[...rows,...newAssets])
@@ -183,8 +193,8 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
    const draft=stateRef.current
    // Configuration, metadata, and small image previews; no account tokens or original uploads.
    const {logo,hero,motionUrls,motionAssetKeys,gallery,galleryAssets,logoAssetKey,heroAssetKey,...business}=draft.business
-   const result=await fetch('/api/builder-ai',{method:'POST',headers:{'Content-Type':'application/json','Accept':'text/event-stream'},signal:controller.signal,body:JSON.stringify({mode:'conversation',prompt:message||t('Revisa los archivos adjuntos según el tipo disponible y pregúntame cómo utilizarlos.','Review the attached files according to their supported type and ask how to use them.'),history:messages.slice(-24),attachments:await Promise.all(turnAssets.map(async asset=>({name:asset.file.name,type:asset.file.type,preview:visualAssets.has(asset)?await imagePreview(asset.file):undefined,document:asset.file.type.startsWith("text/")?(await asset.file.text()).slice(0,12000):undefined}))),current:{business,design:draft.design,features:draft.features,hours:draft.hours,payments:{methods:draft.payments.methods,productPayment:draft.payments.productPayment,bookingPayment:draft.payments.bookingPayment,bookingDepositPercent:draft.payments.bookingDepositPercent,sendCustomerReceipt:draft.payments.sendCustomerReceipt,allowTips:draft.payments.allowTips},policies:draft.business.policies,catalog:draft.catalog.map(({image,imageAssetKey,...item})=>item),team:draft.team.map(({photoUrl,photoAssetKey,...member})=>member),music:draft.music?.tracks.map(({id,title})=>({id,title}))}})})
-   const proposal:Proposal & {estimate?:{tokens:number;credits:number};photoSubject?:{index:number;subject:string;outline?:[number,number][]}}=await readFactoryReply(result,part=>{if(!controller.signal.aborted)setProvisional(part)})
+   const result=await fetch('/api/builder-ai',{method:'POST',headers:{'Content-Type':'application/json','Accept':'text/event-stream'},signal:controller.signal,body:JSON.stringify({mode:'conversation',language,prompt:message||t('Revisa los archivos adjuntos según el tipo disponible y pregúntame cómo utilizarlos.','Review the attached files according to their supported type and ask how to use them.'),history:messages.slice(-24).map(({role,text})=>({role,text})),attachments:await Promise.all(turnAssets.map(async asset=>({name:asset.file.name,type:asset.file.type,preview:visualAssets.has(asset)?await imagePreview(asset.file):undefined,document:asset.file.type.startsWith("text/")?(await asset.file.text()).slice(0,12000):undefined}))),current:{business,design:draft.design,features:draft.features,hours:draft.hours,payments:{methods:draft.payments.methods,productPayment:draft.payments.productPayment,bookingPayment:draft.payments.bookingPayment,bookingDepositPercent:draft.payments.bookingDepositPercent,sendCustomerReceipt:draft.payments.sendCustomerReceipt,allowTips:draft.payments.allowTips},policies:draft.business.policies,catalog:draft.catalog.map(({image,imageAssetKey,...item})=>item),team:draft.team.map(({photoUrl,photoAssetKey,...member})=>member),music:draft.music?.tracks.map(({id,title})=>({id,title}))}})})
+   const proposal:Proposal & {photoSubject?:{index:number;subject:string;outline?:[number,number][]}}=await readFactoryReply(result,part=>{if(!controller.signal.aborted)setProvisional(part)})
    if(controller.signal.aborted)throw Error('FACTORY_CANCELLED')
    let next=applyFactoryProposal(stateRef.current,proposal,lockedEmail,true)
    if(next.design.templateSlug!==stateRef.current.design.templateSlug&&next.design.templateSlug!=='mesa-viva'&&next.design.templateSlug!=='brisa-cocina')
@@ -200,12 +210,12 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
    const before=stateRef.current
    const changed=JSON.stringify(next)!==JSON.stringify(before)
    if(changed)apply(next)
-   const replyLang=proposal.language==='es'?'es':'en';setLanguage(replyLang)
+   const replyLang=proposal.language??language
+   if(languageRevision.current===revision)setLanguage(replyLang)
    const qs=proposal.questions||[];setQuestions(qs)
    const reply=proposal.reply|| (replyLang==='es'?proposal.summaryEs:proposal.summaryEn)
    const labels=([['business','Negocio','Business'],['design','Diseño','Design'],['features','Funciones','Features'],['catalog','Catálogo','Catalog'],['team','Equipo','Team'],['hours','Horarios','Hours'],['payments','Pagos','Payments'],['music','Música','Music']] as const).filter(([key])=>JSON.stringify(before[key])!==JSON.stringify(next[key])).map(([,spanish,english])=>replyLang==='es'?spanish:english)
-   const estimate=proposal.estimate
-   const status=[estimate&&replyLang==='es'?estimate.tokens+' tokens · '+estimate.credits+' créditos estimados':estimate?estimate.tokens+' tokens · '+estimate.credits+' estimated credits':'',labels.length?(replyLang==='es'?'Borrador actualizado: ':'Draft updated: ')+labels.join(', '):'',unapplied.length?(replyLang==='es'?'No se pudo asignar: ':'Could not assign: ')+unapplied.join(', '):''].filter(Boolean).join(' · ')
+   const status=[labels.length?(replyLang==='es'?'Borrador actualizado: ':'Draft updated: ')+labels.join(', '):'',unapplied.length?(replyLang==='es'?'No se pudo asignar: ':'Could not assign: ')+unapplied.join(', '):''].filter(Boolean).join(' · ')
    addMessage({role:'assistant',text:[reply,...qs.filter(q=>!reply?.includes(q))].filter(Boolean).join('\n\n')|| (replyLang==='es'?'¿Qué deseas configurar a continuación?':'What would you like to configure next?'),status})
   }catch(e){
    // No failed or cancelled response is kept as authoritative context. Preserve the
