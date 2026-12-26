@@ -58,7 +58,13 @@ const openReports=async(page,lang)=>{
 const noOverflow=async(page)=>{const info=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width}))}));if(info.scroll>info.width+1){console.error('OVERFLOW',JSON.stringify(info));await page.screenshot({path:output+'/overflow.png',fullPage:true})}assert(info.scroll<=info.width+1,'No page overflow')}
 
 async function checkWorkspaceTargets(page) {
- const boxes=await page.locator('.g-dock__item, .pc__top > button, .pc__contacts button, .g-pagehead button').evaluateAll(nodes=>nodes.map(node=>{
+ const grid=page.locator('.pb__cards')
+ const cards=grid.locator('button.pcard')
+ assert.equal(await cards.count(),3,'Owner and admin fixtures have three available indicators')
+ assert.equal(await grid.locator('button').count(),3,'One navigation target per indicator')
+ assert(await grid.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Indicators must fit without horizontal scrolling')
+ assert(await cards.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1&&el.querySelector('.pcard__count')?.textContent.trim())),'Show complete counts or an empty state')
+ const boxes=await page.locator('.g-dock__item, .pc__top > button, .pc__contacts button, .g-pagehead button, .pb button').evaluateAll(nodes=>nodes.map(node=>{
   const {width,height,left,top,right,bottom}=node.getBoundingClientRect()
   return {label:node.getAttribute('aria-label')||node.textContent,width,height,left,top,right,bottom,dock:node.matches('.g-dock__item')}
  }))

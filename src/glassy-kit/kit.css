@@ -1008,6 +1008,7 @@ button.g-pill.is-active:hover {
 
 /* ---------- Bar ---------- */
 .g-progress {
+  display: block;
   width: 100%;
   height: var(--h, 8px);
   overflow: hidden;
@@ -2193,166 +2194,95 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   gap: 22px;
 }
 
-.pb__group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.pb .g-panel__head {
+  flex-wrap: wrap;
 }
 
 .pb__group-pill {
-  min-width: 230px;
-  justify-content: flex-start;
-  padding-left: 22px;
+  max-width: 100%;
+  min-height: var(--hit);
+  height: auto;
+  padding-block: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+.pb .g-panel__actions .g-ibtn {
+  --size: var(--hit);
+}
+
+@media (max-width: 360px) {
+  .pb .g-panel__head { gap: 6px; }
+  .pb__group-pill { padding-inline: 10px; font-size: 14px; gap: 5px; }
+}
+
+/* Leave room for the sticky header and quick navigation during keyboard focus. */
+.pb button {
+  scroll-margin-block: min(25svh, 136px) min(22svh, calc(90px + env(safe-area-inset-bottom, 0px)));
 }
 
 .pb__cards {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(220px, calc((100% - 28px) / 3));
-  gap: 14px;
-  overflow-x: auto;
-  margin: -8px;
-  padding: 8px 8px 10px;
-  scroll-snap-type: x mandatory;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
 }
 
-.pb__cards > .g-empty {
-  grid-column: 1 / -1;
-  width: 100%;
-}
-
-/* ---------- Project card ---------- */
 .pcard {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px 16px 14px;
-  scroll-snap-align: start;
-  transition: transform 0.4s var(--ease-spring);
-}
-
-.pcard:hover {
-  transform: translateY(-3px);
-}
-
-.pcard__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pcard__date {
-  padding: 6px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.pcard__more {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-.pcard__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.pcard__title > button:first-child {
   min-width: 0;
-  text-align: left;
+  gap: 9px;
+  padding: 16px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.25s var(--ease-out);
 }
 
-.pcard__title h3 {
-  overflow: hidden;
-  font-size: 16.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+:host([data-theme="dark"]) .pcard {
+  --fill: color-mix(in srgb, var(--tint) 20%, #17171b);
+  color: #fff;
 }
 
-.pcard__fav {
-  flex: none;
-  color: var(--pink);
+.pcard:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
 }
 
-.pcard__info {
-  display: grid;
-  place-items: center;
-  margin-left: auto;
-  color: rgba(255, 255, 255, 0.8);
-  transition: transform 0.3s var(--ease-spring);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pcard:hover { transform: translateY(-2px); }
 }
 
-.pcard__info:hover {
-  transform: scale(1.15);
-}
-
+.pcard__title,
 .pcard__stage {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.pcard__stage-name {
-  flex: 1;
-  overflow: hidden;
-  font-size: 13.5px;
-  color: rgba(255, 255, 255, 0.86);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.pcard__pct,
-.pcard__tag,
-.pcard__left {
-  display: inline-grid;
-  place-items: center;
-  height: 24px;
-  border-radius: var(--r-full);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  font-size: 10.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.pcard__pct {
-  min-width: 34px;
-  padding: 0 6px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.pcard__tag {
-  padding: 0 10px;
-}
-
-.pcard__foot {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 2px;
 }
 
-.pcard__left {
-  padding: 0 10px;
-  background: rgba(255, 255, 255, 0.12);
+.pcard__title {
+  font-size: max(1rem, calc(15px / var(--ui-scale)));
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pcard__title svg { flex: none; }
+
+.pcard__stage {
+  margin-top: auto;
+  font-size: max(.875rem, calc(13px / var(--ui-scale)));
+  flex-wrap: wrap;
+}
+
+.pcard__count {
+  font-size: max(.8125rem, calc(12px / var(--ui-scale)));
+  font-weight: 500;
 }
 
 .pcard .g-progress {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.pcard__add {
-  border-color: rgba(255, 255, 255, 0.4);
+  background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 /* ==========================================================================
@@ -2590,18 +2520,6 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   .pc__id h2 {
     font-size: clamp(17px, 5vw, 22px);
   }
-
-  .pb__group-pill {
-    min-width: 0;
-  }
-
-  .pb .g-panel__head {
-    flex-wrap: wrap;
-  }
-
-  .pb__cards {
-    grid-auto-columns: minmax(230px, 82%);
-  }
 }
 
 .pv-grid {
@@ -2780,7 +2698,6 @@ dialog > .g-pop-head .g-ibtn svg {
 }
 :host([data-theme="light"]) .g-glass--clear { --fill: var(--glass-fill); }
 :host([data-theme="light"]) .g-glass--tint { --fill: color-mix(in srgb, var(--tint) 25%, #fff); }
-:host([data-theme="light"]) :is(.pcard__info,.pcard__stage-name) { color: var(--text-2); }
 :host([data-theme="light"]) :is(.g-glass--ink,.ib__msg.is-active) {
   --text: #fff;
   --text-2: #eef0f4;

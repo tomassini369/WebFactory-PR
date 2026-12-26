@@ -12,7 +12,7 @@ import Background from "./Background";
 import { useWebFactoryTheme } from "../theme";
 import Glass from "./Glass";
 import Panel from "./Panel";
-import Avatar, { AvatarStack } from "./Avatar";
+import Avatar from "./Avatar";
 import Icon from "./Icon";
 import { IconButton, Pill } from "./Button";
 import { ProgressBar } from "./Progress";
@@ -488,33 +488,19 @@ export default function Workspace(p) {
                           from="right"
                           className="pb"
                           title={
-                            <div className="pb__group">
-                              <Pill
-                                variant="ink"
-                                size="lg"
-                                className="pb__group-pill"
-                                onClick={openMenu}
-                              >
-                                {tr("Operations", "Operaciones")}
-                              </Pill>
-                              <IconButton
-                                variant="outline"
-                                size="lg"
-                                icon="chevronDown"
-                                label={tr("All modules", "Todos los módulos")}
-                                onClick={openMenu}
-                              />
-                            </div>
+                            <Pill
+                              variant="ink"
+                              size="lg"
+                              iconRight="chevronDown"
+                              className="pb__group-pill"
+                              aria-haspopup="dialog"
+                              onClick={openMenu}
+                            >
+                              {tr("Operations", "Operaciones")}
+                            </Pill>
                           }
                           actions={
                             <>
-                              <IconButton
-                                icon={Grid2X2}
-                                variant="outline"
-                                size="lg"
-                                label={tr("More modules", "Más módulos")}
-                                onClick={openMenu}
-                              />
                               <IconButton
                                 icon={ArrowDownAZ}
                                 aria-pressed={sort}
@@ -549,61 +535,33 @@ export default function Workspace(p) {
                                 percent = tile.total
                                   ? Math.round((tile.amount * 100) / tile.total)
                                   : 0;
+                              const count = tile.total
+                                ? tr(`${tile.amount} of ${tile.total}`, `${tile.amount} de ${tile.total}`)
+                                : tr("No records", "Sin registros");
                               return (
                                 <Glass
+                                  as="button"
+                                  type="button"
                                   key={tile.id}
                                   flat
                                   tint={tint}
-                                  radius={24}
+                                  radius={20}
                                   className="pcard g-item"
-                                  style={{ "--j": j, "--bar": bar }}
+                                  style={{ "--j": j }}
+                                  onClick={() => go(tile.id)}
                                 >
-                                  <div className="pcard__top">
-                                    <span className="pcard__date">
-                                      {tile.total}
-                                    </span>
-                                    <IconButton
-                                      size="sm"
-                                      icon="arrowUpRight"
-                                      label={label}
-                                      onClick={() => go(tile.id)}
-                                    />
-                                  </div>
-                                  <div className="pcard__title">
-                                    <button onClick={() => go(tile.id)}>
-                                      <h3>{label}</h3>
-                                    </button>
-                                  </div>
-                                  <div className="pcard__stage">
-                                    <span className="pcard__stage-name">
-                                      {tile.caption}
-                                    </span>
-                                    <span className="pcard__pct">
-                                      {tile.total ? percent + "%" : "—"}
-                                    </span>
-                                    <span className="pcard__tag">
-                                      {tr("Total", "Total")}
-                                    </span>
-                                  </div>
-                                  <ProgressBar
-                                    value={percent}
-                                    color={bar}
-                                    height={6}
-                                  />
-                                  <div className="pcard__foot">
-                                    <AvatarStack names={[name]} size={26}>
-                                      <IconButton
-                                        variant="outline"
-                                        size="xs"
-                                        icon="arrowUpRight"
-                                        label={label}
-                                        onClick={() => go(tile.id)}
-                                      />
-                                    </AvatarStack>
-                                    <span className="pcard__left">
-                                      {tile.amount} / {tile.total}
-                                    </span>
-                                  </div>
+                                  <span className="pcard__title">
+                                    <span>{label}</span>
+                                    <Icon name="arrowUpRight" size={18} />
+                                  </span>
+                                  <span className="pcard__stage">
+                                    <span>{tile.caption}</span>
+                                    {tile.total > 0 && <strong>{percent}%</strong>}
+                                  </span>
+                                  <span aria-hidden="true">
+                                    <ProgressBar value={percent} color={bar} height={5} />
+                                  </span>
+                                  <span className="pcard__count">{count}</span>
                                 </Glass>
                               );
                             })}
