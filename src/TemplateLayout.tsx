@@ -99,8 +99,8 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
 
       <main id="template-top" className={mainClass} data-restaurant={config.slug==='mesa-viva'?'mesa-viva':undefined}>
         <section className={layers?"template-hero wf-food-cover":"template-hero"}>
-          {layers?<RestaurantMotion layers={layers}/>: (config.heroImage)&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
-          {!layers&&<div className="template-hero-overlay" />}
+          {config.heroImage&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
+          {layers?<RestaurantMotion layers={layers}/>:<div className="template-hero-overlay" />}
           <div className="template-hero-content">
             {onPageEdit&&<button type="button" className="wf-edit-chip" onClick={()=>onPageEdit('hero')}>{es?'Editar portada':'Edit cover'}</button>}
             <p {...editable('category',es?'Categoría':'Category')}>{config.kicker}</p>
@@ -133,7 +133,6 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
           {config.slug==='mesa-viva'&&<div className="wf-menu-banner">
             <img loading="lazy" src={aboutUrls?.[1]||config.gallery[1]||layers?.sushi||'/mesa-viva/banner.webp'} alt=""/>
             <div><strong>{config.name}</strong><p>{config.hours}</p></div>
-            <button type="button" className="template-glass large" onClick={()=>setCatalogOpen(true)}>{ui.exploreCatalog}</button>
           </div>}
           {music}
         </section>

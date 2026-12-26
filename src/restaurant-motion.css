@@ -34,7 +34,6 @@
 [data-restaurant="mesa-viva"] .wf-menu-banner img{width:min(45%,260px);max-height:180px;object-fit:contain}
 [data-restaurant="mesa-viva"] .wf-menu-banner strong{font-size:clamp(1.25rem,3vw,2rem);overflow-wrap:anywhere}
 [data-restaurant="mesa-viva"] .wf-menu-banner p{color:inherit}
-[data-restaurant="mesa-viva"] .wf-menu-banner button{color:#251b17;background:#fff8f0}
 [data-restaurant="mesa-viva"] .template-story-images img{object-fit:contain}
 @media(prefers-reduced-motion:no-preference){
  @supports(animation-timeline:view()){
@@ -42,3 +41,4 @@
  }
 }
 @keyframes wf-restaurant-enter{from{opacity:.2;transform:translateY(24px) scale(.94)}to{opacity:1;transform:none}}
+.template-site .template-hero.wf-food-cover>img{opacity:.08;filter:saturate(.65);object-fit:cover;pointer-events:none}
