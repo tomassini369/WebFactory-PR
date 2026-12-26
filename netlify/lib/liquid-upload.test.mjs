@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {UploadEngine,describe} from '../../src/liquid-upload/engine.mjs';
 import {UploadPace} from '../../src/liquid-upload/upload.mjs';
@@ -132,4 +134,22 @@ test('a real file selected after releasing the illustrative paper resumes the or
  assert.equal(root.dataset.phase,'sinking','resume absorption at the original release point');
  advance(2000);assert.equal(root.dataset.phase,'selected');assert.notEqual(root.dataset.done,'on');
  engine.destroy();
+});
+
+test('the isolated Upload Button v2 reference preserves all eight supplied source files',async()=>{
+ // Hashes of the original src/ files. The live adapter is tested separately.
+ const reference={
+  'preview/upload-button-v2/App.jsx':'5591b3c55bcc62abf758a0abd3809c08179d5387c2beec7ba317d87e2d3a3f30',
+  'preview/upload-button-v2/components/UploadButton.jsx':'16bfe5803b937f9c7a88709a3f6ff0af410e3836c5a7055cf4d967df762bae5b',
+  'preview/upload-button-v2/index.css':'509f9981b7c1f10f856e927e523672f1cc7cd05b1fc439a6fb64b986f4535479',
+  'preview/upload-button-v2/lib/engine.js':'1fd25e5a27715e35f1d1b00bbfab64d2934bf9bbcf58b86b5a61c8a193e50a36',
+  'preview/upload-button-v2/lib/upload.js':'0d90e11f52728209e1cf268b018ba1f9acfbf70bca1b19b8ec91eda78097c52e',
+  'preview/upload-button-v2/main.jsx':'4b4b864dbe45253425d0c925337180ec07e204295179f80f59551216f466f618',
+  'src/liquid-upload/motion.mjs':'17296ebb672d92dbd1eb646e7c1406aec34a505bcd2a61840ae5e362bd0f5e0a',
+  'src/liquid-upload/shape.mjs':'364cc5fdf003daeeeb1e9cdc781353a3dc6eb871e01c4a1843fa9a682e373623',
+ };
+ for(const [path,digest] of Object.entries(reference)){
+  const bytes=await readFile(new URL('../../'+path,import.meta.url));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),digest,path);
+ }
 });

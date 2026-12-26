@@ -1,33 +1,17 @@
+import {readOriginal} from './template-original.mjs';
+import {listApprovedTemplateRecipes,resolveApprovedTemplateRecipe,describeApprovedTemplateRecipe,selectOfferedTemplateRecipe} from './approved-template-resources.mjs';
+import {changeTemplateRelease} from './template-import-release.mjs';
+import {createTemplateAdaptation} from './template-import-adaptation.mjs';
+import {saveTemplateReview,templateReviewDetail} from './template-import-review.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {crc32,deflateRawSync} from 'node:zlib';
-import {randomBytes} from 'node:crypto';
+import {zip,storage} from '../../scripts/qa-template-project-fixtures.mjs';
+import {createHash,randomBytes} from 'node:crypto';
 import {PROJECT_LIMITS,prepareTemplateProject} from '../../shared/template-project-zip.mjs';
 import {inspectTemplateArchive} from './template-import-archive.mjs';
 import {startProjectUpload,getProjectUpload,appendProjectChunk,cancelProjectUpload,processProjectUpload,cleanupExpiredProjectUploads} from './template-project-upload.mjs';
 import {createProjectUploadHandler} from '../functions/admin-template-project-upload.mjs';
 
-// Independent minimal ZIP fixture writer. All bytes are synthetic.
-function zip(entries){
- const locals=[],centrals=[];let offset=0;
- for(const entry of entries){
-  const {path,body='',method=8,flags=0x800,attributes=0x81a40000,descriptor=false}=entry;
-  const name=Buffer.from(path),raw=Buffer.from(body),data=method===8?deflateRawSync(raw):raw,crc=crc32(raw);
-  const local=Buffer.alloc(30);
-  local.writeUInt32LE(0x04034b50);local.writeUInt16LE(20,4);local.writeUInt16LE(flags|(descriptor?8:0),6);local.writeUInt16LE(method,8);
-  local.writeUInt32LE(descriptor?0:crc,14);local.writeUInt32LE(descriptor?0:data.length,18);local.writeUInt32LE(descriptor?0:raw.length,22);local.writeUInt16LE(name.length,26);
-  const dd=Buffer.alloc(descriptor?16:0);
-  if(descriptor){dd.writeUInt32LE(0x08074b50);dd.writeUInt32LE(crc,4);dd.writeUInt32LE(data.length,8);dd.writeUInt32LE(raw.length,12)}
-  const central=Buffer.alloc(46);
-  central.writeUInt32LE(0x02014b50);central.writeUInt16LE(0x314,4);central.writeUInt16LE(20,6);central.writeUInt16LE(flags|(descriptor?8:0),8);central.writeUInt16LE(method,10);
-  central.writeUInt32LE(crc,16);central.writeUInt32LE(data.length,20);central.writeUInt32LE(raw.length,24);central.writeUInt16LE(name.length,28);central.writeUInt32LE(attributes>>>0,38);central.writeUInt32LE(offset,42);
-  locals.push(local,name,data,dd);centrals.push(central,name);
-  offset+=local.length+name.length+data.length+dd.length;
- }
- const central=Buffer.concat(centrals),end=Buffer.alloc(22);
- end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(central.length,12);end.writeUInt32LE(offset,16);
- return Buffer.concat([...locals,central,end]);
-}
 const home={path:'index.html',body:'<!doctype html><html><head><link rel="stylesheet" href="style.css"></head><body><h1>Fixture</h1><script src="motion.js"></script></body></html>'};
 const stylesheet={path:'style.css',body:'@keyframes pulse{from{opacity:0}to{opacity:1}} h1{animation:pulse .2s ease}'};
 const script={path:'motion.js',body:'document.querySelector("h1").classList.add("ready")',descriptor:true};
@@ -36,17 +20,6 @@ const fixture=()=>zip([home,stylesheet,script,{path:'gallery/photo.png',body:Buf
 const admin={id:'admin-fixture'},other={id:'other-fixture'}
 const project=()=>zip([home,stylesheet,{path:'src/App.tsx',body:'export const App=()=> <button>Upload</button>'},{path:'package.json',body:'{"dependencies":{"react":"19"}}'},{path:'vite.config.js',body:'throw Error("never execute")'},...Array.from({length:600},(_,i)=>({path:'node_modules/lib/src'+i+'.js',body:'not needed'})),{path:'__MACOSX/._index.html',body:'metadata'}]);
 const prep=async source=>Buffer.from(await (await prepareTemplateProject(new Blob([source]))).archive.arrayBuffer());
-function storage(){
- const rows=new Map();let sequence=0;
- return {rows,store:{
-  async getWithMetadata(key,{type}){const v=rows.get(key);if(!v)return null;return {etag:v.etag,metadata:structuredClone(v.metadata),data:type==='arrayBuffer'?Uint8Array.from(v.data).buffer:structuredClone(v.data)}},
-  async getMetadata(key){const v=rows.get(key);return v?{etag:v.etag,metadata:structuredClone(v.metadata)}:null},
-  async setJSON(key,data,opts){return this.set(key,structuredClone(data),opts)},
-  async set(key,data,opts={}){const existing=rows.get(key);if(opts.onlyIfNew&&existing||opts.onlyIfMatch&&existing?.etag!==opts.onlyIfMatch)return {modified:false};rows.set(key,{etag:String(++sequence),data:data instanceof ArrayBuffer?Buffer.from(data):data,metadata:opts.metadata});return {modified:true}},
-  async delete(key){rows.delete(key)},
-  async *list({prefix}){yield {blobs:[...rows.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))}}
- }};
-}
 test('framework ZIP retains source and resources without running configuration or dependencies',async()=>{
  const original=project(),result=await prepareTemplateProject(new Blob([original]));
  assert.equal(result.retained,4);assert.equal(result.skipped,602);
@@ -55,7 +28,7 @@ test('framework ZIP retains source and resources without running configuration o
  assert.throws(()=>inspectTemplateArchive(original),{status:413});
 });
 test('traversal, secrets, malformed bytes and tampered payloads remain blocked',async()=>{
- for(const path of ['../escape.js','.env','src/id_rsa','src/secret.json']){
+ for(const path of ['../escape.js','.env','src/id_rsa','src/secret.json','node_modules/demo/.env.local','node_modules/.npmrc','__MACOSX/x.key']){
   await assert.rejects(prep(zip([home,{path,body:'x'}])));
  }
  await assert.rejects(prep(Buffer.from('not zip')));
@@ -103,4 +76,84 @@ test('authorization and same-origin validation precede project storage access',a
  }
  const handler=createProjectUploadHandler({authorize:async()=>admin,getStore:()=>{opened++;throw Error('must not open')}});
  assert.equal((await handler(req('https://foreign.example'))).status,403);assert.equal(opened,0);
+});
+
+async function sendOriginal(store,bytes,digest=createHash('sha256').update(bytes).digest('hex')){
+ const session=await startProjectUpload(store,admin,{name:'Upload button v2(1).zip',length:bytes.length,sourceSha256:digest});
+ for(let offset=0;offset<bytes.length;offset+=PROJECT_LIMITS.chunkBytes)
+  await appendProjectChunk(store,admin,session.id,offset,bytes.subarray(offset,offset+PROJECT_LIMITS.chunkBytes));
+ return processProjectUpload(store,admin,session.id);
+}
+test('preserve complete originals, bind review to derived bytes, and isolate distinct builds',async()=>{
+ const {store,rows}=storage();
+ const dependency=randomBytes(PROJECT_LIMITS.chunkBytes);
+ const sources=[1,2].map(version=>zip([home,stylesheet,{path:'vite.config.js',body:'throw Error("not executed")'},{path:'package-lock.json',body:JSON.stringify({version})},{path:'node_modules/a/blob.js',method:0,body:dependency}]));
+ const ids=new Set(),copies=new Set();
+ for(const source of sources){
+  const outcome=await sendOriginal(store,source);
+  assert.equal(outcome.state,'ready',outcome.error);
+  const {id,sourceEntries,sourceBytes,analysisSha256}=outcome.result.import;
+  ids.add(id);copies.add(analysisSha256);
+  assert.equal(sourceEntries,5);assert.equal(sourceBytes,source.length);
+  assert.equal(id,createHash('sha256').update(source).digest('hex'));
+  const copy=rows.get('archives/'+id+'.zip');
+  assert.equal(analysisSha256,createHash('sha256').update(copy.data).digest('hex'));
+  assert.deepEqual(copy.data,await prep(source));
+  assert.deepEqual(Buffer.from(await (await readOriginal(store,id)).arrayBuffer()),source);
+  assert.deepEqual((await templateReviewDetail(store,id)).inventory.map(x=>x.path),['index.html','style.css']);
+  assert.equal((await sendOriginal(store,source)).result.duplicate,true);
+  copy.data[0]^=1;await assert.rejects(templateReviewDetail(store,id),{status:409});
+ }
+ assert.equal(ids.size,2);assert.equal(copies.size,1);
+});
+test('mismatched input digest or rejected project cannot finish as archived',async()=>{
+ for(const source of [project(),zip([home,{path:'.env',body:'test'}])]){
+  const {store,rows}=storage();
+  const result=await sendOriginal(store,source,source.length>1000?'0'.repeat(64):undefined);
+  assert.equal(result.state,'failed');assert.equal(rows.size,1);
+ }
+});
+test('staging cleanup leaves originals intact and duplicates verify both stored copies',async()=>{
+ const {store,rows}=storage(),source=project();
+ const {id}=(await sendOriginal(store,source)).result.import;
+ assert.equal(await cleanupExpiredProjectUploads(store,()=>Date.now()+3601000),1);
+ assert.deepEqual(Buffer.from(await (await readOriginal(store,id)).arrayBuffer()),source);
+ const original=rows.get('originals/'+id+'/0');
+ original.data[17]^=1;
+ await assert.rejects(readOriginal(store,id),{status:409});
+ assert.equal((await sendOriginal(store,source)).state,'failed');
+ original.data[17]^=1;
+ const analysis=rows.get('archives/'+id+'.zip');
+ const entries=analysis.metadata.sourceEntries;analysis.metadata.sourceEntries=-1;
+ await assert.rejects(templateReviewDetail(store,id),{status:409});
+ analysis.metadata.sourceEntries=entries;
+ analysis.data[19]^=1;
+ assert.equal((await sendOriginal(store,source)).state,'failed');
+});
+test('a static ZIP previously archived as one blob can also be submitted in project mode',async()=>{
+ const {store,rows}=storage(),source=zip([home,stylesheet,script]);
+ const report=inspectTemplateArchive(source);
+ await store.set('archives/'+report.sha256+'.zip',Uint8Array.from(source).buffer,{metadata:{...report,status:'quarantined'}});
+ const result=await sendOriginal(store,source);
+ assert.equal(result.state,'ready',result.error);assert.equal(result.result.duplicate,true);
+ assert.equal(rows.size,2);
+ assert.deepEqual(Buffer.from(await (await readOriginal(store,report.sha256)).arrayBuffer()),source);
+});
+test('only the approved and active native adaptation reaches the Factory AI and MCP catalog',async()=>{
+ const {store}=storage(),deps={enabled:true,getStore:()=>store};
+ const {id}=(await sendOriginal(store,project())).result.import;
+ const list=async()=>(await listApprovedTemplateRecipes({},deps)).recipes;
+ assert.deepEqual(await list(),[]);
+ await saveTemplateReview(store,id,{revision:0,name:'Fixture',category:'Barber',style:'Luxury',sections:['gallery'],decision:'ready_for_conversion',rights:'owned',rightsReference:'Synthetic fixture',note:'Local fixture only',reviewCompleted:true},admin);
+ const {adaptation}=await createTemplateAdaptation(store,id,{reviewRevision:1,baseTemplateSlug:'northline-barber',selections:[{slot:'gallery',resourceId:'gallery-luxury-image-motion-v1',sourceTemplateSlug:'isla-living'}]},admin);
+ const release=(action,revision)=>changeTemplateRelease(store,id,{action,version:adaptation.id,reviewRevision:1,revision,confirmed:true},admin);
+ await release('approve',0);assert.deepEqual(await list(),[]);
+ await release('activate',1);
+ const offered=(await list()).map(describeApprovedTemplateRecipe);
+ assert.equal(offered.length,1);assert.equal(offered[0].sections[0].motionPreset,'gallery-image-reveal-v1');
+ assert.doesNotMatch(JSON.stringify(offered),/node_modules|App.tsx|Local fixture|vite.config/);
+ const select=()=>selectOfferedTemplateRecipe({recipeRef:offered[0].reference},offered,{resolve:ref=>resolveApprovedTemplateRecipe(ref,deps)});
+ assert.equal((await select()).sourceBehavior,'not_imported');
+ await release('deactivate',2);assert.deepEqual(await list(),[]);
+ await assert.rejects(select(),{status:409});
 });

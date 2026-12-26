@@ -77,20 +77,25 @@ the candidate's existing workflows, tests and unrelated changes.
   extensions or ZIP constructs are rejected before storage. Inspection is not
   a security proof; no source may execute or become a candidate until a separate
   isolated conversion, license and runtime approval gate is implemented.
-  **Expanded project intake:** Select Full project (React, Vite or static site);
-  ZIPs above the static limit automatically use the project route. The original
-  user ZIP remains untouched. Browser preparation retains source and supported
-  assets, removing dependency directories, build/tooling configuration, lockfiles
-  and OS metadata without running or expanding files. Source limits: 250 MiB
-  and 25,000 entries; retained archive: 64 MiB compressed, 128 MiB expanded,
-  32 MiB per file, 2,000 files. Uploads use authenticated 3 MiB verified chunks,
-  SHA-256, one staging session per administrator and a background inspector.
-  Failed or cancelled staging is cleaned; expired staging is collected hourly.
-  Project inspection supports JSX/TSX and inert package manifests, reports
-  external network references as review signals, blocks secret patterns and
-  retains the same quarantine, review, rights and native-only release gates.
-  The source is never built, installed or executed. Approval still activates
-  only a reviewed native recipe, not arbitrary imported behavior.
+  **Expanded project intake** accepts React, Vite or static projects with an
+  index.html file. ZIPs above the static limit use the project route. The
+  browser checks the directory, hashes the entire ZIP and sends its original
+  bytes in authenticated 3 MiB chunks. The background worker verifies the
+  transfer and independently derives a review copy. The private quarantine
+  preserves dependency directories, build configuration, lockfiles and OS
+  metadata in the original. The review copy excludes these items. Original
+  limits are 250 MiB and 25,000 entries. The review copy allows 64 MiB
+  compressed, 128 MiB expanded, 32 MiB per file and 2,000 files.
+  The source SHA-256 identifies each import. Review integrity is checked
+  against a separate SHA-256. When both copies are identical they share one
+  immutable blob. Previously filtered imports need the original uploaded
+  again to recover excluded files. Staging cleanup targets only the temporary
+  session. Administrators must remove credentials before submitting a ZIP.
+  The inspector checks file names and supported review contents. Skipped
+  dependencies are opaque and must be treated as untrusted.
+  Project review supports JSX/TSX and inert package manifests. The server
+  never installs or executes the uploaded project. Factory AI and MCP may
+  use only a reviewed, approved and active native adaptation.
   **Review implemented:** Select Review archive in the same console. The
   server verifies the ZIP digest and returns file paths, sizes, kinds and
   heuristic animation/interaction hints only, without sending executable

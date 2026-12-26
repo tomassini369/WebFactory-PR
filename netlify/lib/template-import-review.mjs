@@ -45,9 +45,13 @@ async function loadArchive(store,id){
  if(!data)fail('Template import not found.',404);
  const project=metadata?.inspection==='project-zip-v2';
  if(!(data instanceof ArrayBuffer)||data.byteLength>(project?PROJECT_LIMITS:IMPORT_LIMITS).archiveBytes||metadata?.status!=='quarantined'||metadata?.sha256!==id||!['static-zip-v1','project-zip-v2'].includes(metadata?.inspection))fail('Import metadata unavailable.',503);
+ if(metadata.analysisSha256!==undefined&&(!project||!validId(metadata.analysisSha256)||
+    !Number.isSafeInteger(metadata.sourceBytes)||metadata.sourceBytes<22||metadata.sourceBytes>PROJECT_LIMITS.sourceBytes||
+    !Number.isSafeInteger(metadata.sourceEntries)||metadata.sourceEntries<metadata.fileCount||metadata.sourceEntries>PROJECT_LIMITS.sourceEntries))fail('Stored archive integrity check failed.',409);
  let report;
  try{report=inspectTemplateArchive(new Uint8Array(data),{includeInventory:true,profile:project?'project':'static'})}catch{fail('Stored archive integrity check failed.',409)}
- if(report.sha256!==id||report.archiveBytes!==metadata.archiveBytes||report.expandedBytes!==metadata.expandedBytes||report.entrypoint!==metadata.entrypoint||report.fileCount!==metadata.fileCount)fail('Stored archive integrity check failed.',409);
+ const expected=project&&metadata.analysisSha256!==undefined?metadata.analysisSha256:id;
+ if(report.sha256!==expected||report.archiveBytes!==metadata.archiveBytes||report.expandedBytes!==metadata.expandedBytes||report.entrypoint!==metadata.entrypoint||report.fileCount!==metadata.fileCount)fail('Stored archive integrity check failed.',409);
  return report;
 }
 async function loadRecord(store,id){

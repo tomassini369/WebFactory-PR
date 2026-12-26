@@ -1,0 +1,370 @@
+/* CodeXr UI · Upload Button v2 */
+
+:root {
+  --page: #f4f3f1;
+  --ink: #1c1c18;
+  --rim: #fefdfc;
+  --green: #12904f;
+  --mint-line: #3e9c6c;
+  --muted: #6f6c68;
+  --warm: #c28813;
+  --done: #0b8a46;
+  --font: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--page);
+}
+
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+.page {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px 72px;
+}
+
+.stage {
+  --fit: 0.9; /* the whole button, sample file included */
+  transform: scale(var(--fit));
+  /* the scale is visual only, so the side margins take back the width it frees up and the pill stays centred */
+  margin: 145px calc(424px * (1 - var(--fit)) / -2) 0;
+}
+
+.hint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #a5a29c;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+/* ---------- the button ---------- */
+
+.upload {
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.layer {
+  position: absolute;
+  left: -110px;
+  top: -110px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.body {
+  z-index: 1;
+  filter: drop-shadow(0 9px 18px rgba(70, 58, 46, 0.08)) drop-shadow(0 1px 2px rgba(40, 32, 24, 0.05));
+}
+
+.outer {
+  fill: var(--rim);
+}
+
+.lid {
+  z-index: 3;
+}
+
+.frost {
+  opacity: 0.56;
+}
+
+.dash {
+  fill: none;
+  stroke: var(--mint-line);
+  stroke-width: 1.8;
+  stroke-dasharray: 8 5.5;
+  stroke-linecap: round;
+}
+
+/* the sample file */
+.card {
+  position: absolute;
+  left: -49px;
+  top: -64px;
+  width: 98px;
+  height: 128px;
+  z-index: 40;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  will-change: transform;
+  filter: drop-shadow(0 8px 14px rgba(40, 32, 24, 0.1)) drop-shadow(0 1.5px 3px rgba(40, 32, 24, 0.08));
+  transition: filter 0.25s ease;
+}
+
+.card[data-state='held'] {
+  cursor: grabbing;
+  filter: drop-shadow(0 18px 24px rgba(40, 32, 24, 0.14)) drop-shadow(0 3px 6px rgba(40, 32, 24, 0.08));
+}
+
+.card[data-state='in'] {
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 7px 9px rgba(40, 32, 24, 0.12));
+}
+
+/* inside the pill the page shows its edge through the frosted surface */
+.card[data-state='in'] .page {
+  stroke: rgba(30, 25, 20, 0.34);
+  stroke-width: 0.9;
+}
+
+.card:focus-visible .paper {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.paper {
+  display: block;
+}
+
+.badge-text {
+  font-family: var(--font);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  fill: #fff;
+}
+
+/* the words in the pill */
+.labels {
+  position: absolute;
+  left: 139px;
+  right: 30px;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  font-size: 30.4px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.label .dim {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label.failed {
+  color: #c0392b;
+}
+
+.upload[data-label='drop'] .drop,
+.upload[data-label='release'] .release,
+.upload[data-label='name'] .name,
+.upload[data-label='failed'] .failed {
+  opacity: 1;
+  transition-delay: 0.08s;
+}
+
+.green {
+  z-index: 5;
+}
+
+.icon {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon.dark {
+  stroke: var(--ink);
+}
+
+.icon.white {
+  stroke: #fff;
+}
+
+.nudge {
+  transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.upload[data-phase='idle']:has(.hit:hover) .nudge {
+  transform: translateY(-1.6px);
+}
+
+.fill {
+  fill: var(--green);
+}
+
+.check {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 31.9;
+  stroke-dashoffset: 31.9;
+  opacity: 0;
+}
+
+.done-text {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  z-index: 6;
+  color: #fff;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.done-text span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.upload[data-done='on'] .done-text span {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.24s ease, transform 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+  transition-delay: calc(var(--i) * 30ms);
+}
+
+.pct {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: color 0.3s ease;
+  will-change: transform;
+}
+
+.pct[data-tone='warm'] {
+  color: var(--warm);
+}
+
+.pct[data-tone='full'] {
+  color: var(--done);
+}
+
+.bubbles {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.bubble {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid #2c8c5a;
+  background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.95) 0 13%, rgba(198, 230, 210, 0.92) 27%, rgba(150, 206, 174, 0.8) 72%);
+  box-shadow: 0 1px 2px rgba(20, 90, 50, 0.15);
+}
+
+.bubble.pop {
+  background: transparent;
+  box-shadow: none;
+}
+
+.droplet {
+  position: absolute;
+  width: 2.4px;
+  height: 2.4px;
+  border-radius: 50%;
+  background: #2c8c5a;
+}
+
+/* the whole pill is one button: click to choose a file, or to start again once it is done */
+.hit {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hit:disabled {
+  cursor: default;
+}
+
+.hit:focus-visible {
+  box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* phones: the same button, a little smaller */
+@media (max-width: 470px) {
+  .stage {
+    --fit: 0.76;
+    margin-top: 115px;
+  }
+}
+
+@media (max-width: 370px) {
+  .stage {
+    --fit: 0.68;
+    margin-top: 105px;
+  }
+}

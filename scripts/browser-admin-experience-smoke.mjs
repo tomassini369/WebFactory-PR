@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
@@ -17,7 +18,7 @@ try{
   let uploadedTemplate=null,fixtureImports=0,fixtureReview=null,fixtureAdaptation=null
   let fixtureRelease={revision:0,reviewRevision:1,ready:true,stale:false,approvedVersions:[],activeVersion:null,rollbackVersion:null,history:[],runtimeEligible:false}
   const fixtureZip=Buffer.concat([Buffer.from('isolated-import-transport-fixture'),Buffer.from([0,127,128,255])])
-  const importMetadata={id:'a'.repeat(64),name:'fixture.zip',status:'quarantined',uploadedAt:admin.generatedAt,archiveBytes:fixtureZip.length,expandedBytes:48,fileCount:2,entrypoint:'index.html',counts:{pages:1,styles:1,scripts:0,data:0,documents:0,images:0,fonts:0},inspection:'static-zip-v1'}
+  const importMetadata={id:createHash('sha256').update(fixtureZip).digest('hex'),name:'fixture.zip',status:'quarantined',uploadedAt:admin.generatedAt,archiveBytes:fixtureZip.length,expandedBytes:48,fileCount:2,entrypoint:'index.html',counts:{pages:1,styles:1,scripts:0,data:0,documents:0,images:0,fonts:0},inspection:'static-zip-v1'}
   page.on('pageerror',error=>errors.push(error.message))
   await page.addInitScript(theme=>{if(window===window.top)localStorage.setItem('webfactory-theme-v3-platform',theme)},theme)
   await page.route('**/.netlify/functions/**',async route=>{
@@ -101,14 +102,23 @@ try{
       const fixtureFile={name:'fixture.zip',mimeType:'application/zip',buffer:fixtureZip}
       if(i===0){
        // The original drag gesture must open one real native picker, without sending a demo file.
-       await panel.locator('.wf-liquid-upload-wrap').scrollIntoViewIfNeeded()
+       // An element can be in the viewport but covered by the bottom dock.
+       await panel.locator('.wf-liquid-upload-wrap').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
        const doc=await paper.boundingBox(),pill=await liquid.boundingBox()
        assert.ok(doc&&pill)
+       assert.ok(await liquid.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        return el.contains(el.getRootNode().elementFromPoint(r.x+r.width/2,r.y+r.height/3))
+       }),'drop target is clear of the fixed dock')
+       // Arm browser interception before the gesture starts. Enabling it
+       // concurrently with mouse.up can miss the synchronous native click.
+       const chosen=page.waitForEvent('filechooser')
        await page.mouse.move(doc.x+doc.width/2,doc.y+doc.height/2)
        await page.mouse.down()
        await page.mouse.move(pill.x+pill.width/2,pill.y+pill.height/3,{steps:8})
        await page.waitForFunction(()=>document.querySelector('.wfa-template-import .wf-liquid-upload')?.dataset.label==='release')
-       const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.mouse.up()])
+       await page.mouse.up()
+       const chooser=await chosen
        assert.equal(fixtureImports,0);assert.equal(await panel.locator('input[type=file]').evaluate(el=>el.files.length),0)
        await chooser.setFiles(fixtureFile)
       }else await panel.locator('input[type=file]').setInputFiles(fixtureFile)

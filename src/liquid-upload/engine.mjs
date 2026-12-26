@@ -123,7 +123,10 @@ export class UploadEngine {
         this.chooseRealFile()
       }
     })
-    this.on(this.$.input, 'click', () => {
+    this.on(this.$.input, 'click', e => {
+      // As in the source, tapping the completed pill brings back the paper.
+      // A retry after an error still allows choosing a replacement immediately.
+      if (this.phase === 'done') { e.preventDefault(); this.reset(); return }
       if (!this.openingPickerFromPaper) this.pickerDropPoint = null
     })
     this.on(this.$.input, 'cancel', () => { this.pickerDropPoint = null })

@@ -23,8 +23,9 @@ timer declares success; a verified application result does.
 - Node tests: verify project ZIP filtering and source retention, chunk
   integrity/offsets, expiry/cancellation, permissions, isolated storage,
   immutable deduplication and the liquid motion state machine.
-- The actual supplied project was prepared locally, without running it:
-  26,245,690 input bytes, 9,915 entries; 12 retained files and 20,660
+- The initial local inspection of the supplied project yielded
+  26,245,690 input bytes and 9,915 entries. The separate review copy had
+  12 retained files and 20,660
   compressed output bytes, including HTML, CSS, JS/JSX, README,
   package manifest and SVG. The existing independent server inspector
   accepted that archive under the project profile.
@@ -114,3 +115,43 @@ Local suite: 1,263 passed and production build succeeded. Impeccable reported
 38 recommendations, unchanged; the original elastic motion remains deliberate.
 The browser smoke scripts could not launch locally because Chromium/WebKit
 binaries are unavailable. The matching preview CI must finish before release.
+
+
+### Full originals and the reference animation
+
+The portal sends the selected ZIP unchanged. The browser and the background
+worker compare the source SHA-256. A committed import includes a private
+source and an independently inspected review copy. The server verifies the
+stored bytes, including on a duplicate upload. A source that differs only
+in its lockfile gets its own import ID. Staging cleanup leaves the retained
+original in quarantine. Historical imports that only received a filtered ZIP
+cannot recover discarded bytes without a fresh upload.
+
+The preview at `/design-preview/upload/index.html` runs the supplied demo's
+eight source files from reviewed, fixed build inputs. A test checks each file
+against the original archive. The preview is available from the matching
+import and runs in a sandbox with no network transfers. Production builds
+omit this demo. The shared portal control uses the original document, spring
+motion, six progress legs and finish with native file selection and actual
+transfer results. Only the demo uses simulated progress.
+
+Local QA used Upload button v2(1).zip with SHA-256
+`7a19d64c1d2e8dad20c9d29c12c4d66e4aaa271bae8a4f7eb50c9fe7ce6d6f09`.
+Chromium and WebKit sent all 26,245,690 bytes in nine requests at 390 and
+1440 px. The in-memory quarantine returned an exact byte match for all 9,915
+entries. The review copy retained 12 files and measured 20,660 bytes.
+The local suite passed 1,269 tests. Modern Web Guidance on forms and
+progress informed validation and accessible status reporting. The detector
+reported 38 existing recommendations. The two original elastic motion
+curves are intentional.
+
+Run `npm run build` in a non-production environment and then
+`npm run qa:template-project` for a generated multi-chunk ZIP. Set
+`QA_ENGINE=webkit` to run WebKit and `WF_QA_ZIP` to test a local project
+archive. The script runs against loopback and an in-memory administrator
+fixture. It checks both the recovered archive and the separate simulation.
+The administrative smoke test also checks the pointer drag and native picker.
+
+An authenticated upload to the isolated deployment and testing on a physical
+iPhone remain separate release checks. Never move quarantine data or
+credentials between the preview and production.

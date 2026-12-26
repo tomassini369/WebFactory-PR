@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {assertSameOrigin,errorResponse,requirePlatformAdmin} from '../lib/client-auth.mjs';
 import {inspectTemplateArchive,IMPORT_LIMITS} from '../lib/template-import-archive.mjs';
+import {readOriginal} from '../lib/template-original.mjs';
 import {templateImportStore} from '../lib/template-import-store.mjs';
 import {templateReviewDetail,saveTemplateReview} from '../lib/template-import-review.mjs';
 import {templateAdaptationDetail,createTemplateAdaptation} from '../lib/template-import-adaptation.mjs';
@@ -19,12 +20,12 @@ function summary(id,metadata){
   id,status:'quarantined',name:metadata.name,uploadedAt:metadata.uploadedAt,
   archiveBytes:metadata.archiveBytes,expandedBytes:metadata.expandedBytes,
   fileCount:metadata.fileCount,entrypoint:metadata.entrypoint,counts:metadata.counts,
-  inspection:metadata.inspection
+  inspection:metadata.inspection,...(metadata.analysisSha256?{sourceBytes:metadata.sourceBytes,sourceEntries:metadata.sourceEntries,analysisSha256:metadata.analysisSha256}:{})
  };
 }
 function importName(value){
  const name=value?.normalize('NFC')||'';
- if(!name||Buffer.byteLength(name)>120||!/[.]zip$/i.test(name)||!/^[\p{L}\p{N}][\p{L}\p{N}_. -]*$/u.test(name)||name.includes('..'))fail('Use a simple ZIP filename.');
+ if(!name||Buffer.byteLength(name)>120||!/[.]zip$/i.test(name)||!/^[\p{L}\p{N}][\p{L}\p{N}_.() -]*$/u.test(name)||name.includes('..'))fail('Use a simple ZIP filename.');
  return name;
 }
 async function boundedBody(req,{type='application/zip',limit=IMPORT_LIMITS.archiveBytes}={}){
@@ -107,7 +108,10 @@ export function createTemplateImportHandler({authorize=requirePlatformAdmin,getS
    const bytes=await boundedBody(req),report=inspectTemplateArchive(bytes);
    const store=getStore(),id=report.sha256;
    const existing=await store.getMetadata(key(id));
-   if(existing)return reply({ok:true,duplicate:true,import:summary(id,existing.metadata)});
+   if(existing){
+    await readOriginal(store,id,{verifyOnly:true});
+    return reply({ok:true,duplicate:true,import:summary(id,existing.metadata)});
+   }
    const metadata={...report,name,status:'quarantined',uploadedAt:new Date(clock()).toISOString(),actorHash:createHash('sha256').update(actor.id).digest('hex')};
    // One immutable blob contains the bytes AND its bounded inspection report.
    // Concurrent duplicate uploads cannot create a partial entry or replace it.
@@ -115,6 +119,7 @@ export function createTemplateImportHandler({authorize=requirePlatformAdmin,getS
    if(!saved.modified){
     const winner=await store.getMetadata(key(id));
     if(!winner)fail('Import could not be confirmed. Retry the upload.',503);
+    await readOriginal(store,id,{verifyOnly:true});
     return reply({ok:true,duplicate:true,import:summary(id,winner.metadata)});
    }
    return reply({ok:true,duplicate:false,import:summary(id,metadata)},201);

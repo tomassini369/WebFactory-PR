@@ -1,6 +1,5 @@
-// Bounded client-side preparation of a project ZIP. No file is executed,
-// extracted, expanded or sent until the retained archive is independently
-// validated by the administrative quarantine worker.
+// Shared preflight and server derivation. The original is archived privately.
+// Skipped entries are omitted only from the non-executable review copy.
 const MiB=1024*1024;
 export const PROJECT_LIMITS=Object.freeze({sourceBytes:250*MiB,sourceEntries:25000,archiveBytes:64*MiB,expandedBytes:128*MiB,fileBytes:32*MiB,entries:2000,pathBytes:180,ratio:100,inspectionMs:15000,chunkBytes:3*MiB});
 const fail=message=>{throw new Error(message)};
@@ -26,6 +25,9 @@ function pathInfo(bytes){
  const directory=path.endsWith('/'),parts=(directory?path.slice(0,-1):path).split('/');
  if(parts.some(p=>!p||p==='.'||p==='..'||p.trim()!==p))fail('Unsafe archive path.');
  const lower=parts.map(p=>p.toLowerCase()),leaf=lower.at(-1);
+ // Originals retain ignored paths too. Reject private files even inside
+ // dependency folders, while allowing library modules such as vite/env.mjs.
+ if(lower.some(p=>/^(?:\.env(?:[._-].*)?|\.(?:npmrc|netrc|pypirc)|id_(?:rsa|ed25519)(?:\..*)?|.*\.(?:pem|p12|pfx|key))$/.test(p)))fail('Remove binary text or possible secrets before importing.');
  if(lower.some(p=>ignoredDir.has(p)))return {skip:true};
  if(parts.some(p=>secret.test(p)))fail('Remove binary text or possible secrets before importing.');
  if(directory||ignoredName.test(leaf)||leaf.startsWith('._'))return {skip:true};

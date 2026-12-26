@@ -8,7 +8,9 @@ import './template-import-admin.css'
 
 type Lang='es'|'en'
 type ArchiveCounts=Record<'pages'|'styles'|'scripts'|'images'|'fonts'|'data'|'documents',number>
-type ImportRow={id:string;name:string;status:'quarantined';uploadedAt:string;archiveBytes:number;expandedBytes:number;fileCount:number;entrypoint:string;counts:ArchiveCounts;inspection:string}
+type ImportRow={id:string;name:string;status:'quarantined';uploadedAt:string;archiveBytes:number;expandedBytes:number;fileCount:number;entrypoint:string;counts:ArchiveCounts;inspection:string;sourceBytes?:number;sourceEntries?:number;analysisSha256?:string}
+// Only this specific reviewed source has a compiled, sandboxed reference.
+const uploadV2Digest='7a19d64c1d2e8dad20c9d29c12c4d66e4aaa271bae8a4f7eb50c9fe7ce6d6f09'
 const endpoint='/.netlify/functions/admin-template-imports'
 const countKeys=['pages','styles','scripts','images','fonts','data','documents'] as const
 const labels={es:['páginas','estilos','scripts','imágenes','fuentes','datos','documentos'],en:['pages','styles','scripts','images','fonts','data','documents']}
@@ -29,6 +31,7 @@ const messages:Record<string,string>={
  'Use a single enclosing template folder.':'Usa una sola carpeta principal para la plantilla.',
  'The ZIP exceeds the template import limits.':'El ZIP supera los límites de importación.',
  'ZIP file is too large.':'El ZIP supera el tamaño permitido.',
+ 'Original ZIP integrity check failed.':'El ZIP recibido no coincide con el original. Vuelve a subirlo.',
  'Invalid ZIP upload length.':'La carga del ZIP está incompleta. Intenta nuevamente.',
  'The project exceeds the template import limits.':'El proyecto supera los límites de importación.',
  'An upload is already in progress. Resume or cancel it.':'Hay una carga pendiente. Cancélala o espera a que termine.',
@@ -41,6 +44,7 @@ function isRow(value:unknown):value is ImportRow{
  if(!value||typeof value!=='object')return false
  const row=value as ImportRow
  return /^[a-f0-9]{64}$/.test(row.id)&&row.status==='quarantined'&&typeof row.name==='string'&&typeof row.entrypoint==='string'&&
+  (row.analysisSha256===undefined||(/^[a-f0-9]{64}$/.test(row.analysisSha256)&&Number.isSafeInteger(row.sourceBytes)&&Number.isSafeInteger(row.sourceEntries)))&&
   Number.isFinite(Date.parse(row.uploadedAt))&&[row.archiveBytes,row.expandedBytes,row.fileCount].every(n=>Number.isSafeInteger(n)&&n>=0)&&
   Boolean(row.counts)&&countKeys.every(k=>Number.isSafeInteger(row.counts[k])&&row.counts[k]>=0)
 }
@@ -96,7 +100,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
    if(expanded){
     const uploaded=await uploadTemplateProject(file,signal,report,setPhase)
     result=uploaded.result
-    preparation=' · '+uploaded.prepared.retained+' '+t('archivos conservados','files retained')+' · '+uploaded.prepared.skipped+' '+t('entradas excluidas','entries excluded')
+    preparation=' · '+t('Original verificado','Original verified')+' ('+uploaded.sourceEntries+' '+t('entradas','entries')+') · '+uploaded.retained+' '+t('archivos para revisión','files for review')
    }else{
     const bytes=await file.arrayBuffer()
     if(signal.aborted)return
@@ -122,7 +126,7 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
    <label htmlFor={id+'-file'}>{t('Archivo ZIP (requerido)','ZIP file (required)')}</label>
    <LiquidFileInput lang={lang} id={id+'-file'} inputRef={input} transfer={transfer} name="file" accept=".zip,application/zip" required disabled={busy!==null} aria-describedby={id+'-help'} onChange={e=>{e.currentTarget.setCustomValidity('');setError('');setNotice('');setTransfer({state:'idle'})}}/>
    <label className="wfa-project-check"><input type="checkbox" checked={project} disabled={busy!==null} onChange={e=>setProject(e.target.checked)}/>{t('Proyecto completo (React, Vite o sitio estático)','Full project (React, Vite or static site)')}</label>
-   <p id={id+'-help'} className="wfa-note">{t('ZIP con index.html. Hasta 250 MiB y 25,000 entradas de origen; se excluyen dependencias y metadatos. El contenido útil tiene un límite de 64 MiB comprimidos. No se ejecuta código importado.','ZIP with index.html. Up to 250 MiB and 25,000 source entries; dependencies and metadata are excluded. Retained content is limited to 64 MiB compressed. Imported code is never executed.')}</p>
+   <p id={id+'-help'} className="wfa-note">{t('Incluye index.html y retira las credenciales. Guardamos el ZIP completo en privado (hasta 250 MiB y 25,000 entradas). La copia de revisión omite dependencias y configuraciones y admite hasta 64 MiB comprimidos.','Include index.html and remove credentials. We keep the complete ZIP private (up to 250 MiB and 25,000 entries). The review copy excludes dependencies and configuration and is limited to 64 MiB compressed.')}</p>
    <button type="submit" disabled={busy!==null}>{busy==='upload'?(phase==='prepare'?t('Preparando proyecto…','Preparing project…'):phase==='inspect'?t('Inspeccionando proyecto…','Inspecting project…'):t('Subiendo archivo…','Uploading file…')):t('Enviar a cuarentena','Send to quarantine')}</button>
   </form>
   {busy==='upload'&&<button type="button" onClick={()=>{pending.current?.abort();setTransfer({state:'idle'});setNotice(t('Carga detenida. Si el inspector ya comenzó, terminará en segundo plano.','Upload stopped. If inspection already started, it will finish in the background.'))}}>{t('Detener carga','Stop upload')}</button>}
@@ -141,13 +145,16 @@ export default function TemplateImportAdmin({lang}:{lang:Lang}){
   {rows.length>0&&<ul className="wfa-template-import-list">{rows.map(row=><li key={row.id}>
    <strong>{row.name}</strong>
    <p>{t('Fuente en cuarentena','Source quarantined')}</p>
-   <p className="wfa-note">{sizes(row.archiveBytes,lang)} · {row.fileCount} {t('archivos','files')} · {new Date(row.uploadedAt).toLocaleString(es?'es-PR':'en-US')}</p>
+   {row.sourceBytes!==undefined&&<p className="wfa-note">{t('ZIP original','Original ZIP')} · {sizes(row.sourceBytes,lang)} · {row.sourceEntries} {t('entradas','entries')}</p>}
+   <p className="wfa-note">{row.analysisSha256?t('Copia de revisión · ','Review copy · '):''}{sizes(row.archiveBytes,lang)} · {row.fileCount} {t('archivos','files')} · {new Date(row.uploadedAt).toLocaleString(es?'es-PR':'en-US')}</p>
    <p>{countKeys.map((k,i)=>row.counts[k]?row.counts[k]+' '+labels[lang][i]:null).filter(Boolean).join(' · ')}</p>
    <details><summary>{t('Detalles de inspección','Inspection details')}</summary><dl>
     <dt>{t('Entrada','Entry point')}</dt><dd><code>{row.entrypoint}</code></dd>
     <dt>{t('Tamaño expandido','Expanded size')}</dt><dd>{sizes(row.expandedBytes,lang)}</dd>
-    <dt>{t('Referencia SHA-256','SHA-256 reference')}</dt><dd><code>{row.id}</code></dd>
+    <dt>{row.analysisSha256?t('SHA-256 del original','Original SHA-256'):t('Referencia SHA-256','SHA-256 reference')}</dt><dd><code>{row.id}</code></dd>
+    {row.analysisSha256&&<><dt>{t('SHA-256 de la copia de revisión','Review copy SHA-256')}</dt><dd><code>{row.analysisSha256}</code></dd></>}
    </dl></details>
+   {typeof __WF_PREVIEW_REVIEW__!=='undefined'&&__WF_PREVIEW_REVIEW__&&import.meta.env.PROD&&row.id===uploadV2Digest&&<p><a href="/design-preview/upload/index.html" target="_blank" rel="noopener noreferrer">{t('Probar animación original (simulación sin envío)','Try original animation (simulation only)')}</a></p>}
    {selected===row.id?<TemplateImportReview key={row.id} archive={row} lang={lang} onClose={()=>setSelected(null)}/>:<button type="button" disabled={busy!==null} onClick={()=>setSelected(row.id)}>{t('Revisar archivo','Review archive')}</button>}
   </li>)}</ul>}
  </PortalPanel>

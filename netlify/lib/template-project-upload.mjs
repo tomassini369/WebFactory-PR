@@ -1,5 +1,6 @@
+import {preserveOriginal,readOriginal} from './template-original.mjs';
 import {createHash,randomUUID} from 'node:crypto';
-import {PROJECT_LIMITS} from '../../shared/template-project-zip.mjs';
+import {PROJECT_LIMITS,prepareTemplateProject} from '../../shared/template-project-zip.mjs';
 import {inspectTemplateArchive} from './template-import-archive.mjs';
 const error=(message,status=400)=>Object.assign(Error(message),{status});
 const ttl=60*60*1000;
@@ -10,13 +11,13 @@ const sessionKey=actor=>prefix(actor)+'current.json';
 const chunkKey=(actor,id,n)=>prefix(actor)+id+'/'+String(n);
 function nameOf(value){
  const name=typeof value==='string'?value.normalize('NFC'):'';
- if(!name||Buffer.byteLength(name)>120||!/[.]zip$/i.test(name)||!/^[\p{L}\p{N}][\p{L}\p{N}_. -]*$/u.test(name)||name.includes('..'))throw error('Use a simple ZIP filename.');
+ if(!name||Buffer.byteLength(name)>120||!/[.]zip$/i.test(name)||!/^[\p{L}\p{N}][\p{L}\p{N}_.() -]*$/u.test(name)||name.includes('..'))throw error('Use a simple ZIP filename.');
  return name;
 }
 function projectSession(record){
  if(!record?.etag)return null;
  const row=record.data;
- if(!validId(row?.id)||!['uploading','queued','processing','ready','failed','cancelled'].includes(row.state)||!Number.isSafeInteger(row.length)||row.length<22||row.length>PROJECT_LIMITS.archiveBytes||!Number.isSafeInteger(row.offset)||row.offset<0||row.offset>row.length||!Number.isSafeInteger(row.expires))throw error('Upload state unavailable.',503);
+ if(!validId(row?.id)||!['uploading','queued','processing','ready','failed','cancelled'].includes(row.state)||!Number.isSafeInteger(row.length)||row.length<22||row.length>PROJECT_LIMITS.sourceBytes||!Number.isSafeInteger(row.offset)||row.offset<0||row.offset>row.length||!Number.isSafeInteger(row.expires))throw error('Upload state unavailable.',503);
  return row;
 }
 const exposed=row=>({id:row.id,state:row.state,length:row.length,offset:row.offset,...(row.result?{result:row.result}:{}),...(row.error?{error:row.error}:{})});
@@ -34,11 +35,12 @@ async function save(store,actor,row,etag){
  if(!result.modified)throw error('Upload state changed. Refresh and retry.',409);
 }
 export async function startProjectUpload(store,actor,input,clock=Date.now){
- const name=nameOf(input?.name),length=input?.length;
- if(!Number.isSafeInteger(length)||length<22||length>PROJECT_LIMITS.archiveBytes)throw error('The project exceeds the template import limits.',413);
+ const name=nameOf(input?.name),length=input?.length,sourceSha256=input?.sourceSha256;
+ if(sourceSha256!==undefined&&(typeof sourceSha256!=='string'||!/^[a-f0-9]{64}$/.test(sourceSha256)))throw error('Invalid original digest.');
+ if(!Number.isSafeInteger(length)||length<22||length>PROJECT_LIMITS.sourceBytes)throw error('The project exceeds the template import limits.',413);
  const existing=await store.getWithMetadata(sessionKey(actor),{type:'json'}),old=projectSession(existing);
  if(old&&old.expires>=clock()&&['uploading','queued','processing'].includes(old.state))throw error('An upload is already in progress. Resume or cancel it.',409);
- const row={id:randomUUID(),name,length,offset:0,state:'uploading',expires:clock()+ttl};
+ const row={id:randomUUID(),name,length,...(sourceSha256?{sourceSha256}:{}),offset:0,state:'uploading',expires:clock()+ttl};
  // Reserve one staging slot per administrator. Cleanup only the prior exact
  // session, never the currently reserved session or a different admin's data.
  await save(store,actor,row,existing?.etag);
@@ -84,20 +86,39 @@ export async function processProjectUpload(store,actor,id,clock=Date.now){
  if(lease.row.state!=='processing')return exposed(lease.row);
  let next;
  try{
-  const buffer=Buffer.alloc(row.length);
+  const chunks=[],hash=createHash('sha256');
   for(let n=0;n<count(row);n++){
    const part=await store.getWithMetadata(chunkKey(actor,id,n),{type:'arrayBuffer'});
    const expected=Math.min(PROJECT_LIMITS.chunkBytes,row.length-n*PROJECT_LIMITS.chunkBytes);
    if(!(part?.data instanceof ArrayBuffer)||part.data.byteLength!==expected||sha(new Uint8Array(part.data))!==part.metadata?.digest)throw error('Stored project chunk integrity check failed.',409);
-   buffer.set(new Uint8Array(part.data),n*PROJECT_LIMITS.chunkBytes);
+   hash.update(new Uint8Array(part.data));
+   chunks.push(new Blob([part.data]));
   }
-  const report=inspectTemplateArchive(buffer,{profile:'project'}),archiveKey='archives/'+report.sha256+'.zip';
-  const metadata={...report,name:row.name,status:'quarantined',uploadedAt:new Date(clock()).toISOString(),actorHash:sha(actor.id)};
-  const saved=await store.set(archiveKey,Uint8Array.from(buffer).buffer,{metadata,onlyIfNew:true});
-  const actual=saved.modified?metadata:(await store.getMetadata(archiveKey))?.metadata;
-  if(!actual||actual.sha256!==report.sha256||actual.status!=='quarantined'||actual.inspection!=='project-zip-v2'&&actual.inspection!=='static-zip-v1')throw error('Import could not be confirmed. Retry the upload.',503);
+  const digest=hash.digest('hex');
+  if(row.sourceSha256&&digest!==row.sourceSha256)throw error('Original ZIP integrity check failed.');
+  const source=new Blob(chunks);
+  // Derive the review archive independently. Never trust a client-supplied
+  // inventory or run configuration/scripts bundled in the original.
+  const prepared=await prepareTemplateProject(source);
+  const buffer=new Uint8Array(await prepared.archive.arrayBuffer());
+  const report=inspectTemplateArchive(buffer,{profile:'project'}),archiveKey='archives/'+digest+'.zip';
+  const existing=await store.getMetadata(archiveKey);
+  if(!existing&&digest!==report.sha256)await preserveOriginal(store,source,digest);
+  const metadata={...report,sha256:digest,analysisSha256:report.sha256,sourceBytes:source.size,sourceEntries:prepared.sourceEntries,name:row.name,status:'quarantined',uploadedAt:new Date(clock()).toISOString(),actorHash:sha(actor.id)};
+  const saved=existing?{modified:false}:await store.set(archiveKey,buffer.buffer,{metadata,onlyIfNew:true});
+  // Read back the committed copy. A legacy static import may already own
+  // this digest and contain the exact original without any normalization.
+  const {data,metadata:actual}=await store.getWithMetadata(archiveKey,{type:'arrayBuffer'})||{};
+  if(!actual||actual.sha256!==digest||actual.status!=='quarantined'||
+     !['project-zip-v2','static-zip-v1'].includes(actual.inspection)||
+     !(data instanceof ArrayBuffer)||actual.archiveBytes!==data.byteLength||
+     sha(new Uint8Array(data))!==(actual.analysisSha256??digest)||
+     (actual.sourceBytes??actual.archiveBytes)!==source.size||
+     actual.analysisSha256!==undefined&&(actual.analysisSha256!==report.sha256||actual.sourceEntries!==prepared.sourceEntries))
+   throw error('Import could not be confirmed. Retry the upload.',503);
+  if(!saved.modified&&actual.analysisSha256&&actual.analysisSha256!==digest)await readOriginal(store,digest,{verifyOnly:true});
   const {actorHash,...publicMetadata}=actual;
-  next={...processing,state:'ready',result:{duplicate:!saved.modified,import:{id:report.sha256,...publicMetadata}}};
+  next={...processing,state:'ready',result:{duplicate:!saved.modified,import:{id:digest,...publicMetadata}}};
  }catch(e){next={...processing,state:'failed',error:e?.status===400||e?.status===413?e.message:'Project inspection failed. Retry the upload.'}}
  await save(store,actor,next,lease.record.etag);
  await cleanChunks(store,actor,row);

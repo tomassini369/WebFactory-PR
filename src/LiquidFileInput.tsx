@@ -72,11 +72,15 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
   useEffect(()=>{
     const node=outer.current
     if(!node)return
-    const fit=()=>setScale(Math.min(compact ? .55 : .76,Math.max(.25,(node.clientWidth-8)/W)))
+    const fit=()=>{
+      const original=window.innerWidth<=370 ? .68 : window.innerWidth<=470 ? .76 : .9
+      setScale(Math.min(compact ? .55 : original,Math.max(.25,(node.clientWidth-8)/W)))
+    }
     fit()
     const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(fit)
     observer?.observe(node)
-    return()=>observer?.disconnect()
+    window.addEventListener('resize',fit)
+    return()=>{observer?.disconnect();window.removeEventListener('resize',fit)}
   },[compact])
   useEffect(()=>()=>{task.current?.abort()},[])
   const state=transfer??local
@@ -108,7 +112,7 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
   }
   return (
     <span className="wf-liquid-upload-wrap" ref={outer} data-compact={compact} data-transfer={state.state} style={{'--lu-fit':scale,'--lu-hit-height':(44/scale)+'px'} as CSSProperties}>
-      <span className="wf-liquid-upload" ref={root} style={{ width: W, height: H }}>
+      <span className="wf-liquid-upload" lang={lang} ref={root} style={{ width: W, height: H }}>
       <svg className="lu-layer lu-body" {...BOX}>
         <defs>
           <radialGradient id={`${id}-sh`}>
@@ -137,8 +141,8 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
       </svg>
 
       <span className="lu-labels" aria-hidden="true">
-        <span className="lu-label lu-drop">{es?'Subir archivo':'Upload file'}</span>
-        <span className="lu-label lu-release">{es?'Suelta el archivo':'Release file'}</span>
+        <span className="lu-label lu-drop">{es?'Arrastra el archivo':'Drop file to upload'}</span>
+        <span className="lu-label lu-release">{es?'Suelta para subir':'Release to upload'}</span>
         <span className="lu-label lu-name">
           <span data-part="nameDim" className="lu-dim">
             <span data-part="name" />
@@ -190,7 +194,7 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
       <input {...props} ref={inputRef} type="file" className={['wf-liquid-native',props.className].filter(Boolean).join(' ')} data-part="input" disabled={disabled||Boolean(onUpload&&local.state==='uploading')} onChange={change}/>
       <span className="lu-sr-only" aria-live="polite" data-part="live" />
       </span>
-      {state.state==='uploading'&&<span className="wf-liquid-transfer-note" role="status">{es?'Procesando archivo…':'Processing file…'}</span>}
+      {state.state==='uploading'&&!Number.isFinite(state.progress)&&<span className="wf-liquid-transfer-note" role="status">{es?'Procesando archivo…':'Processing file…'}</span>}
     </span>
   )
 }

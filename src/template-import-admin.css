@@ -30,3 +30,9 @@
 .wfa-template-import .wfa-template-release code{white-space:normal;overflow-wrap:anywhere}
 .wfa-template-import .wfa-project-check{display:flex;gap:10px;align-items:center;min-height:44px}
 .wfa-template-import .wfa-project-check input{width:20px;min-width:20px;min-height:20px;flex:none}
+
+/* Keep the fixed mobile dock clear of the file target on focus and drag. */
+.wfa-template-import :is(.wf-liquid-upload-wrap,.wf-liquid-native,.lu-card,[role=status]){scroll-margin-block:110px calc(100px + env(safe-area-inset-bottom))}
+@media(max-width:900px){
+ .gd-admin-dashboard:has(.wfa-template-import .wf-liquid-upload:is([data-phase=drag],[data-phase=files])) .g-dock-wrap{visibility:hidden}
+}
