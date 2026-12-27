@@ -1,3 +1,4 @@
+import { portalSearchKey } from "../portal-search";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "@fontsource/poppins/latin-400.css";
@@ -79,6 +80,11 @@ export default function Workspace(p) {
           DASHBOARD_WALLPAPERS.find((w) => w.id === prefs.background) ||
           DASHBOARD_WALLPAPERS[0]
         ).src;
+  const term = portalSearchKey(query);
+  const visibleGroups = term ? p.groups.map(group => ({
+    ...group,
+    items: group.items.filter(item => portalSearchKey(item.label).includes(term)),
+  })).filter(group => group.items.length) : p.groups;
   const all = p.groups.flatMap((g) => g.items);
   const module = (id) => all.find((m) => m.id === id);
   const destinations = (ids) =>
@@ -187,7 +193,7 @@ export default function Workspace(p) {
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
-    if (p.isExpanded && !d.open) d.showModal();
+    if (p.isExpanded && !d.open) { d.showModal(); d.scrollTop = 0; }
     if (!p.isExpanded && d.open) d.close();
   }, [p.isExpanded, root]);
   useEffect(() => {
@@ -826,53 +832,41 @@ export default function Workspace(p) {
                 onCancel={() => p.onExpandedChange(false)}
                 onClose={() => p.onExpandedChange(false)}
               >
-                <div className="g-pop-head">
-                  <h2>{p.name}</h2>
-                  <IconButton
-                    icon="x"
-                    label={tr("Close", "Cerrar")}
-                    onClick={() => p.onExpandedChange(false)}
+                <div className="gd-menu-header">
+                  <div className="g-pop-head">
+                    <h2>{p.name}</h2>
+                    <IconButton
+                      icon="x"
+                      label={tr("Close", "Cerrar")}
+                      onClick={() => p.onExpandedChange(false)}
+                    />
+                  </div>
+                  <input
+                    type="search"
+                    placeholder={tr("Search modules", "Buscar módulos")}
+                    aria-label={tr("Search modules", "Buscar módulos")}
+                    value={query}
+                    onChange={(e) => { setQuery(e.target.value); dialog.current.scrollTop = 0; }}
                   />
                 </div>
-                <input
-                  type="search"
-                  placeholder={tr("Search modules", "Buscar módulos")}
-                  aria-label={tr("Search modules", "Buscar módulos")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                {p.groups.map((g) => {
-                  const options = g.items.filter((i) =>
-                    i.label
-                      .toLocaleLowerCase()
-                      .includes(query.trim().toLocaleLowerCase()),
-                  );
-                  return (
-                    options.length > 0 && (
-                      <section key={g.title}>
-                        <h3>{g.title}</h3>
-                        <div className="ov-row">
-                          {options.map((i) => (
-                            <Pill
-                              key={i.id}
-                              icon={portalIcons[i.id] || Grid2X2}
-                              aria-current={i.id === p.activeItem ? "page" : undefined}
-                              onClick={() => go(i.id)}
-                            >
-                              {i.label}
-                            </Pill>
-                          ))}
-                        </div>
-                      </section>
-                    )
-                  );
-                })}
-                {query &&
-                  !all.some((i) =>
-                    i.label
-                      .toLocaleLowerCase()
-                      .includes(query.trim().toLocaleLowerCase()),
-                  ) && (
+                {visibleGroups.map((g) => (
+                  <section key={g.title}>
+                    <h3>{g.title}</h3>
+                    <div className="ov-row">
+                      {g.items.map((i) => (
+                        <Pill
+                          key={i.id}
+                          icon={portalIcons[i.id] || Grid2X2}
+                          aria-current={i.id === p.activeItem ? "page" : undefined}
+                          onClick={() => go(i.id)}
+                        >
+                          {i.label}
+                        </Pill>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+                {term && !visibleGroups.length && (
                     <p role="status">
                       {tr("No matching modules.", "Ningún módulo coincide.")}
                     </p>

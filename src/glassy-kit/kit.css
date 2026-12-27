@@ -2510,7 +2510,8 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
 :host {display:block; position:relative; width:100%; min-width:0; isolation:isolate; }
 .g-app {padding-top:env(safe-area-inset-top);}
 
-dialog {color:var(--text);background:var(--glass-deep);border:1px solid var(--stroke-2);border-radius:var(--r-lg);padding:22px;width:min(440px,94vw);max-height:80dvh;overflow:auto;}
+:host([data-theme="light"]) dialog { --dialog-bg: #f7f8fa; }
+dialog {color:var(--text);background:var(--dialog-bg,#202024);overscroll-behavior:contain;max-height:80vh;border:1px solid var(--stroke-2);border-radius:var(--r-lg);padding:22px;width:min(440px,94vw);max-height:80dvh;overflow:auto;}
 dialog::backdrop {background:#151319a8;}
 dialog .g-pop-head,dialog .ov-row{margin-block:12px;}
 dialog input[type=search]{width:100%;padding:10px;border:1px solid var(--stroke-2);background:var(--surface);border-radius:12px;}
@@ -2535,20 +2536,7 @@ dialog .g-pill {margin:3px;}
   }
   .pc__slot-row { flex-wrap: wrap; }
   .g-pagehead__actions { max-width: 100%; }
-  dialog.gd-navigation section .ov-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
-    gap: 6px;
-  }
-  dialog.gd-navigation section .g-pill {
-    margin: 0;
-    height: auto;
-    min-height: 44px;
-    padding-block: 8px;
-    white-space: normal;
-    text-align: start;
-    justify-content: flex-start;
-  }
+
 }
 
 /* Slotted expanded panels live in the top layer; hide the shell chrome behind them. */
@@ -2575,20 +2563,20 @@ dialog.gd-navigation :is(.g-pill, .g-ibtn) {
 }
 .g-notifications time { color:var(--text-2); }
 
-dialog > .g-pop-head {
+dialog .g-pop-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   margin: -14px -14px 8px 0;
 }
-dialog > .g-pop-head h2 { overflow-wrap: anywhere; }
-dialog > .g-pop-head .g-ibtn {
+dialog .g-pop-head h2 { overflow-wrap: anywhere; }
+dialog .g-pop-head .g-ibtn {
   --size: max(44px, calc(44px / var(--ui-scale, 1)));
   border: 0;
   background: transparent;
 }
-dialog > .g-pop-head .g-ibtn svg {
+dialog .g-pop-head .g-ibtn svg {
   box-sizing: content-box;
   width: 14px;
   height: 14px;
@@ -2654,3 +2642,37 @@ dialog > .g-pop-head .g-ibtn svg {
 .g-topbar .g-ibtn.wf-menu-trigger:is(:hover,:active) {
   background:transparent;box-shadow:none;transform:none;
 }
+
+dialog.gd-navigation { padding-top: 0; scroll-padding-top: 12px; }
+.gd-menu-header {
+  background: var(--dialog-bg, #202024);
+  padding-block: 22px 10px;
+  z-index: 2;
+}
+@media (min-height: 530px) {
+  .gd-menu-header { position: sticky; top: 0; }
+  dialog.gd-navigation { scroll-padding-top: 148px; }
+}
+dialog.gd-navigation input[type=search] {
+  font-size: max(16px, 1rem);
+  min-height: max(44px, calc(44px / var(--ui-scale, 1)));
+}
+dialog.gd-navigation section .ov-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+}
+dialog.gd-navigation section .g-pill {
+  margin: 0;
+  height: auto;
+  padding: 9px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  justify-content: flex-start;
+}
+dialog.gd-navigation [aria-current=page] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+dialog :is(button, input, a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

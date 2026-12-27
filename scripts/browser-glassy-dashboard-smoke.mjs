@@ -16,7 +16,7 @@ let browser=await launchBrowser()
 const output='/tmp/glassy-dashboard-qa';await mkdir(output,{recursive:true})
 const user={id:'glassy-user',email:'glassy@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:false}}
 const site={siteId:'glassy-site',slug:'glassy-site',status:'published',revision:1,business:{name:'Glassy fixture · QA',category:'Barber',email:'fixture@example.invalid'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
-const admin={generatedAt:new Date().toISOString(),administrator:{name:'Isolated admin QA',email:user.email},summary:{clients:0,publishedSites:0,connectedStripe:0,blockers:0},capacity:{level:'healthy',safeClientCapacity:20,activeClients:0,estimatedOpenings:20,utilizationPercent:0,model:'Isolated fixture'},integrations:{configured:0,total:0,configuration:[]},operations:{transactionStatuses:{},pendingTransactions:[],stripeWebhookEvents:0,clientWebhookEvents:0},clients:[],subscriptionBilling:{missing:[],ready:false},resources:{netlify:{plan:'QA',utilizationPercent:null,dashboardUrl:'/',source:'Fixture'},storage:{},runtime:{}}}
+const admin={generatedAt:new Date().toISOString(),administrator:{name:'Isolated admin QA',email:user.email},summary:{clients:1,publishedSites:0,connectedStripe:0,blockers:0},capacity:{level:'healthy',safeClientCapacity:20,activeClients:0,estimatedOpenings:20,utilizationPercent:0,model:'Isolated fixture'},integrations:{configured:0,total:0,configuration:[]},operations:{transactionStatuses:{},pendingTransactions:[],stripeWebhookEvents:0,clientWebhookEvents:0},clients:[{siteId:'qa-store',status:'draft',slug:'qa-store',businessName:'Estudio La Montaña',ownerEmail:'test'.repeat(12)+'@example.invalid',billingStatus:'active',stripeStatus:'pending',updatedAt:new Date().toISOString(),employees:1,catalogItems:2,billingModel:'subscription',subscriptionStatus:'active'}],subscriptionBilling:{missing:[],ready:false},resources:{netlify:{plan:'QA',utilizationPercent:null,dashboardUrl:'/',source:'Fixture'},storage:{},runtime:{}}}
 let role='owner';const records=new Map(),versions=new Map();const storage={get:async k=>structuredClone(records.get(k)||null),getWithMetadata:async k=>records.has(k)?{data:structuredClone(records.get(k)),etag:String(versions.get(k))}:null,getMetadata:async k=>records.has(k)?{etag:String(versions.get(k))}:null,setJSON:async(k,v,o)=>{if(o.onlyIfNew&&records.has(k)||o.onlyIfMatch&&o.onlyIfMatch!==String(versions.get(k)))return {modified:false};records.set(k,structuredClone(v));versions.set(k,(versions.get(k)||0)+1);return {modified:true}}}
 const appearance=createDashboardAppearanceHandler({store:()=>storage,siteAccess:async()=>({user}),platformAccess:async()=>user})
 async function intercept(page){await page.route('**/.netlify/functions/**',async route=>{const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/').at(-1)
@@ -45,6 +45,21 @@ async function intercept(page){await page.route('**/.netlify/functions/**',async
  return route.fulfill({json:data})
 })}
 const workspaceReady=page=>page.locator('.wf-original-workspace .g-stage').waitFor({timeout:12000})
+async function checkModuleSearch(page,lang){
+ const toggle=page.locator('.gd-menu-toggle')
+ await toggle.click()
+ const dialog=page.locator('dialog.gd-navigation')
+ const search=dialog.getByRole('searchbox')
+ await search.fill(lang==='es'?'personalizacion':'personalization')
+ await dialog.getByRole('button',{name:lang==='es'?'Personalización':'Personalization',exact:true}).waitFor()
+ await search.fill('zz-no-match-zz')
+ await dialog.getByRole('status').filter({hasText:/No matching modules|Ningún módulo coincide/}).waitFor()
+ await search.fill('')
+ assert(await dialog.locator('section button').count()>1)
+ assert(await search.evaluate(el=>el.getBoundingClientRect().height>=44))
+ await page.keyboard.press('Escape')
+ await dialog.waitFor({state:'hidden'})
+}
 const appearanceSection=async page=>{
  const es=(await page.locator('html').getAttribute('lang')||'').startsWith('es')
  await selectPortalSection(page,es?'Personalización':'Personalization')
@@ -133,6 +148,20 @@ try{
    await page.goto(origin+path);try{await workspaceReady(page)}catch(error){console.error('BOOTSTRAP',path,errors,await page.locator('body').innerText());await page.screenshot({path:output+'/failed.png',fullPage:true});throw error};await setPortalLanguage(page,lang);await noOverflow(page);assert.equal(await page.locator('.sidebar-primary-navigation,.wf-experience').count(),0)
    await checkWorkspaceTargets(page)
    await checkCalendarAndDetails(page)
+   await checkModuleSearch(page,lang)
+   if(path==='/webfactory-admin' && [320,768,1440].includes(width)){
+    await selectPortalSection(page,lang==='es'?'Clientes':'Clients')
+    const search=page.locator('.wf-directory .wfa-search')
+    await search.fill('zz-no-results')
+    await page.locator('.wf-directory .wfa-empty').waitFor()
+    await search.fill('montana')
+    const table=page.locator('.wf-directory .wfa-table-wrap')
+    await table.locator('tbody tr').waitFor()
+    assert.equal(await table.locator('tbody td').count(),8)
+    assert(await table.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Client details fit their panel')
+    await noOverflow(page)
+    await selectPortalSection(page,lang==='es'?'Resumen':'Overview')
+   }
    assert.equal(await page.locator('.g-bg__img').evaluate(e=>getComputedStyle(e).backgroundImage.includes('/dashboard/room.webp')),true)
    assert.equal((await page.request.get(origin+'/dashboard/room.webp')).status(),200)
    if(path==='/client-admin'){
