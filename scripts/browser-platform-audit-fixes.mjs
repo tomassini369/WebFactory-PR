@@ -48,6 +48,18 @@ try{
    if(lang==='en')assert.equal(await page.getByLabel('Monday open',{exact:true}).inputValue(),'09:00');
    const group=page.locator('[data-page-section="hours"] .wf-group-hours')
    assert.equal(await group.locator('.wf-hours-summary>div').count(),7)
+   const timeFields=group.locator('.wf-field-grid input[type=time]')
+   assert(await timeFields.evaluateAll(inputs=>inputs.length===2&&inputs.every(input=>{
+    const field=input.getBoundingClientRect(),label=input.parentElement.getBoundingClientRect()
+    return field.left>=label.left-1&&field.right<=label.right+1
+   })),'Opening and closing fields fit inside their columns')
+   if(lang==='en'){
+    const expected=await page.evaluate(()=>new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:'UTC'}).format(new Date('2000-01-01T17:00:00Z')))
+    assert((await group.locator('.wf-hours-summary>div').first().textContent()).includes(expected))
+   }
+   for(const dest of ['#ca-business-menu-content','[data-page-section="hours"]']){
+    assert.equal(await page.locator(dest).evaluate(el=>{el.focus();return getComputedStyle(el).outlineStyle}),'none')
+   }
    await group.locator('summary').click()
    const tuesday=hours.locator(':scope>article').nth(1);assert.equal(await tuesday.getByRole('checkbox').isChecked(),false);await tuesday.getByRole('checkbox').check();
    await page.getByLabel(lang==='es'?'Martes apertura':'Tuesday open',{exact:true}).fill('10:00');await page.getByLabel(lang==='es'?'Martes cierre':'Tuesday close',{exact:true}).fill('12:00');

@@ -425,3 +425,81 @@ html body #root .gd-root .gd-content .wf-hours-selection .wf-hours-presets label
 .wf-original-workspace .gd-content .wf-group-hours .wf-hours-presets button {
   flex:1 1 auto; min-height:44px; padding-inline:9px;
 }
+
+/* Focus the navigation destination without outlining the entire scrollable page. */
+.wf-original-workspace :is(.gd-content,[data-page-section],[data-page-item])[tabindex="-1"]:focus {
+  outline:none;
+}
+.wf-original-workspace .gd-content[tabindex="-1"]:focus-visible > header h1,
+.wf-original-workspace [data-page-section="hours"]:focus-visible .wf-hours-selection legend,
+.wf-original-workspace [data-page-item]:focus-visible > header strong {
+  text-decoration:underline;
+  text-underline-offset:.2em;
+}
+.wf-original-workspace .gd-content .wf-group-hours .wf-field-grid > label,
+.wf-original-workspace .gd-content .wf-accounting form > label {
+  grid-template-columns:minmax(0,1fr);
+  min-inline-size:0;
+}
+.wf-original-workspace .gd-content .wf-group-hours .wf-field-grid .wf-field > span {
+  color:var(--wf-module-ink);
+  opacity:1;
+}
+.wf-original-workspace .gd-content .wf-hours-summary span { white-space:nowrap }
+.wf-original-workspace .gd-content [data-page-item] > header {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.wf-original-workspace .gd-content [data-page-item] > header strong {
+  flex:1 1 8rem;
+  min-inline-size:0;
+  overflow-wrap:anywhere;
+}
+html body #root .gd-root .gd-content .ca-panel [data-page-item] > header button {
+  flex:none;
+  white-space:nowrap;
+  min-inline-size:max-content;
+  min-height:44px;
+}
+html body #root .gd-root .gd-content .ca-panel [data-page-item] .ca-grid > label.wide textarea {
+  field-sizing:content;
+  line-height:1.5;
+  padding-block:12px;
+  height:auto;
+  min-height:calc(6em + 26px);
+  max-height:calc(15em + 26px);
+  overflow-y:auto;
+  resize:vertical;
+}
+@media(max-width:900px){
+  .wf-original-workspace .gd-content .wf-accounting form.ca-grid {
+    row-gap:14px;
+    align-items:start;
+    margin-block:16px;
+  }
+  .wf-original-workspace .gd-content .wf-accounting form.ca-grid > :is(label,button) {margin-block:0}
+  .wf-original-workspace .gd-content .wf-accounting form:not(.ca-grid) > label {margin-block:12px}
+  .wf-original-workspace .gd-content {scroll-padding-block-end:calc(84px + env(safe-area-inset-bottom,0px))}
+}
+/* iOS native date/time controls may add their intrinsic padding beyond the grid track. */
+@supports (-webkit-touch-callout:none) {
+  html body #root .gd-root .gd-content :is(input[type=date],input[type=time],input[type=datetime-local]) {
+    -webkit-appearance:none;
+    appearance:none;
+    box-sizing:border-box;
+    min-width:0 !important;
+    width:100% !important;
+    max-width:100%;
+    padding-inline:0 !important;
+    margin-inline:0;
+    min-height:44px;
+    text-align:center;
+  }
+  .wf-original-workspace .gd-content input::-webkit-date-and-time-value {
+    min-width:0;
+    margin:0;
+    text-align:center;
+  }
+}
