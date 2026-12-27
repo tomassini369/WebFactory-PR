@@ -82,14 +82,18 @@ try{
     const es=lang==='es'
     for(const name of [es?'Ver órdenes':'View orders',es?'Ver citas':'View appointments']){
      await selectPortalSection(page,name)
-     await page.locator('.ca-transactions article').first().waitFor()
      const booking=name==='Ver citas'||name==='View appointments'
-     if(booking)await page.locator('.bp-appointment').first().waitFor()
+     // The list and the agenda resolve independently. Wait for this section's
+     // fixtures, not a stale card from the preceding section.
+     const list=page.locator('.ca-panel:has(.wf-record-filters) .ca-transactions')
+     await list.locator('[data-notice-id="'+(booking?'appt-2':'id-2')+'"]').waitFor()
+     if(booking)await page.locator('.ca-booking-calendar .bp-appointment').nth(2).waitFor()
      const original=reads
      for(const scope of booking?['.ca-booking-calendar','.ca-panel:has(.ca-transactions)']:['.ca-panel:has(.ca-transactions)']){
        const panel=page.locator(scope),f=panel.locator('.wf-record-filters'),query=f.locator('input')
        const cards=panel.locator(scope==='.ca-booking-calendar'?'.bp-appointment':'.ca-transactions article')
-       assert.equal(await cards.count(),3)
+       await cards.nth(2).waitFor()
+       assert.equal(await cards.count(),3,scope+' '+name)
        const batch=panel.locator('.ca-batch')
        if(scope==='.ca-booking-calendar'){
          await batch.locator('summary').click()
