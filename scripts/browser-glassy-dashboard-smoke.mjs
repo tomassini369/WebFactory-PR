@@ -50,6 +50,17 @@ async function checkModuleSearch(page,lang){
  await toggle.click()
  const dialog=page.locator('dialog.gd-navigation')
  const search=dialog.getByRole('searchbox')
+ if(await page.locator('.wf-original-workspace').getAttribute('data-theme')==='light'){
+   const lines=toggle.locator('.wf-menu-burger > span')
+   assert.deepEqual(await lines.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).backgroundColor)),Array(3).fill('rgb(255, 255, 255)'))
+ }
+ await page.evaluate(()=>document.fonts.ready)
+ const personal=dialog.getByRole('button',{name:lang==='es'?'Personalización':'Personalization',exact:true})
+ assert(await personal.evaluate(el=>{
+   const range=document.createRange()
+   range.selectNodeContents(el.lastChild)
+   return range.getClientRects().length===1 && el.scrollWidth<=el.clientWidth+1
+ }),'Personalization fits on one line in the unfiltered menu')
  const modules=await dialog.locator('section button').allTextContents()
  assert.equal(new Set(modules).size,modules.length,'Each visible module appears once')
  await search.fill(lang==='es'?'mi cuenta':'my account')

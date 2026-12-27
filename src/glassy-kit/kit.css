@@ -2659,7 +2659,8 @@ dialog.gd-navigation { padding-top: 0; scroll-padding-top: 12px; }
   padding-block: 22px 10px;
   z-index: 2;
 }
-@media (min-height: 530px) {
+/* On phones the search field scrolls with the modules, so it cannot cover a row. */
+@media (min-width: 768px) and (min-height: 530px) {
   .gd-menu-header { position: sticky; top: 0; }
   dialog.gd-navigation { scroll-padding-top: 148px; }
 }
@@ -2674,9 +2675,13 @@ dialog.gd-navigation input[type=search] {
   /* One extra pixel absorbs fractional zoom rounding in WebKit. */
   min-height: max(45px, calc(45px / var(--ui-scale, 1)));
 }
+:host([data-theme="light"]) .gd-menu-toggle .wf-menu-burger {
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 80%));
+}
 dialog.gd-navigation section .ov-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 dialog.gd-navigation section .g-pill {
@@ -2684,7 +2689,11 @@ dialog.gd-navigation section .g-pill {
   height: auto;
   padding: 9px 12px;
   white-space: normal;
-  overflow-wrap: anywhere;
+  flex: 1 1 150px;
+  min-inline-size: min-content;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  word-break: normal;
   text-align: start;
   justify-content: flex-start;
 }
