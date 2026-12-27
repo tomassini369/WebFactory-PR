@@ -56,3 +56,40 @@ export function kitchenDay(format,time,previous=false){
  const parts=Object.fromEntries(format.formatToParts(time).map(p=>[p.type,p.value]))
  return new Date(Date.UTC(+parts.year,+parts.month-1,+parts.day-Number(previous))).toISOString().slice(0,10)
 }
+
+// Use stable keys for dispatch. Display names can change without moving active tickets.
+export function normalizeKitchenRouting(site,input){
+ if(!input||typeof input.enabled!=='boolean'||!Array.isArray(input.routes)||input.routes.length>100)invalid()
+ const {minutes,labels}=input
+ if(!Number.isInteger(minutes)||minutes<1||minutes>240||!labels||typeof labels!=='object'||Array.isArray(labels))invalid()
+ const names={},used=new Set()
+ for(const [key,value] of Object.entries(labels)){
+  if(!Object.hasOwn(stations,key)||typeof value!=='string'||value.length>36||/[\x00-\x1f<>]/.test(value))invalid()
+  if(value.trim())names[key]=value.trim()
+ }
+ for(const locale of [0,1]){
+  const values=Object.keys(stations).map(key=>(names[key]||stations[key][locale]).normalize('NFC').toLowerCase())
+  if(new Set(values).size!==values.length)invalid()
+ }
+ const products=new Set((site.catalog||[]).filter(item=>item.type==='product').map(item=>item.id))
+ const routes=input.routes.map(row=>{
+  const {id,station}=row||{}
+  if(typeof id!=='string'||!products.has(id)||used.has(id)||typeof station!=='string'||!Object.hasOwn(stations,station))invalid()
+  used.add(id)
+  return {id,station}
+ })
+ return {enabled:input.enabled,minutes,labels:names,routes}
+}
+
+// Called at queue creation, never on a read. Preserve assignments on settlement retries.
+export function routeKitchenTicket(site,order){
+ const config=site.kitchenRouting
+ if(config?.enabled!==true||!Array.isArray(config.routes)||order.kitchenWork||order.kind!=='order'||
+    !order.queueNumber||order.kitchenStatus!=='received'||!['paid','paid_in_person'].includes(order.paymentStatus)||
+    !Array.isArray(order.items)||!order.items.length||order.siteId!==site.siteId||order.source==='booking_balance')return order
+ const routes=new Map()
+ for(const row of config.routes){
+  if(typeof row?.id==='string'&&typeof row.station==='string'&&Object.hasOwn(stations,row.station))routes.set(row.id,row.station)
+ }
+ return {...order,kitchenWork:{version:1,lines:order.items.map(item=>({station:routes.get(item?.id)||'kitchen',state:'received'}))}}
+}

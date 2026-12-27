@@ -1,3 +1,4 @@
+import {normalizeKitchenRouting} from '../../shared/kitchen-stations.mjs'
 import {normalizeFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {assertBusinessEnrollment} from '../lib/mfa-security.mjs';
 import {updateCarousels} from '../../shared/page-carousels.mjs';
@@ -22,7 +23,7 @@ import { clientAssetStore, clientCommerceStore, clientSiteStore, patchClientSite
 import { cleanText, validEmail } from "../lib/platform-utils.mjs";
 import { normalizeTaxConfig } from "../lib/webfactory-v3-domain.mjs";
 
-const allowedSections = new Set(["slug", "business", "design", "features", "catalog", "employees", "hours", "paymentRules", "settings", "taxConfig", "members", "reviewSettings", "music", "teamBooking"]);
+const allowedSections = new Set(["slug", "business", "design", "features", "catalog", "employees", "hours", "paymentRules", "settings", "taxConfig", "members", "reviewSettings", "music", "teamBooking", "kitchenRouting"]);
 
 function color(value, fallback) {
   const result = cleanText(value, 20);
@@ -197,6 +198,10 @@ export function normalizeClientSection(site, section, incoming, user, membership
       throw Object.assign(new Error("An active WebFactory subscription is required to redesign this website."), { status: 403 });
     }
 
+    if(section==='kitchenRouting'){
+      if(membership?.role!=='owner')throw Object.assign(new Error('Owner required.'),{status:403})
+      return normalizeKitchenRouting(site,incoming)
+    }
     let value;
     if (section === "business") {
       value = sanitizeBusiness(payload.value, site.business);

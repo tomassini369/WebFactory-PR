@@ -1,3 +1,4 @@
+import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {applyBookingBalance} from '../lib/kiosk-bookings.mjs';
 import { releaseInventory } from '../lib/inventory-reservations.mjs';
 import { findStockReservation } from '../lib/inventory-archive.mjs';
@@ -81,6 +82,7 @@ export async function finalizeStripeCheckout({session = {}, account, created, co
     const foodBusiness = /restaurant|food|catering|bakery|cafe|coffee|comida|alimento|panader|cafeter|restaurante/i.test(`${site.business?.category || ""} ${site.business?.name || ""}`);
     record = { ...record, inventoryProtocol:1, paymentStatus: "paid", status: "confirmed", stripePaymentIntentId: session.payment_intent || "", paidAt, updatedAt: paidAt,
       ...(record.kind === "order" && record.source !== "booking_balance" && foodBusiness ? { kitchenStatus: "received", queueNumber: `Q${Date.parse(paidAt)}` } : {}) };
+      record=routeKitchenTicket(site,record);
     await clientCommerceStore().setJSON(key, record);
   }
 

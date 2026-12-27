@@ -1,4 +1,4 @@
-import {assertKitchenReady,updateKitchen,kitchenDay} from '../../shared/kitchen-stations.mjs'
+import {assertKitchenReady,updateKitchen,kitchenDay,routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {updateStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import {stripeClient} from '../lib/reserved-stripe-checkout.mjs';
 import {finalizeStripeCheckout} from './stripe-connect-webhook.mjs';
@@ -178,6 +178,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       if (kind === "orders" && /restaurant|food|catering|bakery|cafe|coffee|comida|alimento|panader|cafeter|restaurante/i.test(`${site.business?.category || ""} ${site.business?.name || ""}`)) {
         record.kitchenStatus = "received";
         record.queueNumber = `Q${Date.parse(record.paidAt)}`;
+        record=routeKitchenTicket(site,record);
       }
     } else if (payload.action === "confirm" && kind === "bookings") {
       if (record.status !== "confirmed") throw Object.assign(new Error("Only existing confirmed bookings may acknowledge attendance."),{status:409});

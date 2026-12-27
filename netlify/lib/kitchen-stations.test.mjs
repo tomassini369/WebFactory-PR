@@ -71,3 +71,37 @@ test('Kitchen rejects stale edits, invalid stations, invalid line IDs and unassi
 test('Whole ticket updates remain compatible when stations are not in use',()=>{
  assert.equal(updateKitchen({kitchenStatus:'preparing'},{kitchenStatus:'completed'}).kitchenStatus,'completed')
 })
+
+import {normalizeClientSection} from '../functions/client-admin.mjs'
+import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
+import {employeeSiteView} from './commercial-access.mjs'
+const shop={siteId:'west',catalog:[{id:'coffee',type:'product'},{id:'consult',type:'service'}]}
+const rules={enabled:true,minutes:12,labels:{drinks:'Café'},routes:[{id:'coffee',station:'drinks'}]}
+const normalize=(config,role='owner')=>normalizeClientSection(shop,'kitchenRouting',config,{}, {role})
+test('only owners can set kitchen rules for products in their own catalog',()=>{
+ assert.throws(()=>normalize(rules,'employee'),{status:403})
+ for(const invalid of [{minutes:-5},{minutes:241},{labels:{bar:'Kitchen'}},{labels:{drinks:'Barra'}},{labels:{a:'Cafe'}},
+   {routes:[{id:'other-tenant',station:'bar'}]},{routes:[{id:'consult',station:'bar'}]},
+   {routes:[{id:'coffee',station:'constructor'}]},{routes:rules.routes.concat(rules.routes)}]){
+  assert.throws(()=>normalize({...rules,...invalid}),{status:400})
+ }
+ const site={...shop,kitchenRouting:normalize(rules)}
+ const view=permissions=>employeeSiteView(site,{role:'employee',permissions})
+ assert.equal(view({orders:true}).kitchenRouting,undefined)
+ assert.deepEqual(view({kitchen:true}).kitchenRouting,{minutes:12,labels:{drinks:'Café'}})
+})
+test('automatic routing is opt-in, local to each business and stable after payment retries and rule changes',()=>{
+ const site={...shop,kitchenRouting:normalize(rules)}
+ const ticket={siteId:shop.siteId,kind:'order',items:[{id:'coffee',quantity:2},{id:'meal'}],queueNumber:'Q1',kitchenStatus:'received',paymentStatus:'paid'}
+ for(const paymentStatus of ['paid','paid_in_person']){
+  const result=routeKitchenTicket(site,{...ticket,paymentStatus})
+  assert.deepEqual(result.kitchenWork.lines.map(l=>l.station),['drinks','kitchen'])
+  assert.equal(result.items,ticket.items)
+  assert.equal(routeKitchenTicket({...site,kitchenRouting:{...rules,routes:[]}},result),result)
+ }
+ for(const change of [{siteId:'east'},{paymentStatus:'due'},{kind:'booking'},{queueNumber:''},{source:'booking_balance'}]){
+  assert.equal(routeKitchenTicket(site,{...ticket,...change}).kitchenWork,undefined)
+ }
+ assert.equal(routeKitchenTicket(shop,ticket),ticket)
+ assert.equal(routeKitchenTicket({...shop,kitchenRouting:{...rules,enabled:false}},ticket),ticket)
+})

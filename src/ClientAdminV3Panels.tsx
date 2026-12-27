@@ -1,4 +1,5 @@
-import {kitchenDay,stations,type KitchenWork,type KitchenEdit} from '../shared/kitchen-stations.mjs'
+import KitchenRoutingEditor,{type KitchenProduct} from './KitchenRoutingEditor'
+import {kitchenDay,stations,type KitchenWork,type KitchenRouting,type KitchenEdit} from '../shared/kitchen-stations.mjs'
 import './kitchen-stations.css'
 import {RecordFilters,recordLabel,useRecordFilters} from './RecordFilters'
 import DirectionsSheet from './DirectionsSheet'
@@ -57,7 +58,7 @@ export function TransactionPanel({records,kind,lang,onAction,busy,timeZone='Amer
  {!record.balanceAttempt&&record.paymentStatus==='due'&&(kind==='booking'||record.source==='in_person_order')&&!['cancelled','failed','refunded'].includes(record.status)&&<button disabled={busy} onClick={()=>onAction(record,'mark_paid')}>{es?'Marcar pagado':'Mark paid'}</button>}{record.source==='in_person_order'&&record.paymentStatus==='paid_in_person'&&record.status==='processing'&&<button disabled={busy} onClick={()=>onAction(record,'mark_paid')}>{es?'Recuperar registros de pago':'Recover payment records'}</button>}{record.source==='in_person_order'&&record.paymentStatus==='due'&&<button disabled={busy} onClick={()=>onAction(record,'cancel_in_person')}>{es?'Cancelar orden sin cobrar':'Cancel unpaid order'}</button>}{!record.inventoryNeedsReview&&record.status!=='processing'&&(['paid','paid_in_person'].includes(record.paymentStatus)||record.balancePaymentStatus==='paid')&&!['completed','refunded'].includes(record.status)&&<button disabled={busy} onClick={()=>onAction(record,'complete')}>{es?'Completar':'Complete'}</button>}{record.paymentProvider!=='ath_movil'&&record.paymentStatus==='paid'&&Number(record.refundedAmount||0)<Number(record.amountTotal||0)&&<button disabled={busy} onClick={()=>onAction(record,'refund')}>{record.refundedAmount?(es?'Reembolsar restante':'Refund remaining'):(es?'Reembolsar':'Refund')}</button>}{kind==='booking'&&record.status!=='cancelled'&&record.status!=='completed'&&<button disabled={busy||Boolean(record.balanceAttempt&&record.balancePaymentStatus!=='paid')} onClick={()=>onAction(record,'cancel')}>{es?'Cancelar':'Cancel'}</button>}</nav></article>)}</div></div></PortalPanel>
 }
 
-export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='America/Puerto_Rico',previousShift,onShift}:{previousShift:boolean;onShift:(previous:boolean)=>void;records:Transaction[];lang:Language;onStatus:(r:Transaction,status:string|KitchenEdit)=>void;busy:boolean;locations?:Array<{id:string;name:string}>;timeZone?:string}){
+export function KitchenPanel({config,catalog,saveRouting,records,lang,onStatus,busy,locations=[],timeZone='America/Puerto_Rico',previousShift,onShift}:{config?:KitchenRouting;catalog:KitchenProduct[];saveRouting?:(value:KitchenRouting)=>void;previousShift:boolean;onShift:(previous:boolean)=>void;records:Transaction[];lang:Language;onStatus:(r:Transaction,status:string|KitchenEdit)=>void;busy:boolean;locations?:Array<{id:string;name:string}>;timeZone?:string}){
   const es=lang==='es';const labels:Record<string,string>=es?{received:'Recibida',preparing:'Preparando',ready:'Lista',completed:'Entregada'}:{received:'Received',preparing:'Preparing',ready:'Ready',completed:'Completed'}
   const [locationId,setLocationId]=useState('all')
   const dayFormat=useMemo(()=>new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}),[timeZone])
@@ -79,12 +80,14 @@ export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='
     return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick)}
   },[])
   const t=(spanish:string,english:string)=>es?spanish:english
-  const options=Object.entries(stations).map(([key,label])=><option key={key} value={key}>{label[es?0:1]}</option>)
+  const minutes=config?.minutes??15
+  const options=Object.entries(stations).map(([key,label])=><option key={key} value={key}>{config?.labels[key]||label[es?0:1]}</option>)
   const tickets=rows.filter(r=>station==='all'||(station==='dispatch'?r.kitchenStatus==='ready':r.kitchenStatus!=='completed'&&r.kitchenWork?.lines.some(l=>l.station===station)))
   const age=(r:Transaction)=>Math.max(0,Math.floor((now-Date.parse(r.paidAt||r.createdAt))/60000))
-  const late=tickets.filter(r=>!['completed','ready'].includes(r.kitchenStatus||'received')&&age(r)>=15).length
+  const late=tickets.filter(r=>!['completed','ready'].includes(r.kitchenStatus||'received')&&age(r)>=minutes).length
   return <PortalPanel className="ca-panel wf-kds" data-training="kitchen" solidWhenExpanded>
     <header><h2>{t('Pantalla de cocina','Kitchen display')}</h2><p>{previousShift?t('Órdenes de ayer pendientes de despacho.','Yesterday’s orders awaiting dispatch.'):t('Órdenes pagadas de hoy, por hora de confirmación.','Today’s paid orders, oldest first.')}</p></header>
+    {saveRouting&&<KitchenRoutingEditor key={JSON.stringify(config)} es={es} busy={busy} config={config} catalog={catalog} save={saveRouting}/>}
     <div className="kds-filters">
       {!practice&&<label>{t('Día','Day')}<select disabled={busy} value={previousShift?'previous':'today'} onChange={e=>{setStation('all');onShift(e.target.value==='previous')}}>
         <option value="today">{t('Hoy','Today')}</option>
@@ -96,11 +99,11 @@ export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='
         <option value="dispatch">{t('Listas para despacho','Ready for dispatch')}</option>
       </select></label>}
     </div>
-    <p role="status">{t('Turnos','Tickets')} · {tickets.length}{late>0&&<strong> · {t('En espera 15 min o más','Waiting 15 min or longer')} · {late}</strong>}</p>
+    <p role="status">{t('Turnos','Tickets')} · {tickets.length}{late>0&&<strong> · {t('En espera '+minutes+' min o más','Waiting '+minutes+' min or longer')} · {late}</strong>}</p>
     <div className="kds-grid">{tickets.length===0&&<p>{t('No hay órdenes para esta vista.','No orders in this view.')}</p>}
       {tickets.map(r=>{
         const state=r.kitchenStatus||'received',work=r.kitchenWork
-        const dispatched=state==='completed',waiting=!dispatched&&state!=='ready'&&age(r)>=15
+        const dispatched=state==='completed',waiting=!dispatched&&state!=='ready'&&age(r)>=minutes
         const edit=(action:KitchenEdit['action'],index?:number,to?:string)=>onStatus(r,{action,index,station:to,version:work?.version??0,expected:state})
         return <article key={r.transactionId} data-state={state}>
           <header><strong>{r.queueNumber} · {r.locationName||t('Local principal','Main location')}</strong>
@@ -112,7 +115,7 @@ export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='
             return <div className="kds-line" key={index}>
               <strong>{item.quantity!=null?item.quantity+' × ':''}{item.name}</strong>
               {line&&<>
-                <span>{stations[line.station]?.[es?0:1]} · {labels[line.state]}</span>
+                <span>{config?.labels[line.station]||stations[line.station]?.[es?0:1]} · {labels[line.state]}</span>
                 {!dispatched&&station!=='dispatch'&&<>
                   {line.state!=='ready'&&<select aria-label={t('Estación para ','Station for ')+item.name+' · '+(index+1)} value={line.station} disabled={busy} onChange={e=>edit('assign',index,e.target.value)}>{options}</select>}
                   <button type="button" disabled={busy} onClick={()=>edit(line.state==='ready'?'reopen':'advance',index)}>

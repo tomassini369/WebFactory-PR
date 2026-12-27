@@ -18,7 +18,13 @@ async function fixtures(page,state,lang){
   if(name==='portal-session'){if(req.method()==='POST')assert.equal(req.postDataJSON().action,'refresh');data={ok:true,user:{id:'audit-owner',email:'audit@example.invalid',mfa:{required:false}}}}
   else if(name==='client-admin'){
    if(req.method()==='PATCH'){
-    const input=req.postDataJSON();assert.equal(input.section,'hours');assert.equal(input.siteId,state.site.siteId);assert.equal(input.revision,state.site.revision);
+    const input=req.postDataJSON();if(input.section==='kitchenRouting'){
+      assert.equal(input.siteId,state.site.siteId);assert.equal(input.revision,state.site.revision)
+      const kitchenRouting=normalizeClientSection(state.site,input.section,input.value,{id:'audit-owner'},{role:'owner'})
+      state.site={...state.site,kitchenRouting,revision:state.site.revision+1}
+      return route.fulfill({json:{ok:true,site:state.site}})
+    }
+    assert.equal(input.section,'hours');assert.equal(input.siteId,state.site.siteId);assert.equal(input.revision,state.site.revision);
     const hours=normalizeClientSection(state.site,'hours',input.value,{id:'audit-owner'},{role:'owner'});state.saved.push(structuredClone(hours));state.site={...state.site,hours,revision:state.site.revision+1};data={ok:true,site:state.site};
    }else{
     assert.equal(req.method(),'GET');const detail=url.searchParams.has('siteId');if(detail)state.detailReads++;else state.listReads++;
@@ -76,6 +82,7 @@ try{
     const records=['José García','Renée Ortiz','Alex Longlastnameeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'].map((name,i)=>({kind:'order',createdAt:start,transactionId:'id-'+i,customer:{name},paymentStatus:i===1?'due':'paid',status:i===0?'completed':'confirmed',amountTotal:4000,items:[{name:'Service '+i,quantity:2}]}))
     const bookings=records.map((r,i)=>({...r,kind:'booking',bookingCode:'REF'+i,transactionId:'appt-'+i,start,employeeId:'emp',calendarToken:'isolated-fixture'}))
     state.site.business.category='Restaurant'
+    state.site.catalog=[{id:'coffee',name:'Coffee',type:'product',active:true,price:3}]
     records.forEach((r,i)=>{r.queueNumber='Q'+i;r.paidAt=new Date().toISOString()})
     state.site.employees=[{id:'emp',name:'Owner',active:true}]
     for(const name of ['client-commerce-admin','client-booking-agenda'])await page.route('**/.netlify/functions/'+name+'**',route=>{reads++;assert.equal(route.request().method(),'GET');return route.fulfill({json:{ok:true,orders:records,bookings}})})
@@ -169,6 +176,16 @@ try{
     await kds.locator('.kds-filters select').first().selectOption('previous')
     await kds.getByText(/Y7 ·/).waitFor()
     assert.equal(await tickets.count(),1)
+    const settings=kds.locator('.kds-config')
+    await settings.locator(':scope>summary').click()
+    await settings.locator('input[name=enabled]').check()
+    await settings.locator('input[name=minutes]').fill('12')
+    await settings.locator('details summary').click()
+    await settings.locator('input[placeholder="'+(es?'Bebidas':'Drinks')+'"]').fill('Café')
+    await settings.locator('select[name=product-0]').selectOption('drinks')
+    await settings.locator('button[type=submit]').click()
+    await filter.locator('option[value=drinks]').filter({hasText:'Café'}).waitFor({state:'attached'})
+    assert.deepEqual(state.site.kitchenRouting,{enabled:true,minutes:12,labels:{drinks:'Café'},routes:[{id:'coffee',station:'drinks'}]})
     console.log('PASS local order and agenda filters, selection reset and appointment detail',engine,lang)
    }
    console.log('PASS access errors/retry, seven-day hours, labels, explicit save and reload',engine,width,theme,lang);
