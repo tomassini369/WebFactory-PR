@@ -4,7 +4,7 @@
 .wf-kds .kds-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
 .wf-kds .kds-grid article {
  display:grid;gap:12px;min-width:0;padding:16px;border-radius:18px;
- background:color-mix(in srgb,currentColor 5%,transparent);
+ background:var(--pg-solid,Canvas);color:var(--pg-text,CanvasText);
  border:1px solid color-mix(in srgb,currentColor 22%,transparent);
  overflow-wrap:anywhere
 }

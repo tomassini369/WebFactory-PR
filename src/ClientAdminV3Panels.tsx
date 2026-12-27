@@ -110,7 +110,7 @@ export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='
             const line=work?.lines[index]
             if(line&&station!=='all'&&station!=='dispatch'&&line.station!==station)return null
             return <div className="kds-line" key={index}>
-              <strong>{item.quantity} × {item.name}</strong>
+              <strong>{item.quantity!=null?item.quantity+' × ':''}{item.name}</strong>
               {line&&<>
                 <span>{stations[line.station]?.[es?0:1]} · {labels[line.state]}</span>
                 {!dispatched&&station!=='dispatch'&&<>
