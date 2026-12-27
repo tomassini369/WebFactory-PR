@@ -291,7 +291,7 @@ export default function Workspace(p) {
           <>
             <style>{css}</style>
             <style>{menuCss}</style>
-            <div className="g-app" style={{ ...skin, zoom: scale }}>
+            <div className="g-app" data-motion={prefs.motion > 0 ? undefined : "none"} style={{ ...skin, zoom: scale }}>
               <Background src={wallpaper} />
               <header className="g-topbar">
                 <div className="g-topbar__side">

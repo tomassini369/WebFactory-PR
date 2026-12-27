@@ -149,6 +149,14 @@ try{
    await checkWorkspaceTargets(page)
    await checkCalendarAndDetails(page)
    await checkModuleSearch(page,lang)
+   const bars=page.locator('.pcard .g-progress')
+   assert.equal(await bars.count(),3)
+   assert(await bars.evaluateAll(nodes=>nodes.every(bar=>{
+    const fill=bar.querySelector('.g-progress__fill')
+    const percent=100*fill.getBoundingClientRect().width/bar.getBoundingClientRect().width
+    return Math.abs(percent-Number(bar.getAttribute('aria-valuenow')))<0.5 &&
+     getComputedStyle(fill).animationDuration==='0s' && getComputedStyle(fill).transitionDelay==='0s'
+   })),'Reduced motion displays each indicator at its final value without delay')
    if(path==='/webfactory-admin' && [320,768,1440].includes(width)){
     await selectPortalSection(page,lang==='es'?'Clientes':'Clients')
     const search=page.locator('.wf-directory .wfa-search')
