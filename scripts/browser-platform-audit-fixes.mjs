@@ -165,6 +165,15 @@ try{
    await factoryTurn(page,'Synthetic fixture describing all business requirements.',firstReply);
    await factoryTurn(page,'Verify the invitation remains unchanged.',secondReply);
    assert.equal(aiCalls,2);
+   const areaEditor=page.locator('.factory-coverage')
+   await areaEditor.locator(':scope>summary').click()
+   await areaEditor.locator('select').selectOption('mobile')
+   await areaEditor.locator(':scope>summary').click()
+   await page.getByRole('button',{name:es?'Revisar y finalizar':'Review and finish',exact:true}).click()
+   assert(await areaEditor.locator('details[open] summary').evaluate(el=>document.activeElement===el))
+   await areaEditor.getByRole('searchbox').fill('bayamon')
+   await areaEditor.getByRole('checkbox',{name:'Bayamón'}).check()
+   await areaEditor.locator(':scope>summary').click()
    await page.getByRole('button',{name:es?'Configurar horario colectivo':'Set business-wide hours',exact:true}).click();
    const hours=page.locator('.factory-schedule');await hours.waitFor();
    await hours.getByRole('button',{name:es?'Lun–Sáb':'Mon–Sat',exact:true}).click();
@@ -184,6 +193,7 @@ try{
    assert(createPayload);assert.equal(createPayload.orderData.client.email,email);assert.deepEqual(createPayload.orderData.business.policies,policies);assert.equal(createPayload.orderData.team.length,1);
    assert.equal(createPayload.orderData.team[0].serviceIds[0],createPayload.orderData.catalog[0].id);
    assert.equal(createPayload[mode==='trial'?'trialInviteToken':'complimentaryInviteToken'],token);
+   assert.equal(createPayload.orderData.business.serviceMode,'mobile');assert.deepEqual(createPayload.orderData.business.serviceMunicipalities,['Bayamón']);
    assert.equal(createPayload.orderData.hours.Lunes.open,'09:30');assert.equal(createPayload.orderData.hours.Domingo.enabled,false);
    await page.reload();await page.getByRole('heading',{name:es?'Completa tu registro':'Complete your registration',exact:true}).waitFor();
    assert.equal(await page.locator('input[name=email]').inputValue(),email);assert(await page.locator('input[name=email]').getAttribute('readonly')!==null);

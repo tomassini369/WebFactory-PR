@@ -1,3 +1,4 @@
+import {missingServiceArea} from '../shared/service-mode.mjs'
 import {ServiceCoverage} from './ServiceCoverage'
 import {useEffect,useRef,useState,type Dispatch,type SetStateAction,type ReactNode} from 'react'
 import {applyFactoryProposal,type Proposal} from './BuilderAiAssistant'
@@ -71,6 +72,20 @@ type ReviewProps={language:Lang;prepareAssets:()=>Promise<BuilderState>;onBack:(
 type Props={state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Lang;lockedEmail:boolean;blocked:boolean;upload:(file:File,id:string)=>Promise<BuilderAsset>;preview:ReactNode;previewControls:ReactNode;renderReview:(props:ReviewProps)=>ReactNode;notice?:ReactNode;markSessionEnded?:()=>void}
 export default function FactoryConversation({state,setState,lang,lockedEmail,blocked,upload,preview,previewControls,renderReview,notice,markSessionEnded}:Props){
  const fetch=useWorkspaceFetch()
+ const coverageEditor=useRef<HTMLDetailsElement>(null)
+ function reviewBusiness(){
+  const editor=coverageEditor.current
+  if(editor&&missingServiceArea(state.business)){
+   editor.open=true
+   const towns=editor.querySelector('details')
+   if(towns)towns.open=true
+   const target=towns?.querySelector('summary')||editor.querySelector('summary')
+   target?.focus({preventScroll:true})
+   target?.scrollIntoView({block:'center'})
+   return
+  }
+  setReview(true)
+ }
  const host=useRef<HTMLDivElement>(null), composer=useRef<VsPrompt|null>(null), bottom=useRef<HTMLDivElement>(null)
  const [messages,setMessages]=useState<Message[]>([])
  const [language,setLanguage]=useState<Lang>(lang)
@@ -244,7 +259,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
        return true
       }}/>
      )}</div>}
-     {state.business.name&&!review&&<details className="factory-coverage"><summary>{t('Modalidad y cobertura','Service mode and coverage')}</summary>
+     {state.business.name&&!review&&<details ref={coverageEditor} className="factory-coverage"><summary>{t('Modalidad y cobertura','Service mode and coverage')}</summary>
       <fieldset disabled={busy}><ServiceCoverage lang={lang} value={state.business} onChange={fields=>apply({...state,business:{...state.business,...fields}})}/></fieldset>
      </details>}
      {state.features.bookings&&state.business.name&&!review?<div className="factory-attachments">
@@ -257,7 +272,7 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
      {review&&<div className="factory-review">{renderReview({language,prepareAssets,onBack:()=>{if(!finalizing)setReview(false)},onFinalizing:setFinalizing,onCreated:()=>{finished.current=true;markSessionEnded?.()}})}</div>}
      <div ref={bottom} className="factory-scroll-end"/>
     </div>
-    <div className="factory-composer"><div className="factory-actions"><FactoryActionButton disabled={!undo.current.length||busy||review} onClick={undoLast}>{t('Deshacer','Undo')}</FactoryActionButton>{review?<FactoryActionButton disabled={finalizing} onClick={()=>setReview(false)}>{t('Volver al chat','Back to chat')}</FactoryActionButton>:<FactoryActionButton primary disabled={busy||blocked||!state.business.name} onClick={()=>setReview(true)}>{t('Revisar y finalizar','Review and finish')}</FactoryActionButton>}</div>
+    <div className="factory-composer"><div className="factory-actions"><FactoryActionButton disabled={!undo.current.length||busy||review} onClick={undoLast}>{t('Deshacer','Undo')}</FactoryActionButton>{review?<FactoryActionButton disabled={finalizing} onClick={()=>setReview(false)}>{t('Volver al chat','Back to chat')}</FactoryActionButton>:<FactoryActionButton primary disabled={busy||blocked||!state.business.name} onClick={reviewBusiness}>{t('Revisar y finalizar','Review and finish')}</FactoryActionButton>}</div>
      <div ref={host}/><small>{questions.length?t('Quedan datos por confirmar.','Some details remain to be confirmed.'):t('Sesión temporal: si sales o refrescas, se descarta. Las conexiones se completan en el portal.','Temporary session: leaving or refreshing discards it. Connect accounts in the portal.')}</small>
     </div>
    </section>

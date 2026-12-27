@@ -1,5 +1,5 @@
 import {ServiceCoverage} from './ServiceCoverage'
-import {withoutStorefront} from '../shared/service-mode.mjs'
+import {missingServiceArea,withoutStorefront} from '../shared/service-mode.mjs'
 import {uploadProgressFetch,type UploadProgress} from './upload-progress'
 import LiquidFileInput from './LiquidFileInput'
 import type {NativeTemplateComposition} from '../shared/template-composition.mjs'
@@ -1035,7 +1035,8 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const customerReady = Boolean(state.business.name.trim() && state.business.contactName.trim() && emailValid)
   const paymentReady = Object.values(state.payments.methods).some(Boolean)
   const selectedTemplate = templateConfigs.find((template)=>template.slug===state.design.templateSlug)
-  const canCheckout = Boolean(!practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady)
+  const coverageReady=!missingServiceArea(state.business)
+  const canCheckout = Boolean(coverageReady && !practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady)
 
   const startCheckout = async () => {
     if (practice || !canCheckout) return
@@ -1111,6 +1112,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
       {!customerReady && <div className="wf-checkout-warning">{lang==='es'?'Completa el nombre del cliente, nombre del negocio y un email válido.':'Enter the customer name, business name, and a valid email.'}</div>}
       {!state.business.slug.trim() && <div className="wf-checkout-warning">{lang==='es'?'Escoge el enlace preferido de tu website.':'Choose your preferred website link.'}</div>}
       {!paymentReady && <div className="wf-checkout-warning">{lang==='es'?'Selecciona al menos un método de pago para la página del negocio.':'Select at least one payment method for the business page.'}</div>}
+      {!coverageReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Selecciona al menos un municipio en la cobertura del negocio.':'Select at least one municipality in the business service area.'}</div>}
       {!bookingSetupReady && <div className="wf-checkout-warning" role="alert">{lang==='es'?'Asigna un profesional a cada servicio con cita en Equipo antes de activar las reservaciones.':'Assign a professional to each appointment service in Team before activating bookings.'}</div>}
       {!hoursReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Revisa los horarios: el cierre debe ser posterior a la apertura y cada empleado debe trabajar dentro del horario del negocio.':'Review the schedules: closing must follow opening, and employee hours must fit within business hours.'}</div>}
       {missingUpload && <div className="wf-checkout-warning">{lang==='es'?'Hay imágenes todavía sin guardar. Vuelve a cargarlas antes de crear tu acceso.':'Some images are not saved yet. Upload them again before creating your access.'}</div>}

@@ -21,3 +21,22 @@ export function serviceFields(input={},current={}){
   const coverage=mode==='local'?[]:mode==='online'&&(international||!towns?.length)?municipalities:towns||[]
   return {...(mode?{serviceMode:mode,internationalService:international}:{}),serviceMunicipalities:[...new Set(coverage)]}
 }
+
+// Keep the full list for discovery while showing one label on public cards.
+export function serviceCoverageLabel(b,es,compact=false){
+  const towns=b.serviceMunicipalities||[]
+  if(!towns.length)return ''
+  const online=b.serviceMode==='online'
+  const prefix=online?'Online':b.serviceMode==='mobile'||b.serviceMode==='hybrid'
+    ? (es?'A domicilio':'Home visits') : (es?'Cobertura':'Service area')
+  const area=online&&b.internationalService?(es?'Internacional':'Worldwide')
+    : towns.length===municipalities.length?(es?'Todo Puerto Rico':'All Puerto Rico')
+    : compact&&towns.length>3?towns.slice(0,2).join(', ')+(es?' y ':' and ')+(towns.length-2)+(es?' más':' more')
+    : towns.join(', ')
+  return prefix+' · '+area
+}
+
+export function missingServiceArea(b){
+  if(b.serviceMode==='online')return !b.internationalService&&b.serviceMunicipalities?.length===0
+  return (b.serviceMode==='mobile'||b.serviceMode==='hybrid')&&!b.serviceMunicipalities?.length
+}

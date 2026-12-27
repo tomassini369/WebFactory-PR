@@ -1,3 +1,4 @@
+import {startVisiblePolling} from './visible-polling'
 import {MerchantCheckoutBrand} from './CheckoutPresentation'
 import {useEffect,useState,type FormEvent} from 'react'
 import {requestJson,HttpError} from '../shared/http-client.mjs'
@@ -26,19 +27,29 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
   if(!returned)return
   const url=new URL(location.href);url.searchParams.delete('receipt');url.searchParams.delete('session_id');history.replaceState(history.state,'',url.pathname+url.search+url.hash)
   if(!/^[A-Za-z0-9_-]{32}$/.test(receiptToken)){setVerification('unverified');return}
-  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>,attempts=0
-  const poll=async()=>{
-   setVerification('checking')
+  let attempts=0,active=true
+  setVerification('checking')
+  const polling=startVisiblePolling(async signal=>{
    try{
-    const result=await requestJson('/.netlify/functions/public-buyer-receipt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:receiptToken,slug}),signal:controller.signal},{requireOk:true})
-    if(controller.signal.aborted)return
-    if(result.status==='ready'&&result.receipt){const state=result.receipt.paymentStatus;setVerification(state==='refunded'?'refunded':state==='partially_refunded'?'partial':['paid','paid_in_person'].includes(state)?'paid':'unverified');return}
-    if(result.status==='failed'){setVerification('failed');return}
-    if(result.status!=='pending'){setVerification('unverified');return}
-    setVerification('pending');if(++attempts<15)timer=setTimeout(()=>void poll(),2000)
-   }catch{if(!controller.signal.aborted)setVerification('unverified')}
-  }
-  void poll();return()=>{controller.abort();clearTimeout(timer)}
+    const result=await requestJson('/.netlify/functions/public-buyer-receipt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:receiptToken,slug}),signal},{requireOk:true})
+    if(!active||signal.aborted)return
+    if(result.status==='pending'){
+     setVerification('pending')
+     if(++attempts>=15)polling.stop()
+     return
+    }
+    if(result.status==='ready'&&result.receipt){
+     const state=result.receipt.paymentStatus
+     setVerification(state==='refunded'?'refunded':state==='partially_refunded'?'partial':['paid','paid_in_person'].includes(state)?'paid':'unverified')
+    }else setVerification(result.status==='failed'?'failed':'unverified')
+    polling.stop()
+   }catch{
+    if(!active||navigator.onLine===false)return
+    setVerification('unverified')
+    polling.stop()
+   }
+  },2000,{timeoutMs:15000})
+  return()=>{active=false;polling.stop()}
  },[slug,receiptToken,returned,retryReceipt])
  const submit=async(event:FormEvent)=>{
   event.preventDefault();if(busy)return;setBusy(true);setError('')
