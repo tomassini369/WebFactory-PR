@@ -215,5 +215,5 @@ html:not([data-wf-theme=light]) .wf-map-fullscreen .maplibregl-ctrl-icon{filter:
  .wf-explore-results:has(.wf-service-modes) .wf-directory-map:has(.wf-coverage-card){min-height:284px}
 }
 @media(max-height:740px) {
- .wf-directory-map-box .wf-coverage-badge{top:4px;bottom:auto;padding:3px 8px;font-size:.75rem}
+ .wf-directory-map-stage > .wf-coverage-badge{top:4px;bottom:auto;padding:3px 8px;font-size:.75rem}
 }
