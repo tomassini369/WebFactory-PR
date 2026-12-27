@@ -2693,3 +2693,14 @@ dialog.gd-navigation [aria-current=page] {
   box-shadow: inset 0 0 0 1px currentColor;
 }
 dialog :is(button, input, a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Touch browsers can retain :hover after a tap. Keep keyboard hints. */
+.g-dock__item[data-tip]::after {
+  width: max-content;
+  box-sizing: border-box;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+@media (hover: none), (pointer: coarse) {
+  .g-dock__item[data-tip]:not(:focus-visible)::after { content: none; }
+}

@@ -221,7 +221,8 @@ export class UploadEngine {
   useFile(file) {
     const name = file?.name ?? ''
     this.file = { name, blob: file, real: Boolean(file) }
-    const kind = describe(file ? name : 'illustration.pdf')
+    const sample = this.root.dataset.imagesOnly === 'true' ? 'photo.jpg' : 'illustration.pdf'
+    const kind = describe(file ? name : sample)
     this.$.badge.setAttribute('fill', kind.colour)
     this.$.badgeText.textContent = kind.label
     this.$.name.textContent = name

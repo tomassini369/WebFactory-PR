@@ -18,7 +18,7 @@ try {
   await page.route('**/.netlify/functions/**',async route=>{
    const request=route.request(),url=new URL(request.url()),name=url.pathname.split('/').at(-1)
    let payload={ok:true}
-   if(name==='portal-session')payload={ok:true,user:{id:'menu-fixture-user',email:'menu@example.invalid',mfa:{required:false}}}
+   if(name==='portal-session')payload={ok:true,user:{id:'menu-fixture-user',email:'menu@example.invalid',mfa:{required:false,enrolled:false}}}
    else if(name==='client-admin') {
     if(request.method()==='PATCH') {
      const body=request.postDataJSON();assert.equal(body.siteId,site.siteId);assert.equal(body.section,'business');assert.equal(body.value.name,site.business.name);assert.equal(body.value.phone,site.business.phone)
@@ -37,6 +37,13 @@ try {
   const select=name=>selectPortalSection(page,name)
   await select(lang==='es'?'Sucursales':'Locations')
   const work=page.locator('.gd-client-work')
+  const notice=work.locator('.ca-help-card[role=status]')
+  await notice.waitFor()
+  assert(await notice.evaluate(card=>{
+   const copy=card.querySelector('strong').parentElement
+   const action=copy.querySelector('button')
+   return copy.clientWidth>=card.clientWidth*0.7 && action.offsetWidth>action.offsetHeight && action.offsetHeight>=44
+  }),'The pending 2FA notice uses the full row and keeps its action readable')
   await work.getByRole('button',{name:lang==='es'?'+ Añadir sucursal':'+ Add location',exact:true}).click()
   await work.getByLabel(lang==='es'?'Nombre':'Name',{exact:true}).fill('Branch fixture')
   await work.getByLabel(lang==='es'?'Dirección':'Address',{exact:true}).fill('Test address')

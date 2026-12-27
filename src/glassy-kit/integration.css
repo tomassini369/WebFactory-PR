@@ -318,3 +318,49 @@ html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
   .wf-original-workspace .gd-content .wf-directory > header > div { padding-inline-end: 52px; }
   .wf-original-workspace .gd-content .wf-directory .wfa-search { width: 100%; }
 }
+
+/* Notices without a leading icon must not inherit the icon column. */
+.wf-original-workspace .gd-content .ca-help-card > div:only-child {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.wf-original-workspace .gd-content .ca-help-card[role=status] button {
+  margin-top: 8px;
+  min-height: max(45px, calc(45px / var(--ui-scale, 1)));
+}
+.wf-original-workspace .gd-content [data-training="team-member"] fieldset > label:has(> .wf-liquid-upload-wrap) {
+  flex: 1 0 100%;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+html body #root .gd-root .wf-original-workspace .gd-content .ca-booking-calendar .bp-views {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+html body #root .gd-root .wf-original-workspace .gd-content .ca-booking-calendar .bp-views button {
+  min-height: max(45px, calc(45px / var(--ui-scale, 1)));
+  white-space: nowrap !important;
+  padding-inline: 6px !important;
+}
+@media (max-width: 560px) {
+  html body #root .gd-root .wf-original-workspace .gd-content .ca-booking-calendar .bp-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.wf-original-workspace .gd-content .wf-directory .wfa-table-wrap td > span:not(.wfa-badge) {
+  color: inherit;
+  opacity: 1;
+}
+.wf-original-workspace .gd-content .wf-directory .wfa-table-wrap td > .wfa-badge {
+  width: fit-content;
+}
+.wf-original-workspace[data-theme="dark"] .gd-content .wf-directory .wfa-table-wrap tbody tr {
+  background-color: rgb(16 17 21 / 78%);
+  color: #fafafa;
+}
+.wf-original-workspace[data-theme="light"] .gd-content .wf-directory .wfa-table-wrap tbody tr {
+  background-color: rgb(255 255 255 / 82%);
+  color: #202024;
+}
