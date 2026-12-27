@@ -2663,9 +2663,16 @@ dialog.gd-navigation { padding-top: 0; scroll-padding-top: 12px; }
   .gd-menu-header { position: sticky; top: 0; }
   dialog.gd-navigation { scroll-padding-top: 148px; }
 }
+/* Keep the native dialog's controls stationary while it opens. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog.gd-navigation.wf-dropdown-dialog[open]:not([data-wf-menu-motion=off]) {
+    animation: g-fade-in 100ms ease-out;
+  }
+}
 dialog.gd-navigation input[type=search] {
   font-size: max(16px, 1rem);
-  min-height: max(44px, calc(44px / var(--ui-scale, 1)));
+  /* One extra pixel absorbs fractional zoom rounding in WebKit. */
+  min-height: max(45px, calc(45px / var(--ui-scale, 1)));
 }
 dialog.gd-navigation section .ov-row {
   display: grid;

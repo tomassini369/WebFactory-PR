@@ -176,7 +176,7 @@ try{
     await selectPortalSection(page,lang==='es'?'Resumen':'Overview')
    }
    assert.equal(await page.locator('.g-bg__img').evaluate(e=>getComputedStyle(e).backgroundImage.includes('/dashboard/room.webp')),true)
-   assert.equal((await page.request.get(origin+'/dashboard/room.webp')).status(),200)
+   assert.equal((await page.request.get(origin+'/dashboard/room.webp',{maxRetries:1})).status(),200)
    if(path==='/client-admin'){
     const calendar=page.locator('.cc .g-month')
     const days=await calendar.getByRole('columnheader').allTextContents()

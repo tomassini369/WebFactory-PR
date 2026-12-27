@@ -832,7 +832,10 @@ export default function Workspace(p) {
                 data-wf-menu-motion={prefs.motion>0?undefined:"off"}
                 aria-label={tr("All modules", "Todos los módulos")}
                 onCancel={() => p.onExpandedChange(false)}
-                onClose={() => p.onExpandedChange(false)}
+                onClose={(event) => {
+                  // A queued close event can arrive after a rapid reopen.
+                  if (!event.currentTarget.open) p.onExpandedChange(false);
+                }}
               >
                 <div className="gd-menu-header">
                   <div className="g-pop-head">
