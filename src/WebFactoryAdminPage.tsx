@@ -191,16 +191,20 @@ export default function WebFactoryAdminPage(){
 }
 
 function ClientTable({clients,lang,onShowQr,onRevoke,revoking,onDelete,deleting}:{clients:ClientRow[];lang:Language;onShowQr?:(client:ClientRow)=>void;onRevoke?:(client:ClientRow)=>void;revoking?:string;onDelete?:(client:ClientRow)=>void;deleting?:string}){
+  const [expanded,setExpanded]=useState<string|null>(null)
   const columns=lang==='es'
     ? ['Negocio','Estado','Plantilla','Plan','Integraciones','Contenido','Actualizado','Acciones']
     : ['Business','Status','Template','Plan','Integrations','Content','Updated','Actions']
   return <div className="wfa-table-wrap" role="region" tabIndex={0} aria-label={lang==='es'?'Directorio de clientes':'Client directory'}>
     <table role="table"><thead role="rowgroup"><tr role="row">{columns.map(label=><th role="columnheader" scope="col" key={label}>{label}</th>)}</tr></thead>
-    <tbody role="rowgroup">{clients.map(client=>{const complimentary=client.billingModel==='complimentary';const planLabel=complimentary?(lang==='es'?'Acceso gratuito':'Complimentary access'):(lang==='es'?'Suscripción':'Subscription');return <tr role="row" key={client.siteId} tabIndex={-1} data-notice-id={client.siteId}>
+    <tbody role="rowgroup">{clients.map(client=>{const complimentary=client.billingModel==='complimentary';const planLabel=complimentary?(lang==='es'?'Acceso gratuito':'Complimentary access'):(lang==='es'?'Suscripción':'Subscription');return <tr role="row" key={client.siteId} tabIndex={-1} data-notice-id={client.siteId} data-expanded={expanded===client.siteId}>
       <td role="cell"><span className="wf-cell-label" aria-hidden="true">{columns[0]}</span><strong>{client.businessName}</strong><span>{client.ownerEmail||client.slug}</span></td>
       <td role="cell"><span className="wf-cell-label" aria-hidden="true">{columns[1]}</span><Badge value={client.status}/></td>
       <td role="cell"><span className="wf-cell-label" aria-hidden="true">{columns[2]}</span><strong>{client.templateMode==='template_base'?(client.templateName||'Template'):'Custom'}</strong><span>{client.templateCategory||''}</span>{client.templatePath&&<a href={client.templatePath} target="_blank">{lang==='es'?'Ver Template':'View Template'} ↗</a>}</td>
-      <td role="cell"><span className="wf-cell-label" aria-hidden="true">{columns[3]}</span><strong>{planLabel}</strong><span>{statusLabel(complimentary?client.billingStatus:client.billingModel==='subscription'?client.subscriptionStatus:client.billingStatus)}</span></td>
+      <td role="cell"><span className="wf-cell-label" aria-hidden="true">{columns[3]}</span><strong>{planLabel}</strong>{!complimentary&&<span>{statusLabel(client.billingModel==='subscription'?client.subscriptionStatus:client.billingStatus)}</span>}
+        <button className="wf-client-toggle" type="button" aria-expanded={expanded===client.siteId} onClick={()=>setExpanded(expanded===client.siteId?null:client.siteId)}>
+          {expanded===client.siteId?(lang==='es'?'Ocultar detalles':'Hide details'):(lang==='es'?'Detalles y acciones':'Details and actions')}
+        </button></td>
       <td role="cell"><span className="wf-cell-label" aria-hidden="true">{columns[4]}</span><span>Stripe: {client.stripeStatus?statusLabel(client.stripeStatus):'—'}</span><span>Calendar: {client.calendarConnected?(lang==='es'?'conectado':'connected'):(lang==='es'?'pendiente':'pending')}</span></td>
       <td role="cell"><span className="wf-cell-label" aria-hidden="true">{columns[5]}</span><span>{client.catalogItems} {lang==='es'?(client.catalogItems===1?'artículo':'artículos'):(client.catalogItems===1?'item':'items')}</span><span>{client.employees} {lang==='es'?(client.employees===1?'empleado':'empleados'):(client.employees===1?'employee':'employees')}</span></td>
       <td role="cell"><span className="wf-cell-label" aria-hidden="true">{columns[6]}</span>{date(client.updatedAt)}</td>

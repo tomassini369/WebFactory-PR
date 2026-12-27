@@ -46,6 +46,9 @@ try{
    const hours=page.locator('.ca-hours');assert.equal(await hours.locator(':scope>article').count(),7);assert.equal(await hours.locator('input[type=time]').count(),14);assert.equal(state.saved.length,0,'Rendering defaults cannot save business data');
    for(const day of BUSINESS_WEEK){const label=lang==='es'?day.es:day.en;assert.equal(await page.getByLabel(`${label} ${lang==='es'?'apertura':'open'}`,{exact:true}).count(),1);assert.equal(await page.getByLabel(`${label} ${lang==='es'?'cierre':'close'}`,{exact:true}).count(),1)}
    if(lang==='en')assert.equal(await page.getByLabel('Monday open',{exact:true}).inputValue(),'09:00');
+   const group=page.locator('[data-page-section="hours"] .wf-group-hours')
+   assert.equal(await group.locator('.wf-hours-summary>div').count(),7)
+   await group.locator('summary').click()
    const tuesday=hours.locator(':scope>article').nth(1);assert.equal(await tuesday.getByRole('checkbox').isChecked(),false);await tuesday.getByRole('checkbox').check();
    await page.getByLabel(lang==='es'?'Martes apertura':'Tuesday open',{exact:true}).fill('10:00');await page.getByLabel(lang==='es'?'Martes cierre':'Tuesday close',{exact:true}).fill('12:00');
    const panel=page.locator('.ca-panel').filter({has:hours});await panel.getByRole('button',{name:lang==='es'?'Guardar cambios':'Save changes',exact:true}).click();await page.getByRole('status').filter({hasText:lang==='es'?'Cambios publicados':'Changes published'}).waitFor();

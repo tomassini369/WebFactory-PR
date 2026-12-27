@@ -364,3 +364,64 @@ html body #root .gd-root .wf-original-workspace .gd-content .ca-booking-calendar
   background-color: rgb(255 255 255 / 82%);
   color: #202024;
 }
+
+/* Keep portal controls independent of the page builder's layout. */
+.wf-original-workspace .gd-content .wf-group-hours {
+  display:grid; width:100%; min-width:0; grid-template-columns:minmax(0,1fr); gap:14px;
+  container-type:inline-size;
+}
+.wf-original-workspace .gd-content .wf-group-hours :is(fieldset,legend,label,article,div,details) {
+  min-inline-size:0; max-inline-size:100%; box-sizing:border-box;
+}
+.wf-original-workspace .gd-content .wf-hours-selection { border:0; padding:0; margin:0; }
+.wf-original-workspace .gd-content .wf-hours-presets { display:flex; flex-wrap:wrap; gap:8px; margin-block:8px; }
+html body #root .gd-root .gd-content :is(.wf-hours-presets label,.ca-team-calendar,.wf-hours-editor article label) {
+  display:flex; flex-flow:row nowrap; align-items:center; gap:9px; min-height:44px;
+}
+html body #root .gd-root .gd-content .wf-hours-presets label { flex:1 1 115px; }
+html body #root .gd-root .gd-content :is(.ca-team-calendar,.wf-group-hours) input[type=checkbox] {
+  flex:none; width:20px !important; height:20px !important;
+  min-width:20px !important; min-height:20px !important; padding:0 !important; margin:0;
+}
+.wf-original-workspace .gd-content .wf-group-hours :is(.wf-field-grid,.wf-hours-editor article>div) {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+}
+.wf-original-workspace .gd-content .wf-group-hours .wf-hours-editor article>div>span {display:none}
+html body #root .gd-root .gd-content .wf-group-hours input[type=time] {
+  width:100% !important; min-width:0 !important; max-width:100%; box-sizing:border-box; padding-inline:4px !important;
+}
+.wf-original-workspace .gd-content .wf-hours-summary>div {
+  display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px; padding-block:6px;
+}
+.wf-original-workspace .gd-content .wf-group-hours summary { cursor:pointer; padding-block:14px; }
+@container (max-width:244px) {
+  .wf-original-workspace .gd-content .wf-group-hours :is(.wf-field-grid,.wf-hours-editor article>div,.ca-hours>article) {grid-template-columns:minmax(0,1fr)}
+  .wf-original-workspace .gd-content .wf-group-hours .ca-hours>article>input {grid-row:auto}
+}
+
+/* Keep the profile heading and account controls legible over photographs. */
+.gd-root .gd-content :is(.gd-personal-profile>header,.mk-security) {
+  border-radius:20px; padding:18px; background:rgb(20 20 24 / 92%); color:#fafafa;
+}
+.gd-root [data-theme=light] .gd-content :is(.gd-personal-profile>header,.mk-security) {
+  background:rgb(250 250 252 / 94%); color:#181820;
+}
+.wf-client-toggle { display:none }
+@container (max-width:850px) {
+  .wf-original-workspace .gd-content .wf-directory .wfa-table-wrap tbody tr {
+    border:0; border-radius:18px; margin-block:12px; padding:18px;
+  }
+  .wf-original-workspace .gd-content .wf-directory .wfa-table-wrap tbody tr[data-expanded=false] td:is(:nth-child(3),:nth-child(n+5)) { display:none }
+  .wf-original-workspace .gd-content .wf-directory .wfa-table-wrap tbody tr td:nth-child(4) {grid-column:1/-1}
+  .wf-original-workspace .gd-content .wf-client-toggle { display:block; width:100%; margin-top:14px; }
+  .wf-original-workspace .gd-content .wfa-row-actions .danger { border:1px solid currentColor; }
+}
+html body #root .gd-root .gd-content .wf-hours-selection .wf-hours-presets label {
+  flex:0 1 auto; padding:0; font-size:13px; gap:6px;
+}
+.wf-original-workspace .gd-content .wf-hours-selection .wf-hours-presets:last-child {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:4px;
+}
+.wf-original-workspace .gd-content .wf-group-hours .wf-hours-presets button {
+  flex:1 1 auto; min-height:44px; padding-inline:9px;
+}

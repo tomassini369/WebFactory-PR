@@ -1,7 +1,7 @@
 import {uploadProgressFetch,type UploadProgress} from './upload-progress'
 import LiquidFileInput from './LiquidFileInput'
 import type {NativeTemplateComposition} from '../shared/template-composition.mjs'
-import { BUSINESS_WEEK } from '../shared/business-hours.mjs'
+import { GroupedHours } from './GroupedHours'
 import {requestJson} from '../shared/http-client.mjs'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import {SocialLinksEditor} from './SiteMediaEditor'
@@ -911,26 +911,6 @@ function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<Se
   )
 }
 
-const WEEK_DAYS = BUSINESS_WEEK.map(day=>day.es)
-const dayLabel=(day:string,lang:Language)=>lang==='es'?day:BUSINESS_WEEK.find(row=>row.es===day)?.en||day
-function GroupedHours({hours,onChange,lang}:{hours:Record<string,DayHours>;onChange:(value:Record<string,DayHours>)=>void;lang:Language}){
-  const es=lang==='es'
-  const [selected,setSelected]=useState<string[]>(WEEK_DAYS.slice(0,5))
-  const [opening,setOpening]=useState('09:00'),[closing,setClosing]=useState('17:00')
-  const apply=(enabled:boolean)=>onChange({...hours,...Object.fromEntries(selected.map(day=>[day,{enabled,open:opening,close:closing}]))})
-  const invalid=opening>=closing||!opening||!closing
-  return <div className="wf-group-hours">
-    <fieldset className="wf-hours-selection"><legend>{es?'Selecciona los días que comparten horario':'Select days sharing the same hours'}</legend>
-      <div className="wf-hours-presets">{[[es?'Lun–Vie':'Mon–Fri',WEEK_DAYS.slice(0,5)],[es?'Lun–Sáb':'Mon–Sat',WEEK_DAYS.slice(0,6)],[es?'Todos':'Every day',WEEK_DAYS]].map(([label,days])=><button type="button" key={String(label)} onClick={()=>setSelected([...days])}>{label}</button>)}</div>
-      <div className="wf-hours-presets">{WEEK_DAYS.map(day=><label key={day}><input type="checkbox" checked={selected.includes(day)} onChange={event=>setSelected(current=>event.target.checked?[...current,day]:current.filter(value=>value!==day))}/>{dayLabel(day,lang)}</label>)}</div>
-    </fieldset>
-    <div className="wf-field-grid"><label className="wf-field"><span>{es?'Abre':'Opens'}</span><input type="time" value={opening} onChange={e=>setOpening(e.target.value)}/></label><label className="wf-field"><span>{es?'Cierra':'Closes'}</span><input type="time" value={closing} onChange={e=>setClosing(e.target.value)}/></label></div>
-    {invalid&&<p role="alert">{es?'El cierre debe ser posterior a la apertura.':'Closing must be after opening.'}</p>}
-    <div className="wf-hours-presets"><button type="button" disabled={invalid||!selected.length} onClick={()=>apply(true)}>{es?'Aplicar horario':'Apply hours'}</button><button type="button" disabled={!selected.length} onClick={()=>apply(false)}>{es?'Cerrar días seleccionados':'Close selected days'}</button></div>
-    <div className="wf-hours-summary">{WEEK_DAYS.map(day=>{const item=hours[day]||{enabled:false,open:'09:00',close:'17:00'};return <div key={day}><strong>{dayLabel(day,lang)}</strong><span>{item.enabled?item.open+' – '+item.close:(es?'Cerrado':'Closed')}</span></div>})}</div>
-    <details className="wf-builder-disclosure"><summary>{es?'Ajustar días individualmente':'Adjust individual days'}</summary><div className="wf-hours-editor">{WEEK_DAYS.map(day=>{const item=hours[day]||{enabled:false,open:'09:00',close:'17:00'};const update=(patch:Partial<DayHours>)=>onChange({...hours,[day]:{...item,...patch}});return <article key={day}><label><input type="checkbox" checked={item.enabled} onChange={e=>update({enabled:e.target.checked})}/><strong>{dayLabel(day,lang)}</strong></label>{item.enabled?<div><input aria-label={dayLabel(day,lang)+' '+(es?'apertura':'opening')} type="time" value={item.open} onChange={e=>update({open:e.target.value})}/><span>–</span><input aria-label={dayLabel(day,lang)+' '+(es?'cierre':'closing')} type="time" value={item.close} onChange={e=>update({close:e.target.value})}/></div>:<em>{es?'Cerrado':'Closed'}</em>}</article>})}</div></details>
-  </div>
-}
 function HoursStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
   const editing=useContext(EditingContext),practice=usePractice()
   if(editing||practice)return <LegacyHoursStep state={state} setState={setState} lang={lang}/>
