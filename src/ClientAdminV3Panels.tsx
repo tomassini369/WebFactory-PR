@@ -1,3 +1,5 @@
+import {kitchenDay,stations,type KitchenWork,type KitchenEdit} from '../shared/kitchen-stations.mjs'
+import './kitchen-stations.css'
 import {RecordFilters,recordLabel,useRecordFilters} from './RecordFilters'
 import DirectionsSheet from './DirectionsSheet'
 import type {ConfirmedLocation} from '../shared/storefront-fulfillment.mjs'
@@ -20,7 +22,7 @@ import {publicSiteSlugMessage,validatePublicSiteSlug} from '../netlify/lib/clien
 import { withAuthRetry } from './auth-retry'
 
 type Language='es'|'en'
-type Transaction={fulfillment?:{method:string;status:string;locationName?:string;address?:string;destination?:{street:string;unit?:string;urbanization?:string;municipality:string;postalCode:string};trackingUrl?:string;location?:ConfirmedLocation};canCancelStorefrontCheckout?:boolean;bookingBalance?:{known:boolean;total:number|null;paid:number|null;due:number|null};checkedInAt?:string;balancePaymentStatus?:string;balanceAttempt?:{attempt:string};balanceReconciliation?:{state:string;reason?:string};transactionId:string;bookingCode?:string;kind:'order'|'booking';source?:string;paymentProvider?:string;paymentMethod?:string;athReferenceNumber?:string;athFulfillmentNeedsReview?:boolean;commerceEmailNeedsReview?:boolean;posRecoveryNeeded?:boolean;inventoryNeedsReview?:boolean;inventoryRestockNeedsReview?:boolean;customer:{name:string;email:string;phone:string};items:Array<{name:string;quantity:number;unitAmount:number}>;amountTotal:number;refundedAmount?:number;paymentStatus:string;status:string;createdAt:string;paidAt?:string;start?:string;googleEventId?:string;calendarSyncStatus?:string;customerCalendarInviteStatus?:string;customerCalendarInviteEmail?:string;confirmationEmailRequested?:boolean;customerEmailSent?:boolean;customerEmailDeliveryStatus?:string;customerEmailDeliveryStatusReason?:string;businessEmailSent?:boolean;businessEmailDeliveryStatus?:string;calendarCancellationPending?:boolean;employeeId?:string;queueNumber?:string;kitchenStatus?:string;locationName?:string;locationId?:string}
+type Transaction={kitchenWork?:KitchenWork;fulfillment?:{method:string;status:string;locationName?:string;address?:string;destination?:{street:string;unit?:string;urbanization?:string;municipality:string;postalCode:string};trackingUrl?:string;location?:ConfirmedLocation};canCancelStorefrontCheckout?:boolean;bookingBalance?:{known:boolean;total:number|null;paid:number|null;due:number|null};checkedInAt?:string;balancePaymentStatus?:string;balanceAttempt?:{attempt:string};balanceReconciliation?:{state:string;reason?:string};transactionId:string;bookingCode?:string;kind:'order'|'booking';source?:string;paymentProvider?:string;paymentMethod?:string;athReferenceNumber?:string;athFulfillmentNeedsReview?:boolean;commerceEmailNeedsReview?:boolean;posRecoveryNeeded?:boolean;inventoryNeedsReview?:boolean;inventoryRestockNeedsReview?:boolean;customer:{name:string;email:string;phone:string};items:Array<{name:string;quantity:number;unitAmount:number}>;amountTotal:number;refundedAmount?:number;paymentStatus:string;status:string;createdAt:string;paidAt?:string;start?:string;googleEventId?:string;calendarSyncStatus?:string;customerCalendarInviteStatus?:string;customerCalendarInviteEmail?:string;confirmationEmailRequested?:boolean;customerEmailSent?:boolean;customerEmailDeliveryStatus?:string;customerEmailDeliveryStatusReason?:string;businessEmailSent?:boolean;businessEmailDeliveryStatus?:string;calendarCancellationPending?:boolean;employeeId?:string;queueNumber?:string;kitchenStatus?:string;locationName?:string;locationId?:string}
 type Customer={identityKey?:string;customerId:string;name:string;email:string;phone:string;tags:string[];notes:string;totalSpent:number;orderCount:number;bookingCount:number;lastActivityAt:string}
 type PaymentLink={paymentLinkId:string;token:string;title:string;description:string;amount:number;active:boolean;expiresAt?:string;createdAt:string}
 type Receipt=ReceiptRecord
@@ -55,19 +57,81 @@ export function TransactionPanel({records,kind,lang,onAction,busy,timeZone='Amer
  {!record.balanceAttempt&&record.paymentStatus==='due'&&(kind==='booking'||record.source==='in_person_order')&&!['cancelled','failed','refunded'].includes(record.status)&&<button disabled={busy} onClick={()=>onAction(record,'mark_paid')}>{es?'Marcar pagado':'Mark paid'}</button>}{record.source==='in_person_order'&&record.paymentStatus==='paid_in_person'&&record.status==='processing'&&<button disabled={busy} onClick={()=>onAction(record,'mark_paid')}>{es?'Recuperar registros de pago':'Recover payment records'}</button>}{record.source==='in_person_order'&&record.paymentStatus==='due'&&<button disabled={busy} onClick={()=>onAction(record,'cancel_in_person')}>{es?'Cancelar orden sin cobrar':'Cancel unpaid order'}</button>}{!record.inventoryNeedsReview&&record.status!=='processing'&&(['paid','paid_in_person'].includes(record.paymentStatus)||record.balancePaymentStatus==='paid')&&!['completed','refunded'].includes(record.status)&&<button disabled={busy} onClick={()=>onAction(record,'complete')}>{es?'Completar':'Complete'}</button>}{record.paymentProvider!=='ath_movil'&&record.paymentStatus==='paid'&&Number(record.refundedAmount||0)<Number(record.amountTotal||0)&&<button disabled={busy} onClick={()=>onAction(record,'refund')}>{record.refundedAmount?(es?'Reembolsar restante':'Refund remaining'):(es?'Reembolsar':'Refund')}</button>}{kind==='booking'&&record.status!=='cancelled'&&record.status!=='completed'&&<button disabled={busy||Boolean(record.balanceAttempt&&record.balancePaymentStatus!=='paid')} onClick={()=>onAction(record,'cancel')}>{es?'Cancelar':'Cancel'}</button>}</nav></article>)}</div></div></PortalPanel>
 }
 
-export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='America/Puerto_Rico'}:{records:Transaction[];lang:Language;onStatus:(r:Transaction,status:string)=>void;busy:boolean;locations?:Array<{id:string;name:string}>;timeZone?:string}){
+export function KitchenPanel({records,lang,onStatus,busy,locations=[],timeZone='America/Puerto_Rico',previousShift,onShift}:{previousShift:boolean;onShift:(previous:boolean)=>void;records:Transaction[];lang:Language;onStatus:(r:Transaction,status:string|KitchenEdit)=>void;busy:boolean;locations?:Array<{id:string;name:string}>;timeZone?:string}){
   const es=lang==='es';const labels:Record<string,string>=es?{received:'Recibida',preparing:'Preparando',ready:'Lista',completed:'Entregada'}:{received:'Received',preparing:'Preparing',ready:'Ready',completed:'Completed'}
   const [locationId,setLocationId]=useState('all')
   const dayFormat=useMemo(()=>new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}),[timeZone])
-  const today=dayFormat.format(new Date())
+  const [now,setNow]=useState(Date.now)
+  const shiftDay=kitchenDay(dayFormat,now,previousShift)
   // Match the kitchen_status checks in client-commerce-admin. Keep original queue numbers.
   const rows=records.filter(order=>{
     if(order.kind!=='order'||!order.queueNumber||!['paid','paid_in_person'].includes(order.paymentStatus))return false
     if(['cancelled','refunded','failed'].includes(order.status))return false
     const paid=Date.parse(order.paidAt||order.createdAt)
-    return Number.isFinite(paid)&&dayFormat.format(paid)===today&&(locationId==='all'||order.locationId===locationId)
+    return Number.isFinite(paid)&&kitchenDay(dayFormat,paid)===shiftDay&&(!previousShift||order.kitchenStatus!=='completed')&&(locationId==='all'||order.locationId===locationId)
   }).sort((a,b)=>Date.parse(a.paidAt||a.createdAt)-Date.parse(b.paidAt||b.createdAt))
-  return <PortalPanel className="ca-panel" data-training="kitchen"><header><h2>{es?'Pantalla de cocina':'Kitchen display'}</h2><p>{es?'Órdenes pagadas, organizadas por hora de confirmación y localidad.':'Paid orders, sorted by payment confirmation time and location.'}</p></header>{locations.length>0&&<label>{es?'Localidad':'Location'}<select value={locationId} onChange={e=>setLocationId(e.target.value)}><option value="all">{es?'Todas':'All locations'}</option>{locations.map(location=><option value={location.id} key={location.id}>{location.name}</option>)}</select></label>}<div className="ca-list">{rows.length===0?<p>{es?'Aún no hay órdenes pagadas.':'No paid orders yet.'}</p>:rows.map((r,i)=><article key={r.transactionId}><header><strong>{r.queueNumber} · {r.locationName|| (es?'Local principal':'Main location')}</strong><span>{es?'Turno':'Turn'} {i+1}</span></header><p>{r.items.map(x=>`${x.name} × ${x.quantity}`).join(' · ')}</p><small>{labels[r.kitchenStatus||'received']||r.kitchenStatus}</small><nav>{(['received','preparing','ready','completed'] as const).map(status=><button key={status} aria-pressed={(r.kitchenStatus||'received')===status} disabled={busy||(r.kitchenStatus||'received')===status} onClick={()=>onStatus(r,status)}>{labels[status]}</button>)}</nav></article>)}</div></PortalPanel>
+  const practice=usePractice()
+  const [station,setStation]=useState('all')
+  useEffect(()=>{
+    const tick=()=>{if(!document.hidden)setNow(Date.now())}
+    const timer=setInterval(tick,15000)
+    document.addEventListener('visibilitychange',tick)
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick)}
+  },[])
+  const t=(spanish:string,english:string)=>es?spanish:english
+  const options=Object.entries(stations).map(([key,label])=><option key={key} value={key}>{label[es?0:1]}</option>)
+  const tickets=rows.filter(r=>station==='all'||(station==='dispatch'?r.kitchenStatus==='ready':r.kitchenStatus!=='completed'&&r.kitchenWork?.lines.some(l=>l.station===station)))
+  const age=(r:Transaction)=>Math.max(0,Math.floor((now-Date.parse(r.paidAt||r.createdAt))/60000))
+  const late=tickets.filter(r=>!['completed','ready'].includes(r.kitchenStatus||'received')&&age(r)>=15).length
+  return <PortalPanel className="ca-panel wf-kds" data-training="kitchen" solidWhenExpanded>
+    <header><h2>{t('Pantalla de cocina','Kitchen display')}</h2><p>{previousShift?t('Órdenes de ayer pendientes de despacho.','Yesterday’s orders awaiting dispatch.'):t('Órdenes pagadas de hoy, por hora de confirmación.','Today’s paid orders, oldest first.')}</p></header>
+    <div className="kds-filters">
+      {!practice&&<label>{t('Día','Day')}<select disabled={busy} value={previousShift?'previous':'today'} onChange={e=>{setStation('all');onShift(e.target.value==='previous')}}>
+        <option value="today">{t('Hoy','Today')}</option>
+        <option value="previous">{t('Ayer · Pendientes','Yesterday · Open')}</option>
+      </select></label>}
+      {locations.length>0&&<label>{t('Localidad','Location')}<select value={locationId} onChange={e=>setLocationId(e.target.value)}><option value="all">{t('Todas','All locations')}</option>{locations.map(location=><option value={location.id} key={location.id}>{location.name}</option>)}</select></label>}
+      {!practice&&<label>{t('Estación','Station')}<select value={station} onChange={e=>setStation(e.target.value)}>
+        <option value="all">{t('Todas las órdenes','All orders')}</option>{options}
+        <option value="dispatch">{t('Listas para despacho','Ready for dispatch')}</option>
+      </select></label>}
+    </div>
+    <p role="status">{t('Turnos','Tickets')} · {tickets.length}{late>0&&<strong> · {t('En espera 15 min o más','Waiting 15 min or longer')} · {late}</strong>}</p>
+    <div className="kds-grid">{tickets.length===0&&<p>{t('No hay órdenes para esta vista.','No orders in this view.')}</p>}
+      {tickets.map(r=>{
+        const state=r.kitchenStatus||'received',work=r.kitchenWork
+        const dispatched=state==='completed',waiting=!dispatched&&state!=='ready'&&age(r)>=15
+        const edit=(action:KitchenEdit['action'],index?:number,to?:string)=>onStatus(r,{action,index,station:to,version:work?.version??0,expected:state})
+        return <article key={r.transactionId} data-state={state}>
+          <header><strong>{r.queueNumber} · {r.locationName||t('Local principal','Main location')}</strong>
+            {!dispatched&&<span className={waiting?'kds-wait':''}>{age(r)} min</span>}</header>
+          <div className="kds-state">{labels[state]||state}{work&&' · '+work.lines.filter(l=>l.state==='ready').length+' / '+r.items.length}</div>
+          {r.items.map((item,index)=>{
+            const line=work?.lines[index]
+            if(line&&station!=='all'&&station!=='dispatch'&&line.station!==station)return null
+            return <div className="kds-line" key={index}>
+              <strong>{item.quantity} × {item.name}</strong>
+              {line&&<>
+                <span>{stations[line.station]?.[es?0:1]} · {labels[line.state]}</span>
+                {!dispatched&&station!=='dispatch'&&<>
+                  {line.state!=='ready'&&<select aria-label={t('Estación para ','Station for ')+item.name+' · '+(index+1)} value={line.station} disabled={busy} onChange={e=>edit('assign',index,e.target.value)}>{options}</select>}
+                  <button type="button" disabled={busy} onClick={()=>edit(line.state==='ready'?'reopen':'advance',index)}>
+                    {line.state==='received'?t('Empezar','Start'):line.state==='preparing'?t('Marcar listo','Mark ready'):t('Volver a preparar','Reopen item')}
+                  </button>
+                </>}
+              </>}
+            </div>
+          })}
+          {work?(!dispatched&&(station==='all'||station==='dispatch')&&<button type="button" disabled={busy||state!=='ready'} onClick={()=>onStatus(r,'completed')}>{t('Despachar orden','Dispatch order')}</button>):
+            <div className="kds-actions">
+              {!practice&&r.items.length>0&&['received','preparing'].includes(state)&&<button type="button" onClick={()=>edit('split')} disabled={busy}>{t('Dividir por estaciones','Split by station')}</button>}
+              {(['received','preparing','ready','completed'] as const).map(status=><button key={status} aria-pressed={state===status} disabled={busy||state===status} onClick={()=>onStatus(r,status)}>{labels[status]}</button>)}
+            </div>}
+        </article>
+      })}
+    </div>
+  </PortalPanel>
+
 }
 
 export function CustomersPanel({siteId,lang,onChat,canExport}:{canExport?:boolean;siteId:string;lang:Language;onChat?:(id:string)=>void}){

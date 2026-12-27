@@ -1,3 +1,4 @@
+import type {KitchenEdit} from '../shared/kitchen-stations.mjs'
 import LiquidFileInput from './LiquidFileInput'
 import {Mail,LockKeyhole as AuthLock,Eye as AuthEye,EyeOff as AuthEyeOff} from 'lucide-react'
 import {confirmAction} from './confirmation'
@@ -261,22 +262,23 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
       return {ok:false,message}
     }finally{if(currentWorkspace(scope))setBusy(false)}
   }
+  const [previousShift,setPreviousShift]=useState(false)
+  useEffect(()=>{setPreviousShift(false)},[tab,site?.siteId])
   const kitchenRefresh=useRef<(()=>void)|null>(null)
-  const loadCommerce=async(signal?:AbortSignal)=>{if(!site)return;const kitchen=tab==='kitchen'&&!practice;if(kitchen&&!signal){kitchenRefresh.current?.();return}const scope=captureWorkspace(),version=++reads.current.commerce;const result=await api(`/.netlify/functions/client-commerce-admin?siteId=${encodeURIComponent(site.siteId)}${kitchen?'&view=kitchen':''}`,{signal});if(!signal?.aborted&&currentWorkspace(scope)&&version===reads.current.commerce)setCommerce({orders:result.orders,bookings:result.bookings})}
+  const loadCommerce=async(signal?:AbortSignal)=>{if(!site)return;const kitchen=tab==='kitchen'&&!practice;if(kitchen&&!signal){kitchenRefresh.current?.();return}const scope=captureWorkspace(),version=++reads.current.commerce;const result=await api(`/.netlify/functions/client-commerce-admin?siteId=${encodeURIComponent(site.siteId)}${kitchen?'&view=kitchen'+(previousShift?'&shift=previous':''):''}`,{signal});if(!signal?.aborted&&currentWorkspace(scope)&&version===reads.current.commerce)setCommerce({orders:result.orders,bookings:result.bookings})}
   const loadCalendar=async(signal?:AbortSignal)=>{if(!site)return;const scope=captureWorkspace(),version=++reads.current.calendar;const result=await api(`/.netlify/functions/google-calendar-status?siteId=${encodeURIComponent(site.siteId)}`,{signal});if(signal?.aborted||!currentWorkspace(scope)||version!==reads.current.calendar)return;setCalendars(result.calendars||[]);setGoogleConfigured(result.configured);if(result.message)setError(result.message)}
   const loadBilling=async(signal?:AbortSignal)=>{if(!site)return;const scope=captureWorkspace(),version=++reads.current.billing;const result=await api(`/.netlify/functions/subscription-readiness?siteId=${encodeURIComponent(site.siteId)}`,{signal});if(!signal?.aborted&&currentWorkspace(scope)&&version===reads.current.billing)setBilling(result)}
   useEffect(()=>{if(trainingCourse&&!practice)return;const controller=new AbortController(),scope=captureWorkspace();const failure=(e:Error)=>{if(!controller.signal.aborted&&currentWorkspace(scope))setError(e.message)};if(['overview','orders','bookings','analytics'].includes(tab)||tab==='kitchen'&&practice)void loadCommerce(controller.signal).catch(failure);if((tab==='integrations'||tab==='team'&&membership?.role==='owner')&&!practice)void loadCalendar(controller.signal).catch(failure);if(tab==='billing'&&!practice)void loadBilling(controller.signal).catch(failure);return()=>controller.abort()},[tab,site?.siteId,trainingCourse,membership?.role])
   useEffect(()=>{
     if(tab!=='kitchen'||!site||!user||trainingCourse||practice)return
-    let stopped=false,first=true,loadError=''
+    let stopped=false,loadError=''
     const polling=startVisiblePolling(async signal=>{
       try{await loadCommerce(signal);if(!stopped&&loadError){const previous=loadError;setError(current=>current===previous?'':current);loadError=''}}
-      catch(e){if(!stopped&&first){loadError=e instanceof Error?e.message:'Request failed.';setError(loadError)}}
-      finally{first=false}
+      catch(e){if(!stopped&&!loadError){loadError=e instanceof Error?e.message:'Request failed.';setError(loadError)}}
     },4000,{timeoutMs:15000})
     kitchenRefresh.current=polling.refresh
     return()=>{stopped=true;kitchenRefresh.current=null;polling.stop()}
-  },[tab,site?.siteId,user?.id,trainingCourse,practice])
+  },[tab,site?.siteId,user?.id,trainingCourse,practice,previousShift])
   useEffect(()=>{
     if(!site||!user||practice||trainingCourse||tab==='kitchen')return
     if(!['owner','admin'].includes(membership?.role)&&!membership?.capabilities?.some((c:string)=>c==='orders'||c==='bookings'))return
@@ -285,7 +287,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
   },[site?.siteId,user?.id,membership,tab,trainingCourse,practice])
   const resetPassword=async()=>{const es=lang==='es';if(newPassword!==repeatSecret)return setError(lang==='es'?'Las contraseñas no coinciden.':'Passwords do not match.');if(Array.from(newPassword).length<8)return setError(es?'Usa una contraseña de al menos 8 caracteres.':'Use a password of at least 8 characters.');setBusy(true);try{let current:User|null;if(inviteToken){const invited=await acceptInvite(inviteToken,newPassword);if(!invited.email)throw new Error(es?'La invitación no contiene un email válido.':'The invitation does not contain a valid email.');current=invited}else{current=await updateUser({password:newPassword})}setResetToken('');setInviteToken('');setAuthMessage(es?'Contraseña guardada.':'Password saved.');setUser(current);if(current)await loadSites()}catch(e){setError(e instanceof Error?e.message:(es?'No se pudo guardar la contraseña.':'The password could not be saved.'))}finally{setBusy(false)}}
   const signOut=async()=>{if(practice){practice.emit('exit.requested');return}if(!confirmLeaveDrafts())return;try{await logout();setUser(null);setSite(null);setSites([]);setMembership(null);setCommerce({orders:[],bookings:[]});setBilling(null);setCalendars([]);setTab('overview');setError('');setMessage('')}catch{setError(lang==='es'?'No se pudo confirmar el cierre de sesión. Inténtalo de nuevo.':'Sign out could not be confirmed. Please try again.')}}
-  const transactionAction=async(record:Transaction,action:string,trackingUrl?:string)=>{if(!site||busy)return;const es=lang==='es';const [actionName,kitchenStatus]=action.split(':');const payload:any={siteId:site.siteId,kind:record.kind,transactionId:record.transactionId,action:actionName,...(kitchenStatus?{kitchenStatus}:{}),...(trackingUrl?{trackingUrl}:{})};if(actionName==='mark_paid'&&String(record.paymentStatus)==='partial'&&'manualCents' in record&&'splitMethod' in record){
+  const transactionAction=async(record:Transaction,action:string,trackingUrl?:string,kitchenEdit?:KitchenEdit)=>{if(!site||busy)return;const es=lang==='es';const [actionName,kitchenStatus]=action.split(':');const payload:any={siteId:site.siteId,kind:record.kind,transactionId:record.transactionId,action:actionName,...(kitchenEdit?{kitchenEdit}:{}),...(kitchenStatus?{kitchenStatus}:{}),...(trackingUrl?{trackingUrl}:{})};if(actionName==='mark_paid'&&String(record.paymentStatus)==='partial'&&'manualCents' in record&&'splitMethod' in record){
       payload.manualCents=record.manualCents
       payload.splitMethod=record.splitMethod
     }
@@ -431,7 +433,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
       </Panel>)}
       {tab==='locations'&&<LocationEditor key={site.siteId} site={site} lang={lang} onSave={locations=>save('business',{...site.business,locations})} busy={busy}/>}
       {tab==='share'&&<BusinessQrPanel siteId={site.siteId} slug={site.slug} businessName={site.business?.name||site.business?.nameEn||site.slug} lang={lang} revision={site.revision} accent={site.design?.secondary||site.design?.primary||'#3C86F6'}/>}
-      {tab==='kitchen'&&<KitchenPanel records={commerce.orders} lang={lang} busy={busy} locations={site.business.locations||[]} timeZone={site.settings?.timezone||'America/Puerto_Rico'} onStatus={(record,status)=>transactionAction(record,`kitchen_status:${status}`)}/>}
+      {tab==='kitchen'&&<KitchenPanel previousShift={previousShift} onShift={setPreviousShift} records={commerce.orders} lang={lang} busy={busy} locations={site.business.locations||[]} timeZone={site.settings?.timezone||'America/Puerto_Rico'} onStatus={(record,status)=>typeof status==='string'?transactionAction(record,`kitchen_status:${status}`):transactionAction(record,'kitchen_status',undefined,status)}/>}
       {tab==='orders'&&['owner','admin'].includes(membership?.role)&&<TransactionPanel key={site.siteId+":"+recordVisit} records={commerce.orders} kind="order" lang={lang} timeZone={site.settings?.timezone} onAction={transactionAction} busy={busy}/>}
       {tab==='orders'&&membership?.role==='employee'&&<EmployeeWorkspace site={site} membership={membership} commerce={commerce} lang={lang} onAction={transactionAction} ordersOnly/>}
       {tab==='bookings'&&['owner','admin'].includes(membership?.role)&&<><BookingCalendar key={site.siteId} records={commerce.bookings} siteId={site.siteId} hours={site.hours} locations={site.business.locations||[]} owner onAction={transactionAction} busy={busy} lang={lang} timeZone={site.settings?.timezone} employees={site.employees}/><TransactionPanel key={site.siteId+":"+recordVisit} records={commerce.bookings} kind="booking" lang={lang} timeZone={site.settings?.timezone} googleConnected={site.googleCalendar?.connected} employees={site.employees} canReconcileBalance={Boolean(membership?.capabilities?.includes('payments'))} onAction={transactionAction} busy={busy}/></>}

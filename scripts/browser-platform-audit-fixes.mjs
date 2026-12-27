@@ -1,3 +1,4 @@
+import {updateKitchen} from '../shared/kitchen-stations.mjs'
 import {installFactoryFixture,factoryTurn} from './qa-factory-conversation.mjs';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
@@ -123,11 +124,51 @@ try{
     }
     records.push({...records[0],transactionId:'cancelled',status:'cancelled',queueNumber:'X'})
     records.push({...records[0],transactionId:'refund',paymentStatus:'refunded',queueNumber:'Y'})
+    records[0].items.push({name:'Coffee',quantity:1})
+    await page.route('**/.netlify/functions/client-commerce-admin**',route=>{
+      const req=route.request()
+      if(req.method()==='GET'){
+        const previous=new URL(req.url()).searchParams.get('shift')==='previous'
+        const prior={...records[2],transactionId:'prior',queueNumber:'Y7',paidAt:new Date(Date.now()-86400000).toISOString()}
+        return route.fulfill({json:{ok:true,orders:previous?[prior]:records,bookings:[]}})
+      }
+      const body=req.postDataJSON()
+      assert.equal(body.action,'kitchen_status')
+      assert.equal(body.transactionId,'id-0')
+      records[0]=updateKitchen(records[0],body)
+      return route.fulfill({json:{ok:true,record:records[0]}})
+    })
     await selectPortalSection(page,es?'Preparar órdenes':'Prepare orders')
     const tickets=page.locator('[data-training="kitchen"] article')
     await tickets.first().waitFor()
     await page.locator('[data-training="kitchen"]').getByText(/Q2 ·/).waitFor()
     assert.deepEqual(await tickets.locator('header strong').evaluateAll(els=>els.map(el=>el.textContent.split(' · ')[0])),['Q0','Q2'])
+    const kds=page.locator('.wf-kds'),ticket=tickets.first()
+    const action=(group,name)=>group.getByRole('button',{name,exact:true})
+    await action(ticket,es?'Dividir por estaciones':'Split by station').click()
+    await ticket.locator('.kds-line select').last().selectOption('drinks')
+    const dispatch=action(ticket,es?'Despachar orden':'Dispatch order')
+    assert(await dispatch.isDisabled())
+    const filter=kds.locator('.kds-filters select').last()
+    await filter.selectOption('drinks')
+    await ticket.locator('.kds-line').getByText(/Coffee/).waitFor()
+    for(const station of ['drinks','kitchen']){
+      await filter.selectOption(station)
+      const line=ticket.locator('.kds-line')
+      assert.equal(await line.count(),1)
+      await action(line,es?'Empezar':'Start').click()
+      await action(line,es?'Marcar listo':'Mark ready').click()
+      await action(line,es?'Volver a preparar':'Reopen item').waitFor()
+    }
+    await filter.selectOption('dispatch')
+    assert(await dispatch.isEnabled())
+    assert(await kds.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    await dispatch.click()
+    await tickets.first().waitFor({state:'detached'})
+    assert.equal(records[0].kitchenStatus,'completed')
+    await kds.locator('.kds-filters select').first().selectOption('previous')
+    await kds.getByText(/Y7 ·/).waitFor()
+    assert.equal(await tickets.count(),1)
     console.log('PASS local order and agenda filters, selection reset and appointment detail',engine,lang)
    }
    console.log('PASS access errors/retry, seven-day hours, labels, explicit save and reload',engine,width,theme,lang);
