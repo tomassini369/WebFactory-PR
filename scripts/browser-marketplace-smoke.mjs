@@ -277,7 +277,14 @@ try{
     assert(await expanded.evaluate(el=>el.open),'GPS selection retains fullscreen route view')
     await expanded.locator('.wf-route-status').filter({hasText:/Conexión marítima ilustrativa|Illustrative ferry connection/}).waitFor()
     assert.equal(routeCalls.length,0,'Pin selection never requests road routing')
-    assert.equal(await expanded.locator('.wf-ferry-pin').count(),3)
+    const ferries=expanded.locator('.wf-ferry-pin')
+    assert.equal(await ferries.locator('.wf-pin-face > svg').count(),3)
+    const pinDesign=button=>{
+     const face=button.querySelector('.wf-pin-face'),style=getComputedStyle(face)
+     return [button.offsetWidth,button.offsetHeight,face.offsetWidth,style.border,style.borderRadius,style.backgroundColor,style.boxShadow,getComputedStyle(face,'::after').border]
+    }
+    const businessPin=await islandPin.evaluate(pinDesign)
+    for(const ferry of await ferries.all())assert.deepEqual(await ferry.evaluate(pinDesign),businessPin)
     assert.equal(await expanded.locator('.wf-map-full-card .wf-route-start').count(),1)
     assert(await expanded.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Fullscreen with business card never scrolls')
     await expanded.locator('.wf-route-start').click()

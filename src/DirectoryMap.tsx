@@ -61,6 +61,11 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
   const target=container.current
   let active=true,map:MapInstance|undefined
   const markers=new Map<string,MarkerInstance>(),seenPins=new Set<string>()
+  function pinFace(key:string){
+      const face=document.createElement('span');face.className='wf-pin-face';face.setAttribute('aria-hidden','true')
+      if(!seenPins.has(key)){face.dataset.arriving='true';seenPins.add(key)}
+      return face
+  }
   let userMarker:MarkerInstance|undefined
   const ferryMarkers=new Map<string,MarkerInstance>()
   setStatus('loading');setSelected(key=>currentPins.current.some(pin=>pin.key===key)?key:null)
@@ -104,7 +109,8 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
     if(!ferryMarkers.size)for(const port of Object.values(ferryTerminals)){
      const button=document.createElement('button');button.type='button';button.className='wf-ferry-pin';button.title=(es?'Terminal de ':'Terminal of ')+port.name;button.setAttribute('aria-label',button.title)
      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','21');svg.setAttribute('height','21');svg.setAttribute('aria-hidden','true')
-     const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M7 12V6h10v6M10 6V3h4v3M3 15l9-4 9 4-3 5H6l-3-5ZM3 22c2 0 2-1 4-1s2 1 5 1 3-1 5-1 2 1 4 1');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.7');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');path.setAttribute('fill','none');svg.append(path);button.append(svg)
+     const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M7 12V6h10v6M10 6V3h4v3M3 15l9-4 9 4-3 5H6l-3-5ZM3 22c2 0 2-1 4-1s2 1 5 1 3-1 5-1 2 1 4 1');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');path.setAttribute('fill','none');svg.append(path)
+     const face=pinFace('ferry:'+port.id);face.append(svg);button.append(face)
      button.addEventListener('click',()=>{setSelected(null);setTerminal(port);setRoutePanel(false);expandMap()})
      ferryMarkers.set(port.id,new lib.Marker({element:button,anchor:'bottom'}).setLngLat([port.point.lng,port.point.lat]).addTo(current))
     }
@@ -169,8 +175,7 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl}:{row
       if(markers.has(key))continue
       const button=document.createElement('button');button.type='button';button.className='wf-directory-pin';button.dataset.sponsored=String(group.pins.every(p=>p.row.sponsored));button.dataset.grouped=String(group.pins.length>1)
       button.setAttribute('aria-label',group.pins.length>1?(es?group.pins.length+' resultados en esta ubicación':group.pins.length+' results at this location'):pin.row.name+' · '+(pin.location.name||pin.location.address))
-      const face=document.createElement('span');face.className='wf-pin-face';face.setAttribute('aria-hidden','true')
-      if(!seenPins.has(key)){face.dataset.arriving='true';seenPins.add(key)}
+      const face=pinFace(key)
       if(group.pins.length>1)face.textContent=String(group.pins.length)
       else{
        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','21');svg.setAttribute('height','21');svg.setAttribute('aria-hidden','true')

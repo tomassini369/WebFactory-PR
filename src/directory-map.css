@@ -26,7 +26,7 @@
 .wf-directory-map-stage{position:relative;width:100%;min-width:0}
 .wf-directory-map-box{height:clamp(295px,43dvh,520px);min-width:0;width:100%;background:var(--mk-canvas)}
 /* MapLibre owns the marker transform. Animate only its contained, round photo. */
-.wf-directory-pin{--wf-pin-ring:#0065b5;width:48px;height:58px;border:0;padding:0;background:transparent;color:#fff;cursor:pointer;display:grid;place-items:start center;line-height:1;overflow:visible}
+.wf-directory-pin,.wf-ferry-pin{--wf-pin-ring:#0065b5;width:48px;height:58px;border:0;padding:0;background:transparent;color:#fff;cursor:pointer;display:grid;place-items:start center;line-height:1;overflow:visible}
 .wf-directory-pin[data-sponsored=true]{--wf-pin-ring:#bd8b00}
 .wf-pin-face{position:relative;isolation:isolate;width:48px;height:48px;box-sizing:border-box;border:3px solid var(--wf-pin-ring);outline:2px solid #fff;outline-offset:0;border-radius:50%;background:var(--wf-pin-ring);display:grid;place-items:center;color:#fff;box-shadow:0 3px 7px #0005;font:750 1rem/1 system-ui,sans-serif}
 .wf-pin-face::after{content:"";position:absolute;z-index:-1;left:50%;bottom:-10px;width:16px;height:16px;background:var(--wf-pin-ring);border:solid #fff;border-width:0 2px 2px 0;transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px 0}
@@ -58,7 +58,7 @@
 .wf-map-alternatives button:focus-visible{outline:2px solid #168fe1;outline-offset:2px}
 
 .wf-directory-cluster{display:grid;place-items:center;width:44px;height:44px;border:2px solid #fff;border-radius:50%;background:#0065b5;color:#fff;font:750 1rem/1 system-ui,sans-serif;box-shadow:0 2px 8px #0005;cursor:pointer}
-.wf-directory-cluster:focus-visible,.wf-directory-pin:focus-visible{outline:3px solid #168fe1;outline-offset:2px}
+.wf-directory-cluster:focus-visible,.wf-directory-pin:focus-visible,.wf-ferry-pin:focus-visible{outline:3px solid #168fe1;outline-offset:2px}
 
 
 /* Fullscreen is a native top-layer dialog, not a second map or an iOS Fullscreen API dependency. */
@@ -138,10 +138,7 @@ html:not([data-wf-theme=light]) :is(.wf-directory-map-box,.wf-location-map) .map
 .wf-radius-compact{width:min(100%,260px);flex:1;min-width:145px}
 .wf-map-full-slot .wf-map-tools[data-gps=true] .wf-map-gps:focus:not(:focus-visible){outline:none}
 .wf-map-full-slot .wf-map-tools[data-gps=true] .wf-map-gps-notice{grid-column:1/-1}
-.wf-map-legend .wf-map-ferry-key i{background:#087e91}
-.wf-ferry-pin{position:relative;display:grid;place-items:center;width:34px;height:34px;padding:0;border:2px solid #fff;border-radius:50% 50% 50% 8px;transform-origin:center;background:#087e91;color:white;cursor:pointer;box-shadow:0 2px 4px #0003}
-.wf-ferry-pin::after{content:"";position:absolute;width:10px;height:10px;bottom:-6px;left:calc(50% - 5px);transform:rotate(45deg);background:#087e91;border:solid white;border-width:0 2px 2px 0;border-radius:1px}
-.wf-ferry-pin:focus-visible{outline:2px solid #168fe1;outline-offset:2px}
+.wf-map-legend .wf-map-ferry-key i{background:#0065b5}
 .wf-map-full-card{flex:none;margin:8px 10px 10px;min-width:0;--wf-explore-blue:linear-gradient(145deg,#087cbe,#0754b2);--wf-explore-edge:#168fe1;--wf-explore-gold:#d6a724}
 .wf-explore-card[data-route]{grid-template-columns:76px minmax(0,1fr);gap:7px;padding:8px;box-shadow:none}
 .wf-explore-card[data-route] .wf-explore-info strong{font-size:.94rem}
@@ -196,6 +193,5 @@ html:not([data-wf-theme=light]) .wf-map-fullscreen .maplibregl-ctrl-icon{filter:
 .wf-radius-slider{position:relative;min-height:46px;padding:0 7px}
 .wf-radius-caption{position:absolute;top:4px;left:7px;right:7px;pointer-events:none}
 .wf-radius-slider input.wf-map-radius{height:44px;min-height:44px;box-sizing:border-box;padding-top:13px}
-.wf-ferry-pin{width:44px;height:44px}
 .wf-route-sheet{max-height:calc(100% - 96px)}
 @media(max-height:500px){.wf-route-sheet{max-height:calc(100% - 68px);overflow:auto}}

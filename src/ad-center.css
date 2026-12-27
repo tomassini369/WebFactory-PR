@@ -13,7 +13,16 @@ html[data-wf-theme=light] .mc-campaign-center {--ad-chart:#285fa6}
 .mc-campaign-line,.mc-campaign-days {justify-content:space-between;gap:6px;flex-wrap:wrap}
 .mc-campaign-center .mc-campaign-heading {justify-content:start;margin-bottom:14px}
 .mc-campaign-heading a {margin-left:-8px;justify-content:center}
-.mc-campaign-heading>svg {margin-left:auto}
+.mc-campaign-heading>svg {flex:none}
+.wf-portal-panel #mc-campaigns .mc-campaign-heading {
+  padding-inline-end:44px;
+  flex-wrap:nowrap;
+  gap:8px;
+}
+.wf-portal-panel #mc-campaigns .mc-campaign-heading h1 {
+  margin:0;
+  font-size:clamp(1.125rem,6vw,1.5rem);
+}
 .mc-campaign-center h1 {font-size:24px;line-height:1.25}
 .mc-campaign-center h2 {font-size:20px;line-height:1.35}
 #mc-campaigns .mc-campaign-center .mc-campaign-create {width:100%;justify-content:center;gap:6px;background:var(--ad-blue);color:#0f2232;font-size:19px;font-weight:700;border-radius:25px;min-height:50px}
