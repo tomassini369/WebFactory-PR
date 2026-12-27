@@ -70,51 +70,60 @@ try{
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal overflow');assert.deepEqual(errors,[]);
    if(width===390&&lang==='es')await page.screenshot({path:`${out}/${engine}-${theme}.png`,fullPage:true});
    if(width===390&&theme==='dark'){
-   let reads=0
-   const start=new Date(Date.now()+60000).toISOString()
-   const records=['José García','Renée Ortiz','Alex Longlastnameeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'].map((name,i)=>({kind:'order',createdAt:start,transactionId:'id-'+i,customer:{name},paymentStatus:i===1?'due':'paid',status:i===0?'completed':'confirmed',amountTotal:4000,items:[{name:'Service '+i}]}))
-   const bookings=records.map((r,i)=>({...r,kind:'booking',bookingCode:'REF'+i,transactionId:'appt-'+i,start,employeeId:'emp',calendarToken:'isolated-fixture'}))
-   state.site.employees=[{id:'emp',name:'Owner',active:true}]
-   for(const name of ['client-commerce-admin','client-booking-agenda'])await page.route('**/.netlify/functions/'+name+'**',route=>{reads++;assert.equal(route.request().method(),'GET');return route.fulfill({json:{ok:true,orders:records,bookings}})})
-   await page.reload();await page.locator('.gd-client-dashboard').waitFor()
-   const es=lang==='es'
-   for(const name of [es?'Ver órdenes':'View orders',es?'Ver citas':'View appointments']){
-    await selectPortalSection(page,name)
-    await page.locator('.ca-transactions article').first().waitFor()
-    const booking=name==='Ver citas'||name==='View appointments'
-    if(booking)await page.locator('.bp-appointment').first().waitFor()
-    const original=reads
-    for(const scope of booking?['.ca-booking-calendar','.ca-panel:has(.ca-transactions)']:['.ca-panel:has(.ca-transactions)']){
-      const panel=page.locator(scope),f=panel.locator('.wf-record-filters'),query=f.locator('input')
-      const cards=panel.locator(scope==='.ca-booking-calendar'?'.bp-appointment':'.ca-transactions article')
-      assert.equal(await cards.count(),3)
-      const batch=panel.locator('.ca-batch')
-      if(scope==='.ca-booking-calendar'){
-        await batch.locator('summary').click()
-        await batch.locator('input[type=checkbox]').first().check()
-      }
-      await query.fill('jose garcia')
-      assert.equal(await cards.count(),1)
-      await f.locator('select').last().selectOption('due')
-      assert.equal(await cards.count(),0)
-      await query.fill(booking?'ref1':'id-1')
-      assert.equal(await cards.count(),1)
-      await f.getByRole('button').click()
-      await f.locator('select').first().selectOption('completed')
-      assert.equal(await cards.count(),1)
-      await f.getByRole('button').click()
-      assert.equal(await cards.count(),3)
-      assert(await f.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
-      if(scope==='.ca-booking-calendar'){
-        assert.equal(await batch.locator('input:checked').count(),0)
-        await cards.first().click()
-        await page.locator('dialog.bp-detail[open]').waitFor()
-        await page.keyboard.press('Escape')
-      }
+    let reads=0
+    const start=new Date(Date.now()+60000).toISOString()
+    const records=['José García','Renée Ortiz','Alex Longlastnameeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'].map((name,i)=>({kind:'order',createdAt:start,transactionId:'id-'+i,customer:{name},paymentStatus:i===1?'due':'paid',status:i===0?'completed':'confirmed',amountTotal:4000,items:[{name:'Service '+i}]}))
+    const bookings=records.map((r,i)=>({...r,kind:'booking',bookingCode:'REF'+i,transactionId:'appt-'+i,start,employeeId:'emp',calendarToken:'isolated-fixture'}))
+    state.site.business.category='Restaurant'
+    records.forEach((r,i)=>{r.queueNumber='Q'+i;r.paidAt=new Date().toISOString()})
+    state.site.employees=[{id:'emp',name:'Owner',active:true}]
+    for(const name of ['client-commerce-admin','client-booking-agenda'])await page.route('**/.netlify/functions/'+name+'**',route=>{reads++;assert.equal(route.request().method(),'GET');return route.fulfill({json:{ok:true,orders:records,bookings}})})
+    await page.reload();await page.locator('.gd-client-dashboard').waitFor()
+    const es=lang==='es'
+    for(const name of [es?'Ver órdenes':'View orders',es?'Ver citas':'View appointments']){
+     await selectPortalSection(page,name)
+     await page.locator('.ca-transactions article').first().waitFor()
+     const booking=name==='Ver citas'||name==='View appointments'
+     if(booking)await page.locator('.bp-appointment').first().waitFor()
+     const original=reads
+     for(const scope of booking?['.ca-booking-calendar','.ca-panel:has(.ca-transactions)']:['.ca-panel:has(.ca-transactions)']){
+       const panel=page.locator(scope),f=panel.locator('.wf-record-filters'),query=f.locator('input')
+       const cards=panel.locator(scope==='.ca-booking-calendar'?'.bp-appointment':'.ca-transactions article')
+       assert.equal(await cards.count(),3)
+       const batch=panel.locator('.ca-batch')
+       if(scope==='.ca-booking-calendar'){
+         await batch.locator('summary').click()
+         await batch.locator('input[type=checkbox]').first().check()
+       }
+       await query.fill('jose garcia')
+       assert.equal(await cards.count(),1)
+       await f.locator('select').last().selectOption('due')
+       assert.equal(await cards.count(),0)
+       await query.fill(booking?'ref1':'id-1')
+       assert.equal(await cards.count(),1)
+       await f.getByRole('button').click()
+       await f.locator('select').first().selectOption('completed')
+       assert.equal(await cards.count(),1)
+       await f.getByRole('button').click()
+       assert.equal(await cards.count(),3)
+       assert(await f.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+       if(scope==='.ca-booking-calendar'){
+         assert.equal(await batch.locator('input:checked').count(),0)
+         await cards.first().click()
+         await page.locator('dialog.bp-detail[open]').waitFor()
+         await page.keyboard.press('Escape')
+       }
+     }
+     assert.equal(reads,original)
+     assert.equal(errors.length,0)
     }
-    assert.equal(reads,original)
-    assert.equal(errors.length,0)
-   }
+    records.push({...records[0],transactionId:'cancelled',status:'cancelled',queueNumber:'X'})
+    records.push({...records[0],transactionId:'refund',paymentStatus:'refunded',queueNumber:'Y'})
+    await selectPortalSection(page,es?'Preparar órdenes':'Prepare orders')
+    const tickets=page.locator('[data-training="kitchen"] article')
+    await tickets.first().waitFor()
+    await page.locator('[data-training="kitchen"]').getByText(/Q2 ·/).waitFor()
+    assert.deepEqual(await tickets.locator('header strong').evaluateAll(els=>els.map(el=>el.textContent.split(' · ')[0])),['Q0','Q2'])
     console.log('PASS local order and agenda filters, selection reset and appointment detail',engine,lang)
    }
    console.log('PASS access errors/retry, seven-day hours, labels, explicit save and reload',engine,width,theme,lang);

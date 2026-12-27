@@ -9,7 +9,7 @@ const port=Number(process.env.QA_PORT||5378),server=process.env.QA_ORIGIN?null:a
 const browser=await engine.launch({...(engine===chromium?{args:['--no-sandbox'],...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{})}:{}),...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})}),shots='/tmp/webfactory-kiosk-qr';await mkdir(shots,{recursive:true});
 try{
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
-  const f=kioskFixture(root),ctx=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce',serviceWorkers:'block'}),errors=[],t=(es,en)=>lang==='es'?es:en;let cookie='',cashWrites=0,receiptReady=false;
+  const f=kioskFixture(root),ctx=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce',serviceWorkers:'block'}),errors=[],t=(es,en)=>lang==='es'?es:en;let cookie='',cashWrites=0,receiptReads=0,receiptReady=false;
   f.setMode('in_person');const paired=await f.paired();cookie=paired.cookie;await f.admin('configure',{enabled:true,checkoutMode:'qr'});
   const admin=createCommerceAdminHandler({authorizeAccess:async()=>({site:f.site,membership:{role:'owner'}}),getStore:()=>f.store,pendingSales:async()=>[]});
   await ctx.addInitScript(({theme})=>localStorage.setItem('webfactory-theme-v2',theme),{theme});
@@ -25,6 +25,7 @@ try{
     else if(url.searchParams.has('kioskSale')){const response=await admin(new Request(req.url()));return route.fulfill({status:response.status,contentType:'application/json',body:await response.text()})}
     else data={ok:true,orders:[],bookings:[]}
    }else if(name==='public-buyer-receipt'){
+    receiptReads++;
     assert.equal((await req.allHeaders()).cookie,undefined);const body=req.postDataJSON();assert.equal(body.token,'abcdefghijklmnopqrstuvwxyz123456');assert.equal(body.slug,'kiosk-qa');
     data=receiptReady?{ok:true,status:'ready',timeZone:'America/Puerto_Rico',receipt:{receiptId:'qa-receipt',transactionId:'qa-txn',total:1115,subtotal:1000,tax:115,discounts:0,tip:0,paymentStatus:'paid',paymentMethod:'stripe',createdAt:new Date().toISOString(),customer:{name:'',email:''},businessName:'Isolated receipt',items:[{name:'QA Product',quantity:1,unitAmount:1000,amount:1000}]}}:{ok:true,status:'pending'}
    }else if(req.method()!=='GET'&&name!=='portal-session')throw Error('Unexpected operational write '+name);
@@ -44,7 +45,20 @@ try{
   f.setMode('stripe');await page.reload();await page.locator('.kiosk-products').waitFor();await buy();await page.locator('.kiosk-checkout-qr img').waitFor();assert.equal(await page.getByRole('link',{name:/Continuar con el pago seguro|Continue to secure payment/}).count(),0);assert.equal((await f.store.get('pos-kiosk-devices/'+paired.id+'.json')).active.response.checkoutUrl,root+'/fixture-checkout');assert.equal(f.calls(),2);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if([390,1440].includes(width)){
-   const mobile=await ctx.newPage();mobile.setDefaultTimeout(15000);mobile.on('pageerror',e=>errors.push(e.message));await mobile.goto(root+'/kiosk-receipt#receipt=abcdefghijklmnopqrstuvwxyz123456&slug=kiosk-qa');await mobile.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();await mobile.getByText(t('Esperando confirmación del pago','Waiting for payment confirmation'),{exact:true}).waitFor();assert.equal(await mobile.locator('.wf-buyer-receipt[open]').count(),0);receiptReady=true;await mobile.locator('.wf-buyer-receipt[open]').waitFor();assert.match(await mobile.locator('.wf-buyer-receipt header small').innerText(),/PAGO CONFIRMADO|PAYMENT CONFIRMED/);await mobile.getByRole('button',{name:t('Cerrar recibo','Close receipt'),exact:true}).click();await mobile.getByRole('button',{name:t('Ver recibo','View receipt'),exact:true}).click();await mobile.locator('.wf-buyer-receipt[open]').waitFor();await mobile.close()
+   const mobile=await ctx.newPage();mobile.setDefaultTimeout(15000);mobile.on('pageerror',e=>errors.push(e.message));await mobile.goto(root+'/kiosk-receipt#receipt=abcdefghijklmnopqrstuvwxyz123456&slug=kiosk-qa');await mobile.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();await mobile.getByText(t('Esperando confirmación del pago','Waiting for payment confirmation'),{exact:true}).waitFor();assert.equal(await mobile.locator('.wf-buyer-receipt[open]').count(),0);
+   if(width===390&&lang==='en'&&theme==='dark'){
+    await mobile.waitForLoadState('networkidle')
+    const reads=receiptReads
+    assert(reads>0)
+    await mobile.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'))})
+    await mobile.waitForTimeout(5300)
+    assert.equal(receiptReads,reads,'Hidden receipt must pause payment checks')
+    receiptReady=true
+    await mobile.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('focus'))})
+    await mobile.locator('.wf-buyer-receipt[open]').waitFor()
+    assert.equal(receiptReads,reads+1,'Resume once even with concurrent focus')
+   }
+   receiptReady=true;await mobile.locator('.wf-buyer-receipt[open]').waitFor();assert.match(await mobile.locator('.wf-buyer-receipt header small').innerText(),/PAGO CONFIRMADO|PAYMENT CONFIRMED/);await mobile.getByRole('button',{name:t('Cerrar recibo','Close receipt'),exact:true}).click();await mobile.getByRole('button',{name:t('Ver recibo','View receipt'),exact:true}).click();await mobile.locator('.wf-buyer-receipt[open]').waitFor();await mobile.close()
   }
   assert.deepEqual(errors,[]);await ctx.close();console.log('PASS QR cash portal confirmation, server settlement, reset, mobile handoff, receipt privacy',width,theme,lang)
  }
