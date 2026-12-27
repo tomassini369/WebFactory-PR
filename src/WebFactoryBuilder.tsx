@@ -1,3 +1,5 @@
+import {ServiceCoverage} from './ServiceCoverage'
+import {withoutStorefront} from '../shared/service-mode.mjs'
 import {uploadProgressFetch,type UploadProgress} from './upload-progress'
 import LiquidFileInput from './LiquidFileInput'
 import type {NativeTemplateComposition} from '../shared/template-composition.mjs'
@@ -109,6 +111,9 @@ export type BuilderState = {
     socialLinks?: SocialLink[]
     whatsapp: string
     email: string
+    serviceMode?:import("../shared/service-mode.mjs").ServiceMode
+    serviceMunicipalities?:string[]
+    internationalService?:boolean
     address?: string
     mapsUrl: string
     instagram: string
@@ -404,7 +409,7 @@ function Preview({state,device,lang}:{state:BuilderState;device:Device;lang:Lang
   const editing=useContext(EditingContext)
   const previewSite: StorefrontSite = {
     siteId:'builder-preview',slug:state.business.slug || 'preview',
-    business:{...state.business,logoUrl:state.business.logo,heroUrl:state.business.hero,galleryUrls:state.business.gallery},
+    business:{...state.business,...(withoutStorefront(state.business.serviceMode)?{address:'',mapsUrl:''}:{}),logoUrl:state.business.logo,heroUrl:state.business.hero,galleryUrls:state.business.gallery},
     design:state.design,features:state.features,music:state.music,
     catalog:state.catalog.map(item=>({...item,imageUrl:item.image||'',inventory:null})),employees:state.team,
     hours:state.hours,paymentRules:state.payments,settings:{locale:lang,timezone:editing?.timezone||'America/Puerto_Rico',teamBookingEnabled:editing?.teamBookingEnabled},
@@ -419,6 +424,7 @@ function BusinessBasics({state,setState,lang,lockedEmail}:{state:BuilderState;se
     <Field label={es?'Nombre de tu negocio':'Business name'} value={state.business.name} onChange={value=>setState(current=>({...current,business:{...current.business,name:value,nameEn:value,slug:!current.business.slug||current.business.slug===slugify(current.business.name)?slugify(value):current.business.slug}}))}/>
     <Field label={es?'Nombre completo del dueño':'Owner’s full name'} value={state.business.contactName} onChange={contactName=>update({contactName})}/>
     <Field label={es?'Correo de acceso':'Portal email'} value={state.business.email} type="email" disabled={lockedEmail} onChange={email=>update({email})}/>
+    <ServiceCoverage lang={lang} value={state.business} onChange={update}/>
     <small>{es?'Puedes continuar manualmente y configurar todos los detalles en la revisión.':'You can continue manually and configure every detail during review.'}</small>
   </div>
 }
@@ -522,9 +528,11 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
         <Field label={lang==='es'?'Teléfono':'Phone'} value={state.business.phone} onChange={(v)=>setBusiness('phone',v)} />
         <Field label={lang==='es'?'Email del cliente':'Customer email'} type="email" value={state.business.email} disabled={Boolean(lockedEmail)} onChange={(v)=>setBusiness('email',v)} />
       </div>
+      <ServiceCoverage lang={lang} value={state.business} onChange={fields=>setState(current=>({...current,business:{...current.business,...fields}}))}/>
       <details className="wf-builder-disclosure" open={optionalOpen} onToggle={event=>setOptionalOpen(event.currentTarget.open)}>
         <summary>{lang==='es'?'Ubicación, redes y fotos':'Location, social links and photos'}<span>{lang==='es'?'Opcional':'Optional'}</span></summary>
       <SocialLinksEditor links={businessSocialLinks(state.business,state.features)} lang={lang} onChange={socialLinks=>setBusiness('socialLinks',socialLinks)}/>
+      {!withoutStorefront(state.business.serviceMode)&&<>
       <Field label={lang==='es'?'Dirección pública':'Public address'} value={state.business.address||''} onChange={value=>setBusiness('address',value)} />
       <label className="wf-field wf-maps-field">
         <span>{lang==='es'?'Enlace de Google Maps':'Google Maps link'}</span>
@@ -542,6 +550,7 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
             : (lang==='es'?'Abre Google Maps → Compartir → Copiar enlace y pégalo aquí':'Open Google Maps → Share → Copy link and paste it here')}
         </small>
       </label>
+      </>}
       <label className="wf-upload">
         <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir logo del cliente':'Upload customer logo'} onUpload={uploadLogo} />
         <span>{uploadingLogo?(lang==='es'?'Guardando logo…':'Saving logo…'):state.business.logoAssetKey?(lang==='es'?'✓ Logo guardado':'✓ Logo saved'):(lang==='es'?'Subir logo del cliente':'Upload customer logo')}</span>

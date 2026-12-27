@@ -1,3 +1,4 @@
+import {serviceModeOf,withoutStorefront} from '../../shared/service-mode.mjs'
 import {BUSINESS_WEEK,daySchedule,isBusinessTime} from '../../shared/business-hours.mjs';
 import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
 import {audienceDay} from './marketplace-audience.mjs';
@@ -38,7 +39,8 @@ export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  if(!discoverableSite(site))return null;
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
- const sourceLocations=b.locations.length?b.locations:(b.mapsUrl||b.address)?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl}]:[];
+ const serviceMode=serviceModeOf(site.business)
+ const sourceLocations=withoutStorefront(serviceMode)?[]:b.locations.length?b.locations:(b.mapsUrl||b.address)?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl}]:[];
  const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=publicBusinessPoint(mapsUrl);return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,hours:directoryHours(pub.hours,l.hours),...(point?{point}:{})}});
  const mainTowns=addressTowns(b.address);
  const towns=municipalities.filter(town=>locations.some(l=>l.municipalities.includes(town))||mainTowns.includes(town));
@@ -48,7 +50,7 @@ export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  const prices=normalizeMarketplaceFilters(priceRange);
  const matchesQuery=item=>matchesDiscovery({q:query,municipio:'',categoria:''},{category,municipalities:towns,serviceMunicipalities,text:[businessText,item.name,item.nameEs,item.nameEn].join(' ')});
  const items=hasPriceRange(prices)?searchable.filter(item=>matchesCatalog(prices,site.slug,item)&&matchesQuery(item)):catalogCategory===category?searchable:query?searchable.filter(matchesQuery):searchable.slice(0,12);
- return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category,categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,serviceMunicipalities,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(i=>({id:i.id,name:text(i.name),nameEn:text(i.nameEn),nameEs:text(i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?i.price:null,type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
+ return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category,categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,serviceMode,internationalService:serviceMode==='online'&&site.business.internationalService===true,serviceMunicipalities,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(i=>({id:i.id,name:text(i.name),nameEn:text(i.nameEn),nameEs:text(i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?i.price:null,type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
 }
 function safeMap(value){try{const url=new URL(value);return url.protocol==='https:'&&['maps.google.com','www.google.com','google.com','maps.app.goo.gl','goo.gl'].includes(url.hostname)?url.href:''}catch{return ''}}
 // A bounded directory read uses only the same canonical sites as public storefronts.

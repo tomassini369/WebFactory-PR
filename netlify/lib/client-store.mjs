@@ -1,3 +1,4 @@
+import {withoutStorefront} from '../../shared/service-mode.mjs'
 import {storefrontFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {publicCarousels,eligibleMembers} from '../../shared/page-carousels.mjs';
 import {withReviewExperiences} from './review-experiences.mjs';
@@ -162,6 +163,7 @@ export function publicTeamMembers(site) {
 export function publicClientSite(site) {
   if (!site) return null;
   const basic=isBasicMembership(site);
+  const hideLocation=withoutStorefront(site.business?.serviceMode)
   return {
     siteId: site.siteId,
     slug: site.slug,
@@ -179,9 +181,9 @@ export function publicClientSite(site) {
       phone: site.business?.phone || "",
       whatsapp: site.business?.whatsapp || "",
       email: site.business?.email || "",
-      address: site.business?.address || "",
-      mapsUrl: site.business?.mapsUrl || "",
-      locations: (site.business?.locations || []).filter((location) => location.active !== false).map((location) => ({ id: location.id, name: location.name, address: location.address, phone: location.phone, mapsUrl: location.mapsUrl, hours: location.hours || {} })),
+      address: hideLocation?"":site.business?.address || "",
+      mapsUrl: hideLocation?"":site.business?.mapsUrl || "",
+      locations: (site.business?.locations || []).filter((location) => location.active !== false).map((location) => ({ id: location.id, name: location.name, address: hideLocation?"":location.address, phone: location.phone, mapsUrl: hideLocation?"":location.mapsUrl, hours: location.hours || {} })),
       ...(Array.isArray(site.business?.socialLinks) ? {socialLinks:normalizeSocialLinks(site.business.socialLinks)} : {}),
       instagram: site.business?.instagram || "",
       facebook: site.business?.facebook || "",

@@ -1,3 +1,4 @@
+import {serviceFields} from '../../shared/service-mode.mjs'
 import {factoryPhotosEnabled} from '../lib/factory-usage.mjs'
 import Anthropic from "@anthropic-ai/sdk";
 import {streamFactoryProposal} from "../lib/factory-provider-stream.mjs";
@@ -106,6 +107,10 @@ export function sanitizeFactoryProposal(result = {}, {partial=false} = {}) {
   const design = result.design && typeof result.design === "object" ? result.design : {};
   const features = result.features && typeof result.features === "object" ? result.features : {};
 
+  let coverage={}
+  if(partial&&business.serviceMode){
+    try{coverage=serviceFields(business)}catch{ /* Incomplete coverage remains in the manual editor. */ }
+  }
   const sourceCatalog=Array.isArray(result.catalog)?result.catalog.slice(0,20):[];
   const sourceIndexes=[];
   const catalog = sourceCatalog.map((item,index) => ({
@@ -178,6 +183,7 @@ export function sanitizeFactoryProposal(result = {}, {partial=false} = {}) {
       descriptionEs: text(business.descriptionEs,1800),
       category: text(business.category,180),
       ...contact,
+      ...coverage,
       ...(typeof business.slug==="string"&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(business.slug)&&business.slug.length<=64?{slug:business.slug}:{}),
     },
     design: safeDesign,
@@ -251,6 +257,7 @@ CRITICAL ARCHITECTURE RULES:
 - You only generate structured Builder configuration. You cannot modify code, secrets, Stripe accounts, webhooks, Netlify settings, GitHub, authentication, payment credentials, or deployment infrastructure.
 - Do not return HTML, JavaScript, markdown, shell commands, or prose outside JSON.
 - English is primary and Spanish is secondary. Generate both languages for customer-facing content.
+- Only on explicit service area instructions include business.serviceMode (local, mobile for home visits, online, hybrid for a storefront plus home visits) and business.serviceMunicipalities (complete list of Puerto Rico municipalities served, official Spanish names). Never infer a public address. Ask for missing towns for mobile/hybrid. Online defaults to all Puerto Rico, internationalService true only if explicitly worldwide. Omit these properties on unrelated edits.
 - Preserve factual user data. Never invent phone numbers, emails, addresses, credentials, licenses, certifications, or claims the user did not provide.
 - ${describeFactoryTemplateResources()}
 - Exception for a pre-approved native recipe listed in approvedNativeRecipes: when the user asks for such a design, you may return the exact reference in top-level recipeRef. Never generate a recipe reference, arbitrary composition, imported behavior, HTML or code. The server resolves and applies only the recipe's validated base, style and section variants. A listed section motionPreset is a fixed native progressive enhancement, not imported source animation; do not claim custom animation or behavior. The recipe does not add business content, commercial features, employee data or payment settings. Do not infer or change them from the recipe; ask if they are needed. If none are offered or the requested design is unavailable, select an existing native base or explain the limitation. If a recipe is selected, make that turn design-only: omit all other configuration changes, including business and commerce; the next conversation turn can process the already supplied facts. The server ignores the other proposed changes for that turn. Omit recipeRef unless deliberately selecting a different approved recipe.
@@ -302,6 +309,7 @@ ${factoryPhotosEnabled()?'For visual customization, ask only for missing assets 
           nameEn: text(current?.business?.nameEn || current?.business?.name,180),
           nameEs: text(current?.business?.nameEs,180),
           category: text(current?.business?.category,180),
+          ...(conversation?{serviceMode:current?.business?.serviceMode,serviceMunicipalities:current?.business?.serviceMunicipalities,internationalService:current?.business?.internationalService}:{}),
           ...(conversation?Object.fromEntries(["slug","contactName","phone","whatsapp","email","address","mapsUrl","instagram","facebook","x"].map(key=>[key,text(current?.business?.[key],500)])):{}),
           descriptionEn: text(current?.business?.descriptionEn || current?.business?.description,1200),
           descriptionEs: text(current?.business?.descriptionEs,1200),

@@ -1,3 +1,4 @@
+import {serviceFields} from '../../shared/service-mode.mjs'
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
 import {normalizeTemplateOverrides} from "../../shared/template-overrides.mjs";
 import {normalizeHoursWindow, BUSINESS_WEEK, daySchedule} from '../../shared/business-hours.mjs';
@@ -134,6 +135,7 @@ export function sanitizeBuilderRequest(payload) {
       phone: cleanText(client.phone || b.phone, 80),
     },
     business: {
+      ...serviceFields(b),
       policies: sanitizePolicies(b.policies),
       name: businessName,
       nameEn: cleanText(b.nameEn || b.name, 180),

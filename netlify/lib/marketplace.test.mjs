@@ -244,3 +244,33 @@ test('directory exposes map points only for explicit public business locations',
  const viewport=directoryEntry(site({business:{name:'Test',locations:[{address:'San Juan',mapsUrl:'https://www.google.com/maps/@18.45,-66.1,15z'}]}}));
  assert.equal(viewport.locations[0].point,undefined);
 });
+
+import {normalizeClientSection} from '../functions/client-admin.mjs'
+import {publicClientSite} from './client-store.mjs'
+import {sanitizeBuilderRequest} from './builder-request.mjs'
+import {sanitizeFactoryProposal} from '../functions/builder-ai.mjs'
+test('mobile coverage protects stored storefronts through unrelated edits and restores them for hybrid service',()=>{
+ const s=site()
+ s.business.address='PRIVATE STREET'
+ s.business.locations[0].address='PRIVATE STREET'
+ s.business=normalizeClientSection(s,'business',{serviceMode:'mobile',serviceMunicipalities:['Ponce','Ponce']})
+ s.business=normalizeClientSection(s,'business',{phone:'7875550100'})
+ assert.deepEqual(directoryEntry(s).serviceMunicipalities,['Ponce'])
+ assert.deepEqual(directoryEntry(s).locations,[])
+ assert.doesNotMatch(JSON.stringify(publicClientSite(s)),/PRIVATE STREET|maps\.google/)
+ s.business=normalizeClientSection(s,'business',{serviceMode:'hybrid'})
+ assert.equal(directoryEntry(s).locations[0].address,'PRIVATE STREET')
+})
+test('online coverage, explicit clearing and invalid selections',()=>{
+ const update=value=>normalizeClientSection(site(),'business',value)
+ assert.equal(update({serviceMode:'online',internationalService:true}).serviceMunicipalities.length,78)
+ assert.deepEqual(update({serviceMode:'local',serviceMunicipalities:['Ponce']}).serviceMunicipalities,[])
+ for(const mode of ['mobile','online','hybrid','other'])assert.throws(()=>update({serviceMode:mode,serviceMunicipalities:[]}),{status:400})
+ assert.throws(()=>update({serviceMode:'mobile',serviceMunicipalities:['Other']}),{status:400})
+})
+test('builder and partial Factory proposals retain mobile coverage',()=>{
+ const business={name:'Test',contactName:'Owner',email:'qa@example.invalid',serviceMode:'mobile',serviceMunicipalities:['Ponce']}
+ const result=sanitizeBuilderRequest({draftId:'a'.repeat(22),orderData:{business,payments:{methods:{inPerson:true}}}})
+ assert.equal(result.business.serviceMode,'mobile')
+ assert.deepEqual(sanitizeFactoryProposal({business},{partial:true}).business.serviceMunicipalities,['Ponce'])
+})

@@ -1,3 +1,4 @@
+import {ServiceCoverage} from './ServiceCoverage'
 import {useEffect,useRef,useState,type Dispatch,type SetStateAction,type ReactNode} from 'react'
 import {applyFactoryProposal,type Proposal} from './BuilderAiAssistant'
 import type {BuilderAsset,BuilderState} from './WebFactoryBuilder'
@@ -243,6 +244,9 @@ export default function FactoryConversation({state,setState,lang,lockedEmail,blo
        return true
       }}/>
      )}</div>}
+     {state.business.name&&!review&&<details className="factory-coverage"><summary>{t('Modalidad y cobertura','Service mode and coverage')}</summary>
+      <fieldset disabled={busy}><ServiceCoverage lang={lang} value={state.business} onChange={fields=>apply({...state,business:{...state.business,...fields}})}/></fieldset>
+     </details>}
      {state.features.bookings&&state.business.name&&!review?<div className="factory-attachments">
        <button disabled={busy} onClick={()=>{setScheduleDays(BUSINESS_WEEK.filter(day=>state.hours[day.es]?.enabled).map(day=>day.es));setScheduleOpen(value=>!value)}} aria-expanded={scheduleOpen}>{t('Configurar horario colectivo','Set business-wide hours')}</button>
        {scheduleOpen&&<div className="factory-schedule"><p>{t('Los empleados sin horario propio heredan este horario.','Employees without their own schedule inherit these hours.')}</p><div className="factory-schedule-presets" role="group" aria-label={t('Selección de días','Day selection')}><button type="button" onClick={()=>setScheduleDays(BUSINESS_WEEK.filter(day=>day.es!=='Sábado'&&day.es!=='Domingo').map(day=>day.es))}>{t('Lun–Vie','Mon–Fri')}</button><button type="button" onClick={()=>setScheduleDays(BUSINESS_WEEK.filter(day=>day.es!=='Domingo').map(day=>day.es))}>{t('Lun–Sáb','Mon–Sat')}</button><button type="button" onClick={()=>setScheduleDays(BUSINESS_WEEK.map(day=>day.es))}>{t('Todos','All days')}</button></div><div className="factory-days">{BUSINESS_WEEK.map(day=><label key={day.es}><input type="checkbox" checked={scheduleDays.includes(day.es)} onChange={e=>setScheduleDays(rows=>e.target.checked?[...rows,day.es]:rows.filter(x=>x!==day.es))}/>{es?day.es:day.en}</label>)}</div><div className="factory-time"><label>{t('Apertura','Opening')}<input type="time" value={scheduleStart} onChange={e=>setScheduleStart(e.target.value)}/></label><label>{t('Cierre','Closing')}<input type="time" value={scheduleEnd} onChange={e=>setScheduleEnd(e.target.value)}/></label></div><button disabled={!scheduleDays.length||!scheduleStart||!scheduleEnd||scheduleStart>=scheduleEnd||busy} onClick={changeSchedule}>{t('Aplicar horario','Apply hours')}</button></div>}

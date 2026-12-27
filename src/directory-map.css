@@ -195,3 +195,25 @@ html:not([data-wf-theme=light]) .wf-map-fullscreen .maplibregl-ctrl-icon{filter:
 .wf-radius-slider input.wf-map-radius{height:44px;min-height:44px;box-sizing:border-box;padding-top:13px}
 .wf-route-sheet{max-height:calc(100% - 96px)}
 @media(max-height:500px){.wf-route-sheet{max-height:calc(100% - 68px);overflow:auto}}
+
+.wf-service-modes {display:flex;flex:none;gap:5px;padding:5px 6px 8px;align-items:center;flex-wrap:wrap}
+.wf-service-modes button,.wf-service-picker {font:inherit;box-sizing:border-box;border:1px solid var(--mk-line);background:var(--mk-surface);color:var(--mk-text);border-radius:24px;min-height:44px}
+.wf-service-modes button {flex:1 0 auto;font-size:clamp(.75rem,3.4vw,.9rem);font-weight:600;padding:5px 7px;cursor:pointer}
+.wf-service-modes button[aria-pressed=true]{background:var(--mk-text);color:var(--mk-canvas)}
+.wf-service-picker{margin:0 8px 6px;padding-inline:12px;max-width:calc(100% - 16px);min-width:0;font-size:16px;flex:none}
+.wf-coverage-badge {position:absolute;inset-inline-start:50%;transform:translateX(-50%);bottom:34px;display:flex;align-items:center;gap:7px;background:#073a39ed;color:white;border:1px solid #71ede0;border-radius:24px;padding:7px 13px;font-size:.86rem;font-weight:650;white-space:nowrap;pointer-events:none}
+.wf-coverage-card .wf-explore-card{grid-template-columns:60px minmax(0,1fr);border-radius:20px}
+.wf-coverage-card .wf-explore-photo{width:60px;height:60px;border-radius:50%}
+.wf-coverage-card .wf-explore-actions {grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wf-coverage-card .wf-explore-actions .wf-explore-primary{background:var(--mk-text);color:var(--mk-canvas)!important;box-shadow:none;border:1px solid var(--mk-text);border-radius:28px;min-height:44px}
+.wf-coverage-card .wf-explore-actions .wf-service-contact{background:transparent;color:var(--mk-text)!important}
+.wf-explore-info .wf-service-towns{display:block;max-height:3.9em;overflow:auto;overscroll-behavior:contain}
+.wf-explore-info .wf-service-label {font-weight:650;color:var(--mk-text)}
+.wf-map-full-slot .wf-coverage-badge{top:12px;bottom:auto}
+@media(max-height:740px) {
+ .mk-explore-viewport[data-explore-view=map]:has(.wf-service-modes) .wf-explore-results{overflow-y:auto}
+ .wf-explore-results:has(.wf-service-modes) .wf-directory-map:has(.wf-coverage-card){min-height:284px}
+}
+@media(max-height:740px) {
+ .wf-directory-map-box .wf-coverage-badge{top:4px;bottom:auto;padding:3px 8px;font-size:.75rem}
+}
