@@ -91,6 +91,9 @@ export default function Workspace(p) {
   const module = (id) => all.find((m) => m.id === id);
   const destinations = (ids) =>
     Array.from(new Set(ids)).map(module).filter(Boolean);
+  // Redesign is a subview, not a separate permission or navigation target.
+  const redesign = p.activeItem === "redesign";
+  const currentModule = redesign ? "website" : p.activeItem;
   const primary = destinations(p.primaryItemIds).slice(0, 4);
   const dock = destinations([
     "overview",
@@ -187,6 +190,13 @@ export default function Workspace(p) {
       host.current.shadowRoot || host.current.attachShadow({ mode: "open" }),
     );
   }, []);
+  useLayoutEffect(() => {
+    if (!root || !redesign || p.practiceMode) return;
+    // The launch button sits below the fold on phones. Reset both scroll
+    // containers once on entry, before the new section is painted.
+    window.scrollTo({ top: 0, behavior: "instant" });
+    host.current.querySelector(".gd-client-work")?.scrollTo({ top: 0, behavior: "instant" });
+  }, [root, redesign, p.practiceMode]);
   useEffect(() => {
     const resize = () => setScale(fit());
     window.addEventListener("resize", resize);
@@ -329,7 +339,7 @@ export default function Workspace(p) {
                       variant="glass"
                       size="lg"
                       icon={portalIcons[i.id] || Grid2X2}
-                      active={i.id === p.activeItem}
+                      active={i.id === currentModule}
                       aria-label={i.label}
                       className="g-nav__item g-chrome"
                       onClick={() => go(i.id)}
@@ -395,7 +405,7 @@ export default function Workspace(p) {
                           type="button"
                           className={
                             "g-dock__item" +
-                            (p.activeItem === i.id ? " is-active" : "")
+                            (currentModule === i.id ? " is-active" : "")
                           }
                           data-tip={i.label}
                           data-tip-side="right"
@@ -745,7 +755,7 @@ export default function Workspace(p) {
                             label={title}
                             onClick={() => go("overview")}
                           />
-                          <h1>{module(p.activeItem)?.label || p.name}</h1>
+                          <h1>{redesign ? tr("Redesign website", "Rediseñar página") : module(p.activeItem)?.label || p.name}</h1>
                         </div>
                       </div>
                       <slot />
@@ -862,7 +872,7 @@ export default function Workspace(p) {
                         <Pill
                           key={i.id}
                           icon={portalIcons[i.id] || Grid2X2}
-                          aria-current={i.id === p.activeItem ? "page" : undefined}
+                          aria-current={i.id === currentModule ? "page" : undefined}
                           onClick={() => go(i.id)}
                         >
                           {i.label}
