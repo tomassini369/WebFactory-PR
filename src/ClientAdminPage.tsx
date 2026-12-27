@@ -317,12 +317,44 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
   let hasPendingPos=false;try{hasPendingPos=Boolean(sessionStorage.getItem(`wf-pos-active:${site.siteId}:${user.id}`))}catch{}
   const allowedNav=(items:Array<[Tab,string]>)=>items.filter(([id])=>(!practice||id!=='training')&&(id==='profile'||(id==='audience'||id==='reviews'||id==='messages')&&!practice&&membership?.role==='owner'||id==='appearance'||id==='training'||id==='security'||!membership?.capabilities||membership.capabilities.includes(id==='team'||id==='locations'?'employees':id==='redesign'?'website':id)))
   const navGroups=[
-    {title:lang==='es'?'Inicio':'Home',items:allowedNav([['overview',t.overview],['training',t.training]])},
-    {title:lang==='es'?'Ventas':'Sales',items:allowedNav([...(operations.cashierEnabled||hasPendingPos?[['pos','POS'] as [Tab,string]]:[]),...(isFoodBusiness?[['kitchen',lang==='es'?'Preparar órdenes':'Prepare orders'] as [Tab,string]]:[]),['orders',lang==='es'?'Ver órdenes':'View orders'],['payments',lang==='es'?'Cobros y pagos':'Payments'],['customers',lang==='es'?'Ver clientes':'View customers']])},
-    {title:lang==='es'?'Agenda':'Schedule',items:allowedNav([['bookings',lang==='es'?'Ver citas':'View appointments']])},
-    {title:lang==='es'?'Equipo':'Team',items:allowedNav([['team',lang==='es'?'Empleados':'Employees'],['locations',lang==='es'?'Sucursales':'Locations']])},
-    {title:lang==='es'?'Negocio':'Business',items:allowedNav([['website',lang==='es'?'Editar página':'Edit website'],['share',lang==='es'?'Compartir página':'Share website'],['catalog',lang==='es'?'Productos y servicios':'Products and services'],['marketing',lang==='es'?'Promoción':'Marketing'],...(!practice&&membership?.role==='owner'?[['audience',lang==='es'?'Audiencia del Marketplace':'Marketplace audience'] as [Tab,string],['messages',(lang==='es'?'Mensajes':'Messages')+(chatUnread?' ('+chatUnread+')':'')] as [Tab,string],['reviews',lang==='es'?'Reseñas':'Reviews'] as [Tab,string]]:[]),['analytics',lang==='es'?'Resultados':'Business results']])},
-    {title:lang==='es'?'Ajustes':'Settings',items:allowedNav([['profile',lang==='es'?'Mi perfil':'My profile'],['security',lang==='es'?'Seguridad':'Security'],['appearance',lang==='es'?'Personalización':'Personalization'],['integrations',lang==='es'?'Conexiones':'Connected apps'],['settings',lang==='es'?'Ajustes del negocio':'Business settings'],['billing',lang==='es'?'Plan y pagos WebFactory':'WebFactory plan']])}
+    {title:lang==='es'?'Inicio':'Home',items:allowedNav([
+      ['overview',t.overview],
+      ['training',t.training],
+      ['analytics',lang==='es'?'Resultados':'Business results']
+    ])},
+    {title:lang==='es'?'Ventas':'Sales',items:allowedNav([
+      ...(operations.cashierEnabled||hasPendingPos?[['pos','POS'] as [Tab,string]]:[]),...(isFoodBusiness?[['kitchen',lang==='es'?'Preparar órdenes':'Prepare orders'] as [Tab,string]]:[]),['orders',lang==='es'?'Ver órdenes':'View orders'],
+      ['payments',lang==='es'?'Cobros y pagos':'Payments'],
+      ['customers',lang==='es'?'Ver clientes':'View customers']
+    ])},
+    {title:lang==='es'?'Agenda':'Schedule',items:allowedNav([
+      ['bookings',lang==='es'?'Ver citas':'View appointments']
+    ])},
+    {title:lang==='es'?'Equipo':'Team',items:allowedNav([
+      ['team',lang==='es'?'Empleados':'Employees'],
+      ['locations',lang==='es'?'Sucursales':'Locations']
+    ])},
+    {title:lang==='es'?'Página y catálogo':'Website and catalog',items:allowedNav([
+      ['website',lang==='es'?'Editar página':'Edit website'],
+      ['share',lang==='es'?'Compartir página':'Share website'],
+      ['catalog',lang==='es'?'Productos y servicios':'Products and services'],
+      ['marketing',lang==='es'?'Promoción':'Marketing']
+    ])},
+    {title:'Marketplace',items:allowedNav([
+      ...(!practice&&membership?.role==='owner'?[['audience',lang==='es'?'Audiencia del Marketplace':'Marketplace audience'] as [Tab,string],
+      ['messages',(lang==='es'?'Mensajes':'Messages')+(chatUnread?' ('+chatUnread+')':'')] as [Tab,string],
+      ['reviews',lang==='es'?'Reseñas':'Reviews'] as [Tab,string]]:[])
+    ])},
+    {title:lang==='es'?'Configuración':'Settings',items:allowedNav([
+      ['integrations',lang==='es'?'Conexiones':'Connected apps'],
+      ['settings',lang==='es'?'Ajustes del negocio':'Business settings'],
+      ['billing',lang==='es'?'Plan y pagos WebFactory':'WebFactory plan']
+    ])},
+    {title:lang==='es'?'Mi cuenta':'My account',items:allowedNav([
+      ['profile',lang==='es'?'Mi perfil':'My profile'],
+      ['security',lang==='es'?'Seguridad':'Security'],
+      ['appearance',lang==='es'?'Personalización':'Personalization']
+    ])},
   ].filter(group=>group.items.length)
   const securityPending=!practice&&membership?.role==='owner'&&user.mfa?.enrolled===false
   const persistentNotices=securityPending?[{id:'complete-mfa',module:'security',title:lang==='es'?'Completa la seguridad de tu cuenta':'Complete your account security',description:lang==='es'?'Activa la autenticación de dos factores para proteger tu negocio.':'Enable two-factor authentication to protect your business.',date:'2026-01-01T00:00:00.000Z'}]:[]

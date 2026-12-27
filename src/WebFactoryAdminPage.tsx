@@ -141,7 +141,21 @@ export default function WebFactoryAdminPage(){
        ],
        activity:data.clients.map(c=>({id:c.siteId,module:'clients',title:c.businessName||c.slug,description:c.planName||c.status,date:c.updatedAt}))
      }} lang={lang} activeItem={tab} name={data.administrator.name} email={data.administrator.email} isExpanded={menuOpen} onExpandedChange={setMenuOpen} navigationId="wfa-admin-navigation" mobileToggleClass="wfa-menu-toggle" primaryItemIds={["overview","clients","operations","resources"]}
-      groups={[{title:lang==='es'?'Administración':'Administration',items:[{id:'overview',label:t.overview,icon:0},{id:'clients',label:t.clients,icon:3},{id:'operations',label:t.operations,icon:4},{id:'resources',label:t.resources,icon:6},{id:'connections',label:lang==='es'?'Conexiones':'Connections',icon:2},{id:'profile',label:lang==='es'?'Mi perfil':'My profile'},{id:'appearance',label:lang==='es'?'Personalización':'Personalization'}]}]}
+      groups={[
+        {title:lang==='es'?'Administración':'Administration',items:[
+          {id:'overview',label:t.overview,icon:0},
+          {id:'clients',label:t.clients,icon:3},
+          {id:'operations',label:t.operations,icon:4}
+        ]},
+        {title:lang==='es'?'Plataforma':'Platform',items:[
+          {id:'resources',label:t.resources,icon:6},
+          {id:'connections',label:lang==='es'?'Conexiones':'Connections',icon:2}
+        ]},
+        {title:lang==='es'?'Mi cuenta':'My account',items:[
+          {id:'profile',label:lang==='es'?'Mi perfil':'My profile'},
+          {id:'appearance',label:lang==='es'?'Personalización':'Personalization'}
+        ]},
+      ]}
       loadNotifications={async signal=>{
         const fresh=await api(signal);
         if(signal.aborted)return [];

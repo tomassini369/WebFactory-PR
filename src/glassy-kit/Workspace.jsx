@@ -83,7 +83,9 @@ export default function Workspace(p) {
   const term = portalSearchKey(query);
   const visibleGroups = term ? p.groups.map(group => ({
     ...group,
-    items: group.items.filter(item => portalSearchKey(item.label).includes(term)),
+    items: portalSearchKey(group.title).includes(term)
+      ? group.items
+      : group.items.filter(item => portalSearchKey(item.label).includes(term)),
   })).filter(group => group.items.length) : p.groups;
   const all = p.groups.flatMap((g) => g.items);
   const module = (id) => all.find((m) => m.id === id);
@@ -843,14 +845,14 @@ export default function Workspace(p) {
                   </div>
                   <input
                     type="search"
-                    placeholder={tr("Search modules", "Buscar módulos")}
+                    placeholder={tr("Module or category", "Módulo o categoría")}
                     aria-label={tr("Search modules", "Buscar módulos")}
                     value={query}
                     onChange={(e) => { setQuery(e.target.value); dialog.current.scrollTop = 0; }}
                   />
                 </div>
                 {visibleGroups.map((g) => (
-                  <section key={g.title}>
+                  <section key={g.title} aria-label={g.title}>
                     <h3>{g.title}</h3>
                     <div className="ov-row">
                       {g.items.map((i) => (

@@ -50,6 +50,11 @@ async function checkModuleSearch(page,lang){
  await toggle.click()
  const dialog=page.locator('dialog.gd-navigation')
  const search=dialog.getByRole('searchbox')
+ const modules=await dialog.locator('section button').allTextContents()
+ assert.equal(new Set(modules).size,modules.length,'Each visible module appears once')
+ await search.fill(lang==='es'?'mi cuenta':'my account')
+ assert.equal(await dialog.locator('section').count(),1)
+ await dialog.getByRole('button',{name:lang==='es'?'Mi perfil':'My profile',exact:true}).waitFor()
  await search.fill(lang==='es'?'personalizacion':'personalization')
  await dialog.getByRole('button',{name:lang==='es'?'Personalización':'Personalization',exact:true}).waitFor()
  await search.fill('zz-no-match-zz')
@@ -315,6 +320,12 @@ try{
  await page.locator('.gd-menu-toggle').click();
  const navigation=page.locator('.gd-navigation');
  await navigation.getByRole('button',{name:'View appointments',exact:true}).waitFor();
+ const employeeSearch=navigation.getByRole('searchbox')
+ await employeeSearch.fill('marketplace')
+ assert.equal(await navigation.locator('section').count(),0,'Owner-only group stays hidden')
+ await employeeSearch.fill('schedule')
+ await navigation.getByRole('button',{name:'View appointments',exact:true}).waitFor()
+ await employeeSearch.fill('')
  assert.equal(await navigation.getByRole('button',{name:'Business settings',exact:true}).count(),0);
  await page.keyboard.press('Escape');
  await navigation.waitFor({state:'hidden'});
