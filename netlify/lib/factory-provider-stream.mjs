@@ -3,13 +3,13 @@ import {readFactoryEvents, provisionalFactoryReply} from '../../shared/factory-s
 
 // No draft mutation or storage here. Only a completed, sanitized proposal can
 // become authoritative. Canceling the downstream stream aborts the upstream call.
-export function streamFactoryProposal(events,{abort,finish}){
+export function streamFactoryProposal(events,{abort,finish,report}){
   const encoder=new TextEncoder()
   let cancelled=false
   return new Response(new ReadableStream({
     async start(controller){
       const send=value=>{if(!cancelled)controller.enqueue(encoder.encode('data: '+JSON.stringify(value)+'\n\n'))}
-      let usage={}
+      let usage={},ok=false
       let raw='',last='',stopped=false,reason='',model=''
       try{
         for await(const event of (events instanceof Response ? readFactoryEvents(events.body) : events)){
@@ -29,9 +29,10 @@ export function streamFactoryProposal(events,{abort,finish}){
         const proposal=await finish(raw)
         if(cancelled)return
         const estimate=factoryPhotosEnabled()&&inferenceEstimate(model,usage)
+        ok=true
         send({type:'complete',proposal:estimate?{...proposal,estimate}:proposal,model})
       }catch{send({type:'error',code:'FACTORY_FAILED'})}
-      finally{if(!cancelled)controller.close();abort.abort()}
+      finally{abort.abort();await report?.(ok,stopped?inferenceEstimate(model,usage):null);if(!cancelled)controller.close()}
     },
     cancel(){cancelled=true;abort.abort()}
   }),{headers:{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'}})

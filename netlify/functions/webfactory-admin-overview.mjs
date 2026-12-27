@@ -1,3 +1,4 @@
+import {meter} from '../lib/factory-meter.mjs'
 import { requirePlatformAdmin, errorResponse } from "../lib/client-auth.mjs";
 import {
   clientAssetStore,
@@ -132,13 +133,14 @@ export function createAdminOverviewHandler(authorize=requirePlatformAdmin){retur
       return Response.json({ ok: false, message: "Method not allowed." }, { status: 405 });
     }
     const user = await authorize();
-    const [sites, commerce, stripeEvents, clientEvents, clientAssets, netlifyUsage] = await Promise.all([
+    const [sites, commerce, stripeEvents, clientEvents, clientAssets, netlifyUsage, factory] = await Promise.all([
       records(clientSiteStore(), "sites/"),
       records(clientCommerceStore()),
       records(platformStripeEventStore(), "events/"),
       records(clientEventStore()),
       list(clientAssetStore()),
       netlifyResourceUsage(),
+      meter.summary(),
     ]);
 
     const pendingTransactions = commerce.filter((record) => ["pending", "payment_pending", "held"].includes(record.status));
@@ -195,6 +197,7 @@ export function createAdminOverviewHandler(authorize=requirePlatformAdmin){retur
       },
       capacity: capacity(sites, blockers),
       resources: {
+        factory,
         netlify: {
           plan: netlifyUsage.plan || env("WEBFACTORY_NETLIFY_PLAN") || "Free",
           monthlyCredits,

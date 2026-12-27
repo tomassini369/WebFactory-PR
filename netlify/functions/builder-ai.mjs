@@ -1,5 +1,6 @@
+import {meter} from '../lib/factory-meter.mjs'
 import {serviceFields} from '../../shared/service-mode.mjs'
-import {factoryPhotosEnabled} from '../lib/factory-usage.mjs'
+import {factoryPhotosEnabled,inferenceEstimate} from '../lib/factory-usage.mjs'
 import Anthropic from "@anthropic-ai/sdk";
 import {streamFactoryProposal} from "../lib/factory-provider-stream.mjs";
 import { BUSINESS_WEEK, isBusinessTime } from '../../shared/business-hours.mjs';
@@ -228,6 +229,7 @@ export async function finishFactoryProposal(decoded,current,{conversation=false,
 
 export default async (req) => {
   if (req.method !== "POST") return Response.json({ok:false,message:"Method not allowed."},{status:405});
+  let ticket,estimate
   try {
     const origin=req.headers.get("origin");
     if(origin&&origin!==new URL(req.url).origin)return Response.json({ok:false,message:"Invalid origin."},{status:403});
@@ -363,19 +365,24 @@ ${factoryPhotosEnabled()?'For visual customization, ask only for missing assets 
       system,
       messages:[{role:"user",content:imageParts.length?[{type:"text",text:JSON.stringify(userPayload)},...imageParts]:JSON.stringify(userPayload)}],
     };
+    ticket=await meter.begin('claude',conversation&&Array.isArray(body.history)&&body.history.length===0)
+    if(ticket.blocked)return Response.json({ok:false,code:ticket.blocked===429?'MONTH_LIMIT':'UNAVAILABLE'},{status:ticket.blocked,headers:{'Cache-Control':'no-store'}})
     if(wantsStream){
       const events=await anthropic.messages.create({...params,stream:true},{signal});
-      return streamFactoryProposal(events,{abort:upstream,finish:raw=>finishFactoryProposal(extractJson(raw),userPayload.current,{conversation:true,offered})});
+      return streamFactoryProposal(events,{abort:upstream,report:ticket.finish,finish:raw=>finishFactoryProposal(extractJson(raw),userPayload.current,{conversation:true,offered})});
     }
     // Preserve the JSON response contract for the existing non-stream editor.
     const result=await anthropic.messages.create(params,{signal});
+    estimate=inferenceEstimate(result.model,result.usage)
     const raw = Array.isArray(result?.content) ? result.content.filter((part)=>part?.type==="text").map((part)=>part.text).join("\n") : "";
     if(result?.stop_reason==="max_tokens")throw new Error("The proposal was too long. Try a smaller request.");
     if(result?.stop_reason==="refusal")throw new Error("Factory AI did not return a configuration.");
     const decoded=extractJson(raw);
     const proposal = await finishFactoryProposal(decoded,userPayload.current,{conversation,offered});
+    await ticket.finish?.(true,estimate)
     return Response.json({ok:true,proposal,model:result?.model || env("WEBFACTORY_AI_MODEL") || "claude-sonnet-5"},{headers:{"Cache-Control":"no-store"}});
   } catch (error) {
+    await ticket?.finish?.(false,estimate)
     // Do not return or log SDK error bodies, which may contain prompt data.
     const status=error?.status===429?429:[401,403].includes(error?.status)?503:500;
     return Response.json({ok:false,message:"Factory AI could not complete the request."},{status,headers:{"Cache-Control":"no-store"}});

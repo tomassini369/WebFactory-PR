@@ -59,6 +59,7 @@ export default function FactoryPhoto({es,paid,source,suggestion,outline=[],disab
    if(!controller.signal.aborted){
     const reason=e instanceof Error?e.message:''
     setError(reason==='opaque'?t('El resultado no tiene transparencia. Prueba con otra foto.','No transparency detected. Try another photo.'):
+     reason==='monthly'?t('Se alcanzó el límite mensual de imágenes. Conservamos la foto original.','Monthly image limit reached. Your original is unchanged.'):
      reason==='limit'?t('Espera un minuto antes de volver a intentar.','Wait a minute before trying again.'):
      reason==='format'?t('Usa una foto de hasta 25 megapíxeles.','Use a photo up to 25 megapixels.'):
      t('No se pudo obtener el recorte. Conservamos la foto original.','Cutout unavailable. Your original is unchanged.'))

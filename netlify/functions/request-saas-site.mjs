@@ -1,3 +1,4 @@
+import {meter} from '../lib/factory-meter.mjs'
 import { withBookingLock } from "../lib/booking-lock.mjs";
 import { publicationReview } from "../lib/publication-review.mjs";
 import crypto from "node:crypto";
@@ -174,6 +175,7 @@ export default async (req) => {
         settings: { locale: payload.locale === "es" ? "es" : "en", timezone: "America/Puerto_Rico", currency: "usd" },
         servicePlan: complimentaryInvite ? createComplimentaryServicePlan({ grantedBy: complimentaryInvite.grantedBy || "webfactory-admin", note: "Email-only complimentary invitation" }) : pendingSubscriptionPlan(),
       });
+      await meter.created()
     }
 
     if (complimentaryInvite?.status==="pending") {

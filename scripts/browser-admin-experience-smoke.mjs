@@ -9,7 +9,8 @@ const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const browser=await (isWebKit?webkit:chromium).launch(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{}))
 const user={id:'admin-workspace-fixture',email:'admin-workspace@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:false}}
-const admin={generatedAt:'2026-10-14T16:00:00Z',administrator:{name:'Isolated admin QA',email:user.email},summary:{clients:2,publishedSites:1,connectedStripe:1,blockers:0},capacity:{level:'healthy',safeClientCapacity:20,activeClients:2,estimatedOpenings:18,utilizationPercent:10,model:'Isolated fixture'},integrations:{configured:0,total:0,configuration:[]},operations:{transactionStatuses:{},pendingTransactions:[],stripeWebhookEvents:0,clientWebhookEvents:0},clients:[],subscriptionBilling:{missing:[],ready:false},resources:{netlify:{plan:'QA',utilizationPercent:null,dashboardUrl:'/',source:'Fixture'},storage:{},runtime:{}}}
+const usage={requests:8,failed:1,pending:0,averageMs:1250,estimated:7,credits:5.625,max:10,invalid:false}
+const admin={generatedAt:'2026-10-14T16:00:00Z',administrator:{name:'Isolated admin QA',email:user.email},summary:{clients:2,publishedSites:1,connectedStripe:1,blockers:0},capacity:{level:'healthy',safeClientCapacity:20,activeClients:2,estimatedOpenings:18,utilizationPercent:10,model:'Isolated fixture'},integrations:{configured:0,total:0,configuration:[]},operations:{transactionStatuses:{},pendingTransactions:[],stripeWebhookEvents:0,clientWebhookEvents:0},clients:[],subscriptionBilling:{missing:[],ready:false},resources:{factory:{month:'2026-10',starts:3,sites:1,claude:usage,openai:{...usage,requests:0,failed:0,averageMs:null,credits:null,estimated:0,max:null}},netlify:{plan:'QA',utilizationPercent:null,dashboardUrl:'/',source:'Fixture'},storage:{},runtime:{}}}
 const revenue={available:true,complete:true,mode:'live',capturedCents:100000,refundedCents:5000,netCents:95000,paymentCount:12,last7DaysCents:26000,periodStart:'2026-10-01',periodEnd:'2026-10-14',generatedAt:admin.generatedAt,days:[0,2400,3600,0,8000,7000,5000].map((netCents,i)=>({date:`2026-10-0${i+3}`,netCents}))}
 const noOverflow=async page=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Admin has no document overflow')
 try{
@@ -84,6 +85,12 @@ try{
   const chart=page.locator('.wfa-sales-chart').first();await openPanelTools(chart);await chart.getByRole('button',{name:lang==='es'?'Ampliar tarjeta':'Expand card',exact:true}).click();assert.equal(await chart.getAttribute('role'),'dialog');await page.keyboard.press('Escape');assert.equal(await chart.getAttribute('role'),null)
   for(const name of lang==='es'?['Clientes','Operaciones','Recursos','Resumen']:['Clients','Operations','Resources','Overview']){try{await selectPortalSection(page,name)}catch(error){console.error('Admin navigation fixture diagnostic',JSON.stringify({name,locale:await page.locator('html').getAttribute('lang'),url:page.url(),headings:await page.locator('.gd-admin-work h1').allTextContents(),navigation:await page.locator('.gd-navigation').allTextContents()}));throw error}
    if(name===(lang==='es'?'Recursos':'Resources')){
+    const meter=page.locator('.wfa-factory-usage')
+    await meter.getByText('Factory AI',{exact:true}).waitFor()
+    assert.equal(await meter.getByRole('status').count(),1)
+    assert((await meter.textContent()).includes('7 / 8'))
+    assert.equal(await meter.getByText('—',{exact:true}).count(),2)
+    assert(await meter.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     const panel=page.locator('.wfa-template-import')
     await panel.getByRole('heading',{name:lang==='es'?'Biblioteca de plantillas':'Template library',exact:true}).waitFor()
     await panel.getByText(lang==='es'?'No hay archivos en esta lista.':'There are no files in this list.',{exact:true}).waitFor()
