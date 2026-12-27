@@ -1,0 +1,26 @@
+.wf-record-filters {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  align-items:end;
+  gap:12px;
+  margin-block:16px;
+  color:var(--wf-module-ink,inherit);
+}
+.wf-record-filters label {display:grid;gap:6px;min-inline-size:0;font-size:.875rem}
+.wf-record-filters :is(input,select) {box-sizing:border-box;min-inline-size:0;width:100%;min-height:44px;text-overflow:ellipsis}
+.wf-record-summary {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:.875rem}
+.wf-record-summary button {min-height:44px}
+.wf-record-filters :is(input,select,button):focus-visible {outline:2px solid currentColor;outline-offset:3px}
+.wf-record-list {container-type:inline-size}
+.wf-record-list .ca-transactions article {min-width:0;gap:14px;overflow-wrap:anywhere}
+.wf-record-list .ca-transactions article>div {min-width:0;grid-template-columns:minmax(0,1fr)}
+.wf-record-list .ca-transactions nav {gap:8px;align-items:center}
+.wf-record-list .ca-transactions nav button {min-height:44px;max-width:100%;word-break:normal;overflow-wrap:normal}
+@container (max-width:42rem){
+  .wf-record-list .ca-transactions article {grid-template-columns:minmax(0,1fr)}
+  .wf-record-list .ca-transactions nav {justify-content:flex-start}
+}
+@media(max-width:540px){
+  .wf-record-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .wf-record-filters label:first-child {grid-column:1/-1}
+}
