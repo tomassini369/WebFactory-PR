@@ -8,6 +8,10 @@ import {createCommerceAdminHandler} from '../netlify/functions/client-commerce-a
 const port=Number(process.env.QA_PORT||5378),server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}}),root=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`,engine=process.env.QA_ENGINE==='webkit'?webkit:chromium;
 const browser=await engine.launch({...(engine===chromium?{args:['--no-sandbox'],...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{})}:{}),...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})}),shots='/tmp/webfactory-kiosk-qr';await mkdir(shots,{recursive:true});
 try{
+ if(!process.env.QA_ORIGIN && engine===chromium){
+  const {distritoScreens}=await import('./qa-distrito-screens.mjs');
+  await distritoScreens(browser,root,shots);
+ }
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
   const f=kioskFixture(root),ctx=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce',serviceWorkers:'block'}),errors=[],t=(es,en)=>lang==='es'?es:en;let cookie='',cashWrites=0,receiptReads=0,receiptReady=false;
   f.setMode('in_person');const paired=await f.paired();cookie=paired.cookie;await f.admin('configure',{enabled:true,checkoutMode:'qr'});

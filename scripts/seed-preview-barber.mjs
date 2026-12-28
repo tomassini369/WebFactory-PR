@@ -55,20 +55,52 @@ export async function previewBarberData(ownerEmail,accountId='',now=new Date()){
   return {site,configuration,assetKey,backgroundKey,email};
 }
 
+
+// Mirror only the public catalog. Keep the deploy's QA owner and isolated stores.
+export async function distritoFadePreview(ownerEmail,accountId='',now=new Date()){
+  const data=await previewBarberData(ownerEmail,accountId,now);
+  const {site,configuration}=data;
+  const name='Distrito Fade';
+  site.slug='distrito-fade';
+  site.previewFixture='distrito-fade-v1';
+  Object.assign(site.business,{name,nameEs:name,nameEn:name,slug:site.slug,email:'distrito-fade@example.invalid',
+    logoAssetKey:'',heroAssetKey:'',logoAssetName:'',logoAssetType:''});
+  site.business.locations[0].name=name;
+  site.catalog=[
+    ['fade','Corte regular / Fade','Haircut / Fade',25,'corte-clasico'],
+    ['corte-barba','Corte y barba','Haircut and beard',30,'corte-barba'],
+    ['corte-nino','Corte de niño','Kids haircut',20],
+    ['barba','Arreglo de barba','Beard grooming',15,'barba'],
+    ['cerquillo','Cerquillo / Refinado','Lineup / Touch-up',15],
+  ].map(([id,nameEs,nameEn,price,image])=>({id,name:nameEs,nameEs,nameEn,type:'product',active:true,
+    price,taxable:true,requiresAppointment:false,imageAssetKey:image?data.assetKey(image):''}));
+  site.employees=site.employees.map(person=>({...person,serviceIds:[]}));
+  site.paymentRules.methods.stripe=Boolean(accountId);
+  site.paymentRules.productPayment=accountId?'online':'in_person';
+  configuration.appearance=validateKioskAppearance({...configuration.appearance,colorMode:'gradient',
+    backgroundAssetKey:'',welcomeText:name,gradientFrom:'#23242b',gradientTo:'#111216'},site.siteId);
+  configuration.appearancePresets=[{id:'distrito-fade',name,appearance:configuration.appearance}];
+  configuration.backgroundAssets=[];
+  return data;
+}
+
 export async function seedPreviewBarber({env=process.env,store=getDeployStore,loadAsset=name=>readFile(new URL(`images/${name}.webp`,fixtureRoot)),now=new Date()}={}){
   if(!previewBarberEnabled(env))return {seeded:false,reason:'disabled'};
-  const {site,configuration,assetKey,backgroundKey,email}=await previewBarberData(
-    previewOwner(env), legacySandbox(env) ? env.WF_PREVIEW_STRIPE_ACCOUNT || '' : '', now);
+  const distrito=env.REVIEW_ID==='180' && (env.HEAD||env.BRANCH)==='preview/stage-b2-kitchen-stations';
+  const sandbox=legacySandbox(env)||(distrito&&/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY||''));
+  const build=distrito?distritoFadePreview:previewBarberData;
+  const {site,configuration,assetKey,backgroundKey,email}=await build(
+    previewOwner(env), sandbox ? env.WF_PREVIEW_STRIPE_ACCOUNT || '' : '', now);
   // No getStore, Identity creation, OAuth tokens, payments or seeded paid bookings.
   const sites=store('webfactory-client-sites',{consistency:'strong'});
   const assets=store('webfactory-client-assets',{consistency:'strong'});
   const commerce=store('webfactory-client-commerce',{consistency:'strong'});
   const existing=await sites.get(`sites/${fixtureSiteId}.json`,{type:'json'});
-  if(existing&&(existing.previewFixture!=='faro-norte-v1'||!existing.members?.some(m=>m.email===email&&m.role==='owner')))throw new Error('Preview fixture ownership conflict.');
+  if(existing&&(existing.previewFixture!==site.previewFixture||!existing.members?.some(m=>m.email===email&&m.role==='owner')))throw new Error('Preview fixture ownership conflict.');
   const slugKey=`slugs/${site.slug}.json`,slug=await sites.get(slugKey,{type:'json'});
   if(slug&&slug.siteId!==fixtureSiteId)throw new Error('Preview fixture slug conflict.');
   if(!existing){
-    for(const name of ['logo','corte-clasico','corte-barba','barba','ritual-toalla']){
+    for(const name of distrito?['corte-clasico','corte-barba','barba']:['logo','corte-clasico','corte-barba','barba','ritual-toalla']){
       const bytes=await loadAsset(name);
       const metadata={contentType:'image/webp',originalName:`${name}.webp`,size:bytes.length,fixtureOnly:true};
       await assets.set(assetKey(name),bytes,{metadata,onlyIfNew:true});

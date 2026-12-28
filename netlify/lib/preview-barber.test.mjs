@@ -113,3 +113,15 @@ test('Faro Norte IVU uses its actual walk-in catalog in cashier, kiosk and serve
   assert.deepEqual(await currentIndexedSites(sites,'other@example.test'),[]);
   await assert.rejects(seedMarketplacePreview({...env,WF_PR154_MARKETPLACE_FIXTURE_OWNER_EMAIL:'other@example.test'},f.store));
 });
+
+test('Distrito Fade uses the configured QA owner and only sandbox payments on PR 180',async()=>{
+ for(const secret of ['sk_test_fixture','sk_live_fixture','']){
+  const f=fixture();
+  const result=await seedPreviewBarber({...f,env:{...env,REVIEW_ID:'180',HEAD:'preview/stage-b2-kitchen-stations',STRIPE_SECRET_KEY:secret}});
+  assert.equal(result.slug,'distrito-fade');
+  const [site]=await currentIndexedSites(f.store('webfactory-client-sites'),env.WF_PREVIEW_TEST_OWNER_EMAIL);
+  assert.equal(site.business.name,'Distrito Fade');
+  assert.deepEqual(site.catalog.map(item=>item.price),[25,30,20,15,15]);
+  assert.equal(site.paymentRules.stripeConnectedAccountId,secret==='sk_test_fixture'?env.WF_PREVIEW_STRIPE_ACCOUNT:'');
+ }
+});
