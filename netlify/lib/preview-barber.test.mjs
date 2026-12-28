@@ -114,13 +114,30 @@ test('Faro Norte IVU uses its actual walk-in catalog in cashier, kiosk and serve
   await assert.rejects(seedMarketplacePreview({...env,WF_PR154_MARKETPLACE_FIXTURE_OWNER_EMAIL:'other@example.test'},f.store));
 });
 
+import {loadDistritoPublic} from '../../scripts/distrito-public.mjs';
+const sourceId='site-05330849-222a-439e-a48d-fa7b302e149c';
+const publicCopy=async()=>loadDistritoPublic(async url=>{
+ assert.equal(url.origin,'https://webfactorypr.com');
+ if(url.pathname.endsWith('client-asset'))return new Response('RIFF0000WEBP');
+ return Response.json({site:{siteId:sourceId,slug:'distrito-fade',business:{name:'Distrito Fade',locations:[{id:'bm-camuy',name:'Distrito Fade'}]},
+   members:[{role:'owner',email:'other@example.test'}],paymentRules:{stripeConnectedAccountId:'acct_other'},
+   employees:[{name:'Alex Rivera',id:'alex',email:'private@example.test',serviceIds:['cut0']}],hours:{},features:{services:true},
+   design:{primary:'#C8A96B',secondary:'#242424'},settings:{timezone:'America/Puerto_Rico'},
+   catalog:[25,30,20,15,15].map((price,i)=>({id:'cut'+i,price,imageUrl:'/.netlify/functions/client-asset?siteId='+sourceId+'&key=sites/'+sourceId+'/mcp-'+i+'.webp'}))}});
+});
 test('Distrito Fade uses the configured QA owner and only sandbox payments on PR 180',async()=>{
  for(const secret of ['sk_test_fixture','sk_live_fixture','']){
   const f=fixture();
-  const result=await seedPreviewBarber({...f,env:{...env,REVIEW_ID:'180',HEAD:'preview/stage-b2-kitchen-stations',STRIPE_SECRET_KEY:secret}});
+  const result=await seedPreviewBarber({...f,readPublic:publicCopy,env:{...env,REVIEW_ID:'180',HEAD:'preview/stage-b2-kitchen-stations',STRIPE_SECRET_KEY:secret}});
   assert.equal(result.slug,'distrito-fade');
   const [site]=await currentIndexedSites(f.store('webfactory-client-sites'),env.WF_PREVIEW_TEST_OWNER_EMAIL);
   assert.equal(site.business.name,'Distrito Fade');
+  assert.equal(site.siteId,'site-preview-distrito-fade');
+  assert.equal(site.employees[0].name,'Alex Rivera');
+  assert.equal(site.employees[0].email,undefined);
+  assert.equal(site.business.locations[0].id,'bm-camuy');
+  assert.equal(site.members.length,1);
+  assert.equal(f.stores.get('webfactory-client-assets').rows.size,5);
   assert.deepEqual(site.catalog.map(item=>item.price),[25,30,20,15,15]);
   assert.equal(site.paymentRules.stripeConnectedAccountId,secret==='sk_test_fixture'?env.WF_PREVIEW_STRIPE_ACCOUNT:'');
  }
