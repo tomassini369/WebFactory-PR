@@ -139,6 +139,9 @@ test('Distrito Fade uses the configured QA owner and only sandbox payments on PR
   assert.equal(site.business.locations[0].id,'bm-camuy');
   assert.equal(site.members.length,1);
   assert.equal(f.stores.get('webfactory-client-assets').rows.size,5);
+  assert.ok(site.features.products && site.features.services && site.features.bookings);
+  assert.equal(new Set(site.business.galleryAssetKeys).size,5);
+  assert.ok(site.business.heroAssetKey && site.business.aboutAssetKeys.length);
   const services=site.catalog.filter(row=>row.type==='service');
   assert.deepEqual(services.map(row=>row.price),[25,30,20,15,15]);
   assert.deepEqual(services.map(row=>row.duration),[30,45,30,15,15]);

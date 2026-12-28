@@ -42,9 +42,18 @@ export async function loadDistritoPublic(fetcher=fetch){
       item.nameEn=(item.nameEn||item.name)+' · Walk-in';
     }
   }
+  const features={...site.features,calls:Boolean(site.business.phone)};
+  if(appointments.size){
+    features.products=true;
+    catalog.sort((a,b)=>Number(!!b.requiresAppointment)-Number(!!a.requiresAppointment));
+  }
   const business=pick(site.business,'name nameEn nameEs category description descriptionEn descriptionEs policies address mapsUrl phone whatsapp email instagram facebook x hiddenSections galleryLayout socialLinks');
+  const photos=[...new Set(catalog.map(item=>item.imageAssetKey))];
+  business.heroAssetKey=photos[0];
+  business.aboutAssetKeys=photos.slice(1,3);
+  business.galleryAssetKeys=photos;
   business.locations=site.business.locations.map(location=>({...pick(location,'id name address phone mapsUrl hours'),active:true}));
   const employees=site.employees.map(person=>({...pick(person,'id name role roleEn roleEs serviceIds locationIds'),serviceIds:person.serviceIds.map(id=>appointments.get(id)||id),active:true,schedule:site.hours,timeOff:[],calendarId:''}));
-  return {images,site:{siteId,slug,business:{...business,slug},design:site.design,features:site.features,hours:site.hours,
+  return {images,site:{siteId,slug,business:{...business,slug},design:site.design,features,hours:site.hours,
     catalog,employees,settings:pick(site.settings,'timezone teamBookingEnabled waitlistEnabled fulfillment')}};
 }
