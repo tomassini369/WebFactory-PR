@@ -116,14 +116,15 @@ test('Faro Norte IVU uses its actual walk-in catalog in cashier, kiosk and serve
 
 import {loadDistritoPublic} from '../../scripts/distrito-public.mjs';
 const sourceId='site-05330849-222a-439e-a48d-fa7b302e149c';
+const ids=['barber-corte','barber-corte-barba','barber-ninos','barber-barba','barber-cerquillo'];
 const publicCopy=async()=>loadDistritoPublic(async url=>{
  assert.equal(url.origin,'https://webfactorypr.com');
  if(url.pathname.endsWith('client-asset'))return new Response('RIFF0000WEBP');
  return Response.json({site:{siteId:sourceId,slug:'distrito-fade',business:{name:'Distrito Fade',locations:[{id:'bm-camuy',name:'Distrito Fade'}]},
    members:[{role:'owner',email:'other@example.test'}],paymentRules:{stripeConnectedAccountId:'acct_other'},
-   employees:[{name:'Alex Rivera',id:'alex',email:'private@example.test',serviceIds:['cut0']}],hours:{},features:{services:true},
+   employees:[{name:'Alex Rivera',id:'alex',email:'private@example.test',serviceIds:ids,locationIds:['bm-camuy']}],hours:{},features:{products:false,services:true,bookings:true},
    design:{primary:'#C8A96B',secondary:'#242424'},settings:{timezone:'America/Puerto_Rico'},
-   catalog:[25,30,20,15,15].map((price,i)=>({id:'cut'+i,price,imageUrl:'/.netlify/functions/client-asset?siteId='+sourceId+'&key=sites/'+sourceId+'/mcp-'+i+'.webp'}))}});
+   catalog:[25,30,20,15,15].map((price,i)=>({id:ids[i],type:'product',active:true,name:ids[i],price,imageUrl:'/.netlify/functions/client-asset?siteId='+sourceId+'&key=sites/'+sourceId+'/mcp-'+i+'.webp'}))}});
 });
 test('Distrito Fade uses the configured QA owner and only sandbox payments on PR 180',async()=>{
  for(const secret of ['sk_test_fixture','sk_live_fixture','']){
@@ -138,7 +139,13 @@ test('Distrito Fade uses the configured QA owner and only sandbox payments on PR
   assert.equal(site.business.locations[0].id,'bm-camuy');
   assert.equal(site.members.length,1);
   assert.equal(f.stores.get('webfactory-client-assets').rows.size,5);
-  assert.deepEqual(site.catalog.map(item=>item.price),[25,30,20,15,15]);
+  const services=site.catalog.filter(row=>row.type==='service');
+  assert.deepEqual(services.map(row=>row.price),[25,30,20,15,15]);
+  assert.deepEqual(services.map(row=>row.duration),[30,45,30,15,15]);
+  assert.deepEqual(site.employees[0].serviceIds,services.map(row=>row.id));
+  const view=await kioskView(f.store('webfactory-client-commerce'),{siteId:site.siteId,locationId:'bm-camuy',locationName:'Distrito Fade',saleId:'qa'},site);
+  assert.equal(view.catalog.length,5);
+  assert.equal(view.appointmentServices.length,5);
   assert.equal(site.paymentRules.stripeConnectedAccountId,secret==='sk_test_fixture'?env.WF_PREVIEW_STRIPE_ACCOUNT:'');
  }
 });

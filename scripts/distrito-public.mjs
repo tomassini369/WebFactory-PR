@@ -28,9 +28,23 @@ export async function loadDistritoPublic(fetcher=fetch){
     images.set(imageAssetKey,bytes);
     return {...pick(item,'id type name nameEn nameEs description descriptionEn descriptionEs price active inventory requiresAppointment duration'),imageAssetKey,taxable:true};
   }));
+  // Preserve walk-in IDs for POS and kiosk. The published storefront hides products.
+  const minutes={'barber-corte':30,'barber-corte-barba':45,'barber-ninos':30,'barber-barba':15,'barber-cerquillo':15};
+  const appointments=new Map();
+  if(site.features.products===false && site.features.services && site.features.bookings){
+    for(const item of [...catalog]){
+      if(item.type!=='product'||item.requiresAppointment||!Object.hasOwn(minutes,item.id))continue;
+      const id=item.id+'-reserva';
+      if(catalog.some(row=>row.id===id))continue;
+      appointments.set(item.id,id);
+      catalog.push({...item,id,type:'service',requiresAppointment:true,duration:minutes[item.id],inventory:null});
+      item.nameEs=(item.nameEs||item.name)+' · Sin cita';
+      item.nameEn=(item.nameEn||item.name)+' · Walk-in';
+    }
+  }
   const business=pick(site.business,'name nameEn nameEs category description descriptionEn descriptionEs policies address mapsUrl phone whatsapp email instagram facebook x hiddenSections galleryLayout socialLinks');
   business.locations=site.business.locations.map(location=>({...pick(location,'id name address phone mapsUrl hours'),active:true}));
-  const employees=site.employees.map(person=>({...pick(person,'id name role roleEn roleEs serviceIds locationIds'),active:true,schedule:site.hours,timeOff:[],calendarId:''}));
+  const employees=site.employees.map(person=>({...pick(person,'id name role roleEn roleEs serviceIds locationIds'),serviceIds:person.serviceIds.map(id=>appointments.get(id)||id),active:true,schedule:site.hours,timeOff:[],calendarId:''}));
   return {images,site:{siteId,slug,business:{...business,slug},design:site.design,features:site.features,hours:site.hours,
     catalog,employees,settings:pick(site.settings,'timezone teamBookingEnabled waitlistEnabled fulfillment')}};
 }
