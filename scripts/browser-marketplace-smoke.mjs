@@ -519,7 +519,7 @@ try{
   assert(!((await page.locator('.mk-directory-feed').innerText()).includes('Premium haircut')))
   await page.close()
  }
- // Same-document cross navigation and original commercial landing integrity.
+ // Cross-route history and the isolated commercial film document.
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'})
  await context.addInitScript(()=>{if(window.top!==window)return;localStorage.setItem('webfactory-language','es')})
  const page=await context.newPage(),errors=[];let documents=0
@@ -550,30 +550,29 @@ try{
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
- await page.locator('.mk-business-cta a[href="/crear"]').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline)
+ await page.locator('.mk-business-cta a[href="/crear"]').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline+1)
+ await page.locator('html.ready[data-wf-landing]').waitFor()
  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
- assert.equal(await page.locator('.wf-hero-media img').getAttribute('src'),'/media/webfactory-hero-poster.webp')
- assert.equal(await page.locator('.wf-tour-step').count(),5);assert.equal(await page.locator('#plataforma .wf-platform article').count(),5)
- for(const section of ['recorrido','plataforma','explorar','como-funciona','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
- assert.equal(await page.locator('.wf-mcp').count(),1);assert.equal(await page.getByRole('tab').count(),4)
- await page.locator('.wf-membership-toggle').click()
- assert.equal(await page.locator('.wf-membership-toggle').getAttribute('aria-expanded'),'true')
+ assert.equal(await page.locator('[data-chap]').count(),5)
+ for(const section of ['inicio','herramientas','operacion','soluciones','plantillas','empieza','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
+ assert.equal(await page.locator('#soluciones [data-tour]').count(),4)
+ await page.locator('.foot [data-open="planes"]').click();await page.locator('#planes[open]').waitFor()
  assert.deepEqual(await page.locator('#planes .card-plan-name').allTextContents(),membershipIds.map(id=>membershipPlans[id].name))
  for(const [index,interval] of ['monthly','annual'].entries()){
   await page.locator('#planes .membership-interval button').nth(index).click()
   assert.equal(await page.locator('#planes .membership-interval button').nth(index).getAttribute('aria-pressed'),'true')
   await page.waitForFunction(prices=>JSON.stringify([...document.querySelectorAll('#planes .card-price')].map(el=>el.textContent))===JSON.stringify(prices),membershipIds.map(id=>`$${membershipPlans[id][interval]}`))
  }
- await page.locator('.wf-membership-toggle').click();assert.equal(await page.locator('.wf-membership-toggle').getAttribute('aria-expanded'),'false')
+ await page.keyboard.press('Escape');await page.locator('#planes[open]').waitFor({state:'hidden'})
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/crear')
- await page.getByRole('tab').first().click();await page.locator('.wf-demo-product button').click();assert.match(await page.locator('.wf-demo-total').innerText(),/29/)
- await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root.mk-street-page').waitFor();assert.equal(documents,baseline)
+ await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown [data-tour="1"]').click();await page.locator('#tour[open]').waitFor();assert.equal(await page.locator('#t1').getAttribute('aria-selected'),'true');await page.keyboard.press('Escape');await page.locator('#tour[open]').waitFor({state:'hidden'})
+ await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root.mk-street-page').waitFor();assert.equal(documents,baseline+2)
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
  await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.goBack();await page.locator('.wf-premium-home').waitFor();await page.goBack();await page.locator('.mk-root.mk-street-page').waitFor()
  await waitForSessions();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-premium-home').waitFor();await noOverflow(page)
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
- assert.equal(await page.locator('.wf-hero-media video').count(),0)
- await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('.wf-hero-media video').waitFor();assert.equal(await page.locator('.wf-hero-media video source').first().getAttribute('src'),'/media/webfactory-hero-original.mp4')
+ assert.equal(await page.locator('video[src]').count(),0)
+ await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('html.ready.scrolly').waitFor();await page.locator('[data-rail="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-story]').dataset.s==='1');assert.equal(await page.locator('.shot.s1 video').getAttribute('data-src'),'/landing/video/abre.mp4')
  await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

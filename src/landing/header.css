@@ -1,0 +1,196 @@
+/* WebFactory PR homepage — premium scroll-driven landing */
+.wf-premium-home{--hp-bg:#070d1a;--hp-bg-2:#0a1324;--hp-panel:#0e1829;--hp-elevated:#15233a;--hp-text:#eef4ff;--hp-muted:#9fb1ca;--hp-line:#22324a;--hp-line-soft:#1a283d;--hp-blue:#6caaff;--hp-blue-strong:#2476ed;--hp-glow:rgba(36,118,237,.38);--hp-glow-soft:rgba(60,134,246,.14);--hp-ok:#5fcab4;--hp-shadow:0 40px 120px -40px rgba(12,48,110,.75),0 18px 40px -24px rgba(0,0,0,.6);--ease:cubic-bezier(.2,.7,.2,1);background:var(--hp-bg);color:var(--hp-text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6;overflow-x:clip;-webkit-font-smoothing:antialiased}
+[data-wf-theme=light] .wf-premium-home{--hp-bg:#f6f9fe;--hp-bg-2:#eef3fb;--hp-panel:#fff;--hp-elevated:#f0f5fc;--hp-text:#0f1f36;--hp-muted:#52647c;--hp-line:#d9e3f0;--hp-line-soft:#e6edf6;--hp-blue:#1260ce;--hp-blue-strong:#2476ed;--hp-glow:rgba(36,118,237,.2);--hp-glow-soft:rgba(60,134,246,.09);--hp-ok:#17876f;--hp-shadow:0 40px 100px -46px rgba(18,70,150,.42),0 14px 34px -22px rgba(15,31,54,.22)}
+.wf-premium-home *{box-sizing:border-box}
+.wf-premium-home a{color:inherit;text-decoration:none}
+.wf-premium-home button{font:inherit}
+.wf-premium-home button{cursor:pointer}
+.wf-premium-home :focus-visible{outline:3px solid var(--hp-blue);outline-offset:4px;border-radius:6px}
+.wf-premium-home svg{width:20px;height:20px;flex-shrink:0}
+
+/* Header */
+.wf-h-header{position:sticky;top:0;z-index:50;border-bottom:1px solid transparent;transition:background .3s,border-color .3s,backdrop-filter .3s}
+.wf-h-header.scrolled{background:color-mix(in srgb,var(--hp-bg) 96%,transparent);border-bottom-color:var(--hp-line)}
+.wf-h-header-inner{width:min(1360px,100%);margin:auto;display:flex;align-items:center;gap:32px;padding:12px 48px}
+.wf-h-logo{display:block;width:108px;flex-shrink:0}
+.wf-h-logo .wf-adaptive-logo-slot{width:100%;display:grid;height:64px;align-items:center}
+.wf-h-logo .wf-adaptive-logo-slot>.wf-adaptive-logo{width:100%;height:64px;max-height:none;object-fit:contain}
+.wf-h-header nav{display:flex;gap:28px;margin-left:auto;align-items:center;font-size:14px;color:var(--hp-muted)}
+.wf-h-header nav a{transition:color .2s}
+.wf-h-header nav a:hover{color:var(--hp-text)}
+.wf-h-actions{display:flex;align-items:center;gap:12px}
+.wf-h-languages{display:flex;gap:2px;font-size:12px;border:1px solid var(--hp-line);border-radius:8px;padding:2px}
+.wf-h-languages button{background:none;color:var(--hp-muted);border:0;border-radius:6px;padding:4px 8px;font-weight:600}
+.wf-h-languages button[aria-pressed=true]{background:var(--hp-elevated);color:var(--hp-blue)}
+.wf-h-login{display:inline-flex;align-items:center;border:1px solid var(--hp-line);background:var(--hp-panel);color:var(--hp-text);border-radius:9px;padding:9px 16px;font-size:14px;font-weight:600;white-space:nowrap;transition:border-color .2s,color .2s}
+.wf-h-login:hover{border-color:var(--hp-blue);color:var(--hp-blue)}
+.wf-h-header .wf-theme-toggle{width:40px;height:40px;min-height:40px;padding:8px;border-radius:10px}
+.wf-h-header .wf-theme-toggle svg{width:20px;height:20px}
+
+/* Hero */
+/* Hero video fills the background behind the copy; source quality and aspect ratio are preserved. */
+
+/* Hero entrance */
+
+/* Control Center frame */
+/* Staggered build-up inside the active scene */
+
+/* Scroll tour */
+
+/* Platform */
+
+/* Interactive demo */
+
+/* How it works */
+
+/* Pricing, FAQ */
+
+/* Final CTA, footer */
+
+/* Reveal on scroll (only when motion is allowed) */
+@media(max-width:1100px){
+  .wf-h-header-inner{padding:12px 32px;gap:20px}
+  .wf-h-header nav{gap:18px;font-size:13px}
+}
+@media(max-width:960px){
+  /* Keep the video behind the existing hero copy on mobile and tablet. */
+  .wf-h-header-inner{position:relative}
+  .wf-h-header nav{display:none;position:absolute;left:0;right:0;top:100%;padding:18px 32px 22px;background:var(--hp-panel);border-bottom:1px solid var(--hp-line);box-shadow:var(--hp-shadow);flex-direction:column;align-items:flex-start;gap:16px;font-size:15px}
+  .wf-h-header nav.open{display:flex}
+  .wf-h-actions{margin-left:auto}
+}
+@media(max-width:600px){
+  .wf-h-header-inner{padding:10px 16px;gap:10px}
+  .wf-h-logo{width:92px}
+  .wf-h-logo .wf-adaptive-logo-slot,.wf-h-logo .wf-adaptive-logo-slot>.wf-adaptive-logo{height:54px}
+  .wf-h-actions{gap:6px}
+  .wf-h-languages button{padding:4px 6px}
+  .wf-h-header .wf-theme-toggle{width:34px;height:34px;min-height:34px;padding:6px}
+  .wf-h-header .wf-theme-toggle svg{width:20px;height:20px}
+  .wf-h-login{padding:8px 11px;font-size:13px}
+  .wf-h-header nav{padding:16px 20px 20px}
+}
+@media(max-width:380px){
+  .wf-h-header-inner{padding:10px 12px;gap:6px}
+  .wf-h-actions{gap:4px}
+  .wf-h-languages button{padding:4px 5px}
+  .wf-h-login{padding:7px 9px;font-size:12px}
+  .wf-h-logo{width:76px}
+  .wf-h-logo .wf-adaptive-logo-slot,.wf-h-logo .wf-adaptive-logo-slot>.wf-adaptive-logo{height:48px}
+}
+@media(prefers-reduced-motion:reduce){.wf-premium-home *{animation:none!important;transition:none!important}}
+
+.wf-h-header nav a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+@media(max-width:960px){.wf-h-header nav a{min-height:44px;display:flex;align-items:center;width:100%}}
+
+/* Apple-style craft, scoped to the existing homepage. Original media and
+   branding remain intact; the browser continues to own scrolling. */
+.wf-premium-home{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-optical-sizing:auto;--ease:cubic-bezier(.22,.8,.24,1)}
+.wf-premium-home :is(button,a.wf-btn,a.wf-h-login){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.wf-premium-home :is(button:not(:disabled),a.wf-btn,a.wf-h-login):active{transform:scale(.97);transition:transform 80ms ease-out}
+.wf-premium-home .wf-h-header.scrolled{background:color-mix(in srgb,var(--hp-bg) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);border-bottom-color:color-mix(in srgb,var(--hp-line) 65%,transparent);box-shadow:0 8px 30px -22px #0008}
+.wf-premium-home .wf-h-header nav a{display:flex;align-items:center;min-height:44px;font-weight:500}
+.wf-premium-home .wf-h-languages{border-radius:11px;background:var(--hp-panel)}
+.wf-premium-home .wf-h-languages button{min-height:34px;border-radius:8px}
+.wf-premium-home .wf-h-login{min-height:44px;border-radius:12px}
+.wf-premium-home .wf-h-header .wf-theme-toggle{width:44px;height:44px;min-height:44px;border-radius:12px}
+@media(max-width:960px){
+  .wf-premium-home .wf-h-header nav{border-radius:0 0 20px 20px;box-shadow:0 20px 40px -20px #0008;gap:2px}
+  .wf-premium-home .wf-h-header nav a{width:100%;padding:.35rem .5rem}
+}
+@media(max-width:600px){
+  .wf-premium-home .wf-h-actions{gap:4px}
+  .wf-premium-home .wf-h-languages button{padding:4px 5px}
+  .wf-premium-home .wf-h-logo{width:84px}
+  .wf-premium-home .wf-h-login{padding:8px 10px}
+  .wf-premium-home .wf-h-header .wf-theme-toggle{padding:8px}
+}
+@media(max-width:380px){.wf-premium-home .wf-h-header-inner{padding:8px 10px}.wf-premium-home .wf-h-logo{width:68px}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .wf-premium-home .wf-h-header.scrolled{background:var(--hp-bg);-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom-color:var(--hp-muted)}
+}
+@media(prefers-reduced-motion:reduce){
+  .wf-premium-home :is(button,a.wf-btn,a.wf-h-login):active{transform:none;background:var(--hp-elevated)}
+}
+
+/* Leave the original hero video unobstructed; the Control Center stays in the tour. */
+@media(max-width:960px){
+ /* The video contains template text: keep it visible as atmosphere, not competing copy. */
+}
+
+/* ChatGPT setup follows the existing homepage theme and responsive shell. */
+
+/* Homepage evolution: preserve media, native scroll and business routes. */
+.wf-premium-home{--hp-blue:#78a7e4;--hp-glow-soft:rgba(101,156,204,.09);--hp-shadow:0 24px 64px -32px rgba(4,9,20,.65)}
+[data-wf-theme=light] .wf-premium-home{--hp-blue:#285fa6;--hp-glow-soft:rgba(40,95,166,.06);--hp-shadow:0 24px 64px -32px rgba(15,31,54,.18)}
+.wf-premium-home .wf-h-languages button{min-width:44px;min-height:44px}
+.wf-premium-home .wf-h-header nav{gap:clamp(12px,1.5vw,24px)}
+.wf-premium-home .wf-h-header-inner{gap:20px;padding-inline:32px}
+@media(max-width:1100px){
+ .wf-premium-home .wf-h-header-inner{position:relative}
+ .wf-premium-home .wf-h-header nav{display:none;position:absolute;left:0;right:0;top:100%;padding:16px 24px;background:var(--hp-panel);border-bottom:1px solid var(--hp-line);flex-direction:column;align-items:stretch;gap:4px}
+ .wf-premium-home .wf-h-header nav.open{display:flex}
+ .wf-premium-home .wf-h-header nav a{min-height:44px}
+ .wf-premium-home .wf-h-actions{margin-left:auto}
+}
+@media(max-width:767px){
+ .wf-premium-home .wf-h-header-inner{padding:10px 16px;gap:8px}
+ .wf-premium-home .wf-h-actions{gap:6px}
+ .wf-premium-home .wf-h-logo{width:80px}
+}
+@media(max-width:420px){
+ .wf-premium-home .wf-h-header-inner{display:grid;grid-template-columns:minmax(0,1fr) auto auto;padding:8px 14px}
+ .wf-premium-home .wf-h-logo{grid-column:1;grid-row:1;width:78px}
+ .wf-premium-home .wf-h-logo .wf-adaptive-logo-slot,.wf-premium-home .wf-h-logo .wf-adaptive-logo-slot>.wf-adaptive-logo{height:48px}
+ .wf-premium-home .wf-h-actions{display:contents}
+ .wf-premium-home .wf-h-languages{grid-column:1;grid-row:2;justify-self:start}
+ .wf-premium-home .wf-h-actions .wf-marketplace-return{grid-column:2;grid-row:2;justify-self:end;width:44px;height:44px;padding:0;border-color:var(--hp-line);border-radius:12px;background:var(--hp-panel)}
+ .wf-premium-home .wf-h-header .wf-theme-toggle{grid-column:3;grid-row:2;justify-self:end}
+ .wf-premium-home .wf-h-login{grid-column:2;grid-row:1;font-size:13px}
+}
+
+
+/* Anti-slop / mobile usability polish: meet the approved 44px target size.
+   Scoped to the existing Home, without changing the hero, scroll or routing. */
+.wf-premium-home .wf-h-header .wf-theme-toggle {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.wf-premium-home .wf-h-login {
+  min-height: 44px;
+}
+.wf-premium-home .wf-h-header nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .wf-premium-home .wf-h-header nav.open {
+    max-height: min(70dvh, 560px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 18px 42px rgba(4, 9, 20, .26);
+  }
+}
+
+/* Keep demo cart actions reachable on a phone without altering cart logic. */
+
+/* WebFactory PR — second-pass visual craft. These styles refine the approved
+   public Home without changing JSX hierarchy, navigation or Hero/scroll behavior.
+   DESIGN.md is authoritative; avoid fake metrics and decorative gradients. */
+.wf-premium-home {
+  --wf-craft-hairline: color-mix(in srgb, var(--hp-muted) 24%, transparent);
+  --wf-craft-plate: color-mix(in srgb, var(--hp-panel) 91%, var(--hp-elevated));
+}
+
+
+/* The ZIP film starts at the viewport top behind the existing public header.
+   Only this route uses a fixed header; the observed height drives its spacing. */
+.wf-landing-header-shell{overflow:visible!important}
+.wf-landing-header-shell .wf-h-header{position:fixed;inset:0 0 auto;z-index:50}
+.wf-landing-header-shell .wf-public-dropdown{max-height:calc(100dvh - var(--nav,84px) - 12px)}
+.wf-landing-header-shell .wf-public-dropdown [role=navigation] > button:disabled{opacity:.5;cursor:default}
+.wf-landing-header-shell .wf-public-dropdown [role=navigation] > :is(a,button){text-align:start}
