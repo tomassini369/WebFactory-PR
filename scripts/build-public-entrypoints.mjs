@@ -1,13 +1,14 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {publicPageMetadata} from '../src/public-page-metadata.ts'
 
-// Preserve the same Vite entry point. Public route heads differ so
-// link previews and crawlers receive the business landing metadata before JS.
+// Preserve compiled entry points. The commercial landing owns a separate
+// stylesheet graph; the Marketplace and Builder retain the standard shell.
 const shell=await readFile('dist/index.html','utf8')
 for(const route of ['/','/crear','/builder']){
 const metadata=publicPageMetadata(route,'es')
 const escape=value=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))
-let html=shell.replace(/<title>[\s\S]*?<\/title>/i,'<title>'+escape(metadata.title)+'</title>')
+const routeShell=route==='/crear'?await readFile('dist/crear/index.html','utf8'):shell
+let html=routeShell.replace(/<title>[\s\S]*?<\/title>/i,'<title>'+escape(metadata.title)+'</title>')
 for(const [attribute,key,value]of [
  ['name','description',metadata.description],
  ['property','og:title',metadata.title],
@@ -21,5 +22,5 @@ html=html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i,'<link rel="canon
 const directory=route==='/'?'dist':'dist'+route
 await mkdir(directory,{recursive:true})
 await writeFile(directory+'/index.html',html)
-console.log('Prepared '+route+' static entry with the same application bundle.')
+console.log('Prepared '+route+' static entry with route-specific metadata.')
 }

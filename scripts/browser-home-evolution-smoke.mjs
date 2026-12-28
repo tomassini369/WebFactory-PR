@@ -71,7 +71,7 @@ try {
       }finally{await browser.close()}
     }
   }
-  // The scroll film is opt-in for autoplay; each chapter can be selected independently.
+  // The ZIP scroll film starts automatically, can be paused, and each chapter can be selected independently.
   for(const width of [390,1440]){
     const browser=await chromium.launch(launchOptions)
     try{
@@ -80,7 +80,19 @@ try {
       await page.route('**/.netlify/functions/**',route=>route.fulfill({json:{ok:true,user:null}}))
       await page.goto(origin+'/crear');await page.locator('html.ready.scrolly').waitFor()
       await page.waitForFunction(()=>document.querySelector('[data-story]').dataset.s==='0')
-      await page.waitForTimeout(500);assert.equal(await page.evaluate(()=>scrollY),0)
+      // Guard against the observed inherited .hero/.devices regression. The
+      // desktop must use the full 1240px ZIP grid, not half of the viewport.
+      await page.waitForTimeout(500)
+      const geometry=await page.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();const grid=box('.hero-grid'),copy=box('.copy'),stage=box('.stage');return {grid:grid.width,copyRight:copy.right,copyBottom:copy.bottom,stageLeft:stage.left,stageTop:stage.top,scrollWidth:document.documentElement.scrollWidth}})
+      assert(geometry.grid>=Math.min(1240,width-48)-1,'Hero retains the ZIP layout width')
+      if(width>960)assert(geometry.stageLeft>=geometry.copyRight-1,'Devices must not overlap the desktop headline')
+      else assert(geometry.stageTop>=geometry.copyBottom-1,'Devices must be below the mobile headline')
+      assert(geometry.scrollWidth<=width,'No horizontal overflow')
+      assert.equal(await page.evaluate(()=>scrollY),0)
+      await page.waitForFunction(()=>scrollY>10, null, {timeout:10000})
+      await page.locator('.wf-menu-trigger').click()
+      await page.locator('[data-auto]').click()
+      await page.waitForFunction(()=>document.querySelector('[data-auto]').getAttribute('aria-pressed')==='false')
       for(let i=1;i<=5;i++){
         await page.locator('[data-rail="'+i+'"]').click()
         await page.waitForFunction(n=>document.querySelector('[data-story]').dataset.s===String(n),i)
@@ -90,7 +102,8 @@ try {
       await page.waitForFunction(()=>document.querySelector('[data-story]').dataset.s==='0')
       await page.locator('.wf-menu-trigger').click();await page.locator('[data-auto]').click()
       await page.waitForFunction(()=>scrollY>10)
-      await page.mouse.wheel(0,100);await page.waitForFunction(()=>document.querySelector('[data-auto]').getAttribute('aria-pressed')==='false')
+      await page.locator('.wf-menu-trigger').click();await page.locator('[data-auto]').click()
+      await page.waitForFunction(()=>document.querySelector('[data-auto]').getAttribute('aria-pressed')==='false')
       assert.deepEqual(errors,[]);console.log('Scroll film verified:',width)
     }finally{await browser.close()}
   }

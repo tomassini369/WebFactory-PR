@@ -14,7 +14,7 @@ anticipation(content)
 /* ---------- Scroll: Lenis y ScrollTrigger en un solo bucle ---------- */
 let lenis
 if (!reduced()) {
-  lenis = new Lenis({ anchors: false, smoothWheel: false, syncTouch: false })
+  lenis = new Lenis({ anchors: false })
   lenis.on('scroll', ScrollTrigger.update)
   gsap.ticker.add(t => lenis.raf(t * 1000))
   gsap.ticker.lagSmoothing(0)
@@ -158,7 +158,7 @@ demo.addEventListener('focusin', e => { if (scrolly && e.target.matches(':focus-
 /* Reproducción automática. Un gesto la detiene y, tras IDLE segundos sin gestos, sigue desde donde
    estés. El botón la apaga del todo; también se apaga al llegar al final. */
 const SECS = [6, 13, 13, 34, 13, 12.5], WAIT = 3.5, IDLE = 3, END = 1 // SECS: segundos por escena, según lo que hay que leer
-const autoBtn = $('[data-auto]'); let auto = false, wanted = auto, playing = false, touching = false, pos = [0, 0], timer
+const autoBtn = $('[data-auto]'); let auto = scrolly && !location.hash, wanted = auto, playing = false, touching = false, pos = [0, 0], timer
 function where() {
   const p = clamp((scrollY - story.offsetTop) / run())
   let s = LEN.length - 1; while (s && p < START[s]) s--
@@ -191,13 +191,13 @@ function arm(s = IDLE) {
 const gesture = e => {
   if (e.type === 'touchstart') touching = true
   if (e.target.closest?.('[data-auto]') && (e.type !== 'keydown' || e.key === 'Enter' || e.key === ' ')) return
-  setAuto(wanted = false)
+  pause(); arm()
   if (jumping && e.type !== 'pointerdown') { jumping = false; tell() } // un gesto corta el salto: el panel se pone al día
 }
 for (const n of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(n, gesture, { passive: true, capture: true })
 for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { touching = e.touches.length > 0; arm() }, { passive: true })
 for (const n of ['scroll', 'pointermove']) addEventListener(n, () => { if (!playing && auto) arm() }, { passive: true }) // la inercia y el ratón también cuentan
-document.addEventListener('visibilitychange', () => { document.hidden ? setAuto(wanted = false) : arm() })
+document.addEventListener('visibilitychange', () => { document.hidden ? pause() : arm() })
 autoBtn.addEventListener('click', () => {
   if (!scrolly) return
   wanted = !auto; film.hold(auto)
@@ -281,14 +281,14 @@ if (!reduced() && !navigator.connection?.saveData) (window.requestIdleCallback ?
 let previousFocus
 function openModal(d) {
   if (d.open) return
-  setAuto(wanted = false)
+  pause(); timer?.kill()
   previousFocus=document.activeElement
   d.style.setProperty('--bd', 1); d.showModal(); lenis?.stop(); popIn($('.modal', d))
   d.querySelector('[data-close]')?.focus()
 }
 function revealHash(){if (location.hash === '#planes') openModal($('#planes'))}
 addEventListener('hashchange', revealHash)
-function closeModal(d) { if(!d.open)return; d.style.setProperty('--bd', 0); popOut($('.modal', d)).then(() => { d.close(); lenis?.start(); if(d.id==='planes'&&location.hash==='#planes') history.replaceState(history.state,'',location.pathname+location.search); if(previousFocus instanceof HTMLElement&&!previousFocus.closest('[inert]'))previousFocus.focus(); else document.querySelector('.wf-menu-trigger')?.focus() }) }
+function closeModal(d) { if(!d.open)return; d.style.setProperty('--bd', 0); popOut($('.modal', d)).then(() => { d.close(); lenis?.start(); arm(); if(d.id==='planes'&&location.hash==='#planes') history.replaceState(history.state,'',location.pathname+location.search); if(previousFocus instanceof HTMLElement&&!previousFocus.closest('[inert]'))previousFocus.focus(); else document.querySelector('.wf-menu-trigger')?.focus() }) }
 $$('dialog').forEach(d => {
   d.addEventListener('cancel', e => { e.preventDefault(); closeModal(d) })
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) closeModal(d) })

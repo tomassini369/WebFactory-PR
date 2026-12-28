@@ -189,8 +189,11 @@
 
 /* The ZIP film starts at the viewport top behind the existing public header.
    Only this route uses a fixed header; the observed height drives its spacing. */
-.wf-landing-header-shell{overflow:visible!important}
-.wf-landing-header-shell .wf-h-header{position:fixed;inset:0 0 auto;z-index:50}
+.wf-landing-header-shell{position:fixed;inset:0 0 auto;z-index:50;overflow:visible!important}
+.wf-landing-header-shell .wf-h-header{position:relative;inset:auto;z-index:50}
 .wf-landing-header-shell .wf-public-dropdown{max-height:calc(100dvh - var(--nav,84px) - 12px)}
 .wf-landing-header-shell .wf-public-dropdown [role=navigation] > button:disabled{opacity:.5;cursor:default}
 .wf-landing-header-shell .wf-public-dropdown [role=navigation] > :is(a,button){text-align:start}
+html[data-wf-landing] .wf-feedback-preferences{display:flex;align-items:center;gap:4px}
+html[data-wf-landing] .wf-feedback-preferences button{display:inline-grid;place-items:center;width:44px;min-height:44px;border-radius:8px}
+html[data-wf-landing] .wf-feedback-preferences button svg{width:18px;height:18px}

@@ -11,10 +11,12 @@ The component at `src/HomePage.tsx` owns the only commercial landing at
 `/crear`. The original `PublicHeaderMenu`, ThemeProvider, portal-language,
 portal-auth, MembershipPlans and FeedbackPreferences are reused. Marketplace
 retains `/`. All commercial links are same-origin; demo data is illustrative,
-not connected to business operations. The isolated full-page route prevents
+not connected to business operations. A dedicated Vite entry loads only the landing and shared control styles, preventing
+generic workspace selectors such as .hero and .devices from overriding the ZIP.
+The isolated full-page route prevents
 film/3D listeners and resources from surviving navigation to other surfaces.
-Automatic story movement is opt-in; native scroll and reduced-motion
-fallbacks are retained. The supplied ZIP's duplicate header, themes, language
+The supplied automatic story timing, manual scroll, and reduced-motion
+fallbacks are retained; the shared dropdown provides its play/pause control. The supplied ZIP's duplicate header, themes, language
 storage and pricing controls are not installed.
 Two supplied silent clips (opening and serving) were re-encoded at the same
 dimensions, frame rate and duration for the repository upload size limit.

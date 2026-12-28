@@ -29,6 +29,9 @@ async function verifyDropdown(page,width){
  if(new URL(page.url()).pathname==='/')await page.locator('.mk-root:not([data-skeleton]) .wf-public-menu > button').waitFor({state:'visible'})
  const trigger=page.locator('.wf-public-menu > button'),menu=page.locator('.wf-public-dropdown')
  await trigger.waitFor({state:'visible'})
+ // Returning from the dedicated landing starts a fresh Marketplace document.
+ // The intro can expose the header while still making it inert.
+ await page.waitForFunction(()=>{const el=document.querySelector('.wf-public-menu > button');return el&&!el.closest('[inert]')})
  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
  await verifyClosedDropdown(page,menu,width)
  assert.equal(await trigger.locator('.wf-menu-burger > span').count(),3)
