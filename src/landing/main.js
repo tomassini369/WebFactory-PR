@@ -279,6 +279,7 @@ if (!reduced() && !navigator.connection?.saveData) (window.requestIdleCallback ?
 
 /* ---------- Modales ---------- */
 let previousFocus
+const closingDialogs=new WeakSet()
 function openModal(d) {
   if (d.open) return
   pause(); timer?.kill()
@@ -289,10 +290,24 @@ function openModal(d) {
 }
 function revealHash(){if (location.hash === '#planes') openModal($('#planes'))}
 addEventListener('hashchange', revealHash)
-function closeModal(d) { if(!d.open)return; d.style.setProperty('--bd', 0); popOut($('.modal', d)).then(() => { d.close(); lenis?.start(); arm(); if(d.id==='planes'&&location.hash==='#planes') history.replaceState(history.state,'',location.pathname+location.search); if(previousFocus instanceof HTMLElement&&!previousFocus.closest('[inert]'))previousFocus.focus(); else document.querySelector('.wf-menu-trigger')?.focus() }) }
+function closeModal(d) { if(!d.open||closingDialogs.has(d))return; closingDialogs.add(d); d.style.setProperty('--bd', 0); popOut($('.modal', d)).then(() => { d.close(); closingDialogs.delete(d); lenis?.start(); arm(); if(d.id==='planes'&&location.hash==='#planes') history.replaceState(history.state,'',location.pathname+location.search); if(previousFocus instanceof HTMLElement&&!previousFocus.closest('[inert]'))previousFocus.focus(); else document.querySelector('.wf-menu-trigger')?.focus() }) }
 $$('dialog').forEach(d => {
   d.addEventListener('cancel', e => { e.preventDefault(); closeModal(d) })
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) closeModal(d) })
+  if(d.id==='planes'){
+    // A touch carousel gesture can cause browsers to omit the following
+    // synthesized click. A deliberate tap on the close control remains usable.
+    const close=d.querySelector('[data-close]')
+    let start=null
+    close?.addEventListener('pointerdown',e=>{
+      start=e.isPrimary&&e.pointerType!=='mouse'?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
+    })
+    close?.addEventListener('pointercancel',()=>{start=null})
+    close?.addEventListener('pointerup',e=>{
+      const tap=start;start=null
+      if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<12)closeModal(d)
+    })
+  }
 })
 const tabs = $$('#tour [role=tab]'), panes = $$('#tour [role=tabpanel]')
 function step(n, animate) {

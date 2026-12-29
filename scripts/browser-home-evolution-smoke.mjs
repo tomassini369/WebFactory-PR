@@ -192,6 +192,10 @@ try {
         await page.waitForFunction(()=>document.querySelector('#planes .card-slot[data-active="true"] .card-plan-name').textContent==='Standard')
         await cdp.detach()
       }
+      // Wait for the active slide's short visual transition to finish before a
+      // separate tap. Chromium suppresses synthetic follow-up taps during a
+      // native touch-gesture sequence, even when selection has already changed.
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('#planes .card-slot[data-active="true"]')).opacity==='1')
       await dialog.locator('[data-close]').tap()
       await dialog.waitFor({state:'hidden'})
       console.log('Touch plan dialog verified:',engine===webkit?'webkit':'chromium')

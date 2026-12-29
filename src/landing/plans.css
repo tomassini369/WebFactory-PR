@@ -29,6 +29,7 @@ html[data-wf-landing] #planes .landing-plans-header h2 {
 html[data-wf-landing] #planes .landing-plans-header .close {
   position: static;
   flex: 0 0 44px;
+  touch-action: manipulation;
 }
 html[data-wf-landing] #landing-plan-mount {
   display: flex;
