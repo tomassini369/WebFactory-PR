@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {spawn} from 'node:child_process'
