@@ -393,7 +393,7 @@ try{
   assert.equal(await backdrop.getAttribute('aria-hidden'),'true','The scene is decorative')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
-  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
+  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();await themeControl(page).first().waitFor();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
   await page.locator('.mk-hero h1').waitFor();await page.evaluate(async()=>{await document.fonts.load('800 32px Manrope');await document.fonts.ready})
   const visual=await page.locator('.mk-hero').evaluate(root=>{
    const title=root.querySelector('h1'),accent=root.querySelector('.mk-hero-accent'),copy=root.querySelector('.mk-hero-copy'),search=root.querySelector('.mk-search-integrated'),query=search.querySelector('.mk-query-field'),button=search.querySelector('.mk-search-button'),category=search.querySelector('.mk-search-category'),municipality=search.querySelector('.mk-municipality')
@@ -597,7 +597,7 @@ try{
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
  await page.locator('.cv-valla a[href="/crear"]').click();await page.locator('.wf-h-header').waitFor();assert.equal(new URL(page.url()).pathname.replace(/\/$/,''),'/crear');assert(documents>baseline,'Commercial film enters its isolated document');const landingDocuments=documents
  await page.locator('html.ready[data-wf-landing]').waitFor()
- assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
+ assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();await themeControl(page).first().waitFor();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
  assert.equal(await page.locator('[data-chap]').count(),5)
  for(const section of ['inicio','herramientas','operacion','soluciones','plantillas','empieza','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
  assert.equal(await page.locator('#soluciones [data-tour]').count(),4)
