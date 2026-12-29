@@ -97,10 +97,14 @@ function Escena({es,forma}:{es:boolean;forma:Forma}){
    const w=el.clientWidth,h=el.clientHeight,k=horizontal?Math.max(w/W,h/H):w/W
    el.style.setProperty('--k',String(k));el.style.setProperty('--x',w-W*k+'px');el.style.setProperty('--y',h-H*k+'px')
    pantallas.forEach(encajar);encajarBuscador()}
-  // en el cuadro siguiente: medir dentro del aviso vuelve a cambiar tamaños y Safari lo reporta como error
-  let raf=0;const ro=new ResizeObserver(()=>{raf||=requestAnimationFrame(()=>{raf=0;medir()})});ro.observe(el);pantallas.forEach(p=>p.querySelectorAll('h2,p,a').forEach(n=>ro.observe(n)))
+  // La escena no se observa a sí misma: su alto depende del encabezado, que lo cambia desde su propio aviso
+  // (al volver de explorar), y Safari reporta esa cadena como error. Se siguen las causas: ventana y medidas de la página.
+  let raf=0;const pronto=()=>{raf||=requestAnimationFrame(()=>{raf=0;medir()})}
+  const ro=new ResizeObserver(pronto);pantallas.forEach(p=>p.querySelectorAll('h2,p,a').forEach(n=>ro.observe(n)))
+  const pagina=el.closest('.mk-root'),mo=new MutationObserver(pronto);if(pagina)mo.observe(pagina,{attributes:true,attributeFilter:['style']})
+  window.addEventListener('resize',pronto)
   void document.fonts?.ready.then(medir);medir()
-  return()=>{ro.disconnect();cancelAnimationFrame(raf)}
+  return()=>{ro.disconnect();mo.disconnect();window.removeEventListener('resize',pronto);cancelAnimationFrame(raf)}
  },[es,horizontal,W,H])
  // en computadora, lo que está cerca se mueve un poco con el ratón
  useEffect(()=>{
