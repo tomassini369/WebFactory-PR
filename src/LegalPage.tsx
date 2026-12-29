@@ -5,7 +5,8 @@ import './legal.css'
 import {legalRevision,legalSupplement,copyrightCopy} from './legal-supplement'
 import ContentClaimForm from './ContentClaimForm'
 import DmcaPublicContact from './DmcaPublicContact'
-import { AdaptiveLogo, ThemeToggle } from './theme'
+import PlatformHeader from './PlatformHeader'
+import {LayoutTemplate,Layers,LogIn} from 'lucide-react'
 
 const offerPrices=Object.values(membershipPlans).map(plan=>`${plan.name} $${plan.monthly}/mes o $${plan.annual}/año`).join(' · ')
 const offerPricesEn=Object.values(membershipPlans).map(plan=>`${plan.nameEn} $${plan.monthly}/month or $${plan.annual}/year`).join(' · ')
@@ -416,7 +417,12 @@ export default function LegalPage({kind}:{kind:LegalKind}){
   const revision=kind==='copyright'?dates.updated:`${dates.effective} · ${kind==='refund'?dates.refund:dates.updated}`
   useEffect(()=>{document.documentElement.lang=lang;document.title=`${page.title} | WebFactory PR`},[lang,page.title])
   return <main className="legal-page">
-    <header className="legal-top"><a href="/" className="legal-logo"><AdaptiveLogo alt="WebFactory PR"/></a><nav><a href="/templates">Templates</a><a href="/builder">Builder</a><a href="/client-admin">Log In</a><div className="legal-lang"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button></div><ThemeToggle/></nav></header>
+    <PlatformHeader lang={lang} setLang={setLang}>
+      <a href="/">Marketplace</a>
+      <a href="/templates"><LayoutTemplate size={18} aria-hidden="true"/>{lang==='es'?'Plantillas':'Templates'}</a>
+      <a href="/builder"><Layers size={18} aria-hidden="true"/>Factory AI</a>
+      <a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</a>
+    </PlatformHeader>
     <section className="legal-hero"><div><p>WEBFACTORY PR · LEGAL</p><h1>{page.title}</h1><span>{revision}</span><p>{page.intro}</p></div></section>
     <article className="legal-content">
       {__WF_PREVIEW_REVIEW__&&<p role="note">{legalRevision[lang]}</p>}

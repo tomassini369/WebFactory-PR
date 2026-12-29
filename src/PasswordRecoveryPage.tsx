@@ -1,11 +1,11 @@
 import {skeletonHandoff} from './skeleton-handoff'
 import AccountPassword from './AccountPassword'
-import PortalReturnHome from './PortalReturnHome'
+import {PortalAccessHeader} from './MarketplaceHeader'
 import {usePortalLanguage} from './portal-language'
 import { useEffect, useState } from 'react'
 import { handleAuthCallback, updateUser } from './portal-auth'
 import './client-admin.css'
-import { AdaptiveLogo, ThemeToggle } from './theme'
+import { AdaptiveLogo } from './theme'
 
 const copy={
   es:{
@@ -73,9 +73,10 @@ export default function PasswordRecoveryPage(){
     }catch{setError(t.failure)}finally{setBusy(false)}
   }
 
-  return <main translate="no" className="ca-page">
+  return <main translate="no" className="ca-page wf-unified-access">
+    <PortalAccessHeader lang={lang} setLang={setLang} restricted/>
     <section className="ca-login">
-      <div className="portal-language"><PortalReturnHome lang={lang}/><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div>
+
       <AdaptiveLogo alt="WebFactory PR"/>
       <small>{t.eyebrow}</small><h1>{t.title}</h1><p>{t.text}</p>
       {!ready&&<div ref={skeletonHandoff} data-skeleton="inline" role="status" aria-label={lang==='es'?'Cargando…':'Loading…'} className="wf-recovery-skeleton"/>}

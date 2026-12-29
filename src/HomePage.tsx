@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AdaptiveLogo } from './theme'
-import PublicHeaderMenu from './PublicHeaderMenu'
+import PlatformHeader, {PlatformHeaderLogin} from './PlatformHeader'
 import { FeedbackPreferences } from './feedback/FeedbackPreferences'
 import MembershipPlans from './MembershipPlans'
 import { observePortalUser, logout } from './portal-auth'
@@ -76,14 +75,9 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
   },[lang,runtimeReady])
 
   return <>
-    <div className="wf-premium-home wf-landing-header-shell">
-      <header ref={header} className="wf-h-header">
-        <div className="wf-h-header-inner">
-          <a href="/" className="wf-h-logo"><AdaptiveLogo alt="WebFactory PR"/></a>
-          <div className="wf-h-actions">
-            {signedIn===false&&<a className="wf-public-login" href="/client-admin"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/>{es?'Iniciar sesión':'Log In'}</span></a>}
-            <PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu>
-              <a href="/"><Store size={18} aria-hidden="true"/>Marketplace</a>
+    <div className="wf-landing-header-shell">
+      <PlatformHeader lang={lang} setLang={setLang} headerRef={header} className="wf-h-header" actions={signedIn===false?<PlatformHeaderLogin lang={lang} className="wf-public-login"/>:undefined}>
+              <a href="/">Marketplace</a>
               <a href="#herramientas"><Layers size={18} aria-hidden="true"/>{es?'Plataforma':'Platform'}</a>
               <a href="#inicio"><Route size={18} aria-hidden="true"/>{es?'Recorrido':'Tour'}</a>
               <button type="button" data-auto disabled={!runtimeReady} aria-pressed="false"><PlayCircle size={18} aria-hidden="true"/><span data-auto-caption>{es?'Reproducir la historia':'Play the story'}</span></button>
@@ -100,10 +94,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
               {signedIn&&<a href="/client-admin"><BriefcaseBusiness size={18} aria-hidden="true"/>{es?'Administra tu negocio':'Manage your business'}</a>}
               {signedIn&&<a href="/cuenta#mi-perfil"><UserRound size={18} aria-hidden="true"/>{es?'Mi perfil':'My profile'}</a>}
               {signedIn&&<button type="button" disabled={signingOut} onClick={()=>void signOut()}><LogOut size={18} aria-hidden="true"/>{es?'Cerrar sesión':'Sign out'}</button>}
-            </PublicHeaderMenu>
-          </div>
-        </div>
-      </header>
+      </PlatformHeader>
     </div>
     {signOutError&&<p className="wf-home-session-error" role="alert">{es?'No se pudo cerrar sesión. Intenta de nuevo.':'Could not sign out. Please try again.'}</p>}
     <div className="wf-landing-content" ref={content} dangerouslySetInnerHTML={landingMarkup}/>

@@ -5,18 +5,16 @@ import WebFactoryIntro from './loader/WebFactoryIntro'
 import {PortalDestination} from './PortalChatgptAuthorization'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import MarketplaceHeader from './MarketplaceHeader'
+import PlatformHeader from './PlatformHeader'
+import {LogIn} from 'lucide-react'
 import RouteErrorBoundary from './RouteErrorBoundary'
 import ConsumerAccessLoading from './ConsumerAccessLoading'
 import PortalLoadingCard from './PortalLoadingCard'
 import {usePortalLanguage} from './portal-language'
 import {updatePublicPageMetadata} from './public-page-metadata'
 import './public-route-loading.css'
-import PortalReturnHome from './PortalReturnHome'
-import MarketplaceReturn from './MarketplaceReturn'
-import PublicHeaderMenu from './PublicHeaderMenu'
 import {usePortalNavigation} from './portal-navigation'
 import { Suspense, lazy, useEffect, type ReactNode } from 'react'
-import { AdaptiveLogo, ThemeToggle } from './theme'
 const HomePage = lazy(() => import('./HomePage'))
 const MarketplacePage = lazy(() => import('./MarketplacePage'))
 const ConsumerPage = lazy(() => import('./ConsumerPage'))
@@ -67,7 +65,7 @@ function App(){
     if(!/^\/(?:sites|templates)\/[^/]+\/?$/.test(pathname))document.documentElement.lang=lang
   },[lang,pathname])
   useEffect(()=>{
-    if(/^\/templates\/?$/.test(pathname))document.title='WebFactory PR | Plataforma de comercio y reservas'
+    if(/^\/templates\/?$/.test(pathname))document.title=lang==='es'?'WebFactory PR | Plantillas profesionales':'WebFactory PR | Professional templates'
     updatePublicPageMetadata(pathname,lang)
   },[lang,pathname])
 
@@ -109,8 +107,14 @@ function App(){
   if (paymentLinkMatch) return <RouteView><PaymentLinkPage slug={decodeURIComponent(paymentLinkMatch[1])} token={decodeURIComponent(paymentLinkMatch[2])} /></RouteView>
   if (trackingMatch) return <RouteView><OrderTrackingPage token={decodeURIComponent(trackingMatch[1])} /></RouteView>
   if (templateMatch) return <RouteView><TemplatePreview slug={templateMatch[1]} /></RouteView>
-  if (templatesRoute) return <><header className="header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a><div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><PortalReturnHome lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div></header><RouteView><TemplatesPage lang={lang}/></RouteView></>
-  if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}><header className="header wf-creation-header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a>{builderEditSiteId?<div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><MarketplaceReturn lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div>:<div className="header-actions"><PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu><a href="/" aria-label={lang==='es'?'Volver al Marketplace':'Return to Marketplace'}>Marketplace</a><a href="/client-admin">{lang==='es'?'Iniciar sesión':'Log In'}</a></PublicHeaderMenu></div>}</header><main className="standalone-builder">{builderEditSiteId?<section className="section white builder"><div className="shell"><RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView></div></section>:<RouteView><WebFactoryBuilder lang={lang}/></RouteView>}</main></div>
+  if (templatesRoute) return <><PlatformHeader lang={lang} setLang={setLang}><a href="/">Marketplace</a><a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</a></PlatformHeader><RouteView><TemplatesPage lang={lang}/></RouteView></>
+  if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}>
+    <PlatformHeader lang={lang} setLang={setLang} className="wf-creation-header">
+      <a href="/" aria-label={lang==='es'?'Volver al Marketplace':'Return to Marketplace'}>Marketplace</a>
+      <a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{builderEditSiteId?(lang==='es'?'Portal del negocio':'Business portal'):(lang==='es'?'Iniciar sesión':'Log In')}</a>
+    </PlatformHeader>
+    <main className="standalone-builder">{builderEditSiteId?<section className="section white builder"><div className="shell"><RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView></div></section>:<RouteView><WebFactoryBuilder lang={lang}/></RouteView>}</main>
+  </div>
 
   if(/^\/crear\/?$/.test(pathname))return <RouteView><HomePage lang={lang} setLang={setLang}/></RouteView>
 

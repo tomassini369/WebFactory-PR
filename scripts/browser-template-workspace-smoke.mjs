@@ -1,3 +1,4 @@
+import {themeControl} from './qa-theme-control.mjs'
 import {factoryLanguage,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
@@ -22,11 +23,16 @@ try{
    await page.goto(origin+'/templates');await page.locator('.template-card').first().waitFor()
    for(const theme of ['light','dark']){
     const current=await page.locator('html').getAttribute('data-wf-theme')
-    if(current!==theme)await page.getByRole('button',{name:`Switch to ${theme} mode`,exact:true}).click()
+    const trigger=page.locator('.wf-platform-header .wf-menu-trigger'),menu=page.locator('.wf-platform-header .wf-public-dropdown')
+    if(current!==theme){await trigger.click();await themeControl(menu).click();await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,theme);await trigger.press('Escape')}
     for(const lang of ['en','es']){
-    await page.locator('.header .langs button').filter({hasText:lang.toUpperCase()}).click()
+    await trigger.click()
+    const switcher=menu.getByRole('switch',{name:/English language|Idioma inglés/})
+    if(await switcher.isChecked()!==(lang==='en'))await switcher.press('Space')
+    await page.waitForFunction(l=>document.documentElement.lang===l,lang)
+    await trigger.press('Escape')
     await noOverflow(page,`library ${width}/${lang}`)
-    for(const box of await geometry(page,'.header .langs button,.template-group-list button,.templates-page .template-card-actions a'))assert.ok(box.width>=43.5&&box.height>=43.5,`library target ${width}: ${JSON.stringify(box)}`)
+    for(const box of await geometry(page,'.wf-platform-header .wf-menu-trigger,.template-group-list button,.templates-page .template-card-actions a'))assert.ok(box.width>=43.5&&box.height>=43.5,`library target ${width}: ${JSON.stringify(box)}`)
     if(width<768)assert.equal(await page.locator('.template-card-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),1)
     await page.locator('.template-group-list button').last().click()
     assert.equal(await page.locator('.template-group-list [aria-pressed="true"]').count(),1)

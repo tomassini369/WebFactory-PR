@@ -8,10 +8,10 @@ import sharp from 'sharp'
 import {chromium,webkit} from 'playwright'
 import {createDashboardAppearanceHandler} from '../netlify/functions/dashboard-appearance.mjs'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
-import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,setPortalLanguage,setPortalTheme,withWorkspaceMenu} from './qa-workspace-navigation.mjs'
 const port=Number(process.env.QA_PORT||5335),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
 const server=process.env.QA_DEV==='1'?await createServer({server:{host:'127.0.0.1',port,strictPort:true}}):await preview({preview:{host:'127.0.0.1',port,strictPort:true}});if(process.env.QA_DEV==='1')await server.listen()
-const isWebKit=process.env.QA_ENGINE==='webkit';const launchBrowser=()=> (isWebKit?webkit:chromium).launch({...((process.env.QA_ORIGIN&&process.env.HTTPS_PROXY)?{proxy:{server:process.env.HTTPS_PROXY}}:{}),...(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})})
+const isWebKit=process.env.QA_ENGINE==='webkit';const launchBrowser=()=> (isWebKit?webkit:chromium).launch({...((process.env.QA_ORIGIN&&process.env.HTTPS_PROXY)?{proxy:{server:process.env.HTTPS_PROXY}}:{}),...(isWebKit?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu',...(process.env.QA_HEADER_ONLY==='1'&&process.env.QA_CHROMIUM_PATH?['--single-process']:[])]})})
 let browser=await launchBrowser()
 const output='/tmp/glassy-dashboard-qa';await mkdir(output,{recursive:true})
 const user={id:'glassy-user',email:'glassy@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:false}}
@@ -85,6 +85,19 @@ try{
   role='owner';const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text())});await page.addInitScript(t=>localStorage.setItem('webfactory-theme-v2',t),theme);await intercept(page)
   for(const path of ['/client-admin','/webfactory-admin']){
    await page.goto(origin+path);try{await workspaceReady(page)}catch(error){console.error('BOOTSTRAP',path,errors,await page.locator('body').innerText());await page.screenshot({path:output+'/failed.png',fullPage:true});throw error};await setPortalLanguage(page,lang);await noOverflow(page);assert.equal(await page.locator('.sidebar-primary-navigation,.wf-experience').count(),0)
+   await withWorkspaceMenu(page,async scope=>{
+    assert.equal(await scope.locator('.wf-header-preferences .wf-public-menu-preference').count(),2,'One locale and appearance switch in workspace menu')
+    const widths=await scope.locator('.wf-menu-language,.wf-mode-pair>span').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width))
+    assert.deepEqual(widths,[76,76],'Workspace preferences use the same compact tracks')
+    const language=scope.getByRole('switch',{name:/English language|Idioma inglés/})
+    assert.equal(await language.isChecked(),lang==='en')
+   })
+   if(process.env.QA_HEADER_ONLY==='1'){
+    await setPortalLanguage(page,lang==='en'?'es':'en');await setPortalLanguage(page,lang)
+    const original=await page.locator('html').getAttribute('data-wf-theme')
+    await setPortalTheme(page,original==='dark'?'light':'dark');await setPortalTheme(page,original)
+    console.log('Shared workspace header preferences verified',path,width,theme,lang);continue
+   }
    assert.equal(await page.locator('.g-bg__img').evaluate(e=>getComputedStyle(e).backgroundImage.includes('/dashboard/room.webp')),true)
    assert.equal((await page.request.get(origin+'/dashboard/room.webp')).status(),200)
    if(path==='/client-admin'){
@@ -151,7 +164,7 @@ try{
  }
  // The normal dashboard run covers private appearance in each browser.
  // Interaction-only runs cover the independent save and expansion matrix above.
- if(process.env.QA_INTERACTION_ONLY!=='1'){
+ if(process.env.QA_INTERACTION_ONLY!=='1'&&process.env.QA_HEADER_ONLY!=='1'){
  // Two independent browser sessions; replay only the exact earlier GET so the
  // stale editor and its server-side conflict are tested without two live renderers.
  await browser.close();browser=await launchBrowser();

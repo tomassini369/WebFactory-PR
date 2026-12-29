@@ -3,7 +3,15 @@ import {themeControl} from './qa-theme-control.mjs'
 /** Settings are visible in the original workspace's real menu, not in its page header. */
 export async function withWorkspaceMenu(page,action){
  const workspace=page.locator('.wf-original-workspace')
- if(!await workspace.count())return action(page)
+ if(!await workspace.count()){
+  const drawer=page.locator('.gd-navigation')
+  if(!await drawer.count())return action(page)
+  const opened=!await drawer.isVisible()
+  if(opened)await page.locator('.gd-menu-toggle').click()
+  await drawer.waitFor()
+  try{return await action(drawer)}
+  finally{if(opened&&await drawer.isVisible()){await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'})}}
+ }
  const menu=page.locator('.wf-original-workspace').getByRole('dialog',{name:/^(All modules|Todos los módulos)$/})
  const opened=!await menu.isVisible()
  if(opened)await page.locator('.wf-original-workspace .gd-menu-toggle').click()
@@ -12,7 +20,12 @@ export async function withWorkspaceMenu(page,action){
  finally{if(opened&&await menu.isVisible()){await page.keyboard.press('Escape');await menu.waitFor({state:'hidden'})}}
 }
 export async function setPortalLanguage(page,lang){
- await withWorkspaceMenu(page,scope=>scope.locator('div.portal-language').getByRole('button',{name:lang.toUpperCase(),exact:true}).click())
+ await withWorkspaceMenu(page,async scope=>{
+  const control=scope.getByRole('switch',{name:/English language|Idioma inglés/})
+  await control.waitFor({state:'attached'})
+  if(await control.isChecked()!==(lang==='en'))await control.press('Space')
+  await page.waitForFunction(value=>document.documentElement.lang===value,lang)
+ })
 }
 export async function setPortalTheme(page,theme){
  if(await page.locator('html').getAttribute('data-wf-theme')===theme)return

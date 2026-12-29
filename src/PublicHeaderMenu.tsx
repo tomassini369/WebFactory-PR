@@ -8,7 +8,7 @@ import './public-header-menu.css'
 
 type Language = 'es' | 'en'
 
-export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, preferencesInMenu = false, menuLabel }: {
+export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, preferencesInMenu = true, menuLabel }: {
   lang: Language
   setLang?: (language: Language) => void
   preferences?: boolean
@@ -55,10 +55,17 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
       menu.style.left=(left-anchor.left)+'px'
       menu.style.right='auto'
       menu.style.transformOrigin=(box.right-left)+'px 0px'
+      const viewport=window.visualViewport
+      const bottom=viewport?viewport.offsetTop+viewport.height:window.innerHeight
+      menu.style.setProperty('--wf-menu-available-height',Math.max(44,bottom-box.bottom-12)+'px')
     }
     align()
+    const viewport=window.visualViewport
     window.addEventListener('resize',align)
-    return()=>window.removeEventListener('resize',align)
+    viewport?.addEventListener('resize',align)
+    const observer=new ResizeObserver(align)
+    observer.observe(button)
+    return()=>{window.removeEventListener('resize',align);viewport?.removeEventListener('resize',align);observer.disconnect()}
   },[id,open])
   return <>
     {preferences && !preferencesInMenu && <ThemeToggle segmented lang={lang} />}
@@ -74,11 +81,18 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
             if (event.target.closest('button')) trigger.current?.focus()
           }
         }}>{children}</div>
-        {preferences && setLang && <div className="wf-public-menu-preference"><span className="wf-preference-label"><Globe size={18}/>{lang==='es'?'Idioma':'Language'}</span><LanguageSwitch lang={lang} setLang={setLang} /></div>}
-        {preferences && preferencesInMenu && <div className="wf-public-menu-preference"><span className="wf-preference-label"><SunMoon size={18}/>{lang==='es'?'Tema':'Appearance'}</span><ThemeToggle segmented lang={lang} /></div>}
+        {preferences&&<HeaderPreferences lang={lang} setLang={setLang} showTheme={preferencesInMenu}/>}
       </div>
     </div>
   </>
+}
+
+/** The same compact animated controls also serve authenticated workspace menus. */
+export function HeaderPreferences({lang,setLang,showTheme=true}:{lang:Language;setLang?:(language:Language)=>void;showTheme?:boolean}){
+ return <>
+  {setLang&&<div className="wf-public-menu-preference"><span className="wf-preference-label"><Globe size={18} aria-hidden="true"/>{lang==='es'?'Idioma':'Language'}</span><LanguageSwitch lang={lang} setLang={setLang}/></div>}
+  {showTheme&&<div className="wf-public-menu-preference"><span className="wf-preference-label"><SunMoon size={18} aria-hidden="true"/>{lang==='es'?'Tema':'Appearance'}</span><ThemeToggle segmented lang={lang}/></div>}
+ </>
 }
 
 /* From Uiverse.io by cbolson - https://uiverse.io/cbolson/slippery-treefrog-30

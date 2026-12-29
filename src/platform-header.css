@@ -1,0 +1,83 @@
+/* Shared public platform header. A single geometry, palette and disclosure;
+   route-specific discovery rows and full-screen workspaces keep their layout. */
+.wf-platform-header {
+  --wf-header-bg:#f6f6f6;
+  --wf-header-ink:#171717;
+  --wf-header-line:#d4d4d4;
+  --wf-header-height:82px;
+  --wf-header-logo:122px;
+  position:sticky;
+  top:0;
+  z-index:50;
+  flex:none;
+  min-width:0;
+  background:var(--wf-header-bg);
+  color:var(--wf-header-ink);
+  border:0;
+  border-bottom:1px solid var(--wf-header-line);
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:14px;
+  box-sizing:border-box;
+}
+html[data-wf-theme=dark] .wf-platform-header {
+  --wf-header-bg:#080808;
+  --wf-header-ink:#fafafa;
+  --wf-header-line:#303030;
+}
+html[data-wf-theme] .wf-platform-header {background:var(--wf-header-bg);color:var(--wf-header-ink);border-color:var(--wf-header-line)}
+.wf-platform-header *, .wf-platform-header *::before,.wf-platform-header *::after {box-sizing:border-box}
+.wf-platform-header:not(.mk-explore-header) .wf-platform-header-inner {
+  width:min(1240px,calc(100% - 32px));margin:0 auto;
+  min-height:var(--wf-header-height);
+  display:flex;align-items:center;flex-wrap:nowrap;gap:12px;padding:4px 0;
+}
+.wf-platform-header .wf-platform-brand {display:flex;align-items:center;flex:none;min-height:44px;margin-inline-end:auto;text-decoration:none}
+.wf-platform-header:not(.mk-explore-header) .wf-platform-brand .wf-adaptive-logo-slot {width:var(--wf-header-logo);max-width:none}
+.wf-platform-header .wf-platform-brand .wf-adaptive-logo {object-fit:contain;max-width:100%;height:auto}
+.wf-platform-header .wf-platform-header-actions {display:flex;align-items:center;gap:8px;margin-inline-start:auto;min-width:0}
+.wf-platform-header .wf-platform-login {
+  display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:none;
+  min-height:44px;padding:2px;border:0;border-radius:999px;text-decoration:none;font-size:13px;
+  background:linear-gradient(to bottom right,#fff 0%,rgba(155,155,155,0) 30%),rgba(155,155,155,.2);
+}
+.wf-platform-header .wf-platform-login .wf-login-inner {
+  display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border-radius:999px;
+  background:#1a1a1a;color:#fff;min-height:40px;font-size:inherit;font-weight:600;
+}
+.wf-platform-header .wf-platform-login:hover{box-shadow:0 4px 14px rgb(0 0 0 / 15%)}
+html[data-wf-theme=dark] .wf-platform-header .wf-platform-login .wf-login-inner{background:#fafafa;color:#171717}
+.wf-platform-header .wf-platform-login:focus-visible,.wf-platform-header .wf-platform-brand:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.wf-platform-header .wf-menu-trigger{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;color:inherit}
+.wf-platform-header .wf-public-dropdown{
+  background:var(--wf-header-bg);color:var(--wf-header-ink);border-color:var(--wf-header-line);
+}
+.wf-platform-header .wf-public-dropdown [role=navigation] > :is(a,button){
+  text-align:start;gap:10px;font-size:14px;font-weight:500;line-height:1.3;
+  overflow-wrap:anywhere;min-width:0;
+}
+.wf-platform-header .wf-public-dropdown [role=navigation] > :is(a,button) svg{width:18px;height:18px;flex:none}
+.wf-platform-header .wf-public-dropdown .wf-public-menu-preference{font-size:14px}
+@media(max-width:767px){
+ .wf-platform-header{--wf-header-height:72px;--wf-header-logo:98px}
+ .wf-platform-header:not(.mk-explore-header) .wf-platform-header-inner{width:calc(100% - 24px);gap:8px}
+ .wf-platform-header .wf-platform-login .wf-login-inner{padding-inline:10px}
+}
+@media(max-width:389px){
+ .wf-platform-header{--wf-header-logo:90px}
+ .wf-platform-header:not(.mk-explore-header) .wf-platform-header-inner{gap:5px}
+ .wf-platform-header .wf-platform-login .wf-login-inner{padding-inline:8px;gap:4px}
+}
+@media(max-width:355px){
+ .wf-platform-header{--wf-header-logo:82px}
+ .wf-platform-header .wf-platform-login svg{display:none}
+}
+@media(display-mode:standalone){
+ .wf-platform-header{padding-top:env(safe-area-inset-top,0px);padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+}
+.factory-creation-route>.wf-platform-header {position:relative;inset:auto;flex:none}
+
+/* Only one authentication shortcut is visible in the Marketplace at any width. */
+.wf-platform-header .mk-phone-account{display:none}
+@media(max-width:767px){.wf-platform-header .mk-phone-account{display:inline-flex}}
+.wf-platform-empty{position:relative;padding-top:104px!important}
+.wf-platform-empty>.wf-platform-header{position:absolute;inset:0 0 auto}

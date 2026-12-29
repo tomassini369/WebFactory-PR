@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {factoryView,factoryLanguage,factoryTheme,factoryTurn,installFactoryFixture} from './qa-factory-conversation.mjs'
 import {png,mp3} from './fixtures/factory-media.mjs'
 const base=process.env.QA_BASE||'http://127.0.0.1:5444'
-const browser=await (process.env.QA_ENGINE==='webkit'?webkit:chromium).launch()
+const engine=process.env.QA_ENGINE==='webkit'?webkit:chromium
+const launchBrowser=()=>engine.launch(engine===chromium&&process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--single-process','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader']}: {})
+let browser=await launchBrowser()
 try{
- for(const width of [320,375,390,430,768,1024,1440])for(const lang of ['en','es'])for(const theme of ['light','dark']){
+ for(const width of (process.env.FACTORY_QA_WIDTHS?.split(',').map(Number)??[320,375,390,430,768,1024,1440]))for(const lang of ['en','es'])for(const theme of ['light','dark']){
   const page=await browser.newPage({viewport:{width,height:820},serviceWorkers:'block'})
   try{
    await page.addInitScript(({lang,theme})=>{if(window===window.top){localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)}},{lang,theme})
@@ -232,7 +234,7 @@ try{
    }
   }catch(error){
    throw new Error('Factory viewport matrix failed: '+width+'px '+lang+' '+theme,{cause:error})
-  }finally{await page.close()}
+  }finally{await page.close();if(process.env.CHROMIUM_EXECUTABLE_PATH&&engine===chromium){await browser.close();browser=await launchBrowser()}}
  }
  // The actual UI is exercised with deterministic provider and upload fixtures.
  const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'})
