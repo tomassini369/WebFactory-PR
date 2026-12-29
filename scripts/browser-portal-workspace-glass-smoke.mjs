@@ -70,6 +70,10 @@ try{
    await page.keyboard.press('Escape')
   }
   await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,expectedTheme)
+  // Settled paint only. If the theme does not hold, report what the page shows instead of a bare color.
+  await page.waitForFunction(([theme,background])=>document.documentElement.dataset.wfTheme===theme&&getComputedStyle(document.querySelector('.wf-h-header .wf-login-inner')).backgroundColor===background,[expectedTheme,expectedTheme==='dark'?'rgb(250, 250, 250)':'rgb(26, 26, 26)'],{timeout:5000}).catch(async()=>{
+   throw Error('Login paint never settled for '+expectedTheme+': '+JSON.stringify(await page.evaluate(()=>({theme:document.documentElement.dataset.wfTheme,stored:localStorage.getItem('webfactory-theme-v3-platform'),switchOn:document.querySelector('.wf-h-header .wf-mode-pair input')?.checked,background:getComputedStyle(document.querySelector('.wf-h-header .wf-login-inner')).backgroundColor}))))
+  })
   const paint=await paintedLogin.evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color}))
   assert.equal(paint.background,expectedTheme==='dark'?'rgb(250, 250, 250)':'rgb(26, 26, 26)')
   assert.equal(paint.color,expectedTheme==='dark'?'rgb(23, 23, 23)':'rgb(255, 255, 255)')
