@@ -305,6 +305,15 @@ jobs:
       - name: Check shared platform header across all public and access routes
         if: matrix.suite == 'experience'
         run: node scripts/browser-platform-header-smoke.mjs
+      - name: Shared sample storefront headers and return routes
+        if: matrix.suite == 'experience'
+        run: node scripts/browser-template-header-smoke.mjs
+      - name: Sample storefront headers and return routes on WebKit
+        if: matrix.suite == 'experience'
+        env:
+          QA_ENGINE: webkit
+          QA_WIDTHS: 390,1440
+        run: node scripts/browser-template-header-smoke.mjs
       - name: Check shared platform header on WebKit
         if: matrix.suite == 'experience'
         env:

@@ -23,10 +23,12 @@ try {
     const live=renderToStaticMarkup(React.createElement(Storefront,{slug:'example',previewSite:site,previewLanguage:lang}))
     const demo=renderToStaticMarkup(React.createElement(Layout,{config,ui:templateUi[lang],language:lang,setLanguage(){},startBooking(){},setCartOpen(){},setCatalogOpen(){},cart:[]}))
     for(const className of ['template-header','template-hero','template-hero-content','template-hero-meta','template-story','template-story-images','template-gallery','template-contact','template-footer']) {
-      assert.ok(live.includes(`class="${className}`),`${config.slug}/${lang}: live ${className}`)
-      assert.ok(demo.includes(`class="${className}`),`${config.slug}/${lang}: demo ${className}`)
+      assert.ok(new RegExp(`class="(?:[^"]* )?${className}(?: |")`).test(live),`${config.slug}/${lang}: live ${className}`)
+      assert.ok(new RegExp(`class="(?:[^"]* )?${className}(?: |")`).test(demo),`${config.slug}/${lang}: demo ${className}`)
     }
     for(const html of [live,demo]) {
+      assert.ok(html.includes('wf-platform-header template-header wf-storefront-header'),'One shared merchant header across sample and real renderer')
+      assert.ok(!html.includes('wf-template-notice'),'No demo navigation in merchant renderer')
       for(const removed of ['template-feature-strip','template-catalog-gateway','template-booking-showcase'])assert.ok(!html.includes(removed), 'No repeated promotional blocks')
       assert.equal((html.match(/class="template-glass large"/g)||[]).length,1,'One catalog entry point')
     }

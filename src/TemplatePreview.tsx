@@ -3,7 +3,8 @@ import {ShoppingCart,CreditCard,CalendarDays,UserRound} from 'lucide-react'
 import {templateButtonInk} from './templateVisual'
 import BuyerReceipt, { demoReceipt } from './BuyerReceipt'
 import type { ReceiptRecord } from './ReceiptPaper'
-import PortalReturnHome from './PortalReturnHome'
+import ReturnToPage from './ReturnToPage'
+import {usePortalLanguage} from './portal-language'
 import { useFlyToCart } from './useFlyToCart'
 import AnimatedOverlay from './AnimatedOverlay'
 import {templateAppearance} from './template-appearance'
@@ -30,11 +31,11 @@ type CartLine = { item: TemplateItem; quantity: number }
 const money = (value: number, language: TemplateLanguage) =>
   new Intl.NumberFormat(language === 'es' ? 'es-US' : 'en-US', { style: 'currency', currency: 'USD' }).format(value)
 
-function TemplateNotice({ ui, slug }: { ui: TemplateUi; slug: string }) {
+function TemplateNotice({ ui, slug, language }: { ui: TemplateUi; slug: string; language: TemplateLanguage }) {
   return (
     <div className="wf-template-notice">
-      <PortalReturnHome lang={ui===templateUi.es?'es':'en'}/><a href="/templates">← Templates</a>
-      <span>{ui.templateNotice}</span>
+      <ReturnToPage lang={language} href="/templates"/>
+      <span className="wf-template-demo-label">{ui.templateNotice}</span>
       <a href={`/builder?template=${encodeURIComponent(slug)}`}>{ui.createWebsite}</a>
     </div>
   )
@@ -44,10 +45,7 @@ function TemplateNotice({ ui, slug }: { ui: TemplateUi; slug: string }) {
 function TemplateSite({ slug }: { slug: string }) {
   const flyToCart = useFlyToCart()
   const baseConfig = templateBySlug(slug)
-  const [language, setLanguage] = useState<TemplateLanguage>(() => {
-    const saved = window.localStorage.getItem('webfactory-template-language')
-    return saved === 'es' ? 'es' : 'en'
-  })
+  const [language, setLanguage] = usePortalLanguage()
   const config = useMemo(() => baseConfig ? localizeTemplate(baseConfig, language) : undefined, [baseConfig, language])
   const ui = templateUi[language]
   const [selectedItem, setSelectedItem] = useState<TemplateItem | null>(null)
@@ -83,10 +81,6 @@ function TemplateSite({ slug }: { slug: string }) {
     return () => document.body.classList.remove('template-overlay-open')
   }, [selectedItem, bookingItem, cartOpen, catalogOpen])
 
-  useEffect(() => {
-    window.localStorage.setItem('webfactory-template-language', language)
-    document.documentElement.lang = language
-  }, [language])
 
   useEffect(() => {
     if (!config) return
@@ -107,7 +101,7 @@ function TemplateSite({ slug }: { slug: string }) {
     return (
       <main className="template-not-found">
         <h1>{ui.notFound}</h1>
-        <a href="/templates">{ui.returnWebFactory}</a>
+        <ReturnToPage lang={language} href="/templates"/>
       </main>
     )
   }
@@ -209,7 +203,7 @@ function TemplateSite({ slug }: { slug: string }) {
 
   return (
     <div className={`template-site template-${config.slug} visual-${visualStyle}`} style={styles}>
-      <TemplateNotice ui={ui} slug={slug} />
+      <TemplateNotice ui={ui} slug={slug} language={language} />
       {buyerReceipt && <BuyerReceipt receipt={buyerReceipt} lang={language} colors={{primary:config.dark,secondary:config.accent}} onClose={()=>setBuyerReceipt(null)}/>}
 
       <TemplateLayout config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}

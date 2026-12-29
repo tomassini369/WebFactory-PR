@@ -1,3 +1,4 @@
+import {setTemplateLanguage} from './qa-template-header.mjs'
 import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import {createServer,preview} from 'vite'
@@ -19,24 +20,20 @@ try{
    console.log('Checking template functions',config.slug,lang)
    await page.goto('http://127.0.0.1:5191/templates/'+config.slug)
    await page.locator('.template-hero h1').waitFor()
-   await page.locator('.template-languages button').filter({hasText:lang.toUpperCase()}).click()
-   const menuTrigger=page.locator('.template-menu-button'),menuNav=page.locator('#template-main-nav')
-   if(lang==='en'){
+   await setTemplateLanguage(page,lang)
+   const menuTrigger=page.locator('.wf-storefront-header .wf-menu-trigger'),menuNav=page.locator('.wf-storefront-header .wf-public-dropdown')
+   {
     assert.equal(await menuTrigger.locator('.wf-menu-burger > span').count(),3)
     assert.ok(await menuTrigger.evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>=44&&r.height>=44&&s.borderTopWidth==='0px'&&s.backgroundColor==='rgba(0, 0, 0, 0)'}))
     assert.equal(await menuNav.getAttribute('inert'),'')
     await menuTrigger.press('Enter')
     await menuNav.waitFor({state:'visible'})
-    await page.waitForFunction(()=>{const nav=document.getElementById('template-main-nav');return nav&&getComputedStyle(nav).opacity==='1'})
+    await page.waitForFunction(()=>{const nav=document.querySelector('.wf-storefront-header .wf-public-dropdown');return nav&&getComputedStyle(nav).opacity==='1'})
     assert.equal(await menuNav.getAttribute('inert'),null)
     assert.ok(await menuNav.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}))
     await page.keyboard.press('Escape')
     await menuNav.waitFor({state:'hidden'})
     assert.ok(await menuTrigger.evaluate(el=>document.activeElement===el))
-   }else{
-    assert.equal(await menuTrigger.isVisible(),false)
-    assert.equal(await menuNav.isVisible(),true,'Desktop template navigation remains visible')
-    assert.equal(await menuNav.getAttribute('inert'),null)
    }
    assert.equal(await page.locator('.template-location-map iframe').count(),0,'No Google iframe before an explicit choice');await page.locator('.template-map-consent button').click();assert.equal(await page.locator('.template-location-map iframe').count(),1,'Demo includes sample map')
    assert.equal(await page.locator('.template-header-actions .template-cart-button').count(),config.cartEnabled?1:0)

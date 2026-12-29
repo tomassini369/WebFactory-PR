@@ -56,8 +56,15 @@ try{
     await menu.waitFor()
     assert.equal(await trigger.getAttribute('aria-expanded'),'true')
     assert.equal(await menu.locator('.wf-public-menu-preference').count(),2,path+' one language and theme')
-    assert.equal(await menu.locator('a[href="/"]').count(),1,path+' Marketplace navigation appears once')
-    assert.equal(await menu.locator('a[href="/"] svg').count(),0,path+' Marketplace text only')
+    if(path==='/templates'||path.startsWith('/builder')){
+     const back=menu.locator('a.wf-return-to-page')
+     assert.equal(await back.count(),1,path+' one contextual return')
+     assert.equal(await back.getAttribute('href'),path.includes('?edit=')?'/client-admin':'/crear')
+     assert.equal(await back.locator('svg').count(),1,path+' back arrow')
+    }else{
+     assert.equal(await menu.locator('a[href="/"]').count(),1,path+' Marketplace navigation appears once')
+     assert.equal(await menu.locator('a[href="/"] svg').count(),0,path+' Marketplace text only')
+    }
     await themeControl(menu).waitFor({state:'attached'})
     assert.equal(await menu.locator('.wf-mode-pair input[role=switch]').count(),1,path+' one theme switch')
     assert(await menu.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1}),path+' dropdown in viewport')

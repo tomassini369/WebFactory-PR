@@ -127,7 +127,6 @@ html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-pay-card,.
 .template-card:hover{transform:translateY(-6px);box-shadow:var(--wf-shadow-md)}
 .template-card-art{min-height:250px}
 .template-site{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-.template-site .template-header{box-shadow:0 12px 36px rgba(11,21,41,.08)}
 .template-site button,.template-site .template-cart-button,.template-site .template-solid,.template-site .template-outline{min-height:42px}
 .template-site .template-detail-modal,.template-site .template-booking-modal,.template-site .template-catalog-modal,.template-site .template-cart-drawer{box-shadow:0 35px 110px rgba(11,21,41,.3)}
 
@@ -281,8 +280,6 @@ html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-pay-card,.
   .templates-library{padding-top:25px}
   .template-groups{padding:14px}
   .template-card-art{min-height:210px}
-  .template-site .template-header{gap:5px}
-  .template-site .template-languages button{min-height:34px}
   .wfa-table-wrap table{min-width:760px}
 }
 @media(prefers-reduced-motion:reduce){

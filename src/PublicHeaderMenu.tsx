@@ -8,11 +8,12 @@ import './public-header-menu.css'
 
 type Language = 'es' | 'en'
 
-export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, preferencesInMenu = true, menuLabel }: {
+export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, preferencesInMenu = true, showTheme = true, menuLabel }: {
   lang: Language
   setLang?: (language: Language) => void
   preferences?: boolean
   preferencesInMenu?: boolean
+  showTheme?: boolean
   menuLabel?: string
   children: ReactNode
 }) {
@@ -68,7 +69,7 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
     return()=>{window.removeEventListener('resize',align);viewport?.removeEventListener('resize',align);observer.disconnect()}
   },[id,open])
   return <>
-    {preferences && !preferencesInMenu && <ThemeToggle segmented lang={lang} />}
+    {preferences && showTheme && !preferencesInMenu && <ThemeToggle segmented lang={lang} />}
     <div className="wf-public-menu" ref={root}>
       <button type="button" className="wf-menu-trigger" ref={trigger} aria-label={label} aria-expanded={open} aria-controls={id}
         onClick={() => setOpen(value => !value)}>
@@ -81,7 +82,7 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
             if (event.target.closest('button')) trigger.current?.focus()
           }
         }}>{children}</div>
-        {preferences&&<HeaderPreferences lang={lang} setLang={setLang} showTheme={preferencesInMenu}/>}
+        {preferences&&<HeaderPreferences lang={lang} setLang={setLang} showTheme={showTheme&&preferencesInMenu}/>}
       </div>
     </div>
   </>

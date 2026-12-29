@@ -1,5 +1,6 @@
+import ReturnToPage from './ReturnToPage'
 import {useLayoutEffect,useRef,type ReactNode,type MouseEvent} from 'react'
-import {ArrowLeft,LogOut,Search,UserRound,BriefcaseBusiness,LogIn,UserPlus} from 'lucide-react'
+import {LogOut,Search,UserRound,BriefcaseBusiness,LogIn,UserPlus} from 'lucide-react'
 import {PlatformHeaderFrame,PlatformHeaderBrand,PlatformHeaderLogin} from './PlatformHeader'
 import PublicHeaderMenu from './PublicHeaderMenu'
 import './marketplace.css'
@@ -14,7 +15,7 @@ export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut
  const accountLabel=signedIn?(es?'Mi perfil':'My profile'):(es?'Iniciar sesión':'Log In')
  useLayoutEffect(()=>{const node=header.current,root=node?.closest<HTMLElement>('.mk-root');if(!node||!root)return;const measure=()=>root.style.setProperty('--mk-header-height',`${node.getBoundingClientRect().height}px`);measure();const observer=new ResizeObserver(measure);observer.observe(node);return()=>{observer.disconnect();root.style.removeProperty('--mk-header-height')}},[])
  return <PlatformHeaderFrame headerRef={header} className={`mk-header${discovery?" mk-explore-header"+(branded?" mk-branded-explore":""):""}`} innerClassName="mk-shell mk-header-inner" busy={signedIn===null}>
-  {discovery&&!branded?<><a className="mk-explore-back" href={discovery.backHref} onClick={discovery.onBack} aria-label={es?'Volver a la portada':'Back to home'}><ArrowLeft size={23}/></a><div className="mk-explore-search-slot">{discovery.search}</div></>:<PlatformHeaderBrand className="mk-brand" label="WebFactory PR Marketplace"/>}
+  {discovery&&!branded?<><ReturnToPage className="mk-explore-back" href={discovery.backHref} onClick={discovery.onBack} lang={lang} iconOnly destination={es?'Volver a la portada':'Back to home'}/><div className="mk-explore-search-slot">{discovery.search}</div></>:<PlatformHeaderBrand className="mk-brand" label="WebFactory PR Marketplace"/>}
 
   {branded&&signedIn===false&&<PlatformHeaderLogin lang={lang} href="/cuenta" className="mk-login mk-explore-login"/>}
   {!auth&&!discovery&&<><div className="mk-header-account"><a className="mk-header-search" href="/#buscar" aria-label={es?'Buscar negocios':'Search businesses'}><Search size={19}/></a>{signedIn===false&&<PlatformHeaderLogin lang={lang} href="/cuenta" className="mk-login"/>}{signedIn===false&&<a className="mk-signup" href="/cuenta?modo=crear"><span>{es?'Crear cuenta':'Create account'}</span></a>}</div>
@@ -25,7 +26,7 @@ export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut
     {!restricted&&signedIn!==null&&<a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{signedIn?<UserRound size={18}/>:<LogIn size={18}/>} {accountLabel}</a>}{!restricted&&signedIn===false&&<a href="/cuenta?modo=crear"><UserPlus size={18}/>{es?'Crear cuenta':'Create account'}</a>}
     {signedIn&&onSignOut&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={onSignOut}/>}
   </PublicHeaderMenu>
- {branded&&discovery&&<><a className="mk-explore-back" href={discovery.backHref} onClick={discovery.onBack} aria-label={es?"Volver a la portada":"Back to home"}><ArrowLeft size={23}/></a><div className="mk-explore-search-slot">{discovery.search}</div></>}
+ {branded&&discovery&&<><ReturnToPage className="mk-explore-back" href={discovery.backHref} onClick={discovery.onBack} lang={lang} iconOnly destination={es?'Volver a la portada':'Back to home'}/><div className="mk-explore-search-slot">{discovery.search}</div></>}
  {discovery?.tabs&&<div className="mk-explore-tabs-slot">{discovery.tabs}</div>}
  </PlatformHeaderFrame>
 }

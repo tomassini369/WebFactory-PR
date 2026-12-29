@@ -1,6 +1,6 @@
 import {RestaurantMotion,useRestaurantMotion} from './RestaurantMotion'
 import { motion } from 'framer-motion'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import type { TemplateConfig, TemplateItem } from './templateData'
 import type { TemplateLanguage, TemplateUi } from './templateI18n'
 import './template-preview.css'
@@ -11,7 +11,9 @@ import './template-team.css'
 import './template-sonido-vivo.css'
 import {mountAtlas} from './vendor/atlas-runtime.mjs'
 import TemplateHighlights from './TemplateHighlights'
-import MenuBurger from './MenuBurger'
+import {PlatformHeaderFrame} from './PlatformHeader'
+import PublicHeaderMenu from './PublicHeaderMenu'
+import './storefront-header.css'
 import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared/template-composition.mjs'
 
 export type PageEdit=(field:string,itemId?:string)=>void
@@ -27,33 +29,6 @@ type Props = {
 /** The product layout. Demo, Builder and live storefront all render this component. */
 export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const layers=useRestaurantMotion()
- const [menuOpen,setMenuOpen] = useState(false)
- const [mobileMenu,setMobileMenu] = useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:820px)').matches)
- const menuTrigger=useRef<HTMLButtonElement>(null),menuNav=useRef<HTMLElement>(null)
- useEffect(()=>{
-   const media=window.matchMedia('(max-width:820px)')
-   const sync=()=>{setMobileMenu(media.matches);if(!media.matches)setMenuOpen(false)}
-   sync();media.addEventListener('change',sync)
-   return()=>media.removeEventListener('change',sync)
- },[])
- useEffect(()=>{
-   if(!mobileMenu||!menuOpen)return
-   const outside=(event:Event)=>{if(event.target instanceof Node&&!menuNav.current?.contains(event.target)&&!menuTrigger.current?.contains(event.target))setMenuOpen(false)}
-   const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){setMenuOpen(false);menuTrigger.current?.focus()}}
-   document.addEventListener('pointerdown',outside)
-   document.addEventListener('focusin',outside)
-   document.addEventListener('keydown',escape)
-   return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside);document.removeEventListener('keydown',escape)}
- },[mobileMenu,menuOpen])
- useLayoutEffect(()=>{
-   if(!mobileMenu||!menuOpen||!menuNav.current||!menuTrigger.current)return
-   const align=()=>{
-     const nav=menuNav.current,button=menuTrigger.current,anchor=nav?.offsetParent?.getBoundingClientRect()
-     if(nav&&button&&anchor)nav.style.transformOrigin=(button.getBoundingClientRect().right-anchor.left-nav.offsetLeft)+'px 0px'
-   }
-   align();window.addEventListener('resize',align)
-   return()=>window.removeEventListener('resize',align)
- },[mobileMenu,menuOpen])
  const es=language==='es'
  const editable=(field:string,label:string)=>onPageEdit?{
    role:'button',tabIndex:0,'aria-label':(es?'Editar ':'Edit ')+label,title:label,
@@ -73,29 +48,19 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
      'data-template-composition-motion':resource.motionPreset}:{}
  }
  const sectionStyle = (key:string): CSSProperties | undefined => sectionOrder ? {order:sectionOrder.includes(key)?sectionOrder.indexOf(key)+2:99} : undefined
- return <>      <header className="template-header">
-        <a {...editable('logo','Logo')} className="template-brand" href="#template-top">{logoUrl ? <img className="cs-template-logo" src={logoUrl} alt={config.shortName}/> : config.shortName}</a>
-        <button type="button" className="template-menu-button wf-menu-trigger" ref={menuTrigger} aria-label={ui.menu} onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="template-main-nav">
-          <MenuBurger />
-        </button>
-        <nav id="template-main-nav" ref={menuNav} aria-label={ui.menu} aria-hidden={mobileMenu&&!menuOpen} inert={mobileMenu&&!menuOpen} className={(menuOpen ? 'open ' : '')+(mobileMenu?'wf-dropdown-motion':'')}>
-          {catalogEnabled && <a href="#services" onClick={() => setMenuOpen(false)}>{ui.services}</a>}
-          {config.employees.length > 0 && <a href="#team" onClick={() => setMenuOpen(false)}>{ui.team}</a>}
-          {!hideAbout&&<a href="#about" onClick={() => setMenuOpen(false)}>{ui.about}</a>}
-          <a href="#contact" onClick={() => setMenuOpen(false)}>{ui.contact}</a>
-        </nav>
-        <div className="template-header-actions">
-          <div className="template-languages" role="group" aria-label={ui.language}>
-            <button className={language === 'en' ? 'active' : ''} onClick={() => setLanguage('en')} aria-pressed={language === 'en'}>EN</button>
-            <button className={language === 'es' ? 'active' : ''} onClick={() => setLanguage('es')} aria-pressed={language === 'es'}>ES</button>
-          </div>
-          {config.cartEnabled && (
-            <button className="template-cart-button" onClick={() => setCartOpen(true)}>
-              {ui.cart} <b>{cart.reduce((sum, line) => sum + line.quantity, 0)}</b>
-            </button>
-          )}
-        </div>
-      </header>
+ return <>
+      <PlatformHeaderFrame className="template-header wf-storefront-header">
+        <a {...editable('logo','Logo')} className="template-brand wf-platform-brand" href="#template-top">{logoUrl ? <img className="cs-template-logo" src={logoUrl} alt={config.shortName}/> : config.shortName}</a>
+        {config.cartEnabled && <div className="wf-platform-header-actions template-header-actions">
+          <button className="template-cart-button" onClick={() => setCartOpen(true)}>{ui.cart} <b>{cart.reduce((sum, line) => sum + line.quantity, 0)}</b></button>
+        </div>}
+        <PublicHeaderMenu lang={language} setLang={setLanguage} showTheme={false} menuLabel={ui.menu}>
+          {catalogEnabled && <a href="#services">{ui.services}</a>}
+          {config.employees.length > 0 && <a href="#team">{ui.team}</a>}
+          {!hideAbout&&<a href="#about">{ui.about}</a>}
+          <a href="#contact">{ui.contact}</a>
+        </PublicHeaderMenu>
+      </PlatformHeaderFrame>
 
       <main id="template-top" className={mainClass}>
         <section className={layers?"template-hero wf-food-cover":"template-hero"}>

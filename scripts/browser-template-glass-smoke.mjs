@@ -1,3 +1,4 @@
+import {setTemplateLanguage} from './qa-template-header.mjs'
 import assert from 'node:assert/strict'
 import {createServer,preview} from 'vite'
 import {chromium} from 'playwright'
@@ -13,7 +14,7 @@ try {
    const page=await browser.newPage({viewport:{width,height:900}})
    const errors=[];page.on('pageerror',e=>errors.push(e.message))
    await page.goto('http://127.0.0.1:5194/templates/'+config.slug)
-   await page.locator('.template-languages button').filter({hasText:language.toUpperCase()}).click()
+   await setTemplateLanguage(page,language)
    await page.locator('.template-hero h1').waitFor()
    assert.equal(await page.locator('.template-demo-contact').count(),0)
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
@@ -47,10 +48,10 @@ try {
     await page.emulateMedia({reducedMotion:'no-preference'})
    }
    if(width===390){
-    await page.locator('.template-menu-button').click()
-    await page.locator('#template-main-nav').waitFor({state:'visible'})
-    await page.locator('.template-menu-button').click()
-    await page.locator('#template-main-nav').waitFor({state:'hidden'})
+    await page.locator('.wf-storefront-header .wf-menu-trigger').click()
+    await page.locator('.wf-storefront-header .wf-public-dropdown').waitFor({state:'visible'})
+    await page.locator('.wf-storefront-header .wf-menu-trigger').click()
+    await page.locator('.wf-storefront-header .wf-public-dropdown').waitFor({state:'hidden'})
    }
    await page.locator('.template-hero-actions .template-glass').click()
    assert.equal(await page.locator('.template-catalog-modal').evaluate(e=>getComputedStyle(e).animationDuration),'0.2s')

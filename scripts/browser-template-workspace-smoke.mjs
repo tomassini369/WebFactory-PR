@@ -1,3 +1,4 @@
+import {setTemplateLanguage} from './qa-template-header.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import {factoryLanguage,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
@@ -71,10 +72,10 @@ try{
   try{
    const page=await browser.newPage({viewport:{width,height:900}})
    await page.goto(origin+'/templates/'+config.slug);await page.locator('.template-hero h1').waitFor()
-   await page.locator('.template-languages button').filter({hasText:'EN'}).click()
+   await setTemplateLanguage(page,'en')
    await noOverflow(page,`demo ${config.slug}/${width}`)
-   for(const box of await geometry(page,'.template-languages button,.template-menu-button,.template-cart-button'))assert.ok(box.width>=43.5&&box.height>=43.5,`demo target ${config.slug}/${width}: ${JSON.stringify(box)}`)
-   if(width<768){await page.locator('.template-menu-button').click();assert.equal(await page.locator('.template-menu-button').getAttribute('aria-expanded'),'true');await page.locator('#template-main-nav a').first().click();assert.equal(await page.locator('.template-menu-button').getAttribute('aria-expanded'),'false')}
+   for(const box of await geometry(page,'.wf-storefront-header .wf-menu-trigger,.template-cart-button'))assert.ok(box.width>=43.5&&box.height>=43.5,`demo target ${config.slug}/${width}: ${JSON.stringify(box)}`)
+   {await page.locator('.wf-storefront-header .wf-menu-trigger').click();assert.equal(await page.locator('.wf-storefront-header .wf-menu-trigger').getAttribute('aria-expanded'),'true');await page.locator('.wf-storefront-header .wf-public-dropdown a').first().click();assert.equal(await page.locator('.wf-storefront-header .wf-menu-trigger').getAttribute('aria-expanded'),'false')}
    assert.equal(await page.locator('.template-highlights article').count(),Math.min(3,config.items.length))
    if(process.env.QA_SCREENSHOTS&&width===390)await page.screenshot({path:`/tmp/template-hero-${templateVisualStyle(config.category)}.png`})
    if(config.items.length){

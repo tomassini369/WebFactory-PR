@@ -14,17 +14,17 @@ export function PlatformHeaderFrame({children,headerRef,className='',innerClassN
  </header>
 }
 
-export function PlatformHeaderBrand({className='',label='WebFactory PR'}:{className?:string;label?:string}){
- return <a href="/" className={`wf-platform-brand ${className}`} aria-label={label}><AdaptiveLogo alt="WebFactory PR"/></a>
+export function PlatformHeaderBrand({className='',label='WebFactory PR',href='/'}:{className?:string;label?:string;href?:string}){
+ return <a href={href} className={`wf-platform-brand ${className}`} aria-label={label}><AdaptiveLogo alt="WebFactory PR"/></a>
 }
 
 export function PlatformHeaderLogin({lang,href='/client-admin',className=''}:{lang:Language;href?:string;className?:string}){
  return <a className={`wf-platform-login ${className}`} href={href}><span className="wf-login-inner"><LogIn size={16} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</span></a>
 }
 
-export default function PlatformHeader({lang,setLang,children,actions,headerRef,className='',busy}:{lang:Language;setLang?:(lang:Language)=>void;children:ReactNode;actions?:ReactNode;headerRef?:Ref<HTMLElement>;className?:string;busy?:boolean}){
+export default function PlatformHeader({lang,setLang,children,actions,headerRef,className='',busy,brandHref='/'}:{lang:Language;setLang?:(lang:Language)=>void;children:ReactNode;actions?:ReactNode;headerRef?:Ref<HTMLElement>;className?:string;busy?:boolean;brandHref?:string}){
  return <PlatformHeaderFrame headerRef={headerRef} className={className} busy={busy}>
-  <PlatformHeaderBrand/>
+  <PlatformHeaderBrand href={brandHref}/>
   {actions&&<div className="wf-platform-header-actions">{actions}</div>}
   <PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu>{children}</PublicHeaderMenu>
  </PlatformHeaderFrame>

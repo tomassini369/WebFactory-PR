@@ -6,6 +6,7 @@ import {PortalDestination} from './PortalChatgptAuthorization'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import MarketplaceHeader from './MarketplaceHeader'
 import PlatformHeader from './PlatformHeader'
+import ReturnToPage from './ReturnToPage'
 import {LogIn} from 'lucide-react'
 import RouteErrorBoundary from './RouteErrorBoundary'
 import ConsumerAccessLoading from './ConsumerAccessLoading'
@@ -107,11 +108,11 @@ function App(){
   if (paymentLinkMatch) return <RouteView><PaymentLinkPage slug={decodeURIComponent(paymentLinkMatch[1])} token={decodeURIComponent(paymentLinkMatch[2])} /></RouteView>
   if (trackingMatch) return <RouteView><OrderTrackingPage token={decodeURIComponent(trackingMatch[1])} /></RouteView>
   if (templateMatch) return <RouteView><TemplatePreview slug={templateMatch[1]} /></RouteView>
-  if (templatesRoute) return <><PlatformHeader lang={lang} setLang={setLang}><a href="/">Marketplace</a><a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</a></PlatformHeader><RouteView><TemplatesPage lang={lang}/></RouteView></>
+  if (templatesRoute) return <><PlatformHeader lang={lang} setLang={setLang} brandHref="/crear"><ReturnToPage lang={lang} href="/crear"/><a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</a></PlatformHeader><RouteView><TemplatesPage lang={lang}/></RouteView></>
   if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}>
-    <PlatformHeader lang={lang} setLang={setLang} className="wf-creation-header">
-      <a href="/" aria-label={lang==='es'?'Volver al Marketplace':'Return to Marketplace'}>Marketplace</a>
-      <a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{builderEditSiteId?(lang==='es'?'Portal del negocio':'Business portal'):(lang==='es'?'Iniciar sesión':'Log In')}</a>
+    <PlatformHeader lang={lang} setLang={setLang} className="wf-creation-header" brandHref="/crear">
+      <ReturnToPage lang={lang} href={builderEditSiteId?'/client-admin':new URLSearchParams(window.location.search).has('template')?'/templates':'/crear'}/>
+      {!builderEditSiteId&&<a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</a>}
     </PlatformHeader>
     <main className="standalone-builder">{builderEditSiteId?<section className="section white builder"><div className="shell"><RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView></div></section>:<RouteView><WebFactoryBuilder lang={lang}/></RouteView>}</main>
   </div>

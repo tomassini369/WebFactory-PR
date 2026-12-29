@@ -1,7 +1,5 @@
 /* Shared by Templates, Builder preview and generated storefronts. Brand colors stay local. */
 .template-site{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--template-polish-line:color-mix(in srgb,var(--template-dark) 14%,transparent)}
-.template-site .template-header{background:rgba(255,255,255,.86);border-color:var(--template-polish-line);box-shadow:inset 0 -1px 0 #ffffffb3,0 8px 30px -24px #0004;-webkit-backdrop-filter:blur(18px) saturate(135%);backdrop-filter:blur(18px) saturate(135%)}
-.template-site .template-header nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .template-site .template-brand{line-height:1.35;overflow-wrap:anywhere}
 .template-site .template-hero-content h1{line-height:1.02;font-weight:650;text-wrap:balance;overflow-wrap:anywhere;letter-spacing:-.045em}
 .template-site .template-hero-content>span{color:#edf1f6;line-height:1.65;max-width:58ch}
@@ -27,33 +25,24 @@
 @media(max-width:760px){
  .template-site .template-hero-content h1{font-size:clamp(2.5rem,10.5vw,4.8rem)}
  .template-site :is(.template-section-heading h2,.template-story-copy h2,.template-booking-showcase h2,.template-contact h2){font-size:clamp(2rem,8vw,3.5rem)}
- .template-site :is(.template-glass,.template-hero-meta,.template-header){-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
- .template-site .template-header-actions{gap:6px}
+ .template-site :is(.template-glass,.template-hero-meta){-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
  .template-site .template-hero-meta div{padding:14px 16px}
 }
 /* Shared responsive structure, with each template's typography and colors intact. */
-.template-site :is(.template-languages button,.template-menu-button){min-width:44px;min-height:44px}
 .wf-template-notice a{display:inline-flex;align-items:center;min-height:44px}
 .template-site :is(button,a):focus-visible{outline:3px solid var(--template-accent);outline-offset:3px}
 @media(max-width:767px){
- .template-site .template-header{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px 16px}
  .template-site .template-brand{min-width:0;font-size:1.05rem}
- .template-site .template-header-actions{grid-column:1/-1;justify-content:space-between}
- .template-site .template-header nav{top:100%;z-index:1}
- .template-site .template-menu-button{display:inline-flex;align-items:center;justify-content:center}
- .template-site .template-header-actions .template-outline{display:inline-flex}
  .template-site .template-hero-content{padding-inline:24px}
  .template-site .template-hero-content h1{font-size:clamp(2.4rem,9vw,4rem)}
  .template-site :is(.template-team-grid,.template-story,.template-gallery,.template-contact,.template-booking-showcase){grid-template-columns:minmax(0,1fr)}
  .template-site .template-hero-actions{flex-wrap:wrap}
  .template-site .template-hero-actions :is(a,button){max-width:100%;white-space:normal}
- .template-site .template-header-actions :is(button,a){white-space:normal}
  .template-site .template-hero-meta{overflow-wrap:anywhere}
  .wf-template-notice{flex-wrap:wrap;gap:4px 16px;padding:8px 16px}
 }
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.template-site .template-header{background:#fff}.template-site :is(.template-glass,.template-hero-meta){background:#14202bea}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.template-site :is(.template-glass,.template-hero-meta){background:#14202bea}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
- .template-site .template-header{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
  .template-site :is(.template-glass,.template-hero-meta){background:#14202b;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media(prefers-reduced-motion:reduce){.template-site *, .template-site *::before,.template-site *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.template-site :is(.template-solid,.template-outline,.template-glass,.template-cart-button):not(:disabled):active{transform:none}}
