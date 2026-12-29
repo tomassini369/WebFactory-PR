@@ -23,7 +23,7 @@
 .factory-schedule{display:grid;gap:10px}.factory-days{display:flex;gap:8px;flex-wrap:wrap}.factory-days label,.factory-time label{display:flex;gap:6px;align-items:center;min-height:44px;font-size:14px}.factory-time{display:flex;gap:12px;flex-wrap:wrap}.factory-time label{flex-direction:column;align-items:flex-start}.factory-time input{font:inherit;color:inherit;background:var(--factory-canvas);border:1px solid var(--factory-border);border-radius:8px;min-height:44px;padding:6px}
 
 /* New creation route fills the available screen; keep legacy edit routes untouched. */
-.factory-creation-route{display:flex;flex-direction:column;min-height:100dvh;height:100dvh;min-width:0;overflow:hidden;background:var(--bg,#070d1a)}
+.factory-creation-route{display:flex;flex-direction:column;min-height:100vh;height:100vh;min-height:100dvh;height:100dvh;min-width:0;overflow:hidden;background:var(--bg,#070d1a)}
 .factory-creation-route>.header.wf-creation-header{position:relative;inset:auto;width:calc(100% - 24px);margin:8px auto 0;min-height:64px;flex:none;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .factory-creation-route>.header .logo img{width:120px;max-height:52px;object-fit:contain}
 .factory-creation-route>.standalone-builder{padding:8px 12px 12px;display:flex;flex:1;min-height:0;min-width:0;background:transparent}

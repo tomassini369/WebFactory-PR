@@ -1,0 +1,50 @@
+/* Browser chrome may resize the viewport; no simulated scroll, zoom, or global scroll lock. */
+body, #root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+:where(.wf-fullscreen-action) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.wf-fullscreen-action svg { flex: none; }
+.wf-fullscreen-action.is-compact { justify-content: center; }
+.wf-fullscreen-action:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.wf-fullscreen-error { display: block; max-width: 18rem; font-size: .8rem; white-space: normal; }
+.template-header nav .wf-fullscreen-action { justify-content: flex-start; }
+.template-header-actions .wf-fullscreen-action { flex: none; }
+.kiosk-header nav, .wf-customer-display header nav { flex-wrap: wrap; }
+/* The standalone template navigation can be taller than a landscape phone. */
+@media (max-width: 820px) {
+  .template-site .template-header nav {
+    max-height: calc(100vh - 88px);
+    max-height: max(44px, calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+#root > .template-site {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-top: env(safe-area-inset-top);
+}
+#root > .template-site > .template-header { top: env(safe-area-inset-top); }
+.wf-h-header { padding-top: env(safe-area-inset-top); }
+
+@media (orientation: landscape) {
+  .factory-creation-route { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  .mk-bottom-nav { padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); }
+}
+/* The full-screen action is not part of the printed receipt. */
+@media print { .wf-fullscreen-action, .wf-fullscreen-error { display: none !important; } }

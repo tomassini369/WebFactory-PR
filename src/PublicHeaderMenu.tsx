@@ -3,6 +3,7 @@ MIT License, Copyright (c) https://mockapi.io/ */
 import { useLayoutEffect, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {Globe,SunMoon} from 'lucide-react'
 import MenuBurger from './MenuBurger'
+import FullscreenAction from './FullscreenAction'
 import { ThemeToggle } from './theme'
 import './public-header-menu.css'
 
@@ -55,6 +56,7 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
       menu.style.left=(left-anchor.left)+'px'
       menu.style.right='auto'
       menu.style.transformOrigin=(box.right-left)+'px 0px'
+      menu.style.setProperty('--wf-menu-top', Math.max(0, box.bottom + 4) + 'px')
     }
     align()
     window.addEventListener('resize',align)
@@ -73,7 +75,7 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
             setOpen(false)
             if (event.target.closest('button')) trigger.current?.focus()
           }
-        }}>{children}</div>
+        }}>{children}<FullscreenAction lang={lang} onActivated={()=>{setOpen(false);trigger.current?.focus({preventScroll:true})}} /></div>
         {preferences && setLang && <div className="wf-public-menu-preference"><span className="wf-preference-label"><Globe size={18}/>{lang==='es'?'Idioma':'Language'}</span><LanguageSwitch lang={lang} setLang={setLang} /></div>}
         {preferences && preferencesInMenu && <div className="wf-public-menu-preference"><span className="wf-preference-label"><SunMoon size={18}/>{lang==='es'?'Tema':'Appearance'}</span><ThemeToggle segmented lang={lang} /></div>}
       </div>

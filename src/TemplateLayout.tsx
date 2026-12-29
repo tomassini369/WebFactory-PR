@@ -12,11 +12,12 @@ import './template-sonido-vivo.css'
 import {mountAtlas} from './vendor/atlas-runtime.mjs'
 import TemplateHighlights from './TemplateHighlights'
 import MenuBurger from './MenuBurger'
+import FullscreenAction from './FullscreenAction'
 import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared/template-composition.mjs'
 
 export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
- storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
+ allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
@@ -25,7 +26,7 @@ type Props = {
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+export default function TemplateLayout({allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const layers=useRestaurantMotion()
  const [menuOpen,setMenuOpen] = useState(false)
  const [mobileMenu,setMobileMenu] = useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:820px)').matches)
@@ -83,8 +84,10 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
           {config.employees.length > 0 && <a href="#team" onClick={() => setMenuOpen(false)}>{ui.team}</a>}
           {!hideAbout&&<a href="#about" onClick={() => setMenuOpen(false)}>{ui.about}</a>}
           <a href="#contact" onClick={() => setMenuOpen(false)}>{ui.contact}</a>
+          {allowFullscreen && mobileMenu && <FullscreenAction lang={language} onActivated={()=>{setMenuOpen(false);menuTrigger.current?.focus({preventScroll:true})}}/>}
         </nav>
         <div className="template-header-actions">
+          {allowFullscreen && !mobileMenu && <FullscreenAction lang={language} compact/>}
           <div className="template-languages" role="group" aria-label={ui.language}>
             <button className={language === 'en' ? 'active' : ''} onClick={() => setLanguage('en')} aria-pressed={language === 'en'}>EN</button>
             <button className={language === 'es' ? 'active' : ''} onClick={() => setLanguage('es')} aria-pressed={language === 'es'}>ES</button>

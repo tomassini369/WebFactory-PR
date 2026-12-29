@@ -9,7 +9,8 @@
   display: grid; gap: 4px;
   box-shadow: 0 12px 28px rgb(7 13 26 / 20%);
   width: min(17rem, calc(100vw - 2rem)); padding: 8px 14px;
-  max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain;
+  max-height: calc(100vh - 100px);
+  max-height: max(44px, calc(100dvh - var(--wf-menu-top, 100px) - max(8px, env(safe-area-inset-bottom)))); overflow-y: auto; overscroll-behavior: contain;
   background: var(--mk-canvas,var(--hp-panel)); color: var(--mk-text,var(--hp-text));
   border: 1px solid var(--mk-line,var(--hp-line)); border-radius: 12px;
 }
@@ -25,16 +26,10 @@
 .wf-premium-home .wf-h-header .wf-h-header-inner { display: flex; }
 .wf-premium-home .wf-h-header .wf-h-actions { display: flex; align-items: center; margin-inline-start: auto; }
 .wf-h-actions .wf-public-login { min-height: 44px; color: white; text-decoration: none; }
-@media (max-width: 767px) {
-  .mk-header .wf-public-dropdown { max-height: calc(100dvh - var(--mk-header-height, 72px) - 90px); }
-}
-
-@media (display-mode: standalone) {
-  .mk-header {
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-left: env(safe-area-inset-left, 0px);
-    padding-right: env(safe-area-inset-right, 0px);
-  }
+.mk-header {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 /* Reserve room for the switch and the signed-in label on narrow phones. */
