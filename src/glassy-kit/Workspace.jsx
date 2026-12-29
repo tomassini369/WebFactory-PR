@@ -293,7 +293,7 @@ export default function Workspace(p) {
   };
   return (
     <div ref={host} className="wf-original-workspace" data-theme={theme}>
-      <div slot="settings" className="gd-top-controls">
+      <div slot="settings" className="gd-top-controls" style={{zoom:1/scale}}>
         {p.controls}
         <FullscreenAction lang={p.lang} onActivated={()=>p.onExpandedChange(false)}/>
       </div>

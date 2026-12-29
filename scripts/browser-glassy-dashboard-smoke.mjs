@@ -165,7 +165,8 @@ try{
    await withWorkspaceMenu(page,async scope=>{
     assert.equal(await scope.locator('.wf-header-preferences .wf-public-menu-preference').count(),2,'One locale and appearance switch in workspace menu')
     const widths=await scope.locator('.wf-menu-language,.wf-mode-pair>span').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width))
-    assert.deepEqual(widths,[76,76],'Workspace preferences use the same compact tracks')
+    assert.equal(widths.length,2)
+    assert.ok(widths.every(width=>Math.abs(width-76)<.5),'Workspace preferences use the same 76px compact tracks: '+widths.join(', '))
     const language=scope.getByRole('switch',{name:/English language|Idioma inglés/})
     assert.equal(await language.isChecked(),lang==='en')
    })
