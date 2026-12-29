@@ -37,7 +37,10 @@ try{
   assert.equal(await page.locator('.wf-adaptive-logo-slot').count(),1,'Only the public header has a platform logo')
   await page.locator('.templates-page').waitFor()
   const header=page.locator('.wf-platform-header');await header.locator('.wf-menu-trigger').click()
-  const home=header.locator('a.wf-return-to-page');await home.waitFor();const box=await home.boundingBox();assert(box.width>=44&&box.height>=44&&box.x>=0&&box.x+box.width<=width)
+  const home=header.locator('a.wf-return-to-page');await home.waitFor()
+  // The menu opens with a scale transition: measure the settled target, not a frame in between.
+  let box=await home.boundingBox();for(let i=0;i<60&&(box.width<44||box.height<44);i++){await page.waitForTimeout(50);box=await home.boundingBox()}
+  assert(box.width>=44&&box.height>=44&&box.x>=0&&box.x+box.width<=width)
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Template header fits narrow screens')
   assert.equal(await home.getAttribute('href'),'/crear');await home.click();await page.locator('.wf-h-header').waitFor()
   await page.goBack();await page.locator('.templates-page').waitFor();await page.goForward();await page.locator('.wf-h-header').waitFor()

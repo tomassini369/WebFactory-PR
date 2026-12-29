@@ -24,7 +24,7 @@ try {
      await page.getByRole('switch',{name:'Idioma inglés',exact:true}).waitFor();
     }
     assert.equal(await page.locator('html').getAttribute('lang'),lang);
-    const link=page.locator('.wf-public-dropdown').getByRole('link',{name:'FAQ',exact:true});
+    const link=page.locator('.wf-public-dropdown').getByRole('link',{name:lang==='es'?'Preguntas frecuentes':'FAQ',exact:true});
     await link.waitFor({state:'visible'});assert(await link.isVisible());assert.equal(await link.getAttribute('href'),'#faq');
     if(mobile)assert((await link.boundingBox()).height>=44);
     await link.focus();await page.keyboard.press('Enter');
