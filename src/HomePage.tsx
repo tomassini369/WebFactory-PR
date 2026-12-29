@@ -102,7 +102,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
     </div>
     {signOutError&&<p className="wf-home-session-error" role="alert">{es?'No se pudo cerrar sesión. Intenta de nuevo.':'Could not sign out. Please try again.'}</p>}
     <div className="wf-landing-content" ref={content} dangerouslySetInnerHTML={landingMarkup}/>
-    {planMount&&createPortal(<MembershipPlans lang={lang} disclosed={plansOpen}/>,planMount)}
+    {planMount&&createPortal(<MembershipPlans lang={lang} disclosed={plansOpen} singleSlideOnMobile/>,planMount)}
     {feedbackMount&&createPortal(<FeedbackPreferences lang={lang}/>,feedbackMount)}
   </>
 }

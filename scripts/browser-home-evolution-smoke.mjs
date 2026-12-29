@@ -14,7 +14,7 @@ try {
     for (const theme of ['dark','light']) for (const lang of ['en','es']) {
       const browser=await engine.launch(engine===chromium?launchOptions:{})
       try {
-        const page=await browser.newPage({viewport:{width,height:width<=430?568:900},reducedMotion:'reduce'})
+        const page=await browser.newPage({viewport:{width,height:width<=430?568:900},hasTouch:width<=960,reducedMotion:'reduce'})
         const errors=[];page.on('pageerror',error=>errors.push(error.message))
         await page.addInitScript(theme=>localStorage.setItem('webfactory-theme-v3-platform',theme),theme)
         await page.route('**/.netlify/functions/**',route=>route.fulfill({json:{ok:true,user:null}}))
@@ -58,8 +58,10 @@ try {
         await menu.click();await page.locator('.wf-public-dropdown a[href="#planes"]').click()
         await page.locator('#planes[open]').waitFor()
         assert.equal(await page.locator('#planes .card-price').count(),3)
+        const gradientIds=await page.locator('#planes .card-logo linearGradient').evaluateAll(elements=>elements.map(el=>el.id))
+        assert.equal(new Set(gradientIds).size,9,'Each card logo owns its gradient definitions')
         const prices=await page.locator('#planes .card-price').evaluateAll(elements=>elements.map(el=>({width:el.getBoundingClientRect().width,parentWidth:el.parentElement.getBoundingClientRect().width})))
-        for(const price of prices)assert(price.width>0&&price.width<=price.parentWidth,width+': price card containment')
+        for(const price of prices.filter(p=>p.width>0))assert(price.width<=price.parentWidth,width+': price card containment')
         assert(await noOverflow(),width+': plans overflow')
         const dialog=page.locator('#planes')
         const header=dialog.locator('.landing-plans-header')
@@ -72,12 +74,21 @@ try {
           assert(result,width+': fully visible plans title and close button')
         }
         await showHeader()
+        const panel=dialog.locator('.modal')
+        const initialPanel=await panel.boundingBox()
+        const stableDialog=async()=>{
+          if(width>960)return
+          const current=await panel.boundingBox()
+          assert(Math.abs(current.y-initialPanel.y)<=1&&Math.abs(current.height-initialPanel.height)<=1,width+': fixed modal geometry')
+        }
+        const press=async button=>width<=960?button.tap():button.click()
         const billing=dialog.locator('.membership-interval button')
-        await billing.nth(1).click()
+        await press(billing.nth(1))
         assert.deepEqual(await dialog.locator('.card-price').allTextContents(),['$300','$490','$790'])
         assert.equal(await billing.nth(1).getAttribute('aria-pressed'),'true')
-        await billing.nth(0).click()
+        await press(billing.nth(0))
         assert.deepEqual(await dialog.locator('.card-price').allTextContents(),['$30','$49','$79'])
+        await stableDialog()
         const rail=dialog.locator('.pricing-wrapper')
         const cards=dialog.locator('.card-slot')
         const nav=dialog.locator('.membership-nav button:not(:first-child):not(:last-child)')
@@ -92,15 +103,19 @@ try {
         }
         for(let i=0;i<3;i++){
           if(width<=960){
-            await nav.nth(i).click()
+            await press(nav.nth(i))
             await page.waitForFunction(i=>{
               const rail=document.querySelector('#planes .pricing-wrapper')
               const card=rail.children[i].getBoundingClientRect(), viewport=rail.getBoundingClientRect()
-              return card.left>=viewport.left-2&&card.right<=viewport.right+2&&rail.scrollTop<=1
+              return card.width>0&&card.left>=viewport.left-2&&card.right<=viewport.right+2&&rail.scrollTop<=1
             },i)
           }
+          if(width<=960){
+            assert.equal(await dialog.locator('.card-slot:visible').count(),1,width+': exactly one visible card')
+            assert(await rail.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollLeft===0),width+': horizontal clipping is impossible')
+          }
           const cta=cards.nth(i).locator('.card-cta-button')
-          await cta.click()
+          await press(cta)
           assert.equal(await cta.getAttribute('aria-expanded'),'true')
           assert(await cta.evaluate(el=>{
             const css=getComputedStyle(el)
@@ -109,10 +124,28 @@ try {
           await rail.evaluate(el=>{el.scrollTop=el.scrollHeight})
           assert(await cards.nth(i).locator('.membership-detail').evaluate(el=>el.getBoundingClientRect().bottom<=el.closest('.pricing-wrapper').getBoundingClientRect().bottom+2),width+': expanded detail reachable')
           await showHeader()
+          await stableDialog()
           if(width<=960){
             const navigation=dialog.locator('.membership-nav')
             assert(await navigation.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight),width+': reachable carousel navigation')
           }
+        }
+        if(width<=960){
+          // Simulate touch pointer gestures in both engines, in addition to real taps above.
+          const swipe=async(dx,dy)=>{
+            const events={pointerId:7,pointerType:'touch',isPrimary:true,bubbles:true}
+            await rail.dispatchEvent('pointerdown',{...events,clientX:150,clientY:200})
+            await rail.dispatchEvent('pointerup',{...events,clientX:150+dx,clientY:200+dy})
+          }
+          await swipe(90,0)
+          assert.equal(await nav.nth(1).getAttribute('aria-current'),'true')
+          await swipe(10,-100)
+          assert.equal(await nav.nth(1).getAttribute('aria-current'),'true','Vertical gestures must not switch plans')
+          await swipe(-90,0)
+          assert.equal(await nav.nth(2).getAttribute('aria-current'),'true')
+          await press(dialog.getByRole('button',{name:lang==='es'?'Plan anterior':'Previous plan'}))
+          assert.equal(await nav.nth(1).getAttribute('aria-current'),'true')
+          await stableDialog()
         }
         await dialog.locator('[data-close]').click()
         await page.locator('#planes[open]').waitFor({state:'hidden'})
@@ -125,6 +158,44 @@ try {
         console.log('Home verified:',width,theme,lang)
       }finally{await browser.close()}
     }
+  }
+  // iPhone-like viewport with ordinary motion, rapid touch navigation and expansion.
+  {
+    const browser=await engine.launch(engine===chromium?launchOptions:{})
+    try{
+      const page=await browser.newPage({viewport:{width:393,height:704},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
+      await page.route('**/.netlify/functions/**',route=>route.fulfill({json:{ok:true,user:null}}))
+      await page.goto(origin+'/crear#planes')
+      const dialog=page.locator('#planes[open]')
+      await dialog.waitFor()
+      await page.waitForFunction(()=>{const panel=document.querySelector('#planes .modal');return getComputedStyle(panel).transform==='none'})
+      const panel=dialog.locator('.modal'), initial=await panel.boundingBox()
+      for(const index of [0,2,1,0,2]){
+        await dialog.locator('.membership-nav button:not(:first-child):not(:last-child)').nth(index).tap()
+        await page.waitForFunction(index=>document.querySelector('#planes .card-slot[data-active="true"]')===document.querySelectorAll('#planes .card-slot')[index],index)
+        const card=dialog.locator('.card-slot[data-active="true"]')
+        await card.locator('.card-cta-button').tap()
+        assert.equal(await dialog.locator('.card-slot:visible').count(),1)
+        assert(await card.locator('.pricing-card-wrapper').evaluate(el=>parseFloat(getComputedStyle(el).paddingTop)<6),'Touch must not activate desktop hover banner')
+        const current=await panel.boundingBox()
+        assert(Math.abs(initial.height-current.height)<=1&&Math.abs(initial.y-current.y)<=1,'Ordinary motion does not resize the modal')
+        assert(await dialog.locator('.pricing-wrapper').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollLeft===0),'Touch cannot leave a partially visible neighboring card')
+      }
+      if(engine===chromium){
+        // Chromium can also drive actual touch move events through CDP.
+        const cdp=await page.context().newCDPSession(page)
+        const box=await dialog.locator('.pricing-wrapper').boundingBox()
+        const x=box.x+box.width*.22,y=box.y+box.height*.35
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+        for(let step=1;step<=5;step++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+step*18,y}]})
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+        await page.waitForFunction(()=>document.querySelector('#planes .card-slot[data-active="true"] .card-plan-name').textContent==='Standard')
+        await cdp.detach()
+      }
+      await dialog.locator('[data-close]').tap()
+      await dialog.waitFor({state:'hidden'})
+      console.log('Touch plan dialog verified:',engine===webkit?'webkit':'chromium')
+    }finally{await browser.close()}
   }
   // The ZIP scroll film starts automatically, can be paused, and each chapter can be selected independently.
   for(const width of engine===chromium?[390,1440]:[]){

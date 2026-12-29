@@ -80,14 +80,45 @@ html[data-wf-landing] #planes .membership-nav {
 @media (max-width: 960px) {
   html[data-wf-landing] #planes {
     width: min(520px, calc(100% - 2 * var(--plans-edge)));
+    height: min(680px, calc(100vh - 2 * var(--plans-edge)));
+    height: min(680px, calc(100dvh - 2 * var(--plans-edge) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
-  html[data-wf-landing] #planes .pricing-wrapper {
-    padding: 22px 4px 8px;
-    gap: 12px;
-    align-items: start;
+  html[data-wf-landing] #planes .modal {
+    height: 100%;
   }
-  html[data-wf-landing] #planes .card-slot {
-    flex-basis: 100%;
+  html[data-wf-landing] #landing-plan-mount,
+  html[data-wf-landing] #planes .wf-memberships {
+    flex: 1 1 auto;
+  }
+  /* Only the selected slide participates in mobile layout. Native vertical
+     scrolling remains available without horizontal Safari scroll-snap drift. */
+  html[data-wf-landing] #planes [data-single-slide] .pricing-wrapper {
+    display: block;
+    flex: 1 1 auto;
+    padding: 8px 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-snap-type: none;
+    scroll-padding: 0;
+    touch-action: pan-y;
+  }
+  html[data-wf-landing] #planes [data-single-slide] .card-slot {
+    display: none;
+    width: 100%;
+  }
+  html[data-wf-landing] #planes [data-single-slide] .card-slot[data-active="true"] {
+    display: flex;
+    min-height: 100%;
+    animation: wf-plan-slide-in .18s ease-out both;
+  }
+  @keyframes wf-plan-slide-in {
+    from { opacity: .55; }
+    to { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-wf-landing] #planes [data-single-slide] .card-slot[data-active="true"] {
+      animation: none;
+    }
   }
 }
 @media (max-width: 480px) {

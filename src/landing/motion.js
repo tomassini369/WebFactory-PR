@@ -56,6 +56,9 @@ export function anticipation(scope) {
     const t = e.target.closest?.(SEL)
     if (!t || !scope.contains(t) || !e.isTrusted || reduced() || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     if (!e.detail) { press(t); release() } // teclado
+    // React owns plan navigation and touch gestures; keep the visual press
+    // but never replay a click after the active card may have changed.
+    if (t.closest('#planes')) return
     const left = PRESS - (performance.now() - at)
     if (left <= 0) return
     e.preventDefault(); e.stopImmediatePropagation()
