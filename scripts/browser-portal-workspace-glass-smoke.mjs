@@ -98,7 +98,7 @@ try{
   await setPortalTheme(page,theme)
   assert(await page.locator('.g-dock').isVisible(),'New floating dock is present')
   assert.equal(await root.locator('.sidebar-traffic-lights').count(),0,'Retired sidebar chrome is absent')
-  for(const lang of ['ES','EN']){await setPortalLanguage(page,lang);assert.equal(await page.locator('html').getAttribute('lang'),lang.toLowerCase())}
+  for(const lang of ['es','en']){await setPortalLanguage(page,lang);assert.equal(await page.locator('html').getAttribute('lang'),lang)}
   if(path==='webfactory-admin'){
    await page.locator('.g-pagehead__actions').getByRole('button',{name:'Overview',exact:true}).click()
    const sales=page.locator('.wfa-sales');await sales.locator('.wfa-sales-metrics strong').filter({hasText:'$950.00'}).waitFor()
