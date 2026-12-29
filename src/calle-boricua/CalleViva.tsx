@@ -97,14 +97,14 @@ function Escena({es,forma}:{es:boolean;forma:Forma}){
    const w=el.clientWidth,h=el.clientHeight,k=horizontal?Math.max(w/W,h/H):w/W
    el.style.setProperty('--k',String(k));el.style.setProperty('--x',w-W*k+'px');el.style.setProperty('--y',h-H*k+'px')
    pantallas.forEach(encajar);encajarBuscador()}
-  // La escena no se observa a sí misma: su alto depende del encabezado, que lo cambia desde su propio aviso
-  // (al volver de explorar), y Safari reporta esa cadena como error. Se siguen las causas: ventana y medidas de la página.
+  // Sin ResizeObserver: el alto de la escena depende del encabezado y Safari reporta esas cadenas como error.
+  // Se siguen las causas: ventana, medidas de la página y fuentes. El idioma vuelve a ejecutar este efecto.
   let raf=0;const pronto=()=>{raf||=requestAnimationFrame(()=>{raf=0;medir()})}
-  const ro=new ResizeObserver(pronto);pantallas.forEach(p=>p.querySelectorAll('h2,p,a').forEach(n=>ro.observe(n)))
   const pagina=el.closest('.mk-root'),mo=new MutationObserver(pronto);if(pagina)mo.observe(pagina,{attributes:true,attributeFilter:['style']})
   window.addEventListener('resize',pronto)
+  document.fonts?.addEventListener('loadingdone',pronto)
   void document.fonts?.ready.then(medir);medir()
-  return()=>{ro.disconnect();mo.disconnect();window.removeEventListener('resize',pronto);cancelAnimationFrame(raf)}
+  return()=>{mo.disconnect();window.removeEventListener('resize',pronto);document.fonts?.removeEventListener('loadingdone',pronto);cancelAnimationFrame(raf)}
  },[es,horizontal,W,H])
  // en computadora, lo que está cerca se mueve un poco con el ratón
  useEffect(()=>{

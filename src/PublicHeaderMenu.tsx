@@ -66,9 +66,11 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
     const viewport=window.visualViewport
     window.addEventListener('resize',align)
     viewport?.addEventListener('resize',align)
-    const observer=new ResizeObserver(align)
+    // Next frame: Safari reports layout changes made inside the callback as a resize loop.
+    let frame=0
+    const observer=new ResizeObserver(()=>{frame||=requestAnimationFrame(()=>{frame=0;align()})})
     observer.observe(button)
-    return()=>{window.removeEventListener('resize',align);viewport?.removeEventListener('resize',align);observer.disconnect()}
+    return()=>{window.removeEventListener('resize',align);viewport?.removeEventListener('resize',align);observer.disconnect();cancelAnimationFrame(frame)}
   },[id,open])
   return <>
     {preferences && showTheme && !preferencesInMenu && <ThemeToggle segmented lang={lang} />}
