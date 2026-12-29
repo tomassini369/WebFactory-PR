@@ -76,6 +76,8 @@ try {
         await showHeader()
         const panel=dialog.locator('.modal')
         const initialPanel=await panel.boundingBox()
+        assert(initialPanel.width<=944&&initialPanel.height<=(width<=430?568:900)+1,width+': compact dialog fits viewport')
+        if(width<=960)assert(initialPanel.height<=561&&initialPanel.width<=373,width+': compact mobile panel')
         const stableDialog=async()=>{
           if(width>960)return
           const current=await panel.boundingBox()
@@ -112,9 +114,12 @@ try {
           }
           if(width<=960){
             assert.equal(await dialog.locator('.card-slot:visible').count(),1,width+': exactly one visible card')
+            assert((await cards.nth(i).boundingBox()).width<=305,width+': compact mobile card')
             assert(await rail.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollLeft===0),width+': horizontal clipping is impossible')
           }
           const cta=cards.nth(i).locator('.card-cta-button')
+          assert((await cta.boundingBox()).height>=44,width+': details button remains touch accessible')
+          assert(await cards.nth(i).locator('.feature-text').evaluateAll(elements=>elements.every(el=>parseFloat(getComputedStyle(el).fontSize)>=14)),width+': readable features')
           await press(cta)
           assert.equal(await cta.getAttribute('aria-expanded'),'true')
           assert(await cta.evaluate(el=>{

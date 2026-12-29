@@ -1,8 +1,8 @@
-/* The landing embeds the shared, canonical membership cards. Keep their own
-   buttons/typography and constrain only the dialog layout to the viewport. */
+/* The landing embeds the canonical membership cards. Compact only their
+   presentation here, without altering the billing/portal component layout. */
 html[data-wf-landing] #planes {
-  --plans-edge: 12px;
-  width: min(1060px, calc(100% - 2 * var(--plans-edge)));
+  --plans-edge: 16px;
+  width: min(944px, calc(100% - 2 * var(--plans-edge)));
   max-height: calc(100vh - 2 * var(--plans-edge));
   max-height: calc(100dvh - 2 * var(--plans-edge) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow: visible;
@@ -20,10 +20,10 @@ html[data-wf-landing] #planes .landing-plans-header {
   justify-content: space-between;
   gap: 12px;
   flex: none;
-  padding: 16px 20px 10px;
+  padding: 12px 16px 8px;
 }
 html[data-wf-landing] #planes .landing-plans-header h2 {
-  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
   padding: 0;
 }
 html[data-wf-landing] #planes .landing-plans-header .close {
@@ -35,7 +35,7 @@ html[data-wf-landing] #landing-plan-mount {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 0 20px 14px;
+  padding: 0 16px 12px;
 }
 html[data-wf-landing] #planes .wf-memberships {
   display: flex;
@@ -59,7 +59,8 @@ html[data-wf-landing] #planes .membership-interval button {
   flex-wrap: wrap;
   gap: 2px 6px;
   min-height: 44px;
-  padding: 6px 14px;
+  padding: 6px 12px;
+  font-size: .9rem;
   text-align: center;
   line-height: 1.2;
 }
@@ -72,6 +73,63 @@ html[data-wf-landing] #planes .pricing-wrapper {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-inline: 4px;
+  gap: 14px;
+  padding: 24px 4px 8px;
+}
+/* Smaller spacing and prices, rather than scaling the entire card: text
+   stays readable and controls retain a minimum 44px interactive area. */
+html[data-wf-landing] #planes .pricing-card-wrapper {
+  border-radius: 23px;
+}
+html[data-wf-landing] #planes .pricing-card {
+  padding: 18px;
+  border-radius: 20px;
+}
+html[data-wf-landing] #planes .card-header {
+  margin-bottom: 10px;
+}
+html[data-wf-landing] #planes .card-logo {
+  width: 32px;
+  height: 24px;
+}
+html[data-wf-landing] #planes .popular-badge {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+html[data-wf-landing] #planes .card-title-group {
+  margin-bottom: 12px;
+}
+html[data-wf-landing] #planes .card-plan-name {
+  font-size: 20px;
+}
+html[data-wf-landing] #planes .card-plan-desc {
+  font-size: 14px;
+}
+html[data-wf-landing] #planes .card-pricing-group {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+html[data-wf-landing] #planes .card-price {
+  font-size: 32px;
+}
+html[data-wf-landing] #planes .card-billing-period {
+  font-size: 13px;
+}
+html[data-wf-landing] #planes .card-cta-button {
+  height: 44px;
+  min-height: 44px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+html[data-wf-landing] #planes .card-features-list {
+  gap: 9px;
+}
+html[data-wf-landing] #planes .feature-item {
+  gap: 8px;
+}
+html[data-wf-landing] #planes .membership-detail {
+  margin-top: 10px;
+  line-height: 1.4;
 }
 html[data-wf-landing] #planes .membership-nav {
   flex: none;
@@ -80,9 +138,9 @@ html[data-wf-landing] #planes .membership-nav {
 }
 @media (max-width: 960px) {
   html[data-wf-landing] #planes {
-    width: min(520px, calc(100% - 2 * var(--plans-edge)));
-    height: min(680px, calc(100vh - 2 * var(--plans-edge)));
-    height: min(680px, calc(100dvh - 2 * var(--plans-edge) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    width: min(372px, calc(100% - 2 * var(--plans-edge)));
+    height: min(560px, calc(100vh - 2 * var(--plans-edge)));
+    height: min(560px, calc(100dvh - 2 * var(--plans-edge) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
   html[data-wf-landing] #planes .modal {
     height: 100%;
@@ -96,7 +154,7 @@ html[data-wf-landing] #planes .membership-nav {
   html[data-wf-landing] #planes [data-single-slide] .pricing-wrapper {
     display: block;
     flex: 1 1 auto;
-    padding: 8px 4px;
+    padding: 6px 4px;
     overflow-x: hidden;
     overflow-y: auto;
     scroll-snap-type: none;
@@ -110,6 +168,8 @@ html[data-wf-landing] #planes .membership-nav {
   html[data-wf-landing] #planes [data-single-slide] .card-slot[data-active="true"] {
     display: flex;
     min-height: 100%;
+    max-width: 304px;
+    margin-inline: auto;
     animation: wf-plan-slide-in .18s ease-out both;
   }
   @keyframes wf-plan-slide-in {
@@ -124,7 +184,7 @@ html[data-wf-landing] #planes .membership-nav {
 }
 @media (max-width: 480px) {
   html[data-wf-landing] #planes .landing-plans-header {
-    padding: 12px 14px 8px;
+    padding: 8px 12px 6px;
   }
   html[data-wf-landing] #landing-plan-mount {
     padding: 0 10px 10px;
@@ -134,7 +194,7 @@ html[data-wf-landing] #planes .membership-nav {
     padding-inline: 12px;
   }
   html[data-wf-landing] #planes .pricing-card {
-    padding: 18px;
+    padding: 14px;
   }
   html[data-wf-landing] #planes .card-pricing-group {
     flex-wrap: wrap;
