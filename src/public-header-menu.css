@@ -6,14 +6,14 @@
 .wf-public-menu > button { display: grid; place-items: center; padding: 0; }
 .wf-public-dropdown {
   position: absolute; z-index: 10; inset-inline-end: 0; top: calc(100% + 4px);
-  display: grid; gap: 4px;
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; box-sizing: border-box;
   box-shadow: 0 12px 28px rgb(7 13 26 / 20%);
   width: min(17rem, calc(100vw - 16px)); padding: 8px 10px;
   max-height: var(--wf-menu-available-height,calc(100dvh - 100px)); overflow-y: auto; overscroll-behavior: contain;
   background: var(--wf-header-bg,var(--mk-canvas,#f6f6f6)); color: var(--wf-header-ink,var(--mk-text,#171717));
   border: 1px solid var(--wf-header-line,var(--mk-line,#d4d4d4)); border-radius: 12px;
 }
-.wf-public-dropdown > div { display: grid; }
+.wf-public-dropdown > div { display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); }
 .wf-public-dropdown:has(> .wf-public-menu-preference) > [role=navigation] { padding-bottom: 4px; border-bottom: 1px solid var(--wf-header-line,var(--mk-line,#aebdd1)); }
 .wf-public-dropdown > [role=navigation] > :is(a,button) { border-radius: 8px; justify-content: flex-start; }
 .wf-public-dropdown > [role=navigation] > :is(a,button):is(:hover,:focus-visible) { background: color-mix(in srgb,currentColor 9%,transparent); }

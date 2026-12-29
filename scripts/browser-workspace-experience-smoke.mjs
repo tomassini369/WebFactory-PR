@@ -128,8 +128,8 @@ try{
   }
   page.once('dialog',dialog=>dialog.dismiss());await close.click();assert.deepEqual(balanceActions,['review_booking_balance']);
   page.once('dialog',dialog=>dialog.accept());await close.click();await page.waitForFunction(()=>!document.querySelector('.ca-balance-review'));assert(await cancel.isEnabled());assert.match(await balanceRow.innerText(),/A0B1C2D3/)
-  page.once('dialog',dialog=>dialog.accept());await cancel.click();await page.waitForFunction(()=>[...document.querySelectorAll('.ca-transactions article')].some(el=>el.textContent.includes('Isolated balance recovery')&&el.textContent.includes('cancelled')))
-  assert.deepEqual(balanceActions,['review_booking_balance','close_booking_balance','cancel']);assert.match(await balanceRow.innerText(),/due/);await noOverflow(page);balanceMode=false
+  page.once('dialog',dialog=>dialog.accept());await cancel.click();await balanceRow.getByText(lang==='es'?'Por cobrar · Cancelada':'Payment due · Cancelled',{exact:true}).waitFor()
+  assert.deepEqual(balanceActions,['review_booking_balance','close_booking_balance','cancel']);await noOverflow(page);balanceMode=false
   const replies=lang==='es'?['Nombre registrado.','Enlace añadido.','Enlace quitado.','Datos conservados.']:['Business named.','Link added.','Link removed.','Details preserved.']
   await installFactoryFixture(page,(body,turn)=>{
    if(turn===1)return {language:lang,reply:replies[0],business:fixtureBusiness('Preserved fixture draft','Retail'),design:{templateSlug:'luna-market'},features:{bookings:false}}

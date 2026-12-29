@@ -24,7 +24,7 @@ export default async (req) => {
       const teamPhoto=isTeamPhotoKey(siteId,key);
       // Staging an MCP asset never makes a private upload public.
       const mcpAsset=key.startsWith(`sites/${siteId}/mcp-`);
-      const attached=!mcpAsset || site.business?.logoAssetKey===key || site.business?.heroAssetKey===key ||
+      const attached=!mcpAsset || Object.values(site.business?.motionAssetKeys||{}).includes(key) || site.business?.logoAssetKey===key || site.business?.heroAssetKey===key ||
         site.business?.aboutAssetKeys?.includes(key) || site.business?.galleryAssetKeys?.includes(key) || site.catalog?.some(item=>item.active!==false&&item.imageAssetKey===key) ||
         (siteCanPublishMusic(site)&&normalizeSiteMusic(site.music,siteId).tracks.some(track=>track.coverKey===key));
       const isPublic=siteEntitlement(site).public && attached && (!teamPhoto || publicTeamMembers(site).some(employee=>employee.photoAssetKey===key));

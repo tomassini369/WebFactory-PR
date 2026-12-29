@@ -1,3 +1,4 @@
+import {updateKitchen} from '../shared/kitchen-stations.mjs'
 import {installFactoryFixture,factoryTurn} from './qa-factory-conversation.mjs';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
@@ -17,7 +18,13 @@ async function fixtures(page,state,lang){
   if(name==='portal-session'){if(req.method()==='POST')assert.equal(req.postDataJSON().action,'refresh');data={ok:true,user:{id:'audit-owner',email:'audit@example.invalid',mfa:{required:false}}}}
   else if(name==='client-admin'){
    if(req.method()==='PATCH'){
-    const input=req.postDataJSON();assert.equal(input.section,'hours');assert.equal(input.siteId,state.site.siteId);assert.equal(input.revision,state.site.revision);
+    const input=req.postDataJSON();if(input.section==='kitchenRouting'){
+      assert.equal(input.siteId,state.site.siteId);assert.equal(input.revision,state.site.revision)
+      const kitchenRouting=normalizeClientSection(state.site,input.section,input.value,{id:'audit-owner'},{role:'owner'})
+      state.site={...state.site,kitchenRouting,revision:state.site.revision+1}
+      return route.fulfill({json:{ok:true,site:state.site}})
+    }
+    assert.equal(input.section,'hours');assert.equal(input.siteId,state.site.siteId);assert.equal(input.revision,state.site.revision);
     const hours=normalizeClientSection(state.site,'hours',input.value,{id:'audit-owner'},{role:'owner'});state.saved.push(structuredClone(hours));state.site={...state.site,hours,revision:state.site.revision+1};data={ok:true,site:state.site};
    }else{
     assert.equal(req.method(),'GET');const detail=url.searchParams.has('siteId');if(detail)state.detailReads++;else state.listReads++;
@@ -46,6 +53,21 @@ try{
    const hours=page.locator('.ca-hours');assert.equal(await hours.locator(':scope>article').count(),7);assert.equal(await hours.locator('input[type=time]').count(),14);assert.equal(state.saved.length,0,'Rendering defaults cannot save business data');
    for(const day of BUSINESS_WEEK){const label=lang==='es'?day.es:day.en;assert.equal(await page.getByLabel(`${label} ${lang==='es'?'apertura':'open'}`,{exact:true}).count(),1);assert.equal(await page.getByLabel(`${label} ${lang==='es'?'cierre':'close'}`,{exact:true}).count(),1)}
    if(lang==='en')assert.equal(await page.getByLabel('Monday open',{exact:true}).inputValue(),'09:00');
+   const group=page.locator('[data-page-section="hours"] .wf-group-hours')
+   assert.equal(await group.locator('.wf-hours-summary>div').count(),7)
+   const timeFields=group.locator('.wf-field-grid input[type=time]')
+   assert(await timeFields.evaluateAll(inputs=>inputs.length===2&&inputs.every(input=>{
+    const field=input.getBoundingClientRect(),label=input.parentElement.getBoundingClientRect()
+    return field.left>=label.left-1&&field.right<=label.right+1
+   })),'Opening and closing fields fit inside their columns')
+   if(lang==='en'){
+    const expected=await page.evaluate(()=>new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:'UTC'}).format(new Date('2000-01-01T17:00:00Z')))
+    assert((await group.locator('.wf-hours-summary>div').first().textContent()).includes(expected))
+   }
+   for(const dest of ['#ca-business-menu-content','[data-page-section="hours"]']){
+    assert.equal(await page.locator(dest).evaluate(el=>{el.focus();return getComputedStyle(el).outlineStyle}),'none')
+   }
+   await group.locator('summary').click()
    const tuesday=hours.locator(':scope>article').nth(1);assert.equal(await tuesday.getByRole('checkbox').isChecked(),false);await tuesday.getByRole('checkbox').check();
    await page.getByLabel(lang==='es'?'Martes apertura':'Tuesday open',{exact:true}).fill('10:00');await page.getByLabel(lang==='es'?'Martes cierre':'Tuesday close',{exact:true}).fill('12:00');
    const panel=page.locator('.ca-panel').filter({has:hours});await panel.getByRole('button',{name:lang==='es'?'Guardar cambios':'Save changes',exact:true}).click();await page.getByRole('status').filter({hasText:lang==='es'?'Cambios publicados':'Changes published'}).waitFor();
@@ -54,6 +76,118 @@ try{
    await page.reload();await page.locator('.gd-client-dashboard').waitFor();await selectPortalSection(page,lang==='es'?'Editar página':'Edit website');assert.equal(await page.getByLabel(lang==='es'?'Martes apertura':'Tuesday open',{exact:true}).inputValue(),'10:00');assert.equal(await page.locator('.ca-hours>article').count(),7);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal overflow');assert.deepEqual(errors,[]);
    if(width===390&&lang==='es')await page.screenshot({path:`${out}/${engine}-${theme}.png`,fullPage:true});
+   if(width===390&&theme==='dark'){
+    let reads=0
+    const start=new Date(Date.now()+60000).toISOString()
+    const records=['José García','Renée Ortiz','Alex Longlastnameeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'].map((name,i)=>({kind:'order',createdAt:start,transactionId:'id-'+i,customer:{name},paymentStatus:i===1?'due':'paid',status:i===0?'completed':'confirmed',amountTotal:4000,items:[{name:'Service '+i,quantity:2}]}))
+    const bookings=records.map((r,i)=>({...r,kind:'booking',bookingCode:'REF'+i,transactionId:'appt-'+i,start,employeeId:'emp',calendarToken:'isolated-fixture'}))
+    state.site.business.category='Restaurant'
+    state.site.catalog=[{id:'coffee',name:'Coffee',type:'product',active:true,price:3}]
+    records.forEach((r,i)=>{r.queueNumber='Q'+i;r.paidAt=new Date().toISOString()})
+    state.site.employees=[{id:'emp',name:'Owner',active:true}]
+    for(const name of ['client-commerce-admin','client-booking-agenda'])await page.route('**/.netlify/functions/'+name+'**',route=>{reads++;assert.equal(route.request().method(),'GET');return route.fulfill({json:{ok:true,orders:records,bookings}})})
+    await page.reload();await page.locator('.gd-client-dashboard').waitFor()
+    const es=lang==='es'
+    for(const name of [es?'Ver órdenes':'View orders',es?'Ver citas':'View appointments']){
+     await selectPortalSection(page,name)
+     const booking=name==='Ver citas'||name==='View appointments'
+     // The list and the agenda resolve independently. Wait for this section's
+     // fixtures, not a stale card from the preceding section.
+     const list=page.locator('.ca-panel:has(.wf-record-filters) .ca-transactions')
+     await list.locator('[data-notice-id="'+(booking?'appt-2':'id-2')+'"]').waitFor()
+     if(booking)await page.locator('.ca-booking-calendar .bp-appointment').nth(2).waitFor()
+     const original=reads
+     for(const scope of booking?['.ca-booking-calendar','.ca-panel:has(.ca-transactions)']:['.ca-panel:has(.ca-transactions)']){
+       const panel=page.locator(scope),f=panel.locator('.wf-record-filters'),query=f.locator('input')
+       const cards=panel.locator(scope==='.ca-booking-calendar'?'.bp-appointment':'.ca-transactions article')
+       await cards.nth(2).waitFor()
+       assert.equal(await cards.count(),3,scope+' '+name)
+       const batch=panel.locator('.ca-batch')
+       if(scope==='.ca-booking-calendar'){
+         await batch.locator('summary').click()
+         await batch.locator('input[type=checkbox]').first().check()
+       }
+       await query.fill('jose garcia')
+       assert.equal(await cards.count(),1)
+       await f.locator('select').last().selectOption('due')
+       assert.equal(await cards.count(),0)
+       await query.fill(booking?'ref1':'id-1')
+       assert.equal(await cards.count(),1)
+       await f.getByRole('button').click()
+       await f.locator('select').first().selectOption('completed')
+       assert.equal(await cards.count(),1)
+       await f.getByRole('button').click()
+       assert.equal(await cards.count(),3)
+       assert(await f.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+       if(scope==='.ca-booking-calendar'){
+         assert.equal(await batch.locator('input:checked').count(),0)
+         await cards.first().click()
+         await page.locator('dialog.bp-detail[open]').waitFor()
+         await page.keyboard.press('Escape')
+       }
+     }
+     assert.equal(reads,original)
+     assert.equal(errors.length,0)
+    }
+    records.push({...records[0],transactionId:'cancelled',status:'cancelled',queueNumber:'X'})
+    records.push({...records[0],transactionId:'refund',paymentStatus:'refunded',queueNumber:'Y'})
+    records[0].items.push({name:'Coffee',quantity:1})
+    await page.route('**/.netlify/functions/client-commerce-admin**',route=>{
+      const req=route.request()
+      if(req.method()==='GET'){
+        const previous=new URL(req.url()).searchParams.get('shift')==='previous'
+        const prior={...records[2],transactionId:'prior',queueNumber:'Y7',paidAt:new Date(Date.now()-86400000).toISOString()}
+        return route.fulfill({json:{ok:true,orders:previous?[prior]:records,bookings:[]}})
+      }
+      const body=req.postDataJSON()
+      assert.equal(body.action,'kitchen_status')
+      assert.equal(body.transactionId,'id-0')
+      records[0]=updateKitchen(records[0],body)
+      return route.fulfill({json:{ok:true,record:records[0]}})
+    })
+    await selectPortalSection(page,es?'Preparar órdenes':'Prepare orders')
+    const tickets=page.locator('[data-training="kitchen"] article')
+    await tickets.first().waitFor()
+    await page.locator('[data-training="kitchen"]').getByText(/Q2 ·/).waitFor()
+    assert.deepEqual(await tickets.locator('header strong').evaluateAll(els=>els.map(el=>el.textContent.split(' · ')[0])),['Q0','Q2'])
+    const kds=page.locator('.wf-kds'),ticket=tickets.first()
+    const action=(group,name)=>group.getByRole('button',{name,exact:true})
+    await action(ticket,es?'Dividir por estaciones':'Split by station').click()
+    await ticket.locator('.kds-line select').last().selectOption('drinks')
+    const dispatch=action(ticket,es?'Despachar orden':'Dispatch order')
+    assert(await dispatch.isDisabled())
+    const filter=kds.locator('.kds-filters select').last()
+    await filter.selectOption('drinks')
+    await ticket.locator('.kds-line').getByText(/Coffee/).waitFor()
+    for(const station of ['drinks','kitchen']){
+      await filter.selectOption(station)
+      const line=ticket.locator('.kds-line')
+      assert.equal(await line.count(),1)
+      await action(line,es?'Empezar':'Start').click()
+      await action(line,es?'Marcar listo':'Mark ready').click()
+      await action(line,es?'Volver a preparar':'Reopen item').waitFor()
+    }
+    await filter.selectOption('dispatch')
+    assert(await dispatch.isEnabled())
+    assert(await kds.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    await dispatch.click()
+    await tickets.first().waitFor({state:'detached'})
+    assert.equal(records[0].kitchenStatus,'completed')
+    await kds.locator('.kds-filters select').first().selectOption('previous')
+    await kds.getByText(/Y7 ·/).waitFor()
+    assert.equal(await tickets.count(),1)
+    const settings=kds.locator('.kds-config')
+    await settings.locator(':scope>summary').click()
+    await settings.locator('input[name=enabled]').check()
+    await settings.locator('input[name=minutes]').fill('12')
+    await settings.locator('details summary').click()
+    await settings.locator('input[placeholder="'+(es?'Bebidas':'Drinks')+'"]').fill('Café')
+    await settings.locator('select[name=product-0]').selectOption('drinks')
+    await settings.locator('button[type=submit]').click()
+    await filter.locator('option[value=drinks]').filter({hasText:'Café'}).waitFor({state:'attached'})
+    assert.deepEqual(state.site.kitchenRouting,{enabled:true,minutes:12,labels:{drinks:'Café'},routes:[{id:'coffee',station:'drinks'}]})
+    console.log('PASS local order and agenda filters, selection reset and appointment detail',engine,lang)
+   }
    console.log('PASS access errors/retry, seven-day hours, labels, explicit save and reload',engine,width,theme,lang);
   }catch(error){await page.screenshot({path:`${out}/failure-${engine}.png`,fullPage:true});throw error}finally{await context.close()}
  }
@@ -93,6 +227,15 @@ try{
    await factoryTurn(page,'Synthetic fixture describing all business requirements.',firstReply);
    await factoryTurn(page,'Verify the invitation remains unchanged.',secondReply);
    assert.equal(aiCalls,2);
+   const areaEditor=page.locator('.factory-coverage')
+   await areaEditor.locator(':scope>summary').click()
+   await areaEditor.locator('select').selectOption('mobile')
+   await areaEditor.locator(':scope>summary').click()
+   await page.getByRole('button',{name:es?'Revisar y finalizar':'Review and finish',exact:true}).click()
+   assert(await areaEditor.locator('details[open] summary').evaluate(el=>document.activeElement===el))
+   await areaEditor.getByRole('searchbox').fill('bayamon')
+   await areaEditor.getByRole('checkbox',{name:'Bayamón'}).check()
+   await areaEditor.locator(':scope>summary').click()
    await page.getByRole('button',{name:es?'Configurar horario colectivo':'Set business-wide hours',exact:true}).click();
    const hours=page.locator('.factory-schedule');await hours.waitFor();
    await hours.getByRole('button',{name:es?'Lun–Sáb':'Mon–Sat',exact:true}).click();
@@ -112,6 +255,7 @@ try{
    assert(createPayload);assert.equal(createPayload.orderData.client.email,email);assert.deepEqual(createPayload.orderData.business.policies,policies);assert.equal(createPayload.orderData.team.length,1);
    assert.equal(createPayload.orderData.team[0].serviceIds[0],createPayload.orderData.catalog[0].id);
    assert.equal(createPayload[mode==='trial'?'trialInviteToken':'complimentaryInviteToken'],token);
+   assert.equal(createPayload.orderData.business.serviceMode,'mobile');assert.deepEqual(createPayload.orderData.business.serviceMunicipalities,['Bayamón']);
    assert.equal(createPayload.orderData.hours.Lunes.open,'09:30');assert.equal(createPayload.orderData.hours.Domingo.enabled,false);
    await page.reload();await page.getByRole('heading',{name:es?'Completa tu registro':'Complete your registration',exact:true}).waitFor();
    assert.equal(await page.locator('input[name=email]').inputValue(),email);assert(await page.locator('input[name=email]').getAttribute('readonly')!==null);

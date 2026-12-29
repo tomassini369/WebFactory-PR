@@ -23,6 +23,18 @@ type LocalizedTemplate = {
 }
 
 const localizedTemplates: Record<string, Partial<Record<TemplateLanguage, LocalizedTemplate>>> = {
+  'mesa-viva': {en:{
+    category:'Restaurant',kicker:'SAN JUAN · PUERTO RICO',headline:'A table for every taste.',
+    description:'Pick your favorites for takeout or reserve a table.',hours:'Tue–Sun · 12 PM–10 PM',
+    features:['Menu','Online orders','Reservations'],bookingLabel:'Reserve a table',
+    aboutTitle:'Made for sharing',aboutText:'Our pizza oven, grill and sushi bar share one kitchen.',
+    trust:['Pickup','Table service'],employeeRoles:[],items:[
+      {name:'Margherita Pizza',description:'Tomato, fresh mozzarella and basil.'},
+      {name:'Nigiri',description:'Seasoned rice with fresh salmon.'},
+      {name:'House Burger',description:'Grilled beef, cheese and vegetables.'},
+      {name:'Table reservation',displayPrice:'Free booking',description:'Choose a time for your visit.'}
+    ]
+  }},
   'brisa-cocina': {
     es: {
       category: 'Restaurante', kicker: 'COCINA COSTERA · SAN JUAN', headline: 'Sabores del Caribe, servidos con calma.',

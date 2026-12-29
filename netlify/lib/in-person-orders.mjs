@@ -1,3 +1,4 @@
+import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import { clientCommerceStore, commerceKey, getClientSite } from './client-store.mjs';
 import { withBookingLock } from './booking-lock.mjs';
 import { reserveInventory, releaseInventory } from './inventory-reservations.mjs';
@@ -61,6 +62,7 @@ export async function manageInPersonOrder(siteId,transactionId,action,{lockHeld=
     record={...record,inventoryAppliedAt:applied.operation.appliedAt,inventoryOperationId:applied.operation.id,inventoryNeedsReview:false,customerId:customer.customerId,status:'confirmed',updatedAt:new Date().toISOString()};
     if(/restaurant|food|catering|bakery|cafe|coffee|comida|alimento|panader|cafeter|restaurante/i.test(`${site.business?.category||''} ${site.business?.name||''}`)){
       record.kitchenStatus=record.kitchenStatus||'received';record.queueNumber=record.queueNumber||`Q${Date.parse(record.paidAt)}`;
+      record=routeKitchenTicket(site,record);
     }
     const receipt=createReceiptRecord({siteId,transaction:record,now:record.paidAt});
     await putV3Record(siteId,'receipts',receipt.receiptId,receipt);

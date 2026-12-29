@@ -18,7 +18,7 @@ import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared
 
 export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
- storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
+ allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
@@ -27,8 +27,8 @@ type Props = {
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
- const layers=useRestaurantMotion()
+export default function TemplateLayout({allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+ const layers=useRestaurantMotion()??config.motionUrls??(config.slug==='mesa-viva'?{}:null)
  const es=language==='es'
  const editable=(field:string,label:string)=>onPageEdit?{
    role:'button',tabIndex:0,'aria-label':(es?'Editar ':'Edit ')+label,title:label,
@@ -54,7 +54,7 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
         {config.cartEnabled && <div className="wf-platform-header-actions template-header-actions">
           <button className="template-cart-button" onClick={() => setCartOpen(true)}>{ui.cart} <b>{cart.reduce((sum, line) => sum + line.quantity, 0)}</b></button>
         </div>}
-        <PublicHeaderMenu lang={language} setLang={setLanguage} showTheme={false} menuLabel={ui.menu}>
+        <PublicHeaderMenu lang={language} setLang={setLanguage} showTheme={false} allowFullscreen={allowFullscreen} menuLabel={ui.menu}>
           {catalogEnabled && <a href="#services">{ui.services}</a>}
           {config.employees.length > 0 && <a href="#team">{ui.team}</a>}
           {!hideAbout&&<a href="#about">{ui.about}</a>}
@@ -62,10 +62,10 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
         </PublicHeaderMenu>
       </PlatformHeaderFrame>
 
-      <main id="template-top" className={mainClass}>
+      <main id="template-top" className={mainClass} data-restaurant={config.slug==='mesa-viva'?'mesa-viva':undefined}>
         <section className={layers?"template-hero wf-food-cover":"template-hero"}>
-          {layers?<RestaurantMotion layers={layers}/>: (config.heroImage)&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
-          {!layers&&<div className="template-hero-overlay" />}
+          {config.heroImage&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
+          {layers?<RestaurantMotion layers={layers}/>:<div className="template-hero-overlay" />}
           <div className="template-hero-content">
             {onPageEdit&&<button type="button" className="wf-edit-chip" onClick={()=>onPageEdit('hero')}>{es?'Editar portada':'Edit cover'}</button>}
             <p {...editable('category',es?'Categoría':'Category')}>{config.kicker}</p>
@@ -95,6 +95,10 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
           </div>
           {manage('featured',(es?'Administrar destacados':'Manage highlights')+' · '+(Array.isArray(featured)?config.items.filter(item=>featured.includes(item.id)).length:Math.min(config.items.length,3))+'/10')}
           <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language}/>
+          {config.slug==='mesa-viva'&&<div className="wf-menu-banner">
+            <img loading="lazy" src={aboutUrls?.[1]||config.gallery[1]||layers?.sushi||'/mesa-viva/banner.webp'} alt=""/>
+            <div><strong>{config.name}</strong><p>{config.hours}</p></div>
+          </div>}
           {music}
         </section>
 

@@ -4,7 +4,7 @@ import { cx } from './cx';
 /** Horizontal bar that grows in when it mounts. */
 export function ProgressBar({ value, color = 'var(--accent)', height = 8, className }) {
   return (
-    <div
+    <span
       className={cx('g-progress', className)}
       style={{ '--v': Math.max(0, Math.min(100, value)), '--c': color, '--h': `${height}px` }}
       role="progressbar"
@@ -13,7 +13,7 @@ export function ProgressBar({ value, color = 'var(--accent)', height = 8, classN
       aria-valuemax={100}
     >
       <span className="g-progress__fill" />
-    </div>
+    </span>
   );
 }
 

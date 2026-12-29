@@ -1,3 +1,4 @@
+import {assertKitchenReady,updateKitchen,kitchenDay,routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {updateStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import {stripeClient} from '../lib/reserved-stripe-checkout.mjs';
 import {finalizeStripeCheckout} from './stripe-connect-webhook.mjs';
@@ -49,15 +50,16 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
         const {site,membership}=await authorizeCapability(siteId,'kitchen');
         const now=new Date(clock());
         const dateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:site.settings?.timezone||'America/Puerto_Rico',year:'numeric',month:'2-digit',day:'2-digit'});
-        const today=dateFormat.format(now);
+        const previous=query.get('shift')==='previous';
+        const day=kitchenDay(dateFormat,now,previous);
         const visible=record=>{
-          if(record.kind!=='order'||!record.queueNumber||record.paymentStatus==='due'||!canAccessCommerce(site,membership,record))return false;
+          if(record.kind!=='order'||!record.queueNumber||!['paid','paid_in_person'].includes(record.paymentStatus)||['cancelled','refunded','failed'].includes(record.status)||(previous&&record.kitchenStatus==='completed')||!canAccessCommerce(site,membership,record))return false;
           const paid=Date.parse(record.paidAt||record.createdAt);
-          return Number.isFinite(paid)&&dateFormat.format(paid)===today;
+          return Number.isFinite(paid)&&kitchenDay(dateFormat,paid)===day;
         };
         const commerce=getStore();
         let keys=null;
-        try { keys=await indexedOrderTurnKeys(getIndex(),commerce,site.siteId,today); }
+        try { keys=await indexedOrderTurnKeys(getIndex(),commerce,site.siteId,day); }
         catch { /* The canonical order history remains available if the index fails. */ }
         const orders=await listRecords(site.siteId,'orders',()=>commerce,visible,keys);
         return Response.json({ok:true,orders:orders.map(row=>({...employeeCommerceRecord(row,membership),paidAt:row.paidAt})),bookings:[]},{headers:{'Cache-Control':'private, no-store'}});
@@ -147,13 +149,12 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       const recovered=await recoverAthOrder(site,record,req.url);
       return Response.json({ok:true,record:recovered},{headers:{'Cache-Control':'no-store'}});
     }
+    if(kind==='orders' && ['fulfillment_status','complete'].includes(payload.action))assertKitchenReady(record);
     if (payload.action === "fulfillment_status") {
       record=updateStorefrontFulfillment(record,payload.kitchenStatus,payload.trackingUrl);
     } else if (payload.action === "kitchen_status") {
       if (kind !== "orders" || !record.queueNumber || !["paid","paid_in_person"].includes(record.paymentStatus) || ["cancelled","refunded","failed"].includes(record.status)) throw Object.assign(new Error("Kitchen updates are only available for paid food orders."), { status: 409 });
-      const kitchenStatus = String(payload.kitchenStatus || "");
-      if (!["received", "preparing", "ready", "completed"].includes(kitchenStatus)) throw Object.assign(new Error("Invalid kitchen status."), { status: 400 });
-      record = { ...record, kitchenStatus, updatedAt: new Date().toISOString() };
+      record = {...updateKitchen(record,payload),updatedAt:new Date().toISOString()};
     } else if (payload.action === "no_show" && kind === "bookings") {
       if(record.status!=='confirmed'||!Number.isFinite(Date.parse(record.start))||Date.parse(record.start)>Date.now()||record.balanceAttempt&&record.balancePaymentStatus!=='paid') throw Object.assign(new Error('Only started, confirmed appointments with no pending balance checkout may be marked absent.'),{status:409});
       record={...record,status:'no_show',noShowAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
@@ -177,6 +178,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       if (kind === "orders" && /restaurant|food|catering|bakery|cafe|coffee|comida|alimento|panader|cafeter|restaurante/i.test(`${site.business?.category || ""} ${site.business?.name || ""}`)) {
         record.kitchenStatus = "received";
         record.queueNumber = `Q${Date.parse(record.paidAt)}`;
+        record=routeKitchenTicket(site,record);
       }
     } else if (payload.action === "confirm" && kind === "bookings") {
       if (record.status !== "confirmed") throw Object.assign(new Error("Only existing confirmed bookings may acknowledge attendance."),{status:409});

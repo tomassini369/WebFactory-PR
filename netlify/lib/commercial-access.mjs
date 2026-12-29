@@ -34,6 +34,7 @@ export function assertCommerceAction(site, member, record, action) {
 export function employeeCommerceRecord(record, member) {
   if (isBusinessOwner(member)) return record;
   const keys = ['transactionId','siteId','kind','employeeId','serviceId','locationId','locationName','start','end','status','paymentStatus','createdAt','updatedAt','completedAt','queueNumber','kitchenStatus','cashReceiptPending'];
+  if (member.permissions?.kitchen === true) keys.push('kitchenWork');
   if (member.permissions?.collect === true) keys.push('cashCents','athCents','manualCents','stripeCents','splitMethod');
   const result = Object.fromEntries(keys.filter(key => record[key] !== undefined).map(key => [key,record[key]]));
   result.customer = {name: record.customer?.name || '', ...(record.kind === 'booking' ? {email:record.customer?.email || '',phone:record.customer?.phone || ''} : {})};
@@ -46,6 +47,7 @@ export function employeeSiteView(site, member) {
   const professional = member.employeeId ? (site.employees || []).find(employee => employee.id === member.employeeId) : null;
   const pos = member.permissions?.pos === true;
   return {siteId:site.siteId,slug:site.slug,status:site.status,revision:site.revision,
+    ...(member.permissions?.kitchen&&site.kitchenRouting?{kitchenRouting:{labels:site.kitchenRouting.labels,minutes:site.kitchenRouting.minutes}}:{}),
     business:{name:site.business?.name,nameEn:site.business?.nameEn,nameEs:site.business?.nameEs,category:site.business?.category,logoAssetKey:site.business?.logoAssetKey,locations:(site.business?.locations || []).filter(location => member.locationIds?.includes(location.id)).map(({id,name,hours})=>({id,name,hours}))},
     design:{primary:site.design?.primary,secondary:site.design?.secondary},
     catalog:(site.catalog || []).filter(item => item.active !== false && (pos || professional?.serviceIds?.includes(item.id))).map(item=>Object.fromEntries(['id','type','name','nameEn','nameEs','description','descriptionEn','descriptionEs','price','active','inventory','trackInventory','allowBackorder','taxable','taxRateOverride','sku','imageAssetKey','requiresAppointment','duration','bufferMinutes'].filter(key=>item[key]!==undefined).map(key=>[key,item[key]]))),

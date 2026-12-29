@@ -16,7 +16,7 @@ let browser=await launchBrowser()
 const output='/tmp/glassy-dashboard-qa';await mkdir(output,{recursive:true})
 const user={id:'glassy-user',email:'glassy@example.invalid',user_metadata:{},app_metadata:{roles:['admin']},mfa:{required:false}}
 const site={siteId:'glassy-site',slug:'glassy-site',status:'published',revision:1,business:{name:'Glassy fixture · QA',category:'Barber',email:'fixture@example.invalid'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
-const admin={generatedAt:new Date().toISOString(),administrator:{name:'Isolated admin QA',email:user.email},summary:{clients:0,publishedSites:0,connectedStripe:0,blockers:0},capacity:{level:'healthy',safeClientCapacity:20,activeClients:0,estimatedOpenings:20,utilizationPercent:0,model:'Isolated fixture'},integrations:{configured:0,total:0,configuration:[]},operations:{transactionStatuses:{},pendingTransactions:[],stripeWebhookEvents:0,clientWebhookEvents:0},clients:[],subscriptionBilling:{missing:[],ready:false},resources:{netlify:{plan:'QA',utilizationPercent:null,dashboardUrl:'/',source:'Fixture'},storage:{},runtime:{}}}
+const admin={generatedAt:new Date().toISOString(),administrator:{name:'Isolated admin QA',email:user.email},summary:{clients:1,publishedSites:0,connectedStripe:0,blockers:0},capacity:{level:'healthy',safeClientCapacity:20,activeClients:0,estimatedOpenings:20,utilizationPercent:0,model:'Isolated fixture'},integrations:{configured:0,total:0,configuration:[]},operations:{transactionStatuses:{},pendingTransactions:[],stripeWebhookEvents:0,clientWebhookEvents:0},clients:[{siteId:'qa-store',status:'draft',slug:'qa-store',businessName:'Estudio La Montaña',ownerEmail:'test'.repeat(12)+'@example.invalid',billingStatus:'active',stripeStatus:'pending',updatedAt:new Date().toISOString(),employees:1,catalogItems:2,billingModel:'subscription',subscriptionStatus:'active'}],subscriptionBilling:{missing:[],ready:false},resources:{netlify:{plan:'QA',utilizationPercent:null,dashboardUrl:'/',source:'Fixture'},storage:{},runtime:{}}}
 let role='owner';const records=new Map(),versions=new Map();const storage={get:async k=>structuredClone(records.get(k)||null),getWithMetadata:async k=>records.has(k)?{data:structuredClone(records.get(k)),etag:String(versions.get(k))}:null,getMetadata:async k=>records.has(k)?{etag:String(versions.get(k))}:null,setJSON:async(k,v,o)=>{if(o.onlyIfNew&&records.has(k)||o.onlyIfMatch&&o.onlyIfMatch!==String(versions.get(k)))return {modified:false};records.set(k,structuredClone(v));versions.set(k,(versions.get(k)||0)+1);return {modified:true}}}
 const appearance=createDashboardAppearanceHandler({store:()=>storage,siteAccess:async()=>({user}),platformAccess:async()=>user})
 async function intercept(page){await page.route('**/.netlify/functions/**',async route=>{const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/').at(-1)
@@ -45,6 +45,37 @@ async function intercept(page){await page.route('**/.netlify/functions/**',async
  return route.fulfill({json:data})
 })}
 const workspaceReady=page=>page.locator('.wf-original-workspace .g-stage').waitFor({timeout:12000})
+async function checkModuleSearch(page,lang){
+ const toggle=page.locator('.gd-menu-toggle')
+ await toggle.click()
+ const dialog=page.locator('dialog.gd-navigation')
+ const search=dialog.getByRole('searchbox')
+ if(await page.locator('.wf-original-workspace').getAttribute('data-theme')==='light'){
+   const lines=toggle.locator('.wf-menu-burger > span')
+   assert.deepEqual(await lines.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).backgroundColor)),Array(3).fill('rgb(255, 255, 255)'))
+ }
+ await page.evaluate(()=>document.fonts.ready)
+ const personal=dialog.getByRole('button',{name:lang==='es'?'Personalización':'Personalization',exact:true})
+ assert(await personal.evaluate(el=>{
+   const range=document.createRange()
+   range.selectNodeContents(el.lastChild)
+   return range.getClientRects().length===1 && el.scrollWidth<=el.clientWidth+1
+ }),'Personalization fits on one line in the unfiltered menu')
+ const modules=await dialog.locator('section button').allTextContents()
+ assert.equal(new Set(modules).size,modules.length,'Each visible module appears once')
+ await search.fill(lang==='es'?'mi cuenta':'my account')
+ assert.equal(await dialog.locator('section').count(),1)
+ await dialog.getByRole('button',{name:lang==='es'?'Mi perfil':'My profile',exact:true}).waitFor()
+ await search.fill(lang==='es'?'personalizacion':'personalization')
+ await dialog.getByRole('button',{name:lang==='es'?'Personalización':'Personalization',exact:true}).waitFor()
+ await search.fill('zz-no-match-zz')
+ await dialog.getByRole('status').filter({hasText:/No matching modules|Ningún módulo coincide/}).waitFor()
+ await search.fill('')
+ assert(await dialog.locator('section button').count()>1)
+ assert(await search.evaluate(el=>el.getBoundingClientRect().height>=44))
+ await page.keyboard.press('Escape')
+ await dialog.waitFor({state:'hidden'})
+}
 const appearanceSection=async page=>{
  const es=(await page.locator('html').getAttribute('lang')||'').startsWith('es')
  await selectPortalSection(page,es?'Personalización':'Personalization')
@@ -56,6 +87,52 @@ const openReports=async(page,lang)=>{
  await workspaceReady(page)
 }
 const noOverflow=async(page)=>{const info=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width}))}));if(info.scroll>info.width+1){console.error('OVERFLOW',JSON.stringify(info));await page.screenshot({path:output+'/overflow.png',fullPage:true})}assert(info.scroll<=info.width+1,'No page overflow')}
+
+async function checkWorkspaceTargets(page) {
+ const grid=page.locator('.pb__cards')
+ const cards=grid.locator('button.pcard')
+ assert.equal(await cards.count(),3,'Owner and admin fixtures have three available indicators')
+ assert.equal(await grid.locator('button').count(),3,'One navigation target per indicator')
+ assert(await grid.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Indicators must fit without horizontal scrolling')
+ assert(await cards.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1&&el.querySelector('.pcard__count')?.textContent.trim())),'Show complete counts or an empty state')
+ const boxes=await page.locator('.g-dock__item, .pc__top > button, .pc__contacts button, .g-pagehead button, .pb button').evaluateAll(nodes=>nodes.map(node=>{
+  const {width,height,left,top,right,bottom}=node.getBoundingClientRect()
+  return {label:node.getAttribute('aria-label')||node.textContent,width,height,left,top,right,bottom,dock:node.matches('.g-dock__item')}
+ }))
+ assert(boxes.some(box=>box.dock),'Quick navigation must be present')
+ for(const box of boxes){
+  const message=JSON.stringify({viewport:page.viewportSize(),box})
+  assert(box.width>=43.5&&box.height>=43.5,'Small dashboard control '+message)
+  assert(box.left>=-0.5&&box.right<=page.viewportSize().width+0.5,'Clipped dashboard control '+message)
+  if(box.dock)assert(box.top>=0&&box.bottom<=page.viewportSize().height,'Dock outside viewport '+message)
+ }
+}
+
+async function checkCalendarAndDetails(page) {
+ const grid=page.locator('.cc .g-month')
+ const days=grid.locator('button[data-day]')
+ assert.equal(await grid.locator('button[tabindex="0"]').count(),1)
+ assert.equal(await grid.locator('[aria-current="date"]').count(),1)
+ assert(await page.locator('.di__text strong').evaluateAll(items=>items.length===5&&items.every(e=>e.scrollWidth<=e.clientWidth+1)),'All profile values fit')
+ assert(await page.locator('.cc__nav button,.cc .g-ibtn,.ib .g-ibtn,.di__main').evaluateAll(nodes=>nodes.every(e=>{
+  const rect=e.getBoundingClientRect()
+  return rect.width>=43.5&&rect.height>=43.5&&rect.left>=-1&&rect.right<=innerWidth+1
+ })),'Calendar and detail controls remain reachable')
+ const first=days.first()
+ await first.focus()
+ await page.keyboard.press('ArrowDown')
+ assert(await days.nth(7).evaluate(e=>e.matches(':focus')),'ArrowDown moves one week')
+ await page.keyboard.press('ArrowRight')
+ await page.keyboard.press('Enter')
+ assert.equal(await days.nth(8).getAttribute('aria-selected'),'true')
+ assert.match(await page.locator('.ib__date').getAttribute('datetime'),/-09$/)
+ await page.locator('.cc__nav button').last().click()
+ assert.equal(await page.locator('.ib__date').count(),0,'Changing month clears the activity filter')
+ await page.locator('.cc .g-panel__actions button').click()
+ assert.equal(await grid.locator('[aria-current="date"]').getAttribute('aria-selected'),'true')
+ await page.locator('.ib .g-panel__title button').click()
+ assert.equal(await grid.locator('[aria-selected="true"]').count(),0)
+}
 
 async function checkChartContrast(page,theme){
  const colors=await page.locator('.gd-revenue').evaluate(el=>({glass:getComputedStyle(el,'::before').backgroundColor,surface:getComputedStyle(el.querySelector('.wf-data-chart-detail')).backgroundColor,ink:getComputedStyle(el.querySelector('.wf-data-chart-detail>span')).color}));
@@ -98,8 +175,32 @@ try{
     await setPortalTheme(page,original==='dark'?'light':'dark');await setPortalTheme(page,original)
     console.log('Shared workspace header preferences verified',path,width,theme,lang);continue
    }
+   await checkWorkspaceTargets(page)
+   await checkCalendarAndDetails(page)
+   await checkModuleSearch(page,lang)
+   const bars=page.locator('.pcard .g-progress')
+   assert.equal(await bars.count(),3)
+   assert(await bars.evaluateAll(nodes=>nodes.every(bar=>{
+    const fill=bar.querySelector('.g-progress__fill')
+    const percent=100*fill.getBoundingClientRect().width/bar.getBoundingClientRect().width
+    return Math.abs(percent-Number(bar.getAttribute('aria-valuenow')))<0.5 &&
+     getComputedStyle(fill).animationDuration==='0s' && getComputedStyle(fill).transitionDelay==='0s'
+   })),'Reduced motion displays each indicator at its final value without delay')
+   if(path==='/webfactory-admin' && [320,768,1440].includes(width)){
+    await selectPortalSection(page,lang==='es'?'Clientes':'Clients')
+    const search=page.locator('.wf-directory .wfa-search')
+    await search.fill('zz-no-results')
+    await page.locator('.wf-directory .wfa-empty').waitFor()
+    await search.fill('montana')
+    const table=page.locator('.wf-directory .wfa-table-wrap')
+    await table.locator('tbody tr').waitFor()
+    assert.equal(await table.locator('tbody td').count(),8)
+    assert(await table.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Client details fit their panel')
+    await noOverflow(page)
+    await selectPortalSection(page,lang==='es'?'Resumen':'Overview')
+   }
    assert.equal(await page.locator('.g-bg__img').evaluate(e=>getComputedStyle(e).backgroundImage.includes('/dashboard/room.webp')),true)
-   assert.equal((await page.request.get(origin+'/dashboard/room.webp')).status(),200)
+   assert.equal((await page.request.get(origin+'/dashboard/room.webp',{maxRetries:1})).status(),200)
    if(path==='/client-admin'){
     const calendar=page.locator('.cc .g-month')
     const days=await calendar.getByRole('columnheader').allTextContents()
@@ -243,6 +344,12 @@ try{
  await page.locator('.gd-menu-toggle').click();
  const navigation=page.locator('.gd-navigation');
  await navigation.getByRole('button',{name:'View appointments',exact:true}).waitFor();
+ const employeeSearch=navigation.getByRole('searchbox')
+ await employeeSearch.fill('marketplace')
+ assert.equal(await navigation.locator('section').count(),0,'Owner-only group stays hidden')
+ await employeeSearch.fill('schedule')
+ await navigation.getByRole('button',{name:'View appointments',exact:true}).waitFor()
+ await employeeSearch.fill('')
  assert.equal(await navigation.getByRole('button',{name:'Business settings',exact:true}).count(),0);
  await page.keyboard.press('Escape');
  await navigation.waitFor({state:'hidden'});

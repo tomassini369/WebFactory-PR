@@ -17,5 +17,33 @@ const cases=[
  ['private POS operations',origin+'/.netlify/functions/client-pos-settings?siteId=fixture-never-real',{method:'GET'},401],
  ['unauthenticated POS settings write',origin+'/.netlify/functions/client-pos-settings',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({siteId:'fixture-never-real',cashierEnabled:false,displayEnabled:false,profile:'retail',revision:0})},401],
 ];
-for(const [name,url,options,expected] of cases){const response=await fetch(url,{...options,signal:AbortSignal.timeout(15000)});assert.equal(response.status,expected,name);console.log(`PASS kiosk boundary: ${name} ${response.status}`)}
-const route=await fetch(origin+'/kiosk',{signal:AbortSignal.timeout(15000)});assert.equal(route.status,200);assert.match(route.headers.get('cache-control')||'',/no-store/);assert.match(route.headers.get('x-robots-tag')||'',/noindex/);assert.equal(route.headers.get('referrer-policy'),'no-referrer');console.log('PASS kiosk route and privacy headers; zero real data writes');
+// Only these unauthenticated, deliberately invalid probes may be replayed.
+// Never retry an HTTP response, including a 5xx or an unexpected success.
+async function probe(name,url,options,expected){
+  for(let attempt=1;attempt<=3;attempt++){
+    let response
+    try{
+      response=await fetch(url,{...options,redirect:'manual',signal:AbortSignal.timeout(15000)})
+    }catch(error){
+      const code=error.cause?.code
+      if(attempt===3||!['ECONNRESET','UND_ERR_SOCKET','EAI_AGAIN'].includes(code)){
+        throw new Error('Kiosk probe failed: '+name+' (attempt '+attempt+')',{cause:error})
+      }
+      console.warn('Retry kiosk probe: '+name+' ('+code+', attempt '+(attempt+1)+'/3)')
+      await new Promise(resolve=>setTimeout(resolve,500*attempt))
+      continue
+    }
+    assert.equal(response.status,expected,name)
+    await response.arrayBuffer()
+    return response
+  }
+}
+for(const [name,url,options,expected] of cases){
+  await probe(name,url,options,expected)
+  console.log('PASS kiosk boundary: '+name+' '+expected)
+}
+const route=await probe('kiosk route',origin+'/kiosk',{method:'GET'},200)
+assert.match(route.headers.get('cache-control')||'',/no-store/)
+assert.match(route.headers.get('x-robots-tag')||'',/noindex/)
+assert.equal(route.headers.get('referrer-policy'),'no-referrer')
+console.log('PASS kiosk route and privacy headers; zero real data writes')

@@ -1,3 +1,5 @@
+import FullscreenAction from '../FullscreenAction'
+import { portalSearchKey } from "../portal-search";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "@fontsource/poppins/latin-400.css";
@@ -12,7 +14,7 @@ import Background from "./Background";
 import { useWebFactoryTheme } from "../theme";
 import Glass from "./Glass";
 import Panel from "./Panel";
-import Avatar, { AvatarStack } from "./Avatar";
+import Avatar from "./Avatar";
 import Icon from "./Icon";
 import { IconButton, Pill } from "./Button";
 import { ProgressBar } from "./Progress";
@@ -79,10 +81,20 @@ export default function Workspace(p) {
           DASHBOARD_WALLPAPERS.find((w) => w.id === prefs.background) ||
           DASHBOARD_WALLPAPERS[0]
         ).src;
+  const term = portalSearchKey(query);
+  const visibleGroups = term ? p.groups.map(group => ({
+    ...group,
+    items: portalSearchKey(group.title).includes(term)
+      ? group.items
+      : group.items.filter(item => portalSearchKey(item.label).includes(term)),
+  })).filter(group => group.items.length) : p.groups;
   const all = p.groups.flatMap((g) => g.items);
   const module = (id) => all.find((m) => m.id === id);
   const destinations = (ids) =>
     Array.from(new Set(ids)).map(module).filter(Boolean);
+  // Redesign is a subview, not a separate permission or navigation target.
+  const redesign = p.activeItem === "redesign";
+  const currentModule = redesign ? "website" : p.activeItem;
   const primary = destinations(p.primaryItemIds).slice(0, 4);
   const dock = destinations([
     "overview",
@@ -179,6 +191,13 @@ export default function Workspace(p) {
       host.current.shadowRoot || host.current.attachShadow({ mode: "open" }),
     );
   }, []);
+  useLayoutEffect(() => {
+    if (!root || !redesign || p.practiceMode) return;
+    // The launch button sits below the fold on phones. Reset both scroll
+    // containers once on entry, before the new section is painted.
+    window.scrollTo({ top: 0, behavior: "instant" });
+    host.current.querySelector(".gd-client-work")?.scrollTo({ top: 0, behavior: "instant" });
+  }, [root, redesign, p.practiceMode]);
   useEffect(() => {
     const resize = () => setScale(fit());
     window.addEventListener("resize", resize);
@@ -187,7 +206,7 @@ export default function Workspace(p) {
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
-    if (p.isExpanded && !d.open) d.showModal();
+    if (p.isExpanded && !d.open) { d.showModal(); d.scrollTop = 0; }
     if (!p.isExpanded && d.open) d.close();
   }, [p.isExpanded, root]);
   useEffect(() => {
@@ -245,12 +264,18 @@ export default function Workspace(p) {
   }
   const title = tr("My Profile", "Mi perfil"),
     role = p.overview.role;
+  const activityTime = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium", timeStyle: "short", timeZone: p.overview.timezone,
+  });
+  const selectedLabel = selected && new Date(selected + "T12:00:00").toLocaleDateString(
+    locale, { month: "long", day: "numeric", year: "numeric" },
+  );
   const detailsRows = [
-    [tr("Full name", "Nombre completo"), name, "profile"],
-    ["Email", p.email, "profile"],
-    [tr("Workspace", "Portal"), p.name, "detail"],
-    [tr("Role", "Rol"), role, "profile"],
-    [tr("Time zone", "Zona horaria"), p.overview.timezone, "detail"],
+    [tr("Full name", "Nombre completo"), name === p.email ? tr("Not provided", "Sin especificar") : name, "profile", "user"],
+    ["Email", p.email, "profile", "mail"],
+    [tr("Workspace", "Portal"), p.name, "detail", "briefcase"],
+    [tr("Role", "Rol"), role, "profile", "info"],
+    [tr("Time zone", "Zona horaria"), p.overview.timezone, "detail", "globe"],
   ];
   const skin = {
     "--ui-scale": scale,
@@ -270,6 +295,7 @@ export default function Workspace(p) {
     <div ref={host} className="wf-original-workspace" data-theme={theme}>
       <div slot="settings" className="gd-top-controls">
         {p.controls}
+        <FullscreenAction lang={p.lang} onActivated={()=>p.onExpandedChange(false)}/>
       </div>
       {p.priorityContent && <div slot="priority" className="wf-workspace-priority">{p.priorityContent}</div>}
       {home && p.audienceSummary && <div slot="audience">{p.audienceSummary}</div>}
@@ -279,7 +305,7 @@ export default function Workspace(p) {
           <>
             <style>{css}</style>
             <style>{menuCss}</style>
-            <div className="g-app" style={{ ...skin, zoom: scale }}>
+            <div className="g-app" data-motion={prefs.motion > 0 ? undefined : "none"} style={{ ...skin, zoom: scale }}>
               <Background src={wallpaper} />
               <header className="g-topbar">
                 <div className="g-topbar__side">
@@ -315,7 +341,7 @@ export default function Workspace(p) {
                       variant="glass"
                       size="lg"
                       icon={portalIcons[i.id] || Grid2X2}
-                      active={i.id === p.activeItem}
+                      active={i.id === currentModule}
                       aria-label={i.label}
                       className="g-nav__item g-chrome"
                       onClick={() => go(i.id)}
@@ -381,7 +407,7 @@ export default function Workspace(p) {
                           type="button"
                           className={
                             "g-dock__item" +
-                            (p.activeItem === i.id ? " is-active" : "")
+                            (currentModule === i.id ? " is-active" : "")
                           }
                           data-tip={i.label}
                           data-tip-side="right"
@@ -488,33 +514,19 @@ export default function Workspace(p) {
                           from="right"
                           className="pb"
                           title={
-                            <div className="pb__group">
-                              <Pill
-                                variant="ink"
-                                size="lg"
-                                className="pb__group-pill"
-                                onClick={openMenu}
-                              >
-                                {tr("Operations", "Operaciones")}
-                              </Pill>
-                              <IconButton
-                                variant="outline"
-                                size="lg"
-                                icon="chevronDown"
-                                label={tr("All modules", "Todos los módulos")}
-                                onClick={openMenu}
-                              />
-                            </div>
+                            <Pill
+                              variant="ink"
+                              size="lg"
+                              iconRight="chevronDown"
+                              className="pb__group-pill"
+                              aria-haspopup="dialog"
+                              onClick={openMenu}
+                            >
+                              {tr("Operations", "Operaciones")}
+                            </Pill>
                           }
                           actions={
                             <>
-                              <IconButton
-                                icon={Grid2X2}
-                                variant="outline"
-                                size="lg"
-                                label={tr("More modules", "Más módulos")}
-                                onClick={openMenu}
-                              />
                               <IconButton
                                 icon={ArrowDownAZ}
                                 aria-pressed={sort}
@@ -549,61 +561,33 @@ export default function Workspace(p) {
                                 percent = tile.total
                                   ? Math.round((tile.amount * 100) / tile.total)
                                   : 0;
+                              const count = tile.total
+                                ? tr(`${tile.amount} of ${tile.total}`, `${tile.amount} de ${tile.total}`)
+                                : tr("No records", "Sin registros");
                               return (
                                 <Glass
+                                  as="button"
+                                  type="button"
                                   key={tile.id}
                                   flat
                                   tint={tint}
-                                  radius={24}
+                                  radius={20}
                                   className="pcard g-item"
-                                  style={{ "--j": j, "--bar": bar }}
+                                  style={{ "--j": j }}
+                                  onClick={() => go(tile.id)}
                                 >
-                                  <div className="pcard__top">
-                                    <span className="pcard__date">
-                                      {tile.total}
-                                    </span>
-                                    <IconButton
-                                      size="sm"
-                                      icon="arrowUpRight"
-                                      label={label}
-                                      onClick={() => go(tile.id)}
-                                    />
-                                  </div>
-                                  <div className="pcard__title">
-                                    <button onClick={() => go(tile.id)}>
-                                      <h3>{label}</h3>
-                                    </button>
-                                  </div>
-                                  <div className="pcard__stage">
-                                    <span className="pcard__stage-name">
-                                      {tile.caption}
-                                    </span>
-                                    <span className="pcard__pct">
-                                      {tile.total ? percent + "%" : "—"}
-                                    </span>
-                                    <span className="pcard__tag">
-                                      {tr("Total", "Total")}
-                                    </span>
-                                  </div>
-                                  <ProgressBar
-                                    value={percent}
-                                    color={bar}
-                                    height={6}
-                                  />
-                                  <div className="pcard__foot">
-                                    <AvatarStack names={[name]} size={26}>
-                                      <IconButton
-                                        variant="outline"
-                                        size="xs"
-                                        icon="arrowUpRight"
-                                        label={label}
-                                        onClick={() => go(tile.id)}
-                                      />
-                                    </AvatarStack>
-                                    <span className="pcard__left">
-                                      {tile.amount} / {tile.total}
-                                    </span>
-                                  </div>
+                                  <span className="pcard__title">
+                                    <span>{label}</span>
+                                    <Icon name="arrowUpRight" size={18} />
+                                  </span>
+                                  <span className="pcard__stage">
+                                    <span>{tile.caption}</span>
+                                    {tile.total > 0 && <strong>{percent}%</strong>}
+                                  </span>
+                                  <span aria-hidden="true">
+                                    <ProgressBar value={percent} color={bar} height={5} />
+                                  </span>
+                                  <span className="pcard__count">{count}</span>
                                 </Glass>
                               );
                             })}
@@ -624,32 +608,24 @@ export default function Workspace(p) {
                           className="di"
                         >
                           <ul className="di__list">
-                            {detailsRows.map(([label, value, id], j) => (
+                            {detailsRows.map(([label, value, id, icon], j) => (
                               <li
                                 key={label}
-                                className={
-                                  "di__row g-item" + (!j ? " is-selected" : "")
-                                }
+                                className="di__row g-item"
                                 style={{ "--j": j }}
                               >
                                 <button
+                                  type="button"
                                   className="di__main"
-                                  onClick={() =>
-                                    id === "detail" || module(id)
-                                      ? go(id)
-                                      : openMenu()
-                                  }
+                                  onClick={() => id === "detail" || module(id) ? go(id) : openMenu()}
                                 >
-                                  <span className="di__radio" />
+                                  <Icon name={icon} size={18} />
                                   <span className="di__text">
                                     <span>{label}</span>
-                                    <strong>{value}</strong>
+                                    <strong>{value || tr("Not provided", "Sin especificar")}</strong>
                                   </span>
+                                  <Icon name="chevronRight" size={16} />
                                 </button>
-                                <Icon
-                                  name={j === 1 ? "mail" : "info"}
-                                  size={18}
-                                />
                               </li>
                             ))}
                           </ul>
@@ -682,7 +658,7 @@ export default function Workspace(p) {
                               label={tr("Previous month", "Mes anterior")}
                               onClick={() => moveMonth(-1)}
                             />
-                            <h3 className="cc__month">{monthLabel}</h3>
+                            <h3 className="cc__month" aria-live="polite">{monthLabel}</h3>
                             <IconButton
                               icon="arrowRight"
                               variant="outline"
@@ -691,19 +667,28 @@ export default function Workspace(p) {
                             />
                           </div>
                           <MonthGrid
+                            key={month.getFullYear() + "-" + month.getMonth()}
+                            label={monthLabel}
+                            markedLabel={tr("Has activity", "Con actividad")}
                             locale={locale}
                             year={month.getFullYear()}
                             month={month.getMonth()}
                             tones={tones}
                             selected={selected ? +selected.slice(8) : undefined}
                             today={
-                              today.slice(0, 7) ===
-                              dateKey(month, "UTC").slice(0, 7)
+                              +today.slice(0, 4) === month.getFullYear() &&
+                              +today.slice(5, 7) === month.getMonth() + 1
                                 ? +today.slice(8)
                                 : undefined
                             }
                             onSelect={selectDay}
                           />
+                          <div className="cc__selection" role="status">
+                            {selected && <time dateTime={selected}>{selectedLabel}</time>}
+                            {selected && (list.length
+                              ? tr(`Activity: ${list.length}`, `Actividad: ${list.length}`)
+                              : tr("No activity", "Sin actividad"))}
+                          </div>
                         </Panel>
                         <Panel
                           i={4}
@@ -723,22 +708,24 @@ export default function Workspace(p) {
                             />
                           }
                         >
+                          {selected && <time className="ib__date" dateTime={selected}>{selectedLabel}</time>}
                           <ul className="ib__list">
-                            {list.slice(0, 5).map((r, j) => (
+                            {list.slice(0, 5).map((r) => (
                               <li
                                 key={r.module + r.id}
-                                className={
-                                  "ib__msg g-item" + (!j ? " is-active" : "")
-                                }
+                                className="ib__msg g-item"
                               >
                                 <button
                                   className="ib__body"
                                   onClick={() => go(r.module)}
                                 >
-                                  <Avatar name={r.title} size={48} />
+                                  <Avatar name={r.title} size={36} aria-hidden="true" />
                                   <span className="ib__text">
                                     <strong>{r.title}</strong>
                                     <span>{r.description}</span>
+                                    <time dateTime={new Date(r.date).toISOString()}>
+                                      {activityTime.format(new Date(r.date))}
+                                    </time>
                                   </span>
                                 </button>
                               </li>
@@ -770,7 +757,7 @@ export default function Workspace(p) {
                             label={title}
                             onClick={() => go("overview")}
                           />
-                          <h1>{module(p.activeItem)?.label || p.name}</h1>
+                          <h1>{redesign ? tr("Redesign website", "Rediseñar página") : module(p.activeItem)?.label || p.name}</h1>
                         </div>
                       </div>
                       <slot />
@@ -857,55 +844,46 @@ export default function Workspace(p) {
                 data-wf-menu-motion={prefs.motion>0?undefined:"off"}
                 aria-label={tr("All modules", "Todos los módulos")}
                 onCancel={() => p.onExpandedChange(false)}
-                onClose={() => p.onExpandedChange(false)}
+                onClose={(event) => {
+                  // A queued close event can arrive after a rapid reopen.
+                  if (!event.currentTarget.open) p.onExpandedChange(false);
+                }}
               >
-                <div className="g-pop-head">
-                  <h2>{p.name}</h2>
-                  <IconButton
-                    icon="x"
-                    label={tr("Close", "Cerrar")}
-                    onClick={() => p.onExpandedChange(false)}
+                <div className="gd-menu-header">
+                  <div className="g-pop-head">
+                    <h2>{p.name}</h2>
+                    <IconButton
+                      icon="x"
+                      label={tr("Close", "Cerrar")}
+                      onClick={() => p.onExpandedChange(false)}
+                    />
+                  </div>
+                  <input
+                    type="search"
+                    placeholder={tr("Module or category", "Módulo o categoría")}
+                    aria-label={tr("Search modules", "Buscar módulos")}
+                    value={query}
+                    onChange={(e) => { setQuery(e.target.value); dialog.current.scrollTop = 0; }}
                   />
                 </div>
-                <input
-                  type="search"
-                  placeholder={tr("Search modules", "Buscar módulos")}
-                  aria-label={tr("Search modules", "Buscar módulos")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                {p.groups.map((g) => {
-                  const options = g.items.filter((i) =>
-                    i.label
-                      .toLocaleLowerCase()
-                      .includes(query.trim().toLocaleLowerCase()),
-                  );
-                  return (
-                    options.length > 0 && (
-                      <section key={g.title}>
-                        <h3>{g.title}</h3>
-                        <div className="ov-row">
-                          {options.map((i) => (
-                            <Pill
-                              key={i.id}
-                              icon={portalIcons[i.id] || Grid2X2}
-                              aria-current={i.id === p.activeItem ? "page" : undefined}
-                              onClick={() => go(i.id)}
-                            >
-                              {i.label}
-                            </Pill>
-                          ))}
-                        </div>
-                      </section>
-                    )
-                  );
-                })}
-                {query &&
-                  !all.some((i) =>
-                    i.label
-                      .toLocaleLowerCase()
-                      .includes(query.trim().toLocaleLowerCase()),
-                  ) && (
+                {visibleGroups.map((g) => (
+                  <section key={g.title} aria-label={g.title}>
+                    <h3>{g.title}</h3>
+                    <div className="ov-row">
+                      {g.items.map((i) => (
+                        <Pill
+                          key={i.id}
+                          icon={portalIcons[i.id] || Grid2X2}
+                          aria-current={i.id === currentModule ? "page" : undefined}
+                          onClick={() => go(i.id)}
+                        >
+                          {i.label}
+                        </Pill>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+                {term && !visibleGroups.length && (
                     <p role="status">
                       {tr("No matching modules.", "Ningún módulo coincide.")}
                     </p>

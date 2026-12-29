@@ -23,9 +23,7 @@
 .factory-schedule{display:grid;gap:10px}.factory-days{display:flex;gap:8px;flex-wrap:wrap}.factory-days label,.factory-time label{display:flex;gap:6px;align-items:center;min-height:44px;font-size:14px}.factory-time{display:flex;gap:12px;flex-wrap:wrap}.factory-time label{flex-direction:column;align-items:flex-start}.factory-time input{font:inherit;color:inherit;background:var(--factory-canvas);border:1px solid var(--factory-border);border-radius:8px;min-height:44px;padding:6px}
 
 /* New creation route fills the available screen; keep legacy edit routes untouched. */
-.factory-creation-route{display:flex;flex-direction:column;min-height:100dvh;height:100dvh;min-width:0;overflow:hidden;background:var(--bg,#070d1a)}
-
-
+.factory-creation-route{display:flex;flex-direction:column;min-height:100vh;height:100vh;min-height:100dvh;height:100dvh;min-width:0;overflow:hidden;background:var(--bg,#070d1a)}
 .factory-creation-route>.standalone-builder{padding:8px 12px 12px;display:flex;flex:1;min-height:0;min-width:0;background:transparent}
 .factory-creation-route .factory-workspace{flex:1;width:100%;height:auto;min-height:0}
 @media(max-width:767px){.factory-creation-route>.standalone-builder{padding:6px 0 0}.factory-creation-route .factory-workspace{height:auto;border-radius:0}.factory-creation-route .factory-composer{padding-bottom:max(8px,env(safe-area-inset-bottom))}}

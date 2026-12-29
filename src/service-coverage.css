@@ -1,0 +1,13 @@
+.wf-coverage-editor{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;gap:10px;grid-column:1/-1}
+.wf-coverage-editor :is(label,details,summary){min-width:0;white-space:normal}
+.wf-coverage-editor summary{padding-block:12px;cursor:pointer;font-weight:600}
+.wf-coverage-editor :is(select,input[type=search]){display:block;box-sizing:border-box;font:inherit;font-size:16px;color:inherit;background:color-mix(in srgb,currentColor 6%,transparent);border:1px solid color-mix(in srgb,currentColor 30%,transparent);padding:10px;border-radius:14px;min-height:44px;width:100%}
+.wf-coverage-editor option{background:Canvas;color:CanvasText}
+.wf-town-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));overflow-y:auto;max-height:215px;overscroll-behavior:contain}
+.wf-town-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.wf-town-actions button{min-height:44px;padding-inline:12px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:24px}
+#root .wf-coverage-editor label.wf-town{display:flex;align-items:center;flex-flow:row nowrap;gap:8px;min-height:44px}
+#root .wf-coverage-editor .wf-town input[type=checkbox]{width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;flex:none;margin:0}
+.factory-coverage{flex:none;max-height:36dvh;overflow:auto;min-width:0;overscroll-behavior:contain}
+.factory-coverage summary{cursor:pointer;padding:12px}
+.factory-coverage fieldset{border:0;min-inline-size:0;padding:8px}

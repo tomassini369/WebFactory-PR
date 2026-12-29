@@ -86,8 +86,8 @@ function App(){
   const refundRoute = /^\/refund-policy\/?$/.test(pathname)
 
   if (/^\/kiosk-receipt\/?$/.test(pathname)) return <RouteView><KioskMobileReceipt lang={lang} setLang={setLang}/></RouteView>
-  if (/^\/kiosk\/?$/.test(pathname)) return <RouteView><Kiosk lang={lang} setLang={setLang} pairing={kioskPairing}/></RouteView>
-  if (/^\/customer-display\/?$/.test(pathname)) return <RouteView><CustomerDisplay lang={lang} setLang={setLang} pairing={displayPairing}/></RouteView>
+  if (/^\/kiosk\/?$/.test(pathname)) return <RouteView><Kiosk allowFullscreen lang={lang} setLang={setLang} pairing={kioskPairing}/></RouteView>
+  if (/^\/customer-display\/?$/.test(pathname)) return <RouteView><CustomerDisplay allowFullscreen lang={lang} setLang={setLang} pairing={displayPairing}/></RouteView>
   if (GlissePreview && /^\/glisse-preview\/?$/.test(pathname)) return <RouteView><GlissePreview/></RouteView>
   if (ShadcnPreview && /^\/shadcn-preview\/?$/.test(pathname)) return <RouteView><ShadcnPreview/></RouteView>
   if (TemplateParityReview && /^\/template-parity-preview\/?$/.test(pathname)) return <RouteView><TemplateParityReview/></RouteView>

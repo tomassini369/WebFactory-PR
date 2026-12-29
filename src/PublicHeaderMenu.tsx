@@ -3,17 +3,19 @@ MIT License, Copyright (c) https://mockapi.io/ */
 import { useLayoutEffect, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {Globe,SunMoon} from 'lucide-react'
 import MenuBurger from './MenuBurger'
+import FullscreenAction from './FullscreenAction'
 import { ThemeToggle } from './theme'
 import './public-header-menu.css'
 
 type Language = 'es' | 'en'
 
-export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, preferencesInMenu = true, showTheme = true, menuLabel }: {
+export default function PublicHeaderMenu({ lang, setLang, children, preferences = true, preferencesInMenu = true, showTheme = true, allowFullscreen = true, menuLabel }: {
   lang: Language
   setLang?: (language: Language) => void
   preferences?: boolean
   preferencesInMenu?: boolean
   showTheme?: boolean
+  allowFullscreen?: boolean
   menuLabel?: string
   children: ReactNode
 }) {
@@ -81,7 +83,7 @@ export default function PublicHeaderMenu({ lang, setLang, children, preferences 
             setOpen(false)
             if (event.target.closest('button')) trigger.current?.focus()
           }
-        }}>{children}</div>
+        }}>{children}{allowFullscreen&&<FullscreenAction lang={lang} onActivated={()=>{setOpen(false);trigger.current?.focus({preventScroll:true})}}/>}</div>
         {preferences&&<HeaderPreferences lang={lang} setLang={setLang} showTheme={showTheme&&preferencesInMenu}/>}
       </div>
     </div>

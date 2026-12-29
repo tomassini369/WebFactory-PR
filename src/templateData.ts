@@ -43,6 +43,7 @@ export type TemplateConfig = {
   kicker: string
   headline: string
   description: string
+  motionUrls?:Partial<Record<'plate'|'stick'|'pizza'|'sushi'|'burger',string>>
   heroImage: string
   gallery: string[]
   location: string
@@ -591,6 +592,24 @@ export const templateConfigs: TemplateConfig[] = [
     aboutTitle: 'Un salón completo con agenda por especialista.',
     aboutText: 'Bella Vita demuestra cómo un salón de cosmetología puede conectar cada servicio con la profesional indicada, manejar duración y depósitos, y organizar reservas desde una sola página.',
     trust: ['Stylist selection', 'Service duration', 'Beauty deposits']
+  },
+  {
+    slug:'mesa-viva',category:'Restaurant',name:'Mesa Viva',shortName:'MESA VIVA',
+    kicker:'SAN JUAN · PUERTO RICO',headline:'Una mesa para todos los gustos.',
+    description:'Elige tus platos favoritos para recoger o reserva una mesa.',
+    heroImage:'/mesa-viva/menu.webp',gallery:['/mesa-viva/menu.webp','/mesa-viva/banner.webp'],
+    location:'San Juan, Puerto Rico',phone:'(787) 555-0118',hours:'Mar–Dom · 12 PM–10 PM',
+    accent:'#AA390C',accent2:'#F7B746',dark:'#251B17',cream:'#FFF8F0',
+    features:['Menú','Pedidos en línea','Reservaciones'],
+    items:[
+      {id:'mesa-1',type:'product',name:'Pizza Margarita',price:14,description:'Tomate, mozzarella fresca y albahaca.',image:'/mesa-viva/pizza.webp'},
+      {id:'mesa-2',type:'product',name:'Nigiri',price:9,description:'Arroz sazonado y salmón fresco.',image:'/mesa-viva/sushi.webp'},
+      {id:'mesa-3',type:'product',name:'Hamburguesa de la casa',price:16,description:'Carne a la parrilla, queso y vegetales.',image:'/mesa-viva/burger.webp'},
+      {id:'mesa-4',type:'service',name:'Reserva de mesa',price:0,displayPrice:'Reserva gratis',description:'Selecciona una hora para tu visita.',image:'/mesa-viva/menu.webp',appointment:true,duration:90,purchasable:false}
+    ],
+    employees:[],bookingLabel:'Reservar mesa',cartEnabled:true,bookingEnabled:true,groupBooking:true,
+    aboutTitle:'Para compartir en la mesa',aboutText:'En nuestra cocina conviven el horno de pizza, la parrilla y la barra de sushi.',
+    trust:['Recogido','Servicio en mesa']
   }
 ]
 

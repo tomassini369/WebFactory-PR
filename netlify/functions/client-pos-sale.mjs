@@ -1,3 +1,4 @@
+import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {manualSplit} from '../lib/manual-split.mjs';
 import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
@@ -127,6 +128,11 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       updatedAt: now,
       createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
     };
+
+    if(site.kitchenRouting?.enabled===true){
+      const ticket=routeKitchenTicket(site,{...record,kitchenStatus:'received',queueNumber:'Q'+Date.parse(now)})
+      if(ticket.kitchenWork)Object.assign(record,ticket)
+    }
 
     // Persist the transaction before the stock side effect so an interrupted
     // sale still has a reference for administrative recovery.

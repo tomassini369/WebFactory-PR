@@ -1,7 +1,10 @@
+import {ServiceCoverage} from './ServiceCoverage'
+import {missingServiceArea,withoutStorefront} from '../shared/service-mode.mjs'
+import {slots,names,type Layers} from './RestaurantMotion'
 import {uploadProgressFetch,type UploadProgress} from './upload-progress'
 import LiquidFileInput from './LiquidFileInput'
 import type {NativeTemplateComposition} from '../shared/template-composition.mjs'
-import { BUSINESS_WEEK } from '../shared/business-hours.mjs'
+import { GroupedHours } from './GroupedHours'
 import {requestJson} from '../shared/http-client.mjs'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import {SocialLinksEditor} from './SiteMediaEditor'
@@ -109,12 +112,17 @@ export type BuilderState = {
     socialLinks?: SocialLink[]
     whatsapp: string
     email: string
+    serviceMode?:import("../shared/service-mode.mjs").ServiceMode
+    serviceMunicipalities?:string[]
+    internationalService?:boolean
     address?: string
     mapsUrl: string
     instagram: string
     facebook: string
     x: string
     hero?: string
+    motionAssetKeys?: Layers|null
+    motionUrls?: Layers|null
     heroAssetKey?: string
     heroAssetName?: string
     heroAssetType?: string
@@ -404,7 +412,7 @@ function Preview({state,device,lang}:{state:BuilderState;device:Device;lang:Lang
   const editing=useContext(EditingContext)
   const previewSite: StorefrontSite = {
     siteId:'builder-preview',slug:state.business.slug || 'preview',
-    business:{...state.business,logoUrl:state.business.logo,heroUrl:state.business.hero,galleryUrls:state.business.gallery},
+    business:{...state.business,...(withoutStorefront(state.business.serviceMode)?{address:'',mapsUrl:''}:{}),logoUrl:state.business.logo,heroUrl:state.business.hero,galleryUrls:state.business.gallery},
     design:state.design,features:state.features,music:state.music,
     catalog:state.catalog.map(item=>({...item,imageUrl:item.image||'',inventory:null})),employees:state.team,
     hours:state.hours,paymentRules:state.payments,settings:{locale:lang,timezone:editing?.timezone||'America/Puerto_Rico',teamBookingEnabled:editing?.teamBookingEnabled},
@@ -419,6 +427,7 @@ function BusinessBasics({state,setState,lang,lockedEmail}:{state:BuilderState;se
     <Field label={es?'Nombre de tu negocio':'Business name'} value={state.business.name} onChange={value=>setState(current=>({...current,business:{...current.business,name:value,nameEn:value,slug:!current.business.slug||current.business.slug===slugify(current.business.name)?slugify(value):current.business.slug}}))}/>
     <Field label={es?'Nombre completo del dueño':'Owner’s full name'} value={state.business.contactName} onChange={contactName=>update({contactName})}/>
     <Field label={es?'Correo de acceso':'Portal email'} value={state.business.email} type="email" disabled={lockedEmail} onChange={email=>update({email})}/>
+    <ServiceCoverage lang={lang} value={state.business} onChange={update}/>
     <small>{es?'Puedes continuar manualmente y configurar todos los detalles en la revisión.':'You can continue manually and configure every detail during review.'}</small>
   </div>
 }
@@ -459,6 +468,13 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
     }
   }
 
+  const motionActive=state.design.templateSlug==='mesa-viva'||!!state.business.motionAssetKeys
+  const updateLayer=(slot:typeof slots[number],url?:string,key?:string)=>setState(current=>{
+    const motionUrls={...current.business.motionUrls},motionAssetKeys={...current.business.motionAssetKeys}
+    if(url&&key){motionUrls[slot]=url;motionAssetKeys[slot]=key}
+    else{delete motionUrls[slot];delete motionAssetKeys[slot]}
+    return {...current,business:{...current.business,motionUrls,motionAssetKeys}}
+  })
   const uploadHero = async (file:File,progress:UploadProgress) => {
     if (!file) return false
     setUploadingLogo(true)
@@ -522,9 +538,11 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
         <Field label={lang==='es'?'Teléfono':'Phone'} value={state.business.phone} onChange={(v)=>setBusiness('phone',v)} />
         <Field label={lang==='es'?'Email del cliente':'Customer email'} type="email" value={state.business.email} disabled={Boolean(lockedEmail)} onChange={(v)=>setBusiness('email',v)} />
       </div>
+      <ServiceCoverage lang={lang} value={state.business} onChange={fields=>setState(current=>({...current,business:{...current.business,...fields}}))}/>
       <details className="wf-builder-disclosure" open={optionalOpen} onToggle={event=>setOptionalOpen(event.currentTarget.open)}>
         <summary>{lang==='es'?'Ubicación, redes y fotos':'Location, social links and photos'}<span>{lang==='es'?'Opcional':'Optional'}</span></summary>
       <SocialLinksEditor links={businessSocialLinks(state.business,state.features)} lang={lang} onChange={socialLinks=>setBusiness('socialLinks',socialLinks)}/>
+      {!withoutStorefront(state.business.serviceMode)&&<>
       <Field label={lang==='es'?'Dirección pública':'Public address'} value={state.business.address||''} onChange={value=>setBusiness('address',value)} />
       <label className="wf-field wf-maps-field">
         <span>{lang==='es'?'Enlace de Google Maps':'Google Maps link'}</span>
@@ -542,6 +560,7 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
             : (lang==='es'?'Abre Google Maps → Compartir → Copiar enlace y pégalo aquí':'Open Google Maps → Share → Copy link and paste it here')}
         </small>
       </label>
+      </>}
       <label className="wf-upload">
         <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir logo del cliente':'Upload customer logo'} onUpload={uploadLogo} />
         <span>{uploadingLogo?(lang==='es'?'Guardando logo…':'Saving logo…'):state.business.logoAssetKey?(lang==='es'?'✓ Logo guardado':'✓ Logo saved'):(lang==='es'?'Subir logo del cliente':'Upload customer logo')}</span>
@@ -549,6 +568,24 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
       </label>
       {state.business.logoAssetKey&&<button type="button" disabled={uploadingLogo} onClick={()=>setState(current=>({...current,business:{...current.business,logo:'',logoAssetKey:'',logoAssetName:'',logoAssetType:''}}))}>{lang==='es'?'Quitar logo personalizado':'Remove custom logo image'}</button>}
       <div className="wf-step-intro compact"><small>{lang==='es'?'FOTOS DE LA PLANTILLA':'TEMPLATE PHOTOS'}</small><h3>{lang==='es'?'Usa las fotos reales de tu negocio.':'Use your real business photos.'}</h3><p>{lang==='es'?'La composición del Template se conserva; solo reemplazamos las imágenes de muestra.':'The Template composition is preserved; only the sample photography is replaced.'}</p></div>
+      {editing&&(motionActive||state.design.templateSlug==='brisa-cocina'||state.business.category==='Restaurant')&&<fieldset className="wf-step-content">
+        <legend>{lang==='es'?'Portada animada':'Animated cover'}</legend>
+        <button type="button" disabled={uploadingLogo} onClick={()=>setState(current=>({...current,
+          business:{...current.business,motionAssetKeys:motionActive?null:{},motionUrls:motionActive?null:{}},
+          design:motionActive&&current.design.templateSlug==='mesa-viva'?{...current.design,templateSlug:'brisa-cocina',composition:null}:current.design
+        }))}>{motionActive?(lang==='es'?'Usar portada estática':'Use static cover'):(lang==='es'?'Activar animación':'Enable animation')}</button>
+        {motionActive&&slots.map(slot=><div key={slot} className="wf-upload">
+          <span>{names[slot][lang==='es'?0:1]}</span>
+          {state.business.motionUrls?.[slot]&&<img src={state.business.motionUrls[slot]} width="84" alt=""/>}
+          <LiquidFileInput lang={lang} compact accept="image/png,image/jpeg,image/webp" disabled={uploadingLogo}
+            aria-label={names[slot][lang==='es'?0:1]} onUpload={async(file,progress)=>{
+             setUploadingLogo(true);setUploadError('')
+             try{const {preview,asset}=await uploadAsset(file,'motion-'+slot,progress);updateLayer(slot,preview,asset.assetKey);return true}
+             catch(e){setUploadError(String(e));return false}finally{setUploadingLogo(false)}
+            }}/>
+          {state.business.motionAssetKeys?.[slot]&&<button type="button" disabled={uploadingLogo} onClick={()=>updateLayer(slot)}>{lang==='es'?'Restaurar muestra':'Restore sample'}</button>}
+        </div>)}
+      </fieldset>}
       <label className="wf-upload">
         <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir imagen principal / Hero':'Upload main / Hero image'} onUpload={uploadHero} />
         <small>{lang==='es'?'Elige una foto horizontal, nítida y con espacio libre para el texto. El preview muestra cómo se recorta en móvil.':'Choose a clear landscape photo with space for text. Preview shows how it crops on mobile.'}</small>
@@ -595,6 +632,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
     setState((current)=>({
       ...current,
       ...(template&&!editing?templateDefaults(current,template):{}),
+      ...(editing&&slug!==current.design.templateSlug&&slug!=='mesa-viva'?{business:{...current.business,motionAssetKeys:null,motionUrls:null}}:{}),
       design:{
         ...current.design,
         templateSlug:slug,
@@ -911,26 +949,6 @@ function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<Se
   )
 }
 
-const WEEK_DAYS = BUSINESS_WEEK.map(day=>day.es)
-const dayLabel=(day:string,lang:Language)=>lang==='es'?day:BUSINESS_WEEK.find(row=>row.es===day)?.en||day
-function GroupedHours({hours,onChange,lang}:{hours:Record<string,DayHours>;onChange:(value:Record<string,DayHours>)=>void;lang:Language}){
-  const es=lang==='es'
-  const [selected,setSelected]=useState<string[]>(WEEK_DAYS.slice(0,5))
-  const [opening,setOpening]=useState('09:00'),[closing,setClosing]=useState('17:00')
-  const apply=(enabled:boolean)=>onChange({...hours,...Object.fromEntries(selected.map(day=>[day,{enabled,open:opening,close:closing}]))})
-  const invalid=opening>=closing||!opening||!closing
-  return <div className="wf-group-hours">
-    <fieldset className="wf-hours-selection"><legend>{es?'Selecciona los días que comparten horario':'Select days sharing the same hours'}</legend>
-      <div className="wf-hours-presets">{[[es?'Lun–Vie':'Mon–Fri',WEEK_DAYS.slice(0,5)],[es?'Lun–Sáb':'Mon–Sat',WEEK_DAYS.slice(0,6)],[es?'Todos':'Every day',WEEK_DAYS]].map(([label,days])=><button type="button" key={String(label)} onClick={()=>setSelected([...days])}>{label}</button>)}</div>
-      <div className="wf-hours-presets">{WEEK_DAYS.map(day=><label key={day}><input type="checkbox" checked={selected.includes(day)} onChange={event=>setSelected(current=>event.target.checked?[...current,day]:current.filter(value=>value!==day))}/>{dayLabel(day,lang)}</label>)}</div>
-    </fieldset>
-    <div className="wf-field-grid"><label className="wf-field"><span>{es?'Abre':'Opens'}</span><input type="time" value={opening} onChange={e=>setOpening(e.target.value)}/></label><label className="wf-field"><span>{es?'Cierra':'Closes'}</span><input type="time" value={closing} onChange={e=>setClosing(e.target.value)}/></label></div>
-    {invalid&&<p role="alert">{es?'El cierre debe ser posterior a la apertura.':'Closing must be after opening.'}</p>}
-    <div className="wf-hours-presets"><button type="button" disabled={invalid||!selected.length} onClick={()=>apply(true)}>{es?'Aplicar horario':'Apply hours'}</button><button type="button" disabled={!selected.length} onClick={()=>apply(false)}>{es?'Cerrar días seleccionados':'Close selected days'}</button></div>
-    <div className="wf-hours-summary">{WEEK_DAYS.map(day=>{const item=hours[day]||{enabled:false,open:'09:00',close:'17:00'};return <div key={day}><strong>{dayLabel(day,lang)}</strong><span>{item.enabled?item.open+' – '+item.close:(es?'Cerrado':'Closed')}</span></div>})}</div>
-    <details className="wf-builder-disclosure"><summary>{es?'Ajustar días individualmente':'Adjust individual days'}</summary><div className="wf-hours-editor">{WEEK_DAYS.map(day=>{const item=hours[day]||{enabled:false,open:'09:00',close:'17:00'};const update=(patch:Partial<DayHours>)=>onChange({...hours,[day]:{...item,...patch}});return <article key={day}><label><input type="checkbox" checked={item.enabled} onChange={e=>update({enabled:e.target.checked})}/><strong>{dayLabel(day,lang)}</strong></label>{item.enabled?<div><input aria-label={dayLabel(day,lang)+' '+(es?'apertura':'opening')} type="time" value={item.open} onChange={e=>update({open:e.target.value})}/><span>–</span><input aria-label={dayLabel(day,lang)+' '+(es?'cierre':'closing')} type="time" value={item.close} onChange={e=>update({close:e.target.value})}/></div>:<em>{es?'Cerrado':'Closed'}</em>}</article>})}</div></details>
-  </div>
-}
 function HoursStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
   const editing=useContext(EditingContext),practice=usePractice()
   if(editing||practice)return <LegacyHoursStep state={state} setState={setState} lang={lang}/>
@@ -1046,7 +1064,8 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const customerReady = Boolean(state.business.name.trim() && state.business.contactName.trim() && emailValid)
   const paymentReady = Object.values(state.payments.methods).some(Boolean)
   const selectedTemplate = templateConfigs.find((template)=>template.slug===state.design.templateSlug)
-  const canCheckout = Boolean(!practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady)
+  const coverageReady=!missingServiceArea(state.business)
+  const canCheckout = Boolean(coverageReady && !practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady)
 
   const startCheckout = async () => {
     if (practice || !canCheckout) return
@@ -1085,8 +1104,9 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
           },
         }),
       },{fetcher:fetch,requireOk:true})
+      if(!result.siteId||!result.portalUrl)throw Error(lang==='es'?'Falta confirmar la creación. Intenta de nuevo.':'Creation could not be confirmed. Try again.')
       setCreated({portalUrl:result.portalUrl,publicUrl:result.publicUrl})
-      temporary?.onCreated()
+      await temporary?.onCreated()
       feedback.success()
       try{const context=JSON.stringify({siteId:result.siteId,draftId,name:state.business.contactName,email:state.business.email,registrationRequired:result.registrationRequired!==false,expiresAt:Date.now()+86400000});sessionStorage.setItem('wf-business-onboarding',context);localStorage.setItem('wf-business-onboarding',context)}catch{}
       window.location.assign(result.portalUrl)
@@ -1122,6 +1142,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
       {!customerReady && <div className="wf-checkout-warning">{lang==='es'?'Completa el nombre del cliente, nombre del negocio y un email válido.':'Enter the customer name, business name, and a valid email.'}</div>}
       {!state.business.slug.trim() && <div className="wf-checkout-warning">{lang==='es'?'Escoge el enlace preferido de tu website.':'Choose your preferred website link.'}</div>}
       {!paymentReady && <div className="wf-checkout-warning">{lang==='es'?'Selecciona al menos un método de pago para la página del negocio.':'Select at least one payment method for the business page.'}</div>}
+      {!coverageReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Selecciona al menos un municipio en la cobertura del negocio.':'Select at least one municipality in the business service area.'}</div>}
       {!bookingSetupReady && <div className="wf-checkout-warning" role="alert">{lang==='es'?'Asigna un profesional a cada servicio con cita en Equipo antes de activar las reservaciones.':'Assign a professional to each appointment service in Team before activating bookings.'}</div>}
       {!hoursReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Revisa los horarios: el cierre debe ser posterior a la apertura y cada empleado debe trabajar dentro del horario del negocio.':'Review the schedules: closing must follow opening, and employee hours must fit within business hours.'}</div>}
       {missingUpload && <div className="wf-checkout-warning">{lang==='es'?'Hay imágenes todavía sin guardar. Vuelve a cargarlas antes de crear tu acceso.':'Some images are not saved yet. Upload them again before creating your access.'}</div>}
@@ -1250,7 +1271,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     setStep(0)
   }
 
-  if(simplified)return <FactoryConversation state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
+  if(simplified)return <FactoryConversation draftId={temporaryDraftId} state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
     notice={<>{complimentaryInviteError&&<p role="alert">{complimentaryInviteError}</p>}{onboardingResume&&<a href="/client-admin?onboarding=1">{lang==='es'?'Continuar registro existente':'Continue existing registration'}</a>}{(complimentaryInviteToken||trialInviteToken)&&<p className="wf-invite-banner">{lang==='es'?'Invitación activa.':'Invitation active.'}</p>}</>}
     preview={<Preview state={state} device={device} lang={lang}/>}
     previewControls={<FactoryDeviceControls lang={lang} device={device} onDevice={setDevice}/>}

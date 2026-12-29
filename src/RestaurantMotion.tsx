@@ -13,7 +13,7 @@ export const slots=['plate','stick','pizza','sushi','burger'] as const
 type Slot=typeof slots[number]
 export type Layers=Partial<Record<Slot,string>>
 export const MotionContext=createContext<Layers|null>(null)
-const names={plate:['Bandeja','Tray'],stick:['Palillos','Chopsticks'],pizza:['Plato izquierdo','Left dish'],sushi:['Plato central','Center dish'],burger:['Plato derecho','Right dish']}
+export const names={plate:['Bandeja','Tray'],stick:['Palillos','Chopsticks'],pizza:['Plato izquierdo','Left dish'],sushi:['Plato central','Center dish'],burger:['Plato derecho','Right dish']}
 export function MotionControls({es,photos,layers,update,disabled}:{
  es:boolean;photos:Array<{url:string;file:File}>;layers:Layers|null;update:(next:Layers|null)=>void;disabled:boolean
 }){
@@ -22,7 +22,7 @@ export function MotionControls({es,photos,layers,update,disabled}:{
    {layers?(es?'Volver a la portada normal':'Restore standard cover'):(es?'Probar portada animada de restaurante':'Try animated restaurant cover')}
   </button>
   {layers&&<>
-   <small>{es?'Solo en esta vista previa. Elige fotos de tus platos, una bandeja y utensilios. Los espacios sin foto usan la muestra.':'Preview only. Choose photos of your dishes, a tray and utensils. Empty slots show sample images.'}</small>
+   <small>{es?'Se guardará al crear tu página. Elige fotos de tus platos, una bandeja y utensilios. Los espacios sin foto usan la muestra.':'Saved when you create your site. Choose photos of your dishes, a tray and utensils. Empty slots show sample images.'}</small>
    {slots.map(slot=><label key={slot}>{names[slot][es?0:1]}
     <select value={layers[slot]||''} disabled={disabled} onChange={e=>update({...layers,[slot]:e.target.value})}>
      <option value="">{es?'Muestra':'Sample'}</option>

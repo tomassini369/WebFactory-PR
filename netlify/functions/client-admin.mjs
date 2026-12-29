@@ -1,3 +1,5 @@
+import {normalizeKitchenRouting} from '../../shared/kitchen-stations.mjs'
+import {motionKeys} from '../lib/restaurant-motion.mjs'
 import {normalizeFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {assertBusinessEnrollment} from '../lib/mfa-security.mjs';
 import {updateCarousels} from '../../shared/page-carousels.mjs';
@@ -22,16 +24,15 @@ import { clientAssetStore, clientCommerceStore, clientSiteStore, patchClientSite
 import { cleanText, validEmail } from "../lib/platform-utils.mjs";
 import { normalizeTaxConfig } from "../lib/webfactory-v3-domain.mjs";
 
-const allowedSections = new Set(["slug", "business", "design", "features", "catalog", "employees", "hours", "paymentRules", "settings", "taxConfig", "members", "reviewSettings", "music", "teamBooking"]);
+const allowedSections = new Set(["slug", "business", "design", "features", "catalog", "employees", "hours", "paymentRules", "settings", "taxConfig", "members", "reviewSettings", "music", "teamBooking", "kitchenRouting"]);
 
 function color(value, fallback) {
   const result = cleanText(value, 20);
   return /^#[0-9a-fA-F]{6}$/.test(result) ? result : fallback;
 }
 
-import {municipalities} from "../../src/marketplace-model.ts";
+import {serviceFields} from "../../shared/service-mode.mjs";
 function sanitizeBusiness(value = {}, current = {}) {
-  if(value.serviceMunicipalities!==undefined && (!Array.isArray(value.serviceMunicipalities)||value.serviceMunicipalities.length>78||value.serviceMunicipalities.some(town=>!municipalities.includes(town))))throw Object.assign(Error("Invalid service municipalities."),{status:400});
   const locations = Array.isArray(value.locations ?? current.locations)
     ? (value.locations ?? current.locations).slice(0, 30).map((location, index) => ({
       id: cleanText(location.id || `location-${index + 1}`, 120),
@@ -45,7 +46,7 @@ function sanitizeBusiness(value = {}, current = {}) {
     : [];
   return {
     ...current,
-    ...(value.serviceMunicipalities===undefined?{}:{serviceMunicipalities:[...new Set(value.serviceMunicipalities)]}),
+    ...serviceFields(value,current),
     policies: sanitizePolicies(value.policies ?? current.policies),
     name: cleanText(value.nameEn ?? value.name ?? current.nameEn ?? current.name, 180),
     nameEn: cleanText(value.nameEn ?? value.name ?? current.nameEn ?? current.name, 180),
@@ -198,6 +199,10 @@ export function normalizeClientSection(site, section, incoming, user, membership
       throw Object.assign(new Error("An active WebFactory subscription is required to redesign this website."), { status: 403 });
     }
 
+    if(section==='kitchenRouting'){
+      if(membership?.role!=='owner')throw Object.assign(new Error('Owner required.'),{status:403})
+      return normalizeKitchenRouting(site,incoming)
+    }
     let value;
     if (section === "business") {
       value = sanitizeBusiness(payload.value, site.business);
@@ -306,6 +311,7 @@ export async function normalizeBuilderUpdate(site, input, user, membership, asse
   patch.business=normalizeClientSection(site,'business',input.business,user,membership);
   // Branches, portal identities and administrative settings are not Builder fields.
   patch.business.locations=site.business?.locations||[];
+  if(Object.hasOwn(input.business,'motionAssetKeys'))patch.business.motionAssetKeys=motionKeys(input.business.motionAssetKeys);
   patch.business.heroAssetKey=cleanText(input.business.heroAssetKey,700);
   if(!Array.isArray(input.business.galleryAssets)||input.business.galleryAssets.length>100)fail('The gallery limit is 100 images.');
   patch.business.galleryAssetKeys=input.business.galleryAssets.map(asset=>{if(!asset||typeof asset.assetKey!=='string'||!asset.assetKey)fail('Invalid gallery image.');return cleanText(asset.assetKey,700);});
@@ -447,7 +453,7 @@ async function validateMusic(input,siteId) {
 
 async function validatePageImages(site,patch,assetMetadata=key=>clientAssetStore().getMetadata(key)){
   const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
-  const keys=value=>[value.business?.logoAssetKey,value.business?.heroAssetKey,...(value.business?.aboutAssetKeys||[]),...(value.business?.galleryAssetKeys||[]),...(value.catalog||[]).map(item=>item.imageAssetKey)].filter(Boolean);
+  const keys=value=>[...Object.values(value.business?.motionAssetKeys||{}),value.business?.logoAssetKey,value.business?.heroAssetKey,...(value.business?.aboutAssetKeys||[]),...(value.business?.galleryAssetKeys||[]),...(value.catalog||[]).map(item=>item.imageAssetKey)].filter(Boolean);
   const oldKeys=new Set(keys(site));
   for(const key of new Set(keys(patch))){
     // Existing legacy Builder assets can be retained, never attached from another draft.

@@ -9,6 +9,12 @@ export default async (req) => {
   if (!site || !["active", "preview", "setup_pending", "trial"].includes(site.status) || !entitlement.public) {
     return Response.json({ ok: false, message: "Business site not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
+  // Preview stores start at revision 1 on every deploy behind the same PR URL.
+  if (site.previewFixture && site.servicePlan?.fixtureOnly && globalThis.Netlify?.context?.deploy?.context !== "production") {
+    return Response.json({ ok: true, site: publicClientSite(site) }, {
+      headers: { "Cache-Control": "no-store", "Netlify-CDN-Cache-Control": "no-store" },
+    });
+  }
   const etag = `W/"${site.siteId}-${Number(site.revision || 0)}"`;
   const headers = {
     ETag: etag,

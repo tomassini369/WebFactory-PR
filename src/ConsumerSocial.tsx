@@ -1,3 +1,4 @@
+import {serviceCoverageLabel} from '../shared/service-mode.mjs'
 import {BusinessToggle} from './BusinessActions'
 import {businessShareUrl,shareMarketplaceLink} from './marketplace-share'
 import MarketplaceIconDisc from './MarketplaceIconDisc'
@@ -113,7 +114,7 @@ export function BusinessFeedPost({business:b,items=b.services,showPrice=false,la
     <button type="button" onClick={()=>void shareBusiness()}><MarketplaceIconDisc><Share2/></MarketplaceIconDisc><small>{es?'Compartir':'Share'}</small></button>
     <BusinessToggle action="favorite" slug={b.slug} active={!!saved} busy={busy} change={onSave} es={es}/>
    </footer>
-   <p className="cs-place"><MapPin aria-hidden="true" size={16}/>{[b.categoryLabel,b.municipalities.length?(es?'Ubicado en ':'Located in ')+b.municipalities.join(', '):'',b.serviceMunicipalities?.length?(es?'Atiende en ':'Serves ')+b.serviceMunicipalities.join(', '):''].filter(Boolean).join(' · ')}</p>
+   <p className="cs-place"><MapPin aria-hidden="true" size={16}/>{[b.categoryLabel,b.municipalities.length?(es?'Ubicado en ':'Located in ')+b.municipalities.join(', '):'',serviceCoverageLabel(b,es,true)].filter(Boolean).join(' · ')}</p>
    {description&&<>
     <p className="cs-business-caption" data-expanded={showCaption||undefined}>{description}</p>
     <button className="cs-caption-toggle" type="button" aria-expanded={showCaption} onClick={()=>setShowCaption(v=>!v)}>

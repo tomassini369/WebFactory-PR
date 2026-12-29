@@ -1,4 +1,5 @@
 import {createHash,createCipheriv,createDecipheriv,randomBytes} from 'node:crypto'
+import {meter} from './factory-meter.mjs'
 import {getDeployStore} from '@netlify/blobs'
 import OpenAI from 'openai'
 import sharp from 'sharp'
@@ -54,7 +55,7 @@ export async function editPhoto(image,subject,client=new OpenAI({maxRetries:0,ti
  return sharp(Buffer.from(data,'base64')).webp({lossless:true}).toBuffer()
 }
 export function photoHandler(worker=false,{
- enabled=factoryPhotosEnabled,
+ enabled=factoryPhotosEnabled,usageMeter=meter,
  authorize=authorizePhoto,ready=gatewayReady,edit=editPhoto,
  storage=()=>getDeployStore('factory-photo-preview',{consistency:'strong'})
 }={}){
@@ -91,10 +92,11 @@ export function photoHandler(worker=false,{
    if(req.method!==(worker?'POST':'GET'))return reply(405,'method')
    const record=await store.getWithMetadata(path,{type:'arrayBuffer'})
    if(!record)return reply(404,'missing')
-   const {metadata:{state,expires,usage},data,etag}=record
+   const {metadata:{state,expires},data,etag}=record
    if(Date.now()>=expires){await store.delete(path);return reply(410,'expired')}
    if(!worker){
-    if(state==='done')return new Response(open(data,key),{headers:{...headers,'Content-Type':'image/webp',...(usage?{'X-Factory-Tokens':String(usage.tokens),'X-Factory-Estimate':String(usage.credits)}:{})}})
+    if(state==='done')return new Response(open(data,key),{headers:{...headers,'Content-Type':'image/webp'}})
+    if(state==='monthly')return reply(422,state)
     if(state==='failed'||state==='opaque')return reply(422,state)
     return reply(202,state)
    }
@@ -104,6 +106,12 @@ export function photoHandler(worker=false,{
    const claim=await store.set(path,'running',{onlyIfMatch:etag,metadata:{state:'running',expires}})
    if(!claim.modified)return reply(409,'duplicate')
    if(!claim.etag)return reply(409,'missing-version')
+   const ticket=await usageMeter.begin('openai')
+   if(ticket.blocked){
+    const state=ticket.blocked===429?'monthly':'failed'
+    await store.set(path,state,{onlyIfMatch:claim.etag,metadata:{state,expires}})
+    return reply(200,state)
+   }
    let status='done',bytes,estimate=null
    try{
     bytes=await edit(payload.subarray(split+1),JSON.parse(payload.subarray(0,split).toString()),undefined,value=>{estimate=value})
@@ -112,6 +120,7 @@ export function photoHandler(worker=false,{
     status=e.message==='opaque'?'opaque':'failed'
     console.warn('Factory photo preview',model,status,Number(e.status)||0)
    }
+   await ticket.finish?.(status==='done',estimate)
    // Cancellation deletes the claim, so a late result cannot recreate it.
    await store.set(path,status==='done'?seal(bytes,key):status,{onlyIfMatch:claim.etag,metadata:{state:status,expires,usage:estimate}})
    return reply(200,status)

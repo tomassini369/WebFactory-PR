@@ -10,7 +10,7 @@ type ItemType='product'|'service'
 export type Proposal={
   summaryEn:string
   summaryEs:string
-  business:{slug?:string;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
+  business:import('../shared/service-mode.mjs').ServiceFields & {slug?:string;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
   design:Partial<BuilderState['design']>
   approvedTemplateRecipe?:string
   features:Record<string,boolean>
@@ -73,6 +73,9 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
       business:{
         ...current.business,
         ...contact,
+        ...(conversation&&proposal.business.serviceMode&&(!['mobile','online'].includes(current.business.serviceMode||'')||['mobile','online'].includes(proposal.business.serviceMode))?{
+          serviceMode:proposal.business.serviceMode,serviceMunicipalities:proposal.business.serviceMunicipalities,internationalService:proposal.business.internationalService
+        }:{}),
         ...(conversation?Object.fromEntries((proposal.clearBusinessFields||[]).filter(key=>["phone","whatsapp","address","mapsUrl","instagram","facebook","x"].includes(key)).map(key=>[key,""])):{}),
         name,
         slug:proposal.business.slug||current.business.slug||name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64),
@@ -116,6 +119,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
+          language:lang,
           prompt:prompt.trim(),
           current:{
             business:{

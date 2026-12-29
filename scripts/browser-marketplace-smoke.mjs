@@ -277,7 +277,14 @@ try{
     assert(await expanded.evaluate(el=>el.open),'GPS selection retains fullscreen route view')
     await expanded.locator('.wf-route-status').filter({hasText:/Conexión marítima ilustrativa|Illustrative ferry connection/}).waitFor()
     assert.equal(routeCalls.length,0,'Pin selection never requests road routing')
-    assert.equal(await expanded.locator('.wf-ferry-pin').count(),3)
+    const ferries=expanded.locator('.wf-ferry-pin')
+    assert.equal(await ferries.locator('.wf-pin-face > svg').count(),3)
+    const pinDesign=button=>{
+     const face=button.querySelector('.wf-pin-face'),style=getComputedStyle(face)
+     return [button.offsetWidth,button.offsetHeight,face.offsetWidth,style.border,style.borderRadius,style.backgroundColor,style.boxShadow,getComputedStyle(face,'::after').border]
+    }
+    const businessPin=await islandPin.evaluate(pinDesign)
+    for(const ferry of await ferries.all())assert.deepEqual(await ferry.evaluate(pinDesign),businessPin)
     assert.equal(await expanded.locator('.wf-map-full-card .wf-route-start').count(),1)
     assert(await expanded.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Fullscreen with business card never scrolls')
     await expanded.locator('.wf-route-start').click()
@@ -318,6 +325,35 @@ try{
     assert.equal(routeCalls.length,0,'No route calculation service used throughout the itinerary')
     page.off('request',observeRouteRequests)
     console.log('PASS island-wide slider, local ferry itinerary, external navigation and sheet fit',theme,engine)
+    {
+     entries.length=0
+     const area=['Ponce','Arecibo','San Juan','Caguas','Bayamón']
+     const branch={id:'qa',name:'Shop',address:'San Juan',municipalities:['San Juan'],point:{lat:18.45,lng:-66.1},mapsUrl:''}
+     for(const serviceMode of ['local','hybrid','mobile','online'])entries.push({name:'Test '+serviceMode,slug:'test-'+serviceMode,serviceMode,category:'servicios',locations:['hybrid','local'].includes(serviceMode)?[branch]:[],services:[],galleryUrls:[],municipalities:[],serviceMunicipalities:serviceMode==='online'?(await import('../shared/pr-municipalities.mjs')).municipalities:serviceMode==='local'?[]:area})
+     await page.goto("about:blank");await page.goto(origin+"/#explorar");await switcher.waitFor()
+     const modes=page.locator('.wf-service-modes button')
+     await modes.nth(2).click();assert.equal(await page.locator('.wf-explore-card').count(),2)
+     await mapLabel.click();await page.locator('.wf-coverage-badge').waitFor()
+     const picker=page.locator('.wf-service-picker')
+     await picker.selectOption('test-mobile')
+     await page.waitForTimeout(850)
+     assert.equal(await page.locator('.wf-directory-pin').count(),0)
+     assert.match(await page.locator('.wf-coverage-badge').innerText(),/5 /)
+     assert.equal(await page.locator('.wf-coverage-card button').count(),0)
+     assert(await page.locator('.wf-coverage-card').evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1))
+     await noOverflow(page)
+     await page.locator('.wf-map-expand').click();await expanded.waitFor()
+     await expanded.locator('.wf-coverage-card').waitFor();await page.keyboard.press('Escape')
+     await modes.nth(3).click();await page.locator('.wf-coverage-card').getByText('Test online').waitFor()
+     await page.waitForTimeout(400)
+     assert.match(await page.locator('.wf-coverage-badge').innerText(),/Puerto Rico/)
+     await modes.nth(1).click()
+     await page.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor()
+     assert.equal(await page.locator('.wf-coverage-badge').count(),0)
+     await modes.nth(0).click()
+     await picker.selectOption('test-hybrid');await page.locator('.wf-coverage-card').waitFor()
+     await picker.selectOption('');await page.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor()
+    }
    }
 
    console.log('PASS explicit GPS, local radius, map pin parity, denial, municipality fallback',theme,engine)
