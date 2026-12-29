@@ -48,9 +48,11 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
   if(!nav||!root)return
   const measure=()=>root.style.setProperty('--mk-bottom-nav-height',nav.getBoundingClientRect().height+'px')
   measure()
-  const observer=new ResizeObserver(measure)
+  // Next frame, like the header: Safari reports page changes made inside the callback as a resize loop.
+  let frame=0
+  const observer=new ResizeObserver(()=>{frame||=requestAnimationFrame(()=>{frame=0;measure()})})
   observer.observe(nav,{box:'border-box'})
-  return ()=>{observer.disconnect();root.style.removeProperty('--mk-bottom-nav-height')}
+  return ()=>{observer.disconnect();cancelAnimationFrame(frame);root.style.removeProperty('--mk-bottom-nav-height')}
  },[inFeed])
  let selected=''
  try{selected=decodeURIComponent(anchor||'')}catch{}
