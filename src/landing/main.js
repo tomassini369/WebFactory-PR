@@ -1,11 +1,13 @@
 import Lenis from 'lenis'
-import EN from './en.js'
+import { localizeLanding, landingText } from './language.js'
 import { createFilm } from './film.js'
 import { gsap, ScrollTrigger, SplitText, STAGGER, reduced, panelIn, groupIn, popIn, popOut, anticipation } from './motion.js'
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
 const root = document.documentElement
 const content = document.querySelector('.wf-landing-content')
+let lang = root.lang === 'en' ? 'en' : 'es'
+localizeLanding(content, lang)
 root.classList.add('js')
 const canAnimate = matchMedia('(prefers-reduced-motion:no-preference) and (min-height:561px),(prefers-reduced-motion:no-preference) and (orientation:portrait) and (min-height:500px)').matches
 root.classList.toggle('scrolly', canAnimate)
@@ -215,6 +217,7 @@ fits.addEventListener('change', () => { setAuto(false) // girar el teléfono cam
 
 /* ---------- Hero ---------- */
 let split
+const panelSplits = new Map()
 function words(delay = 0) {
   split?.revert(); split = null
   if (reduced()) return
@@ -243,7 +246,11 @@ if (!reduced()) {
     gsap.set(el, { opacity: 0 })
     ScrollTrigger.create({ trigger: el, start: 'top 88%', once: true, onEnter: () => { gsap.set(el, { clearProps: 'opacity' }); fn() } })
   }
-  const title = h => { const s = SplitText.create(h, { type: 'words', mask: 'words' }); gsap.from(s.words, { yPercent: 115, duration: 0.5, stagger: STAGGER, onComplete: () => s.revert() }) }
+  const title = h => {
+    const s = SplitText.create(h, { type: 'words', mask: 'words' })
+    panelSplits.set(h, s)
+    gsap.from(s.words, { yPercent: 115, duration: 0.5, stagger: STAGGER, onComplete: () => { s.revert(); panelSplits.delete(h) } })
+  }
   $$('h2[data-panel]').forEach(el => once(el, () => title(el)))
   $$('[data-panel]:not(h2)').forEach(el => once(el, () => panelIn(el)))
   $$('[data-fly]').forEach(el => once(el, () => {
@@ -326,7 +333,7 @@ $$('[data-tour]').forEach(b => b.addEventListener('click', () => { step(+b.datas
 $$('[data-open]').forEach(b => b.addEventListener('click', () => openModal($('#' + b.dataset.open))))
 $$('a[href="#planes"]').forEach(a=>a.addEventListener('click',event=>{event.preventDefault();queueMicrotask(()=>openModal($('#planes')))}))
 
-const t = s => (lang === 'en' ? EN[s] ?? s : s)
+const t = s => landingText(s, lang)
 
 /* ---------- Toast ---------- */
 const toastEl = $('.toast'); let toastT
@@ -352,24 +359,20 @@ $('[data-template-next]').addEventListener('click', () => show(page + 1, 1))
 dots.forEach((d, i) => d.addEventListener('click', () => { if (i !== page) show(i, i > page ? 1 : -1) }))
 
 /* ---------- Idioma ---------- */
-let lang = 'es'
-const nodes = [], attrs = []
-const walk = document.createTreeWalker(content, NodeFilter.SHOW_TEXT)
-while (walk.nextNode()) { const n = walk.currentNode, s = n.data.trim(); if (EN[s] && !n.parentElement.closest('script,[data-per],h1,#landing-plan-mount,#landing-feedback-mount')) nodes.push([n, n.data, s]) }
-$$('[aria-label],[alt],[aria-roledescription]',content).filter(el=>!el.closest('#landing-plan-mount,#landing-feedback-mount')).forEach(el => ['aria-label', 'alt', 'aria-roledescription'].forEach(a => { const v = el.getAttribute(a); if (EN[v]) attrs.push([el, a, v]) }))
-const lines = $$('.ln:not(.hi),.hi .tx').map(l => l.textContent)
 export function setLandingLanguage(l) {
-  if(lang===l){label();return}
-  split?.revert(); split = null; joinWords()
+  if (lang === l) { label(); return }
+  // Revert all active text animation clones before changing language, so their
+  // completion handlers cannot restore text from the previous locale.
+  if (split) { gsap.killTweensOf(split.words); split.revert(); split = null }
+  for (const s of panelSplits.values()) { gsap.killTweensOf(s.words); s.revert() }
+  panelSplits.clear()
+  joinWords()
   lang = l
-  nodes.forEach(([n, full, s]) => { n.data = full.replace(s, t(s)) })
-  $$('.ln:not(.hi),.hi .tx').forEach((el, i) => { el.textContent = t(lines[i]) }) // SplitText recrea estos nodos
-  attrs.forEach(([el, a, v]) => el.setAttribute(a, t(v)))
+  localizeLanding(content, lang)
   label(); splitWords(); relayout(); ScrollTrigger.refresh()
 }
-// The platform owns language and appearance. Sync the visual demo with it.
-if (root.lang === 'en') setLandingLanguage('en')
-else splitWords()
+// The platform owns language and appearance. The initial DOM is already localized.
+splitWords()
 new MutationObserver(() => repaint?.()).observe(root,{attributeFilter:['data-wf-theme']})
 relayout()
 label()

@@ -50,7 +50,7 @@ export async function createDevices(canvas) {
   }
   const loader = new T.TextureLoader(), cache = {}
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es')
-  const tex = n => (cache[lang() + n] ??= new Promise((ok, no) => loader.load(`/landing/dispositivos/${lang()}/${n}.webp`, t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); ok(t) }, undefined, no)))
+  const tex = (n, l = lang()) => (cache[l + n] ??= new Promise((ok, no) => loader.load(`/landing/dispositivos/${l}/${n}.webp`, t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); ok(t) }, undefined, no)))
   // lectura más nítida de la imagen al reducirse: sin esto el texto sale suave
   const crisp = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', T.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -0.9 )')) }; return m }
   const screens = []
@@ -64,9 +64,11 @@ export async function createDevices(canvas) {
       this.tap = new T.Mesh(new T.CircleGeometry(0.075, 32), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, toneMapped: false, depthWrite: false })); this.tap.position.z = z + 0.006; this.tap.renderOrder = 4; parent.add(this.tap); screens.push(this)
     }
     // carga las pantallas pedidas; las demás llegan cuando se acerca su escena
-    async load(wanted) {
-      this.maps ??= []
-      await Promise.all(this.names.map(async (n, i) => { if (wanted.has(n)) this.maps[i] = await tex(n) }))
+    async load(wanted, l) {
+      const maps = await Promise.all(this.names.map(n => wanted.has(n) ? tex(n, l) : undefined))
+      if (l !== lang()) return
+      if (this.locale !== l) { this.maps = []; this.locale = l }
+      maps.forEach((map, i) => { if (map) this.maps[i] = map })
       if (this.maps[this.n] && this.a.material.map !== this.maps[this.n]) this.snap(this.n)
     }
     snap(n) { gsap.killTweensOf(this.b.material); this.n = n; this.b.material.opacity = 0; const m = this.a.material, first = !m.map; m.map = this.maps[n]; if (first) m.needsUpdate = true }
@@ -155,19 +157,21 @@ export async function createDevices(canvas) {
   const NEED = [[], ['citas-1', 'citas-2', 'chat-a1', 'chat-a2'], ['web', 'reserva-1', 'reserva-2', 'reserva-3', 'citas-1', 'citas-4'],
     ['web', 'tel-1', 'tel-2', 'tel-3', 'tel-4', 'tel-5', 'tel-6', 'tel-7', 'recibo-ath', 'pos-1', 'pos-2', 'cliente-1', 'cliente-2', 'cliente-3', 'kiosco-1', 'kiosco-2', 'kiosco-3', 'kiosco-4'],
     ['ventas-0', 'ventas-1', 'ventas-2', 'ventas-3', 'ventas-4', 'ventas-5', 'chat-v1', 'chat-v2'], ['chat-c1', 'chat-c2', 'sitio-1', 'sitio-2']]
-  const ready = new Set(), queue = []; let cut = true
+  const ready = new Map(), queue = []; let cut = true
   async function load(s) {
     const l = lang(), wanted = new Set(NEED[s])
-    if (wanted.has('recibo-ath')) { const map = await tex('recibo-ath'), first = !receipt.material.map; receipt.material.map = map; if (first) receipt.material.needsUpdate = true }
-    await Promise.all(screens.map(e => e.load(wanted)))
+    const receiptMap = wanted.has('recibo-ath') ? await tex('recibo-ath', l) : null
+    await Promise.all(screens.map(e => e.load(wanted, l)))
     if (l !== lang()) return load(s)
-    ready.add(s); if (Math.abs(s - scene) < 2) upload(s)
+    if (receiptMap) { const first = !receipt.material.map; receipt.material.map = receiptMap; if (first) receipt.material.needsUpdate = true }
+    ready.set(s, l); if (Math.abs(s - scene) < 2) upload(s)
+    api.onready?.(s)
   }
   const upload = async s => { for (const n of NEED[s]) { const t = await tex(n); if (!queue.includes(t)) queue.push(t) } } // se suben de una en una para no trabar el movimiento
   async function near(s) { // conserva la escena actual y sus vecinas; suelta la memoria de las demás
     const keep = new Set([s - 1, s, s + 1].flatMap(i => NEED[i] ?? [])), l = lang()
     for (const k in cache) if (!k.startsWith(l) || !keep.has(k.slice(2))) cache[k].then(t => { const q = queue.indexOf(t); if (q > -1) queue.splice(q, 1); t.dispose() }, () => {})
-    for (const i of [s, s + 1, s - 1]) if (ready.has(i)) upload(i)
+    for (const i of [s, s + 1, s - 1]) if (ready.get(i) === l) upload(i)
   }
 
   // ---------- recorrido ----------
@@ -252,12 +256,17 @@ export async function createDevices(canvas) {
   const api = {
     weak: false, mouse,
     size(w, h, box, vertical) { W = w; H = h; area = box; tall = vertical; fit(); if (on) draw() },
-    ready: s => ready.has(s),
+    ready: s => ready.get(s) === lang(),
     at(s, x) { scene = s; time = x * SCENES[s].len }, // solo guarda el momento; se dibuja en el siguiente fotograma
     show(v) { if (v !== on) { on = v; slow = stuck = frames = 0; if (on) draw() } },
   }
   await load(1); (async () => { for (const s of [2, 3, 4, 5]) await load(s) })().catch(() => {}) // si una no llega, esa escena se cuenta con las tarjetas
-  new MutationObserver(async () => { for (const s of [scene, 1, 2, 3, 4, 5]) await load(s).catch(() => {}); near(scene) }).observe(document.documentElement, { attributeFilter: ['lang'] })
+  new MutationObserver(async () => {
+    // Never present textures from the previous language while the new ones load.
+    ready.clear(); queue.length = 0
+    for (const s of new Set([scene, 1, 2, 3, 4, 5])) await load(s).catch(() => {})
+    near(scene)
+  }).observe(document.documentElement, { attributeFilter: ['lang'] })
   canvas.addEventListener('webglcontextlost', () => { api.weak = api.lost = true; api.onlost?.() })
   for (const m of movers) m.visible = true
   R.compile(S, cam); draw() // deja listos los materiales antes de que hagan falta

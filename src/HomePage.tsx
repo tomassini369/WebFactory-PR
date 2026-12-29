@@ -7,6 +7,7 @@ import MembershipPlans from './MembershipPlans'
 import { observePortalUser, logout } from './portal-auth'
 import { Store, Layers, Route, PlayCircle, CreditCard, CircleHelp, LayoutTemplate, UserRound, BriefcaseBusiness, LogOut, Monitor, ShoppingCart, MessageCircle, UserPlus } from 'lucide-react'
 import markup from './landing/content.html?raw'
+import { localizeLanding } from './landing/language.js'
 import './landing/header.css'
 import './landing/style.css'
 import './landing/plans.css'
@@ -60,7 +61,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
     import('./landing/main.js').then(module=>{
       if(!active)return
       runtime.current=module
-      if(currentLang.current !== document.documentElement.lang) module.setLandingLanguage(currentLang.current)
+      module.setLandingLanguage(currentLang.current)
       setRuntimeReady(true)
     }).catch(error=>{
       document.documentElement.classList.remove('scrolly','js')
@@ -68,7 +69,11 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
     })
     return()=>{active=false}
   },[])
-  useEffect(()=>{runtime.current?.setLandingLanguage(lang)},[lang,runtimeReady])
+  useLayoutEffect(()=>{
+    // Localize before paint, even while the animation bundle is loading.
+    if(runtime.current) runtime.current.setLandingLanguage(lang)
+    else localizeLanding(content.current,lang)
+  },[lang,runtimeReady])
 
   return <>
     <div className="wf-premium-home wf-landing-header-shell">
@@ -76,7 +81,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
         <div className="wf-h-header-inner">
           <a href="/" className="wf-h-logo"><AdaptiveLogo alt="WebFactory PR"/></a>
           <div className="wf-h-actions">
-            {signedIn===false&&<a className="wf-public-login" href="/client-admin"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/>Log In</span></a>}
+            {signedIn===false&&<a className="wf-public-login" href="/client-admin"><span className="wf-login-inner"><UserRound size={16} aria-hidden="true"/>{es?'Iniciar sesión':'Log In'}</span></a>}
             <PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu>
               <a href="/"><Store size={18} aria-hidden="true"/>Marketplace</a>
               <a href="#herramientas"><Layers size={18} aria-hidden="true"/>{es?'Plataforma':'Platform'}</a>
@@ -89,7 +94,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
               <a href="#operacion"><ShoppingCart size={18} aria-hidden="true"/>{es?'Operación comercial':'Commercial operations'}</a>
               <a href="/templates"><LayoutTemplate size={18} aria-hidden="true"/>{es?'Plantillas':'Templates'}</a>
               <a href="#planes"><CreditCard size={18} aria-hidden="true"/>{es?'Precios':'Pricing'}</a>
-              <a href="#faq"><CircleHelp size={18} aria-hidden="true"/>FAQ</a>
+              <a href="#faq"><CircleHelp size={18} aria-hidden="true"/>{es?'Preguntas frecuentes':'FAQ'}</a>
               <a href="/builder"><UserPlus size={18} aria-hidden="true"/>{es?'Crear negocio':'Create business'}</a>
               {signedIn===false&&<a href="/cuenta?modo=crear"><UserRound size={18} aria-hidden="true"/>{es?'Crear cuenta Marketplace':'Create Marketplace account'}</a>}
               {signedIn&&<a href="/client-admin"><BriefcaseBusiness size={18} aria-hidden="true"/>{es?'Administra tu negocio':'Manage your business'}</a>}

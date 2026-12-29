@@ -2,6 +2,7 @@ import { chromium, webkit } from 'playwright'
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { themeControl } from './qa-theme-control.mjs'
+import { auditLandingLanguage } from './landing-language-audit.mjs'
 
 const origin = process.env.PREVIEW_URL || 'http://127.0.0.1:5188'
 const server = process.env.PREVIEW_URL ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5188', '--strictPort'], { stdio: 'ignore' })
@@ -16,17 +17,23 @@ try {
       try {
         const page=await browser.newPage({viewport:{width,height:width<=430?568:900},hasTouch:width<=960,reducedMotion:'reduce'})
         const errors=[];page.on('pageerror',error=>errors.push(error.message))
-        await page.addInitScript(theme=>localStorage.setItem('webfactory-theme-v3-platform',theme),theme)
+        await page.addInitScript(({theme,lang})=>{localStorage.setItem('webfactory-theme-v3-platform',theme);localStorage.setItem('webfactory-language',lang)},{theme,lang})
         await page.route('**/.netlify/functions/**',route=>route.fulfill({json:{ok:true,user:null}}))
         await page.goto(origin+'/crear')
         await page.locator('html.ready[data-wf-landing]').waitFor()
         const menu=page.locator('.wf-public-menu > button')
         await menu.click()
-        if(lang==='es') await page.getByRole('switch',{name:'English language',exact:true}).press('Space')
+        await page.waitForFunction(lang=>document.documentElement.lang===lang,lang)
+        await auditLandingLanguage(page,lang)
+        await page.getByRole('switch',{name:lang==='es'?'Idioma inglés':'English language',exact:true}).press('Space')
+        await page.waitForFunction(lang=>document.documentElement.lang!==lang,lang)
+        await auditLandingLanguage(page,lang==='es'?'en':'es')
+        await page.getByRole('switch',{name:lang==='es'?'English language':'Idioma inglés',exact:true}).press('Space')
         await page.waitForFunction(lang=>document.documentElement.lang===lang,lang)
         assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
         assert.equal(await page.locator('.wf-public-menu').count(),1)
         assert.equal(await page.locator('.wf-public-dropdown a[href="/"]').count(),1)
+        assert.equal(await page.locator('.wf-public-dropdown a[href="#faq"]').innerText(),lang==='es'?'Preguntas frecuentes':'FAQ')
         assert.equal(await themeControl(page).count(),1)
         assert.equal(await page.locator('.wf-public-dropdown .wf-public-menu-preference').count(),2)
         await themeControl(page).click()
@@ -35,6 +42,7 @@ try {
         await page.waitForFunction(theme=>document.documentElement.dataset.wfTheme===theme,theme)
         await page.keyboard.press('Escape')
         assert.match(await page.locator('h1').innerText(),lang==='es'?/Tu negocio/i:/Your business/i)
+        await auditLandingLanguage(page,lang)
         assert.equal(await page.locator('.wf-h-header img:visible').count(),1)
         assert.match(await page.locator('.wf-h-header img:visible').getAttribute('src'),/webfactory-pr-logo/)
         assert.equal(await page.locator('[data-chap]').count(),5)
@@ -58,6 +66,7 @@ try {
         await menu.click();await page.locator('.wf-public-dropdown a[href="#planes"]').click()
         await page.locator('#planes[open]').waitFor()
         assert.equal(await page.locator('#planes .card-price').count(),3)
+        assert.equal(await page.locator('#planes .membership-interval button').first().innerText(),lang==='es'?'Mensual':'Monthly')
         const gradientIds=await page.locator('#planes .card-logo linearGradient').evaluateAll(elements=>elements.map(el=>el.id))
         assert.equal(new Set(gradientIds).size,9,'Each card logo owns its gradient definitions')
         const prices=await page.locator('#planes .card-price').evaluateAll(elements=>elements.map(el=>({width:el.getBoundingClientRect().width,parentWidth:el.parentElement.getBoundingClientRect().width})))
@@ -228,6 +237,14 @@ try {
       await page.locator('.wf-menu-trigger').click()
       await page.locator('[data-auto]').click()
       await page.waitForFunction(()=>document.querySelector('[data-auto]').getAttribute('aria-pressed')==='false')
+      // Exercise both directions while SplitText is active and after it reverts.
+      for(const language of ['es','en','es','en']){
+        await page.locator('.wf-menu-trigger').click()
+        await page.getByRole('switch',{name:language==='es'?'English language':'Idioma inglés',exact:true}).press('Space')
+        await page.waitForFunction(l=>document.documentElement.lang===l,language)
+        await page.keyboard.press('Escape')
+        await auditLandingLanguage(page,language)
+      }
       for(let i=1;i<=5;i++){
         await page.locator('[data-rail="'+i+'"]').click()
         await page.waitForFunction(n=>document.querySelector('[data-story]').dataset.s===String(n),i)

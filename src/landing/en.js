@@ -1,10 +1,11 @@
 // Español → inglés. El español vive en index.html.
 export default {
+'7:45 a. m.':'7:45 AM',
 'Crear negocio gratis':'Create your business for free',
 'Planes':'Plans',
 'Reclamaciones de copyright':'Copyright complaints',
 '¿Puedo vender y recibir citas?':'Can I sell and accept bookings?',
-'Sí. Puedes ofrecer productos y servicios con reservaciones en el mismo website.':'Yes. Offer products and services with appointments on the same website.',
+'Sí. Puedes ofrecer productos y servicios con reservaciones en el mismo sitio web.':'Yes. Offer products and services with appointments on the same website.',
 '¿A dónde llegan los pagos?':'Where do payments go?',
 'Stripe y ATH Móvil se conectan a las cuentas de tu negocio. Aplican las tarifas del proveedor de pago.':'Stripe and ATH Móvil connect to your business accounts. Payment provider fees apply.',
 '¿Puedo cambiar el contenido después?':'Can I edit my content later?',

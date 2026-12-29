@@ -39,12 +39,12 @@ export function createFilm({ pin, demo, copy, chaps }) {
   }
   // los dispositivos 3D también llegan después de la portada
   const canvas = $('[data-d3]'), PAID = 0.93 // avance en que termina el recorrido 3D
-  let d3 = null, use = false, chosen = 0, marks, box
+  let d3 = null, use = false, chosen = 0, chosenLanguage = document.documentElement.lang, waitingForLanguage = false, marks, box
   async function load3d() {
     try {
       const m = await import('./dispositivos.js')
       marks = m.WAYS.map(s => (s / m.LENGTH) * PAID)
-      d3 = await m.createDevices(canvas); Object.assign(d3, { onlost: () => { use = false; if (last) frame(...last) } })
+      d3 = await m.createDevices(canvas); Object.assign(d3, { onlost: () => { use = false; if (last) frame(...last) }, onready: () => { if (waitingForLanguage && last) frame(...last) } })
       if (box) d3.size(...box)
       if (last) frame(...last)
     } catch { d3 = null }
@@ -139,7 +139,14 @@ export function createFilm({ pin, demo, copy, chaps }) {
 
     // dispositivos 3D: cada escena decide al entrar si está lista; si no, se cuenta con las tarjetas
     const sc = Math.max(1, s)
-    if (sc !== chosen || (s === 0 ? g < 0.8 : x < 0.01)) { chosen = sc; use = !!d3 && !d3.weak && d3.ready(sc) }
+    if (chosenLanguage !== document.documentElement.lang) {
+      chosenLanguage = document.documentElement.lang; waitingForLanguage = true; use = false
+    }
+    if (sc !== chosen || (s === 0 ? g < 0.8 : x < 0.01) || waitingForLanguage) {
+      chosen = sc; use = !!d3 && !d3.weak && d3.ready(sc)
+      if (use) waitingForLanguage = false
+    }
+    if (use && !d3.ready(sc)) use = false
     const seen = !use ? 0 : s === 0 ? ease(g, 0.88, 1) : (s === 1 ? 1 : ease(x, 0, 0.07)) * (s === 5 ? 1 : 1 - ease(x, 0.94, 0.995))
     css(canvas, { opacity: seen.toFixed(3), visibility: seen ? 'visible' : 'hidden', transform: seen < 1 ? `translateY(${((1 - seen) * (s && x > 0.5 ? -4 : 5)).toFixed(2)}%)` : '' })
     if (d3) { if (s) d3.at(s, clamp(x / PAID)); else d3.at(1, 0); d3.show(seen > 0) }
