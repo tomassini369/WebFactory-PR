@@ -284,7 +284,8 @@ function openModal(d) {
   pause(); timer?.kill()
   previousFocus=document.activeElement
   d.style.setProperty('--bd', 1); d.showModal(); lenis?.stop(); popIn($('.modal', d))
-  d.querySelector('[data-close]')?.focus()
+  d.querySelector('[data-close]')?.focus({preventScroll:true})
+  if(d.id==='planes') d.querySelector('.pricing-wrapper')?.scrollTo({top:0,behavior:'instant'})
 }
 function revealHash(){if (location.hash === '#planes') openModal($('#planes'))}
 addEventListener('hashchange', revealHash)

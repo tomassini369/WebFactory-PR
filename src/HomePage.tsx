@@ -9,6 +9,7 @@ import { Store, Layers, Route, PlayCircle, CreditCard, CircleHelp, LayoutTemplat
 import markup from './landing/content.html?raw'
 import './landing/header.css'
 import './landing/style.css'
+import './landing/plans.css'
 
 type Language = 'es' | 'en'
 const landingMarkup = {__html:markup}
@@ -22,6 +23,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
   const [signOutError,setSignOutError] = useState(false)
   const [runtimeReady,setRuntimeReady] = useState(false)
   const [planMount,setPlanMount] = useState<HTMLElement|null>(null)
+  const [plansOpen,setPlansOpen] = useState(false)
   const [feedbackMount,setFeedbackMount] = useState<HTMLElement|null>(null)
   const header = useRef<HTMLElement>(null)
   const content = useRef<HTMLDivElement>(null)
@@ -42,9 +44,14 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
     resize()
     const observer=new ResizeObserver(resize)
     if(header.current)observer.observe(header.current)
+    const plansDialog=content.current?.querySelector<HTMLDialogElement>('#planes')
+    const syncPlansOpen=()=>setPlansOpen(Boolean(plansDialog?.open))
+    const plansObserver=new MutationObserver(syncPlansOpen)
+    if(plansDialog)plansObserver.observe(plansDialog,{attributes:true,attributeFilter:['open']})
+    syncPlansOpen()
     setPlanMount(content.current?.querySelector<HTMLElement>('#landing-plan-mount') ?? null)
     setFeedbackMount(content.current?.querySelector<HTMLElement>('#landing-feedback-mount') ?? null)
-    return()=>{observer.disconnect();root.removeAttribute('data-wf-landing');root.style.removeProperty('--nav')}
+    return()=>{observer.disconnect();plansObserver.disconnect();root.removeAttribute('data-wf-landing');root.style.removeProperty('--nav')}
   },[])
   useEffect(()=>{
     let active=true
@@ -95,7 +102,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
     </div>
     {signOutError&&<p className="wf-home-session-error" role="alert">{es?'No se pudo cerrar sesión. Intenta de nuevo.':'Could not sign out. Please try again.'}</p>}
     <div className="wf-landing-content" ref={content} dangerouslySetInnerHTML={landingMarkup}/>
-    {planMount&&createPortal(<MembershipPlans lang={lang}/>,planMount)}
+    {planMount&&createPortal(<MembershipPlans lang={lang} disclosed={plansOpen}/>,planMount)}
     {feedbackMount&&createPortal(<FeedbackPreferences lang={lang}/>,feedbackMount)}
   </>
 }

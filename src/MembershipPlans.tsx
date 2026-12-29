@@ -113,7 +113,7 @@ export default function MembershipPlans({lang,onSelect,onIntervalChange,disabled
   const container=rail.current
   const card=container?.children[index] as HTMLElement|undefined
   if(!container||!card||container.scrollWidth<=container.clientWidth)return
-  container.scrollTo({left:card.offsetLeft-(container.clientWidth-card.offsetWidth)/2,behavior:smooth&&!reduced?'smooth':'instant'})
+  container.scrollTo({left:card.offsetLeft-(container.clientWidth-card.offsetWidth)/2,top:0,behavior:smooth&&!reduced?'smooth':'instant'})
  },[reduced])
  useLayoutEffect(()=>{if(disclosed)center(activeIndex.current)},[disclosed,center])
  const changeInterval=(next:MembershipInterval)=>{
