@@ -387,9 +387,9 @@ try{
    return route.fulfill({status:allowed?(data?200:401):500,json:allowed&&data?{ok:true,...data}:{ok:false}})
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root.mk-street-page').waitFor()
-  const backdrop=page.locator('.mk-root .cb-scene')
+  const backdrop=page.locator('.mk-root .cv-fondo')
   await backdrop.waitFor()
-  assert.equal(await backdrop.count(),1,'Only one Calle Boricua backdrop is mounted')
+  assert.equal(await backdrop.count(),1,'Only one street scene is mounted')
   assert.equal(await backdrop.getAttribute('aria-hidden'),'true','The scene is decorative')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
@@ -409,7 +409,14 @@ try{
   assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option').count(),80,'All 78 municipalities plus All and explicit GPS');assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option[value=__nearby]').count(),1,'One GPS entry')
   assert.equal(await page.locator('.mk-search select[name=categoria] option').count(),9)
   // Deploy Preview tooling may add its own iframe outside the application.
-  assert.equal(await page.locator('.mk-root').locator('.wf-premium-home,video,iframe,.template-highlights').count(),0)
+  assert.equal(await page.locator('.mk-root').locator('.wf-premium-home,iframe,.template-highlights').count(),0)
+  // The street loop is decorative: reduced motion keeps the still image and never requests video.
+  assert.equal(await page.locator('.mk-root video:not(.cv-fondo video)').count(),0);assert.equal(await page.locator('.mk-root video[src]').count(),0,'Reduced motion never attaches the street video')
+  for(const [screen,href] of [['.cv-valla','/crear'],['.cv-parada','/cuenta?modo=crear#publicidad']]){
+   const link=page.locator(`${screen} a`);assert.equal(await link.getAttribute('href'),href);await link.scrollIntoViewIfNeeded()
+   const fits=await link.evaluate(a=>{const root=a.closest('.cv-pantalla');return a.offsetTop+a.offsetHeight<=root.clientHeight&&a.offsetHeight>=44});assert(fits,`${screen} keeps its whole action inside the screen`)
+  }
+  await page.evaluate(()=>window.scrollTo(0,0))
   assert.deepEqual(media,[],'Marketplace must not load the commercial landing/video')
   const rejected=functions.filter(request=>!expectedRequest(request)).map(request=>request.method()+' '+readKey(request))
   assert.deepEqual(rejected,[],'Initial Marketplace uses only public feeds and the anonymous session exchange')
@@ -571,7 +578,9 @@ try{
   // getUser holds this lock across both refresh POST and session GET.
   // A snapshot of pending requests can be empty between the two.
   await page.evaluate(async()=>{if(navigator.locks)await navigator.locks.request('webfactory-auth-refresh',()=>{})})
-  await Promise.all([...pendingSessions].map(async request=>(await request.response())?.finished()))
+  // A read owned by a document the browser already discarded never settles, so the wait is bounded.
+  const open=Promise.all([...pendingSessions].map(async request=>(await request.response())?.finished()))
+  let timer;await Promise.race([open,new Promise(resolve=>{timer=setTimeout(resolve,5000)})]);clearTimeout(timer)
  }
  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())documents++})
  await page.route('**/.netlify/functions/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,user:null,entries:[],truncated:false})}))
@@ -586,7 +595,7 @@ try{
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
- await page.locator('.mk-business-cta a[href="/crear"]').click();await page.locator('.wf-h-header').waitFor();assert.equal(new URL(page.url()).pathname.replace(/\/$/,''),'/crear');assert(documents>baseline,'Commercial film enters its isolated document');const landingDocuments=documents
+ await page.locator('.cv-valla a[href="/crear"]').click();await page.locator('.wf-h-header').waitFor();assert.equal(new URL(page.url()).pathname.replace(/\/$/,''),'/crear');assert(documents>baseline,'Commercial film enters its isolated document');const landingDocuments=documents
  await page.locator('html.ready[data-wf-landing]').waitFor()
  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
  assert.equal(await page.locator('[data-chap]').count(),5)
@@ -609,6 +618,6 @@ try{
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
  assert.equal(await page.locator('video[src]').count(),0)
  await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('html.ready.scrolly').waitFor();await page.locator('[data-rail="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-story]').dataset.s==='1');assert.equal(await page.locator('.shot.s1 video').getAttribute('data-src'),'/landing/video/abre.mp4')
- await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
+ await page.route('**/*.webp',route=>route.abort());await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cv').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

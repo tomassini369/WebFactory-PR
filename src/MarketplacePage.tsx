@@ -1,15 +1,14 @@
 import ExploreResults,{ExploreViewSwitch} from './ExploreResults'
 import {useBusinessActions} from './BusinessActions'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
-import CalleBoricuaBackdrop from './calle-boricua/CalleBoricuaBackdrop'
-import MarketplaceActionLabel from './MarketplaceActionLabel'
+import CalleViva from './calle-boricua/CalleViva'
 import MarketplaceSearch,{useMarketplaceAvailability} from './MarketplaceSearch'
 import {createPromotionOrder,startFeedAt} from './promotion-order'
 import type {PromotionPostData} from './PromotionPost'
 import {matchesDiscovery} from './marketplace-model'
 import {PromotionFeed} from './OrganicPromotions'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type FormEvent,type MouseEvent} from 'react'
-import {ArrowRight,ChevronRight,MapPin,Store,Tag,Home,UserRound,X,Check} from 'lucide-react'
+import {ArrowRight,ChevronRight,MapPin,Store,Tag,Home,UserRound,X} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
 import {observePortalUser,logout} from './portal-auth'
 import MarketplaceHeader from './MarketplaceHeader'
@@ -99,7 +98,6 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  ].map(tab=><a key={tab.href} href={tab.href} aria-current={tab.active?'page':undefined}>{tab.label}</a>)}</nav>
  const filtered=Boolean(marketplaceQuery(filters)||nearby.search),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
  return <div className={`mk-root mk-street-page${offers||businesses?" mk-wide-feed":""}${inFeed?" mk-exploration":""}${explore&&!focusedPromotion?" mk-explore-viewport":""}`} data-explore-view={explore&&!focusedPromotion?exploreMode:undefined}>
-  {!inFeed&&<CalleBoricuaBackdrop/>}
   <a className="mk-skip" href="#marketplace-content" onClick={event=>{if(inFeed){event.preventDefault();document.getElementById('marketplace-content')?.focus({preventScroll:true});document.getElementById('marketplace-content')?.scrollIntoView({block:'start'})}}}>{es?'Ir al contenido':'Skip to content'}</a>
   <MarketplaceHeader signedIn={userId===undefined?null:signedIn} lang={lang} setLang={setLang} onSignOut={()=>void signOut()} busy={signingOut} discovery={inFeed?{search,backHref:'/',onBack:goHome,tabs:<>{tabs}{explore&&!focusedPromotion&&<ExploreViewSwitch mode={exploreMode} onMode={setExploreMode} lang={lang}/>}</>,branded:inFeed}:undefined}/>{signOutError&&<p role="alert">{es?'No se pudo cerrar sesión. Intenta nuevamente.':'Could not sign out. Try again.'}</p>}
   <main id="marketplace-content" tabIndex={-1}>
@@ -127,14 +125,8 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
      })}</div>):<div className="mk-empty mk-business-empty"><Store aria-hidden="true" size={32}/><div><h3>{es?(filtered?'No encontramos negocios con estos filtros.':'Los negocios locales tendrán su espacio aquí.'):(filtered?'No businesses match these filters.':'A place for local businesses.')}</h3><p role="status">{es?(filtered?'Prueba otro municipio, categoría o búsqueda.':'Todavía no hay negocios públicos disponibles en el directorio.'):(filtered?'Try another municipality, category or search.':'There are no public businesses available in the directory yet.')}</p></div><a className="mk-create-link" href="/crear">{es?'Crear mi página':'Create my website'}<ArrowRight size={17}/></a></div>}
     {truncated&&<p className="mk-directory-note" role="note">{es?'Se muestra una selección limitada del directorio; los filtros se aplican a los negocios cargados.':'A limited directory selection is shown; filters apply to loaded businesses.'}</p>}
    </section>}
-   <section hidden={inFeed} className="mk-business-cta" aria-labelledby="mk-business-title"><div><h2 id="mk-business-title">{es?'¿Tienes un negocio?':'Have a business?'}</h2><p>{es?'Elige una plantilla y personaliza la página de tu negocio en el Builder.':'Choose a template and customize your business website in the Builder.'}</p></div><ul><li><Check size={16}/>{es?'Página web profesional':'Professional website'}</li><li><Check size={16}/>{es?'Catálogo de servicios y productos':'Service and product catalog'}</li><li><Check size={16}/>{es?'Reservas, pagos y más':'Bookings, payments and more'}</li></ul><a href="/crear"><MarketplaceActionLabel text={es?'Crear mi página web':'Create my website'}/></a></section>
-   <section hidden={inFeed} className="mk-local-context" aria-labelledby="mk-advertisers">
-    <h2 id="mk-advertisers">{es?'Publicidad para marcas externas':'Advertising for external brands'}</h2>
-    <p>{es?'Regístrate en el Marketplace para crear anuncios patrocinados desde tu perfil.':'Register on the Marketplace to create sponsored ads from your profile.'}</p>
-    <a href="/cuenta?modo=crear#publicidad">{es?'Crear un anuncio patrocinado':'Create a sponsored ad'}<ArrowRight size={16}/></a>
-   </section>
-
    </div></main>
+  {!inFeed&&<CalleViva es={es}/>}
   <footer hidden={inFeed} className="mk-shell mk-footer"><div><a href="/" className="mk-footer-logo"><AdaptiveLogo alt="WebFactory PR"/></a><p>{es?'Conecta con lo que se hace aquí.':'Connect with what is made here.'}</p><small>© 2026 WebFactory PR</small></div><nav aria-label={es?'Información y enlaces':'Information and links'}><a href="/crear">{es?'Crear mi página':'Create my website'}</a><a href="/client-admin">{es?'Portal del negocio':'Business portal'}</a><a href="/privacy">{es?'Privacidad':'Privacy'}</a><a href="/terms">{es?'Términos':'Terms'}</a><a href="/refund-policy">{es?'Reembolsos':'Refunds'}</a><a href="/copyright">{es?'Copyright y reclamaciones':'Copyright complaints'}</a><a href="mailto:info@webfactorypr.com">info@webfactorypr.com</a><FeedbackPreferences lang={lang}/></nav></footer>
   {!inFeed&&<nav ref={bottomNav} className="mk-bottom-nav" aria-label={es?'Navegación móvil':'Mobile navigation'}>{signedIn
     ? <a href="/cuenta#mi-perfil"><UserRound size={21} aria-hidden="true"/>{es?'Mi perfil':'My profile'}</a>
