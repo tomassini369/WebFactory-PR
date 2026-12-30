@@ -6,6 +6,7 @@ import {usePageTarget,type PageTarget} from './usePageTarget'
 import {PageContent} from './PageContent'
 import {uploadPortalPhoto} from './portal-photo'
 import {pendingNotice} from '../shared/commerce-notices.mjs'
+import BusinessAnalytics from './BusinessAnalytics'
 import {bookingsToday,lowStock,needsReview} from '../shared/portal-today.mjs'
 import {REVIEW,recordLabel} from './RecordFilters'
 import AccountSecurity from './AccountSecurity'
@@ -78,7 +79,7 @@ import { AdaptiveLogo } from './theme'
 import {HeaderPreferences} from './PublicHeaderMenu'
 import { feedback } from './feedback/feedback'
 import { withAuthRetry } from './auth-retry'
-import { AccountLifecyclePanel, AnalyticsPanel, CustomersPanel, InventoryAdjustmentPanel, InventoryMovementsPanel, InventoryStatusPanel, IntegrationManagementPanel, MarketingPanel, MemberRolesPanel, PaymentLinksPanel, PayoutsPanel, PosPanel, ReceiptsPanel, ReviewAutomationPanel, SettingsPanel, TransactionPanel, WebsitePanel, KitchenPanel } from './ClientAdminV3Panels'
+import { AccountLifecyclePanel, AccountingDownloads, CustomersPanel, InventoryAdjustmentPanel, InventoryMovementsPanel, InventoryStatusPanel, IntegrationManagementPanel, MarketingPanel, MemberRolesPanel, PaymentLinksPanel, PayoutsPanel, PosPanel, ReceiptsPanel, ReviewAutomationPanel, SettingsPanel, TransactionPanel, WebsitePanel, KitchenPanel } from './ClientAdminV3Panels'
 import BusinessControlCenter from './BusinessControlCenter'
 import TeamEditor from './ProfessionalEditor'
 import EmployeeWorkspace from './EmployeeWorkspace'
@@ -477,7 +478,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
       {tab==='messages'&&!practice&&membership?.role==='owner'&&<MarketplaceChat initialThread={customerThread?.siteId===site.siteId?customerThread.id:undefined} key={'chat-'+site.siteId+'-'+user.id} siteId={site.siteId} lang={lang}/>}
       {tab==='reviews'&&!practice&&membership?.role==='owner'&&<ExperienceReviews key={site.siteId} siteId={site.siteId} es={lang==='es'}/>}
       {tab==='marketing'&&<>{!practice&&membership?.role==='owner'&&<PromotionEditor key={site.siteId} siteId={site.siteId} items={site.catalog||[]} es={lang==='es'}/>}<MarketingPanel site={site} lang={lang}/><ReviewAutomationPanel site={site} lang={lang} onSave={save} busy={busy}/></>}
-      {tab==='analytics'&&<>{['owner','admin'].includes(membership?.role)&&<BusinessAccountingPanel canSchedule={!practice&&membership?.role==='owner'} key={site.siteId} timeZone={site.settings?.timezone||'America/Puerto_Rico'} siteId={site.siteId} employees={site.employees} catalog={site.catalog} canExport={!practice} lang={lang} initialMode="expense"/>}<AnalyticsPanel commerce={commerce} lang={lang} siteId={site.siteId} stripeConnected={Boolean(site.paymentRules?.methods?.stripe&&site.paymentRules?.stripeConnectedAccountId)}/></>}
+      {tab==='analytics'&&<><BusinessAnalytics key={'analytics-'+site.siteId} siteId={site.siteId} lang={lang} timeZone={site.settings?.timezone||'America/Puerto_Rico'}/>{['owner','admin'].includes(membership?.role)&&<BusinessAccountingPanel canSchedule={!practice&&membership?.role==='owner'} key={site.siteId} timeZone={site.settings?.timezone||'America/Puerto_Rico'} siteId={site.siteId} employees={site.employees} catalog={site.catalog} canExport={!practice} lang={lang} initialMode="expense"/>}<AccountingDownloads lang={lang} siteId={site.siteId} stripeConnected={Boolean(site.paymentRules?.methods?.stripe&&site.paymentRules?.stripeConnectedAccountId)}/></>}
       {tab==='integrations'&&(practice?<PracticeSensitivePanel kind="integrations" lang={lang}/>:<>{membership?.role==='owner'&&<ChatgptConnection key={site.siteId} siteId={site.siteId} lang={lang}/>}<CalendarPanel site={site} setSite={setSite} lang={lang} calendars={calendars} configured={googleConfigured} onSave={()=>save('employees',site.employees)} busy={busy}/><IntegrationManagementPanel site={site} setSite={setSite} lang={lang} membership={membership}/></>)}
       {tab==='settings'&&<>{!practice&&membership?.role==='owner'&&<MarketplaceAdvertising key={'ads-'+site.siteId} siteId={site.siteId} slug={site.slug} lang={lang}/>} {!practice&&membership?.role==='owner'&&<ContentClaimsConsole key={'claims-'+site.siteId} siteId={site.siteId} lang={lang}/>}<PosOperationsSettings key={'pos-settings-'+site.siteId} site={site} lang={lang} onChange={setOperations}/><KioskSettings key={'kiosk-'+site.siteId} site={site} lang={lang}/><SettingsPanel site={site} lang={lang} onSave={save} busy={busy}/>{!practice&&<AccountLifecyclePanel site={site} lang={lang} membership={membership} onPageDeleted={async()=>{setSite(null);setSites([]);await loadSites()}} onAccountDeleted={async()=>{await logout();setUser(null);setSite(null);setSites([])}}/>}</>}
       {tab==='billing'&&(practice?<PracticeSensitivePanel kind="billing" lang={lang}/>:<BillingPanel site={site} billing={billing} lang={lang} busy={busy} setBusy={setBusy} setError={setError}/>)}

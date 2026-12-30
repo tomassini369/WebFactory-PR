@@ -1,5 +1,6 @@
 import {posCapabilities} from '../../netlify/lib/pos-capabilities.mjs'
 import {validatePublicSiteSlug} from '../../netlify/lib/client-site-slug.mjs'
+import {businessAnalytics} from '../../shared/business-analytics.mjs'
 import {accountingReport} from '../../netlify/lib/business-accounting.mjs'
 // This adapter has no network fallback, credentials, tenant records or SDKs.
 // It services only a finite set of practice actions against its own fixture.
@@ -123,6 +124,10 @@ export function createPracticeRuntime(options) {
     state.confirmedOperationIds.push(body.operationId);state.events.push({id:crypto.randomUUID(),action:body.action,at:timestamp(),employeeId:'practice-employee'});emit('workforce.'+body.action)
    }
    return workforceView()
+  }
+  if(name==='client-analytics'){
+   requireCapability('analytics');if(writing)throw fail('Not available in practice. / No disponible en práctica.',405)
+   return {ok:true,report:businessAnalytics([...state.orders,...state.bookings],{from:query.get('from'),to:query.get('to'),timeZone:site.settings?.timezone,now:clock()})}
   }
   if(name==='client-business-accounting'){
    if(!accountingRoles.has(role))throw fail('Accounting permission required. / Requiere permiso de contabilidad.',403)

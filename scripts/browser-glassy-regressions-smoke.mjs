@@ -1,3 +1,4 @@
+import {businessAnalytics} from '../shared/business-analytics.mjs'
 import './qa-report-error.mjs'
 import {measureReadingPixels} from './qa-neutral-reading.mjs'
 import {renderBusinessQr} from '../netlify/lib/business-qr-image.mjs'
@@ -30,6 +31,7 @@ async function intercept(page){await page.route('**/.netlify/functions/**',async
  if(req.method()!=='GET'&&name!=='portal-session')throw Error('Unexpected operational mutation '+name)
  let data={ok:true,records:[],customers:[],receipts:[],movements:[],adjustments:[],analytics:{},offers:[],campaigns:[],claims:[],cases:[],reviews:[]}
  if(name==='portal-session')data={ok:true,user}
+ if(name==='client-analytics')data={ok:true,report:businessAnalytics([],{from:url.searchParams.get('from'),to:url.searchParams.get('to')})}
  if(name==='client-admin')data=url.searchParams.has('siteId')?{ok:true,site,membership:{role,capabilities:siteRoleCapabilities(role)},posOperations:{cashierEnabled:true,displayEnabled:true,profile:'auto',revision:0}}:{ok:true,sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]}
  if(name==='client-v3-admin'&&url.searchParams.get('collection')==='customers')data={ok:true,records:[{customerId:'qa-customer',name:'Isolated customer QA',email:'fixture@example.invalid',totalSpent:5500,orderCount:1,bookingCount:0}]};
  if(name==='client-commerce-admin')data={ok:true,orders:[{transactionId:'qa-paid',kind:'order',amountTotal:5500,paymentStatus:'paid',status:'confirmed',createdAt:new Date().toISOString(),customer:{name:'Isolated fixture'}}],bookings:[]}

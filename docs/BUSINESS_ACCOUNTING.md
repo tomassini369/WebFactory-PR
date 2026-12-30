@@ -30,3 +30,14 @@ The ledger is never added to a public employee/site response. Existing full tena
 Limits: 5,000 ledger entries / 2 MiB, 10,000 source commerce records and a bounded read duration. Exceeding a limit fails explicitly; no partial report is represented as complete. Exports are non-transactional snapshots of current records. This release does not archive or purge financial history.
 
 Validation: domain tests cover rates, approvals, partial payments, corrections, duplicate requests, dates, costs and refunds. HTTP boundary tests cover owner-only authorization, origin checks, tenant scope, pagination and conditional writes. The isolated design preview shows explicitly labeled sample wage metrics; preview writes remain disabled.
+
+## Business results · December 30, 2026
+
+`client-analytics` (GET, `analytics` capability, up to 366 days) reads the same full history as accounting and fails instead of returning a partial total. The rules live in `shared/business-analytics.mjs`:
+
+- Net sales are payments less refunds, including taxes and tips, dated by payment in the business time zone. A refund lowers its original sale. Accounting's estimated revenue excludes taxes and tips, so both figures can differ.
+- The comparison is the period of equal length just before. When the period includes today, its last day is compared up to the same time.
+- Appointments are counted by appointment date. The amount not collected is the appointment price less what was kept. It is an estimate, not a debt.
+- Customers are recognized by email, or phone without one, across the full history. Contact details are used on the server only and never returned.
+- Split payments appear under each method with their share. Other currencies are left out and reported.
+- Each figure opens the records behind it.
