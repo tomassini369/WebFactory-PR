@@ -357,6 +357,4 @@ html .mk-root.mk-profile-exploration .mk-feed-search .mk-more-filters>summary>:i
 html .mk-root.mk-profile-exploration .mk-explore-header .mk-feed-search .mk-filter-panel{gap:10px;max-height:var(--mk-filter-room,60dvh)}
 .mk-profile-exploration .mk-filter-panel .mk-filter-selects{grid-template-columns:minmax(0,1fr)}
 .mk-profile-exploration .mk-filter-panel .wf-service-modes{padding:0}
-.mk-profile-exploration .wf-map-inline-slot .wf-map-tools button{justify-content:center;width:46px;height:46px;padding:0}
-.mk-profile-exploration .wf-map-inline-slot .wf-map-tools button>span{display:none}
 @media(max-width:767px){html .mk-root.mk-profile-exploration .mk-filters-word{display:none}}

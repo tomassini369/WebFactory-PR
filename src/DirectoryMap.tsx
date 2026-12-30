@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Truck,Globe,Maximize2,Minimize2,Megaphone,Store,List,X,LocateFixed,Ship} from 'lucide-react'
-import type {Map as MapInstance,Marker as MarkerInstance,GeoJSONSource} from 'maplibre-gl'
+import type {Map as MapInstance,Marker as MarkerInstance,Popup as PopupInstance,GeoJSONSource} from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import {useWebFactoryTheme} from './theme'
 import {validPuertoRicoPoint,groupPublicPins} from '../shared/navigation-destinations.mjs'
@@ -14,7 +14,7 @@ import {MapRoutePanel,TerminalPanel} from './MapRoutePanel'
 import './directory-map.css'
 
 type Pin={key:string;row:ExploreRow;location:ExploreLocation;lat:number;lng:number}
-type MapRuntime={map:MapInstance;refreshPins:()=>void;syncGps:()=>void;syncRoute:()=>void;resize:()=>void}
+type MapRuntime={map:MapInstance;refreshPins:()=>void;syncGps:()=>void;syncRoute:()=>void;resize:()=>void;showCard:(pin:Pin|null)=>void}
 const source='wf-directory-points',cluster='wf-directory-clusters',leaves='wf-directory-unclustered'
 const iconPath={store:'M3 9l2-5h14l2 5v3a3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-4-2V9m2 5v7h14v-7m-9 7v-5h4v5',ad:'M3 11v3h4l10 5V5L7 10H3v1m4 3 2 6h3l-2-5m10-5 2-2m-2 7 2 2'}
 export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,coverage}:{coverage?:ExploreRow;rows:ExploreRow[];lang:'en'|'es';nearby?:boolean;nearbyControl?:NearbyDiscovery}){
@@ -23,6 +23,8 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
  // A stable portal host moves between the inline slot and the native modal.
  // MapLibre and its canvas remain mounted; no duplicate map, tiles or camera.
  const [host]=useState(()=>document.createElement('div'))
+ // MapLibre keeps this element over the chosen pin; React draws the business card inside it.
+ const [cardHost]=useState(()=>document.createElement('div'))
  const [expanded,setExpanded]=useState(false)
  const [routePanel,setRoutePanel]=useState(false),[routeStage,setRouteStage]=useState(0),[terminal,setTerminal]=useState<FerryTerminal|null>(null)
  useLayoutEffect(()=>{inlineHost.current?.appendChild(host);return()=>host.remove()},[host])
@@ -38,7 +40,7 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
  function collapseMap(selectedMarker=false,keyboard=false){
   const wasExpanded=dialog.current?.open
   if(wasExpanded){restoreMap();dialog.current?.close()}
-  if(selectedMarker&&wasExpanded)requestAnimationFrame(()=>{if(keyboard)card.current?.querySelector<HTMLElement>('.wf-explore-primary')?.focus({preventScroll:true});else card.current?.focus({preventScroll:true});card.current?.scrollIntoView({block:'nearest',behavior:'instant'})})
+  if(selectedMarker&&wasExpanded)requestAnimationFrame(()=>{if(keyboard)card.current?.querySelector<HTMLElement>('.wf-explore-primary')?.focus({preventScroll:true});else card.current?.focus({preventScroll:true});inlineHost.current?.scrollIntoView({block:'nearest',behavior:'instant'})})
   else if(wasExpanded)requestAnimationFrame(()=>expandButton.current?.focus({preventScroll:true}))
  }
  const runtime=useRef<MapRuntime|null>(null)
@@ -67,7 +69,7 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
       if(!seenPins.has(key)){face.dataset.arriving='true';seenPins.add(key)}
       return face
   }
-  let userMarker:MarkerInstance|undefined
+  let userMarker:MarkerInstance|undefined,popup:PopupInstance|undefined
   const ferryMarkers=new Map<string,MarkerInstance>()
   setStatus('loading');setSelected(key=>currentPins.current.some(pin=>pin.key===key)?key:null)
   const timeout=window.setTimeout(()=>{if(active)setStatus(s=>s==='loading'?'error':s)},15000)
@@ -76,8 +78,9 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
    lib.setWorkerUrl(workerUrl)
    try{map=new lib.Map({container:target,style:'https://tiles.openfreemap.org/styles/'+(theme==='dark'?'fiord':'bright'),center:[-66.45,18.22],zoom:8,cooperativeGestures:false,attributionControl:false,locale:es?{'NavigationControl.ZoomIn':'Acercar','NavigationControl.ZoomOut':'Alejar','AttributionControl.ToggleAttribution':'Atribución del mapa'}:undefined,renderWorldCopies:false})}catch(error){if(active)setStatus(error instanceof Error&&error.name==='GPUInitializationError'?'gpu':'error');return}
    const current=map
-   current.addControl(new lib.NavigationControl({showCompass:false}),'top-right')
+   // Bottom corners stack upwards: attribution first keeps it on the edge, with zoom above it.
    current.addControl(new lib.AttributionControl({compact:false}),'bottom-right')
+   current.addControl(new lib.NavigationControl({showCompass:false}),'bottom-right')
    let groups=groupPublicPins(currentPins.current),byKey=new Map(groups.map(group=>[group.key,group]))
    const features=()=>({type:'FeatureCollection' as const,features:groups.map(p=>({type:'Feature' as const,properties:{key:p.key,listing_count:p.pins.length},geometry:{type:'Point' as const,coordinates:[p.lng,p.lat]}}))})
    const padding=()=>Math.min(48,Math.floor(Math.min(target.clientWidth,target.clientHeight)/4))
@@ -149,7 +152,19 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
     }
     if(!currentGps.current)fitListings()
    }
-   runtime.current={map:current,refreshPins,syncGps,syncRoute,resize:()=>{current.resize();if(currentGps.current)fitGps()}}
+   function showCard(pin:Pin|null){
+    if(!pin){popup?.remove();popup=undefined;return}
+    popup??=new lib.Popup({anchor:'bottom',offset:[0,-64],closeButton:false,closeOnClick:false,focusAfterOpen:false,maxWidth:'none',className:'wf-map-popup'}).setDOMContent(cardHost)
+    popup.setLngLat([pin.lng,pin.lat])
+    if(!popup.isOpen())popup.addTo(current)
+    // Center pin and card together in the space left by List/Map above and the controls at the right.
+    const box=target.getBoundingClientRect(),row=target.closest('.wf-explore-results')?.querySelector('.mk-results-row')?.getBoundingClientRect()
+    const beside=!row||row.right-box.left+8<(box.width-cardHost.offsetWidth)/2
+    const top=beside?10:Math.max(10,Math.min(row.bottom-box.top+8,box.height*.4))
+    const need=cardHost.offsetHeight+64,y=Math.min(box.height-22,top+need+Math.max(0,(box.height-60-top-need)/2))
+    current.easeTo({center:[pin.lng,pin.lat],offset:[box.width<420?-28:0,y-box.height/2],duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:350})
+   }
+   runtime.current={map:current,refreshPins,syncGps,syncRoute,showCard,resize:()=>{current.resize();if(currentGps.current)fitGps()}}
    syncGps()
    current.once('load',()=>{
     if(!active)return
@@ -178,7 +193,7 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
       if(!group||!pin||shown.has(key))continue
       shown.add(key)
       if(markers.has(key))continue
-      const button=document.createElement('button');button.type='button';button.className='wf-directory-pin';button.dataset.sponsored=String(group.pins.every(p=>p.row.sponsored));button.dataset.grouped=String(group.pins.length>1)
+      const button=document.createElement('button');button.type='button';button.className='wf-directory-pin';button.dataset.pin=pin.key;button.dataset.sponsored=String(group.pins.every(p=>p.row.sponsored));button.dataset.grouped=String(group.pins.length>1)
       button.setAttribute('aria-label',group.pins.length>1?(es?group.pins.length+' resultados en esta ubicación':group.pins.length+' results at this location'):pin.row.name+' · '+(pin.location.name||pin.location.address))
       const face=pinFace(key)
       if(group.pins.length>1)face.textContent=String(group.pins.length)
@@ -201,19 +216,20 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
     syncGps();syncRoute();setStatus('ready');window.clearTimeout(timeout)
    })
   }).catch(()=>{if(active)setStatus('error')})
-  return()=>{active=false;runtime.current=null;window.clearTimeout(timeout);userMarker?.remove();for(const marker of ferryMarkers.values())marker.remove();for(const marker of markers.values())marker.remove();map?.remove()}
+  return()=>{active=false;runtime.current=null;window.clearTimeout(timeout);popup?.remove();userMarker?.remove();for(const marker of ferryMarkers.values())marker.remove();for(const marker of markers.values())marker.remove();map?.remove()}
  },[theme,lang])
  useEffect(()=>{setSelected(key=>currentPins.current.some(pin=>pin.key===key)?key:null);runtime.current?.refreshPins()},[dataKey])
  useEffect(()=>{setSelected(null);setRoutePanel(false);setTerminal(null);runtime.current?.syncGps()},[gpsKey])
  useEffect(()=>{runtime.current?.syncRoute()},[itinerary])
- // The card takes the bottom of the map: bring the chosen place back to the middle of what is left.
- useEffect(()=>{
-  const map=runtime.current?.map
-  if(!map||!routeTarget||expanded||gpsKey)return
-  const frame=requestAnimationFrame(()=>{map.resize();map.easeTo({center:[routeTarget.lng,routeTarget.lat],offset:[0,50],duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:350})})
-  return()=>cancelAnimationFrame(frame)
- },[selected,expanded])
  useLayoutEffect(()=>{const frame=requestAnimationFrame(()=>runtime.current?.resize());return()=>cancelAnimationFrame(frame)},[expanded,routePanel,terminal,selected])
+ // After the resize above, so the chosen place and its card are what stays on screen.
+ useLayoutEffect(()=>{
+  const pin=expanded||status!=='ready'?null:routeTarget
+  if(!pin){runtime.current?.showCard(null);return}
+  const frame=requestAnimationFrame(()=>runtime.current?.showCard(pin))
+  return()=>cancelAnimationFrame(frame)
+ },[routeTarget?.key,routeTarget?.lat,routeTarget?.lng,expanded,status,gpsKey])
+ function closeCard(){const pin=activePin;setSelected(null);if(pin)[...container.current?.querySelectorAll<HTMLElement>('.wf-directory-pin')||[]].find(button=>button.dataset.pin===pin.key)?.focus({preventScroll:true})}
  const towns=coverage?.serviceMunicipalities||[]
  const areaKey=JSON.stringify([coverage?.key,coverage?.serviceMode,towns])
  const online=coverage?.serviceMode==='online'
@@ -257,8 +273,11 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
     {expanded&&status!=='ready'&&<p role="status" className="wf-map-expanded-notice">{status==='loading'?(es?'Cargando mapa…':'Loading map…'):(es?'Mapa no disponible. Reduce el mapa para ver las ubicaciones.':'Map unavailable. Minimize the map to see locations.')}</p>}
    </div>,host)}
    {status!=='ready'&&<p role="status">{status==='loading'?(es?'Cargando mapa…':'Loading map…'):status==='gpu'?(es?'El navegador no admite los gráficos del mapa. Usa las ubicaciones disponibles.':'This browser cannot render map graphics. Use the available locations.'):(es?'El mapa no está disponible. Usa las ubicaciones disponibles.':'Map unavailable. Use the available locations.')}</p>}
-   {alternatives.length>1&&<div className="wf-map-alternatives" role="group" aria-label={es?"Resultados en esta ubicación":"Results at this location"}>{alternatives.map(pin=><button type="button" key={pin.key} aria-pressed={activePin?.key===pin.key} onClick={()=>setSelected(pin.key)}>{pin.row.sponsored?<Megaphone size={15}/>:<Store size={15}/>}<span>{pin.row.name}{pin.row.sponsored?(es?" · Patrocinado":" · Sponsored"):""}</span></button>)}</div>}
-   {activePin&&!expanded&&<div ref={card} className="wf-map-selected" tabIndex={-1} aria-label={es?'Negocio seleccionado':'Selected listing'}><ExploreCard row={activePin.row} lang={lang} location={activePin.location} selected viaFerry={itinerary?.maritime} onStartNavigation={itinerary?startNavigation:undefined}/></div>}
+   {activePin&&!expanded&&createPortal(<div ref={card} className="wf-map-selected wf-map-floating" role="group" tabIndex={-1} aria-label={es?'Negocio seleccionado':'Selected listing'} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();closeCard()}}}>
+    <button type="button" className="wf-map-card-close" onClick={closeCard} aria-label={es?'Cerrar ficha':'Close card'}><X size={18} aria-hidden="true"/></button>
+    <ExploreCard row={activePin.row} lang={lang} location={activePin.location} selected viaFerry={itinerary?.maritime} onStartNavigation={itinerary?startNavigation:undefined}/>
+    {alternatives.length>1&&<div className="wf-map-alternatives" role="group" aria-label={es?"Resultados en esta ubicación":"Results at this location"}>{alternatives.map(pin=><button type="button" key={pin.key} aria-pressed={activePin.key===pin.key} onClick={()=>setSelected(pin.key)}>{pin.row.sponsored?<Megaphone size={15}/>:<Store size={15}/>}<span>{pin.row.name}{pin.row.sponsored?(es?" · Patrocinado":" · Sponsored"):""}</span></button>)}</div>}
+   </div>,cardHost)}
    {coverageCard&&!expanded&&<div className="wf-map-selected wf-coverage-card">{coverageCard}</div>}
    {!coverage&&!pins.length&&<p role="status">{nearby?(es?'No hay ubicaciones publicadas dentro del radio seleccionado.':'No published locations within the selected radius.'):(es?'Aún no hay ubicaciones con coordenadas publicadas para esta búsqueda.':'No published coordinates for this search yet.')}</p>}
   </div>
