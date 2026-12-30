@@ -1,5 +1,5 @@
 import {assertPosLocation} from "../lib/commercial-access.mjs";
-import { requirePosAdjustments } from '../lib/pos-permissions.mjs';
+import { requirePosAdjustments, saleProfessional } from '../lib/pos-permissions.mjs';
 import { requireCashierPos } from '../lib/pos-operations.mjs';
 import crypto from "node:crypto";
 import { withBookingLock } from "../lib/booking-lock.mjs";
@@ -19,6 +19,7 @@ export function createIdempotentPosSaleHandler({ authorize = requireSiteCapabili
     assertPosLocation(site,membership,payload);
     if (!['owner','admin'].includes(membership?.role) && membership?.permissions?.collect !== true) throw Object.assign(new Error('Collection permission required / Se requiere permiso de cobro.'),{status:403});
     requirePosAdjustments(membership,payload);
+    saleProfessional(site,membership,payload);
     const saleAttemptId=cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,"");
     if(saleAttemptId.length<8) throw Object.assign(new Error("A valid sale attempt ID is required."),{status:400});
 
@@ -26,7 +27,7 @@ export function createIdempotentPosSaleHandler({ authorize = requireSiteCapabili
     const key=markerKey(site.siteId,saleAttemptId);
     return await withBookingLock(store, `locks/pos-attempt/${site.siteId}/${saleAttemptId}`, async()=>{
     const fingerprint=crypto.createHash("sha256").update(JSON.stringify({items:payload.items,customer:payload.customer,discountCents:payload.discountCents,tipCents:payload.tipCents,paymentMethod:payload.paymentMethod,
-        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {})})).digest("hex");
+        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{})})).digest("hex");
     const existing=await store.get(key,{type:"json"});
     if(existing && !['owner','admin'].includes(membership?.role) && existing.actorId !== user.id)throw Object.assign(new Error('Sale attempt belongs to another operator.'),{status:403});
     if(existing?.fingerprint&&existing.fingerprint!==fingerprint)throw Object.assign(new Error("Use a new attempt ID for a changed sale."),{status:409});

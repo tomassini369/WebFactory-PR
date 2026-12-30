@@ -2,6 +2,7 @@ import './qa-report-error.mjs'
 import {measureReadingPixels} from './qa-neutral-reading.mjs'
 import {commercialCapabilities,employeeSiteView} from '../netlify/lib/commercial-access.mjs'
 import {selectPortalSection,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
+import {settledReads} from './qa-settled-reads.mjs'
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {preview} from 'vite';
@@ -40,11 +41,7 @@ async function setup(){
   if(name==='client-pos-attempt-status')data={ok:true,status:'completed',transactionId:'txn-fixture',receiptId:'receipt-fixture'};
   await route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
  });
- // WebKit reports a read cut off by a reload as a page error, so leave only once reads have settled.
- const reads=new Set(),isRead=request=>request.url().includes('/.netlify/functions/');let changed=Date.now();
- page.on('request',request=>{if(isRead(request)){reads.add(request);changed=Date.now()}});
- for(const event of ['requestfinished','requestfailed'])page.on(event,request=>{if(reads.delete(request))changed=Date.now()});
- const settled=async()=>{const end=Date.now()+15000;while(reads.size||Date.now()-changed<250){assert(Date.now()<end,'Portal reads never settled: '+[...reads].map(request=>request.url()).join());await page.waitForTimeout(50)}};
+ const settled=settledReads(page);
  const goto=async path=>{await settled();return page.goto(root+path,{waitUntil:process.env.QA_ORIGIN?'domcontentloaded':'load'})};
  const nav=name=>selectPortalSection(page,name);
  const open=async()=>{await goto('/client-admin');await page.locator('.gd-client-dashboard').waitFor()};

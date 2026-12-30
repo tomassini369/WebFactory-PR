@@ -1,6 +1,7 @@
 // One set of rules for the business results screen. Amounts are payments less
 // refunds in USD cents, dated by payment in the business time zone. Bookings
 // are counted by appointment date. Every figure can be rebuilt from its rows.
+import {teamBookingId} from './team-booking.mjs'
 const PAID=['paid','paid_in_person','partially_refunded','refunded']
 export const NOT_BOOKED=['failed','expired','pending','payment_pending','reservation_pending']
 const DAY=864e5
@@ -79,14 +80,39 @@ function buckets(from,to,sales) {
   return {unit,points}
 }
 
-export function businessAnalytics(records,{from,to,timeZone='America/Puerto_Rico',now=Date.now()}) {
+/** Sales and appointments of each person. An assignment written by the Owner goes before the saved one. */
+function teamOf({employees=[],members=[],ledger}) {
+  const entries=ledger?.entries||[],voided=new Set(entries.filter(entry=>entry.type==='void').map(entry=>entry.targetId))
+  const written=new Map(entries.filter(entry=>entry.type==='allocation'&&!voided.has(entry.id)).map(entry=>[entry.transactionId,entry]))
+  const known=new Set(employees.map(person=>person.id)),logins=new Map(members.filter(member=>known.has(member.employeeId)).map(member=>[String(member.email||'').toLowerCase(),member.employeeId]))
+  const row=record=>{
+    const own=written.get(record.transactionId),entry=own||written.get(record.bookingTransactionId),saved=record.employeeId===teamBookingId?'':record.employeeId||''
+    const employee=entry?.employeeId||saved
+    // Whoever charged is only offered as an answer: that person may not have attended.
+    return {employee,allocation:own?.id||'',...(employee?{}:{suggested:logins.get(String(record.createdBy||'').toLowerCase())||'',what:(record.items||[]).map(item=>item.name).filter(Boolean).slice(0,3).join(', ').slice(0,160)})}
+  }
+  const report=(sales,prior,dated)=>{
+    const ids=[...new Set([...employees.filter(person=>person.active!==false).map(person=>person.id),...sales.map(item=>item.employee),...dated.map(item=>item.employee)])].filter(Boolean)
+    const count=(id,state)=>dated.filter(item=>item.employee===id&&item.state===state).length
+    const people=ids.map(id=>{
+      const own=sales.filter(item=>item.employee===id),person=employees.find(item=>item.id===id)
+      return {id,name:person?.name||person?.nameEs||person?.nameEn||entries.find(entry=>entry.employeeId===id)?.employeeName||'',active:Boolean(person)&&person.active!==false,netCents:add(own,'netCents'),tipCents:add(own,'tipCents'),
+        count:own.filter(item=>item.netCents>0).length,previousCents:add(prior.filter(item=>item.employee===id),'netCents'),completed:count(id,'completed'),noShow:count(id,'no_show')}
+    }).sort((a,b)=>b.netCents-a.netCents||b.completed-a.completed||a.name.localeCompare(b.name))
+    const open=sales.filter(item=>!item.employee&&item.netCents>0)
+    return {revision:ledger?.revision||0,people,unassigned:{netCents:add(open,'netCents'),count:open.length}}
+  }
+  return {row,report}
+}
+
+export function businessAnalytics(records,{from,to,timeZone='America/Puerto_Rico',now=Date.now(),team:staff=null}) {
   validDay(from);validDay(to)
   if(from>to)throw fail('The start date must come first. / La fecha inicial debe ir primero.')
   const length=daysBetween(from,to)
   if(length>MAX_DAYS)throw fail('Choose up to one year. / Elige hasta un año.')
   const clock=localClock(timeZone),current=clock(now),unique=[...new Map(records.map(record=>[record.transactionId,record])).values()]
   const usd=unique.filter(record=>(record.currency||'usd').toLowerCase()==='usd')
-  const known=new Map(),sales=[],bookings=[]
+  const known=new Map(),sales=[],bookings=[],team=staff&&teamOf(staff)
   const seen=(who,day)=>{if(who&&(!known.has(who)||day<known.get(who)))known.set(who,day)}
   for(const record of usd) {
     const who=identity(record.customer),name=record.customer?.name||'',value=amounts(record),paidAt=record.paidAt||record.createdAt,paid=value&&clock(paidAt)
@@ -94,14 +120,15 @@ export function businessAnalytics(records,{from,to,timeZone='America/Puerto_Rico
       seen(who,paid.day)
       const booking=record.kind==='booking'||record.source==='booking_balance'
       sales.push({id:record.transactionId,kind:booking?'booking':'order',name,who,at:paidAt,...paid,grossCents:value.gross,refundCents:value.refund,netCents:value.net,
-        methods:byMethod(record,value.gross,value.net),link:record.source==='payment_link',balance:record.source==='booking_balance',items:record.items||[]})
+        methods:byMethod(record,value.gross,value.net),link:record.source==='payment_link',balance:record.source==='booking_balance',items:record.items||[],
+        ...(team?{...team.row(record),tipCents:value.gross?Math.min(value.net,Math.round(cents(record.tip)*value.net/value.gross)):0}:{})})
     }
     const start=record.kind==='booking'&&!NOT_BOOKED.includes(record.status)&&clock(record.start)
     if(start) {
       const state=record.status==='cancelled'||record.status==='canceled'?'cancelled':record.status==='no_show'||record.noShowAt?'no_show':record.status==='completed'||record.completedAt?'completed':record.status==='refunded'?'cancelled':Date.parse(record.start)>now?'upcoming':'open'
       if(state==='completed')seen(who,start.day)
       bookings.push({id:record.transactionId,kind:'booking',name,who,at:record.start,...start,state,
-        lostCents:['cancelled','no_show'].includes(state)?Math.max(0,(cents(record.bookingTotalCents)||cents(record.amountTotal))-(value?.net||0)):0})
+        lostCents:['cancelled','no_show'].includes(state)?Math.max(0,(cents(record.bookingTotalCents)||cents(record.amountTotal))-(value?.net||0)):0,...(team?{employee:team.row(record).employee}:{})})
     }
   }
   const within=(rows,start,end)=>rows.filter(row=>row.day>=start&&row.day<=end)
@@ -134,6 +161,7 @@ export function businessAnalytics(records,{from,to,timeZone='America/Puerto_Rico
     methods:Object.fromEntries(METHODS.map(key=>[key,selected.reduce((total,row)=>total+row.methods[key],0)])),
     channels:{orders:add(selected.filter(row=>row.kind==='order'),'netCents'),bookings:add(selected.filter(row=>row.kind==='booking'),'netCents'),links:paying.filter(row=>row.link).length},
     items:[...items.values()].sort((a,b)=>b.netCents-a.netCents).slice(0,5),
+    ...(team?{team:team.report(selected,prior,dated)}:{}),
     sales:selected.map(publicRow),appointments:dated.map(publicRow),
   }
 }

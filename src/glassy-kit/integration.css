@@ -524,7 +524,7 @@ html body #root .gd-root .wf-original-workspace .gd-content .ca-booking-calendar
   font-weight: 600;
 }
 html body #root .gd-root .wf-original-workspace .gd-content .wf-an-periods button { padding-inline: 6px !important; }
-html body #root .gd-root .wf-original-workspace .gd-content :is(.wf-an-periods button, .wf-an-see, .wf-an-dates button, .wf-cash button, .ca-marketing article button, .wf-openings button, .wf-away button, .wf-restock button, .wf-money button) {
+html body #root .gd-root .wf-original-workspace .gd-content :is(.wf-an-periods button, .wf-an-see, .wf-an-dates button, .wf-cash button, .ca-marketing article button, .wf-openings button, .wf-away button, .wf-restock button, .wf-money button, .wf-team-open button) {
   min-height: max(45px, calc(45px / var(--ui-scale, 1)));
 }
 html body #root .gd-root .wf-original-workspace .gd-content .wf-an-periods button[aria-pressed="true"] {

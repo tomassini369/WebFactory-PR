@@ -3,7 +3,7 @@ import {manualSplit} from '../lib/manual-split.mjs';
 import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
-import { requirePosAdjustments } from '../lib/pos-permissions.mjs';
+import { requirePosAdjustments, saleProfessional } from '../lib/pos-permissions.mjs';
 import { requireCashierPos } from '../lib/pos-operations.mjs';
 import { applyCustomerTransaction } from '../lib/customer-transactions.mjs';
 import { applyStockOperation,projectStockMovements } from '../lib/inventory-operations.mjs';
@@ -25,6 +25,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
     assertPosLocation(site,membership,payload);
     if (!['owner','admin'].includes(membership?.role) && membership?.permissions?.collect !== true) throw Object.assign(new Error('Collection permission required / Se requiere permiso de cobro.'),{status:403});
     requirePosAdjustments(membership,payload);
+    const employeeId=saleProfessional(site,membership,payload);
     await requireCashierPos(site.siteId, getStore());
     return await withBookingLock(clientCommerceStore(), `locks/commerce/${site.siteId}`, async () => {
     site = await getClientSite(site.siteId);
@@ -104,7 +105,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       inventoryProtocol:1,
       posAttemptId:cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,''),
       posAttemptFingerprint:crypto.createHash('sha256').update(JSON.stringify({items:payload.items,customer:payload.customer,discountCents:payload.discountCents,tipCents:payload.tipCents,paymentMethod:payload.paymentMethod,
-        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {})})).digest('hex'),
+        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{})})).digest('hex'),
       siteId: site.siteId,
       locationId:cleanText(payload.locationId,120),
       kind: "order",
@@ -126,7 +127,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       completedAt: now,
       createdAt: now,
       updatedAt: now,
-      createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
+      ...(employeeId?{employeeId}:{}),createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
     };
 
     if(site.kitchenRouting?.enabled===true){

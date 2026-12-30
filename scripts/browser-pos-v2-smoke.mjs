@@ -1,5 +1,6 @@
 import './qa-report-error.mjs'
 import {openPanelTools,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
+import {settledReads} from './qa-settled-reads.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
 import {createServer,preview} from 'vite'
@@ -39,12 +40,13 @@ try{
   await route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)})
  })
  const root=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
+ const settled=settledReads(page)
  const open=async()=>{
-  await page.goto(root+'/client-admin');await page.locator('.gd-client-dashboard').waitFor();
+  await settled();await page.goto(root+'/client-admin');await page.locator('.gd-client-dashboard').waitFor();
   await page.locator('.ca-mobile-menu-toggle').click();await page.locator('.gd-navigation').getByRole('button',{name:'POS',exact:true}).click();await page.locator('.pos-workspace').waitFor()
  }
  const tenantCanvases={light:new Set(),dark:new Set()}
- const fresh=async()=>{await page.goto(root);await page.evaluate(()=>sessionStorage.clear());await open()}
+ const fresh=async()=>{await settled();await page.goto(root);await page.evaluate(()=>sessionStorage.clear());await open()}
  for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of (process.env.QA_THEMES||'light,dark').split(','))for(const lang of (process.env.QA_LANGS||'es,en').split(',')){
   site.design.primary=['#0B1529','#126b43','#9b245c','#f0b429','#ffffff','#000000','#663399'][[320,375,390,430,768,1024,1440].indexOf(width)]||'#126b43'
   site.design.secondary=['#285fa6','#e4be5b','#ef4444','#22c55e','#ffffff','#000000','#777777'][[320,375,390,430,768,1024,1440].indexOf(width)]||'#777777'
@@ -81,7 +83,7 @@ try{
  assert.equal(tenantCanvases.dark.size,tenantCanvases.light.size,'One shared Glassy canvas in both themes')
  site.design.primary='invalid-color';await fresh();assert.equal(await page.locator('.pos-workspace').evaluate(el=>getComputedStyle(el).getPropertyValue('--pos-primary').trim()),'#0b1529');assert.equal(await page.locator('.gd-client-dashboard').evaluate(el=>getComputedStyle(el).getPropertyValue('--ca-pos-primary').trim()),'#0b1529');site.design.primary='#0B1529'
  role='employee';employeePos=true;await fresh();assert.equal(await page.locator('.pos-adjustments').count(),0);assert.equal(await page.locator('.pos-shortcuts button').count(),2)
- employeePos=false;role='employee';await page.goto(root+'/client-admin');await page.locator('.gd-client-dashboard').waitFor();await page.locator('.ca-mobile-menu-toggle').click();assert.equal(await page.locator('.gd-navigation').getByRole('button',{name:'POS',exact:true}).count(),0)
+ employeePos=false;role='employee';await settled();await page.goto(root+'/client-admin');await page.locator('.gd-client-dashboard').waitFor();await page.locator('.ca-mobile-menu-toggle').click();assert.equal(await page.locator('.gd-navigation').getByRole('button',{name:'POS',exact:true}).count(),0)
  role='owner';siteEmpty=true;await fresh();await page.locator('.pos-empty').waitFor();assert(await page.locator('.pos-primary').isDisabled());siteEmpty=false
  await fresh();await page.locator('.pos-product').first().click();page.on('dialog',dialog=>dialog.accept());scenario='lost';await page.locator('select').filter({has:page.locator('option[value="stripe_qr"]')}).selectOption('cash');await page.locator('.pos-primary').click();await page.getByRole('alert').filter({hasText:'Isolated lost response'}).waitFor();assert.equal(directCalls.length,1);assert(await page.locator('.pos-primary').isDisabled());assert(await page.locator('.pos-product').first().isDisabled())
  await page.getByRole('button',{name:/Retry same attempt|Reintentar el mismo intento/}).click();await page.waitForTimeout(250);assert.equal(directCalls.length,2);assert.deepEqual(directCalls[0],directCalls[1]);assert.equal(directCalls[0].items[0].quantity,1)

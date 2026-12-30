@@ -26,6 +26,7 @@ export default function MoneyFlow({siteId,lang,catalog,timeZone='America/Puerto_
       if(turn!==reads.current)return
       if(!Array.isArray(result.report?.months))throw new Error()
       setData({report:result.report,revision:result.revision})
+      return result.revision as number
     }catch(reason){if(turn===reads.current){setData(null);setError(reason instanceof Error&&reason.message||t('No se pudieron cargar los números.','The numbers could not be loaded.'))}}
   },[api,siteId,end])
   useEffect(()=>{setData(null);setError('');void read();return()=>{reads.current++}},[read])
@@ -42,11 +43,12 @@ export default function MoneyFlow({siteId,lang,catalog,timeZone='America/Puerto_
     if(attempt.current?.key!==key)attempt.current={key,id:fixedId||crypto.randomUUID()}
     setBusy(true);setError('');setNotice('')
     try {
-      await api('/.netlify/functions/client-business-accounting',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId,revision:data.revision,id:attempt.current.id,...value})})
+      const id=attempt.current.id,send=(revision:number)=>api('/.netlify/functions/client-business-accounting',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteId,revision,id,...value})})
+      // An assigned sale or another person may have changed the ledger first; the server checks this again.
+      try{await send(data.revision)}catch(reason){const latest=(reason as {status?:number})?.status===409?await read():undefined;if(latest===undefined)throw reason;await send(latest)}
       attempt.current=null;setNotice(done);onChange?.();await read();return true
     }catch(reason){
       setError(reason instanceof Error?reason.message:t('No se pudo guardar.','It could not be saved.'))
-      // Another person may have changed the ledger; the next try uses the latest one.
       await read();return false
     }finally{setBusy(false)}
   }

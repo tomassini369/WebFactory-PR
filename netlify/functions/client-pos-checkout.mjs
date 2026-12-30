@@ -2,7 +2,7 @@ import {qrSplit} from '../lib/manual-split.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
 import {verifyMerchantCapability} from '../lib/stripe-merchant-capability.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
-import { requirePosAdjustments } from '../lib/pos-permissions.mjs';
+import { requirePosAdjustments, saleProfessional } from '../lib/pos-permissions.mjs';
 import { requireCashierPos } from '../lib/pos-operations.mjs';
 import { clientCommerceStore } from '../lib/client-store.mjs';
 import { createReservedStripeCheckout } from '../lib/reserved-stripe-checkout.mjs';
@@ -27,6 +27,7 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
     const {site,user,membership}=await authorize(payload.siteId,"pos");
     assertPosLocation(site,membership,payload);
     requirePosAdjustments(membership,payload);
+    const employeeId=saleProfessional(site,membership,payload);
     await requireCashierPos(site.siteId, getStore());
     const requested=Array.isArray(payload.items)?payload.items.slice(0,50):[];
     if(!requested.length)throw Object.assign(new Error("Add at least one item to the sale."),{status:400});
@@ -91,7 +92,7 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
       items:items.map(({taxable,taxRateOverride,...item})=>item),
       subtotal,discounts:discount,tax,tip,amountTotal:total,currency:"usd",
       paymentStatus:"pending",status:"payment_pending",createdAt:now,updatedAt:now,
-      createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
+      ...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
     };
     const checkout=await createReservedStripeCheckout(site,record,params,{requestUrl:req.url,store:getStore(),buyerReceiptReturn:true});
     return Response.json({ok:true,transactionId,checkoutUrl:checkout.checkoutUrl},{headers:{'Cache-Control':'no-store'}});

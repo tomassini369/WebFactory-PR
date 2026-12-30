@@ -104,3 +104,16 @@ current one or in `end` (`YYYY-MM`). Rules live in `shared/money-flow.mjs`:
 - Expenses are written and corrected through the append-only ledger. Removing one keeps it in the history with a reason.
 - The live portal writes expenses only here. The accounting panel below keeps comparisons, downloads and summaries;
   practice mode keeps its short form.
+
+## Sales by professional
+
+Part of `client-analytics`, returned only to the Owner. Managers and employees receive the same report without it.
+
+- Appointments and their balances count for the professional of the appointment. A shared team agenda is nobody.
+- The register asks "¿Quién atendió?" and saves `employeeId` on the sale (cash, ATH, QR and Tap to Pay requests).
+  Nobody is assumed for the Owner. Employees may only write their own sales, checked on the server.
+- Older and online sales can be assigned with the existing `allocation` ledger entry, which goes before the saved
+  professional. Whoever charged is offered when their login is linked to a professional, and never written alone.
+- Amounts follow the results screen: payments less refunds, with taxes and tips. People plus "not assigned" always
+  add up to net sales. The accounting downloads leave out taxes and tips, so those figures are lower.
+- A stale ledger revision is read again and sent once more with the same identifier; the server repeats every check.
