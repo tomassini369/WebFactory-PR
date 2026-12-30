@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {appendEntry,accountingReport,emptyLedger} from '../netlify/lib/business-accounting.mjs'
+import {employeeSiteView} from '../netlify/lib/commercial-access.mjs'
 import {saleProfessional} from '../netlify/lib/pos-permissions.mjs'
 import {businessAnalytics} from '../shared/business-analytics.mjs'
 import {moneyFlow} from '../shared/money-flow.mjs'
@@ -19,8 +20,8 @@ const visit=(day,amountTotal,employeeId,extra={})=>sale(day,amountTotal,{kind:'b
 let browser
 try {
  browser=await chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:undefined)
- for(const [width,lang,theme,role] of [[320,'en','light','owner'],[390,'es','dark','owner'],[1440,'es','light','owner'],[390,'es','dark','employee']]) {
-  const es=lang==='es',membership=role==='owner'?{role}:{role,employeeId:'leo',capabilities:['overview','pos','collect','analytics'],permissions:{pos:true,collect:true}}
+ for(const [width,lang,theme,role] of [[320,'en','light','owner'],[390,'es','dark','owner'],[1440,'es','light','owner'],[390,'es','dark','employee'],[390,'es','light','reception']]) {
+  const es=lang==='es',membership=role==='owner'?{role}:{role:'employee',...(role==='employee'?{employeeId:'leo'}:{}),locationIds:[],capabilities:['overview','pos','collect','analytics'],permissions:{pos:true,collect:true}}
   const team=[{id:'ana',name:'Ana Rivera',active:true},{id:'leo',name:'Leo Díaz',active:true},{id:'sol',name:'Sol Vega',active:false}]
   const site={siteId:'team-fixture',slug:'team-fixture',status:'published',revision:1,business:{name:'Barbería QA',category:'Barbershop',phone:'787-555-0100',locations:[]},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[{id:'gel',type:'product',name:'Gel',nameEn:'Gel',nameEs:'Gel',price:12,active:true}],employees:team,hours:{},members:[{email:'leo@example.invalid',role:'employee',employeeId:'leo'}],settings:{locale:'es',timezone:zone,currency:'USD'},paymentRules:{methods:{}},features:{commerce:true,bookings:true},bookingRules:{},servicePlan:{tier:'standard'}}
   count=0
@@ -36,7 +37,7 @@ try {
    let json={ok:true,orders:[],bookings:[],configuration:[],policies:{},entries:[],records:[],customers:[],receipts:[],movements:[],adjustments:[],rows:[],threads:[],calendars:[],requests:[],jobs:[]},status=200
    if(name==='portal-session')json={ok:true,user:{id:'team-user',email:'team@example.invalid',mfa:{required:false,enrolled:true}}}
    if(name==='portal-profile')json={ok:true,profile:{name:'Fixture',phone:'',language:lang,theme},hasPhoto:false,revision:1,version:'x'}
-   if(name==='client-admin')json=query.has('siteId')?{ok:true,site:role==='owner'?site:{...site,employees:[team[1]],members:[]},membership}:{ok:true,sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]}
+   if(name==='client-admin')json=query.has('siteId')?{ok:true,site:role==='owner'?site:employeeSiteView(site,membership),membership}:{ok:true,sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]}
    if(name==='client-cash-register')json={ok:true,register:{manager:role==='owner',open:null,last:null,totals:null,outside:null}}
    if(name==='client-analytics')json={ok:true,report:businessAnalytics(records,{from:query.get('from'),to:query.get('to'),timeZone:zone,now,team:role==='owner'?{employees:team,members:site.members,ledger}:null})}
    if(name==='client-money-flow')json={ok:true,revision:ledger.revision,report:moneyFlow(records,ledger.entries,{end:query.get('end'),timeZone:zone,now})}
@@ -55,16 +56,16 @@ try {
   await selectPortalSection(page,'POS')
   const pos=page.locator('.pos-workspace'),who=pos.getByLabel(es?'¿Quién atendió?':'Who attended?')
   await pos.locator('.pos-product').first().click()
-  assert.equal(await who.inputValue(),role==='owner'?'':'leo','The Owner is never assumed; employees write their own sales')
-  assert.deepEqual(await who.locator('option').allInnerTexts(),[es?'Sin asignar':'Not assigned',...(role==='owner'?['Ana Rivera','Leo Díaz']:['Leo Díaz'])])
-  if(role==='owner')await who.selectOption('ana')
+  assert.equal(await who.inputValue(),role==='employee'?'leo':'','It starts on their own profile, or on nobody')
+  assert.deepEqual(await who.locator('option').allInnerTexts(),[es?'Sin asignar':'Not assigned','Ana Rivera','Leo Díaz'])
+  if(role!=='employee')await who.selectOption('ana')
   if(shots)await who.locator('xpath=ancestor::fieldset').screenshot({path:`${shots}/caja-${width}-${theme}-${role}.png`,style:'.gd-navigation{visibility:hidden}'})
   await pos.locator('.pos-order').getByRole('button',{name:es?/^(Cobrar|Registrar|Completar|Confirmar)/:/^(Charge|Record|Complete|Confirm)/}).click()
   await page.waitForFunction(()=>!document.querySelector('.pos-order-lines'))
-  assert.deepEqual(sold,[role==='owner'?'ana':'leo']);assert.equal(await who.inputValue(),role==='owner'?'':'leo','The next sale starts without the last person')
+  assert.deepEqual(sold,[role==='employee'?'leo':'ana']);assert.equal(await who.inputValue(),role==='employee'?'leo':'','The next sale starts without the last person')
   await selectPortalSection(page,es?'Resultados':'Business results')
   const panel=page.locator('.wf-team'),person=name=>panel.locator('.wf-an-bars li').filter({hasText:name}),open=panel.locator('.wf-team-open')
-  if(role==='employee') {
+  if(role!=='owner') {
    await page.locator('.wf-analytics').first().waitFor();await page.getByRole('heading',{name:'Métodos de pago'}).waitFor();assert.equal(await panel.count(),0)
    assert.deepEqual(errors,[]);console.log(`PASS sales by professional: ${width} ${lang} ${theme} ${role}`);await context.close();continue
   }

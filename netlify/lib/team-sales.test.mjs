@@ -4,6 +4,7 @@ import {businessAnalytics} from '../../shared/business-analytics.mjs'
 import {teamBookingId} from '../../shared/team-booking.mjs'
 import {createAnalyticsHandler} from '../functions/client-analytics.mjs'
 import {accountingReport,appendEntry,emptyLedger} from './business-accounting.mjs'
+import {employeeSiteView} from './commercial-access.mjs'
 import {saleProfessional} from './pos-permissions.mjs'
 
 const now=Date.parse('2026-12-30T16:00:00Z'),employees=[{id:'ana',name:'Ana'},{id:'leo',name:'Leo'},{id:'out',name:'Sol',active:false}]
@@ -42,9 +43,19 @@ test('only the Owner receives sales by person',async()=>{
   const other=await ask('manager');assert.equal(other.report.totals.netCents,1000);assert(!JSON.stringify(other).match(/"team"|employee|suggested|ana|leo/));assert.deepEqual(reads,['a/orders/1'])
   assert.equal((await ask('owner')).report.team.people[0].id,'ana')
 })
-test('a register sale names an active person, and employees only themselves',()=>{
+test('a register sale names an active person; whoever does not collect only themselves',()=>{
   const check=(employeeId,membership={role:'owner'})=>saleProfessional({employees},membership,{employeeId})
   assert.deepEqual([check(undefined),check(''),check('ana'),check('ana',{role:'employee',employeeId:'ana'})],['','','ana','ana'])
   for(const id of ['out','nobody',{},7])assert.throws(()=>check(id),{status:400})
   assert.throws(()=>check('leo',{role:'employee',employeeId:'ana'}),{status:403});assert.throws(()=>check('leo',{role:'employee'}),{status:403})
+})
+test('whoever collects may name anyone in their branches and sees only the names',()=>{
+  const people=[{id:'ana',name:'Ana',calendarId:'private',locationIds:['one']},{id:'leo',name:'Leo',phone:'private'},{id:'far',name:'Mar',locationIds:['two']},{id:'out',name:'Sol',active:false}]
+  const site={siteId:'a',employees:people,business:{locations:[]}},desk={role:'employee',locationIds:['one'],permissions:{pos:true,collect:true}}
+  assert.deepEqual(employeeSiteView(site,desk).posTeam,[{id:'ana',name:'Ana'},{id:'leo',name:'Leo'}]);assert.deepEqual(employeeSiteView(site,desk).employees,[])
+  assert.equal(saleProfessional(site,desk,{employeeId:'leo'}),'leo');assert.throws(()=>saleProfessional(site,desk,{employeeId:'far'}),{status:403});assert.throws(()=>saleProfessional(site,desk,{employeeId:'out'}),{status:400})
+  for(const permissions of [{pos:true},{collect:true},{}]) {
+    const other={...desk,employeeId:'ana',permissions};assert.equal(employeeSiteView(site,other).posTeam,undefined)
+    assert.equal(saleProfessional(site,other,{employeeId:'ana'}),'ana');assert.throws(()=>saleProfessional(site,other,{employeeId:'leo'}),{status:403})
+  }
 })

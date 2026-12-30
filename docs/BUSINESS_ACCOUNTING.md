@@ -111,7 +111,9 @@ Part of `client-analytics`, returned only to the Owner. Managers and employees r
 
 - Appointments and their balances count for the professional of the appointment. A shared team agenda is nobody.
 - The register asks "¿Quién atendió?" and saves `employeeId` on the sale (cash, ATH, QR and Tap to Pay requests).
-  Nobody is assumed for the Owner. Employees may only write their own sales, checked on the server.
+  Nobody is assumed for the Owner. Employees with both POS and collection permission may name anyone active in their
+  branches and receive only those identifiers and names (`posTeam`). Others may only write their own sales. The server
+  checks this on every sale.
 - Older and online sales can be assigned with the existing `allocation` ledger entry, which goes before the saved
   professional. Whoever charged is offered when their login is linked to a professional, and never written alone.
 - Amounts follow the results screen: payments less refunds, with taxes and tips. People plus "not assigned" always

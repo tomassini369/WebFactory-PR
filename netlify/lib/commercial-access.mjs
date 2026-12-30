@@ -1,3 +1,4 @@
+import {saleTeam} from './pos-permissions.mjs';
 // Commercial roles are deliberately separate from internal platform authority.
 export const COMMERCIAL_ROLES = ['owner', 'employee'];
 export const EMPLOYEE_GRANTS = ['pos', 'collect', 'orders', 'kitchen', 'individualStats', 'availabilityRequests'];
@@ -52,6 +53,7 @@ export function employeeSiteView(site, member) {
     design:{primary:site.design?.primary,secondary:site.design?.secondary},
     catalog:(site.catalog || []).filter(item => item.active !== false && (pos || professional?.serviceIds?.includes(item.id))).map(item=>Object.fromEntries(['id','type','name','nameEn','nameEs','description','descriptionEn','descriptionEs','price','active','inventory','trackInventory','allowBackorder','taxable','taxRateOverride','sku','imageAssetKey','requiresAppointment','duration','bufferMinutes'].filter(key=>item[key]!==undefined).map(key=>[key,item[key]]))),
     employees:professional?[{id:professional.id,name:professional.name,role:professional.role,active:professional.active,serviceIds:professional.serviceIds,locationIds:professional.locationIds,schedule:professional.schedule,timeOff:(professional.timeOff || []).map(({start,end})=>({start,end})),dailyLimit:professional.dailyLimit}]:[],
+    ...(pos && member.permissions?.collect === true ? {posTeam:saleTeam(site,member).map(({id,name,nameEs,nameEn})=>({id,name:name || nameEs || nameEn || ''}))} : {}),
     hours:site.hours || {}, settings:{locale:site.settings?.locale,timezone:site.settings?.timezone,currency:site.settings?.currency},
     taxConfig:pos?site.taxConfig:undefined,features:pos?site.features:{},
     paymentRules:pos?{methods:site.paymentRules?.methods,stripeReady:Boolean(site.paymentRules?.stripeConnectedAccountId),allowTips:site.paymentRules?.allowTips}:{}

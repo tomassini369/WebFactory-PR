@@ -54,9 +54,10 @@ export default function PosWorkspace({site,lang,operator,operations=posOperation
  useEffect(()=>{practice?.setUi('pos',{cart,search,receiptId})},[practice,cart,search,receiptId])
  const gate=useRef(false),snapshot=useRef<Record<string,unknown>|null>(null),cartRef=useRef<HTMLElement>(null)
  const [locationId,setLocationId]=useState(site.business?.locations?.[0]?.id||'')
- // An employee writes their own sales; the Owner chooses, and nobody is assumed.
- const team:{id:string;name?:string;active?:boolean}[]=(site.employees||[]).filter((person:any)=>person.active!==false)
- const own=['owner','admin'].includes(operator.role)?'':team[0]?.id||''
+ // Whoever collects payments may name anyone on their list. It starts on their own profile, or on nobody.
+ const people:{id:string;name?:string;active?:boolean}[]=(site.employees||[]).filter((person:any)=>person.active!==false)
+ const manages=['owner','admin'].includes(operator.role),team:typeof people=manages?people:site.posTeam||people
+ const own=manages?'':people[0]?.id||''
  const [attended,setAttended]=useState(own)
  const canCollect=['owner','admin'].includes(operator.role)||operator.permissions?.collect===true
  const canAdjust=['owner','admin'].includes(operator.role)
