@@ -1,8 +1,7 @@
-import {couponWhere} from '../../shared/coupons.mjs';
 import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
 import {assertSameOrigin,errorResponse} from '../lib/client-auth.mjs';
 import {clientCommerceStore,getClientSite} from '../lib/client-store.mjs';
-import {findCoupon,listCoupons} from '../lib/coupons.mjs';
+import {couponsReady,findCoupon} from '../lib/coupons.mjs';
 import {siteEntitlement} from '../lib/subscription-billing.mjs';
 
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
@@ -21,7 +20,7 @@ export function createStorefrontCouponHandler({getSite=getClientSite,isPublic=si
       const site=await getSite(siteId);
       if(!site||!isPublic(site))throw fail('Business site not found.',404);
       const allowed=membershipAllowsCapability(site,'pos'),reply=value=>Response.json({ok:true,...value},{headers:{'Cache-Control':'no-store'}});
-      if(!writing)return reply({available:allowed&&(await listCoupons(getStore(),site,clock())).some(coupon=>coupon.state==='ready'&&couponWhere(coupon)!=='pos')});
+      if(!writing)return reply({available:allowed&&await couponsReady(getStore(),site,'online',clock())});
       if(!allowed)throw fail('We could not find that coupon. / No encontramos ese cupón.');
       return reply({coupon:await findCoupon(getStore(),site,input.code,clock(),'online')});
     } catch(error){return errorResponse(error)}

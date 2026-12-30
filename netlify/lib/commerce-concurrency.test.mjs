@@ -192,7 +192,7 @@ test('QR and Terminal charge the coupon total, hold one use on retries and give 
 async function onlineCoupon(f,extra={}) {
  f.site.servicePlan={billingModel:'complimentary'};f.site.catalog[0].price=10;await f.prepare();
  const {saveCoupon,listCoupons}=await import('./coupons.mjs'),{performCheckout}=await import('../functions/create-client-checkout.mjs');
- const store=clientCommerceStore(),shop=await getClientSite('shop');await saveCoupon(store,shop,{code:'MITAD',kind:'percent',value:50,maxUses:5,oncePerCustomer:true,...extra},{create:true});
+ const store=clientCommerceStore(),shop=await getClientSite('shop');await saveCoupon(store,shop,{code:'MITAD',kind:'percent',value:50,maxUses:5,oncePerCustomer:true,places:['online'],...extra},{create:true});
  return {store,row:async()=>(await listCoupons(store,shop))[0],
   order:(body={},options)=>performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',items:[{id:'last-item',quantity:2}],customer:{name:'Fixture',email:'fixture@example.invalid'},couponCode:'mitad',couponCents:1000,...body})}),options)};
 }
@@ -206,6 +206,13 @@ test('a pay-at-business online order saves its coupon before tax, and cancelling
  const next=(await (await order()).json()).transactionId;assert.equal((await commerceAdmin(orderAction(next,'mark_paid'))).status,200);assert.deepEqual([(await row()).used,(await row()).discountCents],[1,1000]);
  const receipt=[...f.rows.entries()].find(([key])=>key.includes('/v3/receipts/'))[1].data;assert.equal(receipt.total,1115);assert.equal(receipt.discounts,1000);
  const failed=await order({customer:{name:'Other',email:'other@example.invalid'},items:[{id:'last-item',quantity:8}],couponCents:4000});assert.equal(failed.status,409);assert.equal((await row()).pending,0,'an order without stock spends nothing');
+});
+test('a kiosk order uses its own coupon channel, in cash and split ATH, and never on a booking balance',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={productPayment:'in_person'};const {store,row,order}=await onlineCoupon(f,{places:['kiosk'],oncePerCustomer:false}),kiosk={kiosk:true,kioskQr:true};
+ assert.equal((await order()).status,400,'not in the online store');
+ const placed=await order({paymentProvider:'in_person',paymentMethod:'cash_ath',cashCents:500,athCents:615},kiosk);assert.equal(placed.status,200,await placed.clone().text());
+ const record=await store.get(commerceKey('shop','orders',(await placed.json()).transactionId));assert.deepEqual([record.channel,record.discounts,record.amountTotal,record.cashCents,record.athCents],['kiosk',1000,1115,500,615]);assert.equal((await row()).pending,1);
+ assert.equal((await order({paymentProvider:'in_person',paymentMethod:'cash_ath',cashCents:500,athCents:1615},kiosk)).status,400);assert.equal((await row()).pending,1,'a refused split gives its use back');
 });
 test('Stripe is asked for exactly the coupon total, and returning unpaid frees the use for the same customer only',async t=>{
  const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {store,row,order}=await onlineCoupon(f);

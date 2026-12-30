@@ -1,10 +1,11 @@
 export type CouponTerms={code:string;kind:'percent'|'amount';value:number;minimumCents:number}
-export type CouponWhere='both'|'pos'|'online'
-export type Coupon=CouponTerms&{where:CouponWhere;startsOn:string;endsOn:string;maxUses:number;oncePerCustomer:boolean;active:boolean}
+export type CouponPlace='pos'|'online'|'kiosk'
+export type Coupon=CouponTerms&{places:CouponPlace[];startsOn:string;endsOn:string;maxUses:number;oncePerCustomer:boolean;active:boolean}
 export type CouponState='ready'|'paused'|'waiting'|'ended'|'used_up'
 export type CouponRow=Coupon&{used:number;pending:number;discountCents:number;state:CouponState;createdAt:string}
 export const COUPON_USES_MAX:number
 export function couponCode(value:unknown):string
-export function couponWhere(coupon:{where?:CouponWhere}):CouponWhere
+export const COUPON_PLACES:CouponPlace[]
+export function couponPlaces(coupon:{places?:CouponPlace[]}|null|undefined):CouponPlace[]
 export function couponDiscount(coupon:CouponTerms|null|undefined,subtotalCents:number):number
 export function couponState(coupon:Coupon,used:number,today:string):CouponState

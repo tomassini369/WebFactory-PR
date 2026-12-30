@@ -21,7 +21,7 @@ try {
  for(const [width,lang,theme,online] of [[320,'en','light',true],[390,'es','dark',true],[1440,'es','light',true],[390,'es','light',false]]) {
   const es=lang==='es',t=(sp,en)=>es?sp:en,store=memory(),orders=[]
   const site={siteId:'store-coupon',slug:'store-coupon',servicePlan:{billingModel:'complimentary'},business:{name:'Tienda QA',category:'Retail'},design:{templateSlug:'brisa-cocina',primary:'#5a194d',secondary:'#e8aa35'},features:{products:true,cart:true},catalog:[{id:'gel',type:'product',name:'Gel',nameEn:'Gel',nameEs:'Gel',price:12,inventory:10,description:'QA',imageUrl:'/portal-gold-waves.webp'}],employees:[],settings:{locale:lang,timezone:'America/Puerto_Rico'},hours:{},paymentRules:{productPayment:'in_person'}}
-  await saveCoupon(store,site,{code:'VERANO10',kind:'percent',value:10,minimumCents:2000,maxUses:1,where:online?'both':'pos'},{create:true,now})
+  await saveCoupon(store,site,{code:'VERANO10',kind:'percent',value:10,minimumCents:2000,maxUses:1,places:online?['online']:['pos','kiosk']},{create:true,now})
   const handler=createStorefrontCouponHandler({getStore:()=>store,clock:()=>now,getSite:async()=>site})
   const page=await (await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce',colorScheme:theme})).newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message))
   await page.addInitScript(mode=>localStorage.setItem('webfactory-theme-v3-site',mode),theme)
@@ -53,7 +53,7 @@ try {
   if(shots){await coupon.scrollIntoViewIfNeeded();await page.screenshot({path:`${shots}/tienda-${width}-${theme}.png`})}
   await checkout.locator('input[name=customerName]').fill('Fixture');await checkout.locator('input[name=customerEmail]').fill('fixture@example.invalid')
   // The Owner changes the discount meanwhile: another total is never charged.
-  await saveCoupon(store,site,{code:'VERANO10',kind:'percent',value:5,minimumCents:2000,maxUses:1,where:'both'},{create:false,now})
+  await saveCoupon(store,site,{code:'VERANO10',kind:'percent',value:5,minimumCents:2000,maxUses:1,places:['online']},{create:false,now})
   await checkout.locator('form>button[type=submit]').click();await checkout.locator('.cs-error').waitFor();assert.equal(orders.length,0)
   await coupon.getByRole('button',{name:t('Quitar cupón','Remove coupon')}).click();await code.fill('VERANO10');await apply.click();await coupon.filter({hasText:'−$1.20'}).waitFor()
   await checkout.locator('form>button[type=submit]').click();await checkout.waitFor({state:'detached'});assert.deepEqual(orders,[120]);assert.equal(dialogs.length,1)

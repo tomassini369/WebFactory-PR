@@ -46,3 +46,9 @@ body:has(.wf-kiosk) [data-netlify-deploy-id],body:has(.wf-kiosk) iframe[title="N
 .wf-workspace-priority .kiosk-cash-confirmation button {
   min-block-size: max(44px, calc(44px / var(--ui-scale, 1)));
 }
+
+.kiosk-coupon{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;margin-top:20px}
+.kiosk-coupon input{width:100%}
+.kiosk-coupon p{display:grid;gap:4px;align-self:center}
+.wf-kiosk .kiosk-coupon p strong{color:var(--kiosk-ink)}
+.kiosk-coupon p[role=alert]{grid-column:1/-1;color:var(--kiosk-ink);border-inline-start:3px solid #c0392b;padding-inline-start:10px}

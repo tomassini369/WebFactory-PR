@@ -1,7 +1,8 @@
 export const COUPON_USES_MAX=2000
 export const couponCode=value=>String(value??'').replace(/[\s-]/g,'').toUpperCase()
-/** Where a coupon works. Those written before online coupons existed stay at the register. */
-export const couponWhere=coupon=>coupon?.where||'pos'
+export const COUPON_PLACES=['pos','online','kiosk']
+/** Where a coupon works. Those written before this choice existed stay at the register. */
+export const couponPlaces=coupon=>coupon?.places||(coupon?.where==='both'?['pos','online']:coupon?.where==='online'?['online']:['pos'])
 /** Cents a coupon takes off, never more than the sale. Zero below its minimum. */
 export function couponDiscount(coupon,subtotalCents) {
   if(!coupon||!(subtotalCents>0)||subtotalCents<coupon.minimumCents)return 0

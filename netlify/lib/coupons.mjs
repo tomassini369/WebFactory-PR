@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import {COUPON_USES_MAX,couponCode,couponDiscount,couponState,couponWhere} from '../../shared/coupons.mjs';
+import {COUPON_PLACES,COUPON_USES_MAX,couponCode,couponDiscount,couponPlaces,couponState} from '../../shared/coupons.mjs';
 import {localDay} from './business-accounting.mjs';
 import {commerceKey} from './client-store.mjs';
 
@@ -11,17 +11,19 @@ const validCode=code=>/^[A-Z0-9]{3,20}$/.test(code);
 const whole=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
 const date=value=>value===''||typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+'T12:00:00Z').toJSON()?.slice(0,10)===value;
 
+const HERE={pos:['at the register','en la caja'],online:['in the online store','en la tienda en línea'],kiosk:['at the kiosk','en el kiosco']};
+
 /** The rules belong to each business; these limits only protect its money. */
 export function couponTerms(input) {
-  const code=couponCode(input?.code),{kind,value,minimumCents=0,startsOn='',endsOn='',maxUses,oncePerCustomer=false,active=true,where='both'}=input||{};
+  const code=couponCode(input?.code),{kind,value,minimumCents=0,startsOn='',endsOn='',maxUses,oncePerCustomer=false,active=true,places=['pos']}=input||{};
   if(!validCode(code))throw fail('Use 3 to 20 letters and numbers for the code. / Usa de 3 a 20 letras y números en el código.');
   if(!['percent','amount'].includes(kind)||!whole(value,1,kind==='percent'?100:1000000))throw fail('Check the discount. / Revisa el descuento.');
   if(!whole(minimumCents,0,10000000))throw fail('Check the minimum purchase. / Revisa la compra mínima.');
   if(!date(startsOn)||!date(endsOn)||startsOn&&endsOn&&endsOn<startsOn)throw fail('Check the dates. / Revisa las fechas.');
   if(!whole(maxUses,1,COUPON_USES_MAX))throw fail(`Total uses go from 1 to ${COUPON_USES_MAX}. / Los usos en total van de 1 a ${COUPON_USES_MAX}.`);
-  if(!['both','pos','online'].includes(where))throw fail('Choose where the coupon works. / Elige dónde funciona el cupón.');
+  if(!Array.isArray(places)||!places.length||places.some(place=>!COUPON_PLACES.includes(place)))throw fail('Choose where the coupon works. / Elige dónde funciona el cupón.');
   if(typeof oncePerCustomer!=='boolean'||typeof active!=='boolean')throw fail('Invalid coupon. / Cupón inválido.');
-  return {code,kind,value,minimumCents,startsOn,endsOn,maxUses,oncePerCustomer,active,where};
+  return {code,kind,value,minimumCents,startsOn,endsOn,maxUses,oncePerCustomer,active,places:COUPON_PLACES.filter(place=>places.includes(place))};
 }
 
 /** Contact details are kept only as a fingerprint, enough to recognize the same customer. */
@@ -30,7 +32,7 @@ function fingerprints(siteId,customer) {
   return [email,phone.length===10?phone:''].filter(Boolean).map(value=>crypto.createHash('sha256').update(`${siteId}:${value}`).digest('hex').slice(0,24));
 }
 /** A use waits for its payment. The sale itself says whether it was paid or let go. */
-async function settledUses(store,siteId,uses,now) {
+export async function settledUses(store,siteId,uses,now) {
   const rows=await Promise.all(uses.map(async use=>{
     if(!use.held)return use;
     const sale=await store.get(commerceKey(siteId,'transactions',use.id),{type:'json',consistency:'strong'});
@@ -49,7 +51,7 @@ function check(coupon,uses,{site,subtotal,customer,transactionId,channel='pos',n
   const {maxUses,startsOn,endsOn,active}=coupon,day=today(site,now),mine=uses.find(use=>use.id===transactionId);
   // The same sale keeps the discount it already holds, whatever changed since.
   if(mine)return mine.cents;
-  if(!['both',channel].includes(couponWhere(coupon)))throw channel==='pos'?fail('This coupon works only in the online store. / Este cupón solo funciona en la tienda en línea.'):fail('This coupon works only at the business. / Este cupón solo funciona en el negocio.');
+  if(!couponPlaces(coupon).includes(channel))throw fail(`This coupon does not work ${HERE[channel][0]}. / Este cupón no funciona ${HERE[channel][1]}.`);
   if(!active||endsOn&&day>endsOn||startsOn&&day<startsOn)throw fail('This coupon is not available today. / Este cupón no está disponible hoy.');
   if(uses.length>=maxUses)throw fail('This coupon has no uses left. / Este cupón ya no tiene usos disponibles.');
   if(subtotal!==undefined&&subtotal<coupon.minimumCents)throw fail(`This coupon needs a purchase of at least $${(coupon.minimumCents/100).toFixed(2)}. / Este cupón requiere una compra de al menos $${(coupon.minimumCents/100).toFixed(2)}.`);
@@ -109,9 +111,11 @@ export async function dropCoupon(store,site,quote,transactionId) {
 }
 
 const row=(coupon,uses,site,now)=>{
-  const {uses:_,...terms}=coupon;
-  return {...terms,where:couponWhere(coupon),used:uses.filter(use=>!use.held).length,pending:uses.filter(use=>use.held).length,discountCents:uses.reduce((sum,use)=>sum+(use.held?0:use.cents),0),state:couponState(coupon,uses.length,today(site,now))};
+  const {uses:_,where:_where,...terms}=coupon;
+  return {...terms,places:couponPlaces(coupon),used:uses.filter(use=>!use.held).length,pending:uses.filter(use=>use.held).length,discountCents:uses.reduce((sum,use)=>sum+(use.held?0:use.cents),0),state:couponState(coupon,uses.length,today(site,now))};
 };
+/** Whether customers can use some coupon here now. It never says which. */
+export const couponsReady=async(store,site,channel,now=Date.now())=>(await listCoupons(store,site,now)).some(coupon=>coupon.state==='ready'&&coupon.places.includes(channel));
 export async function listCoupons(store,site,now=Date.now()) {
   const keys=[];
   for await(const page of store.list({prefix:`${site.siteId}/coupons/`,paginate:true}))keys.push(...(page.blobs||[]).map(blob=>blob.key));
@@ -127,12 +131,12 @@ export async function saveCoupon(store,site,input,{create,now=Date.now()}) {
     const saved=await read(store,site.siteId,terms.code);
     if(create&&saved?.data) {
       // A lost answer sends the same coupon again.
-      if(Object.keys(terms).every(name=>saved.data[name]===terms[name]))return row(saved.data,await settledUses(store,site.siteId,saved.data.uses,now),site,now);
+      if(Object.keys(terms).every(name=>JSON.stringify(saved.data[name])===JSON.stringify(terms[name])))return row(saved.data,await settledUses(store,site.siteId,saved.data.uses,now),site,now);
       throw fail('You already have a coupon with that code. / Ya tienes un cupón con ese código.',409);
     }
     if(!create&&!saved?.data)throw fail('We could not find that coupon. / No encontramos ese cupón.',404);
-    // A page opened before this choice existed must not move the coupon online.
-    if(saved?.data&&input.where===undefined)terms={...terms,where:couponWhere(saved.data)};
+    // A page opened before this choice existed must not move the coupon somewhere else.
+    if(saved?.data&&input.places===undefined)terms={...terms,places:couponPlaces(saved.data)};
     const next=saved?.data?{...saved.data,...terms,updatedAt:at}:{...terms,uses:[],createdAt:at,updatedAt:at};
     if((await store.setJSON(key,next,saved?.data?{onlyIfMatch:saved.etag}:{onlyIfNew:true})).modified)return row(next,await settledUses(store,site.siteId,next.uses,now),site,now);
   }

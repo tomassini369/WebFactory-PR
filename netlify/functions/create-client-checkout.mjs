@@ -152,9 +152,9 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       : kiosk ? payload.paymentProvider === 'in_person' : site.paymentRules?.productPayment === "in_person";
     const subtotal = items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0);
     const couponAsked = payload.couponCode !== undefined && payload.couponCode !== '';
-    if (couponAsked && (kiosk || kind !== 'order')) throw Object.assign(new Error('Coupons work only for online orders here. / Aquí los cupones solo funcionan en órdenes en línea.'), { status: 400 });
-    if (couponAsked) await endUnfinished(site, payload, customer, req.url);
-    const couponSale = { subtotal, customer, transactionId, channel: 'online' };
+    if (couponAsked && (balanceBooking || kind !== 'order')) throw Object.assign(new Error('Coupons work only for orders here, not bookings. / Aquí los cupones solo funcionan en órdenes, no en citas.'), { status: 400 });
+    if (couponAsked && !kiosk) await endUnfinished(site, payload, customer, req.url);
+    const couponSale = { subtotal, customer, transactionId, channel: kiosk ? 'kiosk' : 'online' };
     const coupon = couponAsked ? await quoteCoupon(clientCommerceStore(), site, { couponCode: payload.couponCode, couponCents: payload.couponCents }, couponSale) : null;
     const discountedBase = subtotal - (coupon?.cents || 0);
     let taxCents = 0;

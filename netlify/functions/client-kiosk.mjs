@@ -6,6 +6,8 @@ import {manageInPersonOrder} from '../lib/in-person-orders.mjs';
 import {withBookingLock} from '../lib/booking-lock.mjs';
 import {availabilityForDate,bookingAvailabilityForDate,eligibleBookingProfessionals} from '../lib/booking-engine.mjs';
 import {kioskBookingModes,lookupKioskBooking,assertKioskBooking,kioskBookingView,bookingBalance} from '../lib/kiosk-bookings.mjs';
+import {catalogPriceCents} from '../lib/catalog-price.mjs';
+import {couponsReady,findCoupon,quoteCoupon} from '../lib/coupons.mjs';
 import crypto from 'node:crypto';
 import {kioskAppearance,validateKioskAppearance,kioskPresets,validateKioskPresets} from '../lib/kiosk-skins.mjs';
 import {kioskBackgroundAssets,assertRegisteredBackgrounds} from '../lib/kiosk-backgrounds.mjs';
@@ -157,6 +159,11 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
         }
         return respond({ok:true,...await kioskView(store,state,site),booking:await kioskBookingView(store,state,site,now)},{headers});
       }
+      if(req.method==='POST'&&['coupons','coupon'].includes(input.action)){
+        if(input.action==='coupons')return respond({ok:true,available:await couponsReady(store,site,'kiosk',now)},{headers});
+        await mutateKiosk(store,kioskDeviceKey(id),current=>{const fresh=now-Number(current.couponWindowAt||0)>=60000;if(!fresh&&Number(current.couponCount||0)>=10)throw kioskFail('Wait a minute before trying another coupon. / Espera un minuto antes de probar otro cupón.',429);return {...current,couponWindowAt:fresh?now:current.couponWindowAt,couponCount:fresh?1:Number(current.couponCount||0)+1};});
+        return respond({ok:true,coupon:await findCoupon(store,site,input.code,now,'kiosk')},{headers});
+      }
       if(req.method==='POST'&&input.action==='cancel_checkout'){
         if(input.saleId!==state.saleId||!state.active?.response?.transactionId)throw kioskFail('Sale changed.',409);
         const transactionId=state.active.response.transactionId;
@@ -189,7 +196,14 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
             if(!kioskBookingProviders(site,true).includes(input.paymentProvider))throw kioskFail('Online payment unavailable.',409);
             const record=await withBookingLock(store,`locks/commerce/${site.siteId}`,()=>mutateKiosk(store,key,async current=>{assertKioskBooking(current,site,state);if(current.balanceAttempt)throw kioskFail('A balance checkout is already pending; ask staff.',409);const balance=await bookingBalance(store,current);if(!balance.known||balance.due<=0)throw kioskFail('Balance requires review.',409);return {...current,balanceAttempt:{attempt,deviceId:id,saleId:state.saleId,createdAt:now}};}));
             payload={siteId:site.siteId,locationId:state.locationId,customer:record.customer,lang:input.lang==='es'?'es':'en',paymentProvider:input.paymentProvider,balanceReference:record.transactionId};
-          }else payload=kioskCheckoutPayload(site,state,input,configuration);
+          }else{
+            payload=kioskCheckoutPayload(site,state,input,configuration);
+            // Checked before the sale is frozen, so a refused coupon never leaves this screen waiting for staff.
+            const subtotal=payload.items.reduce((sum,line)=>sum+catalogPriceCents(site.catalog.find(item=>item.id===line.id).price)*line.quantity,0);
+            const coupon=await quoteCoupon(store,site,{couponCode:input.couponCode,couponCents:input.couponCents},{subtotal,customer:payload.customer,channel:'kiosk',now});
+            if(coupon&&payload.paymentProvider!=='in_person'&&subtotal-coupon.cents<(payload.paymentProvider==='ath_movil'?100:50))throw kioskFail('With this coupon the total is too low for this payment method; pay at the counter. / Con este cupón el total es muy bajo para este método; paga en caja.');
+            if(coupon)payload={...payload,couponCode:coupon.code,couponCents:coupon.cents};
+          }
           const encoded=JSON.stringify(payload),fingerprint=kioskHash(encoded);
           state = await mutateKiosk(store, kioskDeviceKey(id), current => {
             if (!current || current.revoked || now >= current.expiresAt || current.saleId !== input.saleId) throw kioskFail('Device or sale changed.', 409);
