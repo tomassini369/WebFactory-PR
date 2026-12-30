@@ -250,6 +250,8 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
         return Response.json({ok:true,paymentRequired:false,transactionId,status:record.status,...(trackingToken?{trackingUrl:`${publicBaseUrl()}/track/${trackingToken}`}:{})},{headers:{'Cache-Control':'no-store'}});
       }
       await clientCommerceStore().setJSON(commerceKey(site.siteId,'bookings',transactionId),record);
+      // From here the saved appointment keeps the time, so cancelling it frees the time at once.
+      await clientCommerceStore().delete(commerceKey(site.siteId,'holds',hold.holdId)).catch(()=>{});
       if(record.status==='pending_approval'){
         await clientCommerceStore().setJSON(commerceKey(site.siteId,'transactions',transactionId),record);
         return Response.json({ok:true,paymentRequired:false,transactionId,status:record.status,manageUrl:bookingManageUrl(record)},{headers:{'Cache-Control':'no-store'}});

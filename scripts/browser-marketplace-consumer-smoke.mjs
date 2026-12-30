@@ -356,7 +356,9 @@ try{
   await page.goto(origin+'/cuenta?negocio=qa-fixture',{waitUntil:'domcontentloaded'})
   const query=page.locator('.mk-profile-discovery-start .mk-query-field input')
   await query.focus()
-  const scene=page.locator('.mk-profile-street-page > .cb-scene');await scene.waitFor();assert.equal(await page.locator('.cb-scene').count(),1,'Profile home reuses one scene');assert.equal(await scene.getAttribute('aria-hidden'),'true');assert.equal(await scene.evaluate(el=>getComputedStyle(el).position),'fixed');assert.equal(await scene.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  const scene=page.locator('.mk-profile-street-page > .cb-scene');await scene.waitFor();assert.equal(await page.locator('.cb-scene').count(),1,'Profile home reuses one scene');assert.equal(await scene.getAttribute('aria-hidden'),'true');
+  // The scene can be in the page a moment before its stylesheet when only the document was awaited.
+  await page.waitForFunction(()=>{const el=document.querySelector('.mk-profile-street-page > .cb-scene');return el&&getComputedStyle(el).position==='fixed'},null,{timeout:15000});assert.equal(await scene.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   assert.equal(await query.evaluate(el=>getComputedStyle(el).outlineStyle),'none')
   assert.deepEqual(await query.evaluate(el=>[el.closest('.cc-search-integrated'),el.closest('.mk-search-integrated')].map(node=>getComputedStyle(node).outlineStyle)),['none','none'],'No extra profile search focus outline')
   assert.equal(await page.locator('.mp-stream .mk-skeleton-expanded').count(),0)

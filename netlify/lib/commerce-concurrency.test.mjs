@@ -305,8 +305,15 @@ test('a refused booking coupon never blocks the time, and an abandoned payment g
 test('cancelling an unpaid booking gives its coupon back; a paid one keeps it, and a deposit below the minimum is refused',async t=>{
  const f=await appointments(t,{bookingPayment:'in_person'}),action=(transactionId,name)=>commerceAdmin(new Request('https://webfactorypr.com/.netlify/functions/client-commerce-admin',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',transactionId,kind:'booking',action:name})}));
  const first=await f.book();assert.equal(first.status,200,JSON.stringify(first));assert.equal((await f.saved(first.transactionId)).amountTotal,4014);assert.equal((await f.row()).pending,1);
+ const other={couponCode:undefined,couponCents:undefined,customer:{name:'Other',email:'other@example.invalid'}};assert.equal(f.holds(),0);assert.equal((await f.book(other)).status,409,'the saved appointment keeps its time');
  const cancelled=await action(first.transactionId,'cancel');assert.equal(cancelled.status,200,await cancelled.clone().text());assert.equal((await f.row()).pending,0);
- const second=await f.book({booking:{serviceId:'cut',employeeId:'alex',start:'2099-10-05T15:00:00Z'}});assert.equal(second.status,200,JSON.stringify(second));const paid=await action(second.transactionId,'mark_paid');assert.equal(paid.status,200,await paid.clone().text());assert.deepEqual([(await f.row()).used,(await f.row()).pending],[1,0]);assert.equal((await action(second.transactionId,'cancel')).status,200);assert.equal((await f.row()).used,1);
+ const second=await f.book({});assert.equal(second.status,200,JSON.stringify(second));const paid=await action(second.transactionId,'mark_paid');assert.equal(paid.status,200,await paid.clone().text());assert.deepEqual([(await f.row()).used,(await f.row()).pending],[1,0]);assert.equal((await action(second.transactionId,'cancel')).status,200);assert.equal((await f.row()).used,1);
+});
+test('two customers never get the same time, and a cancelled one can be booked again at once',async t=>{
+ const f=await appointments(t,{bookingPayment:'in_person'}),plain=n=>({couponCode:undefined,couponCents:undefined,customer:{name:'C'+n,email:`c${n}@example.invalid`}}),race=await Promise.all([1,2,3].map(n=>f.book(plain(n))));
+ assert.equal(race.filter(row=>row.status===200).length,1,JSON.stringify(race));const {bookingVersion,changePrivateBooking}=await import('./booking-management.mjs'),id=race.find(row=>row.status===200).transactionId,record=await f.saved(id);
+ await changePrivateBooking(record.calendarToken,{action:'cancel',version:bookingVersion(await f.store.get(commerceKey('shop','bookings',id),{type:'json'})),acknowledged:'yes'});assert.equal((await f.saved(id)).paymentStatus,'cancelled');
+ const next=await f.book(plain(4));assert.equal(next.status,200,JSON.stringify(next));
 });
 test('a booking coupon stays out of orders and very low deposits',async t=>{
  const f=await appointments(t,{bookingPayment:'deposit'},{value:97});assert.equal((await f.book({couponCents:3880})).status,400);assert.equal(f.holds(),0);assert.equal((await f.row()).used,0);
