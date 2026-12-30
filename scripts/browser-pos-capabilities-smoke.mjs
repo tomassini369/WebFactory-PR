@@ -40,7 +40,12 @@ async function setup(){
   if(name==='client-pos-attempt-status')data={ok:true,status:'completed',transactionId:'txn-fixture',receiptId:'receipt-fixture'};
   await route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
  });
- const goto=async path=>page.goto(root+path,{waitUntil:process.env.QA_ORIGIN?'domcontentloaded':'load'});
+ // WebKit reports a read cut off by a reload as a page error, so leave only once reads have settled.
+ const reads=new Set(),isRead=request=>request.url().includes('/.netlify/functions/');let changed=Date.now();
+ page.on('request',request=>{if(isRead(request)){reads.add(request);changed=Date.now()}});
+ for(const event of ['requestfinished','requestfailed'])page.on(event,request=>{if(reads.delete(request))changed=Date.now()});
+ const settled=async()=>{const end=Date.now()+15000;while(reads.size||Date.now()-changed<250){assert(Date.now()<end,'Portal reads never settled: '+[...reads].map(request=>request.url()).join());await page.waitForTimeout(50)}};
+ const goto=async path=>{await settled();return page.goto(root+path,{waitUntil:process.env.QA_ORIGIN?'domcontentloaded':'load'})};
  const nav=name=>selectPortalSection(page,name);
  const open=async()=>{await goto('/client-admin');await page.locator('.gd-client-dashboard').waitFor()};
  return {f,context,page,goto,nav,open,settings,fail:value=>failSettings=value,role:value=>{role=value;f.site.members[0].role=value},saleCalls:()=>saleCalls};
