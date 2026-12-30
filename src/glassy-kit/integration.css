@@ -274,7 +274,8 @@ html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
 .wf-original-workspace .gd-content .wfa-table-wrap td > .wf-cell-label { display: none; }
 .wf-original-workspace .gd-content .wfa-table-wrap :is(th,td) { overflow-wrap: anywhere; }
 @container (max-width: 850px) {
-  .wf-original-workspace .gd-content .wfa-table-wrap :is(table, tbody) {
+  /* The doubled class keeps the stacked rows inside the panel whatever order the style sheets load in. */
+  .wf-original-workspace .gd-content .wfa-table-wrap.wfa-table-wrap :is(table, tbody) {
     display: block;
     min-width: 0;
     width: 100%;

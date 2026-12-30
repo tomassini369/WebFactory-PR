@@ -7,7 +7,7 @@ import {
   clientSiteStore,
 } from "../lib/client-store.mjs";
 import { platformStripeEventStore } from "../lib/platform-utils.mjs";
-import { subscriptionBillingReadiness } from "../lib/subscription-billing.mjs";
+import { siteEntitlement, subscriptionBillingReadiness } from "../lib/subscription-billing.mjs";
 
 function env(name) {
   return globalThis.Netlify?.env?.get(name) || "";
@@ -98,6 +98,10 @@ function publicClient(site) {
     billingModel: servicePlan.billingModel || "subscription",
     billingStatus: servicePlan.billingStatus || "subscription_required",
     subscriptionStatus: servicePlan.subscriptionStatus || "not_started",
+    tier: servicePlan.tier || "",
+    trialEndsAt: servicePlan.trialEndsAt || "",
+    cancelAtPeriodEnd: Boolean(servicePlan.cancelAtPeriodEnd),
+    online: siteEntitlement(site).public,
     updatedAt: site.updatedAt || site.createdAt || "",
     templateMode: site.design?.mode || (site.design?.templateSlug ? "template_base" : "custom"),
     templateName: site.design?.templateName || (site.design?.templateSlug ? site.design.templateSlug : "Custom"),
