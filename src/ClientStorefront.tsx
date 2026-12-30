@@ -1,3 +1,4 @@
+import StorefrontCoupon,{useStorefrontCoupon} from './StorefrontCoupon'
 import LocationConfirmation,{type ConfirmedLocation} from './LocationConfirmation'
 import DirectionsSheet from './DirectionsSheet'
 import {publicBusinessPoint} from '../shared/public-business-point.mjs'
@@ -54,6 +55,8 @@ const formatHours=(hours:any,lang:'es'|'en')=>{
   const last=active[active.length-1] as [string,any]
   return `${label(first[0])}–${label(last[0])} · ${first[1].open}–${first[1].close}`
 }
+
+const unfinishedCheckout=(key:string)=>{try{return sessionStorage.getItem(key)||''}catch{return ''}}
 
 export default function ClientStorefront({slug,previewSite,previewLanguage='en',onPageEdit}:{onPageEdit?:import('./TemplateLayout').PageEdit;slug:string;previewSite?:StorefrontSite;previewLanguage?:'es'|'en'}){
   const flyToCart = useFlyToCart()
@@ -188,6 +191,9 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const fulfillmentNeedsAddress=selectedFulfillment==='shipping'||selectedFulfillment==='delivery'||selectedFulfillment==='onsite'
   useEffect(()=>{setLocationConfirmation(null);setDeliveryMethod('');setDeliveryAddress({street:'',unit:'',urbanization:'',municipality:'',postalCode:'',country:'PR'})},[site?.siteId])
   const total=cartItems.reduce((sum,x)=>sum+(x.item?.price||0)*x.line.quantity,0)
+  const subtotalCents=cartItems.reduce((sum,x)=>sum+Math.round((x.item?.price||0)*100)*x.line.quantity,0)
+  const storeCoupon=useStorefrontCoupon(previewSite?undefined:site?.siteId,checkoutOpen&&!booking,subtotalCents)
+  const unfinishedKey='wf-coupon-checkout:'+slug
   const add=(item:Item,source?:HTMLElement)=>{
     if(site?.features.cart===false)return
     flyToCart(source)
@@ -289,10 +295,13 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     setRemoved(null)
     setBusy(true);setError('')
     try{
-      const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang}
+      const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang,...(storeCoupon.coupon&&storeCoupon.cents>0?{couponCode:storeCoupon.coupon.code,couponCents:storeCoupon.cents,...(unfinishedCheckout(unfinishedKey)?{previousTransactionId:unfinishedCheckout(unfinishedKey)}:{})}:{})}
       const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,...(fulfillmentMethods.length?{fulfillment:{method:selectedFulfillment,...(fulfillmentNeedsAddress?{address:deliveryAddress,...((selectedFulfillment==="delivery"||selectedFulfillment==="onsite")&&confirmedLocation?{location:confirmedLocation}:{})}:{})}}:{}),paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
+      // Coming back without paying lets the same customer use that coupon again.
+      if(!booking&&storeCoupon.cents>0)try{sessionStorage.setItem(unfinishedKey,String(x.transactionId||''))}catch{/* storage may be blocked */}
+      storeCoupon.setCoupon(null)
       if(x.checkoutUrl)location.assign(x.checkoutUrl)
       else{setManageUrl(x.manageUrl||'');setCalendarUrl(x.calendarUrl||'');setCalendarInvitationStatus(x.calendarInvitationStatus||'');setCheckoutOpen(false);setBooking(null);setCart([]);if(x.trackingUrl){setTrackingUrl(x.trackingUrl);alert(lang==='es'?'Pedido recibido. El enlace para seguirlo aparece en la página.':'Order received. The tracking link is shown on the page.')}else alert(x.status==='pending_approval'?(lang==='es'?'Solicitud pendiente de aprobación. No es una cita confirmada.':'Request awaiting approval. This is not a confirmed appointment.'):(lang==='es'?'Confirmación recibida.':'Confirmation received.'))}
     }catch(e){setError(e instanceof Error?e.message:'No se pudo iniciar el pago.')}finally{setBusy(false)}
@@ -434,6 +443,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
               </div>)}
               {cartItems.length===0&&<p role="status">{lang==='es'?'Tu carrito está vacío.':'Your cart is empty.'}</p>}
               <strong>{lang==='es'?'Subtotal':'Subtotal'} <b>{money(total)}</b></strong>
+              {!previewSite&&cartItems.length>0&&<StorefrontCoupon siteId={site.siteId} lang={lang} disabled={busy} subtotalCents={subtotalCents} state={storeCoupon}/>}
               <p className="wf-checkout-note">{lang==='es'?'El servidor calcula los impuestos y el total definitivo antes de confirmar el pago.':'Taxes and the final total are calculated by the server before payment is confirmed.'}</p>
               {removed&&<div className="cs-cart-notice" role="status"><span>{removed.name} · {lang==='es'?'Producto eliminado':'Item removed'}</span><button type="button" disabled={busy} onClick={undoRemove}>{lang==='es'?'Deshacer':'Undo'}</button></div>}
               {cartItems.length===0&&<button type="button" onClick={()=>{setCheckoutOpen(false);setCatalog(true)}}>{lang==='es'?'Explorar productos':'Browse products'}</button>}

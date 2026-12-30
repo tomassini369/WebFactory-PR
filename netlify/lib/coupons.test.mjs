@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {couponDiscount,couponState} from '../../shared/coupons.mjs'
 import {createCouponsHandler} from '../functions/client-coupons.mjs'
-import {couponTerms,findCoupon,holdCoupon,listCoupons,quoteCoupon,saveCoupon} from './coupons.mjs'
+import {createStorefrontCouponHandler} from '../functions/storefront-coupon.mjs'
+import {couponTerms,dropCoupon,findCoupon,holdCoupon,listCoupons,quoteCoupon,saveCoupon} from './coupons.mjs'
 
 const now=Date.parse('2026-12-30T16:00:00Z'),site={siteId:'a',settings:{timezone:'America/Puerto_Rico'}}
 const base={code:'verano 10',kind:'percent',value:10,maxUses:2}
@@ -80,4 +81,32 @@ test('only the Owner manages coupons; the register checks one code and gets no l
     assert.equal((await get()).status,403);assert.equal((await post({action:'update',coupon:base})).status,403)
     assert.deepEqual((await (await post({action:'check',code:'verano10'})).json()).coupon,{code:'VERANO10',kind:'percent',value:10,minimumCents:0,oncePerCustomer:false})
   }
+})
+test('each coupon works only where the Owner chose; older ones stay at the register',async()=>{
+  const {store}=await setup(),key='a/coupons/VERANO10.json',quote=channel=>quoteCoupon(store,site,{couponCode:'VERANO10'},{subtotal:2000,channel,now})
+  assert.equal((await quote('pos')).cents,200);assert.equal((await quote('online')).cents,200)
+  await saveCoupon(store,site,{...base,where:'online'},{create:false,now});await assert.rejects(quote('pos'),/online store/);assert.equal((await quote('online')).cents,200)
+  const {where:_,...older}=await store.get(key);await store.setJSON(key,older);await assert.rejects(quote('online'),/only at the business/);assert.equal((await quote('pos')).cents,200)
+  assert.equal((await saveCoupon(store,site,{...base,value:20},{create:false,now})).where,'pos','a page opened before the choice existed does not move it online')
+  assert.throws(()=>couponTerms({...base,where:'kiosk'}),{status:400})
+})
+test('a checkout that never existed gives its use back; an abandoned one does so once it can no longer be paid',async()=>{
+  const {store,sell,row}=await setup({maxUses:3}),later=async days=>(await listCoupons(store,site,now+days*86400000))[0].pending
+  await sell('t1',{status:null});await sell('t2',{status:'pending'})
+  await dropCoupon(store,site,{code:'VERANO10'},'t1');await dropCoupon(store,site,{code:'VERANO10'},'t2');assert.equal((await row()).pending,1,'a saved sale keeps its use')
+  await store.setJSON('a/transactions/t2.json',{paymentStatus:'pending',paymentProvider:'ath_movil'});assert.deepEqual([await later(6),await later(8)],[1,0])
+  await store.setJSON('a/transactions/t2.json',{paymentStatus:'pending',checkoutParameters:{}});assert.deepEqual([await later(.9),await later(1.1)],[1,0])
+  await store.setJSON('a/transactions/t2.json',{paymentStatus:'pending',checkoutParameters:{},stripeSessionId:'cs_1'});assert.equal(await later(30),1)
+  await store.setJSON('a/transactions/t2.json',{paymentStatus:'due'});assert.equal(await later(30),1)
+})
+test('the public store checks one code, never lists them, and hides them from a closed store',async()=>{
+  const store=memory();let open=true;const plan={servicePlan:{billingModel:'complimentary'}}
+  const handler=createStorefrontCouponHandler({getStore:()=>store,clock:()=>now,getSite:async id=>id==='a'?{...site,...plan}:null,isPublic:()=>open})
+  const get=(id='a')=>handler(new Request('https://example.invalid/x?siteId='+id)),post=(body,origin='https://example.invalid')=>handler(new Request('https://example.invalid/x',{method:'POST',headers:{Origin:origin},body:JSON.stringify({siteId:'a',...body})}))
+  const available=async()=>(await (await get()).json()).available
+  assert.equal(await available(),false);await saveCoupon(store,site,{...base,where:'pos'},{create:true,now});assert.equal(await available(),false);assert.equal((await post({code:'verano10'})).status,400)
+  await saveCoupon(store,site,{...base,where:'online'},{create:false,now});assert.deepEqual(await (await get()).json(),{ok:true,available:true})
+  assert.deepEqual((await (await post({code:'verano10'})).json()).coupon,{code:'VERANO10',kind:'percent',value:10,minimumCents:0,oncePerCustomer:false})
+  assert.equal((await post({code:'OTRO'})).status,400);assert.equal((await post({code:'verano10'},'https://other.invalid')).status,403);assert.equal((await post({code:'x'.repeat(2000)})).status,413)
+  assert.equal((await get('b')).status,404);assert.equal((await get('../a')).status,400);open=false;assert.equal((await get()).status,404)
 })

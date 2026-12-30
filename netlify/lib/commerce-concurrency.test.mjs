@@ -189,6 +189,47 @@ test('QR and Terminal charge the coupon total, hold one use on retries and give 
   await store.setJSON(key,{...record,paymentStatus:'cancelled',status:'cancelled'});assert.deepEqual([(await row()).pending,(await row()).state],[0,'ready']);
  }
 });
+async function onlineCoupon(f,extra={}) {
+ f.site.servicePlan={billingModel:'complimentary'};f.site.catalog[0].price=10;await f.prepare();
+ const {saveCoupon,listCoupons}=await import('./coupons.mjs'),{performCheckout}=await import('../functions/create-client-checkout.mjs');
+ const store=clientCommerceStore(),shop=await getClientSite('shop');await saveCoupon(store,shop,{code:'MITAD',kind:'percent',value:50,maxUses:5,oncePerCustomer:true,...extra},{create:true});
+ return {store,row:async()=>(await listCoupons(store,shop))[0],
+  order:(body={},options)=>performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',items:[{id:'last-item',quantity:2}],customer:{name:'Fixture',email:'fixture@example.invalid'},couponCode:'mitad',couponCents:1000,...body})}),options)};
+}
+test('a pay-at-business online order saves its coupon before tax, and cancelling it gives the use back',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={productPayment:'in_person'};const {store,row,order}=await onlineCoupon(f);
+ assert.equal((await order({couponCents:900})).status,400);assert.equal((await order({},{kiosk:true})).status,400);assert.equal((await row()).pending,0);
+ const placed=await order();assert.equal(placed.status,200,await placed.clone().text());const id=(await placed.json()).transactionId,record=await store.get(commerceKey('shop','orders',id));
+ assert.deepEqual([record.subtotal,record.discounts,record.couponCode],[2000,1000,'MITAD']);assert.equal(record.amountTotal,1000+record.tax);assert.equal(record.tax,115);
+ assert.deepEqual([(await row()).used,(await row()).pending],[0,1]);const again=await order();assert.equal(again.status,400);assert.match((await again.json()).message,/sin completar/);
+ assert.equal((await commerceAdmin(orderAction(id,'cancel_in_person'))).status,200);assert.equal((await row()).pending,0);
+ const next=(await (await order()).json()).transactionId;assert.equal((await commerceAdmin(orderAction(next,'mark_paid'))).status,200);assert.deepEqual([(await row()).used,(await row()).discountCents],[1,1000]);
+ const receipt=[...f.rows.entries()].find(([key])=>key.includes('/v3/receipts/'))[1].data;assert.equal(receipt.total,1115);assert.equal(receipt.discounts,1000);
+ const failed=await order({customer:{name:'Other',email:'other@example.invalid'},items:[{id:'last-item',quantity:8}],couponCents:4000});assert.equal(failed.status,409);assert.equal((await row()).pending,0,'an order without stock spends nothing');
+});
+test('Stripe is asked for exactly the coupon total, and returning unpaid frees the use for the same customer only',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {store,row,order}=await onlineCoupon(f);
+ globalThis.Netlify.env.get=name=>name==='STRIPE_SECRET_KEY'?'sk_test_fixture':'';
+ t.mock.method(globalThis,'fetch',async()=>Response.json({id:'acct_shop',charges_enabled:true,capabilities:{card_payments:'active',transfers:'active'}}));
+ const sessions=new Map(),proto=Object.getPrototypeOf(new Stripe('sk_test_fixture').checkout.sessions);
+ t.mock.method(proto,'create',async params=>{const lines=Object.values(params.line_items),session={id:'cs_'+(sessions.size+1),url:'https://checkout.example.invalid/x',status:'open',payment_status:'unpaid',metadata:params.metadata,lines,expires_at:Math.floor(Date.now()/1000)+1860,amount_total:lines.reduce((sum,line)=>sum+Number(line.price_data.unit_amount)*Number(line.quantity),0)};sessions.set(session.id,session);return session});
+ t.mock.method(proto,'retrieve',async id=>sessions.get(id));t.mock.method(proto,'expire',async id=>Object.assign(sessions.get(id),{status:'expired'}));
+ const first=await order();assert.equal(first.status,200,await first.clone().text());const id=(await first.json()).transactionId,record=await store.get(commerceKey('shop','transactions',id));
+ assert.deepEqual([record.amountTotal,sessions.get('cs_1').amount_total,sessions.get('cs_1').lines.length],[1115,1115,2]);assert.match(sessions.get('cs_1').lines[0].price_data.product_data.description,/2 × Product/);
+ assert.equal((await order()).status,400);assert.equal((await order({customer:{name:'Other',email:'other@example.invalid'},previousTransactionId:id})).status,200);assert.equal(sessions.get('cs_1').status,'open','another customer cannot end this payment');
+ const back=await order({previousTransactionId:id});assert.equal(back.status,200,await back.clone().text());assert.equal(sessions.get('cs_1').status,'expired');assert.equal((await store.get(commerceKey('shop','transactions',id))).paymentStatus,'cancelled');assert.equal((await row()).pending,2);
+});
+test('a coupon that leaves less than the payment minimum is refused before anything is held',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {row,order}=await onlineCoupon(f,{value:100});
+ for(const paymentProvider of ['stripe','ath_movil']){const refused=await order({couponCents:2000,paymentProvider});assert.equal(refused.status,400);assert.match((await refused.json()).message,/mínimo/)}
+ assert.equal((await row()).pending,0);
+});
+test('ATH lines add up to the discounted total',async()=>{
+ const {renderAthCheckoutPage}=await import('./ath-checkout-page.mjs');
+ const page=record=>JSON.parse(renderAthCheckoutPage({site:{slug:'shop',business:{name:'Shop'}},session:{lang:'es'},token:'t',publicToken:'p',record:{items:[{id:'a',name:'Gel',quantity:2,unitAmount:1000}],subtotal:2000,tax:115,...record}}).match(/ATHM_Checkout = (.*);\n/)[1]);
+ const sale=page({amountTotal:1115,discounts:1000,couponCode:'MITAD'});assert.deepEqual([sale.total,sale.subtotal,sale.tax,sale.items.length,sale.items[0].price],[11.15,10,1.15,1,10]);
+ assert.deepEqual(page({amountTotal:2115}).items.map(item=>[item.quantity,item.price]),[[2,10]]);
+});
 test('interrupted POS recovery reconstructs one receipt and reconnects the original attempt without another sale',async t=>{
  const f=fixture(t,3);await f.prepare();const proto=Object.getPrototypeOf(clientCommerceStore()),write=proto.setJSON;let broken=true;
  t.mock.method(proto,'setJSON',async function(key,value,options){if(key.includes('/v3/receipts/')&&broken){broken=false;throw new Error('receipt failed')};return write.call(this,key,value,options)});

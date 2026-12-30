@@ -116,7 +116,14 @@ current one or in `end` (`YYYY-MM`). Rules live in `shared/money-flow.mjs`:
   a different result is refused instead of charging another total. A coupon and a manual discount are never combined.
 - Each sale holds one use with a conditional write before it is saved, so two registers cannot take the last one. The
   sale record settles it: paid uses stay, cancelled, expired or failed payments give it back. Refunds do not.
-- Customer contacts are kept only as a hash. Online store checkout and kiosk do not accept coupons yet.
+- Customer contacts are kept only as a hash. Bookings, deposits and kiosk do not accept coupons yet.
+- The Owner chooses where each coupon works: POS, online store or both. Coupons created before that choice stay POS only.
+- `storefront-coupon` is public and rate limited. It says whether the store has an online coupon ready and checks one
+  code; it never lists codes. `create-client-checkout` recalculates and holds the use before Stripe, ATH or pay at business.
+- Stripe takes no negative lines, so a discounted order goes as one line that names its products, plus sales tax.
+- A customer who returns from an unpaid Stripe checkout in the same tab gets the use back when trying again. An
+  abandoned ATH payment gives it back after seven days, when its checkout link stops working,
+  and a Stripe checkout that never opened after one day.
 
 ## Sales by professional
 
