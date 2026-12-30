@@ -70,3 +70,20 @@ Validation: domain tests cover rates, approvals, partial payments, corrections, 
 Marking a contact stores a one-way identifier and a date in `${siteId}/customer-contacts.json` with a conditional
 write, for one year. WhatsApp, email and phone links open the Owner's own apps; the platform sends nothing. People
 who left review emails are marked and get no email link.
+
+## Restock
+
+Products turn stock on in the catalog editor: "Llevar inventario", the quantity, the alert level and whether to keep
+selling when it runs out. Before this, the portal had no control for it, so a typed quantity was never lowered by sales.
+
+`client-restock` is read only, for the Owner, with the `catalog` capability and a Standard or Premium plan. Rules live
+in `shared/restock-plan.mjs`:
+
+- Pace is the units sold in the last 28 days, or since the first sale of a newer product, never fewer than 7 days.
+  Fully refunded and unpaid orders are not demand. Days without stock are not corrected, so a product that was sold
+  out can need more than suggested.
+- Available stock leaves out units held by a checkout. The order covers 14, 30 or 60 days plus the alert level.
+- Order cost uses the last recorded purchase of each product and is left blank without one.
+- "Recibí mercancía" uses the audited `adjust_inventory` action. A retry keeps its identifier and never counts twice.
+  It does not record an expense; purchases are still entered in accounting.
+- The order is sent from the Owner's own apps. The platform sends nothing.
