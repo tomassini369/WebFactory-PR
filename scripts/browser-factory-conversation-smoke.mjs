@@ -227,6 +227,8 @@ try{
     assert.ok(await undoAction.locator('.factory-action-name').evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::after').animationName==='factory-radio-particles'),'Undo triggers the same motion without becoming a selected view')
     assert.equal(uploads,0);assert.equal(creates,0)
     assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
+    // While it still says "Saving…" the page warns before leaving; reload once it is saved.
+    await page.getByRole('status').filter({hasText:/^(Guardado en esta pestaña|Saved in this tab)/}).waitFor()
     if(width===390&&lang==='en'){
      acceptReset=true
      await Promise.all([page.waitForEvent('domcontentloaded'),reset.click()])
