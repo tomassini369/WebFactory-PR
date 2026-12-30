@@ -9,7 +9,7 @@ import './coupons.css'
 const FIRST=5
 const TEXT:Record<CouponState,[string,string]>={ready:['Activo','Active'],paused:['En pausa','Paused'],waiting:['Aún no empieza','Not started'],ended:['Vencido','Ended'],used_up:['Usos agotados','No uses left']}
 
-const PLACE:Record<CouponPlace,[string,string]>={pos:['POS','POS'],online:['Tienda en línea','Online store'],kiosk:['Kiosco','Kiosk']}
+const PLACE:Record<CouponPlace,[string,string]>={pos:['POS','POS'],online:['Tienda en línea','Online store'],kiosk:['Kiosco','Kiosk'],booking:['Citas','Appointments']}
 
 /** Each business writes the rules of its own coupons. The register and the server apply them. */
 export default function CouponsPanel({siteId,lang}:{siteId:string;lang:'es'|'en'}) {
@@ -57,7 +57,7 @@ export default function CouponsPanel({siteId,lang}:{siteId:string;lang:'es'|'en'
     <label className="wf-coupon-once"><input name="once" type="checkbox" defaultChecked={current?.oncePerCustomer}/><span>{t('Una vez por cliente','Once per customer')}<small>{t('Pide su email o teléfono al cobrar.','Asks for their email or phone at checkout.')}</small></span></label>
     <div><button type="submit" disabled={busy}>{busy?t('Guardando…','Saving…'):current?t('Guardar cambios','Save changes'):t('Crear cupón','Create coupon')}</button><button type="button" disabled={busy} onClick={()=>{setEditing(null);setError('')}}>{t('Cancelar','Cancel')}</button></div>
   </form>
-  return <PortalPanel className="ca-panel wf-money wf-coupons"><header><h2>{t('Cupones','Coupons')}</h2><p>{t('Tú decides el descuento, las fechas y cuántas veces se usa. Funcionan en el POS, en las órdenes de tu tienda en línea y en el kiosco, donde tú escojas.','You decide the discount, the dates and how many times it is used. They work at the POS, on orders in your online store and at the kiosk, wherever you choose.')}</p></header>
+  return <PortalPanel className="ca-panel wf-money wf-coupons"><header><h2>{t('Cupones','Coupons')}</h2><p>{t('Tú decides el descuento, las fechas y cuántas veces se usa. Funcionan en el POS, en las órdenes de tu tienda en línea, en el kiosco y en las citas, donde tú escojas.','You decide the discount, the dates and how many times it is used. They work at the POS, on orders in your online store, at the kiosk and for appointments, wherever you choose.')}</p></header>
     {notice&&<p role="status">{notice}</p>}
     {error&&<div role="alert"><p>{error}</p>{!rows&&<button type="button" onClick={()=>{setError('');void read()}}>{t('Reintentar','Try again')}</button>}</div>}
     {!rows&&!error&&<p role="status">{t('Cargando cupones…','Loading coupons…')}</p>}
@@ -69,7 +69,7 @@ export default function CouponsPanel({siteId,lang}:{siteId:string;lang:'es'|'en'
         <small>{[coupon.places.map(place=>PLACE[place][es?0:1]).join(', '),coupon.discountCents>0&&t(`${money(coupon.discountCents)} en descuentos`,`${money(coupon.discountCents)} in discounts`),coupon.minimumCents>0&&t(`Compra mínima ${money(coupon.minimumCents)}`,`Minimum ${money(coupon.minimumCents)}`),coupon.startsOn&&coupon.state==='waiting'&&t(`Desde el ${day(coupon.startsOn)}`,`From ${day(coupon.startsOn)}`),coupon.endsOn&&t(`Hasta el ${day(coupon.endsOn)}`,`Until ${day(coupon.endsOn)}`),coupon.oncePerCustomer&&t('Una vez por cliente','Once per customer')].filter(Boolean).join(' · ')}</small></span>
         {editing===coupon?form:<div className="wf-coupon-actions"><button type="button" disabled={busy} aria-label={`${t('Editar','Edit')}: ${coupon.code}`} onClick={()=>open(coupon)}>{t('Editar','Edit')}</button><button type="button" disabled={busy} aria-label={`${coupon.active?t('Pausar','Pause'):t('Activar','Turn on')}: ${coupon.code}`} onClick={()=>void send('update',{...terms(coupon),active:!coupon.active},coupon.active?t(`Cupón ${coupon.code} en pausa.`,`Coupon ${coupon.code} paused.`):t(`Cupón ${coupon.code} activado.`,`Coupon ${coupon.code} is on.`))}>{coupon.active?t('Pausar','Pause'):t('Activar','Turn on')}</button></div>}</li>)}</ul>
         {rows.length>FIRST&&<button type="button" aria-expanded={all} onClick={()=>setAll(value=>!value)}>{all?t('Ver menos','Show less'):t(`Ver ${rows.length-FIRST} más`,`Show ${rows.length-FIRST} more`)}</button>}</section>}
-      <p className="wf-an-note">{t('El descuento se resta antes del IVU. Un pago por QR o en línea cancelado o vencido devuelve el uso; un reembolso no.','The discount is taken off before sales tax. A cancelled or expired QR or online payment gives the use back; a refund does not.')}</p>
+      <p className="wf-an-note">{t('El descuento se resta antes del IVU. En las citas cuenta sobre el precio completo: el depósito y el saldo bajan. Cancelar una cita sin pagar devuelve el uso. Un pago por QR o en línea cancelado o vencido devuelve el uso; un reembolso no.','The discount is taken off before sales tax. For appointments it counts on the full price: the deposit and the balance go down. Cancelling an unpaid appointment gives the use back. A cancelled or expired QR or online payment gives the use back; a refund does not.')}</p>
     </>}
   </PortalPanel>
 }

@@ -1,5 +1,5 @@
 export type CouponTerms={code:string;kind:'percent'|'amount';value:number;minimumCents:number}
-export type CouponPlace='pos'|'online'|'kiosk'
+export type CouponPlace='pos'|'online'|'kiosk'|'booking'
 export type Coupon=CouponTerms&{places:CouponPlace[];startsOn:string;endsOn:string;maxUses:number;oncePerCustomer:boolean;active:boolean}
 export type CouponState='ready'|'paused'|'waiting'|'ended'|'used_up'
 export type CouponRow=Coupon&{used:number;pending:number;discountCents:number;state:CouponState;createdAt:string}

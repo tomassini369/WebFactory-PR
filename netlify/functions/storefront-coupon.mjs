@@ -15,14 +15,14 @@ export function createStorefrontCouponHandler({getSite=getClientSite,isPublic=si
       const raw=writing?await req.text():'';
       if(raw.length>1000)throw fail('Request too large.',413);
       let input;try{input=raw?JSON.parse(raw):{}}catch{throw fail('Invalid request.')}
-      const siteId=writing?input?.siteId:new URL(req.url).searchParams.get('siteId');
+      const query=new URL(req.url).searchParams,siteId=writing?input?.siteId:query.get('siteId'),channel=(writing?input?.for:query.get('for'))==='booking'?'booking':'online';
       if(!/^[a-zA-Z0-9_-]{1,120}$/.test(siteId||''))throw fail('Invalid business.');
       const site=await getSite(siteId);
       if(!site||!isPublic(site))throw fail('Business site not found.',404);
       const allowed=membershipAllowsCapability(site,'pos'),reply=value=>Response.json({ok:true,...value},{headers:{'Cache-Control':'no-store'}});
-      if(!writing)return reply({available:allowed&&await couponsReady(getStore(),site,'online',clock())});
+      if(!writing)return reply({available:allowed&&await couponsReady(getStore(),site,channel,clock())});
       if(!allowed)throw fail('We could not find that coupon. / No encontramos ese cupón.');
-      return reply({coupon:await findCoupon(getStore(),site,input.code,clock(),'online')});
+      return reply({coupon:await findCoupon(getStore(),site,input.code,clock(),channel)});
     } catch(error){return errorResponse(error)}
   };
 }

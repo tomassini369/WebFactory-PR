@@ -1,4 +1,5 @@
 import {resolveStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
+import {bookingCharge} from '../../shared/booking-charge.mjs';
 import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
 import {assertPointsProof} from '../lib/points-proof.mjs';
 import {endUnfinishedCheckout} from '../lib/unfinished-checkout.mjs';
@@ -104,10 +105,22 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       throw Object.assign(new Error("Choose an available location."), { status: 400 });
     }
     const selectedLocation = locations.find((location) => location.id === locationId);
-    let hold = null;
+    let hold = null, saleDiscount = null, discountSale;
     let fulfillment;
     let items;
     let kind;
+    const pointsAsked = payload.points !== undefined && payload.points !== 0, couponAsked = payload.couponCode !== undefined && payload.couponCode !== '';
+    const checkDiscount = async (subtotal, channel) => {
+      if (!couponAsked && !pointsAsked) return;
+      // The kiosk proved the email before freezing its sale; anyone else proves it here.
+      if (pointsAsked && !kiosk) await assertPointsProof(clientCommerceStore(), site, customer.email, payload.pointsToken);
+      if (!kiosk) await endUnfinishedCheckout(site, { previousTransactionId: payload.previousTransactionId, couponCode: payload.couponCode, points: pointsAsked, email: customer.email }, req.url);
+      discountSale = { subtotal, customer, transactionId, channel };
+      saleDiscount = await quoteSaleDiscount(clientCommerceStore(), site, { ...(couponAsked ? { couponCode: payload.couponCode, couponCents: payload.couponCents } : {}), ...(pointsAsked ? { points: payload.points, pointsCents: payload.pointsCents } : {}) }, discountSale);
+    };
+    const belowMinimum = cents => cents < (payload.paymentProvider === 'ath_movil' ? 100 : 50);
+    const tooLow = () => Object.assign(new Error('With this discount the total is below the minimum for this payment method. / Con este descuento el total queda por debajo del mínimo de este método de pago.'), { status: 400 });
+    if ((couponAsked || pointsAsked) && (balanceBooking || series || payload.booking && (basic || pointsAsked))) throw Object.assign(new Error('This discount does not work here. / Este descuento no funciona aquí.'), { status: 400 });
     let balanceTaxCents=0;
     if (balanceBooking) {
       if (!kiosk || balanceBooking.siteId !== site.siteId || balanceBooking.locationId !== locationId || balanceBooking.status !== "confirmed") throw Object.assign(new Error("Booking unavailable."),{status:409});
@@ -123,13 +136,15 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       const service = (site.catalog || []).find((item) => item.id === payload.booking.serviceId && item.type === "service" && item.requiresAppointment && item.active !== false);
       if (!service) throw Object.assign(new Error("The selected service is unavailable."), { status: 409 });
       const fullAmount = basic ? 0 : catalogPriceCents(service.price);
+      // Checked before taking the time slot, so a refused coupon never blocks it.
+      await checkDiscount(fullAmount, 'booking');
+      const unitAmount = bookingCharge(site.paymentRules, fullAmount, saleDiscount?.cents).now;
+      if (saleDiscount && site.paymentRules?.bookingPayment !== 'in_person' && belowMinimum(unitAmount)) throw tooLow();
       hold = await reserveBookingSlot(site, { ...payload.booking, locationId });
+      if (saleDiscount) giveBack = () => clientCommerceStore().delete(commerceKey(site.siteId, 'holds', hold.holdId));
       const bookingName = hold.employeeId===teamBookingId ? site.business?.name || (lang==="es"?"Equipo":"Team") : site.employees.find(member => member.id === hold.employeeId)?.name || "";
-      const unitAmount = site.paymentRules?.bookingPayment === "deposit"
-        ? Math.round(fullAmount * Number(site.paymentRules?.bookingDepositPercent || 25) / 100)
-        : fullAmount;
       const serviceName = localizedText(service, lang, "name");
-      items = [{ id: service.id, name: site.paymentRules?.bookingPayment === "deposit" ? `${lang === "es" ? "Depósito" : "Deposit"} — ${serviceName}` : serviceName, description: `${bookingName} · ${new Date(hold.start).toLocaleString(lang === "es" ? "es-PR" : "en-US", { timeZone: site.settings?.timezone || "America/Puerto_Rico" })}`, quantity: 1, unitAmount }];
+      items = [{ id: service.id, name: site.paymentRules?.bookingPayment === "deposit" ? `${lang === "es" ? "Depósito" : "Deposit"} — ${serviceName}` : serviceName, description: `${bookingName} · ${new Date(hold.start).toLocaleString(lang === "es" ? "es-PR" : "en-US", { timeZone: site.settings?.timezone || "America/Puerto_Rico" })}${saleDiscount ? ` · ${lang === "es" ? "Cupón" : "Coupon"} ${saleDiscount.record.couponCode} (−$${(saleDiscount.cents / 100).toFixed(2)})` : ""}`, quantity: 1, unitAmount }];
     } else {
       kind = "order";
       items = canonicalCart(site, payload.items, lang);
@@ -140,14 +155,9 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       ? site.paymentRules?.bookingPayment === "in_person"
       : kiosk ? payload.paymentProvider === 'in_person' : site.paymentRules?.productPayment === "in_person";
     const subtotal = items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0);
-    const pointsAsked = payload.points !== undefined && payload.points !== 0, couponAsked = payload.couponCode !== undefined && payload.couponCode !== '';
-    if ((couponAsked || pointsAsked) && (balanceBooking || kind !== 'order')) throw Object.assign(new Error('Coupons work only for orders here, not bookings. / Aquí los cupones solo funcionan en órdenes, no en citas.'), { status: 400 });
-    // The kiosk proved the email before freezing its sale; anyone else proves it here.
-    if (pointsAsked && !kiosk) await assertPointsProof(clientCommerceStore(), site, customer.email, payload.pointsToken);
-    if ((couponAsked || pointsAsked) && !kiosk) await endUnfinishedCheckout(site, { previousTransactionId: payload.previousTransactionId, couponCode: payload.couponCode, points: pointsAsked, email: customer.email }, req.url);
-    const discountSale = { subtotal, customer, transactionId, channel: kiosk ? 'kiosk' : 'online' };
-    const saleDiscount = couponAsked || pointsAsked ? await quoteSaleDiscount(clientCommerceStore(), site, { ...(couponAsked ? { couponCode: payload.couponCode, couponCents: payload.couponCents } : {}), ...(pointsAsked ? { points: payload.points, pointsCents: payload.pointsCents } : {}) }, discountSale) : null;
-    const discountedBase = subtotal - (saleDiscount?.cents || 0);
+    if (kind === 'order' && !balanceBooking) await checkDiscount(subtotal, kiosk ? 'kiosk' : 'online');
+    // A booking line already carries its discounted price; an order keeps its lines and shows the discount apart.
+    const orderDiscount = kind === 'order' ? saleDiscount : null, discountedBase = subtotal - (orderDiscount?.cents || 0);
     let taxCents = 0;
     if (balanceBooking) {
       taxCents=balanceTaxCents;
@@ -155,7 +165,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       for (const item of items) {
         const catalogItem = (site.catalog || []).find((entry) => entry.id === item.id);
         const line = calculateTax({
-          amountCents: saleDiscount ? Math.round(discountedBase * (item.unitAmount * item.quantity / subtotal)) : item.unitAmount * item.quantity,
+          amountCents: orderDiscount ? Math.round(discountedBase * (item.unitAmount * item.quantity / subtotal)) : item.unitAmount * item.quantity,
           taxable: catalogItem ? catalogItem.taxable !== false : site.taxConfig?.defaultTaxable !== false,
           taxRateOverride: catalogItem?.taxRateOverride ?? null,
           config: site.taxConfig || {},
@@ -176,7 +186,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     let bookingTotalCents,bookingTaxCents;
     if(kind==="booking"){
       const service=site.catalog.find(x=>x.id===hold.serviceId);
-      const full=catalogPriceCents(service.price);
+      const full=bookingCharge({},catalogPriceCents(service.price),saleDiscount?.cents).total;
       const bookingInvoice=calculateTax({amountCents:full,taxable:service.taxable!==false,taxRateOverride:service.taxRateOverride??null,config:site.taxConfig||{}});
       bookingTotalCents=bookingInvoice.totalCents;bookingTaxCents=bookingInvoice.taxCents;
     }
@@ -191,13 +201,13 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       ...(kind==="booking"?{bookingTotalCents:basic?0:bookingTotalCents,bookingTaxCents:basic?0:bookingTaxCents}:{}),
       ...(balanceBooking?{source:"booking_balance",bookingTransactionId:balanceBooking.transactionId,bookingBalanceAttempt:balanceAttempt}:{}),
       channel: kiosk ? "kiosk" : "storefront", pricesIncludeTax: balanceBooking?Boolean(balanceBooking.pricesIncludeTax):Boolean(site.taxConfig?.pricesIncludeTax),
-      subtotal, ...(saleDiscount ? { discounts: saleDiscount.cents, ...saleDiscount.record } : {}), tax: taxCents, amountTotal: discountedBase + ((balanceBooking?balanceBooking.pricesIncludeTax:site.taxConfig?.pricesIncludeTax) ? 0 : taxCents), currency: "usd",
+      subtotal, ...(orderDiscount ? { discounts: orderDiscount.cents, ...orderDiscount.record } : saleDiscount ? { bookingDiscountCents: saleDiscount.cents, ...saleDiscount.record } : {}), tax: taxCents, amountTotal: discountedBase + ((balanceBooking?balanceBooking.pricesIncludeTax:site.taxConfig?.pricesIncludeTax) ? 0 : taxCents), currency: "usd",
       ...(kind === "booking" ? { language:lang, bookingCode:crypto.randomBytes(4).toString("hex").toUpperCase(), customerCalendarInviteRequested: site.settings?.sendGoogleCalendarInvites === true, confirmationEmailRequested: true, calendarToken: crypto.randomBytes(32).toString("base64url") } : {}),
       paymentStatus: basic ? "not_required" : inPerson ? "due" : "pending", status: inPerson ? (kind==='booking'&&!series&&site.settings?.bookingApproval==='manual'?'pending_approval':'confirmed') : "payment_pending",
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
 
-    if (saleDiscount && !inPerson && record.amountTotal < (payload.paymentProvider === 'ath_movil' ? 100 : 50)) throw Object.assign(new Error('With this discount the total is below the minimum for this payment method. / Con este descuento el total queda por debajo del mínimo de este método de pago.'), { status: 400 });
+    if (saleDiscount && !inPerson && belowMinimum(record.amountTotal)) throw tooLow();
     if(originVisit){
       await clientCommerceStore().setJSON(site.siteId+'/marketplace-audience/'+audienceDay(Date.now())+'/checkout-'+transactionId,{kind:'checkout',transactionId},{onlyIfNew:true}).catch(()=>{});
     }
@@ -222,7 +232,14 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       record.trackingHash = trackingHash;
       await clientCommerceStore().setJSON(`tracking/${trackingHash}.json`, { siteId: site.siteId, transactionId });
     }
-    if (saleDiscount) { await saleDiscount.hold(discountSale); giveBack = () => saleDiscount.drop(transactionId); }
+    if (saleDiscount) {
+      const freeSlot = giveBack;
+      await saleDiscount.hold(discountSale);
+      giveBack = async () => {
+        await saleDiscount.drop(transactionId);
+        if (freeSlot && !await clientCommerceStore().get(commerceKey(site.siteId, 'transactions', transactionId), { type: 'json' }) && !await clientCommerceStore().get(commerceKey(site.siteId, 'bookings', transactionId), { type: 'json' })) await freeSlot();
+      };
+    }
     if (inPerson) {
       if(kind==='order'){
         if(kiosk)record.paymentMethod=payload.paymentMethod==='manual_ath'?'manual_ath':'cash';
@@ -277,9 +294,9 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       appendLine(params,0,{name:'WebFactory · QR',quantity:1,unitAmount:record.stripeCents});
     } else {
       // Stripe takes no negative lines: a discounted order goes as one line that names everything in it.
-      if (saleDiscount) appendLine(params, 0, { name: `${record.couponCode ? `${lang === 'es' ? 'Orden con cupón' : 'Order with coupon'} ${record.couponCode}` : lang === 'es' ? 'Orden con puntos' : 'Order with points'} (−$${(saleDiscount.cents / 100).toFixed(2)})`, description: items.map(item => `${item.quantity} × ${item.name}`).join(', '), unitAmount: discountedBase, quantity: 1 });
+      if (orderDiscount) appendLine(params, 0, { name: `${record.couponCode ? `${lang === 'es' ? 'Orden con cupón' : 'Order with coupon'} ${record.couponCode}` : lang === 'es' ? 'Orden con puntos' : 'Order with points'} (−$${(saleDiscount.cents / 100).toFixed(2)})`, description: items.map(item => `${item.quantity} × ${item.name}`).join(', '), unitAmount: discountedBase, quantity: 1 });
       else items.forEach((item, index) => appendLine(params, index, item));
-    if (taxCents > 0 && !record.pricesIncludeTax) appendLine(params, saleDiscount ? 1 : items.length, { name: "Puerto Rico IVU", description: "", unitAmount: taxCents, quantity: 1 });
+    if (taxCents > 0 && !record.pricesIncludeTax) appendLine(params, orderDiscount ? 1 : items.length, { name: "Puerto Rico IVU", description: "", unitAmount: taxCents, quantity: 1 });
     }
 
     if(kind==='order'&&!balanceBooking){

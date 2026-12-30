@@ -116,8 +116,14 @@ current one or in `end` (`YYYY-MM`). Rules live in `shared/money-flow.mjs`:
   a different result is refused instead of charging another total. A coupon and a manual discount are never combined.
 - Each sale holds one use with a conditional write before it is saved, so two registers cannot take the last one. The
   sale record settles it: paid uses stay, cancelled, expired or failed payments give it back. Refunds do not.
-- Customer contacts are kept only as a hash. Bookings, booking balances and deposits do not accept coupons yet.
-- The Owner chooses where each coupon works (`places`: POS, online store, kiosk). Coupons created before that choice stay
+- Customer contacts are kept only as a hash.
+- For appointments (`booking`), online or at the kiosk, the coupon counts on the full service price
+  (`shared/booking-charge.mjs`). The deposit and the balance both come from the discounted price: $40 with 10% off is $36,
+  a 25% deposit is $9 and $27 remains, plus sales tax. The booking keeps `couponCode` and `bookingDiscountCents`, its line
+  already carries the lower price, and the balance payment takes no other coupon. Points do not apply to appointments.
+- A refused booking coupon never takes the time slot. Cancelling an unpaid appointment, or leaving its payment, gives the
+  use back; one with a payment keeps it.
+- The Owner chooses where each coupon works (`places`: POS, online store, kiosk, appointments). Coupons created before that choice stay
   POS only.
 - The kiosk checks the coupon before freezing its sale, so a refused one never needs staff. Each device gets ten code
   checks per minute.

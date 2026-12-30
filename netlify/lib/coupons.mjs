@@ -11,7 +11,7 @@ const validCode=code=>/^[A-Z0-9]{3,20}$/.test(code);
 const whole=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
 const date=value=>value===''||typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+'T12:00:00Z').toJSON()?.slice(0,10)===value;
 
-const HERE={pos:['at the register','en la caja'],online:['in the online store','en la tienda en línea'],kiosk:['at the kiosk','en el kiosco']};
+const HERE={pos:['at the register','en la caja'],online:['in the online store','en la tienda en línea'],kiosk:['at the kiosk','en el kiosco'],booking:['for appointments','en las citas']};
 
 /** The rules belong to each business; these limits only protect its money. */
 export function couponTerms(input) {
@@ -42,7 +42,7 @@ export async function settledUses(store,siteId,uses,now) {
     // checkout that never opened (no stock, provider down) cannot be resumed after one.
     const limit=sale.paymentStatus!=='pending'?0:sale.paymentProvider==='ath_movil'?7*DAY:sale.checkoutParameters&&!sale.stripeSessionId?DAY:0;
     if(limit&&now-Date.parse(use.at)>limit)return null;
-    if(WAITING.includes(sale.paymentStatus))return use;
+    if(WAITING.includes(sale.paymentStatus)&&sale.balancePaymentStatus!=='paid')return use;
     const {held:_,...paid}=use;return paid;
   }));
   return rows.filter(Boolean);

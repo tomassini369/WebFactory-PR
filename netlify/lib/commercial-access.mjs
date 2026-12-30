@@ -40,7 +40,7 @@ export function employeeCommerceRecord(record, member) {
   const result = Object.fromEntries(keys.filter(key => record[key] !== undefined).map(key => [key,record[key]]));
   result.customer = {name: record.customer?.name || '', ...(record.kind === 'booking' ? {email:record.customer?.email || '',phone:record.customer?.phone || ''} : {})};
   result.items = (record.items || []).map(item => ({id:item.id,name:item.name,quantity:item.quantity, ...(member.permissions?.collect === true ? {unitAmount:item.unitAmount} : {})}));
-  if (member.permissions?.collect === true) for (const key of ['amountTotal','subtotal','tax','discounts','tip','bookingTotalCents']) if (record[key] !== undefined) result[key] = record[key];
+  if (member.permissions?.collect === true) for (const key of ['amountTotal','subtotal','tax','discounts','tip','bookingTotalCents','bookingDiscountCents','couponCode']) if (record[key] !== undefined) result[key] = record[key];
   return result;
 }
 export function employeeSiteView(site, member) {

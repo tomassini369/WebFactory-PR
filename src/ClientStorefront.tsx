@@ -1,4 +1,5 @@
 import StorefrontCoupon,{useStorefrontCoupon} from './StorefrontCoupon'
+import {bookingCharge} from '../shared/booking-charge.mjs'
 import PointsCode from './PointsCode'
 import {usePointsCode} from './usePointsCode'
 import {requestJson} from '../shared/http-client.mjs'
@@ -195,7 +196,8 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   useEffect(()=>{setLocationConfirmation(null);setDeliveryMethod('');setDeliveryAddress({street:'',unit:'',urbanization:'',municipality:'',postalCode:'',country:'PR'})},[site?.siteId])
   const total=cartItems.reduce((sum,x)=>sum+(x.item?.price||0)*x.line.quantity,0)
   const subtotalCents=cartItems.reduce((sum,x)=>sum+Math.round((x.item?.price||0)*100)*x.line.quantity,0)
-  const storeCoupon=useStorefrontCoupon(previewSite?undefined:site?.siteId,checkoutOpen&&!booking,subtotalCents)
+  const bookingCents=Math.round((site?.catalog.find(item=>item.id===booking?.serviceId)?.price||0)*100)
+  const storeCoupon=useStorefrontCoupon(previewSite||site?.paymentRules?.bookingWithoutPayment?undefined:site?.siteId,checkoutOpen,booking?bookingCents:subtotalCents,booking?'booking':'online')
   const unfinishedKey='wf-coupon-checkout:'+slug
   const storePoints=usePointsCode({signedIn:true,email:customer.email,subtotalCents,lang,scope:!previewSite&&site&&checkoutOpen&&!booking&&cartItems.length?site.siteId:'',
     ask:input=>requestJson('/.netlify/functions/storefront-points',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,siteId:site?.siteId,previousTransactionId:unfinishedCheckout(unfinishedKey)||undefined})},{retry:false})})
@@ -300,12 +302,13 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     setRemoved(null)
     setBusy(true);setError('')
     try{
-      const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang,...(storeCoupon.coupon&&storeCoupon.cents>0?{couponCode:storeCoupon.coupon.code,couponCents:storeCoupon.cents}:storeCoupon.coupon?{}:storePoints.payload),...(unfinishedCheckout(unfinishedKey)?{previousTransactionId:unfinishedCheckout(unfinishedKey)}:{})}
+      const couponUse=storeCoupon.coupon&&storeCoupon.cents>0?{couponCode:storeCoupon.coupon.code,couponCents:storeCoupon.cents}:{},unfinished=unfinishedCheckout(unfinishedKey)?{previousTransactionId:unfinishedCheckout(unfinishedKey)}:{}
+      const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang,...couponUse,...unfinished}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang,...(storeCoupon.coupon?couponUse:storePoints.payload),...unfinished}
       const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,...(fulfillmentMethods.length?{fulfillment:{method:selectedFulfillment,...(fulfillmentNeedsAddress?{address:deliveryAddress,...((selectedFulfillment==="delivery"||selectedFulfillment==="onsite")&&confirmedLocation?{location:confirmedLocation}:{})}:{})}}:{}),paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
       // Coming back without paying lets the same customer use that discount again.
-      if(!booking&&(storeCoupon.cents>0||storePoints.cents>0))try{sessionStorage.setItem(unfinishedKey,String(x.transactionId||''))}catch{/* storage may be blocked */}
+      if(storeCoupon.cents>0||!booking&&storePoints.cents>0)try{sessionStorage.setItem(unfinishedKey,String(x.transactionId||''))}catch{/* storage may be blocked */}
       storeCoupon.setCoupon(null)
       if(x.checkoutUrl)location.assign(x.checkoutUrl)
       else{setManageUrl(x.manageUrl||'');setCalendarUrl(x.calendarUrl||'');setCalendarInvitationStatus(x.calendarInvitationStatus||'');setCheckoutOpen(false);setBooking(null);setCart([]);if(x.trackingUrl){setTrackingUrl(x.trackingUrl);alert(lang==='es'?'Pedido recibido. El enlace para seguirlo aparece en la página.':'Order received. The tracking link is shown on the page.')}else alert(x.status==='pending_approval'?(lang==='es'?'Solicitud pendiente de aprobación. No es una cita confirmada.':'Request awaiting approval. This is not a confirmed appointment.'):(lang==='es'?'Confirmación recibida.':'Confirmation received.'))}
@@ -457,6 +460,8 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
             </div>
           </CheckoutSection>:<CheckoutSection title={lang==='es'?'Resumen de la reserva':'Booking summary'} icon={ClipboardList}>
             <div className="wf-checkout-summary"><span>{lang==='es'?'Precio del servicio':'Service price'}</span><strong>{money(site.catalog.find(item=>item.id===booking.serviceId)?.price||0)}</strong></div>
+            {!previewSite&&<StorefrontCoupon siteId={site.siteId} lang={lang} disabled={busy} subtotalCents={bookingCents} state={storeCoupon}/>}
+            {storeCoupon.cents>0&&site.paymentRules?.bookingPayment==='deposit'&&<div className="wf-checkout-summary"><span>{lang==='es'?'Depósito ahora':'Deposit now'}</span><strong>{money(bookingCharge(site.paymentRules,bookingCents,storeCoupon.cents).now/100)}</strong></div>}
             <p className="wf-checkout-note">{site.paymentRules?.bookingWithoutPayment?(lang==='es'?'No se requiere pago para confirmar esta reserva.':'No payment is required to confirm this booking.'):inPersonCheckout?(lang==='es'?'Pago presencial según la configuración del negocio.':'In-person payment according to the business settings.'):site.paymentRules?.bookingPayment==='deposit'?(lang==='es'?'Se cobrará el depósito configurado; el servidor calcula el importe final.':'The configured deposit will be charged; the server calculates the final amount.'):(lang==='es'?'El total definitivo se calcula en el servidor.':'The final total is calculated by the server.')}</p>
           </CheckoutSection>}
           {!inPersonCheckout&&<CheckoutSection title={lang==='es'?'Método de pago':'Payment method'} icon={CreditCard}>

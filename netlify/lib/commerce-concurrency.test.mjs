@@ -272,6 +272,45 @@ test('online points need the proof, reach Stripe discounted, and come back when 
  assert.equal(sessions.get('cs_1').amount_total,1115);assert.match(sessions.get('cs_1').lines[0].price_data.product_data.name,/points|puntos/);assert.equal(await balance(),0);
  const back=await order({...use,pointsToken:token,previousTransactionId:id});assert.equal(back.status,200,await back.clone().text());assert.equal(sessions.get('cs_1').status,'expired');assert.equal(await balance(),0);assert.equal((await store.get(commerceKey('shop','transactions',id))).paymentStatus,'cancelled');
 });
+async function appointments(t,paymentRules,terms={}) {
+ const f=fixture(t),start='2099-10-05T13:00:00Z';
+ Object.assign(f.site,{status:'active',servicePlan:{billingModel:'complimentary'},features:{bookings:true},settings:{timezone:'America/Puerto_Rico',allowCustomerCancellation:true},paymentRules:{methods:{stripe:true},stripeConnectedAccountId:'acct_shop',bookingDepositPercent:25,...paymentRules},taxConfig:{},
+  catalog:[{id:'cut',name:'Cut',type:'service',active:true,requiresAppointment:true,duration:30,price:40}],employees:[{id:'alex',name:'Alex',active:true,serviceIds:['cut'],dailyLimit:10,schedule:{}}],hours:{Lunes:{enabled:true,open:'09:00',close:'17:00'}}});
+ await f.prepare();const {saveCoupon,listCoupons}=await import('./coupons.mjs'),{performCheckout}=await import('../functions/create-client-checkout.mjs'),store=clientCommerceStore(),shop=await getClientSite('shop');
+ await saveCoupon(store,shop,{code:'CITA10',kind:'percent',value:10,maxUses:5,oncePerCustomer:true,places:['booking'],...terms},{create:true});
+ globalThis.Netlify.env.get=name=>({STRIPE_SECRET_KEY:'sk_test_fixture',STRIPE_CONNECT_WEBHOOK_SECRET:'test-signing-secret'}[name]||'');
+ const sessions=[],proto=Object.getPrototypeOf(new Stripe('sk_test_fixture').checkout.sessions);
+ t.mock.method(globalThis,'fetch',async(url,options)=>{if(!String(url).endsWith('/checkout/sessions'))return Response.json({id:'acct_shop',charges_enabled:true,capabilities:{card_payments:'active',transfers:'active'}});
+  const body=new URLSearchParams(options.body),lines=[0,1].filter(i=>body.has(`line_items[${i}][quantity]`)).map(i=>({name:body.get(`line_items[${i}][price_data][product_data][name]`),description:body.get(`line_items[${i}][price_data][product_data][description]`),cents:Number(body.get(`line_items[${i}][price_data][unit_amount]`))}));
+  const session={id:'cs_'+(sessions.length+1),url:'https://checkout.example.invalid/x',status:'open',payment_status:'unpaid',lines,amount_total:lines.reduce((sum,line)=>sum+line.cents,0),metadata:{flow:'webfactory_client_commerce',site_id:'shop',transaction_id:body.get('client_reference_id')}};sessions.push(session);return Response.json(session)});
+ t.mock.method(proto,'retrieve',async id=>sessions.find(row=>row.id===id));t.mock.method(proto,'expire',async id=>Object.assign(sessions.find(row=>row.id===id),{status:'expired'}));
+ return {store,sessions,row:async()=>(await listCoupons(store,shop))[0],saved:id=>store.get(commerceKey('shop','transactions',id),{type:'json'}),holds:()=>[...f.rows.keys()].filter(key=>/\/shop\/holds\/hold_[^/]+$/.test(key)).length,
+  event:session=>{const created=Math.floor(Date.now()/1000),body=JSON.stringify({id:'evt_'+session.id,type:'checkout.session.expired',account:'acct_shop',created,data:{object:{...session,status:'expired'}}}),signature=crypto.createHmac('sha256','test-signing-secret').update(`${created}.${body}`).digest('hex');return webhook(new Request('https://webfactorypr.com/.netlify/functions/stripe-connect-webhook',{method:'POST',headers:{'stripe-signature':`t=${created},v1=${signature}`},body}))},
+  book:async(body={},options)=>{const response=await performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',booking:{serviceId:'cut',employeeId:'alex',start},customer:{name:'Fixture',email:'fixture@example.invalid'},couponCode:'cita10',couponCents:400,...body})}),options);return {...await response.json(),status:response.status}}};
+}
+test('a booking coupon lowers the full price, so both the deposit and the balance go down',async t=>{
+ const {bookingBalance}=await import('./kiosk-bookings.mjs'),f=await appointments(t,{bookingPayment:'deposit'}),made=await f.book();assert.equal(made.status,200,JSON.stringify(made));
+ const record=await f.saved(made.transactionId),tax=cents=>Math.round(cents*.115);
+ assert.deepEqual([record.subtotal,record.tax,record.amountTotal,record.bookingTotalCents,record.couponCode,record.bookingDiscountCents,record.discounts],[900,tax(900),900+tax(900),3600+tax(3600),'CITA10',400,undefined]);
+ assert.equal(f.sessions[0].amount_total,record.amountTotal);assert.match(f.sessions[0].lines[0].description,/CITA10 \(−\$4\.00\)/);
+ assert.deepEqual(await bookingBalance(f.store,{...record,paymentStatus:'paid'}),{known:true,total:3600+tax(3600),paid:900+tax(900),due:2700+tax(3600)-tax(900),taxDue:tax(3600)-tax(900)});assert.equal((await f.row()).pending,1);
+});
+test('a refused booking coupon never blocks the time, and an abandoned payment gives back the coupon and the time',async t=>{
+ const f=await appointments(t,{bookingPayment:'full'});
+ for(const body of [{couponCents:399},{couponCode:'NOPE'},{points:100,pointsCents:500,couponCode:undefined,couponCents:undefined}])assert.equal((await f.book(body)).status,400);assert.equal(f.holds(),0);assert.equal(f.sessions.length,0);
+ const first=await f.book();assert.equal(first.status,200,JSON.stringify(first));assert.equal((await f.saved(first.transactionId)).amountTotal,4014);assert.equal((await f.book()).status,400,'its payment is still open');
+ const back=await f.book({previousTransactionId:first.transactionId});assert.equal(back.status,200,JSON.stringify(back));assert.equal(f.sessions[0].status,'expired');assert.equal((await f.saved(first.transactionId)).paymentStatus,'cancelled');assert.equal((await f.row()).pending,1);assert.equal(f.holds(),1);
+ assert.equal((await f.event(f.sessions[1])).status,200);assert.equal((await f.saved(back.transactionId)).paymentStatus,'expired');assert.equal((await f.row()).pending,0);assert.equal(f.holds(),0);
+});
+test('cancelling an unpaid booking gives its coupon back; a paid one keeps it, and a deposit below the minimum is refused',async t=>{
+ const f=await appointments(t,{bookingPayment:'in_person'}),action=(transactionId,name)=>commerceAdmin(new Request('https://webfactorypr.com/.netlify/functions/client-commerce-admin',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',transactionId,kind:'booking',action:name})}));
+ const first=await f.book();assert.equal(first.status,200,JSON.stringify(first));assert.equal((await f.saved(first.transactionId)).amountTotal,4014);assert.equal((await f.row()).pending,1);
+ const cancelled=await action(first.transactionId,'cancel');assert.equal(cancelled.status,200,await cancelled.clone().text());assert.equal((await f.row()).pending,0);
+ const second=await f.book({booking:{serviceId:'cut',employeeId:'alex',start:'2099-10-05T15:00:00Z'}});assert.equal(second.status,200,JSON.stringify(second));const paid=await action(second.transactionId,'mark_paid');assert.equal(paid.status,200,await paid.clone().text());assert.deepEqual([(await f.row()).used,(await f.row()).pending],[1,0]);assert.equal((await action(second.transactionId,'cancel')).status,200);assert.equal((await f.row()).used,1);
+});
+test('a booking coupon stays out of orders and very low deposits',async t=>{
+ const f=await appointments(t,{bookingPayment:'deposit'},{value:97});assert.equal((await f.book({couponCents:3880})).status,400);assert.equal(f.holds(),0);assert.equal((await f.row()).used,0);
+});
 test('a coupon that leaves less than the payment minimum is refused before anything is held',async t=>{
  const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {row,order}=await onlineCoupon(f,{value:100});
  for(const paymentProvider of ['stripe','ath_movil']){const refused=await order({couponCents:2000,paymentProvider});assert.equal(refused.status,400);assert.match((await refused.json()).message,/mínimo/)}

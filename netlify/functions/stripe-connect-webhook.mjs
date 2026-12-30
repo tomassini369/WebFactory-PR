@@ -189,11 +189,13 @@ export default async (req) => {
       const transactionKey=commerceKey(siteId,'transactions',transactionId);
       const record=await clientCommerceStore().get(transactionKey,{type:'json'});
       if(!record||record.stripeAccountId!==event.account||(record.stripeSessionId&&record.stripeSessionId!==object.id)||typeof object.id!=='string'||Number(object.amount_total)!==Number(record.stripeCents ?? record.amountTotal)||object.status!=='expired'||object.payment_status!=='unpaid')throw new Error('Expiration does not match the checkout.');
-      if(record.inventoryReservationRequired&&record.paymentStatus==='pending'){
-        await releaseInventory(siteId,transactionId);
+      // A coupon or points wait for this answer even when no stock was held.
+      if(record.paymentStatus==='pending'&&(record.inventoryReservationRequired||record.couponCode||record.pointsUsed)){
+        if(record.inventoryReservationRequired)await releaseInventory(siteId,transactionId);
         const expired={...record,stripeSessionId:object.id,paymentStatus:'expired',status:'expired',updatedAt:new Date().toISOString()};
         await clientCommerceStore().setJSON(transactionKey,expired);
-        await clientCommerceStore().setJSON(commerceKey(siteId,'orders',transactionId),expired);
+        if(record.kind==='order')await clientCommerceStore().setJSON(commerceKey(siteId,'orders',transactionId),expired);
+        else if(record.holdId)await clientCommerceStore().delete(commerceKey(siteId,'holds',record.holdId));
       }
       await clientEventStore().setJSON(key,{completed:true,type:event.type,updatedAt:new Date().toISOString()});
       return Response.json({received:true});

@@ -1,8 +1,8 @@
 /* The older cart rules lay out every block inside it as a row. */
-.wf-universal-checkout .cs-cart-lines .wf-store-coupon{display:grid;gap:8px;min-width:0;padding:0;border:0;justify-content:stretch}
+.wf-universal-checkout .wf-store-coupon,.wf-universal-checkout .cs-cart-lines .wf-store-coupon{display:grid;gap:8px;min-width:0;padding:0;border:0;justify-content:stretch}
 .wf-store-coupon-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .wf-store-coupon-entry button{min-height:44px;padding:8px 16px;border:1px solid var(--co-border);border-radius:10px;background:var(--co-field);color:var(--co-text);font-weight:650}
-.wf-universal-checkout .cs-cart-lines .wf-store-coupon-applied{padding:0;border:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;font-weight:650;overflow-wrap:anywhere}
+.wf-universal-checkout .wf-store-coupon-applied,.wf-universal-checkout .cs-cart-lines .wf-store-coupon-applied{padding:0;border:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;font-weight:650;overflow-wrap:anywhere}
 .wf-store-coupon-applied b{white-space:nowrap}
 .wf-store-coupon>strong{border-top:1px solid var(--co-border);padding-top:8px;display:flex;justify-content:space-between;gap:10px}
 .wf-store-coupon-error{margin:0;color:var(--co-text);font-size:.875rem;line-height:1.45;border-inline-start:3px solid #c0392b;padding-inline-start:8px}

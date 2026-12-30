@@ -1,6 +1,6 @@
 export const COUPON_USES_MAX=2000
 export const couponCode=value=>String(value??'').replace(/[\s-]/g,'').toUpperCase()
-export const COUPON_PLACES=['pos','online','kiosk']
+export const COUPON_PLACES=['pos','online','kiosk','booking']
 /** Where a coupon works. Those written before this choice existed stay at the register. */
 export const couponPlaces=coupon=>coupon?.places||(coupon?.where==='both'?['pos','online']:coupon?.where==='online'?['online']:['pos'])
 /** Cents a coupon takes off, never more than the sale. Zero below its minimum. */
