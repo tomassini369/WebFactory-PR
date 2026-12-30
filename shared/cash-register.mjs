@@ -61,7 +61,7 @@ function outside(register,records,{now,...scope}) {
 }
 
 /** Applies one change. Repeating a request returns the same register. */
-export function changeRegister(register,input,{records=[],now,actor,manager=false,...scope}) {
+export function changeRegister(register,input,{records=[],now,actor,...scope}) {
   const current=register||{revision:0,open:null,last:null},at=new Date(now).toISOString(),by={id:actor.id,name:text(actor.name,160)}
   const save=next=>({changed:true,register:{...current,...next,revision:current.revision+1}}),same={changed:false,register:current}
   const id=identifier(input.requestId)
@@ -83,7 +83,7 @@ export function changeRegister(register,input,{records=[],now,actor,manager=fals
   }
   if(input.action==='close') {
     const countedCents=amount(input.amountCents),{sales,...totals}=shiftTotals(shift,records,{until:now,...scope})
-    if(manager&&input.expectedCents!==totals.expectedCents)throw fail('Another payment or movement came in. Review the total. / Entró otro cobro o movimiento. Revisa el total.',409)
+    if(input.expectedCents!==totals.expectedCents)throw fail('Another payment or movement came in. Review the total. / Entró otro cobro o movimiento. Revisa el total.',409)
     return save({open:null,last:{...shift,...totals,outside:outside(current,records,{now,...scope}),requestId:id,closedAt:at,closedBy:by,countedCents,differenceCents:countedCents-totals.expectedCents,note:text(input.note,300),saleIds:sales.map(row=>row.id)}})
   }
   throw fail('Invalid request. / Solicitud no válida.')
@@ -93,12 +93,15 @@ const movementView=({by,...row})=>({...row,by:by.name})
 export function closingView({saleIds,requestId,openedBy,closedBy,movements,...closing}) {
   return {...closing,openedBy:openedBy.name,closedBy:closedBy.name,movements:movements.map(movementView)}
 }
-/** Whoever counts without being the owner does not see what should be there. */
+// Everyone who counts sees the cash that should be there and the difference.
+// Customer names and card or ATH totals stay with the owner.
+const cashOnly=({sales,methods,count,...totals})=>totals
+/** What one person may see of the register. */
 export function registerView(register,{records=null,now,manager=false,...scope}) {
-  const open=register?.open,last=register?.last
+  const open=register?.open,last=register?.last,totals=records&&open?shiftTotals(open,records,{until:now,...scope}):null
   return {manager,
     open:open?{id:open.id,openedAt:open.openedAt,openedBy:open.openedBy.name,openingCents:open.openingCents,movements:open.movements.map(movementView)}:null,
-    last:last?manager?closingView(last):{closedAt:last.closedAt,closedBy:last.closedBy.name,countedCents:last.countedCents}:null,
-    totals:manager&&records&&open?shiftTotals(open,records,{until:now,...scope}):null,
-    outside:manager&&records?outside(register,records,{now,...scope}):null}
+    last:last?manager?closingView(last):cashOnly(closingView(last)):null,
+    totals:totals&&!manager?cashOnly(totals):totals,
+    outside:records?outside(register,records,{now,...scope}):null}
 }

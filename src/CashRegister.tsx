@@ -57,7 +57,7 @@ export default function CashRegister({siteId,locations,timeZone,refresh,lang}:{s
     if(!Number.isSafeInteger(toCents(amount))||action==='movement'&&toCents(amount)<1)return setError(t('Escribe una cantidad válida, por ejemplo 150.00.','Enter a valid amount, for example 150.00.'))
     if(action==='open')void send(action,{},t('Caja abierta.','Register opened.'))
     else if(action==='movement')void send(action,{kind,note:note.trim()},t('Movimiento guardado.','Movement saved.'))
-    else void send(action,{note:note.trim(),...(register?.manager?{expectedCents:register.totals?.expectedCents}:{})},t('Caja cerrada.','Register closed.'))
+    else void send(action,{note:note.trim(),expectedCents:register?.totals?.expectedCents},t('Caja cerrada.','Register closed.'))
   }
   const history=async()=>{
     go('history')
@@ -67,17 +67,17 @@ export default function CashRegister({siteId,locations,timeZone,refresh,lang}:{s
   }
   const field=(label:string)=><label>{label}<input type="text" inputMode="decimal" required autoComplete="off" placeholder="0.00" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
   const open=register?.open,last=register?.last,totals=register?.totals,counted=toCents(amount)
-  const waiting=detailed&&register?.manager&&!totals
+  const waiting=detailed&&!totals
 
   return <PortalPanel className="ca-panel wf-cash"><header><h2>{t('Caja','Cash register')}</h2><p>{!register?error?t('No se pudo cargar.','Could not be loaded.'):t('Cargando…','Loading…'):open?t(`Abierta desde ${when(open.openedAt)} por ${open.openedBy}`,`Open since ${when(open.openedAt)} by ${open.openedBy}`):last?t(`Cerrada el ${when(last.closedAt)} por ${last.closedBy}`,`Closed ${when(last.closedAt)} by ${last.closedBy}`):t('Cuenta el efectivo al empezar y al terminar para saber si cuadra.','Count the cash when you start and finish to know if it balances.')}</p></header>
     {locations.length>1&&<label className="wf-cash-branch">{t('Sucursal','Branch')}<select value={locationId} disabled={busy} onChange={event=>{setRegister(null);setClosings(null);go('');setLocationId(event.target.value)}}>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label>}
-    {notice&&<p role="status" className="wf-cash-notice">{notice}{!open&&last&&'differenceCents' in last&&` ${result(last.differenceCents)}.`}</p>}
+    {notice&&<p role="status" className="wf-cash-notice">{notice}{!open&&last&&` ${result(last.differenceCents)}.`}</p>}
     {error&&<div role="alert"><p>{error}</p>{!register&&<button type="button" onClick={()=>void read()}>{t('Reintentar','Retry')}</button>}</div>}
     {register&&<div className="wf-cash-actions" role="group" aria-label={t('Acciones de la caja','Register actions')}>
       {open?<>
         <button type="button" aria-expanded={step==='close'} onClick={()=>go('close')}>{t('Cerrar caja','Close register')}</button>
         <button type="button" aria-expanded={step==='movement'} onClick={()=>go('movement')}>{t('Entrada o salida','Cash in or out')}</button>
-        {register.manager&&<button type="button" aria-expanded={step==='detail'} onClick={()=>go('detail')}>{t('Ver detalle','View detail')}</button>}
+        <button type="button" aria-expanded={step==='detail'} onClick={()=>go('detail')}>{t('Ver detalle','View detail')}</button>
       </>:<button type="button" aria-expanded={step==='open'} onClick={()=>go('open')}>{t('Abrir caja','Open register')}</button>}
       {register.manager&&last&&<button type="button" aria-expanded={step==='history'} onClick={()=>void history()}>{t('Cierres anteriores','Earlier closings')}</button>}
     </div>}
@@ -103,9 +103,9 @@ export default function CashRegister({siteId,locations,timeZone,refresh,lang}:{s
       <button type="submit" disabled={busy}>{busy?t('Guardando…','Saving…'):t('Guardar cierre','Save closing')}</button>
     </form>}
     {step==='detail'&&open&&totals&&<>
-      <section className="wf-an-detail"><h3>{t('Cobros en efectivo','Cash payments')} · {totals.sales.length}</h3>
+      {totals.sales&&<section className="wf-an-detail"><h3>{t('Cobros en efectivo','Cash payments')} · {totals.sales.length}</h3>
         {totals.sales.length?<ul>{totals.sales.slice(0,50).map(row=><li key={row.id}><span><strong>{row.name||t('Sin nombre','No name')}</strong><small>{when(row.at)} · {row.kind==='booking'?t('Cita','Appointment'):t('Orden','Order')}</small></span><b>{money(row.cashCents)}</b></li>)}</ul>:<p>{t('Todavía no hay cobros en efectivo.','No cash payments yet.')}</p>}
-        {totals.sales.length>50&&<p>{t(`Se muestran los 50 más recientes de ${totals.sales.length}.`,`Showing the latest 50 of ${totals.sales.length}.`)}</p>}</section>
+        {totals.sales.length>50&&<p>{t(`Se muestran los 50 más recientes de ${totals.sales.length}.`,`Showing the latest 50 of ${totals.sales.length}.`)}</p>}</section>}
       <Movements rows={open.movements} kinds={kinds} es={es} money={money} when={when}/>
     </>}
     {step==='history'&&(closings?<ul className="wf-cash-history">{closings.map(row=><li key={row.id}><details><summary><div><strong>{when(row.closedAt)}</strong><small>{t('Contado','Counted')} {money(row.countedCents)} · {row.closedBy}</small></div><b>{result(row.differenceCents)}</b></summary>
@@ -129,7 +129,7 @@ function Totals({totals,openingCents,outside,es,money}:{totals:CashTotals;openin
       <article><small>{t('ENTRADAS Y SALIDAS','CASH IN AND OUT')}</small><strong>{money(totals.inCents-totals.outCents)}</strong></article>
       <article><small>{t('DEBE HABER','SHOULD HAVE')}</small><strong>{money(totals.expectedCents)}</strong></article>
     </div>
-    <p className="wf-an-note">{t('Cobros del turno','Shift payments')}: {totals.count}. {t('Tarjeta','Card')} {money(methods.card)} · ATH Móvil {money(methods.ath)} · {t('Efectivo','Cash')} {money(methods.cash)}{methods.other>0&&` · ${t('Sin especificar','Not specified')} ${money(methods.other)}`}</p>
+    {methods&&<p className="wf-an-note">{t('Cobros del turno','Shift payments')}: {totals.count}. {t('Tarjeta','Card')} {money(methods.card)} · ATH Móvil {money(methods.ath)} · {t('Efectivo','Cash')} {money(methods.cash)}{methods.other>0&&` · ${t('Sin especificar','Not specified')} ${money(methods.other)}`}</p>}
     {alerts.map(([group,label],index)=>group&&group.count>0&&<p key={index} className="wf-cash-alert"><strong>{money(group.cents)}</strong> {label}</p>)}
   </>
 }

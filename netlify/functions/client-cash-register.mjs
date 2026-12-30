@@ -39,9 +39,9 @@ export function createCashRegisterHandler({authorize=requireSiteCapability,getSt
       }
 
       const options={now:clock(),manager,locationId,locations};
-      // Only a closing or the owner's detail needs every payment.
+      // Only a closing or the detail needs every payment.
       const load=()=>loadAccountingTransactions(store,site.siteId);
-      if(!writing)return reply({register:registerView(register,{...options,records:manager&&query.get('detail')?await load():null})});
+      if(!writing)return reply({register:registerView(register,{...options,records:query.get('detail')?await load():null})});
 
       const records=input.action==='close'?await load():null;
       const change=changeRegister(register,input,{...options,now:clock(),records:records||[],actor:{id:displayActor(user),name:String(user.userMetadata?.full_name||user.email||'')}});

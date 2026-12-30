@@ -48,7 +48,7 @@ Validation: domain tests cover rates, approvals, partial payments, corrections, 
 
 - Each branch has one register at `${siteId}/cash-register/${locationId|main}.json`, changed with a conditional write. Closings are kept in `${siteId}/cash-closings/`. The latest one stays in the register and is archived before the next replaces it.
 - Expected cash is the starting count, plus cash received during the shift and cash added, less withdrawals, expenses and refunds paid in cash. Closing reads the full payment history or fails.
-- Employees count without seeing the expected amount or the difference. The owner sees both and every earlier closing.
+- Whoever closes sees the expected cash and the difference. Customer names, card and ATH totals and earlier closings are only for the owner.
 - In-person payments without a method, cash without a branch and cash taken while the register was closed are reported and never added.
 - Requests carry an identifier, so a retry never counts twice. Movements are not edited; write the opposite movement.
 - A cash expense written here does not create an accounting expense. Sales never depend on the register being open.

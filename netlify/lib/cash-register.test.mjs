@@ -73,15 +73,16 @@ test('an owner opens, closes and finds every closing later',async()=>{
   assert.equal(response.headers.get('cache-control'),'private, no-store')
   assert.deepEqual(closings.map(row=>[row.id,row.differenceCents]),[['shift-003',0],['shift-002',0],['shift-001',0]]);assert.equal('saleIds' in closings[0],false)
 })
-test('an employee counts without seeing the expected amount',async()=>{
+test('an employee sees the expected cash and the difference, not customers or other totals',async()=>{
   const {store,get,post}=setup({role:'employee',permissions:{collect:true}})
-  await post({action:'open',requestId:'shift-001',amountCents:1000});const record=sale(0);await store.setJSON('a/orders/x',record)
-  const closed=await (await post({action:'close',requestId:'close-001',shiftId:'shift-001',amountCents:1500})).json()
-  assert.deepEqual(Object.keys(closed.register.last).sort(),['closedAt','closedBy','countedCents']);assert.equal(closed.register.totals,null)
-  assert.equal(JSON.stringify(await (await get('&detail=1')).json()).includes('expected'),false)
-  assert.equal((await get('&history=1')).status,403)
-  assert.equal(store.data.get('a/cash-register/main.json').value.last.differenceCents,-500)
-  assert.equal((await setup({role:'employee'}).get()).status,403)
+  await post({action:'open',requestId:'shift-001',amountCents:1000});await store.setJSON('a/orders/x',sale(0))
+  const {register}=await (await get('&detail=1')).json();assert.equal(register.totals.expectedCents,2000)
+  assert.equal((await post({action:'close',requestId:'close-001',shiftId:'shift-001',amountCents:1500})).status,409)
+  const closed=(await (await post({action:'close',requestId:'close-002',shiftId:'shift-001',amountCents:1500,expectedCents:2000})).json()).register
+  assert.equal(closed.last.differenceCents,-500)
+  for(const view of [register.totals,closed.last])for(const key of ['sales','methods','saleIds'])assert.equal(key in view,false,key)
+  assert.doesNotMatch(JSON.stringify([register,closed]),/Luis/)
+  assert.equal((await get('&history=1')).status,403);assert.equal((await setup({role:'employee'}).get()).status,403)
 })
 test('branches are separate and only assigned ones open',async()=>{
   const locations=[{id:'l1'},{id:'l2'}],owner=setup({locations})

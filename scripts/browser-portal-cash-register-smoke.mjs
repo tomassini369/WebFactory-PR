@@ -37,7 +37,7 @@ try {
       // The server saved it, but the answer was lost on the way.
       if(drop){drop=false;return route.abort()}
      }
-     json={ok:true,register:registerView(register,{records:query.get('detail')?records:null,now:start+72e5,manager:owner})}
+     json={ok:true,register:registerView(register,{records:query.get('detail')||request.method()==='POST'?records:null,now:start+72e5,manager:owner})}
     }
    }catch(error){status=error.status||500;json={ok:false,message:error.message}}
    await route.fulfill({status,json})
@@ -66,8 +66,9 @@ try {
    await amount.fill('119.50');await button(es?'Guardar cierre':'Save closing').click();await cash.getByRole('status').filter({hasText:es?'Caja cerrada. Cuadra':'Register closed. Balanced'}).waitFor()
    await button(es?'Cierres anteriores':'Earlier closings').click();assert.equal(await cash.locator('.wf-cash-history summary > *').evaluateAll(all=>all.every(node=>['none','matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(node).transform))),true,'Closing text stays straight');await cash.locator('.wf-cash-history summary').click();assert.equal(clean(await cash.locator('.wf-cash-history .ca-v3-metrics strong').nth(3).innerText()),clean(usd(expected+500)));await shot('historial')
   } else {
-   assert.equal(await button('Ver detalle').count(),0);await button('Cerrar caja').click();await amount.fill('114.00');assert.equal(await cash.locator('.wf-cash-result,.ca-v3-metrics').count(),0,'The employee counts without the expected amount');await shot('cierre')
-   await button('Guardar cierre').click();await cash.getByRole('status').filter({hasText:'Caja cerrada'}).waitFor();assert.doesNotMatch(await cash.innerText(),/Faltan|Sobran|Cuadra/);assert.equal(await button('Cierres anteriores').count(),0)
+   await button('Ver detalle').click();await cash.locator('.ca-v3-metrics').waitFor();assert.doesNotMatch(await cash.innerText(),/Luis|Tarjeta/)
+   await button('Cerrar caja').click();await amount.fill('114.00');assert.match(clean(await cash.locator('.wf-cash-result').innerText()),/Faltan.*0\.50/);await shot('cierre')
+   await button('Guardar cierre').click();await cash.getByRole('status').filter({hasText:'Caja cerrada. Faltan'}).waitFor();assert.equal(await button('Cierres anteriores').count(),0)
   }
   for(const target of await cash.locator('button:visible,input:visible,select:visible,summary:visible').all())assert((await target.boundingBox()).height>=43.9,'Touch targets stay at 44px')
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)
