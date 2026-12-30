@@ -1,3 +1,4 @@
+import {earnPoints,pointsCustomerId,refundPoints} from '../lib/points.mjs';
 import {assertKitchenReady,updateKitchen,kitchenDay,routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {updateStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import {stripeClient} from '../lib/reserved-stripe-checkout.mjs';
@@ -29,6 +30,8 @@ import { assertStripeWriteAllowed } from "../lib/stripe-runtime.mjs";
 
 function env(name) { return globalThis.Netlify?.env?.get(name) || ""; }
 
+// The payment is already recorded; points never make the operator collect again.
+const earnBooking=(siteId,record,store)=>earnPoints(siteId,record,pointsCustomerId(record.customer),store).catch(()=>console.error('points-booking',{status:500}));
 async function listRecords(siteId, kind, getStore=clientCommerceStore, visible=()=>true, keys=null) {
   const pages=keys === null ? getStore().list({prefix:`${siteId}/${kind}/`,paginate:true}) : {blobs:keys.map(key=>({key}))};
   let records=[];
@@ -126,6 +129,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       const current=await getStore().getWithMetadata(key,{type:'json'});if(!current?.etag||current.data.paymentStatus!=='paid_in_person')throw Object.assign(new Error('Booking requires review.'),{status:409});
       record={...current.data,receiptId:receipt.receiptId,cashReceiptPending:false};const saved=await getStore().setJSON(key,record,{onlyIfMatch:current.etag});if(!saved.modified)throw Object.assign(new Error('Booking changed. Retry receipt recovery.'),{status:409});
       await getStore().setJSON(commerceKey(site.siteId,'transactions',record.transactionId),record);
+      await earnBooking(site.siteId,record,getStore());
       return Response.json({ok:true,record:employeeCommerceRecord(record,membership)},{headers:{'Cache-Control':'no-store'}});
     }
     if (kind === 'orders' && record.splitMethod && payload.action === 'mark_paid') {
@@ -296,6 +300,8 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
     if(recordMetadata?.etag && !write.modified) throw Object.assign(new Error("The booking changed. Reload and try again."),{status:409});
     const transactionKey = commerceKey(site.siteId, "transactions", record.transactionId);
     if (await getStore().get(transactionKey)) await getStore().setJSON(transactionKey, record);
+    if(payload.action === "mark_paid" && kind === "bookings" && record.paymentStatus === "paid_in_person") await earnBooking(site.siteId, record, getStore());
+    if(payload.action === "refund") await refundPoints(site.siteId, record, getStore()).catch(() => console.error('points-refund', {status:500})); // The money already went back; never invite a second refund.
     if(payload.action === "cancel" && record.calendarToken) record=await finishBookingChange(site,record);
     return Response.json({ ok: true, record:employeeCommerceRecord(record,membership) }, { headers: { "Cache-Control": "no-store" } });
     };

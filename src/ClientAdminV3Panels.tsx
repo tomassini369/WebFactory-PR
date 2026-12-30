@@ -163,6 +163,15 @@ export function CustomersPanel({siteId,lang,onChat,canExport}:{canExport?:boolea
   const {rows:loadedRows,loading}=history
   const [group,setGroup]=useState('all')
   const [search,setSearch]=useState('')
+  const practice=usePractice(),[points,setPoints]=useState<Record<string,number>|null>(null)
+  // Only while the business uses points; the list works the same without them.
+  useEffect(()=>{
+    if(practice||!loadedRows.length)return
+    let current=true
+    const ids=loadedRows.map(row=>row.customerId),parts=Array.from({length:Math.ceil(ids.length/100)},(_,i)=>ids.slice(i*100,i*100+100))
+    Promise.all(parts.map(customerIds=>api('/.netlify/functions/client-points?'+new URLSearchParams({siteId,customerIds:customerIds.join(',')})))).then(results=>{if(current)setPoints(results.every(result=>result.enabled)?Object.assign({},...results.map(result=>result.balances)):null)}).catch(()=>{if(current)setPoints(null)})
+    return()=>{current=false}
+  },[api,siteId,loadedRows,practice])
   const query=search.trim().toLowerCase()
   const rows=loadedRows.filter(c=>
     (!query||[c.name,c.email,c.phone].some(x=>x?.toLowerCase().includes(query)))&&
@@ -189,7 +198,7 @@ export function CustomersPanel({siteId,lang,onChat,canExport}:{canExport?:boolea
     </select></label>
   </div>
   {canExport&&<button type="button" disabled={loading||!rows.length||!!history.error} onClick={exportRows}>{es?'Exportar resultados cargados':'Export loaded results'} · CSV ({rows.length})</button>}
-  {loading?<p>{es?'Cargando clientes…':'Loading customers…'}</p>:<div className="ca-v3-table">{rows.length===0&&!history.error?<p>{loadedRows.length?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no hay clientes registrados.':'No customers have been recorded yet.')}</p>:rows.map(customer=><article key={customer.customerId}>{onChat&&customer.email&&<div><button type="button" disabled={!!opening} onClick={()=>void openCustomer(customer.customerId)}>{opening===customer.customerId?(es?'Abriendo…':'Opening…'):(es?'Abrir chat':'Open chat')}</button>{notice.id===customer.customerId&&<small role="status">{notice.text}</small>}</div>}<div><strong>{customer.name||customer.email||customer.phone||customer.customerId}</strong><span>{customer.email}{customer.phone&&` · ${customer.phone}`}</span></div><div><b>{money(customer.totalSpent)}</b><span>{es?'Valor total':'Lifetime value'}</span></div><div><b>{customer.orderCount}</b><span>{es?'Órdenes':'Orders'}</span></div><div><b>{customer.bookingCount}</b><span>{es?'Citas':'Bookings'}</span></div></article>)}</div>}</PortalPanel>
+  {loading?<p>{es?'Cargando clientes…':'Loading customers…'}</p>:<div className="ca-v3-table">{rows.length===0&&!history.error?<p>{loadedRows.length?(es?'Sin coincidencias.':'No matches.'):(es?'Aún no hay clientes registrados.':'No customers have been recorded yet.')}</p>:rows.map(customer=><article key={customer.customerId}>{onChat&&customer.email&&<div><button type="button" disabled={!!opening} onClick={()=>void openCustomer(customer.customerId)}>{opening===customer.customerId?(es?'Abriendo…':'Opening…'):(es?'Abrir chat':'Open chat')}</button>{notice.id===customer.customerId&&<small role="status">{notice.text}</small>}</div>}<div><strong>{customer.name||customer.email||customer.phone||customer.customerId}</strong><span>{customer.email}{customer.phone&&` · ${customer.phone}`}</span></div><div><b>{money(customer.totalSpent)}</b><span>{es?'Valor total':'Lifetime value'}</span></div><div><b>{customer.orderCount}</b><span>{es?'Órdenes':'Orders'}</span></div><div><b>{customer.bookingCount}</b><span>{es?'Citas':'Bookings'}</span></div>{points&&<div><b>{points[customer.customerId]||0}</b><span>{es?'Puntos':'Points'}</span></div>}</article>)}</div>}</PortalPanel>
 }
 
 export function PaymentLinksPanel({siteId,siteSlug,lang}:{siteId:string;siteSlug:string;lang:Language}){

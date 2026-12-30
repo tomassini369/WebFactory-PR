@@ -46,7 +46,7 @@ try {
    await route.fulfill({status,json})
   })
   await page.goto(`http://127.0.0.1:${port}/client-admin`);await page.locator('.gd-client-dashboard').waitFor()
-  const panel=page.locator('.wf-coupons'),coupon=panel.locator('li').filter({hasText:'VERANO10'}),marketing=t('Promoción','Marketing')
+  const panel=page.locator('.wf-coupons:not(.wf-points)'),coupon=panel.locator('li').filter({hasText:'VERANO10'}),marketing=t('Promoción','Marketing')
   if(owner) {
    await selectPortalSection(page,marketing)
    await panel.getByText(t('Todavía no tienes cupones.','You have no coupons yet.')).waitFor()

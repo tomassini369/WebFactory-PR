@@ -128,6 +128,24 @@ current one or in `end` (`YYYY-MM`). Rules live in `shared/money-flow.mjs`:
   abandoned ATH payment gives it back after seven days, when its checkout link stops working,
   and a Stripe checkout that never opened after one day.
 
+## Points
+
+Off by default. Each Owner decides in Marketing whether to turn points on, points per dollar, the reward and the expiry.
+`client-points` stores the rules in `<site>/points-rules/current.json` and one ledger per customer in
+`<site>/points/<customerId>.json`, with the customer id the customer list already uses.
+
+- A confirmed payment earns once, by transaction ID, on what was paid for the items: no tax, tip or discount. It covers
+  every channel that reaches `applyCustomerTransaction` and appointments marked as paid at the business. Without an email or phone nothing is earned.
+- Purchases paid before points were turned on, or while they are off, never earn. Turning them off keeps the balances.
+- Expiry is fixed when points are earned; a new reward value applies to every balance.
+- Points are used at the POS only, in whole rewards that never exceed the sale. An email typed online does not prove who
+  the buyer is, so the online store and kiosk neither show nor spend balances.
+- The server recalculates the reward and holds the points before charging. A sale that ends unpaid returns them. Points,
+  a coupon and a manual discount are never combined.
+- A card refund takes back its share of the points earned; a full refund also returns the points used. Refunds managed
+  outside the portal (cash, ATH Business) do not change points.
+- Employees who charge see only the balance of the customer in the sale.
+
 ## Sales by professional
 
 Part of `client-analytics`, returned only to the Owner. Managers and employees receive the same report without it.

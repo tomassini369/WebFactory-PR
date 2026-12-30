@@ -1,4 +1,4 @@
-import {holdCoupon,quoteCoupon} from '../lib/coupons.mjs';
+import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
 import {qrSplit} from '../lib/manual-split.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
 import {verifyMerchantCapability} from '../lib/stripe-merchant-capability.mjs';
@@ -57,8 +57,8 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
     const saleAttemptId=cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,"");
     if(saleAttemptId.length<8)throw Object.assign(new Error("A valid sale attempt ID is required."),{status:400});
     const transactionId=`txn_pos_${saleAttemptId}`;
-    const coupon=await quoteCoupon(getStore(),site,payload,{subtotal,customer,transactionId});
-    const discount=coupon?coupon.cents:Math.max(0,Math.min(subtotal,Math.round(Number(payload.discountCents||0))));
+    const saleDiscount=await quoteSaleDiscount(getStore(),site,payload,{subtotal,customer,transactionId});
+    const discount=saleDiscount.cents;
     const tip=Math.max(0,Math.round(Number(payload.tipCents||0)));
     const discountedBase=Math.max(0,subtotal-discount);
     let tax=0;
@@ -94,9 +94,9 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
       items:items.map(({taxable,taxRateOverride,...item})=>item),
       subtotal,discounts:discount,tax,tip,amountTotal:total,currency:"usd",
       paymentStatus:"pending",status:"payment_pending",createdAt:now,updatedAt:now,
-      ...(coupon?{couponCode:coupon.code}:{}),...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
+      ...saleDiscount.record,...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
     };
-    await holdCoupon(getStore(),site,coupon,{subtotal,customer,transactionId});
+    await saleDiscount.hold({subtotal,customer,transactionId});
     const checkout=await createReservedStripeCheckout(site,record,params,{requestUrl:req.url,store:getStore(),buyerReceiptReturn:true});
     return Response.json({ok:true,transactionId,checkoutUrl:checkout.checkoutUrl},{headers:{'Cache-Control':'no-store'}});
   }catch(error){return errorResponse(error);}

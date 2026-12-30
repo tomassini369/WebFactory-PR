@@ -22,6 +22,8 @@ async function intercept(context){let cookie='';await context.route('**/.netlify
   return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()})
  }
  let data={ok:true}
+ // The register looks up a balance without writing; the contact stays out of the address.
+ if(name==='client-points'){assert.equal(req.postDataJSON()?.action,'check');return route.fulfill({json:{ok:true,rules:null,balance:0}})}
  if(req.method()==='POST'&&name!=='portal-session'&&name!=='client-pos-sale-idempotent')throw Error('Unexpected real-flow write '+name)
  if(name==='portal-session')data={ok:true,user}
  else if(name==='client-admin')data=url.searchParams.has('siteId')?{ok:true,site,membership:{role:'owner',capabilities:['overview','orders','payments','catalog','pos']}}:{ok:true,sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]}

@@ -207,6 +207,17 @@ test('a pay-at-business online order saves its coupon before tax, and cancelling
  const receipt=[...f.rows.entries()].find(([key])=>key.includes('/v3/receipts/'))[1].data;assert.equal(receipt.total,1115);assert.equal(receipt.discounts,1000);
  const failed=await order({customer:{name:'Other',email:'other@example.invalid'},items:[{id:'last-item',quantity:8}],couponCents:4000});assert.equal(failed.status,409);assert.equal((await row()).pending,0,'an order without stock spends nothing');
 });
+test('every paid channel earns points once, and the register charges a points sale before tax',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={productPayment:'in_person'};const {store,order}=await onlineCoupon(f);
+ const {savePointsRules,customerPoints}=await import('./points.mjs'),shop=await getClientSite('shop'),buyer={name:'Fixture',email:'fixture@example.invalid'},balance=async()=>(await customerPoints(store,shop,buyer)).balance;
+ await savePointsRules(store,shop,{enabled:true,perDollar:10,rewardPoints:100,rewardCents:300,expiryMonths:0},Date.now()-1000);
+ const online=(await (await order({couponCode:'',couponCents:undefined})).json()).transactionId;assert.equal(await balance(),0,'an unpaid order earns nothing');
+ for(let i=0;i<2;i++)assert.equal((await commerceAdmin(orderAction(online,'mark_paid'))).status,200);assert.equal(await balance(),200);
+ const register=(attempt,extra={})=>idempotentSale(new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale-idempotent',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:attempt,items:[{id:'last-item',quantity:1}],paymentMethod:'cash',customer:buyer,points:200,pointsCents:600,...extra})}));
+ assert.equal((await register('points-attempt-0',{discountCents:100})).status,400);assert.equal((await register('points-attempt-0b',{points:300,pointsCents:900})).status,400);
+ const sold=await (await register('points-attempt-1')).json();assert.deepEqual([sold.record.discounts,sold.record.pointsUsed,sold.record.amountTotal],[600,200,400+sold.record.tax]);assert.equal(sold.record.tax,46);
+ assert.equal((await register('points-attempt-1')).status,200);assert.equal(await balance(),40,'only the $4 paid earns');assert.equal((await register('points-attempt-2')).status,400);
+});
 test('a kiosk order uses its own coupon channel, in cash and split ATH, and never on a booking balance',async t=>{
  const f=fixture(t,9);f.site.paymentRules={productPayment:'in_person'};const {store,row,order}=await onlineCoupon(f,{places:['kiosk'],oncePerCustomer:false}),kiosk={kiosk:true,kioskQr:true};
  assert.equal((await order()).status,400,'not in the online store');
@@ -772,9 +783,10 @@ test('authorized kiosk cash confirmation audits the collector and settles the or
 });
 test('kiosk booking cash receipt recovery preserves confirmed payment and creates one receipt',async t=>{
  const f=fixture(t);await f.prepare();const store=clientCommerceStore(),id='booking-cash-qr',record={siteId:'shop',transactionId:id,kind:'booking',channel:'kiosk',status:'confirmed',paymentStatus:'due',bookingTotalCents:100,amountTotal:100,subtotal:100,tax:0,items:[{name:'Service',quantity:1,unitAmount:100}],customer:{name:'Fixture',email:'fixture@example.invalid'},createdAt:new Date().toISOString()};await store.setJSON(commerceKey('shop','bookings',id),record);
+ const {savePointsRules,customerPoints}=await import('./points.mjs'),shop=await getClientSite('shop');await savePointsRules(store,shop,{enabled:true,perDollar:10,rewardPoints:100,rewardCents:100,expiryMonths:0},Date.now()-1000);
  const proto=Object.getPrototypeOf(store),save=proto.setJSON;let failReceipt=true;t.mock.method(proto,'setJSON',async function(key,value,options){if(failReceipt&&key.includes('/v3/receipts/'))throw Error('Isolated receipt storage failure');return save.call(this,key,value,options)});
  const req=()=>new Request('https://webfactorypr.com/.netlify/functions/client-commerce-admin',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',kind:'booking',transactionId:id,action:'mark_paid',cash:true})});
- assert.equal((await commerceAdmin(req())).status,500);let row=await store.get(commerceKey('shop','bookings',id));assert.equal(row.paymentStatus,'paid_in_person');assert.equal(row.cashReceiptPending,true);const paidAt=row.paidAt;failReceipt=false;assert.equal((await commerceAdmin(req())).status,200);assert.equal((await commerceAdmin(req())).status,200);row=await store.get(commerceKey('shop','bookings',id));assert.equal(row.paidAt,paidAt);assert(row.receiptId);assert.equal(row.cashReceiptPending,false);assert.equal([...f.rows.keys()].filter(key=>key.includes('/v3/receipts/')).length,1);
+ assert.equal((await commerceAdmin(req())).status,500);let row=await store.get(commerceKey('shop','bookings',id));assert.equal(row.paymentStatus,'paid_in_person');assert.equal(row.cashReceiptPending,true);const paidAt=row.paidAt;failReceipt=false;assert.equal((await commerceAdmin(req())).status,200);assert.equal((await commerceAdmin(req())).status,200);row=await store.get(commerceKey('shop','bookings',id));assert.equal(row.paidAt,paidAt);assert(row.receiptId);assert.equal(row.cashReceiptPending,false);assert.equal((await customerPoints(store,shop,record.customer)).balance,10,'an appointment paid at the business earns once');assert.equal([...f.rows.keys()].filter(key=>key.includes('/v3/receipts/')).length,1);
 });
 
 

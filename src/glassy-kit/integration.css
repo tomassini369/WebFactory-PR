@@ -567,5 +567,5 @@ html body #root .gd-root .wf-original-workspace .gd-content .wf-money .wf-money-
 html body #root .gd-root .wf-original-workspace .gd-content .wf-money .ca-v3-metrics article > span { color: inherit; opacity: 1; }
 @media (max-width: 600px) {
   html body #root .gd-root .wf-original-workspace .gd-content .wf-money .ca-v3-metrics { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-  html body #root .gd-root .wf-original-workspace .gd-content .wf-money .ca-v3-metrics article:last-child { grid-column: 1 / -1; }
+  html body #root .gd-root .wf-original-workspace .gd-content .wf-money .ca-v3-metrics article:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }

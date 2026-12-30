@@ -10,3 +10,7 @@
 .wf-coupons section > ul > li > span { flex-basis: 240px !important; }
 .wf-coupons .wf-coupon-places { display: flex; flex-wrap: wrap; gap: 4px 24px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .wf-coupons .wf-coupon-places legend { padding: 0; font-weight: 600; }
+.wf-points .wf-points-promise { grid-column: 1 / -1; margin: 0; font-weight: 600; }
+.pos-points { display: grid; gap: 7px; }
+.pos-points p { margin: 0; }
+.pos-points button { min-height: 45px; padding-inline: 16px; }

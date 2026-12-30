@@ -1,4 +1,4 @@
-import {holdCoupon,quoteCoupon} from '../lib/coupons.mjs';
+import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
 import { requirePosAdjustments, saleProfessional } from '../lib/pos-permissions.mjs';
 import { requireCashierPos } from '../lib/pos-operations.mjs';
@@ -47,8 +47,8 @@ export function createTerminalPaymentIntentHandler({ authorize = requireSiteCapa
     const attemptId=payload.saleAttemptId;
     if(attemptId!==undefined&&(typeof attemptId!=='string'||!/^[A-Za-z0-9_-]{8,120}$/.test(attemptId)))throw Object.assign(new Error('A valid sale attempt ID is required.'),{status:400});
     const transactionId=attemptId?`txn_terminal_${attemptId}`:`txn_${crypto.randomUUID()}`;
-    const coupon=await quoteCoupon(clientCommerceStore(),site,payload,{subtotal,customer,transactionId});
-    const discount=coupon?coupon.cents:Math.max(0,Math.min(subtotal,Math.round(Number(payload.discountCents||0))));
+    const saleDiscount=await quoteSaleDiscount(clientCommerceStore(),site,payload,{subtotal,customer,transactionId});
+    const discount=saleDiscount.cents;
     const tip=Math.max(0,Math.round(Number(payload.tipCents||0)));
     const discountedBase=Math.max(0,subtotal-discount);
     let tax=0;
@@ -71,9 +71,9 @@ export function createTerminalPaymentIntentHandler({ authorize = requireSiteCapa
       items:items.map(({taxable,taxRateOverride,...item})=>item),
       subtotal,discounts:discount,tax,tip,amountTotal:total,currency:"usd",
       paymentStatus:"pending",status:"payment_pending",createdAt:now,updatedAt:now,
-      ...(coupon?{couponCode:coupon.code}:{}),...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
+      ...saleDiscount.record,...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
     };
-    await holdCoupon(clientCommerceStore(),site,coupon,{subtotal,customer,transactionId});
+    await saleDiscount.hold({subtotal,customer,transactionId});
     const {intent}=await createReservedTerminalIntent(record,{requestUrl:req.url});
     return Response.json({ok:true,transactionId,paymentIntentId:intent.id,clientSecret:intent.client_secret||""},{headers:{"Cache-Control":"no-store"}});
   }catch(error){return errorResponse(error);}
