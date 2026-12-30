@@ -87,3 +87,20 @@ in `shared/restock-plan.mjs`:
 - "Recibí mercancía" uses the audited `adjust_inventory` action. A retry keeps its identifier and never counts twice.
   It does not record an expense; purchases are still entered in accounting.
 - The order is sent from the Owner's own apps. The platform sends nothing.
+
+## Income against expenses
+
+`client-money-flow` is read only, for the Owner, with the `analytics` capability. It returns six months ending in the
+current one or in `end` (`YYYY-MM`). Rules live in `shared/money-flow.mjs`:
+
+- Money in is payments less refunds by payment date, without tax or tips. Refunds lower the month of the sale, and tax
+  and tips drop in proportion.
+- Money out is operating expenses, goods bought and recorded payments to the team, by their date. Tips paid to the team
+  are left out because they were never money in. Material used from the shelf is reported apart: it was already paid for.
+- So "what is left" is a cash view. The estimated result in the accounting reports leaves out inventory purchases and
+  uses approved work instead of payments, so both figures can differ.
+- Expenses written in the cash register are offered, never added on their own. Adding one uses the identifier
+  `cash-<movement>`, so it is written once and is not offered again after a correction.
+- Expenses are written and corrected through the append-only ledger. Removing one keeps it in the history with a reason.
+- The live portal writes expenses only here. The accounting panel below keeps comparisons, downloads and summaries;
+  practice mode keeps its short form.
