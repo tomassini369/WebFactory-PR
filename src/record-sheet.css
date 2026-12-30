@@ -3,7 +3,7 @@
 .wf-original-workspace[data-theme="dark"] .gd-content :is(.wf-stores,.wf-rows) { --rs-line:rgb(255 255 255 / 16%); --rs-soft:rgb(255 255 255 / 10%); --rs-row:rgb(16 17 21 / 78%); --rs-ink:#f7f8fa; --rs-solid:#1b1b1f; --rs-muted:#c3c8d1; --rs-good:#7fe0ac; --rs-bad:#ffb4a9; --rs-wait:#ffd58a; }
 .wf-rs-avatar { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:12px; background:#17263b; color:#fff; font-size:.875rem; font-weight:700; }
 .wf-rs-badge { display:inline-flex; align-items:center; gap:7px; font-size:.875rem; font-weight:600; white-space:nowrap; color:var(--rs-wait); }
-.wf-rs-badge::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+.wf-rs-badge::before { content:""; width:8px; flex:none; height:8px; border-radius:50%; background:currentColor; }
 .wf-rs-badge[data-tone=good] { color:var(--rs-good); }
 .wf-rs-badge[data-tone=bad] { color:var(--rs-bad); }
 

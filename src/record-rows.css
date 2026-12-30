@@ -35,6 +35,8 @@ html body #root .gd-root .gd-content .wf-rows button.wf-row-main:not(:disabled) 
 html body #root .gd-root .gd-content .wf-rows .wf-row-notes > small { margin:10px 0 0; padding:10px 14px; border-radius:12px; background:var(--rs-soft); color:var(--rs-bad); font-weight:600; }
 .wf-original-workspace .gd-content .wf-rows-more { display:block; min-height:45px; margin:16px auto 0; }
 .wf-original-workspace .gd-content .wf-rows .wf-cell-phone { color:inherit; font-size:inherit; white-space:nowrap; }
+/* A long state goes to a second line instead of leaving its cell. */
+.wf-original-workspace .gd-content .wf-rows .wf-cell[data-area=state] .wf-rs-badge { max-width:100%; box-sizing:border-box; white-space:normal; }
 @container (max-width:860px) {
   .wf-cell:is([data-area=since],[data-area=date]) { grid-column:1/-1; }
   .wf-rows-head { display:none; }
