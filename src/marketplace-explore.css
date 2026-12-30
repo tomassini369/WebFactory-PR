@@ -127,8 +127,16 @@ html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0
  .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:first-child:has(.wf-explore-photo :is(img,video)) .wf-explore-info{grid-column:1;padding-left:14px}
  .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:first-child:has(.wf-explore-photo :is(img,video)) .wf-explore-info strong{font-size:1.2rem}
  .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:first-child:has(.wf-explore-photo :is(img,video)) .wf-explore-actions{grid-column:2;padding-right:14px}
+ /* two buttons, or a very small phone: they go under the name */
+ .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:first-child:has(.wf-explore-photo :is(img,video)):has(.wf-explore-actions>:nth-child(2)) :is(.wf-explore-info,.wf-explore-actions){grid-column:1/-1;padding-inline:14px}
+ .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:first-child:has(.wf-explore-photo :is(img,video)):has(.wf-explore-actions>:nth-child(2)) .wf-explore-actions{display:grid;grid-template-columns:1fr 1fr}
 }
 @media(max-width:360px){html .mk-root.mk-street-page.mk-exploration .mk-discovery-form .cc-search-integrated input::placeholder{font-size:.86em}}
+@media(max-width:365px){.mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:first-child:has(.wf-explore-photo :is(img,video)) :is(.wf-explore-info,.wf-explore-actions){grid-column:1/-1;padding-inline:14px}
+ .mk-street-page.mk-exploration .mk-results-row{gap:8px}
+ .mk-street-page.mk-exploration .mk-results-row>p{font-size:1.05rem}
+ .mk-street-page.mk-exploration .mk-results-row .wf-explore-switch.factory-view-controls{min-width:176px}
+ .mk-street-page.mk-exploration .mk-results-row .wf-explore-switch svg{display:none}}
 @media(max-width:350px){.mk-vitrinas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* On phones the list scrolls with the page: logo and street leave, the search stays. The map keeps the fixed layout. */
 @media(max-width:767px){

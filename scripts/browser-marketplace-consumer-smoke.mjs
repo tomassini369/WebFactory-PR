@@ -192,6 +192,7 @@ try{
   }
   await overflow(page)
   const tile=page.locator('.wf-explore-card:not([data-sponsored])')
+  assert((await tile.first().locator('.wf-explore-info').boundingBox()).width>=120,'The buttons never squeeze the name of the business')
   assert.equal(await tile.locator('.wf-explore-info > strong').innerText(),lang==='es'?fixture.nameEs:fixture.nameEn)
   await tile.locator('.wf-explore-primary').click()
   await page.waitForURL('**/#feed-negocios/qa-fixture')
