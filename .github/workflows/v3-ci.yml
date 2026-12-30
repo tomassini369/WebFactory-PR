@@ -96,6 +96,17 @@ jobs:
             exit 1
           fi
           cat "$log"
+      - name: Check customers who have not returned
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-returning-customers"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-returning-customers-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
       - name: Check portal workspaces, mobile menus and navigation transitions
         if: matrix.suite == 'core'
         run: |

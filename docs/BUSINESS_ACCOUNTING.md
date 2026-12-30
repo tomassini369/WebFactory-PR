@@ -52,3 +52,21 @@ Validation: domain tests cover rates, approvals, partial payments, corrections, 
 - In-person payments without a method, cash without a branch and cash taken while the register was closed are reported and never added.
 - Requests carry an identifier, so a retry never counts twice. Movements are not edited; write the opposite movement.
 - A cash expense written here does not create an accounting expense. Sales never depend on the register being open.
+
+## Customers who have not returned
+
+`client-returning-customers` is for the Owner only and needs the `customers` capability. Rules live in
+`shared/returning-customers.mjs`:
+
+- A visit is a paid order on its payment day, or an appointment whose time passed without being cancelled or marked
+  as a no-show. Several on one day count once. Full refunds, unpaid orders and appointment balances are not visits.
+- People with an appointment ahead, including one waiting for approval, are left out.
+- People are matched by email, or by phone when there is no email. A sale with only a phone counts as a visit for
+  everyone who gave that phone with an email. Sales without either are ignored.
+- The periods are 30, 60, 90 and 180 days. The list returns up to 50 people: not contacted first, then by visits.
+- The usual pace is the median gap between visits and needs at least three visits.
+- Like the results screen, it reads the whole history or returns an error, never a partial list.
+
+Marking a contact stores a one-way identifier and a date in `${siteId}/customer-contacts.json` with a conditional
+write, for one year. WhatsApp, email and phone links open the Owner's own apps; the platform sends nothing. People
+who left review emails are marked and get no email link.

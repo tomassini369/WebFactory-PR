@@ -80,6 +80,7 @@ import { AdaptiveLogo } from './theme'
 import {HeaderPreferences} from './PublicHeaderMenu'
 import { feedback } from './feedback/feedback'
 import { withAuthRetry } from './auth-retry'
+import ReturningCustomers from './ReturningCustomers'
 import { AccountLifecyclePanel, AccountingDownloads, CustomersPanel, InventoryAdjustmentPanel, InventoryMovementsPanel, InventoryStatusPanel, IntegrationManagementPanel, MarketingPanel, MemberRolesPanel, PaymentLinksPanel, PayoutsPanel, PosPanel, ReceiptsPanel, ReviewAutomationPanel, SettingsPanel, TransactionPanel, WebsitePanel, KitchenPanel } from './ClientAdminV3Panels'
 import BusinessControlCenter from './BusinessControlCenter'
 import TeamEditor from './ProfessionalEditor'
@@ -488,6 +489,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
       {tab==='kitchen'&&!practice&&['owner','admin'].includes(membership?.role)&&<BookingIndexStatus key={site.siteId+':turn-index'} siteId={site.siteId} lang={lang} area="turns"/>}
       {tab==='bookings'&&['owner','admin'].includes(membership?.role)&&<BookingIndexStatus key={site.siteId+':booking-index'} siteId={site.siteId} lang={lang}/>}
       {tab==='bookings'&&['owner','admin'].includes(membership?.role)&&<BookingAttendance key={site.siteId+':booking-attendance'} siteId={site.siteId} lang={lang} timeZone={site.settings?.timezone}/>}
+      {tab==='customers'&&!practice&&['owner','admin'].includes(membership?.role)&&<ReturningCustomers key={'away-'+site.siteId} siteId={site.siteId} business={displayBusinessName||site.slug} url={location.origin+publicUrl} lang={lang} timeZone={zone}/>}
       {tab==='customers'&&<CustomersPanel key={site.siteId} canExport={!practice&&membership?.role==='owner'} siteId={site.siteId} lang={lang} onChat={!practice&&membership?.role==='owner'?id=>{setCustomerThread({siteId:site.siteId,id});setTab('messages')}:undefined}/>}
       {tab==='catalog'&&<><CatalogEditor target={catalogTarget} canExport={!practice && ['owner','admin'].includes(membership?.role)} site={site} setSite={setSite} lang={lang} onSave={()=>save('catalog',site.catalog)} busy={busy}/><InventoryStatusPanel site={site} lang={lang}/><InventoryAdjustmentPanel site={site} setSite={setSite} lang={lang}/><InventoryMovementsPanel siteId={site.siteId} lang={lang}/></>}
       {tab==='team'&&<>{!practice&&membership?.role==='owner'&&<TeamBookingSettings key={site.siteId+':'+site.revision} site={site} lang={lang} calendars={calendars} onSave={value=>save('teamBooking',value)} busy={busy}/>}<TeamEditor target={teamTarget} bookings={!practice&&['owner','admin'].includes(membership?.role)?commerce.bookings:undefined} site={site} setSite={setSite} lang={lang} onSave={()=>save('employees',site.employees)} busy={busy}/><MemberRolesPanel site={site} setSite={setSite} lang={lang} membership={membership}/></>}

@@ -2,7 +2,7 @@
 // refunds in USD cents, dated by payment in the business time zone. Bookings
 // are counted by appointment date. Every figure can be rebuilt from its rows.
 const PAID=['paid','paid_in_person','partially_refunded','refunded']
-const NOT_BOOKED=['failed','expired','pending','payment_pending','reservation_pending']
+export const NOT_BOOKED=['failed','expired','pending','payment_pending','reservation_pending']
 const DAY=864e5
 export const MAX_DAYS=366
 export const METHODS=['card','ath','cash','other']
@@ -54,7 +54,7 @@ export function byMethod(record,gross,net) {
   used.forEach((key,index)=>{parts[key]=index===used.length-1?left:Math.round(net*parts[key]/total);left-=parts[key]})
   return parts
 }
-function identity(customer={}) {
+export function identity(customer={}) {
   const email=String(customer?.email||'').trim().toLowerCase(),phone=String(customer?.phone||'').replace(/\D/g,'').slice(-10)
   return email?'e:'+email:phone.length>=7?'p:'+phone:''
 }
