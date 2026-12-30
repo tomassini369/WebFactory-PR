@@ -132,7 +132,7 @@ html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0
  .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:first-child:has(.wf-explore-photo :is(img,video)):has(.wf-explore-actions>:nth-child(2)) .wf-explore-actions{display:grid;grid-template-columns:1fr 1fr}
 }
 @media(max-width:360px){html .mk-root.mk-street-page.mk-exploration .mk-discovery-form .cc-search-integrated input::placeholder{font-size:.86em}}
-@media(min-width:768px) and (max-width:959px){.mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:has(.wf-explore-actions>:nth-child(2)) .wf-explore-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}}
+@media(min-width:768px){.mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:has(.wf-explore-actions>:nth-child(2)) .wf-explore-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}}
 @media(max-width:365px){.mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card:first-child:has(.wf-explore-photo :is(img,video)) :is(.wf-explore-info,.wf-explore-actions){grid-column:1/-1;padding-inline:14px}
  .mk-street-page.mk-exploration .mk-results-row{gap:8px}
  .mk-street-page.mk-exploration .mk-results-row>p{font-size:1.05rem}
