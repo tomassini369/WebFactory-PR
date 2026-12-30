@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'

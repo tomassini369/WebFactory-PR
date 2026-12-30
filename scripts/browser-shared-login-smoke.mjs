@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {assertLoginProgress} from './qa-login-progress.mjs'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'

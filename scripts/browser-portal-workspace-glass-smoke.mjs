@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import {selectPortalSection,openPanelTools,setPortalLanguage,setPortalTheme,withWorkspaceMenu} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'

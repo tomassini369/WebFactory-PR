@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {measureReadingPixels} from './qa-neutral-reading.mjs'
 import {renderBusinessQr} from '../netlify/lib/business-qr-image.mjs'
 import assert from 'node:assert/strict'

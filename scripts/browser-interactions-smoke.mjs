@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import {writeFile,unlink} from 'node:fs/promises';

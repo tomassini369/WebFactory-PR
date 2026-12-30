@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {setTemplateLanguage} from './qa-template-header.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import {factoryLanguage,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'

@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 // Local loopback only. Reuse actual handlers with an in-memory admin store.
 // No network writes, no private credentials, no project build/runtime execution.
 import assert from 'node:assert/strict'

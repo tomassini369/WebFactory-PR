@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {commercialCapabilities} from '../netlify/lib/commercial-access.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'

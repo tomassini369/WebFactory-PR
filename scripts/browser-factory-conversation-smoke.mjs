@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import {factoryView,factoryLanguage,factoryTheme,factoryTurn,installFactoryFixture} from './qa-factory-conversation.mjs'

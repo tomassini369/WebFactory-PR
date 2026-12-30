@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {factoryLanguage,installFactoryFixture,factoryTurn,fixtureBusiness} from './qa-factory-conversation.mjs'
 import {selectPortalLanguage,selectPortalTheme} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'

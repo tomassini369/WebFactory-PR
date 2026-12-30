@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {verifyNeutralGlass} from './qa-neutral-reading.mjs'
 import {exerciseGlassOptics} from './qa-glass-optics.mjs'
 import {openAppearanceDetails} from './qa-appearance-disclosures.mjs'

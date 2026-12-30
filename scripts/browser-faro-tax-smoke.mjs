@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {kioskFixture} from './fixtures/kiosk-fixture.mjs'
 import {previewBarberData} from './seed-preview-barber.mjs'
 import {renderBusinessQr} from '../netlify/lib/business-qr-image.mjs'

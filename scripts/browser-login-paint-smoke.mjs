@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'

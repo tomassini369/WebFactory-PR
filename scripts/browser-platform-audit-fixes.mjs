@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {updateKitchen} from '../shared/kitchen-stations.mjs'
 import {installFactoryFixture,factoryTurn} from './qa-factory-conversation.mjs';
 import assert from 'node:assert/strict';

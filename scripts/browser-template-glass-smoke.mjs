@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {setTemplateLanguage} from './qa-template-header.mjs'
 import assert from 'node:assert/strict'
 import {createServer,preview} from 'vite'

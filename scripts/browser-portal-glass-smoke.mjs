@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {themeControl,selectPortalLanguage,selectPortalTheme} from './qa-theme-control.mjs'
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';

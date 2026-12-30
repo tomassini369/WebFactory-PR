@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {membershipIds,membershipPlans} from '../shared/membership-plans.mjs'

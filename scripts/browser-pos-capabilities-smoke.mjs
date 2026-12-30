@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {measureReadingPixels} from './qa-neutral-reading.mjs'
 import {commercialCapabilities,employeeSiteView} from '../netlify/lib/commercial-access.mjs'
 import {selectPortalSection,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
