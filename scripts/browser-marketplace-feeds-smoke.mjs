@@ -102,6 +102,9 @@ try{
   await near('fixture-a');assert.equal(await first.locator('h3').innerText(),t('Corte y barba','Cut and beard'),'and on the same picture')
   // The phone's own back gesture and Escape close it too, without leaving the feed.
   await show('fixture-b');await tapPhoto(reel('fixture-b'));await full.waitFor();await page.goBack();await full.waitFor({state:'detached'});await settle();assert.equal(new URL(page.url()).hash,'#feed-negocios');await near('fixture-b')
+  // Leaving before the full screen has settled still returns to the publication that was opened.
+  const last=order.at(-1)==='post-fixture-c'?order.at(-2).slice(5):order.at(-1).slice(5);await show(last)
+  await reel(last).locator('.mp-expand').evaluate(b=>{b.click();history.back()});await page.waitForFunction(()=>!history.state?.wfReader);await full.waitFor({state:'detached'});await settle();await near(last);await show('fixture-b')
   await reel('fixture-b').locator('.mp-expand').focus();await page.keyboard.press('Enter');await full.waitFor();await page.keyboard.press('Escape');await full.waitFor({state:'detached'})
   // Last stop.
   const end=page.locator('.mk-feed-end:visible');await end.evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}));await settle();if(shots)await page.waitForTimeout(2000)
