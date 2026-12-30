@@ -105,6 +105,19 @@ current one or in `end` (`YYYY-MM`). Rules live in `shared/money-flow.mjs`:
 - The live portal writes expenses only here. The accounting panel below keeps comparisons, downloads and summaries;
   practice mode keeps its short form.
 
+## Coupons
+
+`client-coupons` stores one document per code (`<site>/coupons/<CODE>.json`) with its rules and uses.
+
+- The Owner sets the discount (percent or amount), minimum purchase, first and last day (business time zone), total
+  uses (1 to 2,000) and whether it is once per customer. Nobody else receives the list; the register checks one code.
+- Employees may apply a coupon without discount permission, because the Owner already approved its rules.
+- Cash, ATH, QR and Tap to Pay sales recalculate the discount on the server. `couponCents` is what the register showed;
+  a different result is refused instead of charging another total. A coupon and a manual discount are never combined.
+- Each sale holds one use with a conditional write before it is saved, so two registers cannot take the last one. The
+  sale record settles it: paid uses stay, cancelled, expired or failed payments give it back. Refunds do not.
+- Customer contacts are kept only as a hash. Online store checkout and kiosk do not accept coupons yet.
+
 ## Sales by professional
 
 Part of `client-analytics`, returned only to the Owner. Managers and employees receive the same report without it.

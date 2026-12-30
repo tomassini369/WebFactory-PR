@@ -1,4 +1,5 @@
 import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
+import {holdCoupon,quoteCoupon} from '../lib/coupons.mjs';
 import {manualSplit} from '../lib/manual-split.mjs';
 import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
@@ -66,7 +67,8 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
     }
     if (items.some(item => !Number.isSafeInteger(item.unitAmount))) throw Object.assign(new Error('Catalog price is invalid.'), {status:409});
     const subtotal = items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0);
-    const discount = Math.max(0, Math.min(subtotal, Math.round(Number(payload.discountCents || 0))));
+    const coupon = await quoteCoupon(clientCommerceStore(), site, payload, {subtotal, customer:payload.customer});
+    const discount = coupon ? coupon.cents : Math.max(0, Math.min(subtotal, Math.round(Number(payload.discountCents || 0))));
     const tip = Math.max(0, Math.round(Number(payload.tipCents || 0)));
     const discountedBase = Math.max(0, subtotal - discount);
 
@@ -105,7 +107,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       inventoryProtocol:1,
       posAttemptId:cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,''),
       posAttemptFingerprint:crypto.createHash('sha256').update(JSON.stringify({items:payload.items,customer:payload.customer,discountCents:payload.discountCents,tipCents:payload.tipCents,paymentMethod:payload.paymentMethod,
-        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{})})).digest('hex'),
+        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{}),...(payload.couponCode?{couponCode:payload.couponCode}:{})})).digest('hex'),
       siteId: site.siteId,
       locationId:cleanText(payload.locationId,120),
       kind: "order",
@@ -127,7 +129,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       completedAt: now,
       createdAt: now,
       updatedAt: now,
-      ...(employeeId?{employeeId}:{}),createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
+      ...(coupon?{couponCode:coupon.code}:{}),...(employeeId?{employeeId}:{}),createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
     };
 
     if(site.kitchenRouting?.enabled===true){
@@ -135,6 +137,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       if(ticket.kitchenWork)Object.assign(record,ticket)
     }
 
+    await holdCoupon(clientCommerceStore(),site,coupon,{subtotal,customer,transactionId});
     // Persist the transaction before the stock side effect so an interrupted
     // sale still has a reference for administrative recovery.
     await clientCommerceStore().setJSON(commerceKey(site.siteId,'pos-processing',transactionId),{transactionId});

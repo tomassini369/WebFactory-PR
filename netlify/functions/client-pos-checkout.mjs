@@ -1,3 +1,4 @@
+import {holdCoupon,quoteCoupon} from '../lib/coupons.mjs';
 import {qrSplit} from '../lib/manual-split.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
 import {verifyMerchantCapability} from '../lib/stripe-merchant-capability.mjs';
@@ -53,7 +54,11 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
     });
 
     const subtotal=items.reduce((sum,item)=>sum+item.unitAmount*item.quantity,0);
-    const discount=Math.max(0,Math.min(subtotal,Math.round(Number(payload.discountCents||0))));
+    const saleAttemptId=cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,"");
+    if(saleAttemptId.length<8)throw Object.assign(new Error("A valid sale attempt ID is required."),{status:400});
+    const transactionId=`txn_pos_${saleAttemptId}`;
+    const coupon=await quoteCoupon(getStore(),site,payload,{subtotal,customer,transactionId});
+    const discount=coupon?coupon.cents:Math.max(0,Math.min(subtotal,Math.round(Number(payload.discountCents||0))));
     const tip=Math.max(0,Math.round(Number(payload.tipCents||0)));
     const discountedBase=Math.max(0,subtotal-discount);
     let tax=0;
@@ -65,15 +70,12 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
     }
     const total=Math.max(0,discountedBase+(site.taxConfig?.pricesIncludeTax?0:tax)+tip);
     if(!Number.isSafeInteger(total)||total<=0)throw Object.assign(new Error("Card checkout total must be greater than $0."),{status:400});
-    const saleAttemptId=cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,"");
-    if(saleAttemptId.length<8)throw Object.assign(new Error("A valid sale attempt ID is required."),{status:400});
 
     const accountId=cleanText(site.paymentRules?.stripeConnectedAccountId,180);
     if(!accountId||!site.paymentRules?.methods?.stripe)throw Object.assign(new Error("Stripe is not connected for this business."),{status:409});
     assertStripeWriteAllowed({ requestUrl: req.url });
     if(await verifyMerchantCapability(accountId)!=="active")throw Object.assign(new Error("Finish Stripe verification before accepting card payments."),{status:409});
 
-    const transactionId=`txn_pos_${saleAttemptId}`;
     const params=new URLSearchParams();
     params.set("mode","payment");
     params.set("customer_email",customer.email);
@@ -92,8 +94,9 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
       items:items.map(({taxable,taxRateOverride,...item})=>item),
       subtotal,discounts:discount,tax,tip,amountTotal:total,currency:"usd",
       paymentStatus:"pending",status:"payment_pending",createdAt:now,updatedAt:now,
-      ...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
+      ...(coupon?{couponCode:coupon.code}:{}),...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
     };
+    await holdCoupon(getStore(),site,coupon,{subtotal,customer,transactionId});
     const checkout=await createReservedStripeCheckout(site,record,params,{requestUrl:req.url,store:getStore(),buyerReceiptReturn:true});
     return Response.json({ok:true,transactionId,checkoutUrl:checkout.checkoutUrl},{headers:{'Cache-Control':'no-store'}});
   }catch(error){return errorResponse(error);}

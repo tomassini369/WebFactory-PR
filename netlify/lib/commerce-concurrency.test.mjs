@@ -95,6 +95,18 @@ test('a paid legacy transaction with unknown stock effects requires review inste
 test('stale business edits cannot overwrite a stock operation or erase its markers',async t=>{const f=fixture(t,5);await f.prepare();const original=await getClientSite('shop');await sale(saleRequest());const {saveClientSite,patchClientSite}=await import('./client-store.mjs');await assert.rejects(saveClientSite({...original,revision:Number(original.revision||0)+1,business:{name:'stale'}}),{status:409});await assert.rejects(patchClientSite('shop',{catalog:original.catalog},{expectedRevision:original.revision}),{status:409});const current=await getClientSite('shop');const copy={...current,revision:current.revision+1,business:{name:'new'}};delete copy.stockOperations;await saveClientSite(copy);const updated=await getClientSite('shop');assert.equal(updated.catalog[0].inventory,4);assert.equal(Object.keys(updated.stockOperations).length,1);});
 
 
+test('a coupon sale saves its discount before tax and spends one use; the last use cannot be sold twice',async t=>{
+  const f=fixture(t,5);await f.prepare();
+  const {saveCoupon,listCoupons}=await import('./coupons.mjs'),shop=await getClientSite('shop');
+  await saveCoupon(clientCommerceStore(),shop,{code:'MITAD',kind:'percent',value:50,maxUses:1},{create:true});
+  const request=(attempt,extra={})=>new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale-idempotent',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:attempt,items:[{id:'last-item',quantity:2}],paymentMethod:'cash',couponCode:'mitad',couponCents:100,...extra})});
+  assert.equal((await idempotentSale(request('attempt-coupon-0',{couponCents:150}))).status,400);assert.equal((await getClientSite('shop')).catalog[0].inventory,5);
+  const sold=await (await idempotentSale(request('attempt-coupon-1'))).json();
+  assert.deepEqual([sold.record.couponCode,sold.record.subtotal,sold.record.discounts],['MITAD',200,100]);assert.equal(sold.record.amountTotal,100+(shop.taxConfig?.pricesIncludeTax?0:sold.record.tax));
+  assert.equal((await idempotentSale(request('attempt-coupon-1'))).status,200);assert.equal((await idempotentSale(request('attempt-coupon-1',{couponCode:''}))).status,409);
+  assert.equal((await idempotentSale(request('attempt-coupon-2'))).status,400);assert.equal((await getClientSite('shop')).catalog[0].inventory,3);
+  const [row]=await listCoupons(clientCommerceStore(),shop);assert.deepEqual([row.used,row.pending,row.discountCents],[1,0,100]);
+});
 test('changed POS tips cannot reuse a completed attempt and invalid cents never change stock',async t=>{
   const f=fixture(t,5);await f.prepare();
   const request=tipCents=>new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale-idempotent',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:'attempt-money-12345',items:[{id:'last-item',quantity:1}],tipCents})});
@@ -160,6 +172,23 @@ test('Terminal API reserves before returning a secret and reconciliation reads o
  status='canceled';assert.equal((await (await verifyReservation(check())).json()).released,true);assert.equal((await sale(saleRequest())).status,200);
 });
 
+test('QR and Terminal charge the coupon total, hold one use on retries and give it back when cancelled',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};await f.prepare();globalThis.Netlify.env.get=name=>name==='STRIPE_SECRET_KEY'?'sk_test_fixture':'';
+ const {saveCoupon,listCoupons}=await import('./coupons.mjs');
+ const store=clientCommerceStore(),shop=await getClientSite('shop'),row=async()=>(await listCoupons(store,shop))[0];await saveCoupon(store,shop,{code:'MITAD',kind:'percent',value:50,maxUses:1},{create:true});
+ const charged=[];let last;t.mock.method(globalThis,'fetch',async()=>Response.json({id:'acct_shop',charges_enabled:true,capabilities:{card_payments:'active',transfers:'active'}}));
+ t.mock.method(Stripe.resources.PaymentIntents.prototype,'create',async params=>{charged.push(params.amount);return last={id:'pi_coupon',client_secret:'unit',amount:params.amount,currency:'usd',status:'requires_payment_method',metadata:params.metadata}});
+ t.mock.method(Stripe.resources.PaymentIntents.prototype,'retrieve',async()=>last);
+ t.mock.method(Object.getPrototypeOf(new Stripe('sk_test_fixture').checkout.sessions),'create',async params=>{charged.push(Number(params.line_items[0].price_data.unit_amount));return {id:'cs_coupon',url:'https://checkout.example.invalid/x',expires_at:Math.floor(Date.now()/1000)+1860}});
+ const request=(name,attempt)=>new Request('https://webfactorypr.com/.netlify/functions/'+name,{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:attempt,items:[{id:'last-item',quantity:4}],customer:{name:'Fixture',email:'fixture@example.invalid'},couponCode:'MITAD',couponCents:200})});
+ for(const [handler,name,prefix] of [[terminalSale,'client-terminal-payment-intent','txn_terminal_'],[posCheckout,'client-pos-checkout','txn_pos_']]) {
+  const first=await handler(request(name,'coupon-attempt-1'));assert.equal(first.status,200,await first.clone().text());assert.equal((await handler(request(name,'coupon-attempt-1'))).status,200);
+  const key=commerceKey('shop','transactions',prefix+'coupon-attempt-1'),record=await store.get(key,{type:'json'});
+  assert.deepEqual([record.couponCode,record.discounts,charged.length],['MITAD',200,1]);assert.equal(charged.pop(),record.amountTotal);assert.deepEqual([(await row()).used,(await row()).pending],[0,1]);
+  assert.equal((await handler(request(name,'coupon-attempt-2'))).status,400);assert.equal(charged.length,0);
+  await store.setJSON(key,{...record,paymentStatus:'cancelled',status:'cancelled'});assert.deepEqual([(await row()).pending,(await row()).state],[0,'ready']);
+ }
+});
 test('interrupted POS recovery reconstructs one receipt and reconnects the original attempt without another sale',async t=>{
  const f=fixture(t,3);await f.prepare();const proto=Object.getPrototypeOf(clientCommerceStore()),write=proto.setJSON;let broken=true;
  t.mock.method(proto,'setJSON',async function(key,value,options){if(key.includes('/v3/receipts/')&&broken){broken=false;throw new Error('receipt failed')};return write.call(this,key,value,options)});

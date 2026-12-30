@@ -237,7 +237,7 @@ html body #root .gd-root .wf-original-workspace .gd-content
 
 /* Allow one CSS pixel for WebKit's fractional layout rounding under zoom. */
 html body #root .gd-root .gd-client-dashboard .wf-original-workspace .gd-content
-  .ca-balance-review button {
+  :is(.ca-balance-review button, .wf-coupons select, .wf-coupons input:not([type="checkbox"])) {
   min-height: max(45px, calc(45px / var(--ui-scale, 1))) !important;
 }
 
