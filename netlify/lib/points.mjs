@@ -106,6 +106,11 @@ export async function holdPoints(store,site,quote,{transactionId,now=Date.now()}
     return {...next,spent:[...next.spent,{id:transactionId,at:new Date(now).toISOString(),points:quote.points,cents:quote.cents,held:true}]};
   });
 }
+/** Returns points held for a sale that was never saved. */
+export async function dropPoints(store,site,quote,transactionId) {
+  if(!quote||await store.get(commerceKey(site.siteId,'transactions',transactionId),{type:'json',consistency:'strong'}))return;
+  await change(store,site.siteId,quote.id,data=>({...data,spent:data.spent.filter(use=>use.id!==transactionId||!use.held)}));
+}
 async function everyCustomer(store,siteId) {
   const keys=[];
   for await(const page of store.list({prefix:`${siteId}/points/`,paginate:true}))keys.push(...(page.blobs||[]).map(blob=>blob.key));

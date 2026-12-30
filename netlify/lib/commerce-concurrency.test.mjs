@@ -259,6 +259,19 @@ test('Stripe is asked for exactly the coupon total, and returning unpaid frees t
  assert.equal((await order()).status,400);assert.equal((await order({customer:{name:'Other',email:'other@example.invalid'},previousTransactionId:id})).status,200);assert.equal(sessions.get('cs_1').status,'open','another customer cannot end this payment');
  const back=await order({previousTransactionId:id});assert.equal(back.status,200,await back.clone().text());assert.equal(sessions.get('cs_1').status,'expired');assert.equal((await store.get(commerceKey('shop','transactions',id))).paymentStatus,'cancelled');assert.equal((await row()).pending,2);
 });
+test('online points need the proof, reach Stripe discounted, and come back when the customer returns unpaid',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {store,order}=await onlineCoupon(f),email='buyer@example.invalid',{earnPoints,customerPoints,pointsCustomerId,savePointsRules}=await import('./points.mjs'),{trustPointsAccount}=await import('./points-proof.mjs');
+ await savePointsRules(store,f.site,{enabled:true,perDollar:1,rewardPoints:100,rewardCents:500,expiryMonths:0},Date.now()-1000);await earnPoints('shop',{transactionId:'old',subtotal:20000,paidAt:new Date().toISOString()},pointsCustomerId({email}),store);
+ globalThis.Netlify.env.get=name=>name==='STRIPE_SECRET_KEY'?'sk_test_fixture':'';t.mock.method(globalThis,'fetch',async()=>Response.json({id:'acct_shop',charges_enabled:true,capabilities:{card_payments:'active',transfers:'active'}}));
+ const sessions=new Map(),proto=Object.getPrototypeOf(new Stripe('sk_test_fixture').checkout.sessions);
+ t.mock.method(proto,'create',async params=>{const lines=Object.values(params.line_items),session={id:'cs_'+(sessions.size+1),url:'https://checkout.example.invalid/x',status:'open',payment_status:'unpaid',metadata:params.metadata,lines,expires_at:Math.floor(Date.now()/1000)+1860,amount_total:lines.reduce((sum,line)=>sum+Number(line.price_data.unit_amount)*Number(line.quantity),0)};sessions.set(session.id,session);return session});
+ t.mock.method(proto,'retrieve',async id=>sessions.get(id));t.mock.method(proto,'expire',async id=>Object.assign(sessions.get(id),{status:'expired'}));
+ const token=await trustPointsAccount(store,f.site,email),use={couponCode:undefined,couponCents:undefined,customer:{name:'Buyer',email},points:200,pointsCents:1000},balance=async()=>(await customerPoints(store,f.site,{email})).balance;
+ assert.equal((await order(use)).status,403);assert.equal((await order({...use,pointsToken:token,customer:{name:'Other',email:'other@example.invalid'}})).status,403);assert.equal(await balance(),200);
+ const first=await order({...use,pointsToken:token});assert.equal(first.status,200,await first.clone().text());const id=(await first.json()).transactionId;
+ assert.equal(sessions.get('cs_1').amount_total,1115);assert.match(sessions.get('cs_1').lines[0].price_data.product_data.name,/points|puntos/);assert.equal(await balance(),0);
+ const back=await order({...use,pointsToken:token,previousTransactionId:id});assert.equal(back.status,200,await back.clone().text());assert.equal(sessions.get('cs_1').status,'expired');assert.equal(await balance(),0);assert.equal((await store.get(commerceKey('shop','transactions',id))).paymentStatus,'cancelled');
+});
 test('a coupon that leaves less than the payment minimum is refused before anything is held',async t=>{
  const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {row,order}=await onlineCoupon(f,{value:100});
  for(const paymentProvider of ['stripe','ath_movil']){const refused=await order({couponCents:2000,paymentProvider});assert.equal(refused.status,400);assert.match((await refused.json()).message,/mínimo/)}

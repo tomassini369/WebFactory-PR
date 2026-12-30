@@ -138,8 +138,15 @@ Off by default. Each Owner decides in Marketing whether to turn points on, point
   every channel that reaches `applyCustomerTransaction` and appointments marked as paid at the business. Without an email or phone nothing is earned.
 - Purchases paid before points were turned on, or while they are off, never earn. Turning them off keeps the balances.
 - Expiry is fixed when points are earned; a new reward value applies to every balance.
-- Points are used at the POS only, in whole rewards that never exceed the sale. An email typed online does not prove who
-  the buyer is, so the online store and kiosk neither show nor spend balances.
+- Points are used in whole rewards that never exceed the sale. The POS finds them by email or phone.
+- An email typed in the online store or kiosk does not prove who the buyer is. The customer asks for a six-digit code by
+  email (`storefront-points`, or the `points` action of `client-kiosk`) before seeing or using a balance. A code lasts ten
+  minutes, works once and stops after five wrong tries; one email gets at most five codes an hour, one per minute. Only
+  hashes are stored, in `<site>/points-codes/<customerId>.json`. The answer never says whether an email has points, and
+  emails without points receive nothing.
+- A right code gives a 30-minute permission for that customer in that business, checked again when the sale is created. A
+  signed-in customer with a confirmed email gets it in the online store without a code. Customers with only a phone use
+  their points at the POS.
 - The server recalculates the reward and holds the points before charging. A sale that ends unpaid returns them. Points,
   a coupon and a manual discount are never combined.
 - A refund takes back its share of the points earned; a full refund also returns the points used.

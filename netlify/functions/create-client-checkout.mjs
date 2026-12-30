@@ -1,7 +1,7 @@
 import {resolveStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
-import {dropCoupon,holdCoupon,quoteCoupon} from '../lib/coupons.mjs';
-import {couponCode} from '../../shared/coupons.mjs';
-import {cancelPendingCheckout,isStorefrontStripeOrder} from '../lib/cancel-pending-checkout.mjs';
+import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
+import {assertPointsProof} from '../lib/points-proof.mjs';
+import {endUnfinishedCheckout} from '../lib/unfinished-checkout.mjs';
 import {manualSplit, qrSplit} from '../lib/manual-split.mjs';
 import {audienceDay,linkedVisit} from '../lib/marketplace-audience.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
@@ -69,17 +69,6 @@ function appendLine(params, index, item) {
   if (item.description) params.set(`line_items[${index}][price_data][product_data][description]`, item.description.slice(0, 450));
   params.set(`line_items[${index}][price_data][unit_amount]`, String(item.unitAmount));
   params.set(`line_items[${index}][quantity]`, String(item.quantity));
-}
-
-/** Someone who came back from an unfinished payment gets that coupon use back. The random id came only to their browser. */
-async function endUnfinished(site,payload,customer,requestUrl) {
-  const id=payload.previousTransactionId;
-  if(typeof id!=='string'||!/^txn_[a-f0-9-]{36}$/.test(id))return;
-  const mine=row=>isStorefrontStripeOrder(row)&&row.paymentStatus==='pending'&&row.couponCode===couponCode(payload.couponCode)&&row.customer?.email?.toLowerCase()===customer.email.toLowerCase();
-  const row=await clientCommerceStore().get(commerceKey(site.siteId,'transactions',id),{type:'json'});
-  if(!row||!mine(row))return;
-  // Already paid or unreachable: the coupon rules decide below.
-  await cancelPendingCheckout(site,id,{requestUrl,authorize:async current=>{if(!mine(current))throw Object.assign(new Error('Payment requires verification.'),{status:409})}}).catch(()=>{});
 }
 
 export async function performCheckout(req, { kiosk = false, kioskQr = false, balanceBooking = null, balanceAttempt = "", series = null } = {}) {
@@ -151,12 +140,14 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       ? site.paymentRules?.bookingPayment === "in_person"
       : kiosk ? payload.paymentProvider === 'in_person' : site.paymentRules?.productPayment === "in_person";
     const subtotal = items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0);
-    const couponAsked = payload.couponCode !== undefined && payload.couponCode !== '';
-    if (couponAsked && (balanceBooking || kind !== 'order')) throw Object.assign(new Error('Coupons work only for orders here, not bookings. / Aquí los cupones solo funcionan en órdenes, no en citas.'), { status: 400 });
-    if (couponAsked && !kiosk) await endUnfinished(site, payload, customer, req.url);
-    const couponSale = { subtotal, customer, transactionId, channel: kiosk ? 'kiosk' : 'online' };
-    const coupon = couponAsked ? await quoteCoupon(clientCommerceStore(), site, { couponCode: payload.couponCode, couponCents: payload.couponCents }, couponSale) : null;
-    const discountedBase = subtotal - (coupon?.cents || 0);
+    const pointsAsked = payload.points !== undefined && payload.points !== 0, couponAsked = payload.couponCode !== undefined && payload.couponCode !== '';
+    if ((couponAsked || pointsAsked) && (balanceBooking || kind !== 'order')) throw Object.assign(new Error('Coupons work only for orders here, not bookings. / Aquí los cupones solo funcionan en órdenes, no en citas.'), { status: 400 });
+    // The kiosk proved the email before freezing its sale; anyone else proves it here.
+    if (pointsAsked && !kiosk) await assertPointsProof(clientCommerceStore(), site, customer.email, payload.pointsToken);
+    if ((couponAsked || pointsAsked) && !kiosk) await endUnfinishedCheckout(site, { previousTransactionId: payload.previousTransactionId, couponCode: payload.couponCode, points: pointsAsked, email: customer.email }, req.url);
+    const discountSale = { subtotal, customer, transactionId, channel: kiosk ? 'kiosk' : 'online' };
+    const saleDiscount = couponAsked || pointsAsked ? await quoteSaleDiscount(clientCommerceStore(), site, { ...(couponAsked ? { couponCode: payload.couponCode, couponCents: payload.couponCents } : {}), ...(pointsAsked ? { points: payload.points, pointsCents: payload.pointsCents } : {}) }, discountSale) : null;
+    const discountedBase = subtotal - (saleDiscount?.cents || 0);
     let taxCents = 0;
     if (balanceBooking) {
       taxCents=balanceTaxCents;
@@ -164,7 +155,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       for (const item of items) {
         const catalogItem = (site.catalog || []).find((entry) => entry.id === item.id);
         const line = calculateTax({
-          amountCents: coupon ? Math.round(discountedBase * (item.unitAmount * item.quantity / subtotal)) : item.unitAmount * item.quantity,
+          amountCents: saleDiscount ? Math.round(discountedBase * (item.unitAmount * item.quantity / subtotal)) : item.unitAmount * item.quantity,
           taxable: catalogItem ? catalogItem.taxable !== false : site.taxConfig?.defaultTaxable !== false,
           taxRateOverride: catalogItem?.taxRateOverride ?? null,
           config: site.taxConfig || {},
@@ -200,13 +191,13 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       ...(kind==="booking"?{bookingTotalCents:basic?0:bookingTotalCents,bookingTaxCents:basic?0:bookingTaxCents}:{}),
       ...(balanceBooking?{source:"booking_balance",bookingTransactionId:balanceBooking.transactionId,bookingBalanceAttempt:balanceAttempt}:{}),
       channel: kiosk ? "kiosk" : "storefront", pricesIncludeTax: balanceBooking?Boolean(balanceBooking.pricesIncludeTax):Boolean(site.taxConfig?.pricesIncludeTax),
-      subtotal, ...(coupon ? { discounts: coupon.cents, couponCode: coupon.code } : {}), tax: taxCents, amountTotal: discountedBase + ((balanceBooking?balanceBooking.pricesIncludeTax:site.taxConfig?.pricesIncludeTax) ? 0 : taxCents), currency: "usd",
+      subtotal, ...(saleDiscount ? { discounts: saleDiscount.cents, ...saleDiscount.record } : {}), tax: taxCents, amountTotal: discountedBase + ((balanceBooking?balanceBooking.pricesIncludeTax:site.taxConfig?.pricesIncludeTax) ? 0 : taxCents), currency: "usd",
       ...(kind === "booking" ? { language:lang, bookingCode:crypto.randomBytes(4).toString("hex").toUpperCase(), customerCalendarInviteRequested: site.settings?.sendGoogleCalendarInvites === true, confirmationEmailRequested: true, calendarToken: crypto.randomBytes(32).toString("base64url") } : {}),
       paymentStatus: basic ? "not_required" : inPerson ? "due" : "pending", status: inPerson ? (kind==='booking'&&!series&&site.settings?.bookingApproval==='manual'?'pending_approval':'confirmed') : "payment_pending",
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
 
-    if (coupon && !inPerson && record.amountTotal < (payload.paymentProvider === 'ath_movil' ? 100 : 50)) throw Object.assign(new Error('With this coupon the total is below the minimum for this payment method. / Con este cupón el total queda por debajo del mínimo de este método de pago.'), { status: 400 });
+    if (saleDiscount && !inPerson && record.amountTotal < (payload.paymentProvider === 'ath_movil' ? 100 : 50)) throw Object.assign(new Error('With this discount the total is below the minimum for this payment method. / Con este descuento el total queda por debajo del mínimo de este método de pago.'), { status: 400 });
     if(originVisit){
       await clientCommerceStore().setJSON(site.siteId+'/marketplace-audience/'+audienceDay(Date.now())+'/checkout-'+transactionId,{kind:'checkout',transactionId},{onlyIfNew:true}).catch(()=>{});
     }
@@ -231,7 +222,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       record.trackingHash = trackingHash;
       await clientCommerceStore().setJSON(`tracking/${trackingHash}.json`, { siteId: site.siteId, transactionId });
     }
-    if (coupon) { await holdCoupon(clientCommerceStore(), site, coupon, couponSale); giveBack = () => dropCoupon(clientCommerceStore(), site, coupon, transactionId); }
+    if (saleDiscount) { await saleDiscount.hold(discountSale); giveBack = () => saleDiscount.drop(transactionId); }
     if (inPerson) {
       if(kind==='order'){
         if(kiosk)record.paymentMethod=payload.paymentMethod==='manual_ath'?'manual_ath':'cash';
@@ -286,9 +277,9 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       appendLine(params,0,{name:'WebFactory · QR',quantity:1,unitAmount:record.stripeCents});
     } else {
       // Stripe takes no negative lines: a discounted order goes as one line that names everything in it.
-      if (coupon) appendLine(params, 0, { name: `${lang === 'es' ? 'Orden con cupón' : 'Order with coupon'} ${coupon.code} (−$${(coupon.cents / 100).toFixed(2)})`, description: items.map(item => `${item.quantity} × ${item.name}`).join(', '), unitAmount: discountedBase, quantity: 1 });
+      if (saleDiscount) appendLine(params, 0, { name: `${record.couponCode ? `${lang === 'es' ? 'Orden con cupón' : 'Order with coupon'} ${record.couponCode}` : lang === 'es' ? 'Orden con puntos' : 'Order with points'} (−$${(saleDiscount.cents / 100).toFixed(2)})`, description: items.map(item => `${item.quantity} × ${item.name}`).join(', '), unitAmount: discountedBase, quantity: 1 });
       else items.forEach((item, index) => appendLine(params, index, item));
-    if (taxCents > 0 && !record.pricesIncludeTax) appendLine(params, coupon ? 1 : items.length, { name: "Puerto Rico IVU", description: "", unitAmount: taxCents, quantity: 1 });
+    if (taxCents > 0 && !record.pricesIncludeTax) appendLine(params, saleDiscount ? 1 : items.length, { name: "Puerto Rico IVU", description: "", unitAmount: taxCents, quantity: 1 });
     }
 
     if(kind==='order'&&!balanceBooking){

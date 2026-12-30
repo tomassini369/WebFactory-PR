@@ -7,7 +7,9 @@ import {withBookingLock} from '../lib/booking-lock.mjs';
 import {availabilityForDate,bookingAvailabilityForDate,eligibleBookingProfessionals} from '../lib/booking-engine.mjs';
 import {kioskBookingModes,lookupKioskBooking,assertKioskBooking,kioskBookingView,bookingBalance} from '../lib/kiosk-bookings.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
-import {couponsReady,findCoupon,quoteCoupon} from '../lib/coupons.mjs';
+import {couponsReady,findCoupon} from '../lib/coupons.mjs';
+import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
+import {assertPointsProof,pointsStep} from '../lib/points-proof.mjs';
 import crypto from 'node:crypto';
 import {kioskAppearance,validateKioskAppearance,kioskPresets,validateKioskPresets} from '../lib/kiosk-skins.mjs';
 import {kioskBackgroundAssets,assertRegisteredBackgrounds} from '../lib/kiosk-backgrounds.mjs';
@@ -22,7 +24,7 @@ import { performCheckout } from './create-client-checkout.mjs';
 const cookieName = '__Host-wf-kiosk';
 const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 const cookieValue = req => (req.headers.get('cookie') || '').split(';').map(x => x.trim()).find(x => x.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
-export function createKioskHandler({ authorize = requireSiteCapability, getStore = clientCommerceStore, getSite = getClientSite, isAvailable = site => siteEntitlement(site).public, clock = Date.now, randomBytes = crypto.randomBytes, checkout, availability = availabilityForDate } = {}) {
+export function createKioskHandler({ authorize = requireSiteCapability, getStore = clientCommerceStore, getSite = getClientSite, isAvailable = site => siteEntitlement(site).public, clock = Date.now, randomBytes = crypto.randomBytes, checkout, availability = availabilityForDate, pointsCode = pointsStep } = {}) {
   const executeCheckout = checkout || createCheckoutAttemptHandler({ performCheckout: async req => {
     const payload=await req.clone().json();
     let balanceBooking=null;
@@ -159,6 +161,10 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
         }
         return respond({ok:true,...await kioskView(store,state,site),booking:await kioskBookingView(store,state,site,now)},{headers});
       }
+      if(req.method==='POST'&&input.action==='points'){
+        if(input.step!=='ready')await mutateKiosk(store,kioskDeviceKey(id),current=>{const fresh=now-Number(current.pointsWindowAt||0)>=60000;if(!fresh&&Number(current.pointsCount||0)>=10)throw kioskFail('Wait a minute and try again. / Espera un minuto e intenta de nuevo.',429);return {...current,pointsWindowAt:fresh?now:current.pointsWindowAt,pointsCount:fresh?1:Number(current.pointsCount||0)+1};});
+        return respond({ok:true,...await pointsCode(input,{store,site,now})},{headers});
+      }
       if(req.method==='POST'&&['coupons','coupon'].includes(input.action)){
         if(input.action==='coupons')return respond({ok:true,available:await couponsReady(store,site,'kiosk',now)},{headers});
         await mutateKiosk(store,kioskDeviceKey(id),current=>{const fresh=now-Number(current.couponWindowAt||0)>=60000;if(!fresh&&Number(current.couponCount||0)>=10)throw kioskFail('Wait a minute before trying another coupon. / Espera un minuto antes de probar otro cupón.',429);return {...current,couponWindowAt:fresh?now:current.couponWindowAt,couponCount:fresh?1:Number(current.couponCount||0)+1};});
@@ -198,11 +204,13 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
             payload={siteId:site.siteId,locationId:state.locationId,customer:record.customer,lang:input.lang==='es'?'es':'en',paymentProvider:input.paymentProvider,balanceReference:record.transactionId};
           }else{
             payload=kioskCheckoutPayload(site,state,input,configuration);
-            // Checked before the sale is frozen, so a refused coupon never leaves this screen waiting for staff.
+            // Checked before the sale is frozen, so a refused discount never leaves this screen waiting for staff.
             const subtotal=payload.items.reduce((sum,line)=>sum+catalogPriceCents(site.catalog.find(item=>item.id===line.id).price)*line.quantity,0);
-            const coupon=await quoteCoupon(store,site,{couponCode:input.couponCode,couponCents:input.couponCents},{subtotal,customer:payload.customer,channel:'kiosk',now});
-            if(coupon&&payload.paymentProvider!=='in_person'&&subtotal-coupon.cents<(payload.paymentProvider==='ath_movil'?100:50))throw kioskFail('With this coupon the total is too low for this payment method; pay at the counter. / Con este cupón el total es muy bajo para este método; paga en caja.');
-            if(coupon)payload={...payload,couponCode:coupon.code,couponCents:coupon.cents};
+            const {couponCode,couponCents,points,pointsCents}=input,asked={...(couponCode?{couponCode,couponCents}:{}),...(points?{points,pointsCents}:{})};
+            if(points)await assertPointsProof(store,site,payload.customer.email,input.pointsToken,{now});
+            const discount=(await quoteSaleDiscount(store,site,asked,{subtotal,customer:payload.customer,channel:'kiosk',now})).cents;
+            if(discount&&payload.paymentProvider!=='in_person'&&subtotal-discount<(payload.paymentProvider==='ath_movil'?100:50))throw kioskFail('With this discount the total is too low for this payment method; pay at the counter. / Con este descuento el total es muy bajo para este método; paga en caja.');
+            payload={...payload,...asked};
           }
           const encoded=JSON.stringify(payload),fingerprint=kioskHash(encoded);
           state = await mutateKiosk(store, kioskDeviceKey(id), current => {

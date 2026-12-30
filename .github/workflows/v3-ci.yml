@@ -173,6 +173,17 @@ jobs:
             exit 1
           fi
           cat "$log"
+      - name: Check points with an emailed code
+        if: matrix.suite == 'core'
+        run: |
+          phase="points-code"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-points-code-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
       - name: Check customer points
         if: matrix.suite == 'core'
         run: |

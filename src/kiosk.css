@@ -52,3 +52,7 @@ body:has(.wf-kiosk) [data-netlify-deploy-id],body:has(.wf-kiosk) iframe[title="N
 .kiosk-coupon p{display:grid;gap:4px;align-self:center}
 .wf-kiosk .kiosk-coupon p strong{color:var(--kiosk-ink)}
 .kiosk-coupon p[role=alert]{grid-column:1/-1;color:var(--kiosk-ink);border-inline-start:3px solid #c0392b;padding-inline-start:10px}
+.kiosk-points{display:grid;gap:10px}
+.kiosk-points p{margin:0}
+.wf-kiosk .kiosk-points p strong{color:var(--kiosk-ink)}
+.kiosk-points p[role=alert]{color:var(--kiosk-ink);border-inline-start:3px solid #c0392b;padding-inline-start:10px}

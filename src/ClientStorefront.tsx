@@ -1,4 +1,7 @@
 import StorefrontCoupon,{useStorefrontCoupon} from './StorefrontCoupon'
+import PointsCode from './PointsCode'
+import {usePointsCode} from './usePointsCode'
+import {requestJson} from '../shared/http-client.mjs'
 import LocationConfirmation,{type ConfirmedLocation} from './LocationConfirmation'
 import DirectionsSheet from './DirectionsSheet'
 import {publicBusinessPoint} from '../shared/public-business-point.mjs'
@@ -194,6 +197,8 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const subtotalCents=cartItems.reduce((sum,x)=>sum+Math.round((x.item?.price||0)*100)*x.line.quantity,0)
   const storeCoupon=useStorefrontCoupon(previewSite?undefined:site?.siteId,checkoutOpen&&!booking,subtotalCents)
   const unfinishedKey='wf-coupon-checkout:'+slug
+  const storePoints=usePointsCode({signedIn:true,email:customer.email,subtotalCents,lang,scope:!previewSite&&site&&checkoutOpen&&!booking&&cartItems.length?site.siteId:'',
+    ask:input=>requestJson('/.netlify/functions/storefront-points',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,siteId:site?.siteId,previousTransactionId:unfinishedCheckout(unfinishedKey)||undefined})},{retry:false})})
   const add=(item:Item,source?:HTMLElement)=>{
     if(site?.features.cart===false)return
     flyToCart(source)
@@ -295,16 +300,16 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     setRemoved(null)
     setBusy(true);setError('')
     try{
-      const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang,...(storeCoupon.coupon&&storeCoupon.cents>0?{couponCode:storeCoupon.coupon.code,couponCents:storeCoupon.cents,...(unfinishedCheckout(unfinishedKey)?{previousTransactionId:unfinishedCheckout(unfinishedKey)}:{})}:{})}
+      const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang,...(storeCoupon.coupon&&storeCoupon.cents>0?{couponCode:storeCoupon.coupon.code,couponCents:storeCoupon.cents}:storeCoupon.coupon?{}:storePoints.payload),...(unfinishedCheckout(unfinishedKey)?{previousTransactionId:unfinishedCheckout(unfinishedKey)}:{})}
       const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,...(fulfillmentMethods.length?{fulfillment:{method:selectedFulfillment,...(fulfillmentNeedsAddress?{address:deliveryAddress,...((selectedFulfillment==="delivery"||selectedFulfillment==="onsite")&&confirmedLocation?{location:confirmedLocation}:{})}:{})}}:{}),paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
-      // Coming back without paying lets the same customer use that coupon again.
-      if(!booking&&storeCoupon.cents>0)try{sessionStorage.setItem(unfinishedKey,String(x.transactionId||''))}catch{/* storage may be blocked */}
+      // Coming back without paying lets the same customer use that discount again.
+      if(!booking&&(storeCoupon.cents>0||storePoints.cents>0))try{sessionStorage.setItem(unfinishedKey,String(x.transactionId||''))}catch{/* storage may be blocked */}
       storeCoupon.setCoupon(null)
       if(x.checkoutUrl)location.assign(x.checkoutUrl)
       else{setManageUrl(x.manageUrl||'');setCalendarUrl(x.calendarUrl||'');setCalendarInvitationStatus(x.calendarInvitationStatus||'');setCheckoutOpen(false);setBooking(null);setCart([]);if(x.trackingUrl){setTrackingUrl(x.trackingUrl);alert(lang==='es'?'Pedido recibido. El enlace para seguirlo aparece en la página.':'Order received. The tracking link is shown on the page.')}else alert(x.status==='pending_approval'?(lang==='es'?'Solicitud pendiente de aprobación. No es una cita confirmada.':'Request awaiting approval. This is not a confirmed appointment.'):(lang==='es'?'Confirmación recibida.':'Confirmation received.'))}
-    }catch(e){setError(e instanceof Error?e.message:'No se pudo iniciar el pago.')}finally{setBusy(false)}
+    }catch(e){if(e instanceof Error&&e.message.startsWith('Confirm your email again'))storePoints.clear();setError(e instanceof Error?e.message:'No se pudo iniciar el pago.')}finally{setBusy(false)}
   }
   useEffect(()=>{if(site&&!previewSite){const name=lang==='es'?(site.business.nameEs||site.business.nameEn||site.business.name):(site.business.nameEn||site.business.name||site.business.nameEs||'WebFactory');document.title=name||'WebFactory';document.documentElement.lang=lang}},[lang,site])
 
@@ -443,7 +448,9 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
               </div>)}
               {cartItems.length===0&&<p role="status">{lang==='es'?'Tu carrito está vacío.':'Your cart is empty.'}</p>}
               <strong>{lang==='es'?'Subtotal':'Subtotal'} <b>{money(total)}</b></strong>
-              {!previewSite&&cartItems.length>0&&<StorefrontCoupon siteId={site.siteId} lang={lang} disabled={busy} subtotalCents={subtotalCents} state={storeCoupon}/>}
+              {!previewSite&&cartItems.length>0&&<><StorefrontCoupon siteId={site.siteId} lang={lang} disabled={busy||storePoints.using} subtotalCents={subtotalCents} state={storeCoupon}/>
+                <PointsCode state={storePoints} lang={lang} disabled={busy} blocked={Boolean(storeCoupon.coupon)} className="wf-store-coupon wf-store-points"/>
+                {storePoints.cents>0&&!storeCoupon.coupon&&<strong>{lang==='es'?'Total antes de impuestos':'Total before tax'} <b>{money((subtotalCents-storePoints.cents)/100)}</b></strong>}</>}
               <p className="wf-checkout-note">{lang==='es'?'El servidor calcula los impuestos y el total definitivo antes de confirmar el pago.':'Taxes and the final total are calculated by the server before payment is confirmed.'}</p>
               {removed&&<div className="cs-cart-notice" role="status"><span>{removed.name} · {lang==='es'?'Producto eliminado':'Item removed'}</span><button type="button" disabled={busy} onClick={undoRemove}>{lang==='es'?'Deshacer':'Undo'}</button></div>}
               {cartItems.length===0&&<button type="button" onClick={()=>{setCheckoutOpen(false);setCatalog(true)}}>{lang==='es'?'Explorar productos':'Browse products'}</button>}
