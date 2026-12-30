@@ -3,6 +3,7 @@
 // was written down as paid. Material used from the shelf was already paid for when
 // it was bought, so it is reported apart and never deducted twice.
 import {amounts,localClock} from './business-analytics.mjs'
+import {activeRecurring,withRecurring} from './recurring-expenses.mjs'
 
 export const MONTHS=6
 const fail=message=>Object.assign(new Error(message),{status:400})
@@ -19,8 +20,8 @@ export function monthRange(end,{timeZone='America/Puerto_Rico',now=Date.now()}={
   return {current,last,first:shiftMonth(last,1-MONTHS)}
 }
 
-export function moneyFlow(records,entries=[],{end,cash=[],timeZone='America/Puerto_Rico',now=Date.now()}={}) {
-  const {current,last,first}=monthRange(end,{timeZone,now}),clock=localClock(timeZone)
+export function moneyFlow(records,ledger=[],{end,cash=[],timeZone='America/Puerto_Rico',now=Date.now()}={}) {
+  const {current,last,first}=monthRange(end,{timeZone,now}),clock=localClock(timeZone),today=clock(now).day,entries=withRecurring(ledger,today)
   const voided=new Set(entries.filter(entry=>entry.type==='void').map(entry=>entry.targetId)),active=entries.filter(entry=>!voided.has(entry.id))
   const unique=[...new Map(records.map(record=>[record.transactionId,record])).values()],usd=unique.filter(record=>(record.currency||'usd').toLowerCase()==='usd')
   const sales=usd.flatMap(record=>{
@@ -33,11 +34,11 @@ export function moneyFlow(records,entries=[],{end,cash=[],timeZone='America/Puer
   })
   const work=new Map(entries.filter(entry=>entry.type==='work').map(entry=>[entry.id,entry]))
   const paid=active.flatMap(entry=>{
-    if(entry.type==='expense')return [{id:entry.id,date:entry.date,description:entry.description,category:entry.category,cents:cents(entry.amountCents),fixable:true}]
+    if(entry.type==='expense')return [{id:entry.id,date:entry.date,description:entry.description,category:entry.category,cents:cents(entry.amountCents),fixable:true,fixed:Boolean(entry.recurringId)}]
     if(entry.type!=='payment')return []
     // Tips handed to the team were never counted as money in.
     const job=work.get(entry.targetId),share=job?.amountCents?1-cents(job.tipCents)/job.amountCents:1
-    return [{id:entry.id,date:entry.date,description:entry.employeeName||'',category:'team',cents:Math.round(cents(entry.amountCents)*share),fixable:false}]
+    return [{id:entry.id,date:entry.date,description:entry.employeeName||'',category:'team',cents:Math.round(cents(entry.amountCents)*share),fixable:false,fixed:false}]
   })
   const written=new Set(entries.map(entry=>entry.id))
   const drawer=[...new Map(cash.map(row=>[row.id,row])).values()].flatMap(row=>{
@@ -59,5 +60,5 @@ export function moneyFlow(records,entries=[],{end,cash=[],timeZone='America/Puer
       usedCents:add(dated.filter(row=>row.category==='material_consumption'),'cents'),
       groups:[...groups.values()].sort((a,b)=>b.cents-a.cents),expenses,cash:drawer.filter(row=>row.date.slice(0,7)===month).sort(newest)}
   })
-  return {first,last,current,otherCurrency:unique.length-usd.length,months}
+  return {first,last,current,otherCurrency:unique.length-usd.length,recurring:activeRecurring(ledger,today),months}
 }

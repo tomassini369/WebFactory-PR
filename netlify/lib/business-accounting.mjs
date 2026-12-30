@@ -1,3 +1,4 @@
+import {activeRecurring,withRecurring} from '../../shared/recurring-expenses.mjs';
 // Private owner ledger. Money is integer USD cents; time is integer minutes.
 export const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 export const emptyLedger = () => ({ revision: 0, entries: [] });
@@ -64,13 +65,36 @@ export function appendEntry(ledger, input, site, actor, now = new Date().toISOSt
     if (entry.itemId && !(site.catalog || []).some(e => e.id === entry.itemId)) throw fail('Catalog item not found.');
     entry.quantity = integer(input.quantity,1000000);
     entry.unitCostCents = entry.quantity ? Math.round(entry.amountCents / entry.quantity) : 0;
+  } else if (input.type === 'recurring') {
+    const active = activeRecurring(ledger.entries, entry.date), replaced = input.replacesId ? active.find(e => e.id === input.replacesId) : undefined;
+    if (input.replacesId && !replaced) throw fail('That expense no longer repeats. / Ese gasto ya no se repite.',409);
+    if (!replaced && active.length >= 50) throw fail('Too many repeating expenses. / Hay demasiados gastos fijos.');
+    const written = input.fromId ? entries.find(e => e.id === input.fromId && e.type === 'expense' && e.category === 'operations') : undefined;
+    if (input.fromId && !written) throw fail('Expense not found. / No se encontró el gasto.',404);
+    if (written && ledger.entries.some(e => e.type === 'recurring' && e.fromId === written.id)) throw fail('That expense already repeats. / Ese gasto ya se repite.',409);
+    if (written) entry.date = written.date;
+    if (entry.date < shiftYear(localDay(now, site.settings?.timezone || 'America/Puerto_Rico'), -1)) throw fail('Choose a date within the last 12 months. / Elige una fecha de los últimos 12 meses.');
+    entry.description = replaced ? replaced.description : written ? written.description : text(input.description);
+    if (!entry.description) throw fail('Description required.');
+    entry.amountCents = written ? written.amountCents : integer(input.amountCents,100000000,1);
+    entry.dayOfMonth = replaced ? replaced.day : Number(entry.date.slice(8));
+    if (written) entry.fromId = written.id;
+    if (replaced) {
+      entry.replacesId = replaced.id;
+      const plan = ledger.entries.find(e => e.id === replaced.id);
+      if (plan.fromId && plan.date === entry.date) entry.fromId = plan.fromId;
+    }
+  } else if (input.type === 'recurring_stop') {
+    if (!activeRecurring(ledger.entries, entry.date).some(e => e.id === input.targetId)) throw fail('That expense no longer repeats. / Ese gasto ya no se repite.',409);
+    entry.targetId = input.targetId;
   } else if (input.type === 'allocation') {
     entry.transactionId = text(input.transactionId,120);
     if (!entry.transactionId) throw fail('Transaction required.');
     if (entries.some(e => e.type === 'allocation' && e.transactionId === entry.transactionId)) throw fail('Transaction already assigned. Void its allocation first.',409);
   } else if (input.type === 'void') {
-    const target = entries.find(e => e.id === input.targetId);
-    if (!target || ['approve','void'].includes(target.type)) throw fail('Entry cannot be voided.',409);
+    // One month of a repeating expense can be corrected without stopping the rest.
+    const target = withRecurring(entries, localDay(now, site.settings?.timezone || 'America/Puerto_Rico')).find(e => e.id === input.targetId);
+    if (!target || ['approve','void','recurring','recurring_stop'].includes(target.type)) throw fail('Entry cannot be voided.',409);
     if (!entry.note) throw fail('A correction reason is required / Indica el motivo.');
     if (target.type === 'rate' && entries.some(e => e.type === 'work' && e.rateId === target.id)) throw fail('Rate is used by work records. Add a new effective rate.',409);
     if (target.type === 'work' && entries.some(e => e.type === 'payment' && e.targetId === target.id)) throw fail('Void its payment records first.',409);
@@ -80,13 +104,14 @@ export function appendEntry(ledger, input, site, actor, now = new Date().toISOSt
   if (result.entries.length > 5000 || Buffer.byteLength(JSON.stringify(result)) > 2*1024*1024) throw fail('Ledger capacity reached. Contact support; no records were discarded.',413);
   return result;
 }
+const shiftYear = (date, years) => new Date(Date.UTC(Number(date.slice(0,4)) + years, Number(date.slice(5,7)) - 1, Number(date.slice(8)))).toISOString().slice(0,10);
 export function localDay(value, timeZone = 'America/Puerto_Rico') {
   if (!value || !Number.isFinite(Date.parse(value))) return '';
   return new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 }
-export function accountingReport(ledger, transactions, site, from, to, employeeFilter = '') {
+export function accountingReport(ledger, transactions, site, from, to, employeeFilter = '', now = new Date().toISOString()) {
   day(from); day(to); if (from > to) throw fail('Start date must precede end date.');
-  const entries = activeEntries(ledger), within = date => date >= from && date <= to;
+  const entries = activeEntries({ entries: withRecurring(ledger.entries, localDay(now, site.settings?.timezone || 'America/Puerto_Rico')) }), within = date => date >= from && date <= to;
   const matches = e => !employeeFilter || e.employeeId === employeeFilter;
   const work = entries.filter(e => e.type === 'work' && within(e.date) && matches(e)).map(e => {
     const approved = entries.some(a => a.type === 'approve' && a.targetId === e.id);

@@ -4,7 +4,8 @@ import { assertSameOrigin, errorResponse, requireSiteAccess } from '../lib/clien
 import { clientCommerceStore } from '../lib/client-store.mjs';
 import {importApprovedShift} from '../lib/workforce-accounting.mjs';
 import {workforceKey} from '../lib/workforce.mjs';
-import { accountingReport, appendEntry, emptyLedger, fail, reportCsv } from '../lib/business-accounting.mjs';
+import {withRecurring} from '../../shared/recurring-expenses.mjs';
+import { accountingReport, appendEntry, emptyLedger, fail, localDay, reportCsv } from '../lib/business-accounting.mjs';
 
 export async function loadAccountingTransactions(store,siteId) {
   const records=[]; const deadline=Date.now()+20000;
@@ -38,8 +39,8 @@ export function createAccountingHandler({authorize=requireSiteAccess,getStore=cl
     const saved=await store.getWithMetadata(key,{type:'json'});
     const ledger=saved?.data||{...emptyLedger(),siteId:site.siteId};
     if(req.method==='POST') {
-      if(!['expense','allocation','void'].includes(payload.type))throw fail('Workforce and salary operations are archived.',410);
-      if(payload.type==='void'&&!ledger.entries?.some(entry=>entry.id===payload.targetId&&['expense','allocation'].includes(entry.type)))throw fail('Only commercial costs and allocations may be corrected here.',403);
+      if(!['expense','allocation','void','recurring','recurring_stop'].includes(payload.type))throw fail('Workforce and salary operations are archived.',410);
+      if(payload.type==='void'&&!withRecurring(ledger.entries||[],localDay(new Date().toISOString(),site.settings?.timezone||'America/Puerto_Rico')).some(entry=>entry.id===payload.targetId&&['expense','allocation'].includes(entry.type)))throw fail('Only commercial costs and allocations may be corrected here.',403);
       if(payload.type==='allocation') {
         const transactions=await loadAccountingTransactions(store,site.siteId);
         if(!transactions.some(e=>e.transactionId===payload.transactionId))throw fail('Transaction does not belong to this business.',404);
