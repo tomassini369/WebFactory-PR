@@ -1,6 +1,7 @@
 import {posCapabilities} from '../../netlify/lib/pos-capabilities.mjs'
 import {validatePublicSiteSlug} from '../../netlify/lib/client-site-slug.mjs'
 import {businessAnalytics} from '../../shared/business-analytics.mjs'
+import {changeRegister,registerView,closingView} from '../../shared/cash-register.mjs'
 import {accountingReport} from '../../netlify/lib/business-accounting.mjs'
 // This adapter has no network fallback, credentials, tenant records or SDKs.
 // It services only a finite set of practice actions against its own fixture.
@@ -26,6 +27,8 @@ export function createPracticeRuntime(options) {
  const site = {siteId,slug:'practice-business',status:'draft',revision:1,business:{name:'Practice business',nameEn:'Practice business',nameEs:'Negocio de práctica',category:text(options.category)||'Retail',email:'practice@example.invalid',phone:'',locations:[{id:'practice-location',name:'Practice / Práctica',active:true,address:'Sample / Ejemplo',hours:{}}],policies:{privacy:'',terms:'',refund:''}},design:{primary:safeColor(options.design?.primary,'#0b1529'),secondary:safeColor(options.design?.secondary,'#285fa6'),style:'Modern'},catalog:[copy(sampleProduct),copy(sampleService)],employees:[{id:'practice-employee',name:'Practice employee / Empleado de práctica',role:'Professional',roleEn:'Professional',roleEs:'Profesional',active:true,serviceIds:['practice-service'],locationIds:['practice-location'],calendarId:'',dailyLimit:8,schedule:{},timeOff:[]}],members:[],hours:{},paymentRules:{methods:{inPerson:true,stripe:false,ath:false},allowTips:true,productPayment:'in_person',bookingPayment:'in_person'},googleCalendar:{connected:false},settings:{locale:'es',timezone:'America/Puerto_Rico',currency:'USD'},taxConfig:{enabled:true,stateRate:10.5,municipalRate:1,defaultTaxable:true,pricesIncludeTax:false},features:{},servicePlan:{code:'complimentary',name:'Training',billingModel:'complimentary',subscriptionStatus:'complimentary'}}
  const sampleTransaction = {transactionId:'practice-order',kind:'order',customer:{name:'Sample / Ejemplo',email:'sample@example.invalid',phone:''},items:[{id:'practice-product',name:'Practice product / Producto de práctica',quantity:1,unitAmount:1200}],amountTotal:1338,paymentStatus:'paid_in_person',status:'confirmed',createdAt:timestamp(),paidAt:timestamp(),queueNumber:'DEMO-01',kitchenStatus:'received',locationId:'practice-location',locationName:'Practice / Práctica'}
  const state = {site,orders:[sampleTransaction],bookings:[{...copy(sampleTransaction),transactionId:'practice-booking',kind:'booking',queueNumber:'',start:timestamp(),employeeId:'practice-employee',bookingCode:'DEMO-BOOKING',checkedInAt:null}],receipts:[],links:[],movements:[],expenses:[],shifts:[],events:[],requests:[],confirmedOperationIds:[],kiosk:{enabled:false,bookingModes:{newBookings:false,existingBookings:false},devices:[],sale:null},display:{id:'practice-display',paired:false,totals:null,payment:'draft',receipt:null},operations:{revision:1,cashierEnabled:options.operations?.cashierEnabled !== false,displayEnabled:options.operations?.displayEnabled === true,profile:options.operations?.profile || 'auto'},ui:{},surface:'portal'}
+ let cashRegister = null
+ const cashClosings = []
  const restored = options.snapshot
  // Restore only fixture state, never authority, providers, identities or URLs.
  if (restored && restored.version === 1) {
@@ -102,8 +105,20 @@ export function createPracticeRuntime(options) {
    const total=totals(body.items,body.discountCents||0,body.tipCents||0)
    const receiptId='DEMO-'+(state.receipts.length+1),transactionId='practice-sale-'+receiptId
    const receipt={...total,items:total.items.map(line=>({...line,amount:line.quantity*line.unitAmount})),businessName:site.business.name,demo:true,discounts:total.discount,paymentMethod:'cash',receiptId,transactionId,saleAttemptId:body.saleAttemptId,createdAt:timestamp(),paymentStatus:'paid_in_person',paymentProvider:'in_person',currency:'usd',customer:{name:'Sample / Ejemplo',email:'',phone:''},business:{name:site.business.name},source:'pos',discountCents:total.discount,taxCents:total.tax,tipCents:total.tip}
-   state.receipts.push(receipt);state.orders.push({...sampleTransaction,transactionId,items:total.items,amountTotal:total.total,receiptId,queueNumber:'',source:'pos'})
+   state.receipts.push(receipt);state.orders.push({...sampleTransaction,transactionId,items:total.items,amountTotal:total.total,paymentMethod:'cash',createdAt:timestamp(),paidAt:timestamp(),receiptId,queueNumber:'',source:'pos'})
    emit('pos.completed',{receiptId,total:total.total});return {ok:true,receiptId,transactionId}
+  }
+  if (name==='client-cash-register') {
+   requireCapability('pos');if(!admin&&!capabilities.includes('collect'))throw fail('Separate collection permission required / Se requiere permiso independiente de cobro.',403)
+   const records=[...state.orders,...state.bookings]
+   if(query.get('history')){requireAdmin();return {ok:true,closings:cashClosings.map(closingView)}}
+   if(writing){
+    const previous=cashRegister,change=changeRegister(cashRegister,body,{records,now:clock(),actor:{id:user.id,name:user.userMetadata.full_name},manager:admin})
+    cashRegister=change.register
+    if(cashRegister.last&&cashRegister.last.id!==previous?.last?.id)cashClosings.unshift(cashRegister.last)
+    if(change.changed)emit('cash.'+body.action)
+   }
+   return {ok:true,register:registerView(cashRegister,{records:writing||query.get('detail')?records:null,now:clock(),manager:admin})}
   }
   if (name==='client-pos-settings') {
    requireCapability('settings');if(writing){requireAdmin();state.operations={...state.operations,cashierEnabled:!!body.cashierEnabled,displayEnabled:!!body.displayEnabled,profile:body.profile||'auto',revision:state.operations.revision+1};emit('settings.pos',state.operations)}

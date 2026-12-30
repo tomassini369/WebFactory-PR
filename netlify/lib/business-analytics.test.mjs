@@ -31,6 +31,12 @@ test('payment methods keep split parts and always add up to net sales',()=>{
   assert.equal(methods.cash+methods.ath+methods.card+methods.other,totals.netCents)
   assert.deepEqual(methods,{card:1600,ath:2350,cash:1550,other:1000})
 })
+test('a card refund never lowers the part paid by hand',()=>{
+  const split=extra=>sale({paymentMethod:'cash_qr',splitMethod:'cash',manualCents:400,stripeCents:600,status:'partially_refunded',...extra})
+  assert.deepEqual(report([split({refundedAmount:600})]).methods,{card:0,ath:0,cash:400,other:0})
+  assert.deepEqual(report([split({refundedAmount:250})]).methods,{card:350,ath:0,cash:400,other:0})
+  assert.deepEqual(report([split({refundedAmount:900})]).methods,{card:0,ath:0,cash:100,other:0})
+})
 test('bookings are grouped by result and count only what was not collected',()=>{
   const {bookings,appointments}=report([
     booking(),booking({status:'completed'}),booking({start:'2026-12-30T13:00:00Z'}),

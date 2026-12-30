@@ -1,0 +1,18 @@
+/* Cash register. Colors come from the portal panel that holds it. */
+.wf-cash { min-width: 0; }
+.wf-cash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wf-cash-actions button { flex: 1 1 140px; }
+.wf-cash-branch { display: block; margin-block-end: 12px; }
+.wf-cash-form { display: grid; gap: 12px; max-width: 480px; margin-block-start: 16px; }
+.wf-cash-form p, .wf-cash-notice, .wf-cash-alert { margin: 0; line-height: 1.5; }
+.wf-cash-notice { margin-block-end: 12px; font-weight: 600; }
+.wf-cash-result { font-size: 1.25rem; font-weight: 700; }
+.wf-cash .ca-v3-metrics { margin-block-start: 16px; }
+.wf-cash .ca-v3-metrics article { align-content: start; min-width: 0; }
+.wf-cash-alert { margin-block-start: 12px; padding: 12px 14px; border: 1px solid currentColor; border-radius: 12px; }
+.wf-cash-history { list-style: none; margin: 16px 0 0; padding: 0; }
+.wf-cash-history li + li { border-block-start: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.wf-cash-history summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; cursor: pointer; }
+.wf-cash-history summary > div { min-width: 0; overflow-wrap: anywhere; }
+.wf-cash-history summary small { display: block; font-weight: 400; }
+.wf-cash-history summary b { flex: none; }

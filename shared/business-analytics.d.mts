@@ -22,3 +22,5 @@ export function shiftDay(day:string,amount:number):string
 export function daysBetween(from:string,to:string):number
 export function localClock(timeZone?:string):(value:string|number|Date)=>{day:string;hour:number;minute:number;weekday:number}|null
 export function businessAnalytics(records:unknown[],options:{from:string;to:string;timeZone?:string;now?:number}):AnalyticsReport
+export function amounts(record:any):{gross:number;refund:number;net:number}|null
+export function byMethod(record:any,gross:number,net:number):Record<Method,number>

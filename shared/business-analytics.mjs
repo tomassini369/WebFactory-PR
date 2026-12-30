@@ -28,14 +28,15 @@ function validDay(value) {
 }
 
 // A refund updates the amount, and sometimes only the status, of the original sale.
-function amounts(record) {
+export function amounts(record) {
   if(!PAID.includes(record.paymentStatus))return null
   const gross=cents(record.amountTotal)
   const refund=[record.status,record.paymentStatus].includes('refunded')?gross:Math.min(gross,cents(record.refundedAmount))
   return {gross,refund,net:gross-refund}
 }
-// Split payments keep both parts; a refund lowers them in proportion.
-function byMethod(record,gross,net) {
+// Split payments keep both parts. Only the card part can be refunded by Stripe,
+// so a refund lowers it first; anything left over lowers the rest in proportion.
+export function byMethod(record,gross,net) {
   const parts={card:0,ath:0,cash:0,other:0},method=record.paymentMethod||''
   if(method==='cash_ath'){parts.cash=cents(record.cashCents);parts.ath=cents(record.athCents)}
   else if(record.splitMethod){parts[record.splitMethod==='cash'?'cash':'ath']=cents(record.manualCents);parts.card=cents(record.stripeCents)}
@@ -43,6 +44,11 @@ function byMethod(record,gross,net) {
   else if(['manual_ath','ath_movil'].includes(method)||[record.paymentProvider,record.source].includes('ath_movil'))parts.ath=gross
   else if(record.stripePaymentIntentId||record.stripeSessionId||record.stripeAccountId||['stripe','stripe_terminal'].includes(record.paymentProvider))parts.card=gross
   else parts.other=gross
+  if(record.splitMethod&&parts.card&&gross>net){
+    const manual=parts.cash+parts.ath
+    if(net>=manual){parts.card=net-manual;return parts}
+    parts.card=0
+  }
   const used=METHODS.filter(key=>parts[key]>0),total=used.reduce((sum,key)=>sum+parts[key],0)
   let left=net
   used.forEach((key,index)=>{parts[key]=index===used.length-1?left:Math.round(net*parts[key]/total);left-=parts[key]})
