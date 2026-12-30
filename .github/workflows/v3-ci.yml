@@ -13,14 +13,15 @@ jobs:
   verify-suite:
     # Use the same pinned browser environment as the Deploy Preview smoke.
     runs-on: ubuntu-24.04
-    # Experience runs the complete cross-browser dashboard, profile, Marketplace and Home matrices.
-    # Allow headroom for the observed 35-minute cancellation without reducing coverage.
+    # Experience runs the complete cross-browser workspace, Marketplace and Home matrices.
+    # Experience-portal runs the dashboard and profile matrices, split out after both together
+    # exceeded 50 minutes on slower runners. Coverage is unchanged.
     # Commerce runs the full POS, display, kiosk, and receipt matrices sequentially.
-    timeout-minutes: ${{ matrix.suite == 'experience' && 50 || matrix.suite == 'commerce' && 45 || 35 }}
+    timeout-minutes: ${{ (matrix.suite == 'experience' || matrix.suite == 'experience-portal') && 50 || matrix.suite == 'commerce' && 45 || 35 }}
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, commerce, experience, experience-navigation, experience-templates]
+        suite: [core, commerce, experience, experience-portal, experience-navigation, experience-templates]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -181,7 +182,7 @@ jobs:
             /tmp/training-*.log
           if-no-files-found: ignore
       - name: Check Glassy dashboard, wallpaper uploads and private appearance persistence
-        if: matrix.suite == 'experience'
+        if: matrix.suite == 'experience-portal'
         run: |
           check_experience() {
             log="/tmp/experience-$1.log"
@@ -202,7 +203,7 @@ jobs:
           check_experience dashboard-webkit env QA_ENGINE=webkit QA_WIDTHS=390,1440 node scripts/browser-glassy-dashboard-smoke.mjs
           QA_ENGINE=webkit QA_INTERACTION_ONLY=1 QA_INTERACTION_WIDTHS=390,1440 node scripts/browser-glassy-dashboard-smoke.mjs
       - name: Check personal portal profile, photo privacy and consolidated settings
-        if: matrix.suite == 'experience'
+        if: matrix.suite == 'experience-portal'
         run: |
           node scripts/browser-portal-profile-smoke.mjs
           QA_ENGINE=webkit QA_WIDTHS=390,1440 node scripts/browser-portal-profile-smoke.mjs
