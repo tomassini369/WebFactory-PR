@@ -77,7 +77,7 @@ try {
   // 50 left plus 20 for the $2 that was paid.
   await product.click();await email.fill('ana@example.invalid');await points.filter({hasText:t('Tiene 70 puntos','Has 70 points')}).waitFor()
   if(owner) {
-   await selectPortalSection(page,t('Ver clientes','View customers'));await page.locator('.ca-v3-table article').filter({hasText:'Ana Fixture'}).filter({hasText:t(/70\s*Puntos/,/70\s*Points/)}).waitFor();await fits()
+   await selectPortalSection(page,t('Ver clientes','View customers'));await page.locator('.wf-rows article').filter({hasText:'Ana Fixture'}).filter({hasText:t(/70\s*Puntos/,/70\s*Points/)}).waitFor();await fits()
    if(shots)await page.locator('[data-training="customers"]').screenshot({path:`${shots}/clientes-${width}-${theme}.png`,style:'.gd-navigation{visibility:hidden}'})
    await selectPortalSection(page,marketing);await panel.locator('article').filter({hasText:t('Descuentos ya usados','Discounts already used')}).filter({hasText:'$10.00'}).waitFor();await panel.locator('article').filter({hasText:t('Puntos sin usar','Unused points')}).filter({hasText:'70'}).waitFor();await touch(panel);await fits()
    if(shots)await panel.screenshot({path:`${shots}/puntos-${width}-${theme}.png`,style:'.gd-navigation{visibility:hidden}'})

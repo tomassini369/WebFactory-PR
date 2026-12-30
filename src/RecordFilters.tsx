@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {useMemo,useState,type ReactNode} from 'react'
 import {needsReview} from '../shared/portal-today.mjs'
 import './record-filters.css'
 
@@ -38,8 +38,8 @@ export function useRecordFilters<T extends Row>(records:T[],initialStatus=''){
   return {criteria,set,active,matches,records}
 }
 
-type Props={filters:ReturnType<typeof useRecordFilters>;es:boolean;scope:'order'|'booking'|'agenda'}
-export function RecordFilters({filters,es,scope}:Props){
+type Props={filters:ReturnType<typeof useRecordFilters>;es:boolean;scope:'order'|'booking'|'agenda';children?:ReactNode}
+export function RecordFilters({filters,es,scope,children}:Props){
   const {criteria,set,active,records,matches}=filters
   const review=records.filter(needsReview).length
   const title=scope==='agenda'?(es?'Agenda del período':'Current schedule'):scope==='order'?(es?'Órdenes':'Orders'):(es?'Reservaciones':'Bookings')
@@ -60,6 +60,7 @@ export function RecordFilters({filters,es,scope}:Props){
         </select>
       </label>
     })}
+    {children}
     <div className="wf-record-summary">
       <span role="status" aria-atomic="true">{matches.length} {es?'de':'of'} {records.length} {es?'registros':'records'}</span>
       <button type="button" disabled={!active&&!criteria.query} onClick={()=>set(empty)}>{es?'Limpiar filtros':'Clear filters'}</button>

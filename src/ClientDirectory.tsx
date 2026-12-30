@@ -1,5 +1,5 @@
-import {useEffect,useId,useRef,useState} from 'react'
-import {createPortal} from 'react-dom'
+import {useRef,useState} from 'react'
+import {Avatar,Badge,Facts,RecordSheet} from './RecordSheet'
 import {clientNeedsAttention,clientPage} from '../shared/client-directory.mjs'
 import {accountLabel,pageLabel,planLabel,platformLabel} from './ClientFilters'
 import './client-directory.css'
@@ -26,8 +26,7 @@ function ago(value:string,lang:Language){
 }
 const count=(value:number,one:string,many:string)=>`${value} ${value===1?one:many}`
 const tone=(client:ClientRow)=>{const page=clientPage(client);return page==='active'?'good':['offline','suspended','deleted'].includes(page)?'bad':'wait'}
-const Avatar=({client}:{client:ClientRow})=><span className="wf-store-avatar" aria-hidden="true">{(client.businessName||client.slug||'?').trim().split(/\s+/).filter((word,i)=>!i||!/^(de|del|el|la|las|los|y|of|the|and)$/i.test(word)).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase()}</span>
-const PageBadge=({client,lang}:{client:ClientRow;lang:Language})=><span className="wf-store-badge" data-tone={tone(client)}>{pageLabel(client,lang==='es')}</span>
+const PageBadge=({client,lang}:{client:ClientRow;lang:Language})=><Badge tone={tone(client)}>{pageLabel(client,lang==='es')}</Badge>
 const Link=({name,ready,state}:{name:string;ready:boolean;state:string})=><span className="wf-store-link" data-ready={ready}>{name}<span>{state}</span></span>
 const connection=(client:ClientRow,es:boolean)=>({
   stripe:client.stripeStatus?platformLabel(client.stripeStatus,es):platformLabel('not_started',es),
@@ -45,7 +44,7 @@ export function ClientTable({clients,lang,...actions}:{clients:ClientRow[];lang:
       <tbody role="rowgroup">{clients.slice(0,limit).map(client=>{
         const link=connection(client,es)
         return <tr role="row" key={client.siteId} tabIndex={-1} data-notice-id={client.siteId}>
-          <td role="cell"><div className="wf-store-name"><Avatar client={client}/><div><strong>{client.businessName}</strong><small>{client.ownerEmail||client.slug}</small></div></div></td>
+          <td role="cell"><div className="wf-store-name"><Avatar name={client.businessName||client.slug}/><div><strong>{client.businessName}</strong><small>{client.ownerEmail||client.slug}</small></div></div></td>
           <td role="cell"><PageBadge client={client} lang={lang}/></td>
           <td role="cell"><strong>{planLabel(client,es)}</strong><small data-attention={clientNeedsAttention(client)||undefined}>{accountLabel(client,es)}</small></td>
           <td role="cell"><Link name="Stripe" ready={client.stripeStatus==='active'} state={link.stripe}/><Link name="Calendar" ready={client.calendarConnected} state={link.calendar}/></td>
@@ -57,14 +56,13 @@ export function ClientTable({clients,lang,...actions}:{clients:ClientRow[];lang:
         </tr>})}</tbody>
     </table>
     {clients.length>limit&&<button type="button" className="wf-stores-more" onClick={()=>setLimit(limit+STEP)}>{es?`Mostrar más (${clients.length-limit})`:`Show more (${clients.length-limit})`}</button>}
-    {open&&createPortal(<ClientDetails key={open.siteId} client={open} lang={lang} {...actions} onClose={()=>setOpenId('')}/>,document.body)}
+    {open&&<ClientDetails key={open.siteId} client={open} lang={lang} {...actions} onClose={()=>setOpenId('')}/>}
   </div>
 }
 
 function ClientDetails({client,lang,onShowQr,onBackup,onRevoke,onDelete,onClose}:{client:ClientRow;lang:Language;onClose:()=>void}&Actions){
   const t=(es:string,en:string)=>lang==='es'?es:en,es=lang==='es',link=connection(client,es)
-  const dialog=useRef<HTMLDialogElement>(null),title=useId(),[busy,setBusy]=useState(''),[error,setError]=useState(''),[ask,setAsk]=useState<''|'revoke'|'delete'>(''),[typed,setTyped]=useState('')
-  useEffect(()=>{if(!dialog.current?.open)dialog.current?.showModal()},[])
+  const dialog=useRef<HTMLDialogElement>(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[ask,setAsk]=useState<''|'revoke'|'delete'>(''),[typed,setTyped]=useState('')
   const close=()=>dialog.current?.close()
   const run=async(name:string,task:()=>Promise<void>,done?:()=>void)=>{
     if(busy)return
@@ -77,29 +75,25 @@ function ClientDetails({client,lang,onShowQr,onBackup,onRevoke,onDelete,onClose}
     [t('Conexiones','Connections'),[['Stripe',link.stripe],['Google Calendar',link.calendar]]],
     [t('Contenido','Content'),[[t('Catálogo','Catalog'),count(client.catalogItems,t('artículo','item'),t('artículos','items'))],[t('Equipo','Team'),count(client.employees,t('persona','person'),t('personas','people'))],[t('Plantilla','Template'),client.templateMode==='template_base'?(client.templateName||t('Plantilla','Template')):t('A la medida','Custom')],[t('Actualizado','Updated'),when(client.updatedAt,lang,true)]]]
   ]
-  return <dialog ref={dialog} className="wf-store-details" aria-labelledby={title} onCancel={event=>{if(busy)event.preventDefault()}} onClose={onClose} onClick={event=>{if(event.target===event.currentTarget&&!busy)close()}}>
-    <div>
-      <header><Avatar client={client}/><div><h2 id={title}>{client.businessName}</h2>{client.ownerEmail&&<p>{client.ownerEmail}</p>}<PageBadge client={client} lang={lang}/></div>
-        <button type="button" className="wf-store-close" aria-label={t('Cerrar','Close')} disabled={Boolean(busy)} onClick={close}>×</button></header>
+  return <RecordSheet sheet={dialog} title={client.businessName} name={client.businessName||client.slug} subtitle={client.ownerEmail} badge={<PageBadge client={client} lang={lang}/>} lang={lang} busy={Boolean(busy)} onClose={onClose}>
       {error&&<p role="alert">{error}</p>}
-      <section className="wf-store-tools" aria-label={t('Acciones','Actions')}>
-        {client.publicPath&&<a className="wf-store-main" href={client.publicPath} target="_blank" rel="noreferrer">{t('Abrir página','Open page')} <span aria-hidden="true">↗</span></a>}
+      <section className="wf-rs-tools" aria-label={t('Acciones','Actions')}>
+        {client.publicPath&&<a className="wf-rs-main" href={client.publicPath} target="_blank" rel="noreferrer">{t('Abrir página','Open page')} <span aria-hidden="true">↗</span></a>}
         <button type="button" disabled={Boolean(busy)} onClick={()=>{close();onShowQr(client)}}>{t('Código QR','QR code')}</button>
         <button type="button" disabled={Boolean(busy)} onClick={()=>run('backup',()=>onBackup(client))}>{busy==='backup'?t('Preparando…','Preparing…'):t('Descargar respaldo','Download backup')}</button>
         {client.templatePath&&<a href={client.templatePath} target="_blank" rel="noreferrer">{t('Ver plantilla','View template')} <span aria-hidden="true">↗</span></a>}
       </section>
-      {groups.map(([name,rows])=><section key={name}><h3>{name}</h3><dl>{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>)}
-      <section className="wf-store-danger"><h3>{t('Acciones delicadas','Sensitive actions')}</h3>
-        {!ask&&<div className="wf-store-tools">
+      {groups.map(([name,rows])=><Facts key={name} title={name} rows={rows}/>)}
+      <section className="wf-rs-danger"><h3>{t('Acciones delicadas','Sensitive actions')}</h3>
+        {!ask&&<div className="wf-rs-tools">
           {client.billingModel==='complimentary'&&<button type="button" disabled={Boolean(busy)} onClick={()=>{setError('');setAsk('revoke')}}>{t('Quitar acceso gratuito','Remove free access')}</button>}
           <button type="button" disabled={Boolean(busy)} onClick={()=>{setError('');setTyped('');setAsk('delete')}}>{t('Eliminar página','Delete page')}</button></div>}
-        {ask==='revoke'&&<div className="wf-store-ask"><p>{t('La página se oculta hasta que el negocio elija una suscripción. La cuenta y sus datos se conservan.','The page is hidden until the business chooses a subscription. The account and its data are kept.')}</p>
-          <div className="wf-store-tools"><button type="button" className="wf-store-red" disabled={Boolean(busy)} onClick={()=>run('revoke',()=>onRevoke(client),close)}>{busy==='revoke'?t('Quitando…','Removing…'):t('Sí, quitar acceso','Yes, remove access')}</button><button type="button" disabled={Boolean(busy)} onClick={()=>setAsk('')}>{t('Cancelar','Cancel')}</button></div></div>}
-        {ask==='delete'&&<form className="wf-store-ask" onSubmit={event=>{event.preventDefault();if(typed.trim()===DELETE)void run('delete',()=>onDelete(client,DELETE),close)}}>
+        {ask==='revoke'&&<div className="wf-rs-ask"><p>{t('La página se oculta hasta que el negocio elija una suscripción. La cuenta y sus datos se conservan.','The page is hidden until the business chooses a subscription. The account and its data are kept.')}</p>
+          <div className="wf-rs-tools"><button type="button" className="wf-rs-red" disabled={Boolean(busy)} onClick={()=>run('revoke',()=>onRevoke(client),close)}>{busy==='revoke'?t('Quitando…','Removing…'):t('Sí, quitar acceso','Yes, remove access')}</button><button type="button" disabled={Boolean(busy)} onClick={()=>setAsk('')}>{t('Cancelar','Cancel')}</button></div></div>}
+        {ask==='delete'&&<form className="wf-rs-ask" onSubmit={event=>{event.preventDefault();if(typed.trim()===DELETE)void run('delete',()=>onDelete(client,DELETE),close)}}>
           <p>{t('La página se elimina para siempre. Descarga un respaldo antes si lo necesitas.','The page is deleted forever. Download a backup first if you need one.')}</p>
           <label>{t(`Escribe ${DELETE} para confirmar`,`Type ${DELETE} to confirm`)}<input autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} value={typed} disabled={Boolean(busy)} onChange={event=>setTyped(event.target.value)}/></label>
-          <div className="wf-store-tools"><button type="submit" className="wf-store-red" disabled={Boolean(busy)||typed.trim()!==DELETE}>{busy==='delete'?t('Eliminando…','Deleting…'):t('Eliminar para siempre','Delete forever')}</button><button type="button" disabled={Boolean(busy)} onClick={()=>setAsk('')}>{t('Cancelar','Cancel')}</button></div></form>}
+          <div className="wf-rs-tools"><button type="submit" className="wf-rs-red" disabled={Boolean(busy)||typed.trim()!==DELETE}>{busy==='delete'?t('Eliminando…','Deleting…'):t('Eliminar para siempre','Delete forever')}</button><button type="button" disabled={Boolean(busy)} onClick={()=>setAsk('')}>{t('Cancelar','Cancel')}</button></div></form>}
       </section>
-    </div>
-  </dialog>
+  </RecordSheet>
 }

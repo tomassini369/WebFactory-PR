@@ -110,7 +110,7 @@ try{
        }
        await query.fill('jose garcia')
        assert.equal(await cards.count(),1)
-       await f.locator('select').last().selectOption('due')
+       await f.locator('select').nth(1).selectOption('due')
        assert.equal(await cards.count(),0)
        await query.fill(booking?'ref1':'id-1')
        assert.equal(await cards.count(),1)

@@ -68,7 +68,7 @@ try {
   if(shots)await card.screenshot({path:`${shots}/lista-${width}-${theme}.png`})
   assert.notEqual(await row('Flores del Yunque').locator('small[data-attention]').evaluate(node=>getComputedStyle(node).color),await row('Café del Pueblo').locator('td:nth-child(3) small').evaluate(node=>getComputedStyle(node).color),'Late payments stand out')
   if(width<700)for(const target of await rows.first().locator('a,button').all())assert((await target.boundingBox()).height>=43.9,'Row actions stay at 44px')
-  const manage=name=>row(name).getByRole('button',{name:t('Gestionar','Manage')}),panel=page.locator('dialog.wf-store-details'),act=(es,en)=>panel.getByRole('button',{name:t(es,en),exact:true})
+  const manage=name=>row(name).getByRole('button',{name:t('Gestionar','Manage')}),panel=page.locator('dialog.wf-rs'),act=(es,en)=>panel.getByRole('button',{name:t(es,en),exact:true})
   await manage('Salón Coquí').click();await panel.getByText(t('Fin de la prueba','Trial ends')).waitFor();assert.equal(await panel.getByText(t('Quitar acceso gratuito','Remove free access')).count(),0,'Only free stores can lose free access')
   if(shots)await page.screenshot({path:`${shots}/panel-${width}-${theme}.png`})
   const area=await panel.boundingBox();assert(area.x>=0&&area.x+area.width<=width+1&&area.y>=0&&area.y+area.height<=901);assert.equal(await panel.evaluate(node=>node.scrollWidth-node.clientWidth),0)

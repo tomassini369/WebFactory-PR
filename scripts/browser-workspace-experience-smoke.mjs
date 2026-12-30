@@ -105,10 +105,11 @@ try{
    await renew.click();await page.waitForURL('**/.netlify/functions/business-email-google-start?siteId=workspace-ui');await page.getByText('Isolated Gmail authorization fixture',{exact:true}).waitFor();assert.equal(oauthStarts,1,'Renew uses existing OAuth flow, intercepted without contacting Google')
   }
   balanceMode=true;await openPortal(page);await setPortalLanguage(page,lang);await selectPortalSection(page,lang==='es'?'Resumen':'Overview');await selectPortalSection(page,lang==='es'?'Ver citas':'View appointments')
-  const balanceRow=page.locator('.ca-transactions article').filter({hasText:'Isolated balance recovery'}),cancel=balanceRow.getByRole('button',{name:lang==='es'?'Cancelar':'Cancel',exact:true})
-  assert(await cancel.isDisabled());assert.equal(await balanceRow.getByRole('button',{name:lang==='es'?'Cerrar checkout sin cobrar':'Close unpaid checkout',exact:true}).count(),0)
+  const balanceRow=page.locator('.ca-transactions article').filter({hasText:'Isolated balance recovery'}),sheet=page.locator('dialog.wf-rs'),cancel=sheet.getByRole('button',{name:lang==='es'?'Cancelar':'Cancel',exact:true})
+  const manage=async()=>{await balanceRow.getByRole('button',{name:lang==='es'?/^Gestionar /:/^Manage /}).click();await cancel.waitFor()},locked=async()=>{await manage();assert(await cancel.isDisabled());await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'})}
+  await locked();assert.equal(await balanceRow.getByRole('button',{name:lang==='es'?'Cerrar checkout sin cobrar':'Close unpaid checkout',exact:true}).count(),0)
   const review=balanceRow.getByRole('button',{name:lang==='es'?'Revisar cobro de saldo':'Review balance checkout',exact:true});await review.focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');assert.equal(await review.evaluate(el=>el===document.activeElement),true);assert.notEqual(await review.evaluate(el=>getComputedStyle(el).outlineStyle),'none');await page.keyboard.press('Enter')
-  const close=balanceRow.getByRole('button',{name:lang==='es'?'Cerrar checkout sin cobrar':'Close unpaid checkout',exact:true});await close.waitFor();assert(await cancel.isDisabled());await noOverflow(page)
+  const close=balanceRow.getByRole('button',{name:lang==='es'?'Cerrar checkout sin cobrar':'Close unpaid checkout',exact:true});await close.waitFor();await locked();await noOverflow(page)
   const textRatio=await balanceRow.locator('.ca-balance-review p').first().evaluate(node=>{
    const ctx=document.createElement('canvas').getContext('2d'),color=value=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].map((v,i)=>i===3?v/255:v)},over=(a,b)=>[...a.slice(0,3).map((v,i)=>v*a[3]+b[i]*(1-a[3])),1]
    const parents=[];for(let el=node;el;el=el.parentElement)parents.push(el);const bg=parents.reverse().reduce((b,el)=>over(color(getComputedStyle(el).backgroundColor),b),[255,255,255,1]),fg=over(color(getComputedStyle(node).color),bg),lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0),x=lum(bg),y=lum(fg);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)
@@ -127,8 +128,8 @@ try{
    assert(stable,'The balance action stays still when the pointer is on its lower edge')
   }
   page.once('dialog',dialog=>dialog.dismiss());await close.click();assert.deepEqual(balanceActions,['review_booking_balance']);
-  page.once('dialog',dialog=>dialog.accept());await close.click();await page.waitForFunction(()=>!document.querySelector('.ca-balance-review'));assert(await cancel.isEnabled());assert.match(await balanceRow.innerText(),/A0B1C2D3/)
-  page.once('dialog',dialog=>dialog.accept());await cancel.click();await balanceRow.getByText(lang==='es'?'Por cobrar · Cancelada':'Payment due · Cancelled',{exact:true}).waitFor()
+  page.once('dialog',dialog=>dialog.accept());await close.click();await page.waitForFunction(()=>!document.querySelector('.ca-balance-review'));await manage();assert(await cancel.isEnabled());assert.match(await balanceRow.innerText(),/A0B1C2D3/)
+  page.once('dialog',dialog=>dialog.accept());await cancel.click();await balanceRow.locator('.wf-rs-badge').filter({hasText:lang==='es'?'Cancelada':'Cancelled'}).waitFor();await balanceRow.getByText(lang==='es'?'Por cobrar':'Payment due',{exact:true}).waitFor()
   assert.deepEqual(balanceActions,['review_booking_balance','close_booking_balance','cancel']);await noOverflow(page);balanceMode=false
   const replies=lang==='es'?['Nombre registrado.','Enlace añadido.','Enlace quitado.','Datos conservados.']:['Business named.','Link added.','Link removed.','Details preserved.']
   await installFactoryFixture(page,(body,turn)=>{
