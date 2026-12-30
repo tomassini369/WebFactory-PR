@@ -9,7 +9,7 @@ export function MarketplaceSignOut({lang,onSignOut,busy=false}:{lang:'es'|'en';o
   <LogOut size={18} aria-hidden="true"/>{lang==='es'?'Cerrar sesión':'Sign out'}
  </button>
 }
-export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut,busy=false,auth=false,restricted=false,discovery}:{discovery?:{search:ReactNode;backHref:string;onBack?:(event:MouseEvent<HTMLAnchorElement>)=>void;tabs?:ReactNode;branded?:boolean};auth?:boolean;restricted?:boolean;signedIn?:boolean|null;onSignOut?:()=>void;busy?:boolean;lang:'es'|'en';setLang?:(lang:'es'|'en')=>void}){
+export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut,busy=false,auth=false,restricted=false,discovery}:{discovery?:{search:ReactNode;backHref:string;onBack?:(event:MouseEvent<HTMLAnchorElement>)=>void;tabs?:ReactNode;scene?:ReactNode;branded?:boolean};auth?:boolean;restricted?:boolean;signedIn?:boolean|null;onSignOut?:()=>void;busy?:boolean;lang:'es'|'en';setLang?:(lang:'es'|'en')=>void}){
  const branded=!!discovery?.branded
  const es=lang==='es',header=useRef<HTMLElement>(null)
  const accountLabel=signedIn?(es?'Mi perfil':'My profile'):(es?'Iniciar sesión':'Log In')
@@ -26,6 +26,7 @@ export default function MarketplaceHeader({lang,setLang,signedIn=false,onSignOut
     {!restricted&&signedIn!==null&&<a href={signedIn?'/cuenta#mi-perfil':'/cuenta'}>{signedIn?<UserRound size={18}/>:<LogIn size={18}/>} {accountLabel}</a>}{!restricted&&signedIn===false&&<a href="/cuenta?modo=crear"><UserPlus size={18}/>{es?'Crear cuenta':'Create account'}</a>}
     {signedIn&&onSignOut&&<MarketplaceSignOut lang={lang} busy={busy} onSignOut={onSignOut}/>}
   </PublicHeaderMenu>
+ {branded&&discovery?.scene&&<div className="mk-explore-scene">{discovery.scene}</div>}
  {branded&&discovery&&<><ReturnToPage className="mk-explore-back" href={discovery.backHref} onClick={discovery.onBack} lang={lang} iconOnly destination={es?'Volver a la portada':'Back to home'}/><div className="mk-explore-search-slot">{discovery.search}</div></>}
  {discovery?.tabs&&<div className="mk-explore-tabs-slot">{discovery.tabs}</div>}
  </PlatformHeaderFrame>

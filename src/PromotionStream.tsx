@@ -4,8 +4,9 @@ import {watchAd} from './ad-events'
 import {alternateAdvertisers,createPromotionOrder,startFeedAt} from './promotion-order'
 import {useEffect,useRef,useState} from 'react'
 import {catalogItemUrl,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
-import {Clapperboard,ChevronLeft} from 'lucide-react'
+import {ArrowLeft,Clapperboard} from 'lucide-react'
 import {startVisiblePolling} from './visible-polling'
+import {usePostReader} from './use-post-reader'
 import {PromotionPost,type PromotionPostData,type PostMedia} from './PromotionPost'
 import {emptyMarketplaceFilters,matchesCatalog,matchesDiscovery,type MarketplaceFilters} from './marketplace-model'
 import {rankNearby,promotionLocations,type NearbyFilter} from '../shared/marketplace-nearby.mjs'
@@ -21,27 +22,14 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
  const profile=accountProfile||localProfile
  const inlineFeed=!accountProfile||layout==='offers'
  const onlySaved=collection==='savedPromotions',onlyLiked=collection==='likedPromotions'
- const viewer=useRef<HTMLDialogElement>(null)
  const [caption,setCaption]=useState('')
- const [expanded,setExpanded]=useState(false)
- function expand(id:string){
-  const panel=viewer.current
-  if(!panel)return
-  panel.close();panel.showModal();setExpanded(true)
-  requestAnimationFrame(()=>document.getElementById('post-'+id)?.scrollIntoView({block:'start',behavior:'instant'}))
- }
- function collapse(){
+ const {viewer,expanded,expand,collapse}=usePostReader({inline:inlineFeed,onCollapse:post=>{
   setCaption('')
-  const panel=viewer.current
-  if(!panel)return
-  const post=Array.from(panel.querySelectorAll<HTMLElement>('article')).find(el=>el.getBoundingClientRect().bottom>panel.clientHeight/2)
-  panel.close();if(inlineFeed)panel.show();setExpanded(false)
   if(post&&focus&&post.id!=='post-'+focus){
    setFocus('');const url=new URL(location.href);url.searchParams.delete('promo');history.replaceState(null,'',url)
   }
-  if(!inlineFeed){requestAnimationFrame(()=>document.getElementById('tile-'+post?.id)?.focus());return}
-  requestAnimationFrame(()=>{post?.scrollIntoView({block:'center',behavior:'instant'});post?.querySelector<HTMLButtonElement>('.mp-expand')?.focus({preventScroll:true})})
- }
+  if(!inlineFeed)requestAnimationFrame(()=>document.getElementById('tile-'+post?.id)?.focus())
+ }})
  const saving=useRef(false)
  const [orderForVisit]=useState(()=>{
   let previous=''
@@ -115,6 +103,6 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
    {video&&<Clapperboard aria-hidden="true" size={18}/>}<span>{post.title}</span></button>
  })}</div>}
  {!rail&&<dialog open={inlineFeed?true:undefined} ref={viewer} className="mp-reader" data-reading={visible?.some(p=>p.id===caption)||undefined} aria-label={es?'Publicaciones':'Posts'} onCancel={e=>{if(expanded){e.preventDefault();if(caption)setCaption('');else collapse()}}}>
- {expanded&&<button className="mp-return" type="button" onClick={collapse} aria-label={es?'Volver al feed':'Back to feed'}><ChevronLeft aria-hidden="true"/>{es?'Promociones':'Promotions'}</button>}
- {(inlineFeed||expanded)&&visible?.map(post=><PromotionPost key={post.id} post={post} es={es} reading={caption===post.id} onCaption={()=>{if(caption===post.id){setCaption('');return}if(!expanded)expand(post.id);setCaption(post.id)}} onExpand={expanded?undefined:()=>expand(post.id)} saved={profile?.savedPromotions?.includes(post.id)} liked={profile?.likedPromotions?.includes(post.id)} following={!!post.slug&&profile?.following.includes(post.slug)} onFollow={post.slug?()=>void interact(post.slug!,'follow'):undefined} onLike={()=>void interact(post.id,'like_promotion')} onSave={()=>void interact(post.id,'save_promotion')}/>)}</dialog>}</div>
+ {expanded&&<button className="mp-return" type="button" onClick={collapse} aria-label={es?'Volver al feed':'Back to feed'}><ArrowLeft aria-hidden="true"/></button>}
+ {(inlineFeed||expanded)&&visible?.map(post=><PromotionPost key={post.id} post={post} es={es} full={expanded} reading={caption===post.id} onCaption={()=>{if(caption===post.id){setCaption('');return}if(!expanded)expand(post.id);setCaption(post.id)}} onExpand={expanded?undefined:()=>expand(post.id)} saved={profile?.savedPromotions?.includes(post.id)} liked={profile?.likedPromotions?.includes(post.id)} following={!!post.slug&&profile?.following.includes(post.slug)} onFollow={post.slug?()=>void interact(post.slug!,'follow'):undefined} onLike={()=>void interact(post.id,'like_promotion')} onSave={()=>void interact(post.id,'save_promotion')}/>)}</dialog>}</div>
 }

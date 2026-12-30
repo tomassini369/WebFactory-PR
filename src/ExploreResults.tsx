@@ -1,4 +1,4 @@
-import {useId,useMemo,useState} from 'react'
+import {useId,useMemo,useState,type ReactNode} from 'react'
 import {List,Map as MapIcon,Store} from 'lucide-react'
 import type {DirectoryBusiness} from './marketplace-api'
 import {businessName} from './marketplace-api'
@@ -16,7 +16,7 @@ export function ExploreViewSwitch({mode,onMode,lang}:{mode:"list"|"map";onMode:(
  const es=lang==='es',id=useId()
  return <div className="wf-explore-switch-row"><div className="factory-view-controls wf-explore-switch" data-view={mode}><div className="factory-radio-options" role="radiogroup" aria-label={es?'Vista de resultados':'Results view'}>{([{value:'list',Icon:List,label:es?'Lista':'List'},{value:'map',Icon:MapIcon,label:es?'Mapa':'Map'}] as const).map(({value,Icon,label})=><label key={value} className="factory-radio"><input type="radio" name={id} checked={mode===value} onChange={()=>onMode(value)}/><span className="factory-radio-name factory-motion-surface"><Icon size={17}/>{label}</span></label>)}</div></div></div>
 }
-export default function ExploreResults({entries,posts,lang,filters,mode,nearby,nearbyControl,account=false,directory=entries}:{entries:DirectoryBusiness[];posts:PromotionPostData[];lang:'en'|'es';filters:MarketplaceFilters;mode:"list"|"map";nearby?:NearbyFilter|null;nearbyControl?:NearbyDiscovery;account?:boolean;directory?:DirectoryBusiness[]}){
+export default function ExploreResults({entries,posts,lang,filters,mode,nearby,nearbyControl,account=false,directory=entries,switcher}:{switcher?:ReactNode;entries:DirectoryBusiness[];posts:PromotionPostData[];lang:'en'|'es';filters:MarketplaceFilters;mode:"list"|"map";nearby?:NearbyFilter|null;nearbyControl?:NearbyDiscovery;account?:boolean;directory?:DirectoryBusiness[]}){
  const es=lang==='es'
  const [filter,setFilter]=useState('all')
  const [chosen,choose]=useState('')
@@ -42,7 +42,7 @@ export default function ExploreResults({entries,posts,lang,filters,mode,nearby,n
  const coverage=remote.find(r=>r.key===chosen)||(!physical.length?remote[0]:undefined)
  const modes=[['all',es?'Todos':'All'],['local',es?'Local':'Local'],['mobile',es?'A domicilio':'At home'],['online','Online']]
  return <section className="wf-explore-results" aria-label={es?'Resultados de búsqueda':'Search results'}>
-
+  {switcher&&<div className="mk-results-row"><p role="status">{visible.length} {visible.length===1?(es?'resultado':'result'):(es?'resultados':'results')}</p>{switcher}</div>}
   <div className="wf-service-modes" role="group" aria-label={es?'Modalidad de servicio':'Service mode'}>
    {modes.map(([id,label])=><button key={id} type="button" aria-pressed={selectedMode===id} onClick={()=>{if(nearby)nearbyControl?.clear();setFilter(id);choose('')}}>{label}</button>)}
   </div>

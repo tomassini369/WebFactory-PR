@@ -250,6 +250,17 @@ jobs:
             exit 1
           fi
           cat "$log"
+      - name: Check the Marketplace feeds, full screen and Explore
+        if: matrix.suite == 'core'
+        run: |
+          phase="marketplace-feeds"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-marketplace-feeds-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
       - name: Check portal workspaces, mobile menus and navigation transitions
         if: matrix.suite == 'core'
         run: |

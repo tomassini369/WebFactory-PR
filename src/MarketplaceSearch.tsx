@@ -53,8 +53,8 @@ export default function MarketplaceSearch({entries,es,draft,setDraft,applyFilter
      <button className="mk-search-button" type="submit" aria-label={es?'Buscar':'Search'}><Search size={23} aria-hidden="true"/></button>
      {!compact&&municipality}
     </div>
-     <div className={explore?"mk-explore-filter-row":"mk-filter-legacy-wrap"}>{explore&&<>{category}{municipality}</>}<details ref={filterDisclosure} className="mk-more-filters" data-active-filter={Boolean(draft.item||draft.date||draft.min||draft.max)||undefined}>
-      <summary aria-label={es?(draft.item||draft.date||draft.min||draft.max?'Filtros aplicados':'Filtros'):(draft.item||draft.date||draft.min||draft.max?'Filters applied':'Filters')}><SlidersHorizontal size={18}/>{es?'Filtros':'Filters'}{priceRangeLabel(draft,es)&&<small>{priceRangeLabel(draft,es)}</small>}<ChevronDown size={16} aria-hidden="true"/></summary>
+     <div className={explore?"mk-explore-filter-row":"mk-filter-legacy-wrap"}>{explore&&<>{category}{municipality}</>}<details ref={filterDisclosure} className="mk-more-filters" data-active-filter={Boolean(draft.item||draft.date||draft.min||draft.max||(compact&&!explore&&(draft.categoria||draft.municipio||nearby?.search)))||undefined}>
+      <summary aria-label={es?(draft.item||draft.date||draft.min||draft.max?'Filtros aplicados':'Filtros'):(draft.item||draft.date||draft.min||draft.max?'Filters applied':'Filters')}><SlidersHorizontal size={18}/><span className="mk-filters-word">{es?'Filtros':'Filters'}</span>{priceRangeLabel(draft,es)&&<small>{priceRangeLabel(draft,es)}</small>}<ChevronDown size={16} aria-hidden="true"/></summary>
       <div className="mk-filter-panel" onKeyDown={event=>{
         if(!compact&&event.key==="Enter"&&event.target instanceof HTMLInputElement){
           const form=event.target.form,button=form?.querySelector<HTMLButtonElement>(".mk-filter-apply")

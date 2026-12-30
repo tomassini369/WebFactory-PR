@@ -1,0 +1,21 @@
+/* --m = pixels per metre, --b = baseline of the bus inside the strip. Night is the default, like the rest of the Marketplace. */
+.cf{--m:7.8px;--b:79px;--cf-suelo:#4a2f22;position:relative;height:112px;overflow:hidden;overflow:clip;container-type:inline-size;background:linear-gradient(#04164a,#3a2354 60%,#6b3444)}
+.cf-casas{position:absolute;inset-inline:0;top:calc(var(--b) - 11.2*var(--m));height:calc(17.6*var(--m));background:url(./franja/calle-noche.webp) 50% 0/calc(20.5548*var(--m)) 100% repeat-x}
+.cf-guagua{position:absolute;left:55%;top:var(--b)}
+.cf-guagua>*{position:absolute}
+.cf-guagua b{left:calc(-4.4222*var(--m));top:calc(-2.1189*var(--m));width:calc(9.3*var(--m));height:calc(4.9333*var(--m));background:url(./franja/guagua-noche.webp) 0 0/100% 100% no-repeat}
+.cf-guagua i{left:calc(-3.3*var(--m));top:calc(.9478*var(--m));width:calc(1.3*var(--m));height:calc(1.3*var(--m));background:url(./franja/ruedas-noche.webp) 0 0/600% 200%}
+.cf-guagua i+i{left:calc(1.0222*var(--m));background-position-y:100%}
+.cf-guagua span{left:calc(3.3*var(--m));top:calc(1.1*var(--m));width:calc(4.6*var(--m));height:calc(1.5*var(--m));background:radial-gradient(50% 50% at 42% 50%,#ffe2a8c0,#ffc87855 45%,transparent);mix-blend-mode:screen}
+.cf-rueda i{animation:cf-gira .16s steps(6) infinite}
+@keyframes cf-gira{to{background-position-x:120%}}
+html[data-wf-theme=light] .cf{--cf-suelo:#cfd6d7;background:linear-gradient(#74b6ef,#b5dbf6 85%)}
+html[data-wf-theme=light] .cf-casas{background-image:url(./franja/calle-dia.webp)}
+html[data-wf-theme=light] .cf-guagua b{background-image:url(./franja/guagua-dia.webp)}
+html[data-wf-theme=light] .cf-guagua i{background-image:url(./franja/ruedas-dia.webp)}
+html[data-wf-theme=light] .cf-guagua span{display:none}
+/* Tall version for the end of a feed: the pavement continues to the bottom edge. */
+.cf--alta{--m:17px;--b:62cqh;height:auto;min-height:0;container-type:size}
+.cf--alta .cf-casas{top:calc(62cqh - 11.2*var(--m))}
+.cf--alta::before{content:"";position:absolute;inset:62cqh 0 0;background:var(--cf-suelo)}
+.cf--alta::after{content:"";position:absolute;inset:calc(62cqh + 3*var(--m)) 0 0;background:linear-gradient(transparent,var(--cf-suelo) calc(3*var(--m)))}
