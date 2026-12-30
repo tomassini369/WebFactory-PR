@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {assertLoginProgress} from './qa-login-progress.mjs'
 import {CONSUMER_POLICY_VERSION} from '../netlify/lib/consumer-policy.mjs'
 import assert from 'node:assert/strict'
