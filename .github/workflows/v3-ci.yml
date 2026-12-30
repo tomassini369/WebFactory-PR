@@ -38,9 +38,9 @@ jobs:
       - name: Build
         run: npm run build
       - name: Install browser for accessibility smoke
-        run: npx playwright install --with-deps --only-shell chromium
+        run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps --only-shell chromium
       - name: Install WebKit for mobile FAQ QA
-        run: npx playwright install --with-deps webkit
+        run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps webkit
       - name: Check sidebar destinations, location drafts and redesign plan access
         if: matrix.suite == 'core'
         run: |
@@ -541,7 +541,7 @@ jobs:
       - run: npm ci
       - run: WF_DESIGN_PREVIEW=1 npm run build
       # The keyboard suite explicitly includes WebKit in every matrix job.
-      - run: npx playwright install --with-deps ${{ matrix.engine }} webkit
+      - run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps ${{ matrix.engine }} webkit
       - name: Verify skin commerce, accessibility, bookings and receipts with isolated providers
         env:
           QA_ENGINE: ${{ matrix.engine }}
@@ -578,7 +578,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: WF_DESIGN_PREVIEW=1 npm run build
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps ${{ matrix.engine }}
       - name: Verify full appearance suite with isolated providers
         env:
           QA_ENGINE: ${{ matrix.engine }}
@@ -606,7 +606,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: python -m pip install playwright==1.62.0
-      - run: npx playwright install --with-deps chromium webkit
+      - run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps chromium webkit
       - name: Build actual production variant
         env:
           CONTEXT: production
@@ -660,7 +660,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: python -m pip install playwright==1.62.0
-      - run: npx playwright install --with-deps chromium webkit
+      - run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps chromium webkit
       - name: Build production architecture regressions
         env:
           CONTEXT: production
@@ -701,7 +701,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Install selected browser
-        run: npx playwright install --with-deps ${{ matrix.engine }}
+        run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps ${{ matrix.engine }}
       - name: Check appointment creation, arrival, balance and privacy
         env:
           QA_ENGINE: ${{ matrix.engine }}
@@ -781,7 +781,7 @@ jobs:
         run: npm ci
       - name: Install preview verification browsers
         timeout-minutes: 14
-        run: npx playwright install --with-deps chromium webkit
+        run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps chromium webkit
       - name: Build deployed-preview verification bundle
         run: |
           CONTEXT=deploy-preview npm run build > /tmp/unified-preview-build.log 2>&1 || {
