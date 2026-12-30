@@ -29,6 +29,8 @@ try{
     return route.fulfill({json:{ok:true,profile:{name:'',phone:'',language:input.language||null,theme:input.theme||null},hasPhoto:false,revision:0,version:'receipt-style-fixture'}})
    }
    let payload={ok:true,records:[]}
+   // Opening the cart asks whether the business gives points. It saves nothing.
+   if(name==='storefront-points'){assert.equal(request.postDataJSON().step,'ready');return route.fulfill({json:{ok:true,ready:false}})}
    if(request.method()!=='GET'&&name!=='portal-session'){
     assert.equal(name,'client-v3-admin');const body=request.postDataJSON()
     assert.deepEqual(body,{siteId:site.siteId,action:'resend_receipt',receiptId:receipt.receiptId});writes.push(body)
