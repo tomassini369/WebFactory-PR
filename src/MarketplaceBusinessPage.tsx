@@ -14,7 +14,7 @@ import MarketplaceChat from './MarketplaceChat'
 import {PortalSessionContext} from './portal-session'
 import MarketplaceReviews from './MarketplaceReviews'
 import {useEffect,useRef,useState} from 'react'
-import {CalendarDays,ChevronDown,Clock,Globe,Images,MapPin,MessageCircle,Share2,ShoppingBag,Truck,X} from 'lucide-react'
+import {ChevronDown,Clock,Globe,Images,MapPin,MessageCircle,Share2,Truck,X} from 'lucide-react'
 import MarketplaceHeader from './MarketplaceHeader'
 import {businessName,type DirectoryBusiness} from './marketplace-api'
 import {marketplaceCategories} from './marketplace-model'
@@ -64,24 +64,22 @@ export default function MarketplaceBusinessPage({slug,lang,setLang}:{slug:string
  const [broken,setBroken]=useState<string[]>([])
  const url='/sites/'+slug,name=business?businessName(business,lang):''
  const photos=business?[...new Set([business.heroUrl,...business.galleryUrls])].filter(src=>src&&!broken.includes(src)):[]
- const logo=business?.logoUrl&&!broken.includes(business.logoUrl)?business.logoUrl:'',cover=photos.find(src=>src!==logo)||''
+ const logo=business?.logoUrl&&!broken.includes(business.logoUrl)?business.logoUrl:'',picture=logo||photos[0]||''
  const fail=(src:string)=>setBroken(list=>[...list,src])
- const books=business?.services.some(item=>item.requiresAppointment),sells=business?.services.some(item=>item.type==='product')
  const category=business&&(marketplaceCategories.find(item=>item.id===business.category)?.[lang]||business.categoryLabel)
  const about=business&&((es?business.descriptionEs:business.descriptionEn)||business.description)
  const status=business?.locations.length===1?openStatus(business.locations[0].hours,es):''
  return <div className="mk-root mk-street-page mk-exploration mk-ficha"><MarketplaceHeader signedIn={user===undefined?null:Boolean(user)} lang={lang} setLang={setLang}/><main className="mk-shell mk-business-page">{returnLink}
  {loading?<p className="mk-account-message" role="status">{es?'Cargando negocio…':'Loading business…'}</p>:error||!business?<section className="mk-empty" role="alert"><h1>{es?'Negocio no disponible':'Business unavailable'}</h1><button onClick={()=>setAttempt(attempt+1)}>{es?'Reintentar':'Try again'}</button></section>:<>
  <section className="mk-profile-hero">
-  <div className="mk-profile-image" data-photo={Boolean(cover)}>{cover?<img src={cover} alt="" onError={()=>fail(cover)}/>:<CalleFranja/>}
+  <div className="mk-profile-image" data-photo={Boolean(picture)} data-logo={Boolean(logo)}>{picture?<img key={picture} src={picture} alt={logo?(es?'Logo de ':'Logo of ')+name:''} onError={()=>fail(picture)}/>:<CalleFranja/>}
    {photos.length>0&&<button className="mk-gallery-open" onClick={()=>gallery.current?.showModal()}><Images size={18} aria-hidden="true"/>{es?'Ver fotos':'View photos'}</button>}</div>
   <div className="mk-profile-intro">
-   <div className="mk-ficha-logo">{logo?<img src={logo} alt={(es?'Logo de ':'Logo of ')+name} onError={()=>fail(logo)}/>:<span aria-hidden="true">{name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('')}</span>}</div>
    <h1><MarketplaceBusinessName name={name}/></h1>
    <p className="mk-ficha-place">{category}{business.municipalities.length>0&&<><MapPin size={17} aria-hidden="true"/>{business.municipalities.join(', ')}</>}</p>
    {status&&<p className="mk-ficha-status">{status}</p>}
    <div className="mk-profile-actions">
-    <a className="mk-ficha-main" href={businessLink(url)}>{books?<CalendarDays size={20} aria-hidden="true"/>:sells?<ShoppingBag size={20} aria-hidden="true"/>:<Globe size={20} aria-hidden="true"/>}{books?(es?'Reservar':'Book'):sells?(es?'Ver tienda':'View store'):(es?'Ver su página':'View website')}</a>
+    <a className="mk-ficha-main" href={businessLink(url)}><Globe size={20} aria-hidden="true"/>{es?'Ver su página':'View website'}</a>
     {user?<button className="mk-ficha-message" onClick={()=>{
      setChatOpen(true)
      requestAnimationFrame(()=>document.getElementById("mensajes")?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}))

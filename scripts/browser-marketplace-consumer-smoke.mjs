@@ -263,7 +263,7 @@ try{
    await overflow(page)
   }
   await page.locator('.mk-gallery-open').click();assert(await page.locator('.mk-gallery-dialog').evaluate(n=>n.open));await page.keyboard.press('Escape');assert(!await page.locator('.mk-gallery-dialog').evaluate(n=>n.open))
-  const siteLink=page.locator('.mk-ficha-main');assert.equal(await siteLink.innerText(),lang==='es'?'Reservar':'Book');assert((await siteLink.boundingBox()).height>=44)
+  const siteLink=page.locator('.mk-ficha-main');assert.equal(await siteLink.innerText(),lang==='es'?'Ver su página':'View website');assert.equal(await page.locator('.mk-profile-actions > :is(a,button)').count(),2,'No booking on the profile');assert((await siteLink.boundingBox()).height>=44)
   const siteUrl=new URL(await siteLink.getAttribute('href'),origin);assert.equal(siteUrl.pathname,'/sites/qa-fixture');assert.equal(siteUrl.searchParams.get('desde'),'marketplace')
   await page.locator('.mk-profile-actions').getByRole('link',{name:lang==='es'?'Enviar mensaje':'Send message',exact:true}).click();await page.locator('.mk-auth-card input[type=email]').waitFor();
   assert.equal(new URL(page.url()).pathname,'/cuenta');assert.equal(new URL(page.url()).hash,'#mensajes');await overflow(page)
