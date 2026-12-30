@@ -28,6 +28,7 @@ import {
 
 import { Activity, ArrowDownAZ, CalendarCheck, Grid2X2 } from "lucide-react";
 import { portalIcons } from "../glassy-dashboard/portal-icons";
+import { byRelevance } from "../../shared/portal-today.mjs";
 
 const colors = [
   ["#ffbf47", "#ffc23d"],
@@ -114,7 +115,7 @@ export default function Workspace(p) {
   const records = p.overview.activity
     .filter((r) => module(r.module) && Number.isFinite(Date.parse(r.date)))
     .slice()
-    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+    .sort(byRelevance());
   const list = selected
     ? records.filter(
         (r) => dateKey(new Date(r.date), p.overview.timezone) === selected,
@@ -181,6 +182,13 @@ export default function Workspace(p) {
     setDetails(false);
     p.onNavigate(id);
     p.onExpandedChange(false);
+  };
+  // An indicator opens its section on the rows it counts.
+  const openTile = (tile) => {
+    if (p.onNavigate(tile.id, undefined, tile.view) === false) return;
+    setDetails(false);
+    p.onExpandedChange(false);
+    if (tile.target) setDestination({module: tile.id, id: tile.target});
   };
   const openMenu = () => {
     setQuery("");
@@ -452,63 +460,7 @@ export default function Workspace(p) {
                       {p.error && <p role="alert">{p.error}</p>}
                       {p.notice && <p role="status">{p.notice}</p>}
                       <div className="pv-grid">
-                        <Panel i={0} from="left" className="pc">
-                          <div className="pc__top">
-                            <Avatar
-                              name={name}
-                              src={photo}
-                              size={112}
-                              className="pc__avatar g-item"
-                            />
-                            <div className="pc__id g-item">
-                              <h2>{name}</h2>
-                              <p>{role}</p>
-                            </div>
-                            <IconButton
-                              variant="outline"
-                              icon={module("profile") ? portalIcons.profile : Grid2X2}
-                              label={module("profile")?.label || tr("All modules", "Todos los módulos")}
-                              onClick={() =>
-                                module("profile") ? go("profile") : openMenu()
-                              }
-                            />
-                          </div>
-                          <div className="pc__contacts">
-                            {destinations([
-                              ...p.primaryItemIds.filter(
-                                (id) => id !== "overview",
-                              ),
-                              "profile",
-                            ])
-                              .slice(0, 4)
-                              .map((i) =>
-                                action(i.id),
-                              )}
-                          </div>
-                          <div className="pc__slots">
-                            <div>
-                              <span className="pc__label">
-                                {tr("Activity", "Actividad")}
-                              </span>
-                              <div className="pc__slot-row">
-                                {monthButton("outline")}
-                                {action(
-                                  module("bookings")
-                                    ? "bookings"
-                                    : "operations",
-                                )}
-                              </div>
-                            </div>
-                            <Pill
-                              className="pc__meetings"
-                              size="lg"
-                              variant="outline"
-                              onClick={() => go("detail")}
-                            >
-                              {tr("Details", "Detalles")}
-                            </Pill>
-                          </div>
-                        </Panel>
+                        {/* Work first: phones follow this order; wider grids place each area. */}
                         <Panel
                           i={1}
                           from="right"
@@ -561,9 +513,9 @@ export default function Workspace(p) {
                                 percent = tile.total
                                   ? Math.round((tile.amount * 100) / tile.total)
                                   : 0;
-                              const count = tile.total
+                              const count = tile.note || (tile.total
                                 ? tr(`${tile.amount} of ${tile.total}`, `${tile.amount} de ${tile.total}`)
-                                : tr("No records", "Sin registros");
+                                : tr("No records", "Sin registros"));
                               return (
                                 <Glass
                                   as="button"
@@ -574,7 +526,7 @@ export default function Workspace(p) {
                                   radius={20}
                                   className="pcard g-item"
                                   style={{ "--j": j }}
-                                  onClick={() => go(tile.id)}
+                                  onClick={() => openTile(tile)}
                                 >
                                   <span className="pcard__title">
                                     <span>{label}</span>
@@ -582,7 +534,9 @@ export default function Workspace(p) {
                                   </span>
                                   <span className="pcard__stage">
                                     <span>{tile.caption}</span>
-                                    {tile.total > 0 && <strong>{percent}%</strong>}
+                                    {tile.value !== undefined
+                                      ? <strong className="pcard__value">{tile.value}</strong>
+                                      : tile.total > 0 && <strong>{percent}%</strong>}
                                   </span>
                                   <span aria-hidden="true">
                                     <ProgressBar value={percent} color={bar} height={5} />
@@ -599,36 +553,54 @@ export default function Workspace(p) {
                           </div>
                         </Panel>
                         <Panel
-                          i={2}
-                          from="left"
-                          title={tr(
-                            "Detailed Information",
-                            "Información detallada",
-                          )}
-                          className="di"
+                          i={4}
+                          from="right"
+                          title={tr("Activity", "Actividad")}
+                          className="ib"
+                          titleAddon={
+                            <IconButton
+                              icon={selected ? Activity : "info"}
+                              size="sm"
+                              variant="outline"
+                              label={selected ? tr("All activity", "Toda la actividad") : tr("Details", "Detalles")}
+                              onClick={() => {
+                                if (selected) setSelected(null);
+                                else go("detail");
+                              }}
+                            />
+                          }
                         >
-                          <ul className="di__list">
-                            {detailsRows.map(([label, value, id, icon], j) => (
+                          {selected && <time className="ib__date" dateTime={selected}>{selectedLabel}</time>}
+                          <ul className="ib__list">
+                            {list.slice(0, 5).map((r) => (
                               <li
-                                key={label}
-                                className="di__row g-item"
-                                style={{ "--j": j }}
+                                key={r.module + r.id}
+                                className="ib__msg g-item"
                               >
                                 <button
-                                  type="button"
-                                  className="di__main"
-                                  onClick={() => id === "detail" || module(id) ? go(id) : openMenu()}
+                                  className="ib__body"
+                                  onClick={() => go(r.module)}
                                 >
-                                  <Icon name={icon} size={18} />
-                                  <span className="di__text">
-                                    <span>{label}</span>
-                                    <strong>{value || tr("Not provided", "Sin especificar")}</strong>
+                                  <Avatar name={r.title} size={36} aria-hidden="true" />
+                                  <span className="ib__text">
+                                    <strong>{r.title}</strong>
+                                    <span>{r.description}</span>
+                                    <time dateTime={new Date(r.date).toISOString()}>
+                                      {activityTime.format(new Date(r.date))}
+                                    </time>
                                   </span>
-                                  <Icon name="chevronRight" size={16} />
                                 </button>
                               </li>
                             ))}
                           </ul>
+                          {!list.length && (
+                            <p>
+                              {tr(
+                                "No activity for this period.",
+                                "Sin actividad en este periodo.",
+                              )}
+                            </p>
+                          )}
                         </Panel>
                         <Panel
                           i={3}
@@ -690,55 +662,94 @@ export default function Workspace(p) {
                               : tr("No activity", "Sin actividad"))}
                           </div>
                         </Panel>
-                        <Panel
-                          i={4}
-                          from="right"
-                          title={tr("Activity", "Actividad")}
-                          className="ib"
-                          titleAddon={
-                            <IconButton
-                              icon={selected ? Activity : "info"}
-                              size="sm"
-                              variant="outline"
-                              label={selected ? tr("All activity", "Toda la actividad") : tr("Details", "Detalles")}
-                              onClick={() => {
-                                if (selected) setSelected(null);
-                                else go("detail");
-                              }}
+                        <Panel i={0} from="left" className="pc">
+                          <div className="pc__top">
+                            <Avatar
+                              name={name}
+                              src={photo}
+                              size={112}
+                              className="pc__avatar g-item"
                             />
-                          }
+                            <div className="pc__id g-item">
+                              <h2>{name}</h2>
+                              <p>{role}</p>
+                            </div>
+                            <IconButton
+                              variant="outline"
+                              icon={module("profile") ? portalIcons.profile : Grid2X2}
+                              label={module("profile")?.label || tr("All modules", "Todos los módulos")}
+                              onClick={() =>
+                                module("profile") ? go("profile") : openMenu()
+                              }
+                            />
+                          </div>
+                          <div className="pc__contacts">
+                            {destinations([
+                              ...p.primaryItemIds.filter(
+                                (id) => id !== "overview",
+                              ),
+                              "profile",
+                            ])
+                              .slice(0, 4)
+                              .map((i) =>
+                                action(i.id),
+                              )}
+                          </div>
+                          <div className="pc__slots">
+                            <div>
+                              <span className="pc__label">
+                                {tr("Activity", "Actividad")}
+                              </span>
+                              <div className="pc__slot-row">
+                                {monthButton("outline")}
+                                {action(
+                                  module("bookings")
+                                    ? "bookings"
+                                    : "operations",
+                                )}
+                              </div>
+                            </div>
+                            <Pill
+                              className="pc__meetings"
+                              size="lg"
+                              variant="outline"
+                              onClick={() => go("detail")}
+                            >
+                              {tr("Details", "Detalles")}
+                            </Pill>
+                          </div>
+                        </Panel>
+                        <Panel
+                          i={2}
+                          from="left"
+                          title={tr(
+                            "Detailed Information",
+                            "Información detallada",
+                          )}
+                          className="di"
                         >
-                          {selected && <time className="ib__date" dateTime={selected}>{selectedLabel}</time>}
-                          <ul className="ib__list">
-                            {list.slice(0, 5).map((r) => (
+                          <ul className="di__list">
+                            {detailsRows.map(([label, value, id, icon], j) => (
                               <li
-                                key={r.module + r.id}
-                                className="ib__msg g-item"
+                                key={label}
+                                className="di__row g-item"
+                                style={{ "--j": j }}
                               >
                                 <button
-                                  className="ib__body"
-                                  onClick={() => go(r.module)}
+                                  type="button"
+                                  className="di__main"
+                                  onClick={() => id === "detail" || module(id) ? go(id) : openMenu()}
                                 >
-                                  <Avatar name={r.title} size={36} aria-hidden="true" />
-                                  <span className="ib__text">
-                                    <strong>{r.title}</strong>
-                                    <span>{r.description}</span>
-                                    <time dateTime={new Date(r.date).toISOString()}>
-                                      {activityTime.format(new Date(r.date))}
-                                    </time>
+                                  <Icon name={icon} size={18} />
+                                  <span className="di__text">
+                                    <span>{label}</span>
+                                    <strong>{value || tr("Not provided", "Sin especificar")}</strong>
                                   </span>
+                                  <Icon name="chevronRight" size={16} />
                                 </button>
                               </li>
                             ))}
                           </ul>
-                          {!list.length && (
-                            <p>
-                              {tr(
-                                "No activity for this period.",
-                                "Sin actividad en este periodo.",
-                              )}
-                            </p>
-                          )}
                         </Panel>
                         {p.audienceSummary && <Panel i={5} from="bottom" title={tr("Marketplace audience","Audiencia del Marketplace")}>
                           <slot name="audience" />

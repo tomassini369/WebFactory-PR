@@ -503,3 +503,23 @@ html body #root .gd-root .gd-content .ca-panel [data-page-item] .ca-grid > label
     text-align:center;
   }
 }
+
+.wf-original-workspace .gd-content .ca-help-card > details { min-width: 0; }
+.wf-original-workspace .gd-content .ca-help-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.wf-original-workspace .gd-content .ca-help-card summary::after { content: "+"; font-size: 1.25rem; line-height: 1; }
+.wf-original-workspace .gd-content .ca-help-card details[open] > summary::after { content: "\2212"; }
+.wf-original-workspace .gd-content .ca-help-card summary h2 { margin: 0; }
+html body #root .gd-root .wf-original-workspace .gd-content :is(.ca-help-card, .bp-day-empty) :is(details, summary) { border-block: 0; }
+/* The chosen period has to read at a glance on glass. */
+html body #root .gd-root .wf-original-workspace .gd-content .ca-booking-calendar .bp-views button[aria-pressed="true"] {
+  color: var(--wf-module-card);
+  background: var(--wf-module-ink);
+  font-weight: 600;
+}

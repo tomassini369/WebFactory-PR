@@ -2310,6 +2310,7 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
 }
 
 .pcard__title svg { flex: none; }
+.pcard__value { font-size: max(1.75rem, calc(28px / var(--ui-scale))); line-height: 1; font-weight: 600; }
 
 .pcard__stage {
   margin-top: auto;
@@ -2500,11 +2501,11 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   .pv-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'profile'
       'projects'
-      'info'
+      'inbox'
       'calendar'
-      'inbox';
+      'profile'
+      'info';
   }
 }
 

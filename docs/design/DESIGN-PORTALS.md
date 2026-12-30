@@ -171,3 +171,16 @@ backgrounds and the existing checkout/booking handlers. Use a temporary bottom
 panel with 44 px keys and a visible active input. Match letters/email, phone,
 hexadecimal booking ID and numeric private PIN to the real fields. Never echo
 PINs or auto-submit from Next. No new animation or keyboard service dependency.
+
+### Owner direction: work first in the business portal · December 30, 2026
+
+The visual style stays; functions, responsive order and how data is shown may
+change to make each task clearer. Home indicators show what needs action now
+(appointments today, orders to review, low stock) and open exactly the rows they
+count. Rules live in `shared/portal-today.mjs`. Without tracked stock the catalog
+indicator remains. Phones show indicators, activity, calendar, profile and
+details in that order; wider grids keep their areas. Activity starts with the
+nearest upcoming date. The schedule opens on the current day on phones or from
+its indicator, and a day without bookings takes one line with its hours one tap
+away. Section tips start collapsed on phones. Turning off or removing a
+professional names the future appointments that remain; it never moves them.

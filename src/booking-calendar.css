@@ -174,3 +174,15 @@ html body #root .gd-root .gd-content .ca-booking-calendar .ca-booking-month > bu
 @media (max-width: 600px), (pointer: coarse) and (orientation: portrait) and (max-width: 1024px) {
   .ca-period-filters, .ca-series-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* A day without bookings takes one line; its hours stay one tap away. */
+.bp-days > .bp-day-empty { padding-top: 0; }
+.bp-day-empty summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 4px;
+}
+.bp-day-empty summary h3 { margin: 0; font-size: 1rem; }
+.bp-day-empty summary span { flex: none; font-size: .875rem; }
