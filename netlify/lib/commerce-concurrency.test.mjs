@@ -218,6 +218,28 @@ test('every paid channel earns points once, and the register charges a points sa
  const sold=await (await register('points-attempt-1')).json();assert.deepEqual([sold.record.discounts,sold.record.pointsUsed,sold.record.amountTotal],[600,200,400+sold.record.tax]);assert.equal(sold.record.tax,46);
  assert.equal((await register('points-attempt-1')).status,200);assert.equal(await balance(),40,'only the $4 paid earns');assert.equal((await register('points-attempt-2')).status,400);
 });
+test('a refund by hand is written once and reaches stock, points, receipt and register',async t=>{
+ const f=fixture(t,3);f.site.paymentRules={productPayment:'in_person'};f.site.catalog[0].price=10;await f.prepare();const store=clientCommerceStore(),shop=await getClientSite('shop'),buyer={name:'Fixture',email:'fixture@example.invalid'};
+ const {savePointsRules,customerPoints}=await import('./points.mjs'),{changeRegister}=await import('../../shared/cash-register.mjs'),{shiftTotals}=await import('../../shared/cash-register.mjs');
+ await savePointsRules(store,shop,{enabled:true,perDollar:10,rewardPoints:100,rewardCents:300,expiryMonths:0},Date.now()-1000);
+ const drawer='shop/cash-register/main.json';await store.setJSON(drawer,changeRegister(null,{action:'open',requestId:'shift-one',amountCents:5000},{now:Date.now()-1000,actor:{id:'u1',name:'Ana'}}).register);
+ const sold=await (await idempotentSale(new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale-idempotent',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:'refund-attempt-1',items:[{id:'last-item',quantity:1}],paymentMethod:'cash',customer:buyer})}))).json();
+ const id=sold.record.transactionId,total=sold.record.amountTotal,balance=async()=>(await customerPoints(store,shop,buyer)).balance,stock=async()=>(await getClientSite('shop')).catalog[0].inventory,shift=async()=>(await store.get(drawer,{type:'json'})).open;
+ assert.equal(await balance(),100);assert.equal(await stock(),2);
+ const refund=(requestId,amountCents,extra={})=>commerceAdmin(new Request('https://webfactorypr.com/.netlify/functions/client-commerce-admin',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',kind:'order',transactionId:id,action:'record_refund',method:'cash',amountCents,requestId,...extra})}));
+ for(const [key,amount,extra] of [['refund-bad-0',total+1],['refund-bad-1',0],['refund-bad-2',10.5],['refund-bad-3',100,{method:'card'}],['no',100]])assert.equal((await refund(key,amount,extra)).status,400);
+ const half=Math.round(total/2);
+ // The register fails after the refund was saved: the same request finishes it.
+ const proto=Object.getPrototypeOf(store),write=proto.setJSON;let broken=true;t.mock.method(proto,'setJSON',async function(key,value,options){if(key===drawer&&broken){broken=false;throw Error('Isolated register failure')}return write.call(this,key,value,options)});
+ assert.equal((await refund('refund-one',half)).status,500);assert.equal((await store.get('shop/orders/'+id+'.json',{type:'json'})).refundedAmount,half);
+ for(let i=0;i<2;i++){const reply=await (await refund('refund-one',half)).json();assert.equal(reply.record.refundedAmount,half);assert.equal(reply.record.status,'partially_refunded');assert.equal(reply.record.refundHistory[0].drawer,'written')}
+ assert.equal((await refund('refund-one',half+1)).status,409);assert.equal(await balance(),49);assert.equal(await stock(),2,'a partial refund leaves stock alone');
+ assert.deepEqual((await shift()).movements.map(row=>[row.kind,row.cents]),[['refund',half]]);assert.equal(shiftTotals(await shift(),[(await (await refund('refund-one',half)).json()).record],{until:Date.now()+1000}).expectedCents,5000+total-half);
+ const race=await Promise.all([refund('refund-two',total-half,{method:'ath'}),refund('refund-three',total-half,{method:'ath'})]);assert.equal(race.filter(row=>row.status===200).length,1);assert(race.every(row=>[200,400,409].includes(row.status)));
+ const record=await store.get('shop/orders/'+id+'.json',{type:'json'});assert.deepEqual([record.status,record.refundedAmount,record.manualRefunds],['refunded',total,{cash:half,ath:total-half}]);
+ assert.equal(await balance(),0);assert.equal(await stock(),3);assert.equal((await shift()).movements.length,1,'ATH never touches the drawer');assert.equal((await store.get('shop/v3/receipts/'+record.receiptId+'.json',{type:'json'})).paymentStatus,'refunded');
+ assert.equal((await refund('refund-four',1)).status,400);
+});
 test('a kiosk order uses its own coupon channel, in cash and split ATH, and never on a booking balance',async t=>{
  const f=fixture(t,9);f.site.paymentRules={productPayment:'in_person'};const {store,row,order}=await onlineCoupon(f,{places:['kiosk'],oncePerCustomer:false}),kiosk={kiosk:true,kioskQr:true};
  assert.equal((await order()).status,400,'not in the online store');

@@ -45,6 +45,13 @@ export function byMethod(record,gross,net) {
   else if(['manual_ath','ath_movil'].includes(method)||[record.paymentProvider,record.source].includes('ath_movil'))parts.ath=gross
   else if(record.stripePaymentIntentId||record.stripeSessionId||record.stripeAccountId||['stripe','stripe_terminal'].includes(record.paymentProvider))parts.card=gross
   else parts.other=gross
+  // Money the business gave back itself: from the way it went back first, then from the rest received by hand.
+  if(record.manualRefunds&&gross>net) {
+    let spill=0
+    for(const key of ['cash','ath']){const back=cents(record.manualRefunds[key]),taken=Math.min(parts[key],back);parts[key]-=taken;spill+=back-taken}
+    for(const key of ['cash','ath','other','card']){const taken=Math.min(parts[key],spill);parts[key]-=taken;spill-=taken}
+    if(parts.card+parts.ath+parts.cash+parts.other<=net)return parts
+  }
   if(record.splitMethod&&parts.card&&gross>net){
     const manual=parts.cash+parts.ath
     if(net>=manual){parts.card=net-manual;return parts}

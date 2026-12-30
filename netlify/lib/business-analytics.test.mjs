@@ -1,3 +1,4 @@
+import {cardRefundLeft,manualRefundLeft} from '../../shared/refunds.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {businessAnalytics} from '../../shared/business-analytics.mjs'
@@ -36,6 +37,18 @@ test('a card refund never lowers the part paid by hand',()=>{
   assert.deepEqual(report([split({refundedAmount:600})]).methods,{card:0,ath:0,cash:400,other:0})
   assert.deepEqual(report([split({refundedAmount:250})]).methods,{card:350,ath:0,cash:400,other:0})
   assert.deepEqual(report([split({refundedAmount:900})]).methods,{card:0,ath:0,cash:100,other:0})
+})
+test('a refund by hand lowers the way it went back, and never the card part first',()=>{
+  const split=extra=>sale({paymentMethod:'cash_qr',splitMethod:'cash',manualCents:400,stripeCents:600,status:'partially_refunded',...extra})
+  assert.deepEqual(report([split({refundedAmount:150,manualRefunds:{cash:150,ath:0}})]).methods,{card:600,ath:0,cash:250,other:0})
+  assert.deepEqual(report([split({refundedAmount:350,manualRefunds:{cash:0,ath:150}})]).methods,{card:400,ath:0,cash:250,other:0})
+  assert.deepEqual(report([sale({paymentMethod:'cash_ath',cashCents:300,athCents:700,refundedAmount:400,manualRefunds:{cash:400,ath:0}})]).methods,{card:0,ath:600,cash:0,other:0})
+  assert.deepEqual(report([sale({paymentMethod:'cash',status:'refunded',refundedAmount:1000,manualRefunds:{cash:1000,ath:0}})]).methods,{card:0,ath:0,cash:0,other:0})
+})
+test('what can be refunded by hand and by card never overlaps',()=>{
+  const paid={paymentStatus:'paid_in_person',paymentMethod:'cash',amountTotal:1000},card={paymentStatus:'paid',amountTotal:1000},split={...card,splitMethod:'cash',manualCents:400,stripeCents:600}
+  assert.deepEqual([manualRefundLeft(paid),cardRefundLeft(paid)],[1000,0]);assert.deepEqual([manualRefundLeft(card),cardRefundLeft(card)],[0,1000]);assert.deepEqual([manualRefundLeft({...card,paymentProvider:'ath_movil'}),cardRefundLeft({...card,paymentProvider:'ath_movil'})],[1000,0])
+  assert.deepEqual([manualRefundLeft({...split,refundedAmount:350,manualRefunds:{cash:150}}),cardRefundLeft({...split,refundedAmount:350,manualRefunds:{cash:150}})],[250,400]);assert.equal(manualRefundLeft({...paid,paymentStatus:'due'}),0)
 })
 test('bookings are grouped by result and count only what was not collected',()=>{
   const {bookings,appointments}=report([

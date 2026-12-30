@@ -61,7 +61,7 @@ export default function PointsPanel({siteId,lang}:{siteId:string;lang:'es'|'en'}
         <article><span>{t('Recompensas que podrían usar hoy','Rewards they could use today')}</span><strong>{money(data.summary.worthCents)}</strong></article>
         <article><span>{t('Descuentos ya usados','Discounts already used')}</span><strong>{money(data.summary.usedCents)}</strong></article>
       </div></section>}
-      <p className="wf-an-note">{t('Se ganan en el POS, la tienda en línea, el kiosco y las citas pagadas, si el cliente da su email o teléfono. No cuentan el IVU, la propina ni los descuentos. Un reembolso con tarjeta los quita. Un vencimiento nuevo aplica solo a los puntos que se ganen después; el valor nuevo aplica a todos.','Earned at the POS, online store, kiosk and paid appointments when the customer gives an email or phone. Sales tax, tips and discounts do not count. A card refund takes them back. A new expiry applies only to points earned later; a new value applies to all.')}</p>
+      <p className="wf-an-note">{t('Se ganan en el POS, la tienda en línea, el kiosco y las citas pagadas, si el cliente da su email o teléfono. No cuentan el IVU, la propina ni los descuentos. Un reembolso los quita. Un vencimiento nuevo aplica solo a los puntos que se ganen después; el valor nuevo aplica a todos.','Earned at the POS, online store, kiosk and paid appointments when the customer gives an email or phone. Sales tax, tips and discounts do not count. A refund takes them back. A new expiry applies only to points earned later; a new value applies to all.')}</p>
     </>}
   </PortalPanel>
 }

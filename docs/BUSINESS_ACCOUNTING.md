@@ -142,8 +142,7 @@ Off by default. Each Owner decides in Marketing whether to turn points on, point
   the buyer is, so the online store and kiosk neither show nor spend balances.
 - The server recalculates the reward and holds the points before charging. A sale that ends unpaid returns them. Points,
   a coupon and a manual discount are never combined.
-- A card refund takes back its share of the points earned; a full refund also returns the points used. Refunds managed
-  outside the portal (cash, ATH Business) do not change points.
+- A refund takes back its share of the points earned; a full refund also returns the points used.
 - Employees who charge see only the balance of the customer in the sale.
 
 ## Sales by professional
@@ -160,3 +159,17 @@ Part of `client-analytics`, returned only to the Owner. Managers and employees r
 - Amounts follow the results screen: payments less refunds, with taxes and tips. People plus "not assigned" always
   add up to net sales. The accounting downloads leave out taxes and tips, so those figures are lower.
 - A stale ledger revision is read again and sent once more with the same identifier; the server repeats every check.
+
+## Refunds made by hand
+
+Card refunds are sent by Stripe. For cash and ATH Móvil, `record_refund` writes down money the Owner already gave back;
+it never moves money.
+
+- The refund is saved first with the request ID. Repeating the request finishes stock, receipt, points and register, and
+  never counts twice. The most that can be recorded is what the business received outside Stripe.
+- Cash is written as a refund in the open shift of that branch. With the register closed no shift changes, and the
+  portal says so.
+- `manualRefunds` keeps cash and ATH apart, so a split sale never lowers its card part for a cash refund.
+- For ATH Móvil checkout payments the portal asks ATH for the refunded total and shows whether ATH confirms it. An
+  unanswered check never blocks the record.
+- A full refund returns the products to stock. An appointment keeps its place in the calendar until it is cancelled.

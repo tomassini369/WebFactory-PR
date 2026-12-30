@@ -13,8 +13,8 @@ import {displayActor} from '../lib/customer-display.mjs';
 import { listPosProcessing,recoverPosOrder } from '../lib/pos-recovery.mjs';
 import { manageInPersonOrder } from '../lib/in-person-orders.mjs';
 import { withBookingLock } from '../lib/booking-lock.mjs';
-import { findStockOperation } from '../lib/inventory-archive.mjs';
-import { applyStockOperation,projectStockMovements } from '../lib/inventory-operations.mjs';
+import {manualRefundCents} from '../../shared/refunds.mjs';
+import {recordManualRefund,refundReceipt,restockRefund} from '../lib/refunds.mjs';
 import {renderBookingEmail} from "../lib/booking-email-template.mjs";
 import {finishBookingChange,cancelledBookingPayment} from "../lib/booking-management.mjs";
 import { syncBookingCalendar, bookingCanSync } from "../lib/booking-calendar.mjs";
@@ -23,7 +23,7 @@ import {indexedOrderTurnKeys} from "../lib/order-turn-index.mjs";
 import { clientCommerceStore, clientOrderTurnIndexStore, commerceKey } from "../lib/client-store.mjs";
 import { deleteGoogleEvent } from "../lib/google-calendar.mjs";
 import { createReceiptRecord, createInventoryMovement } from "../lib/webfactory-v3-domain.mjs";
-import { getV3Record, putV3Record } from "../lib/webfactory-v3-store.mjs";
+import { putV3Record } from "../lib/webfactory-v3-store.mjs";
 import crypto from "node:crypto";
 import { refundState } from "../lib/refund-policy.mjs";
 import { assertStripeWriteAllowed } from "../lib/stripe-runtime.mjs";
@@ -85,7 +85,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
     if (req.method !== "POST") return Response.json({ ok: false, message: "Method not allowed." }, { status: 405 });
     assertSameOrigin(req);
     const payload = await req.json();
-    const requestedCapability = payload.action === "recover_pos" ? "pos" : payload.action === "refund" ? "refunds" : payload.action === "kitchen_status" ? "kitchen" : (payload.kind === "booking" ? "bookings" : "orders");
+    const requestedCapability = payload.action === "recover_pos" ? "pos" : ["refund","record_refund"].includes(payload.action) ? "refunds" : payload.action === "kitchen_status" ? "kitchen" : (payload.kind === "booking" ? "bookings" : "orders");
     const { site, membership, user } = await authorizeCapability(payload.siteId, requestedCapability);
     if (['mark_paid','recover_pos','recover_ath'].includes(payload.action) && !membershipHasCapability(membership,'collect')) throw Object.assign(new Error('Collection permission required / Se requiere permiso de cobro.'),{status:403});
     if(payload.action==='cancel_storefront_checkout'){
@@ -146,6 +146,11 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
       await finalizeStripeCheckout({session, account:record.stripeAccountId,
         collection:{actor:displayActor(user),method:payload.splitMethod,amount:payload.manualCents}});
       return Response.json({ok:true});
+    }
+    if(payload.action==='record_refund'){
+      if(!isBusinessOwner(membership))throw Object.assign(new Error('Only the owner can record a refund. / Solo el Dueño puede registrar un reembolso.'),{status:403});
+      record=await recordManualRefund(site,record,payload,{store:getStore(),etag:recordMetadata?.etag,requestUrl:req.url,actor:{id:displayActor(user),name:String(user.userMetadata?.full_name||user.email||'')}});
+      return Response.json({ok:true,record},{headers:{'Cache-Control':'no-store'}});
     }
     if(kind==='orders'&&['mark_paid','cancel_in_person'].includes(payload.action))return Response.json({ok:true,record:await manageInPersonOrder(site.siteId,record.transactionId,payload.action,{lockHeld:true,...(payload.cash===true?{cashActor:displayActor(user)}:{})})},{headers:{'Cache-Control':'no-store'}});
     if(payload.action==='recover_ath'){
@@ -222,16 +227,17 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
         record.reviewRequestId = reviewRequestId;
       }
     } else if (payload.action === "refund") {
-      if(record.paymentProvider === "ath_movil") throw Object.assign(new Error("Manage this ATH Móvil refund in ATH Business. Stripe cannot refund ATH payments."),{status:409});
+      if(record.paymentProvider === "ath_movil") throw Object.assign(new Error("Send this refund from ATH Business and record it here. Stripe cannot refund ATH payments. / Haz este reembolso en ATH Business y regístralo aquí."),{status:409});
       assertStripeWriteAllowed({ requestUrl: req.url });
       if (!record.stripePaymentIntentId || record.paymentStatus !== "paid") throw Object.assign(new Error("This transaction cannot be refunded through Stripe."), { status: 409 });
       const refundMath = refundState({
         amountTotal: record.stripeCents ?? record.amountTotal,
-        refundedAmount: record.refundedAmount,
+        refundedAmount: Number(record.refundedAmount || 0) - manualRefundCents(record),
         requestedAmount: payload.amount ? Math.round(Number(payload.amount) * 100) : null,
       });
-      const { amount, existingRefunded, newRefundedAmount } = refundMath;
-      const fullRefund = refundMath.fullRefund && !record.splitMethod;
+      const { amount, existingRefunded } = refundMath;
+      const newRefundedAmount = refundMath.newRefundedAmount + manualRefundCents(record);
+      const fullRefund = newRefundedAmount >= record.amountTotal;
       const refundReason = String(payload.reason || "").trim().slice(0, 300);
       const params = new URLSearchParams({
         payment_intent: record.stripePaymentIntentId,
@@ -268,30 +274,8 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
         updatedAt: new Date().toISOString(),
       };
 
-      if (fullRefund && record.kind === "order" && !record.inventoryRestoredAt) {
-        const currentSite=await (await import('../lib/client-store.mjs')).getClientSite(site.siteId);
-        const saleId=(await import('../lib/inventory-operations.mjs')).stockOperationId('sale',record.transactionId);
-        const original=await findStockOperation(currentSite,saleId);
-        const restockItems=original?original.deltas.map(delta=>({id:delta.itemId,quantity:-delta.quantityDelta})):record.items;
-        if(restockItems.length&&((record.inventoryProtocol!==1&&!record.inventoryNeedsReview)||original)){
-          const applied=await applyStockOperation(site.siteId,{kind:'refund',referenceId:record.transactionId,items:restockItems,direction:1,reason:'refund'});
-          await projectStockMovements(site.siteId,applied.operation,getStore());
-        }
-        if(record.inventoryProtocol!==1&&record.inventoryNeedsReview) record.inventoryRestockNeedsReview=true;
-        else record.inventoryRestoredAt = new Date().toISOString();
-      }
-
-      if (record.receiptId) {
-        const receipt = await getV3Record(site.siteId, "receipts", record.receiptId);
-        if (receipt) {
-          await putV3Record(site.siteId, "receipts", receipt.receiptId, {
-            ...receipt,
-            paymentStatus: fullRefund ? "refunded" : "partially_refunded",
-            refundedAmount: Number(record.refundedAmount || 0),
-            updatedAt: new Date().toISOString(),
-          });
-        }
-      }
+      if (fullRefund) record = await restockRefund(site.siteId, record, getStore());
+      await refundReceipt(site.siteId, record, fullRefund);
     } else {
       throw Object.assign(new Error("Unsupported transaction action."), { status: 400 });
     }
@@ -307,7 +291,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
     };
     const bookingRow=kind==='bookings'?await getStore().get(commerceKey(site.siteId,kind,payload.transactionId),{type:'json'}):null;
     if(bookingRow)assertCommerceAction(site,membership,bookingRow,payload.action);
-    const dispatch=()=>payload.cash!==true&&!balanceAction&&((kind==='bookings'&&!bookingRow?.balanceAttempt&&bookingRow?.bookingTotalCents==null)||['recover_pos','recover_ath'].includes(payload.action))?run():withBookingLock(getStore(),`locks/commerce/${site.siteId}`,run);
+    const dispatch=()=>payload.action!=='record_refund'&&payload.cash!==true&&!balanceAction&&((kind==='bookings'&&!bookingRow?.balanceAttempt&&bookingRow?.bookingTotalCents==null)||['recover_pos','recover_ath'].includes(payload.action))?run():withBookingLock(getStore(),`locks/commerce/${site.siteId}`,run);
     return bookingRow?.calendarToken?await withBookingLock(getStore(),commerceKey(site.siteId,'booking-change-locks',payload.transactionId),dispatch):await dispatch();
   } catch (error) { return errorResponse(error); }
 };}
