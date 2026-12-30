@@ -520,7 +520,7 @@ export default function Workspace(p) {
                                 <Glass
                                   as="button"
                                   type="button"
-                                  key={tile.id}
+                                  key={tile.id + (tile.target || "")}
                                   flat
                                   tint={tint}
                                   radius={20}
@@ -794,7 +794,8 @@ export default function Workspace(p) {
                       if (p.onNavigate(row.module, row.id) === false) return;
                       notificationDialog.current.close();
                       setDetails(false);
-                      if(!persistent.some(item=>item.id===row.id))setDestination(row);
+                      if(row.target)setDestination({module:row.module,id:row.target});
+                      else if(!persistent.some(item=>item.id===row.id))setDestination(row);
                     }}>
                       <strong>{row.title}</strong><span>{row.description}</span>
                       {!persistent.some(item=>item.id===row.id)&&<time dateTime={row.date}>{new Date(row.date).toLocaleString(locale, {

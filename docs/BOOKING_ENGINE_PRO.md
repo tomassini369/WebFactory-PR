@@ -77,3 +77,11 @@ El Dueño puede preparar el histórico desde Reservaciones → Rendimiento de la
 Costo: se añaden aproximadamente tres escrituras pequeñas de referencia por fecha ocupada en cada escritura de cita/hold, más el bloqueo existente/compartido. Esto cambia lecturas históricas por escrituras derivadas y listados acotados; no se añade proveedor ni plan. En fixture de 1001 citas históricas, la consulta diaria indexada lee dos objetos (estado + cita pertinente), además de los listados de referencias. No es una medición de costo monetario ni de latencia de producción.
 
 Pruebas: backfill parcial no autoriza uso del índice; recuperación por cursor; reprogramación; cancelación; borrado de una referencia canónica; fallo antes de escribir cita; acceso Owner/Employee; aislamiento; 25 holds simultáneos con índice listo; bloqueo compartido de confirmación. Las pruebas distribuidas sobre infraestructura desplegada, hardware físico y entregas reales de proveedores siguen siendo aceptaciones externas, no resultados obtenidos por estos fixtures locales.
+
+## Espacios por llenar · 30 de diciembre de 2026
+
+`GET client-booking-waitlist?openings=1` (solo Dueño, solo lectura) devuelve las citas canceladas futuras cuyo horario sigue disponible y las personas de la lista de espera que pidieron ese día, sucursal y profesional. Comparte con las invitaciones la misma regla de coincidencia y vuelve a consultar la disponibilidad, incluido Google Calendar. Si nadie espera, no lee citas ni calendarios. Devuelve hasta 10 horarios y avisa si hay más.
+
+El portal lo muestra en el inicio, en las notificaciones y al principio de Citas. "Avisar por email" usa la acción `offer` existente: hasta 3 personas a la vez, sin reservar el horario y sin repetir envíos inciertos. Los horarios que se liberan al mover una cita no se incluyen.
+
+Una persona que pidió un servicio que el profesional no ofrece ya no detiene los avisos a las demás.

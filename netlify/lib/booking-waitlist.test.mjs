@@ -62,3 +62,34 @@ test('maintenance resumes tenant pages and preview does not execute scheduled wr
  const values=[...store.rows.values()].map(r=>r.data).filter(r=>r.status==='expired');assert.equal(values.length,55);assert.ok(values.every(r=>r.customer===null));
  await scheduled(new Request('https://preview.invalid'),{deploy:{context:'deploy-preview',published:false}});
 });
+test('a professional without one requested service never stops the rest from being notified',async()=>{
+ const store=memory(),two={...site,catalog:[...site.catalog,{id:'color',active:true,requiresAppointment:true}],employees:[...site.employees,{id:'sam',serviceIds:['color'],locationIds:['one']}]};let sends=0;
+ await joinWaitlist(two,{...input,serviceId:'color',employeeId:'',email:'first@example.invalid'},{store,now});await joinWaitlist(two,input,{store,now});
+ const available=async(_site,serviceId)=>{if(serviceId==='color')throw Object.assign(Error('Service unavailable'),{status:404});return [{start:booking.start}]};
+ await offerWaitlist(two,booking,{store,now,baseUrl:'https://preview.example.invalid',available,send:async()=>{sends++}});assert.equal(sends,1);
+});
+test('openings show free cancelled times with the people waiting, and only read',async()=>{
+ const {waitlistOpenings}=await import('./booking-waitlist.mjs');
+ const store=memory(),add=(id,extra)=>store.setJSON('business-a/bookings/'+id+'.json',{siteId:'business-a',transactionId:id,kind:'booking',...booking,...extra});
+ await joinWaitlist(site,input,{store,now});await joinWaitlist(site,{...input,until:'2028-01-02',name:'Second',email:'second@example.invalid'},{store,now:now+1000});
+ await add('later',{start:'2028-01-03T15:00:00.000Z'});await add('first');await add('same-time');await add('taken',{start:'2028-01-02T16:00:00.000Z'});
+ await add('kept',{status:'confirmed',start:'2028-01-02T17:00:00.000Z'});await add('past',{start:'2027-12-31T15:00:00.000Z'});await add('branch',{locationId:'two',start:'2028-01-02T18:00:00.000Z'});await add('far',{start:'2028-01-20T15:00:00.000Z'});
+ const available=async()=>['2028-01-02T15:00:00.000Z','2028-01-02T17:00:00.000Z','2028-01-02T18:00:00.000Z','2028-01-03T15:00:00.000Z'].map(start=>({start}));
+ const before=JSON.stringify([...store.rows]),read=(extra={})=>waitlistOpenings(site,{store,now:now+2000,available,...extra});
+ const {openings,more}=await read();assert.equal(JSON.stringify([...store.rows]),before);assert.equal(more,false);
+ assert.deepEqual(openings.map(row=>[row.start,row.people.map(person=>person.name)]),[['2028-01-02T15:00:00.000Z',['Synthetic','Second']],['2028-01-03T15:00:00.000Z',['Synthetic']]]);
+ assert.deepEqual([(await read({maximum:1})).openings.length,(await read({maximum:1})).more],[1,true]);
+ await offerWaitlist(site,booking,{store,now:now+2000,baseUrl:'https://preview.example.invalid',available,send:async(_site,mail)=>{if(mail.to.startsWith('second'))throw Error('uncertain')}});
+ const after=(await read()).openings;assert.deepEqual(after[0].people.map(person=>person.notice),['sent','unconfirmed']);assert.equal(after[1].people[0].notice,'other');
+ assert.doesNotMatch(JSON.stringify(after),/invitationHash|consent/);
+ assert.deepEqual(await waitlistOpenings({...site,settings:{}},{store,now,available}),{openings:[],more:false});
+});
+test('without anyone waiting no booking or calendar is read',async()=>{
+ const {waitlistOpenings}=await import('./booking-waitlist.mjs');const store=memory();await store.setJSON('business-a/bookings/x.json',{siteId:'business-a',kind:'booking',...booking});
+ assert.deepEqual(await waitlistOpenings(site,{store,now,available:async()=>assert.fail('not needed')}),{openings:[],more:false});
+});
+test('only the owner reads openings',async()=>{
+ const make=role=>createWaitlistAdminHandler({authorize:async()=>({site:{...site,plan:'premium'},membership:{role}}),getStore:memory,findOpenings:async()=>({openings:[{bookingId:'x'}],more:false})}),request=()=>new Request('https://example.invalid/api?siteId=business-a&openings=1');
+ assert.equal((await make('employee')(request())).status,403);const response=await make('owner')(request());
+ assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal((await response.json()).openings.length,1);
+});

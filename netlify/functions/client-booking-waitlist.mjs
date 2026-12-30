@@ -1,9 +1,9 @@
 import {isBasicMembership} from "../../shared/membership-plans.mjs";
 import {assertSameOrigin,errorResponse,requireSiteCapability} from '../lib/client-auth.mjs';
 import {isBusinessOwner} from '../lib/commercial-access.mjs';
-import {readWaitlistPage,cancelWaitlist,offerWaitlist} from '../lib/booking-waitlist.mjs';
+import {readWaitlistPage,cancelWaitlist,offerWaitlist,waitlistOpenings} from '../lib/booking-waitlist.mjs';
 import {clientCommerceStore,commerceKey} from '../lib/client-store.mjs';
-export function createWaitlistAdminHandler({authorize=requireSiteCapability,getStore=clientCommerceStore}={}){return async req=>{
+export function createWaitlistAdminHandler({authorize=requireSiteCapability,getStore=clientCommerceStore,findOpenings=waitlistOpenings}={}){return async req=>{
  try{
   if(!['GET','POST'].includes(req.method))return new Response(null,{status:405});
   if(req.method==='POST')assertSameOrigin(req);
@@ -12,7 +12,8 @@ export function createWaitlistAdminHandler({authorize=requireSiteCapability,getS
   const {site,membership}=await authorize(siteId,'bookings');if(!isBusinessOwner(membership))throw Object.assign(new Error('Owner access required.'),{status:403});
  if(isBasicMembership(site))throw Object.assign(new Error("Waitlist requires Standard or Premium."),{status:403});
   const store=getStore();let result={};
-  if(req.method==='GET')result=await readWaitlistPage(site,{store,after:new URL(req.url).searchParams.get('after')||''});
+  if(req.method==='GET'&&new URL(req.url).searchParams.get('openings'))result=await findOpenings(site,{store});
+  else if(req.method==='GET')result=await readWaitlistPage(site,{store,after:new URL(req.url).searchParams.get('after')||''});
   else if(input.action==='cancel')await cancelWaitlist(site.siteId,input.id,{store});
   else if(input.action==='offer'){
    if(!/^[a-zA-Z0-9_-]{1,160}$/.test(input.bookingId||''))throw Object.assign(new Error('Invalid booking.'),{status:400});

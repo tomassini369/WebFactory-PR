@@ -21,6 +21,8 @@ export interface Activity {
   date: string;
   noticeDate?: string;
   actionable?: boolean;
+  /** data-notice-id to bring into view on arrival. */
+  target?: string;
 }
 export interface WorkspaceProps {
   noticeScope: string;
