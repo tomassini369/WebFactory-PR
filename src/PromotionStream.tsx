@@ -102,7 +102,7 @@ export default function PromotionStream({es,collection,accountProfile,onProfile,
    {media&&(video?<video muted playsInline preload="metadata" src={media.url+'#t='+(media.coverTime||0.1)}/>:<img loading="lazy" src={media.url} alt=""/>)}
    {video&&<Clapperboard aria-hidden="true" size={18}/>}<span>{post.title}</span></button>
  })}</div>}
- {!rail&&<dialog open={inlineFeed?true:undefined} ref={viewer} className="mp-reader" data-reading={visible?.some(p=>p.id===caption)||undefined} aria-label={es?'Publicaciones':'Posts'} onCancel={e=>{if(expanded){e.preventDefault();if(caption)setCaption('');else collapse()}}}>
+ {!rail&&<dialog open={inlineFeed?true:undefined} ref={viewer} tabIndex={-1} className="mp-reader" data-reading={visible?.some(p=>p.id===caption)||undefined} aria-label={es?'Publicaciones':'Posts'} onCancel={e=>{if(expanded){e.preventDefault();if(caption)setCaption('');else collapse()}}}>
  {expanded&&<button className="mp-return" type="button" onClick={collapse} aria-label={es?'Volver al feed':'Back to feed'}><ArrowLeft aria-hidden="true"/></button>}
  {(inlineFeed||expanded)&&visible?.map(post=><PromotionPost key={post.id} post={post} es={es} full={expanded} reading={caption===post.id} onCaption={()=>{if(caption===post.id){setCaption('');return}if(!expanded)expand(post.id);setCaption(post.id)}} onExpand={expanded?undefined:()=>expand(post.id)} saved={profile?.savedPromotions?.includes(post.id)} liked={profile?.likedPromotions?.includes(post.id)} following={!!post.slug&&profile?.following.includes(post.slug)} onFollow={post.slug?()=>void interact(post.slug!,'follow'):undefined} onLike={()=>void interact(post.id,'like_promotion')} onSave={()=>void interact(post.id,'save_promotion')}/>)}</dialog>}</div>
 }

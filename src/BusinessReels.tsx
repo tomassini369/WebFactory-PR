@@ -50,7 +50,7 @@ function Reel({business:b,items,es,full,onExpand,extra,profile,busy,onFollow,onS
 }
 export default function BusinessReels({entries,itemsOf,extraOf,es,controls}:{entries:DirectoryBusiness[];itemsOf:(b:DirectoryBusiness)=>Item[];extraOf:(b:DirectoryBusiness)=>ReactNode;es:boolean;controls:Controls}){
  const {viewer,expanded,expand,collapse}=usePostReader({inline:true})
- return <div className="mk-directory-feed"><dialog open ref={viewer} className="mp-reader" aria-label={es?'Negocios':'Businesses'} onCancel={e=>{if(expanded){e.preventDefault();collapse()}}}>
+ return <div className="mk-directory-feed"><dialog open ref={viewer} tabIndex={-1} className="mp-reader" aria-label={es?'Negocios':'Businesses'} onCancel={e=>{if(expanded){e.preventDefault();collapse()}}}>
   {expanded&&<button className="mp-return" type="button" onClick={collapse} aria-label={es?'Volver al feed':'Back to feed'}><ArrowLeft aria-hidden="true"/></button>}
   {entries.map(b=><Reel key={b.slug} {...controls} business={b} items={itemsOf(b)} es={es} full={expanded} onExpand={()=>expand(b.slug)} extra={extraOf(b)}/>)}
  </dialog></div>

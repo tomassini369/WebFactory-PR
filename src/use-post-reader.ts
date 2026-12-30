@@ -31,6 +31,8 @@ export function usePostReader({inline,onCollapse}:{inline:boolean;onCollapse?:(p
   if(!panel||open.current)return
   open.current=true
   panel.close();panel.showModal();setExpanded(true)
+  // showModal() focuses the first link, and Safari then draws a box around the business name.
+  panel.focus({preventScroll:true})
   if(!history.state?.[KEY])history.pushState({...history.state,[KEY]:true},'')
   requestAnimationFrame(()=>document.getElementById('post-'+id)?.scrollIntoView({block:'start',behavior:'instant'}))
  }

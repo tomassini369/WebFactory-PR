@@ -32,30 +32,31 @@ html .mk-root.mk-street-page.mk-exploration .mk-discovery-form .mk-filter-apply{
 html .mk-root.mk-street-page.mk-exploration .mk-discovery-form option{background:#0a2a86;color:#fff}
 html .mk-root.mk-street-page.mk-exploration .mk-discovery-form .mk-filter-panel{top:calc(100% + 6px);inset-inline:-4px;padding:14px;border:4px solid #0b1020;border-radius:18px;background:linear-gradient(155deg,#0a37b4,#041a66);box-shadow:0 18px 40px #00081f99}
 html .mk-root.mk-street-page.mk-exploration .mk-discovery-form .mk-more-filters{position:static;border:0;margin:0}
-.mk-street-page.mk-exploration .mk-more-filters>summary>.mk-filters-word{font:inherit;color:inherit}
+.mk-street-page.mk-exploration .mk-more-filters>summary>.mk-filters-word{font:inherit;color:inherit;transform:none!important}
 html .mk-root.mk-street-page.mk-exploration .mk-discovery-form .mk-more-filters>summary{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;min-width:44px;min-height:44px;margin:0;padding:0 12px;border:1px solid #a9ccff8c;border-radius:10px;background:#ffffff1c;color:#fff;font-size:.86rem;font-weight:700;list-style:none}
 .mk-street-page.mk-exploration .mk-more-filters>summary::-webkit-details-marker{display:none}
 .mk-street-page.mk-exploration .mk-more-filters>summary>:is(small,svg:last-child){display:none!important}
 .mk-street-page.mk-exploration .mk-more-filters[data-active-filter]>summary::after{content:"";position:absolute;top:-5px;right:-5px;width:14px;height:14px;border:2px solid #0a3cc0;border-radius:50%;background:#ff8a3c}
-html .mk-root.mk-street-page.mk-exploration .mk-explore-filter-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px}
-html .mk-root.mk-street-page.mk-exploration .mk-explore-filter-row>label select{height:44px;padding:0 18px 0 27px;border:1px solid #a9ccff8c;border-radius:10px;background:#ffffff1c;color:#fff;font-size:.84rem}
-html .mk-root.mk-street-page.mk-exploration .mk-explore-filter-row>label{background:none;border-radius:10px}
-html .mk-root.mk-street-page.mk-exploration .mk-explore-filter-row>label .mk-filter-icon{left:7px}
-html .mk-root.mk-street-page.mk-exploration .mk-explore-filter-row>label .mk-filter-chevron{right:5px}
 html .mk-root.mk-street-page.mk-exploration .mk-filter-panel .mk-filter-selects{gap:8px;margin-bottom:4px}
 html .mk-root.mk-street-page.mk-exploration .mk-filter-panel .mk-filter-selects label{padding:0;border:1px solid #a9ccff8c;border-radius:10px;background:#ffffff1c}
 html .mk-root.mk-street-page.mk-exploration .mk-filter-panel .mk-filter-selects label select{padding-left:30px;background:none;color:#fff}
 html .mk-root.mk-street-page.mk-exploration .mk-filter-panel .mk-filter-selects label .mk-filter-icon{left:8px}
-/* feeds: a single row, with every filter behind one button */
-html .mk-root.mk-street-page.mk-wide-feed .mk-discovery-form.mk-feed-search{grid-template-columns:minmax(0,1fr) auto;padding:6px;border-width:3px;border-radius:16px;box-shadow:none}
-html .mk-root.mk-street-page.mk-wide-feed .mk-discovery-form .mk-more-filters>summary{min-height:48px}
-.mk-street-page.mk-wide-feed .mk-discovery-form>.mk-nearby-controls{grid-column:1/-1;margin:0}
+/* one single row, with every filter behind one button */
+html .mk-root.mk-street-page.mk-exploration .mk-discovery-form.mk-feed-search{grid-template-columns:minmax(0,1fr) auto;padding:6px;border-width:3px;border-radius:16px;box-shadow:none}
+html .mk-root.mk-street-page.mk-exploration .mk-discovery-form .mk-more-filters>summary{min-height:48px;min-width:48px}
+.mk-street-page.mk-exploration .mk-discovery-form>.mk-nearby-controls{grid-column:1/-1;margin:0}
+html .mk-root.mk-exploration .mk-explore-header .mk-feed-search .mk-filter-panel{gap:12px;max-height:var(--mk-filter-room,60dvh)}
+html .mk-root.mk-exploration .mk-feed-search .mk-filter-panel .mk-filter-selects{grid-template-columns:minmax(0,1fr);margin:0}
+html .mk-root.mk-exploration .mk-filter-panel .mk-filter-chevron{color:#fff}
+html .mk-root.mk-exploration .mk-filter-panel .wf-service-modes{display:grid;grid-template-columns:repeat(4,auto);gap:0;padding:3px;border:1px solid #a9ccff8c;border-radius:12px;background:#ffffff14;overflow:visible}
+html .mk-root.mk-exploration .mk-filter-panel .wf-service-modes button{min-width:0;min-height:44px;padding:0 6px;border:0;border-radius:9px;background:none;color:#fff;font:inherit;font-size:.82rem;font-weight:700;white-space:nowrap;box-shadow:none;cursor:pointer}
+html .mk-root.mk-exploration .mk-filter-panel .wf-service-modes button[aria-pressed=true]{background:#fff;color:#0a2a86}
 html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0;padding-top:0}
 
 /* ── header ── */
 .mk-street-page.mk-exploration .mk-explore-scene{grid-column:1/-1;min-width:0;margin-inline:calc(50% - 50vw)}
 @media(min-width:768px){
- html .mk-root.mk-street-page.mk-exploration .mk-header-inner{width:min(100% - 40px,1160px);grid-template-columns:auto 44px minmax(0,1fr) auto 44px;gap:8px 12px;padding-block:8px 12px}
+ html .mk-root.mk-street-page.mk-exploration:not(.mk-ficha) .mk-header-inner{width:min(100% - 40px,1160px);grid-template-columns:auto 44px minmax(0,1fr) auto 44px;gap:8px 12px;padding-block:8px 12px}
  .mk-root.mk-street-page.mk-exploration .mk-branded-explore .mk-brand{grid-column:1;grid-row:1}
  .mk-root.mk-street-page.mk-exploration .mk-branded-explore .mk-explore-back{grid-column:2;grid-row:1;margin:0;align-self:center}
  .mk-root.mk-street-page.mk-exploration .mk-branded-explore .mk-explore-tabs-slot{grid-column:3;grid-row:1;border:0;justify-self:start}
@@ -67,22 +68,19 @@ html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0
  .mk-street-page.mk-exploration .mk-explore-scene{grid-row:2}
  .mk-street-page.mk-exploration .mk-explore-scene .cf{--m:10px;--b:104px;height:146px}
  .mk-street-page.mk-exploration .mk-explore-scene~.mk-explore-search-slot{margin-top:-30px}
- html .mk-root.mk-street-page.mk-exploration .mk-explore-search{grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr)}
- .mk-street-page.mk-exploration .mk-explore-search>.mk-nearby-controls{grid-column:1/-1;margin:0}
- html .mk-root.mk-street-page.mk-exploration .mk-discovery-form.mk-explore-search :is(select,summary){min-height:48px}
  html .mk-root.mk-street-page.mk-exploration:not(.mk-wide-feed) .mk-feed-home{width:min(100% - 40px,1160px)}
 }
 /* a phone on its side: one short row, and the results scroll the whole page */
 @media(min-width:768px) and (max-height:500px){
- .mk-street-page.mk-exploration :is(.mk-explore-scene,.mk-brand,.mk-explore-login){display:none!important}
+ .mk-street-page.mk-exploration:not(.mk-ficha) :is(.mk-explore-scene,.mk-brand,.mk-explore-login){display:none!important}
  .mk-root.mk-street-page.mk-exploration>.mk-header{position:static}
- html .mk-root.mk-street-page.mk-exploration .mk-header-inner{padding-block:6px}
+ html .mk-root.mk-street-page.mk-exploration:not(.mk-ficha) .mk-header-inner{padding-block:6px}
  .mk-street-page.mk-exploration .mk-explore-scene~.mk-explore-search-slot{margin-top:0}
- html .mk-root.mk-street-page.mk-wide-feed .mk-header-inner{grid-template-columns:44px auto minmax(0,1fr) 44px}
- .mk-root.mk-street-page.mk-wide-feed .mk-branded-explore .mk-explore-back{grid-column:1}
- .mk-root.mk-street-page.mk-wide-feed .mk-branded-explore .mk-explore-tabs-slot{grid-column:2}
- .mk-root.mk-street-page.mk-wide-feed .mk-branded-explore .mk-explore-search-slot{grid-column:3;grid-row:1}
- .mk-root.mk-street-page.mk-wide-feed .mk-branded-explore .wf-public-menu{grid-column:4}
+ html .mk-root.mk-street-page.mk-exploration:not(.mk-ficha) .mk-header-inner{grid-template-columns:44px auto minmax(0,1fr) 44px}
+ .mk-root.mk-street-page.mk-exploration:not(.mk-ficha) .mk-branded-explore .mk-explore-back{grid-column:1}
+ .mk-root.mk-street-page.mk-exploration:not(.mk-ficha) .mk-branded-explore .mk-explore-tabs-slot{grid-column:2}
+ .mk-root.mk-street-page.mk-exploration:not(.mk-ficha) .mk-branded-explore .mk-explore-search-slot{grid-column:3;grid-row:1}
+ .mk-root.mk-street-page.mk-exploration:not(.mk-ficha) .mk-branded-explore .wf-public-menu{grid-column:4}
 }
 @media(max-width:767px){
  .mk-street-page.mk-exploration :is(.mk-explore-tabs-slot,.mk-explore-back){display:none!important}
@@ -103,18 +101,11 @@ html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0
 .mk-street-page.mk-exploration .wf-explore-primary{min-height:46px;padding-inline:15px;border-radius:12px;font-size:.92rem}
 /* the first result is shown big, with its photo on top */
 .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.wf-explore-card{padding:10px;border-radius:18px}
-.mk-extras h2{margin:26px 0 12px;font-size:1.15rem;font-weight:800;letter-spacing:-.02em;line-height:1.15}
-.mk-vitrinas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-.mk-vitrinas button{display:flex;flex-direction:column;align-items:center;gap:7px;min-height:96px;padding:0 3px 9px;overflow:hidden;border:1px solid var(--mk-line);border-radius:10px;background:var(--mk-surface);color:var(--mk-text);font-family:inherit;font-size:.8125rem;font-weight:700;line-height:1.15;text-align:center;cursor:pointer}
-.mk-vitrinas button::before{content:"";align-self:stretch;flex:none;height:15px;margin-inline:-3px;border-radius:0 0 5px 5px;background:repeating-linear-gradient(90deg,var(--toldo) 0 9px,#fff 9px 18px)}
-.mk-vitrinas svg{flex:none;color:var(--mk-bar-on)}
-.mk-vitrinas button[aria-pressed=true]{outline:3px solid #ff8a3c;outline-offset:-1px}
 .mk-extras-crear{margin-top:26px;padding:17px;border:4px solid #0b1020;border-radius:18px;color:#fff;background:radial-gradient(90% 60% at 18% 112%,#1f9dffb8,#0000 70%),radial-gradient(60% 34% at 96% 108%,#ff8a3c8f,#0000 72%),linear-gradient(150deg,#06217a,#0a3cc0 60%,#052a93)}
 .mk-extras-crear h2{margin:0 0 5px;font-size:1.4rem}.mk-extras-crear p{max-width:44ch;margin:0;line-height:1.4}
 .mk-extras-crear a{display:flex;align-items:center;justify-content:center;gap:9px;max-width:420px;min-height:48px;margin-top:14px;border-radius:12px;background:#fff;color:#0a2a86;font-weight:800}
-.mk-extras :is(a,button):focus-visible{outline:3px solid var(--mk-focus);outline-offset:3px}
+.mk-extras-crear a:focus-visible{outline:3px solid var(--mk-focus);outline-offset:3px}
 @media(min-width:768px){
- .mk-vitrinas{grid-template-columns:repeat(8,minmax(0,1fr))}
  .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
  .mk-street-page.mk-exploration[data-explore-view=list] .wf-explore-list>.mk-empty{grid-column:1/-1}
  .mk-extras-crear{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:24px;padding:22px 26px}
@@ -138,7 +129,6 @@ html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0
  .mk-street-page.mk-exploration .mk-results-row>p{font-size:1.05rem}
  .mk-street-page.mk-exploration .mk-results-row .wf-explore-switch.factory-view-controls{min-width:176px}
  .mk-street-page.mk-exploration .mk-results-row .wf-explore-switch svg{display:none}}
-@media(max-width:350px){.mk-vitrinas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* On phones the list scrolls with the page: logo and street leave, the search stays. The map keeps the fixed layout. */
 @media(max-width:767px){
  html .mk-root.mk-street-page.mk-explore-viewport[data-explore-view=list]{display:block;height:auto;min-height:100dvh;padding-top:0;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
@@ -147,8 +137,28 @@ html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0
  html .mk-root.mk-street-page.mk-explore-viewport[data-explore-view=list] .mk-feed-home{width:100%;box-sizing:border-box;padding:6px 14px 26px}
  html .mk-root.mk-street-page.mk-explore-viewport[data-explore-view=map]>.mk-bottom-nav{position:static;flex:none}
  html .mk-root.mk-street-page.mk-explore-viewport[data-explore-view=map]{padding-bottom:0}
- .mk-street-page.mk-explore-viewport[data-explore-view=map] .mk-results-row{flex:none;padding:4px 10px}
+ /* the map takes everything between the search and the bar */
+ .mk-street-page.mk-explore-viewport[data-explore-view=map] .wf-explore-route{margin:0}
+ .mk-street-page.mk-explore-viewport[data-explore-view=map] .mk-branded-explore :is(.mk-brand,.mk-explore-login,.wf-public-menu){display:none!important}
 }
+
+/* ── map: List/Map and the controls float on it, small, and nothing else takes room ── */
+.mk-street-page[data-explore-view=map] .wf-explore-results{position:relative}
+.mk-street-page[data-explore-view=map] .mk-results-row{position:absolute;z-index:3;top:10px;left:10px;flex-wrap:wrap;justify-content:flex-start;gap:8px;max-width:calc(100% - 72px);min-height:0;padding:0}
+.mk-street-page[data-explore-view=map] .mk-results-row>p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.mk-street-page[data-explore-view=map] .mk-results-row .wf-explore-switch.factory-view-controls{min-width:184px;box-shadow:0 2px 8px #0004}
+.mk-street-page[data-explore-view=map] .mk-results-row>.wf-service-picker{width:146px;margin:0;padding:0 8px 0 12px;font-size:.875rem;font-weight:700;box-shadow:0 2px 8px #0004}
+.mk-street-page[data-explore-view=map] .wf-directory-map-panel{position:relative}
+.mk-street-page[data-explore-view=map] .wf-map-inline-slot .wf-directory-map-stage{position:relative}
+.mk-street-page[data-explore-view=map] .wf-map-inline-slot .wf-map-tools{top:112px;right:10px;left:auto;flex-direction:column;gap:8px;max-width:none}
+.mk-street-page[data-explore-view=map] .wf-map-inline-slot .wf-map-tools button{justify-content:center;width:46px;height:46px;padding:0}
+.mk-street-page[data-explore-view=map] .wf-map-inline-slot .wf-map-tools button>span{display:none}
+.mk-street-page[data-explore-view=map] .wf-map-inline-slot .wf-map-legend{position:absolute;z-index:2;left:10px;bottom:26px;max-width:calc(100% - 20px);gap:9px;padding:3px 9px 3px 4px;border:1px solid var(--mk-line);border-radius:14px;box-shadow:0 2px 8px #0003;font-size:.75rem}
+.mk-street-page[data-explore-view=map] .wf-map-inline-slot .wf-map-legend i{width:20px;height:20px}
+.mk-street-page[data-explore-view=map] .wf-map-inline-slot .wf-coverage-badge{inset:auto auto 26px 10px;transform:none}
+html:not([data-wf-theme=light]) .mk-street-page[data-explore-view=map] .wf-map-gps svg{color:#7cc6ff}
+@media(min-width:768px){.mk-street-page[data-explore-view=map] .wf-map-inline-slot .wf-directory-map-box{height:max(300px,calc(100dvh - var(--mk-header-height,150px) - 40px))}
+ .mk-street-page[data-explore-view=map] .wf-directory-map-panel>.wf-map-selected{position:absolute;z-index:3;right:10px;bottom:30px;width:min(440px,calc(100% - 20px));margin:0;border-radius:16px;box-shadow:0 6px 22px #0005}}
 
 /* ── feeds: one publication per screen, header and bar always visible ── */
 body:has(.mk-street-page.mk-wide-feed){padding-bottom:0;overflow:hidden}

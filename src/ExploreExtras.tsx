@@ -1,19 +1,9 @@
-import {ArrowRight,Car,HeartPulse,PawPrint,Scissors,ShoppingBag,Sparkles,Utensils,Wrench} from 'lucide-react'
+import {ArrowRight} from 'lucide-react'
 import CalleFranja from './calle-boricua/CalleFranja'
-import {marketplaceCategories} from './marketplace-model'
 
-const look={barberias:[Scissors,'#d8374a'],belleza:[Sparkles,'#e0679a'],comida:[Utensils,'#f0a51e'],tiendas:[ShoppingBag,'#1f9d8b'],bienestar:[HeartPulse,'#2f6fdc'],servicios:[Wrench,'#ee7637'],talleres:[Car,'#1b4fa8'],mascotas:[PawPrint,'#168a72']} as const
-const short={es:{belleza:'Belleza',bienestar:'Bienestar'},en:{belleza:'Beauty',bienestar:'Wellness'}} as const
-
-/** Below the results: every category as a storefront of the street, and the invitation for owners. */
-export function ExploreExtras({es,selected,onCategory}:{es:boolean;selected:string;onCategory:(id:string)=>void}){
- const lang=es?'es':'en'
- return <div className="mk-extras">
-  <section aria-labelledby="mk-vitrinas"><h2 id="mk-vitrinas">{es?'Busca por categoría':'Browse by category'}</h2>
-   <div className="mk-vitrinas">{marketplaceCategories.map(c=>{const [Icon,color]=look[c.id],on=selected===c.id
-    return <button key={c.id} type="button" aria-pressed={on} style={{'--toldo':color} as React.CSSProperties} onClick={()=>onCategory(on?'':c.id)}><Icon size={23} aria-hidden="true"/>{(short[lang] as Record<string,string>)[c.id]||c[lang]}</button>})}</div></section>
-  <section className="mk-extras-crear" aria-labelledby="mk-extras-crear"><h2 id="mk-extras-crear">{es?'¿Tienes un negocio?':'Have a business?'}</h2><p>{es?'Elige una plantilla y personaliza la página de tu negocio con Factory AI.':'Choose a template and customize your business website with Factory AI.'}</p><a href="/crear">{es?'Crear mi página web':'Create my website'}<ArrowRight size={19} aria-hidden="true"/></a></section>
- </div>
+/** Below the results: the invitation for owners. */
+export function ExploreExtras({es}:{es:boolean}){
+ return <section className="mk-extras-crear" aria-labelledby="mk-extras-crear"><h2 id="mk-extras-crear">{es?'¿Tienes un negocio?':'Have a business?'}</h2><p>{es?'Elige una plantilla y personaliza la página de tu negocio con Factory AI.':'Choose a template and customize your business website with Factory AI.'}</p><a href="/crear">{es?'Crear mi página web':'Create my website'}<ArrowRight size={19} aria-hidden="true"/></a></section>
 }
 
 /** Last stop of each feed, also shown alone when nothing matches. */

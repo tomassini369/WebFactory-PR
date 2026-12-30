@@ -1,0 +1,57 @@
+/* Business profile of the public Marketplace: who they are, how to reach them and what people say. */
+html .mk-root.mk-ficha{padding-bottom:0}
+html .mk-root.mk-ficha .mk-business-page{width:min(100% - 28px,760px);max-width:none;padding-block:4px calc(28px + var(--mk-bottom-nav-height,0px))}
+.mk-ficha .mk-profile-hero{overflow:hidden;border:4px solid #0b1020;border-radius:18px;background:var(--mk-surface);box-shadow:0 8px 20px #0a2a6b30}
+.mk-ficha .mk-profile-image{position:relative;height:clamp(190px,46vw,320px);background:#050b1d}
+.mk-ficha .mk-profile-image>img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 38%}
+.mk-ficha .mk-profile-image[data-photo=false]{height:auto}
+html .mk-root.mk-ficha .mk-profile-image .mk-gallery-open{inset:auto 10px 10px auto;width:auto;height:44px;padding:0 14px;white-space:nowrap;border:1px solid #ffffff59;border-radius:22px;background:#0b1a40d9;color:#fff;font:inherit;font-size:.88rem;font-weight:700}
+html .mk-root.mk-ficha .mk-profile-intro{display:flow-root;padding:0 16px 16px}
+.mk-ficha-logo{position:relative;display:grid;place-items:center;width:84px;height:84px;margin-top:-42px;overflow:hidden;border:4px solid var(--mk-surface);border-radius:50%;background:linear-gradient(145deg,#0a3cc0,#041a66);color:#fff;font-size:1.6rem;font-weight:800}
+.mk-ficha-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+html .mk-root.mk-ficha .mk-profile-intro h1{margin:8px 0 2px;font-size:clamp(1.5rem,6.4vw,2rem);font-weight:800;letter-spacing:-.02em;line-height:1.12;overflow-wrap:anywhere}
+html .mk-root.mk-ficha .mk-ficha-place{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin:0;color:var(--mk-muted);line-height:1.4}
+.mk-ficha-place svg{margin-left:6px;color:var(--mk-bar-on)}
+html .mk-root.mk-ficha .mk-ficha-status{width:fit-content;margin:8px 0 0;padding:4px 11px;border-radius:14px;background:var(--mk-raised);color:var(--mk-text);font-size:.88rem;font-weight:700}
+html .mk-root.mk-ficha .mk-profile-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
+html .mk-root.mk-ficha .mk-profile-actions>:is(.mk-ficha-main,.mk-ficha-message){display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:50px;padding:6px 4px;border:0;border-radius:12px;font:inherit;font-size:clamp(.84rem,3.65vw,1rem);font-weight:800;line-height:1.15;text-align:center;cursor:pointer}
+html .mk-root.mk-ficha .mk-profile-actions>.mk-ficha-main{background:linear-gradient(145deg,#ffb35c,#ff7a2e);color:#2a1000}
+html .mk-root.mk-ficha .mk-profile-actions>.mk-ficha-message{background:#0a3cc0;color:#fff}
+.mk-ficha .mk-profile-actions svg{flex:none}
+html .mk-root.mk-ficha .mk-profile-actions>:is(.mk-business-tools,p){grid-column:1/-1;margin:0}
+html .mk-root.mk-ficha .mk-business-tools{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);margin-top:4px}
+html .mk-root.mk-ficha .mk-business-tools .mk-icon-disc{background:var(--mk-raised);border:1px solid var(--mk-line);color:var(--mk-text);box-shadow:none}
+html .mk-root.mk-ficha .mk-business-tools button[aria-pressed=true] .mk-icon-disc{background:#ff8a3c;border-color:#ff8a3c;color:#2a1000}
+html .mk-root.mk-ficha .mk-profile-body{margin-top:14px;padding:16px;border:1px solid var(--mk-line);border-radius:18px;background:var(--mk-surface)}
+html .mk-root.mk-ficha .mk-profile-body h2{margin:0 0 10px;font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
+html .mk-root.mk-ficha .wf-review-heading h2{margin:0}
+html .mk-root.mk-ficha .mk-ficha-about{max-width:65ch;margin:0 0 12px;color:var(--mk-text);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.mk-ficha-line{display:flex;align-items:flex-start;gap:10px;margin:0 0 10px;line-height:1.4}
+.mk-ficha-line>svg{flex:none;margin-top:1px;color:var(--mk-bar-on)}
+.mk-ficha-line>div{min-width:0;overflow-wrap:anywhere}
+html .mk-root.mk-ficha .mk-ficha-line p{margin:2px 0 0;color:var(--mk-muted)}
+html .mk-root.mk-ficha .mk-location-detail{display:block;padding:12px 0 0;border:0;border-top:1px solid var(--mk-line)}
+.mk-ficha .mk-location-detail+.mk-location-detail{margin-top:14px}
+.mk-ficha-hours{margin-bottom:10px;border:0}
+.mk-ficha-hours summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none}
+.mk-ficha-hours summary::-webkit-details-marker{display:none}
+.mk-ficha-hours summary>svg{flex:none;color:var(--mk-bar-on)}
+.mk-ficha-hours summary>svg:last-child{margin-left:auto;color:inherit}
+.mk-ficha-hours[open] summary>svg:last-child{transform:rotate(180deg)}
+.mk-ficha-hours dl{margin:0;padding:4px 0 6px 30px}
+.mk-ficha-hours dl>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;color:var(--mk-muted)}
+.mk-ficha-hours dl>div[data-today]{color:var(--mk-text);font-weight:800}
+.mk-ficha-hours dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+html .mk-root.mk-ficha .wf-directions-trigger{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:420px;min-height:48px;border:1px solid var(--mk-control);border-radius:12px;background:var(--mk-raised);color:var(--mk-text);font:inherit;font-weight:700;box-shadow:none}
+html .mk-root.mk-ficha .wf-review-login{border:0;border-radius:12px;background:#0a3cc0;color:#fff;box-shadow:none}
+.mk-ficha .wf-review-score .wf-review-stars,.mk-ficha .wf-review-card .wf-review-stars{color:#e58a00}
+html:not([data-wf-theme=light]) .mk-ficha :is(.wf-review-score,.wf-review-card) .wf-review-stars{color:#ffb35c}
+.mk-ficha .wf-review-bar i{background:#ff8a3c}
+.mk-ficha :is(.mk-profile-hero,.mk-profile-body) :is(a,button,summary):focus-visible{outline:3px solid var(--mk-focus);outline-offset:2px}
+@media(max-width:767px){html .mk-root.mk-ficha .mk-business-page{--mk-bottom-nav-height:0px}}
+@media(min-width:768px){
+ html .mk-root.mk-ficha .mk-business-page{width:min(100% - 40px,980px)}
+ html .mk-root.mk-ficha .mk-profile-intro{padding:0 24px 22px}
+ .mk-ficha-logo{width:104px;height:104px;margin-top:-52px}
+ html .mk-root.mk-ficha .mk-profile-body{padding:22px 24px}
+}

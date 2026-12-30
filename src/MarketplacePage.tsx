@@ -2,13 +2,14 @@ import ExploreResults,{ExploreViewSwitch} from './ExploreResults'
 import {useBusinessActions} from './BusinessActions'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import CalleViva from './calle-boricua/CalleViva'
-import MarketplaceSearch,{useMarketplaceAvailability} from './MarketplaceSearch'
+import MarketplaceBottomNav from './MarketplaceBottomNav'
+import MarketplaceSearch,{serviceModes,useMarketplaceAvailability,type ServiceModeFilter} from './MarketplaceSearch'
 import {createPromotionOrder,startFeedAt} from './promotion-order'
 import type {PromotionPostData} from './PromotionPost'
 import {matchesDiscovery} from './marketplace-model'
 import {PromotionFeed} from './OrganicPromotions'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type FormEvent,type MouseEvent} from 'react'
-import {ChevronRight,Compass,MapPin,Store,Tag,Home,UserRound,X} from 'lucide-react'
+import {ChevronRight,MapPin,Store,Tag,X} from 'lucide-react'
 import {AdaptiveLogo} from './theme'
 import {observePortalUser,logout} from './portal-auth'
 import MarketplaceHeader from './MarketplaceHeader'
@@ -40,6 +41,10 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  const [hash,setHash]=useState(()=>location.hash)
  const [organic,setOrganic]=useState<PromotionPostData[]>([]),[posts,setPosts]=useState<PromotionPostData[]>([])
  const [exploreMode,setExploreMode]=useState<"list"|"map">("list")
+ const [serviceMode,setServiceMode]=useState<ServiceModeFilter>('all')
+ // A GPS radius only works with places on the map, so picking a mode turns it off.
+ const chooseMode=(mode:ServiceModeFilter)=>{if(mode!=='all')nearby.clear();setServiceMode(mode)}
+ useEffect(()=>{if(nearby.search)setServiceMode('all')},[nearby.search])
  const [promotionState,setPromotionState]=useState<"loading"|"ready"|"error">("loading"),[promotionAttempt,setPromotionAttempt]=useState(0)
  const [orderBusinesses]=useState(()=>createPromotionOrder())
  const [route,anchor]=hash.slice(1).split('/')
@@ -82,7 +87,7 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  }
  function goHome(event:MouseEvent<HTMLAnchorElement>){
   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return
-  event.preventDefault();history.pushState(history.state,'','/');setHash('');setExploreMode("list");nearby.clear();setFilters(emptyMarketplaceFilters);setDraft(emptyMarketplaceFilters)
+  event.preventDefault();history.pushState(history.state,'','/');setHash('');setExploreMode("list");setServiceMode('all');nearby.clear();setFilters(emptyMarketplaceFilters);setDraft(emptyMarketplaceFilters)
   window.scrollTo({top:0,behavior:'instant'})
   requestAnimationFrame(()=>document.getElementById('mk-title')?.focus({preventScroll:true}))
  }
@@ -98,13 +103,14 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
  const explorePosts=useMemo(()=>posts.filter(p=>p.sponsored&&(!p.ends||p.ends>Date.now())&&matchesCatalog(filters,p.slug,p.catalogItem)&&matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(" ")})),[posts,filters])
  const offersLeft=useMemo(()=>{const eligible=posts.filter(p=>(!p.ends||p.ends>Date.now())&&matchesCatalog(filters,p.slug,p.catalogItem)&&matchesDiscovery(filters,{...p,text:[p.brand,p.title,p.body,p.keywords].join(' ')}));return nearby.search?rankNearby(eligible,nearby.search,p=>promotionLocations(p,entries)).length:eligible.length},[posts,filters,nearby.search,entries])
  const focusedPromotion=route==="promociones"&&Boolean(new URLSearchParams(location.search).get("promo"))
- const search=<MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput} compact={inFeed} explore={explore} nearby={nearby}/>
+ const search=<MarketplaceSearch entries={entries} es={es} draft={draft} setDraft={setDraft} applyFilters={value=>apply(value,false)} submit={submit} queryInput={queryInput} compact={inFeed} explore={explore} nearby={nearby} serviceMode={explore?serviceMode:undefined} onServiceMode={explore?chooseMode:undefined}/>
  const tabs=<nav className="mk-explore-tabs" aria-label={es?'Explorar Marketplace':'Explore Marketplace'}>{[
   {href:'#explorar',active:explore,label:es?'Explorar':'Explore'},
   {href:'#feed-ofertas',active:offers,label:es?'Ofertas':'Offers'},
   {href:'#feed-negocios',active:businesses,label:es?'Negocios':'Businesses'}
  ].map(tab=><a key={tab.href} href={tab.href} aria-current={tab.active?'page':undefined}>{tab.label}</a>)}</nav>
- const filtered=Boolean(marketplaceQuery(filters)||nearby.search),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
+ const mode=explore&&serviceMode!=='all'?serviceModes(es).find(([id])=>id===serviceMode)?.[1]:undefined
+ const filtered=Boolean(marketplaceQuery(filters)||nearby.search||mode),selectedCategory=marketplaceCategories.find(item=>item.id===filters.categoria)
  return <div className={`mk-root mk-street-page${offers||businesses?" mk-wide-feed":""}${inFeed?" mk-exploration":""}${explore&&!focusedPromotion?" mk-explore-viewport":""}`} data-explore-view={explore&&!focusedPromotion?exploreMode:undefined}>
   <a className="mk-skip" href="#marketplace-content" onClick={event=>{if(inFeed){event.preventDefault();document.getElementById('marketplace-content')?.focus({preventScroll:true});document.getElementById('marketplace-content')?.scrollIntoView({block:'start'})}}}>{es?'Ir al contenido':'Skip to content'}</a>
   <MarketplaceHeader signedIn={userId===undefined?null:signedIn} lang={lang} setLang={setLang} onSignOut={()=>void signOut()} busy={signingOut} discovery={inFeed?{search,backHref:'/',onBack:goHome,tabs,scene:explore&&!focusedPromotion&&exploreMode==='list'?<CalleFranja/>:undefined,branded:inFeed}:undefined}/>{signOutError&&<p role="alert">{es?'No se pudo cerrar sesión. Intenta nuevamente.':'Could not sign out. Try again.'}</p>}
@@ -116,12 +122,12 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
     </div></section>}
    <div className="mk-shell mk-main-content mk-feed-home">
     {inFeed&&<h1 className="mk-sr-only" id="mk-explore-title" tabIndex={-1}>{es?'Explorar Marketplace':'Explore Marketplace'}</h1>}
-    {inFeed&&filtered&&<div className="mk-applied"><div aria-label={es?'Selección actual':'Current selection'}>{filters.q&&<span>“{filters.q}”</span>}{filters.municipio&&<span><MapPin size={16}/>{filters.municipio}</span>}{selectedCategory&&<span>{selectedCategory[lang]}</span>}{priceRangeLabel(filters,es)&&<span>{priceRangeLabel(filters,es)}</span>}</div><button type="button" onClick={()=>{nearby.clear();apply(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}><X size={17}/>{es?'Limpiar filtros':'Clear filters'}</button></div>}
+    {inFeed&&filtered&&<div className="mk-applied"><div aria-label={es?'Selección actual':'Current selection'}>{filters.q&&<span>“{filters.q}”</span>}{filters.municipio&&<span><MapPin size={16}/>{filters.municipio}</span>}{selectedCategory&&<span>{selectedCategory[lang]}</span>}{priceRangeLabel(filters,es)&&<span>{priceRangeLabel(filters,es)}</span>}{mode&&<span>{mode}</span>}</div><button type="button" onClick={()=>{nearby.clear();setServiceMode('all');apply(emptyMarketplaceFilters,false);requestAnimationFrame(()=>queryInput.current?.focus())}}><X size={17}/>{es?'Limpiar filtros':'Clear filters'}</button></div>}
     {inFeed&&<section id="promociones" hidden={businesses||(explore&&!focusedPromotion)} className="mk-promotions" aria-labelledby="mk-promotions-title">
      <div className={offers?"mk-sr-only":"mk-section-heading"}><h2 id="mk-promotions-title">{offers?(es?'Ofertas':'Offers'):(es?'Patrocinados':'Sponsored')}</h2>{!offers&&<a href="#feed-ofertas" aria-label={es?'Ver ofertas':'View offers'}><ChevronRight/></a>}</div>
      {availability.available?<PromotionFeed es={es} filters={filters} nearby={nearby.search} directory={entries} key={promotionAttempt} layout={offers?'offers':explore&&!focusedPromotion?'data':'rail'} selected={offers?selected:undefined} onOrganic={setOrganic} onPosts={setPosts} onAvailability={setPromotionState}/>:availability.notice}
     </section>}
-    {explore&&!focusedPromotion&&<section className="wf-explore-route" aria-label={es?"Explorar negocios y ofertas":"Explore businesses and offers"}>{loading?<MarketplaceSkeleton label={es?"Cargando negocios…":"Loading businesses…"}/>:error?<div role="alert"><p>{es?"No se pudo cargar el directorio":"The directory could not load"}</p><button type="button" onClick={()=>setAttempt(a=>a+1)}>{es?"Reintentar":"Retry"}</button></div>:availability.available?<><ExploreResults entries={visible} posts={explorePosts} lang={lang} filters={filters} mode={exploreMode} nearby={nearby.search} nearbyControl={{...nearby,request:()=>{apply({...filters,municipio:''},false);nearby.request()}}} directory={entries} switcher={<ExploreViewSwitch mode={exploreMode} onMode={setExploreMode} lang={lang}/>}/>{promotionState==="loading"&&<p role="status">{es?"Cargando patrocinados…":"Loading sponsored listings…"}</p>}{promotionState==="error"&&<p role="status">{es?"No se pudieron actualizar los patrocinados.":"Could not refresh sponsored listings."} <button type="button" onClick={()=>{setPromotionState("loading");setPromotionAttempt(a=>a+1)}}>{es?"Reintentar":"Retry"}</button></p>}</>:availability.notice}{truncated&&<p role="note">{es?"Se muestra una selección limitada del directorio.":"A limited directory selection is shown."}</p>}{exploreMode==='list'&&<ExploreExtras es={es} selected={filters.categoria} onCategory={categoria=>apply({...filters,categoria,item:undefined,date:undefined})}/>}</section>}
+    {explore&&!focusedPromotion&&<section className="wf-explore-route" aria-label={es?"Explorar negocios y ofertas":"Explore businesses and offers"}>{loading?<MarketplaceSkeleton label={es?"Cargando negocios…":"Loading businesses…"}/>:error?<div role="alert"><p>{es?"No se pudo cargar el directorio":"The directory could not load"}</p><button type="button" onClick={()=>setAttempt(a=>a+1)}>{es?"Reintentar":"Retry"}</button></div>:availability.available?<><ExploreResults entries={visible} posts={explorePosts} lang={lang} filters={filters} mode={exploreMode} serviceMode={serviceMode} nearby={nearby.search} nearbyControl={{...nearby,request:()=>{apply({...filters,municipio:''},false);nearby.request()}}} directory={entries} switcher={<ExploreViewSwitch mode={exploreMode} onMode={setExploreMode} lang={lang}/>}/>{promotionState==="loading"&&<p role="status">{es?"Cargando patrocinados…":"Loading sponsored listings…"}</p>}{promotionState==="error"&&<p role="status">{es?"No se pudieron actualizar los patrocinados.":"Could not refresh sponsored listings."} <button type="button" onClick={()=>{setPromotionState("loading");setPromotionAttempt(a=>a+1)}}>{es?"Reintentar":"Retry"}</button></p>}</>:availability.notice}{truncated&&<p role="note">{es?"Se muestra una selección limitada del directorio.":"A limited directory selection is shown."}</p>}{exploreMode==='list'&&<ExploreExtras es={es}/>}</section>}
     {offers&&availability.available&&promotionState==='ready'&&<FeedEnd es={es} offers empty={!offersLeft} filtered={filtered} onClear={clearFeed}/>}
     {businesses&&<section className="mk-featured" aria-labelledby="descubrir"><h2 id="descubrir" className="mk-sr-only" tabIndex={-1}>{es?'Negocios':'Businesses'}</h2>
     {notice&&<p role="status" className="mk-feed-note">{notice}</p>}
@@ -133,12 +139,6 @@ export default function MarketplacePage({lang,setLang,onReady}:{onReady?:()=>voi
    </div></main>
   {!inFeed&&<CalleViva es={es}/>}
   <footer hidden={inFeed} className="mk-shell mk-footer"><div><a href="/" className="mk-footer-logo"><AdaptiveLogo alt="WebFactory PR"/></a><p>{es?'Conecta con lo que se hace aquí.':'Connect with what is made here.'}</p><small>© 2026 WebFactory PR</small></div><nav aria-label={es?'Información y enlaces':'Information and links'}><a href="/crear">{es?'Crear mi página':'Create my website'}</a><a href="/client-admin">{es?'Portal del negocio':'Business portal'}</a><a href="/privacy">{es?'Privacidad':'Privacy'}</a><a href="/terms">{es?'Términos':'Terms'}</a><a href="/refund-policy">{es?'Reembolsos':'Refunds'}</a><a href="/copyright">{es?'Copyright y reclamaciones':'Copyright complaints'}</a><a href="mailto:info@webfactorypr.com">info@webfactorypr.com</a><FeedbackPreferences lang={lang}/></nav></footer>
-  <nav ref={bottomNav} className="mk-bottom-nav" data-items={signedIn?5:4} aria-label={es?'Navegación móvil':'Mobile navigation'}>
-   <a href="#marketplace-content" onClick={goHome} aria-current={!inFeed?'page':undefined}><Home size={21} aria-hidden="true"/>{es?'Inicio':'Home'}</a>
-   <a href="#explorar" aria-current={explore?'page':undefined}><Compass size={21} aria-hidden="true"/>{es?'Explorar':'Explore'}</a>
-   <a href="#feed-ofertas" aria-current={offers?'page':undefined}><Tag size={21} aria-hidden="true"/>{es?'Ofertas':'Offers'}</a>
-   <a href="#feed-negocios" aria-current={businesses?'page':undefined}><Store size={21} aria-hidden="true"/>{es?'Negocios':'Businesses'}</a>
-   {signedIn&&<a href="/cuenta#mi-perfil"><UserRound size={21} aria-hidden="true"/>{es?'Mi perfil':'My profile'}</a>}
-  </nav>
+  <MarketplaceBottomNav navRef={bottomNav} es={es} signedIn={signedIn} current={explore?'explore':offers?'offers':businesses?'businesses':'home'} onHome={goHome}/>
  </div>
 }

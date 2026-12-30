@@ -59,10 +59,18 @@ try{
    const search=await page.locator('.mk-discovery-form').boundingBox();assert(search.y>=0&&search.y<60,'The search stays while the list scrolls '+search.y);await shot('explorar-abajo')
    assert.equal(await nav.evaluate(e=>Math.round(e.getBoundingClientRect().bottom)),height)
   }
-  const windows=page.locator('.mk-vitrinas button');assert.equal(await windows.count(),8)
+  // One search bar: categories as storefronts, service modes and town are inside Filters and nowhere else.
+  const windows=page.locator('.mk-filter-panel .mk-vitrinas button'),filters=page.locator('.mk-more-filters>summary');assert.equal(await windows.count(),8);assert.equal(await page.locator('.mk-vitrinas').count(),1);assert.equal(await windows.first().isVisible(),false)
+  assert.equal(await page.locator('.wf-service-modes').isVisible(),false)
+  await filters.click();await windows.nth(7).waitFor();await settle()
+  {const panel=await page.locator('.mk-filter-panel').boundingBox(),bar=phone?(await nav.boundingBox()).y:height;assert(panel.y>=0&&panel.x>=0&&panel.x+panel.width<=width+1&&panel.y+panel.height<=bar+1,'Filters fit above the bar '+JSON.stringify(panel))}
+  for(const control of await page.locator('.mk-filter-panel :is(button,select)').all())assert((await control.boundingBox()).height>=44)
+  await noOverflow('explore filters');await shot('explorar-filtros')
+  await page.locator('.wf-service-modes button').nth(3).click();await page.waitForFunction(()=>!document.querySelector('.wf-explore-card'));assert.equal(await page.locator('.mk-more-filters').getAttribute('data-active-filter'),'true')
+  await page.locator('.wf-service-modes button').first().click();await cards.nth(3).waitFor()
   await windows.nth(3).click();await page.waitForFunction(()=>new URLSearchParams(location.search).get('categoria')==='tiendas')
   await page.waitForFunction(()=>document.querySelectorAll('.wf-explore-card').length===1);assert.equal(await windows.nth(3).getAttribute('aria-pressed'),'true')
-  await windows.nth(3).click();await cards.nth(3).waitFor()
+  await windows.nth(3).click();await cards.nth(3).waitFor();await page.keyboard.press('Escape');assert.equal(await windows.first().isVisible(),false)
 
   // ── Businesses: one per screen ──
   await go('feed-negocios');const reels=page.locator('.mk-reel');await reels.nth(2).waitFor();await settle()
@@ -83,6 +91,7 @@ try{
   // Tap: full screen without the bar; the arrow returns to the same publication.
   await show('fixture-a');await tapPhoto(first)
   const full=page.locator('.mp-reader:modal');await full.waitFor();await settle()
+  assert.equal(await full.evaluate(e=>e===document.activeElement&&getComputedStyle(e).outlineStyle==='none'),true,'No box around the business name')
   const box=await first.boundingBox();assert(Math.abs(box.width-width)<2&&Math.abs(box.height-height)<2,'The publication covers the whole screen '+JSON.stringify(box))
   assert.equal(await page.evaluate(()=>Boolean(document.elementFromPoint(innerWidth/2,innerHeight-8)?.closest('.mk-bottom-nav'))),false,'The bar is not on top of the full screen')
   const back=full.getByRole('button',{name:t('Volver al feed','Back to feed')});const arrow=await back.boundingBox();assert(arrow.width>=44&&arrow.height>=44&&arrow.x<40&&arrow.y<60)
@@ -117,7 +126,7 @@ try{
   const none=page.locator('.mk-feed-end[data-empty]');await none.waitFor();assert.equal(new URL(page.url()).hash,'#feed-ofertas');await shot('sin-resultados')
   await none.getByRole('button',{name:t('Quitar filtros','Clear filters')}).click();await promo.waitFor()
   await page.locator('.mk-more-filters>summary').click();const panel=await page.locator('.mk-filter-panel').boundingBox();assert(panel.x>=0&&panel.x+panel.width<=width+1&&panel.y+panel.height<=height+1,'Filters fit the screen');await shot('filtros')
-  await page.locator('.mk-filter-panel select[name=categoria]').selectOption('tiendas');await promo.waitFor({state:'detached'});assert.equal(await page.locator('.mk-more-filters').getAttribute('data-active-filter'),'true')
+  await page.locator('.mk-filter-panel [data-category=tiendas]').click();await promo.waitFor({state:'detached'});assert.equal(await page.locator('.mk-more-filters').getAttribute('data-active-filter'),'true')
   assert.deepEqual(errors,[]);assert.equal(posts.some(body=>/like_promotion|save_promotion|follow/.test(body)),false);assert(order.length===3)
   await context.close();console.log('PASS feeds, full screen, video, back and explore',width,lang,theme)
  }

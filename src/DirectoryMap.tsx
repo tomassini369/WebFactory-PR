@@ -48,7 +48,8 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
  const currentPins=useRef(pins);currentPins.current=pins
  const gps=nearbyControl?.search||null,gpsKey=gps?JSON.stringify([gps.point.lat,gps.point.lng,gps.radius]):''
  const currentGps=useRef(gps);currentGps.current=gps
- const activePin=pins.find(p=>p.key===selected)||pins[0]
+ // The map keeps the whole space until somebody touches a place.
+ const activePin=pins.find(p=>p.key===selected)
  const routeTarget=selected&&activePin?.key===selected?activePin:null
  const itinerary=useMemo(()=>gps&&routeTarget&&routeTarget.location.point?routeItinerary(gps.point,routeTarget.location.point):null,[gps?.point.lat,gps?.point.lng,routeTarget?.key,routeTarget?.lat,routeTarget?.lng])
  const currentRoute=useRef(itinerary);currentRoute.current=itinerary
@@ -84,7 +85,11 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
     const bounds=new lib.LngLatBounds()
     groups.forEach(pin=>bounds.extend([pin.lng,pin.lat]))
     if(groups.length===1)current.jumpTo({center:[groups[0].lng,groups[0].lat],zoom:13})
-    else if(groups.length>1)current.fitBounds(bounds,{padding:padding(),maxZoom:14,duration:0})
+    else if(groups.length>1){
+     // Tall photo pins hang above their point, under List/Map and beside the control column.
+     const pad=padding(),top=Math.min(124,Math.floor(target.clientHeight*.42)),right=Math.min(88,Math.floor(target.clientWidth/4))
+     current.fitBounds(bounds,{padding:{top,bottom:pad,left:pad,right},maxZoom:14,duration:0})
+    }
     else current.jumpTo({center:[-66.45,18.22],zoom:8})
    }
    function fitGps(){
@@ -191,6 +196,7 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
      }
      for(const [key,marker] of markers)if(!shown.has(key)){marker.remove();markers.delete(key)}
     }
+    current.on('click',event=>{if(!dialog.current?.open&&!(event.originalEvent.target as Element).closest('button'))setSelected(null)})
     current.on('idle',updateMarkers);current.on('moveend',updateMarkers)
     syncGps();syncRoute();setStatus('ready');window.clearTimeout(timeout)
    })
@@ -200,6 +206,13 @@ export default function DirectoryMap({rows,lang,nearby=false,nearbyControl,cover
  useEffect(()=>{setSelected(key=>currentPins.current.some(pin=>pin.key===key)?key:null);runtime.current?.refreshPins()},[dataKey])
  useEffect(()=>{setSelected(null);setRoutePanel(false);setTerminal(null);runtime.current?.syncGps()},[gpsKey])
  useEffect(()=>{runtime.current?.syncRoute()},[itinerary])
+ // The card takes the bottom of the map: bring the chosen place back to the middle of what is left.
+ useEffect(()=>{
+  const map=runtime.current?.map
+  if(!map||!routeTarget||expanded||gpsKey)return
+  const frame=requestAnimationFrame(()=>{map.resize();map.easeTo({center:[routeTarget.lng,routeTarget.lat],offset:[0,50],duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:350})})
+  return()=>cancelAnimationFrame(frame)
+ },[selected,expanded])
  useLayoutEffect(()=>{const frame=requestAnimationFrame(()=>runtime.current?.resize());return()=>cancelAnimationFrame(frame)},[expanded,routePanel,terminal,selected])
  const towns=coverage?.serviceMunicipalities||[]
  const areaKey=JSON.stringify([coverage?.key,coverage?.serviceMode,towns])

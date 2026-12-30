@@ -1,0 +1,18 @@
+/* Categories as storefronts, inside the Filters panel. */
+.mk-vitrinas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.mk-root .mk-vitrinas button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;min-height:78px;margin:0;padding:0 2px 8px;overflow:hidden;border:0;border-radius:10px;background:#fff;color:#0c2036;font-family:inherit;font-size:.78rem;font-weight:700;line-height:1.15;text-align:center;cursor:pointer}
+.mk-vitrinas button::before{content:"";align-self:stretch;flex:none;height:14px;margin-inline:-2px;border-radius:0 0 5px 5px;background:repeating-linear-gradient(90deg,var(--toldo) 0 9px,#fff 9px 18px);box-shadow:0 2px 3px #0002;transform-origin:top}
+.mk-vitrinas svg{flex:none;color:#0b4fc4}
+.mk-root .mk-vitrinas button[aria-pressed=true]{background:linear-gradient(145deg,#ffb35c,#ff7a2e);color:#2a1000;box-shadow:0 0 0 3px #fff}
+.mk-vitrinas button[aria-pressed=true] svg{color:#2a1000}
+.mk-root .mk-vitrinas button:focus-visible{outline:3px solid #ffb35c;outline-offset:2px}
+@media(min-width:700px){.mk-vitrinas{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:350px){.mk-root .mk-vitrinas button{font-size:.7rem}.mk-vitrinas{gap:5px}}
+@media(prefers-reduced-motion:no-preference){
+ details[open] .mk-vitrinas button::before{animation:mk-toldo .45s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i)*40ms)}
+ .mk-vitrinas button[aria-pressed=true] svg{animation:mk-elegida .5s cubic-bezier(.3,1.6,.5,1)}
+ .mk-vitrinas button:active{scale:.96}
+}
+@keyframes mk-toldo{from{transform:scaleY(0)}}
+@keyframes mk-elegida{40%{transform:translateY(-4px) scale(1.18) rotate(-8deg)}}
+@media(forced-colors:active){.mk-root .mk-vitrinas button{border:1px solid ButtonText}.mk-root .mk-vitrinas button[aria-pressed=true]{border:3px solid Highlight}}

@@ -13,6 +13,9 @@ const widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',')
 const artifact='/tmp/webfactory-marketplace-qa';await mkdir(artifact,{recursive:true})
 const noOverflow=async page=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Marketplace has horizontal page overflow')
 // Phones go home from the bottom bar; wide screens keep the arrow of the header.
+// Explore keeps every selector behind the Filters button.
+const inFilters=async(page,choose)=>{const box=page.locator('.mk-more-filters');if(await box.getAttribute('open')===null)await box.locator('summary').click();await choose(page.locator('.mk-filter-panel'));await page.keyboard.press('Escape');await page.locator('.mk-filter-panel').waitFor({state:'hidden'})}
+const chooseTown=(page,value)=>inFilters(page,panel=>panel.locator('select[name=municipio]').selectOption(value))
 const goBackHome=(page,width)=>page.locator(width<768?'.mk-bottom-nav a[href="#marketplace-content"]':'.mk-explore-back').click()
 async function checkDiscoveryFocus(page){
  const query=page.locator('.mk-discovery-form input[type=search]')
@@ -172,6 +175,10 @@ try{
      assert(attrib&&attrib.x>=bounds.x-1&&attrib.x+attrib.width<=bounds.x+bounds.width+1&&attrib.y+attrib.height<=bounds.y+bounds.height+1,'Attribution stays inside the canvas')
     }
     await checkMapEdges()
+    assert.equal(await map.locator('.wf-map-selected').count(),0,'The map keeps the whole space until a place is touched')
+    for(const control of await map.locator('.wf-map-tools button,.maplibregl-ctrl-group button').all()){const b=await control.boundingBox();assert(b.width>=44&&b.width<=48&&b.height>=44&&b.height<=48,'Small map controls that are still easy to touch')}
+    {const area=await box.boundingBox();assert(area.height>=844-160,'The map fills the space between the search and the bar '+area.height)}
+    await pin.click();await map.locator('.wf-map-selected').waitFor()
     const inlineCard=await map.locator('.wf-map-selected').boundingBox(),viewport=await page.evaluate(()=>innerHeight)
     assert(inlineCard.y+inlineCard.height<=viewport+1,'The selected card is fully visible without document scrolling')
     assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'Map and card occupy one viewport')
@@ -209,7 +216,7 @@ try{
    const gpsRequests=[];page.on('request',request=>gpsRequests.push(request.url()))
    await page.goto(origin+'/#explorar');await switcher.waitFor()
    assert.equal(await page.evaluate(()=>window.qaGPSCalls),0,'No location request on load')
-   await page.locator('select[name=municipio]').selectOption('__nearby')
+   await chooseTown(page,'__nearby')
    const radius=page.locator('.mk-nearby-controls input[type=range]');await radius.waitFor();assert.equal(await radius.getAttribute('aria-valuetext'),'5 mi');await page.locator('.mk-header[aria-busy=false]').waitFor();assert.equal(await radius.getAttribute('aria-valuetext'),'5 mi','Anonymous session resolution retains GPS')
    await page.locator('.wf-explore-card').filter({hasText:'QA point'}).waitFor()
    assert.equal(await page.locator('.wf-explore-card').count(),1,'5 miles excludes distant and address-only listings')
@@ -218,11 +225,11 @@ try{
    assert.deepEqual(await page.evaluate(()=>window.qaGPSOptions),{enableHighAccuracy:true,maximumAge:0,timeout:15000},'Request a fresh high-accuracy fix with a bounded timeout')
    assert(!page.url().includes('18.4500123')&&!gpsRequests.some(url=>url.includes('18.4500123')||url.includes('-66.1000123')),'Visitor coordinates never appear in requests or URL')
    await mapLabel.click();await map.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor({state:'attached'});assert.equal(await radius.getAttribute('aria-valuetext'),'25 mi','GPS radius persists in map view');await listLabel.click();assert.equal(await radius.getAttribute('aria-valuetext'),'25 mi','GPS radius persists after returning to list')
-   await page.locator('select[name=municipio]').selectOption('Ponce');assert.equal(await radius.count(),0,'Manual municipality disables nearby filtering')
-   await page.evaluate(()=>{window.qaGPSDenied=true});await page.locator('select[name=municipio]').selectOption('__nearby');await page.locator('.mk-nearby-controls [role=status]').filter({hasText:/GPS no autorizado|GPS denied/}).waitFor();assert.equal(await radius.count(),0,'Denied GPS leaves ordinary search usable')
+   await chooseTown(page,'Ponce');assert.equal(await radius.count(),0,'Manual municipality disables nearby filtering')
+   await page.evaluate(()=>{window.qaGPSDenied=true});await chooseTown(page,'__nearby');await page.locator('.mk-nearby-controls [role=status]').filter({hasText:/GPS no autorizado|GPS denied/}).waitFor();assert.equal(await radius.count(),0,'Denied GPS leaves ordinary search usable')
    assert.equal(await page.evaluate(()=>window.qaGPSCalls),2);await noOverflow(page)
    // Map button uses the same GPS filter and replaces a manually selected town, without a second watcher.
-   await page.locator('select[name=municipio]').selectOption('Ponce');await page.evaluate(()=>{window.qaGPSDenied=false})
+   await chooseTown(page,'Ponce');await page.evaluate(()=>{window.qaGPSDenied=false})
    await mapLabel.click();await page.waitForFunction(()=>['ready','gpu','error'].includes(document.querySelector('.wf-directory-map-box')?.dataset.mapStatus))
    if(await map.locator('.wf-directory-map-box').getAttribute('data-map-status')==='ready'){
     const gps=map.locator('.wf-map-gps'),canvas=await map.locator('canvas.maplibregl-canvas').elementHandle();await gps.click();await radius.waitFor();assert.equal(await radius.getAttribute('aria-valuetext'),'5 mi');assert.equal(await page.locator('select[name=municipio]').inputValue(),'__nearby')
@@ -334,8 +341,8 @@ try{
      const branch={id:'qa',name:'Shop',address:'San Juan',municipalities:['San Juan'],point:{lat:18.45,lng:-66.1},mapsUrl:''}
      for(const serviceMode of ['local','hybrid','mobile','online'])entries.push({name:'Test '+serviceMode,slug:'test-'+serviceMode,serviceMode,category:'servicios',locations:['hybrid','local'].includes(serviceMode)?[branch]:[],services:[],galleryUrls:[],municipalities:[],serviceMunicipalities:serviceMode==='online'?(await import('../shared/pr-municipalities.mjs')).municipalities:serviceMode==='local'?[]:area})
      await page.goto("about:blank");await page.goto(origin+"/#explorar");await switcher.waitFor()
-     const modes=page.locator('.wf-service-modes button')
-     await modes.nth(2).click();assert.equal(await page.locator('.wf-explore-card').count(),2)
+     const chooseMode=index=>inFilters(page,panel=>panel.locator('.wf-service-modes button').nth(index).click())
+     await chooseMode(2);assert.equal(await page.locator('.wf-explore-card').count(),2)
      await mapLabel.click();await page.locator('.wf-coverage-badge').waitFor()
      const picker=page.locator('.wf-service-picker')
      await picker.selectOption('test-mobile')
@@ -347,13 +354,13 @@ try{
      await noOverflow(page)
      await page.locator('.wf-map-expand').click();await expanded.waitFor()
      await expanded.locator('.wf-coverage-card').waitFor();await page.keyboard.press('Escape')
-     await modes.nth(3).click();await page.locator('.wf-coverage-card').getByText('Test online').waitFor()
+     await chooseMode(3);await page.locator('.wf-coverage-card').getByText('Test online').waitFor()
      await page.waitForTimeout(400)
      assert.match(await page.locator('.wf-coverage-badge').innerText(),/Puerto Rico/)
-     await modes.nth(1).click()
+     await chooseMode(1)
      await page.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor()
      assert.equal(await page.locator('.wf-coverage-badge').count(),0)
-     await modes.nth(0).click()
+     await chooseMode(0)
      await picker.selectOption('test-hybrid');await page.locator('.wf-coverage-card').waitFor()
      await picker.selectOption('');await page.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor()
     }
@@ -442,7 +449,7 @@ try{
   const query=page.getByRole('searchbox'),municipality=page.locator('select[name="municipio"]')
   await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('select[name=categoria]').selectOption('barberias');assert.equal(await page.locator('.mk-explore-header').count(),0,'Selecting location and category must stay on the landing');assert.equal(new URL(page.url()).search,'');assert.equal(await query.inputValue(),'café & servicio');await page.locator('.mk-search-button').click()
   await page.waitForURL('**/?q=**#explorar');await page.locator('.mk-applied').waitFor({state:width<768?'attached':'visible'})
-  assert.equal(await page.locator('.mk-bottom-nav').isVisible(),width<768,'The bar stays on phones in exploration');assert.equal(await page.locator('.mk-explore-tabs').isVisible(),width>=768,'Tabs replace the bar on wide screens');assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null);assert.equal(await page.locator('.mk-explore-filter-row select[name=categoria]').isVisible(),true);assert.equal(await page.locator('.mk-hero').count(),0,'Exploration replaces the landing');assert.equal(await page.locator('form[role=search]').count(),1,'One active shared search');assert.equal(await page.locator('.mk-explore-header').evaluate(el=>getComputedStyle(el).position),'sticky');assert.equal(await page.locator('.mk-explore-tabs a[aria-current=page]').getAttribute('href'),'#explorar')
+  assert.equal(await page.locator('.mk-bottom-nav').isVisible(),width<768,'The bar stays on phones in exploration');assert.equal(await page.locator('.mk-explore-tabs').isVisible(),width>=768,'Tabs replace the bar on wide screens');assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null);assert.equal(await page.locator('.mk-filter-panel').isVisible(),false,'Only the search shows until Filters opens');assert.equal(await page.locator('.mk-more-filters').getAttribute('data-active-filter'),'true');assert.equal(await page.locator('.mk-vitrinas').count(),1,'One category picker');assert.equal(await page.locator('.mk-hero').count(),0,'Exploration replaces the landing');assert.equal(await page.locator('form[role=search]').count(),1,'One active shared search');assert.equal(await page.locator('.mk-explore-header').evaluate(el=>getComputedStyle(el).position),'sticky');assert.equal(await page.locator('.mk-explore-tabs a[aria-current=page]').getAttribute('href'),'#explorar')
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Rincón');assert.equal(new URL(page.url()).searchParams.get('categoria'),'barberias');assert.match(await page.locator('.mk-applied').innerText(),/café & servicio/)
   if(width<768){
    assert.equal(await page.locator('.mk-applied').isVisible(),false,'Mobile avoids redundant filter chips')
@@ -458,8 +465,8 @@ try{
    await page.evaluate(()=>window.scrollTo(0,400));await page.waitForFunction(()=>{const b=document.querySelector('.mk-explore-header .mk-discovery-form').getBoundingClientRect();return scrollY<150||(b.y>=0&&b.y<60)});await page.evaluate(()=>window.scrollTo(0,0))
   }else await page.getByLabel(lang==='es'?'Selección actual':'Current selection').getByText('Rincón',{exact:true}).waitFor()
   await page.locator('.mk-business-empty').waitFor();await checkDiscoveryFocus(page)
-  await page.locator('.mk-explore-filter-row select[name=categoria]').selectOption('tiendas');assert.equal(new URL(page.url()).searchParams.get('categoria'),'tiendas')
-  assert.equal(await page.locator('.mk-explore-filter-row select[name=categoria]').inputValue(),'tiendas')
+  await page.locator('.mk-more-filters summary').click();await page.locator('.mk-vitrinas [data-category=tiendas]').click();assert.equal(new URL(page.url()).searchParams.get('categoria'),'tiendas')
+  assert.equal(await page.locator('.mk-vitrinas [data-category=tiendas]').getAttribute('aria-pressed'),'true');await page.keyboard.press('Escape');await page.locator('.mk-filter-panel').waitFor({state:'hidden'})
   await noOverflow(page);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.mk-applied').waitFor({state:width<768?'attached':'visible'});assert.equal(await query.inputValue(),'café & servicio');assert.equal(await municipality.inputValue(),'Rincón')
   if(width<768){await page.locator('.mk-more-filters summary').click();await page.locator('.mk-filter-clear').click();await page.locator('.mk-filter-panel').waitFor({state:'hidden'});assert(await page.locator('.mk-more-filters summary').evaluate(el=>el===document.activeElement))}
   else {await page.locator('.mk-applied button').click();await page.waitForFunction(()=>document.querySelector('input[name="q"]')===document.activeElement)}
@@ -554,7 +561,7 @@ try{
   assert.equal(new URL(page.url()).searchParams.get('max'),'25')
   assert(requests.some(params=>params.get('min')==='10'&&params.get('max')==='25'),'Price range reaches public directory API')
   assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null)
-  await page.locator('.mk-more-filters summary').click();await page.locator('select[name=categoria]').selectOption('barberias')
+  await page.locator('.mk-more-filters summary').click();await page.locator('.mk-vitrinas [data-category=barberias]').click()
   assert.equal(new URL(page.url()).searchParams.get('min'),'10')
   const filterRect=await page.locator('.mk-filter-panel').boundingBox(),tabsRect=await page.locator('.mk-bottom-nav').boundingBox()
   assert(filterRect&&tabsRect&&filterRect.y+filterRect.height<=tabsRect.y+1,'Filter overlay never covers the bottom bar')
