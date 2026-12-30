@@ -6,6 +6,9 @@ import {kioskFixture} from './fixtures/kiosk-fixture.mjs';
 import {commerceKey} from '../netlify/lib/client-store.mjs';
 import {createCommerceAdminHandler} from '../netlify/functions/client-commerce-admin.mjs';
 const port=Number(process.env.QA_PORT||5378),server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}}),root=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`,engine=process.env.QA_ENGINE==='webkit'?webkit:chromium;
+// WebKit words a same-origin request dropped by our own reload this way. Only that exact
+// message is expected; a request that really failed still leaves the kiosk without products.
+const cancelledByReload=error=>engine===webkit&&error.message===`/${new URL(root).host}/.netlify/functions/client-kiosk due to access control checks.`
 const browser=await engine.launch({...(engine===chromium?{args:['--no-sandbox'],...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{})}:{}),...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})}),shots='/tmp/webfactory-kiosk-qr';await mkdir(shots,{recursive:true});
 try{
  if(!process.env.QA_ORIGIN && engine===chromium){
@@ -39,7 +42,7 @@ try{
    if(name==='client-asset')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#285fa6"/></svg>'});
    return route.fulfill({contentType:'application/json',body:JSON.stringify(data)})
   });
-  const page=await ctx.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));await page.goto(root+'/kiosk');await page.locator('.kiosk-products').waitFor();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();
+  const page=await ctx.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>{if(!cancelledByReload(e))errors.push(e.message)});await page.goto(root+'/kiosk');await page.locator('.kiosk-products').waitFor();await page.getByRole('button',{name:lang.toUpperCase(),exact:true}).click();
   const buy=async()=>{await page.getByRole('button',{name:t('Añadir Producto QA','Add QA Product'),exact:true}).click();await page.getByLabel(t('Nombre','Name'),{exact:true}).fill('Isolated buyer');await page.getByLabel('Email',{exact:true}).fill('qa@example.invalid');await page.locator('.kiosk-cart button[type=submit],.kiosk-cart form>button').click();await page.locator('.kiosk-result').waitFor()};
   await buy();const qr=page.locator('.kiosk-checkout-qr img');await qr.waitFor();assert.match(await qr.getAttribute('src'),/^data:image\/png;base64,/);assert(await qr.evaluate(img=>img.complete&&img.naturalWidth===512));assert.equal(await page.getByRole('button',{name:t('Nueva orden','New order'),exact:true}).count(),0);assert.equal(cashWrites,0);
   const id=(await f.store.get('pos-kiosk-devices/'+paired.id+'.json')).active.response.transactionId,staff=await ctx.newPage();staff.setDefaultTimeout(15000);staff.on('pageerror',e=>errors.push(e.message));await staff.goto(root+`/client-admin?siteId=${f.site.siteId}&kioskSale=${id}&kind=order`);const panel=staff.locator('.kiosk-cash-confirmation');await panel.waitFor();assert.equal(await panel.evaluate(el=>el.parentElement?.assignedSlot?.name),'priority','Cash confirmation must render in the workspace, above the dashboard stage');

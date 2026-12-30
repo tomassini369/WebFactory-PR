@@ -97,6 +97,9 @@ try{
      const list=page.locator('.ca-panel:has(.wf-record-filters) .ca-transactions')
      await list.locator('[data-notice-id="'+(booking?'appt-2':'id-2')+'"]').waitFor()
      if(booking)await page.locator('.ca-booking-calendar .bp-appointment').nth(2).waitFor()
+     // The agenda reads again once the bookings arrive. Count from when the section
+     // is quiet, so only a filter could add another read.
+     for(let seen=-1;seen!==reads;){seen=reads;await page.waitForTimeout(600)}
      const original=reads
      for(const scope of booking?['.ca-booking-calendar','.ca-panel:has(.ca-transactions)']:['.ca-panel:has(.ca-transactions)']){
        const panel=page.locator(scope),f=panel.locator('.wf-record-filters'),query=f.locator('input')
