@@ -21,7 +21,7 @@
 .wfa-dashboard .metric-row>span {font-size:.875rem;line-height:1.5;}
 .wfa-dashboard .metric-row em,.wfa-dashboard .wfa-sales-track i {background:#285fa6;}
 html[data-wf-theme="dark"] .wfa-dashboard .metric-row em,html[data-wf-theme="dark"] .wfa-dashboard .wfa-sales-track i {background:#78a7e4;}
-.wfa-dashboard .wfa-table-wrap {border:1px solid var(--pg-line);border-radius:12px;}
+
 .wfa-dashboard table th {padding-block:14px;background:var(--pg-soft);font-size:.75rem;letter-spacing:.03em;}
 .wfa-dashboard table td {padding-block:16px;line-height:1.5;}
 .wfa-dashboard table tbody tr:hover {background:var(--pg-soft);}

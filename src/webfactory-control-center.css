@@ -40,10 +40,7 @@ html .wfa-dashboard.wfa-premium .wfa-chart-card:after{display:none}
 html .wfa-dashboard.wfa-premium .wfa-capacity-numbers>div,html .wfa-dashboard.wfa-premium .wfa-empty,html .wfa-dashboard.wfa-premium .wfa-admin-id{border-radius:12px}
 html .wfa-dashboard.wfa-premium .wfa-capacity-numbers>div,html .wfa-dashboard.wfa-premium .wfa-empty{background:var(--wfa-soft)}
 html .wfa-dashboard.wfa-premium .wfa-empty.good{background:#e8f8ef;color:#087443}
-html .wfa-dashboard.wfa-premium .wfa-table-wrap th{font-size:10px;font-weight:650;padding:12px;background:var(--wfa-soft)}
-html .wfa-dashboard.wfa-premium .wfa-table-wrap td{padding:16px 12px;font-size:12px}
-html .wfa-dashboard.wfa-premium .wfa-table-wrap td span{font-size:11px;line-height:1.4}
-html .wfa-dashboard.wfa-premium .wfa-row-actions button{min-height:36px;font-weight:650}
+
 html .wfa-dashboard.wfa-premium .wf-panel-tools{color:var(--wfa-muted);background:var(--wfa-surface);padding-bottom:10px}
 html .wfa-dashboard.wfa-premium .wf-panel-tools button{min-height:32px;font-weight:650;opacity:1;border-color:var(--wfa-line);background:var(--wfa-soft);padding:7px 9px}
 html .wfa-dashboard.wfa-premium :is(button,a,input,select):focus-visible{outline:3px solid #3c86f6;outline-offset:3px}
@@ -88,7 +85,6 @@ html .wfa-dashboard.wfa-premium :is(.wfa-provision input,.wfa-provision select,.
 @media(max-width:560px){.wfa-revenue-metrics article{padding:12px}.wfa-revenue-chart{gap:5px}.wfa-revenue-chart span,.wfa-revenue-chart small{font-size:9px}.wfa-revenue-chart>div{grid-template-rows:36px 100px 20px}}
 @media(max-width:380px){.wfa-revenue-metrics strong{font-size:16px;letter-spacing:-.045em}}
 
-
 /* Phase 2: clearer live-data hierarchy across platform-wide summary and sales. */
 html .wfa-dashboard.wfa-premium .wfa-stats {
   grid-template-columns: minmax(0,1.2fr) repeat(3,minmax(0,1fr));
@@ -114,8 +110,7 @@ html .wfa-dashboard.wfa-premium .wfa-quick-actions button {
 html .wfa-dashboard.wfa-premium .wfa-quick-actions button:hover {
   border-color: color-mix(in srgb,#3c86f6 43%,var(--wfa-line));
 }
-html .wfa-dashboard.wfa-premium .wfa-card header button,
-html .wfa-dashboard.wfa-premium .wfa-row-actions button {
+html .wfa-dashboard.wfa-premium .wfa-card header button {
   min-height: 44px;
 }
 html .wfa-dashboard.wfa-premium .wfa-revenue-metrics article {

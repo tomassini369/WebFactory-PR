@@ -108,10 +108,7 @@ html body #root .gd-root .gd-content .wfa-quick-actions button{display:flex;alig
 .gd-root .gd-content .wfa-stat strong{font-size:28px;font-weight:550}
 .gd-root .gd-content .wfa-top{flex-wrap:wrap}
 .gd-root .gd-content .wf-portal-panel>header{margin-bottom:20px}
-.gd-root .gd-content .wfa-table-wrap{overflow:auto;max-width:100%}
-.gd-root .gd-content .wfa-table-wrap table{min-width:700px;width:100%}
-.gd-root .gd-content .wfa-table-wrap :is(td,th){padding:12px;text-align:left}
-.gd-root .gd-content .wfa-table-wrap td>span{display:block}
+
 .gd-root .gd-content .ca-status{display:inline-flex;align-items:center;min-height:32px;border:1px solid var(--stroke-2);border-radius:999px;background:var(--surface-2);color:var(--text);padding:6px 12px}
 .gd-root .gd-content .wf-panel-tools{position:static;display:block;width:0;height:0;margin:0;padding:0;background:transparent;border:0}
 .gd-root .gd-content .wf-panel-tools>summary{position:absolute;top:16px;right:16px;left:auto;z-index:2;list-style:none}
@@ -171,7 +168,6 @@ html body #root .gd-root .gd-content .ca-payment-status{background:var(--surface
 html body #root .gd-root .gd-content .ca-chatgpt-panel .btn{display:inline-flex;align-items:center;justify-content:center;color:var(--text);background:var(--surface-2);border:1px solid var(--pg-line);border-radius:999px;min-height:44px;padding:10px 16px;font:500 14px/1.35 ui-sans-serif,system-ui;text-decoration:none}
 html body #root .gd-root .gd-content .ca-chatgpt-panel .btn:hover{background:var(--surface-3)}
 
-
 /* Unified six-color appearance, opt-in per dashboard user.
    Existing glass cards, layout, charts and user wallpapers are retained. */
 html body #root .gd-root[data-palette-active=true]{
@@ -225,7 +221,6 @@ html body #root .gd-root .gd-content .gd-palette-choice:focus-visible{outline:3p
  html body #root .gd-root[data-palette-active=true]{--text:#000;--gd-muted:#000;--gd-solid:#fff;--glass-fill:#fff}
  html body #root .gd-root[data-palette-active=true] .gd-shade{display:none}
 }
-
 
 /* Optical glass is rendered by the MIT simple-liquid-glass React component.
    The CSS here only reserves the surface and removes the old blur layer. */

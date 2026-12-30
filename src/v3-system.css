@@ -175,8 +175,7 @@ html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-pay-card,.
 .ca-pos-catalog button:active{transform:scale(.985)}
 .ca-danger-zone{box-shadow:inset 0 0 0 1px rgba(180,35,24,.07),var(--wf-shadow-sm)}
 .wfa-top{align-items:flex-start}
-.wfa-table-wrap{border-radius:14px;overscroll-behavior-inline:contain}
-.wfa-table-wrap table{min-width:800px}
+
 .portal-password-field:focus-within{border-color:var(--wf-blue);box-shadow:0 0 0 3px rgba(60,134,246,.14)}
 
 /* Shared-storefront and payment-link surfaces */
@@ -280,12 +279,10 @@ html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-pay-card,.
   .templates-library{padding-top:25px}
   .template-groups{padding:14px}
   .template-card-art{min-height:210px}
-  .wfa-table-wrap table{min-width:760px}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
-
 
 /* Homepage art direction: match the supplied dark navy commerce-platform reference. */
 .wf-home-header{

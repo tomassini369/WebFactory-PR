@@ -3,8 +3,9 @@ import {clientAccount,clientNeedsAttention,clientPage,clientPlan,trialDaysLeft} 
 import {recordLabel} from './RecordFilters'
 import {portalSearchKey} from './portal-search'
 
-type Row=Parameters<typeof clientAccount>[0]&{siteId:string;slug:string;businessName:string;ownerEmail:string}
+type Row=Parameters<typeof clientAccount>[0]&{siteId:string;slug:string;businessName:string;ownerEmail:string;updatedAt:string}
 type Criteria={query:string;page:string;plan:string;account:string}
+type Order='recent'|'name'|'attention'
 const empty:Criteria={query:'',page:'',plan:'',account:''}
 // Not a saved state: it gathers late payments, ended trials and trials about to end.
 const ATTENTION='attention'
@@ -42,19 +43,23 @@ export function accountLabel(row:Row,es:boolean){
 const read={page:clientPage,plan:(row:Row)=>clientPlan(row),account:(row:Row)=>clientAccount(row)}
 type Field=keyof typeof read
 export function useClientFilters<T extends Row>(rows:T[]){
-  const [criteria,set]=useState(empty)
+  const [criteria,set]=useState(empty),[order,setOrder]=useState<Order>('recent')
   const result=useMemo(()=>{
     const term=portalSearchKey(criteria.query)
     const fits=(row:T,skip?:Field)=>(!term||[row.businessName,row.ownerEmail,row.slug,row.siteId].some(value=>portalSearchKey(value??'').includes(term)))&&
       (Object.keys(read) as Field[]).every(field=>field===skip||!criteria[field]||
         (criteria[field]===ATTENTION?clientNeedsAttention(row):read[field](row)===criteria[field]))
-    return {matches:rows.filter(row=>fits(row)),pool:(field:Field)=>rows.filter(row=>fits(row,field))}
-  },[rows,criteria])
-  return {criteria,set,rows,...result,find:(query:string)=>set({...empty,query}),active:Object.values(criteria).some(value=>value.trim())}
+    // The list arrives with the latest change first, and equal stores keep that order.
+    const matches=rows.filter(row=>fits(row))
+    if(order==='name')matches.sort((a,b)=>a.businessName.localeCompare(b.businessName,'es',{sensitivity:'base'}))
+    if(order==='attention')matches.sort((a,b)=>Number(clientNeedsAttention(b))-Number(clientNeedsAttention(a)))
+    return {matches,pool:(field:Field)=>rows.filter(row=>fits(row,field))}
+  },[rows,criteria,order])
+  return {criteria,set,order,setOrder,rows,...result,find:(query:string)=>set({...empty,query}),active:Object.values(criteria).some(value=>value.trim())}
 }
 
 export function ClientFilters({filters,es,total}:{filters:ReturnType<typeof useClientFilters<Row>>;es:boolean;total:number}){
-  const {criteria,set,rows,matches,pool,active}=filters
+  const {criteria,set,order,setOrder,rows,matches,pool,active}=filters
   const fields:Array<[Field,string,Record<string,[string,string]>]>=[
     ['page',es?'Página':'Page',pages],['plan','Plan',plans],['account',es?'Pago':'Payment',accounts]
   ]
@@ -65,9 +70,9 @@ export function ClientFilters({filters,es,total}:{filters:ReturnType<typeof useC
     </label>
     {fields.map(([field,label,table])=>{
       // Each count follows the other filters, so it says how many would be shown.
-      const near=pool(field),order=Object.keys(table)
+      const near=pool(field),known=Object.keys(table)
       const keys=Array.from(new Set([...rows.map(row=>read[field](row) as string),criteria[field]].filter(key=>key&&key!==ATTENTION)))
-        .sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99))
+        .sort((a,b)=>(known.indexOf(a)+1||99)-(known.indexOf(b)+1||99))
       const attention=near.filter(row=>clientNeedsAttention(row)).length
       return <label key={field}>{label}
         <select value={criteria[field]} onChange={e=>set({...criteria,[field]:e.target.value})}>
@@ -77,6 +82,13 @@ export function ClientFilters({filters,es,total}:{filters:ReturnType<typeof useC
         </select>
       </label>
     })}
+    <label>{es?'Ordenar por':'Sort by'}
+      <select value={order} onChange={e=>setOrder(e.target.value as Order)}>
+        <option value="recent">{es?'Más recientes':'Most recent'}</option>
+        <option value="name">{es?'Nombre':'Name'}</option>
+        <option value="attention">{es?'Atención primero':'Attention first'}</option>
+      </select>
+    </label>
     <div className="wf-record-summary">
       <span role="status" aria-atomic="true">{matches.length} {es?'de':'of'} {rows.length} {es?(rows.length===1?'tienda':'tiendas'):(rows.length===1?'store':'stores')}
         {total>rows.length&&(es?`. Se muestran las ${rows.length} más recientes de ${total}.`:`. Showing the ${rows.length} most recent of ${total}.`)}</span>
