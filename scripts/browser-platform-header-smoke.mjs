@@ -1,3 +1,4 @@
+import {middayZone} from './qa-midday-zone.mjs'
 import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
@@ -15,7 +16,7 @@ try{
  for(const [width,theme,lang] of scenarios){
   const browser=await engine.launch(launchOptions)
   try{
-   const page=await browser.newPage({viewport:{width,height:844},hasTouch:width<768,reducedMotion:'reduce',serviceWorkers:'block'})
+   const page=await browser.newPage({timezoneId:middayZone,viewport:{width,height:844},hasTouch:width<768,reducedMotion:'reduce',serviceWorkers:'block'})
    const errors=[];page.on('pageerror',e=>errors.push(e.message))
    await page.addInitScript(({theme,lang})=>{for(const area of ['platform','business'])localStorage.setItem('webfactory-theme-v3-'+area,theme);const now=new Date(),boundary=new Date(now),hour=now.getHours();if(hour>=19)boundary.setDate(boundary.getDate()+1);boundary.setHours(hour>=6&&hour<19?19:6,0,0,0);localStorage.setItem('webfactory-theme-v3-market',theme+':'+boundary.getTime());localStorage.setItem('webfactory-language',lang)},{theme,lang})
    await page.route('**/.netlify/functions/**',async route=>{

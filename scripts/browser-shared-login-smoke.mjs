@@ -1,3 +1,4 @@
+import {middayZone} from './qa-midday-zone.mjs'
 import './qa-report-error.mjs'
 import {assertLoginProgress} from './qa-login-progress.mjs'
 import assert from 'node:assert/strict'
@@ -7,7 +8,7 @@ const port=Number(process.env.QA_PORT||5391),engine=process.env.QA_ENGINE==='web
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}}),browser=await engine.launch(engine===chromium&&process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:undefined)
 try{
 for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number))for(const theme of ['light','dark'])for(const lang of ['es','en']){
- const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'no-preference',serviceWorkers:'block'});await context.addInitScript(({theme,lang})=>{for(const area of ['business','platform'])localStorage.setItem('webfactory-theme-v3-'+area,theme);const now=new Date(),hour=now.getHours(),boundary=new Date(now);if(hour>=19)boundary.setDate(boundary.getDate()+1);boundary.setHours(hour>=6&&hour<19?19:6,0,0,0);localStorage.setItem('webfactory-theme-v3-market',theme+':'+boundary.getTime());localStorage.setItem('webfactory-language',lang)},{theme,lang})
+ const context=await browser.newContext({timezoneId:middayZone,viewport:{width,height:900},reducedMotion:'no-preference',serviceWorkers:'block'});await context.addInitScript(({theme,lang})=>{for(const area of ['business','platform'])localStorage.setItem('webfactory-theme-v3-'+area,theme);const now=new Date(),hour=now.getHours(),boundary=new Date(now);if(hour>=19)boundary.setDate(boundary.getDate()+1);boundary.setHours(hour>=6&&hour<19?19:6,0,0,0);localStorage.setItem('webfactory-theme-v3-market',theme+':'+boundary.getTime());localStorage.setItem('webfactory-language',lang)},{theme,lang})
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));let release=()=>{},gate,requests=0
  await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:false,external:{email:true}}}))
  await page.route('**/.netlify/functions/**',async r=>{const name=new URL(r.request().url()).pathname.split('/').pop();if(name==='portal-session')return r.fulfill({json:{ok:true,user:null}});if(name==='portal-login'){requests++;await gate;return r.fulfill({status:requests===1?401:503,json:{ok:false}})}if(name==='portal-recovery')return r.fulfill({json:{ok:true}});if(name==='marketplace-directory')return r.fulfill({json:{ok:true,entries:[],truncated:false}});if(name==='marketplace-ads')return r.fulfill({json:{ok:true,ads:[]}});throw Error('Unexpected request '+name)})
