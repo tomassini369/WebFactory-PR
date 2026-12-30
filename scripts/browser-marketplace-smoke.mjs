@@ -613,7 +613,10 @@ try{
  await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown [data-tour="1"]').click();await page.locator('#tour[open]').waitFor();assert.equal(await page.locator('#t1').getAttribute('aria-selected'),'true');await page.keyboard.press('Escape');await page.locator('#tour[open]').waitFor({state:'hidden'})
  await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();assert(documents>landingDocuments,'Leaving the film creates a fresh portal document');const portalDocuments=documents;await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root.mk-street-page').waitFor();assert.equal(documents,portalDocuments,'Portal to Marketplace keeps same-document routing')
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
- await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.goBack();await page.locator('.wf-h-header').waitFor();await page.goBack();await page.locator('.mk-root.mk-street-page').waitFor()
+ await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions()
+ // /crear reads the session after its header mounts. Leaving mid-read makes Safari report the cancelled fetch.
+ const landingSession=page.waitForResponse(r=>r.request().method()==='GET'&&/\/portal-session(?:\?|$)/.test(r.url()),{timeout:5000}).catch(()=>{})
+ await page.goBack();await page.locator('.wf-h-header').waitFor();await landingSession;await waitForSessions();await page.goBack();await page.locator('.mk-root.mk-street-page').waitFor()
  await waitForSessions();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-h-header').waitFor();await noOverflow(page)
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
  assert.equal(await page.locator('video[src]').count(),0)
