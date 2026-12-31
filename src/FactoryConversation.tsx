@@ -1,7 +1,7 @@
 import {missingServiceArea} from '../shared/service-mode.mjs'
 import {ServiceCoverage} from './ServiceCoverage'
 import {factorySession,restoreFiles} from './factory-session'
-import {useEffect,useRef,useState,type Dispatch,type SetStateAction,type ReactNode} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState,type Dispatch,type SetStateAction,type ReactNode} from 'react'
 import {applyFactoryProposal,type Proposal} from './BuilderAiAssistant'
 import type {BuilderAsset,BuilderState} from './WebFactoryBuilder'
 import {useWorkspaceFetch} from './training/workspace-services'
@@ -166,7 +166,8 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
   }).catch(()=>{if(active)setStorage('error')})
   return ()=>{active=false}
  },[blocked,loaded,session])
- useEffect(()=>{
+ // Layout effect: a change and its "Saving…" appear together, never under the previous "Saved".
+ useLayoutEffect(()=>{
   if(!loaded||blocked||finished.current||(!messages.length&&!assets.current.length&&!review&&!undo.current.length&&!state.business.motionUrls&&!pending.length&&storage==='empty'))return
   const id=++sequence.current
   setStorage('saving')

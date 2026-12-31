@@ -222,8 +222,13 @@ try{
     assert.equal(turns,2)
     assert.equal(await composer.getAttribute('lang'),'es')
     const undoAction=actions.getByRole('button',{name:'Deshacer',exact:true})
+    await page.evaluate(()=>new MutationObserver((_,observer)=>{
+     if(![...document.querySelectorAll('.factory-message')].some(el=>el.textContent.includes('Se deshicieron')))return
+     observer.disconnect();window.qaUndoStatus=[...document.querySelectorAll('[role=status]')].map(el=>el.textContent).join(' ')
+    }).observe(document.body,{subtree:true,childList:true,characterData:true}))
     await undoAction.click()
     await page.getByText('Se deshicieron los últimos cambios del borrador.',{exact:true}).waitFor()
+    assert.doesNotMatch(await page.evaluate(()=>window.qaUndoStatus),/Guardado en|Saved in/,'A new change never shows under the previous "Saved"')
     assert.ok(await undoAction.locator('.factory-action-name').evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::after').animationName==='factory-radio-particles'),'Undo triggers the same motion without becoming a selected view')
     assert.equal(uploads,0);assert.equal(creates,0)
     assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
