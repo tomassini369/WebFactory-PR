@@ -2,11 +2,12 @@ import {startVisiblePolling} from './visible-polling'
 import {lazy,Suspense,useEffect,useRef,useState,type FormEvent} from 'react'
 import {Check,CircleHelp} from 'lucide-react'
 import {ClientBusiness,ClientMissing,ClientScreen} from './ClientScreen'
+import {neutralLook,useBusinessLook,type PublicBusinessDesign} from './business-look'
 import type {ReceiptRecord} from './ReceiptPaper'
 import {requestJson,HttpError} from '../shared/http-client.mjs'
 
 const BuyerReceipt=lazy(()=>import('./BuyerReceipt'))
-type PaymentLinkData={paymentMethods:{stripe:boolean;ath_movil:boolean};locale:'es'|'en';business:{name:string;logo:string};link:{title:string;description:string;amount:number;currency:string;allowQuantity:boolean}}
+type PaymentLinkData={paymentMethods:{stripe:boolean;ath_movil:boolean};locale:'es'|'en';business:{name:string;logo:string;design?:PublicBusinessDesign};link:{title:string;description:string;amount:number;currency:string;allowQuantity:boolean}}
 type Verification='none'|'checking'|'pending'|'slow'|'paid'|'failed'|'refunded'|'partial'|'unverified'
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)
 const attemptKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -76,12 +77,13 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
   :[t('Estamos confirmando tu pago','We are confirming your payment'),t('No pagues otra vez. Esto suele tardar unos segundos.','Do not pay again. This usually takes a few seconds.')]
  const title=returned?heading:data?.link.title||t('Pagar','Pay')
  useEffect(()=>{document.title=title+(shopName?' · '+shopName:' · WebFactory PR')},[title,shopName])
+ const look=useBusinessLook(data?data.business.design||null:undefined)
  const waiting=['checking','pending'].includes(verification),settled=['paid','refunded','partial'].includes(verification)
  const shop='/sites/'+encodeURIComponent(slug),methods=data?[...(data.paymentMethods.stripe?[['stripe',t('Tarjeta','Card')]]:[]),...(data.paymentMethods.ath_movil?[['ath_movil','ATH Móvil']]:[])] as Array<['stripe'|'ath_movil',string]>:[]
  const field=(label:string,value:string,change:(value:string)=>void,rest:React.InputHTMLAttributes<HTMLInputElement>)=><label>{label}<input disabled={busy||uncertain} value={value} onChange={event=>change(event.target.value)} {...rest}/></label>
  const choose=(next:'es'|'en')=>{chosen.current=true;setLang(next)}
  if(missing&&!returned)return <ClientScreen lang={lang} setLang={choose} logo><ClientMissing title={t('Este enlace de pago no está disponible','This payment link is not available')} text={t('No se hizo ningún cobro. Pídele al negocio un enlace nuevo.','Nothing was charged. Ask the business for a new link.')}><a className="mac-orange" href={shop}>{t('Ver el negocio','See the business')}</a><a className="mac-blue" href="/">{t('Ir al inicio','Go to the start')}</a></ClientMissing></ClientScreen>
- return <ClientScreen lang={lang} setLang={choose} locked={busy||uncertain}>
+ return <ClientScreen lang={lang} setLang={choose} locked={busy||uncertain} look={look||neutralLook}>
   <section className="mac-card client-card">
   {data&&<ClientBusiness name={data.business.name} logo={data.business.logo} detail={returned?data.link.title:undefined}/>}
   {returned?<>
@@ -89,7 +91,7 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
    <div className="client-actions">{verification==='paid'&&receipt?.receiptId&&<button type="button" className="mac-orange" onClick={()=>setShowReceipt(true)}>{t('Ver recibo','See receipt')}</button>}
     {receiptToken&&!settled&&<button type="button" className="mac-orange" disabled={verification==='checking'} onClick={()=>setRetryReceipt(value=>value+1)}>{t('Verificar de nuevo','Check again')}</button>}
     <a className="mac-blue" href={shop}>{t('Volver al negocio','Back to the business')}</a></div></>
-  :!data?error?null:<div role="status" className="mac-loading"><span className="mk-sr-only">{t('Cargando pago…','Loading payment…')}</span><i aria-hidden="true"/><i aria-hidden="true"/></div>
+  :!data||!look?error?null:<div role="status" className="mac-loading"><span className="mk-sr-only">{t('Cargando pago…','Loading payment…')}</span><i aria-hidden="true"/><i aria-hidden="true"/></div>
   :<>
    <div><h1>{data.link.title}</h1>{data.link.description&&<p>{data.link.description}</p>}</div>
    <div className="link-total"><span>{t('Total a pagar','Total to pay')}</span><b>{money(data.link.amount*quantity)}</b></div>
@@ -106,6 +108,6 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
   </>}
   {error&&!returned&&<><p className="link-error" role="alert">{error}</p>{!data&&<button type="button" className="mac-orange" onClick={()=>setReload(value=>value+1)}>{t('Reintentar','Retry')}</button>}</>}
   </section>
-  {showReceipt&&receipt&&<Suspense fallback={null}><BuyerReceipt receipt={receipt} lang={lang} timeZone={timeZone} onClose={()=>setShowReceipt(false)}/></Suspense>}
+  {showReceipt&&receipt&&<Suspense fallback={null}><BuyerReceipt receipt={receipt} lang={lang} timeZone={timeZone} colors={look&&{primary:look.primary,secondary:look.accent}} onClose={()=>setShowReceipt(false)}/></Suspense>}
  </ClientScreen>
 }

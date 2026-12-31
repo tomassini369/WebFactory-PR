@@ -1,4 +1,5 @@
 import {publicStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
+import { publicBusinessDesign } from "../lib/public-business-design.mjs";
 import crypto from "node:crypto";
 import { clientCommerceStore, clientOrderTurnIndexStore, commerceKey, getClientSite } from "../lib/client-store.mjs";
 
@@ -95,6 +96,7 @@ export function createPublicOrderTrackingHandler({ getStore = clientCommerceStor
     const business = wantsBrand && site && (!site.siteId || site.siteId === pointer.siteId) ? {
       name: String(site.business?.name || site.business?.nameEn || site.business?.nameEs || ""),
       logo: site.business?.logoAssetKey ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(pointer.siteId)}&key=${encodeURIComponent(site.business.logoAssetKey)}` : "",
+      design: publicBusinessDesign(site),
     } : null;
     return Response.json({ ok: true, ...(wantsBrand ? { business } : {}), order: {
       ...(publicStorefrontFulfillment(record)?{fulfillment:publicStorefrontFulfillment(record)}:{}),

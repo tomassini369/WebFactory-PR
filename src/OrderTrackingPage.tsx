@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'
 import {Check,ExternalLink} from 'lucide-react'
 import {ClientBusiness,ClientMissing,ClientScreen} from './ClientScreen'
+import {neutralLook,useBusinessLook,type PublicBusinessDesign} from './business-look'
 import {startVisiblePolling} from './visible-polling'
 import {orderProgress,type OrderState,type OrderStep} from '../shared/order-progress.mjs'
 
@@ -15,7 +16,7 @@ const headlines:Record<OrderState,[string,string]>={
 }
 export default function OrderTrackingPage({token,lang,setLang}:{token:string;lang:Lang;setLang:(lang:Lang)=>void}){
  const es=lang==='es',t=(a:string,b:string)=>es?a:b
- const [business,setBusiness]=useState<{name:string;logo:string}|null>(null),[order,setOrder]=useState<Order|null>(null)
+ const [business,setBusiness]=useState<{name:string;logo:string;design?:PublicBusinessDesign}|null>(null),[order,setOrder]=useState<Order|null>(null)
  const [trouble,setTrouble]=useState<''|'missing'|'offline'>(''),[copied,setCopied]=useState<''|'done'|'failed'>(''),[again,setAgain]=useState(0)
  useEffect(()=>{
   let active=true,needsBrand=true
@@ -33,6 +34,7 @@ export default function OrderTrackingPage({token,lang,setLang}:{token:string;lan
   },5000,{timeoutMs:15000})
   return()=>{active=false;polling.stop()}
  },[token,again])
+ const look=useBusinessLook(order?business?.design||null:undefined)
  const progress=order&&orderProgress(order),state=progress?.state,title=state?headlines[state][es?0:1]:t('Tu pedido','Your order')
  useEffect(()=>{document.title=title+(business?' · '+business.name:' · WebFactory PR')},[title,business])
  const copy=async()=>{try{await navigator.clipboard.writeText(location.href);setCopied('done')}catch{setCopied('failed')}}
@@ -51,10 +53,10 @@ export default function OrderTrackingPage({token,lang,setLang}:{token:string;lan
   cancelled:t('Si tienes dudas, habla con el negocio.','If you have questions, contact the business.'),refunded:t('Tu banco puede tardar unos días en mostrarlo.','Your bank may take a few days to show it.'),
  }
  const last=progress?progress.steps.length-1:0
- return <ClientScreen lang={lang} setLang={setLang}>
-  {!order||!progress||!state?<div role="status" className="mac-loading"><h1 className="mk-sr-only">{title}</h1><span className="mk-sr-only">{t('Cargando…','Loading…')}</span><i aria-hidden="true"/><i aria-hidden="true"/></div>:<>
+ return <ClientScreen lang={lang} setLang={setLang} look={look||neutralLook}>
+  {!look||!order||!progress||!state?<div role="status" className="mac-loading"><h1 className="mk-sr-only">{title}</h1><span className="mk-sr-only">{t('Cargando…','Loading…')}</span><i aria-hidden="true"/><i aria-hidden="true"/></div>:<>
    <section className="mac-card client-card">
-    {business&&<ClientBusiness {...business} detail={turn||undefined}/>}
+    {business&&<ClientBusiness name={business.name} logo={business.logo} detail={turn||undefined}/>}
     <div className="track-state" role="status"><div key={state}><h1>{title}</h1><p>{details[state]}</p></div></div>
     {progress.steps.length>0&&<ol className="track-steps" style={{'--track-count':progress.steps.length,'--track-done':progress.step/last} as React.CSSProperties}>{progress.steps.map((step,i)=><li key={step} data-step={i<progress.step||i===last&&i===progress.step?'done':i===progress.step?'now':undefined} aria-current={i===progress.step?'step':undefined}><span aria-hidden="true"><Check size={20}/></span>{stepNames[step][es?0:1]}</li>)}</ol>}
     {state==='shipped'&&f?.trackingUrl&&<a className="mac-orange" href={f.trackingUrl} target="_blank" rel="noopener noreferrer">{t('Consultar rastreo','Track shipment')}<ExternalLink size={18} aria-hidden="true"/></a>}

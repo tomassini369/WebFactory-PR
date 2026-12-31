@@ -19,7 +19,7 @@ test('optional merchant brand is scoped to validated tracking token',async()=>{
  const result=await f.handler(request('&brand=1'));
  const data=await result.json();
  assert.equal(result.status,200);
- assert.deepEqual(data.business,{name:'Merchant',logo:'/.netlify/functions/client-asset?siteId=merchant-a&key=logo.png'});
+ assert.deepEqual(data.business,{name:'Merchant',logo:'/.netlify/functions/client-asset?siteId=merchant-a&key=logo.png',design:{templateSlug:'',primary:'',secondary:'',templateOverrides:[]}});
  assert.deepEqual(data.order.items,[{name:'Item',quantity:1}]);
  assert.equal(f.reads(),1);
 });
