@@ -29,7 +29,7 @@ for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').spli
   assert.equal((await response).status(),failure);
   await page.locator('[role=alert]').waitFor();
   await form.locator(':scope>button[aria-busy="false"]').waitFor();
-  assert(await button.isEnabled());assert.equal(await page.locator('.mk-account-aside,.ca-dashboard,.wfa-dashboard').count(),0);
+  assert(await button.isEnabled());assert.equal(await page.locator('.mac-pending,.ca-dashboard,.wfa-dashboard').count(),0);
  }
  assert.equal(requests,2,'No automatic retry of password requests');assert.deepEqual(errors,[]);console.log('PASS shared focus, monochrome busy animation, reduced motion, 401/503 fail closed and retry',route,width,theme,lang)
  }}finally{release();await context.close()}
