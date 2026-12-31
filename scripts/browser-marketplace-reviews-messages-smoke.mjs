@@ -92,7 +92,7 @@ try{
   const es=lang==='es',t=(a,b)=>es?a:b
   const ctx=await browser.newContext({viewport:{width,height:890},reducedMotion:'reduce',serviceWorkers:'block'})
   await ctx.addInitScript(({lang,theme})=>{localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)},{lang,theme})
-  const page=await ctx.newPage(),errors=[],uploads=new Map(),inboxState={empty:false},privateMessages=[],directMessages=[]
+  const page=await ctx.newPage(),errors=[],uploads=new Map(),uploadBytes=new Map(),inboxState={empty:false},privateMessages=[],directMessages=[]
   let review=null,actor='consumer'
   page.on('pageerror',e=>errors.push(String(e)))
   await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:false}}))
@@ -119,8 +119,8 @@ try{
    if(route==='marketplace-chat-file'){
     const id=params.get('messageId')
     if(req.method()==='POST'){
-     const body=req.postDataBuffer(),name=params.get('name'),photo=!/\.pdf$/.test(name)
-     assert(body.length&&body.length<=4*1024*1024)
+     const body=uploadBytes.get(id),name=params.get('name'),photo=!/\.pdf$/.test(name)
+     assert(body?.length&&body.length<=4*1024*1024)
      if(photo)assert.equal(body.readUInt16BE(0),0xffd8,'Photos leave the device as reduced JPEG')
      uploads.set(id,{body,file:{kind:photo?'photo':'file',name,type:photo?'image/jpeg':'application/pdf',size:body.length,...(photo?{width:1200,height:900}:{})}})
      return json({})
@@ -153,6 +153,18 @@ try{
    if(route==='marketplace-directory')return json({entries:[{slug:'nuevo-qa',name:'Nuevo QA',category:'Barber',categoryLabel:'Barber',municipalities:[],locations:[],services:[],galleryUrls:[]}],truncated:false})
    if(req.method()!=='GET')throw Error('Unexpected mutation: '+route)
    return json({records:[],orders:[],bookings:[],receipts:[],customers:[],analytics:{},offers:[],ads:[],campaigns:[]})
+  })
+  // WebKit does not show file bodies to the test runner: read them as the page sends them.
+  await ctx.exposeFunction('qaUpload',(id,base64)=>{uploadBytes.set(id,Buffer.from(base64,'base64'))})
+  await ctx.addInitScript(()=>{
+   const send=window.fetch
+   window.fetch=async(url,options)=>{
+    if(String(url).includes('marketplace-chat-file?')&&options?.body){
+     const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(options.body)})
+     await window.qaUpload(new URL(url,location.href).searchParams.get('messageId'),base64)
+    }
+    return send(url,options)
+   }
   })
   try{
    await page.goto(origin+'/cuenta#resenas',{waitUntil:'domcontentloaded'})
