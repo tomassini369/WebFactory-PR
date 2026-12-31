@@ -79,6 +79,10 @@ try{
    if(width===390&&lang==='es')await page.screenshot({path:`${out}/${engine}-${theme}.png`,fullPage:true});
    if(width===390&&theme==='dark'){
     let reads=0
+    // The agenda opens on today in Puerto Rico (UTC-4 all year). Within the last
+    // three minutes of that day the fixtures would land on tomorrow, so wait it out.
+    const leftToday=86400000-(Date.now()-4*3600000)%86400000
+    if(leftToday<180000)await page.waitForTimeout(leftToday+1000)
     const start=new Date(Date.now()+60000).toISOString()
     const records=['José García','Renée Ortiz','Alex Longlastnameeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'].map((name,i)=>({kind:'order',createdAt:start,transactionId:'id-'+i,customer:{name},paymentStatus:i===1?'due':'paid',status:i===0?'completed':'confirmed',amountTotal:4000,items:[{name:'Service '+i,quantity:2}]}))
     const bookings=records.map((r,i)=>({...r,kind:'booking',bookingCode:'REF'+i,transactionId:'appt-'+i,start,employeeId:'emp',calendarToken:'isolated-fixture'}))
