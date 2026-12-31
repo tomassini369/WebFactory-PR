@@ -132,7 +132,7 @@ export function createMessagesHandler({
    history=[...(await archived(db,row,s)).filter(m=>m.sent>cleared&&m.sent<before),...history];
   }
   const messages=history.slice(-50).map(m=>visibleMessage(row,m));
-  return authJson({ok:true,contact,messages,revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
+  return authJson({ok:true,contact,messages,revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),readThrough:row?.[owner?'consumerReadAt':'businessReadAt']||0,expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
  }
  if(['edit','delete','clear'].includes(input.action)){
   if(!row||input.generation!==(row.generation??'legacy'))throw fail('Conversation changed.',409);

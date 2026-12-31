@@ -9,13 +9,13 @@
 }
 #root #mensajes.wf-consumer-chat {
   --chat-surface: var(--mk-canvas); --chat-text: var(--mk-text); --chat-muted: var(--mk-muted); --chat-line: var(--mk-line);
-  --chat-in: var(--action-row, var(--mk-raised)); --chat-out: #f4f6fb; --chat-out-text: #0b1529; --chat-out-muted: #45506a;
+  --chat-in: var(--action-row, var(--mk-raised)); --chat-out: #f4f6fb; --chat-out-text: #0b1529; --chat-out-muted: #45506a; --chat-seen: #0a66c2;
   --chat-bar: var(--mk-canvas); --chat-field: var(--action-row, var(--mk-surface)); --chat-disc: var(--action-disc, #0754b2);
   --chat-send: linear-gradient(145deg, #087cbe, #0754b2); --chat-send-text: #fff;
   --chat-danger: #ffb7c2;
   background: var(--chat-surface);
 }
-html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat { --chat-danger: #a11b31; --chat-out: #1b1b1d; --chat-out-text: #fff; --chat-out-muted: #d5d8e0 }
+html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat { --chat-danger: #a11b31; --chat-out: #1b1b1d; --chat-out-text: #fff; --chat-out-muted: #d5d8e0; --chat-seen: #6db4ff }
 
 /* The whole screen belongs to the conversations, as in any messaging app. */
 html:has(#mensajes.wf-business-chat) .gd-client-work > :not(#mensajes),
@@ -181,6 +181,7 @@ html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat .wf-chat-avatar { b
 #root #mensajes .wf-chat-meta { float: right; display: inline-flex; align-items: center; gap: 4px; margin: 6px 0 -4px 12px; font-size: .72rem; line-height: 1.3; white-space: nowrap; color: var(--chat-muted) }
 #root #mensajes .wf-chat-bubble:has(.wf-chat-actions) .wf-chat-meta { margin-inline-end: -6px }
 #root #mensajes [data-own=true] .wf-chat-meta { color: var(--chat-out-muted) }
+#mensajes .wf-chat-seen { color: var(--chat-seen) }
 #root #mensajes .wf-chat-actions { position: static; margin: 0; padding: 0; border: 0; background: none }
 #root #mensajes .wf-chat-actions > summary { position: absolute; inset: -1px -1px auto auto; display: block; box-sizing: border-box; width: var(--message-target); height: var(--message-target); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; list-style: none; cursor: pointer }
 #mensajes .wf-chat-actions > summary > svg { position: absolute; top: 8px; right: 4px; width: 14px; height: 14px }
@@ -268,7 +269,7 @@ html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat .wf-chat-avatar { b
   --chat-blur: calc(var(--glass-blur, 34px) * .3);
   --chat-veil: rgb(20 18 17 / .3); --chat-glass: linear-gradient(var(--chat-veil), var(--chat-veil)), var(--glass-fill, #2c2b2f);
   --chat-text: var(--text, #fff); --chat-muted: var(--text-2, #e4e4e8); --chat-line: var(--stroke-2, rgb(255 255 255 / .2)); --chat-surface: var(--gd-solid, #27262a); --chat-field: rgb(20 19 22 / .55);
-  --chat-in: rgb(44 43 47 / .84); --chat-out: rgb(255 255 255 / .93); --chat-out-text: #17171c; --chat-out-muted: #46444e;
+  --chat-in: rgb(44 43 47 / .84); --chat-out: rgb(255 255 255 / .93); --chat-out-text: #17171c; --chat-out-muted: #46444e; --chat-seen: var(--chat-out-text);
   --chat-disc: rgb(255 255 255 / .16); --chat-send: #fff; --chat-send-text: #17171c;
   background: none;
 }

@@ -1,5 +1,5 @@
 import {HoldClear} from './InboxGestures'
-import {ArrowDown,ArrowUp,Ban,Camera,Check,Clock,Copy,Download,EllipsisVertical,FileText,Image as ImageIcon,Keyboard,Pencil,Plus,Smile,Trash2,X} from 'lucide-react'
+import {ArrowDown,ArrowUp,Ban,Camera,Check,CheckCheck,Clock,Copy,Download,EllipsisVertical,FileText,Image as ImageIcon,Keyboard,Pencil,Plus,Smile,Trash2,X} from 'lucide-react'
 import ChatText,{onlyEmoji} from './ChatText'
 import EmojiPicker from './EmojiPicker'
 import {attach,chatFileUrl,documentTypes,fileSize,MAX_FILES,uploadChatFile,type Attachment,type ChatFile} from './chat-files'
@@ -21,7 +21,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
  const [items,setItems]=useState<Attachment[]>([]),[preparing,setPreparing]=useState(false),[emoji,setEmoji]=useState(false),[viewing,setViewing]=useState<Message|null>(null)
  const [peer,setPeer]=useState(''),[away,setAway]=useState(false)
  const [expiry,setExpiry]=useState<number|null>(null),[expired,setExpired]=useState(false),[reference,setReference]=useState<{siteId:string;id:string}|null>(null)
- const [reload,setReload]=useState(0)
+ const [reload,setReload]=useState(0),[seen,setSeen]=useState(0) // How far the other person has read.
  const field=useRef<HTMLTextAreaElement>(null),anchor=useRef<number|null>(null)
  const revision=useRef<string|null>(null),generation=useRef<string|null>(null),historyInitialized=useRef(false)
  const pending=useRef<{text:string;id:string}|null>(null)
@@ -32,7 +32,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
   let active=true,loading=false
   const controller=new AbortController()
   setEditing(null);setAway(false);revision.current=null;generation.current=null;historyInitialized.current=false
-  setMessages([]);setExpiry(null);setReference(null);setExpired(false);setBefore(null);setLoaded(false);setError('')
+  setMessages([]);setExpiry(null);setReference(null);setExpired(false);setBefore(null);setSeen(0);setLoaded(false);setError('')
   const load=async()=>{
    if(loading)return
    loading=true
@@ -45,7 +45,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
      revision.current=result.revision;generation.current=result.generation??null
      setMessages([]);setBefore(null);historyInitialized.current=false
     }
-    setExpiry(result.expiresAt??null)
+    setExpiry(result.expiresAt??null);setSeen(result.readThrough||0)
     setMessages(previous=>merge(previous,incoming))
     if(!historyInitialized.current){historyInitialized.current=true;setBefore(result.nextBefore??null)}
     if(incoming.some(m=>m.sender!==(owner?'business':'consumer'))&&document.visibilityState==='visible')
@@ -57,8 +57,10 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
    finally{loading=false}
   }
   void load()
-  const timer=setInterval(()=>{if(document.visibilityState==='visible')void load()},15000)
-  return()=>{active=false;controller.abort();clearInterval(timer)}
+  const update=()=>{if(document.visibilityState==='visible')void load()}
+  const timer=setInterval(update,15000)
+  document.addEventListener('visibilitychange',update) // Coming back to the app shows what is new right away.
+  return()=>{active=false;controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',update)}
  },[siteId,target,reload])
  const read=useRef(0)
  async function older(){
@@ -112,7 +114,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
     pending.current=null;setBody('')
    }
    const result=await marketplaceRequest('messages?'+new URLSearchParams(params))
-   setExpiry(result.expiresAt??null);setExpired(!!result.expired)
+   setExpiry(result.expiresAt??null);setExpired(!!result.expired);setSeen(result.readThrough||0)
    if(result.expired||generation.current!==(result.generation??null)){generation.current=result.generation??null;setMessages([]);setBefore(result.nextBefore??null)}
    setMessages(previous=>merge(previous,result.messages||[]));onChange?.()
   }catch{setError(es?'No se pudo completar el envío. Puedes reintentar el mismo mensaje.':'Could not complete sending. You can retry the same message.')}
@@ -235,7 +237,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
      const own=m.sender===mine,previous=messages[index-1],newDay=!previous||!sameDay(previous.sent,m.sent)
      return <Fragment key={m.sender+m.id}>
       {newDay&&<p className="wf-chat-day"><time>{chatDay(m.sent,es)}</time></p>}
-      <Bubble {...{m,own,es,busy,expired}} first={newDay||previous.sender!==m.sender} author={own?(es?'Tú':'You'):contact} editing={editing?.id===m.id&&editing.sender===m.sender}
+      <Bubble {...{m,own,es,busy,expired}} seen={m.sent<=seen} first={newDay||previous.sender!==m.sender} author={own?(es?'Tú':'You'):contact} editing={editing?.id===m.id&&editing.sender===m.sender}
        url={download=>chatFileUrl(params,m,download)} view={()=>setViewing(m)}
        edit={()=>{setEditing(m);caret.current=m.text.length;setCorrection(m.text);field.current?.focus()}} remove={()=>void change('delete',m)}/>
      </Fragment>
@@ -280,7 +282,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
  </div>
 }
 
-function Bubble({m,own,first,author,es,busy,expired,editing,url,view,edit,remove}:{url:(download?:boolean)=>string;view:()=>void;m:Message;own:boolean;first:boolean;author:string;es:boolean;busy:boolean;expired:boolean;editing:boolean;edit:()=>void;remove:()=>void}){
+function Bubble({m,own,seen,first,author,es,busy,expired,editing,url,view,edit,remove}:{url:(download?:boolean)=>string;view:()=>void;m:Message;own:boolean;seen:boolean;first:boolean;author:string;es:boolean;busy:boolean;expired:boolean;editing:boolean;edit:()=>void;remove:()=>void}){
  const menu=useRef<HTMLDetailsElement>(null)
  const press=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
  const options=own&&!m.deleted&&!expired
@@ -304,7 +306,7 @@ function Bubble({m,own,first,author,es,busy,expired,editing,url,view,edit,remove
    {file?.kind==='photo'&&<button type="button" className="wf-chat-photo" aria-label={es?'Abrir foto':'Open photo'} onClick={view}><img src={url()} width={file.width} height={file.height} loading="lazy" decoding="async" alt=""/></button>}
    {file?.kind==='file'&&<a className="wf-chat-file" href={url(true)} download={file.name}><FileText size={26} aria-hidden="true"/><span><strong>{file.name}</strong><small>{file.name.split('.').pop()?.toUpperCase()} · {fileSize(file.size,es)}</small></span><Download size={18} aria-hidden="true"/></a>}
    {m.text&&<p><ChatText text={m.text}/></p>}</>}
-  <small className="wf-chat-meta">{m.edited&&!m.deleted&&<span>{es?'Editado':'Edited'}</span>}<time dateTime={new Date(m.sent).toISOString()}>{chatTime(m.sent,es)}</time>{own&&!m.deleted&&<Check size={14} role="img" aria-label={es?'Enviado':'Sent'}/>}</small>
+  <small className="wf-chat-meta">{m.edited&&!m.deleted&&<span>{es?'Editado':'Edited'}</span>}<time dateTime={new Date(m.sent).toISOString()}>{chatTime(m.sent,es)}</time>{own&&!m.deleted&&(seen?<CheckCheck className="wf-chat-seen" size={16} role="img" aria-label={es?'Leído':'Read'}/>:<Check size={14} role="img" aria-label={es?'Enviado':'Sent'}/>)}</small>
   {options&&<details ref={menu} className="wf-chat-actions" onToggle={place}><summary aria-label={es?'Opciones del mensaje':'Message options'}><EllipsisVertical size={14} aria-hidden="true"/></summary>
    <div className="wf-chat-pop wf-dropdown-enter">
     {m.text&&<button type="button" onClick={act(()=>void navigator.clipboard?.writeText(m.text).catch(()=>{}))}>{es?'Copiar':'Copy'}<Copy size={18} aria-hidden="true"/></button>}

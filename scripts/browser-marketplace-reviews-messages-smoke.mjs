@@ -43,6 +43,15 @@ async function checkKeyboard(page){
  await show(full,0)
  assert.deepEqual(await edges(),[0,full],'Closing the keyboard gives the whole screen back')
 }
+// One check when sent; two once the other person has read that far.
+async function checkSeen(page,t,state,sent){
+ const last=page.locator('.wf-chat-bubble[data-own=true]').last()
+ await last.getByRole('img',{name:t('Enviado','Sent'),exact:true}).waitFor()
+ state.readThrough=sent.at(-1).sent
+ await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+ await last.getByRole('img',{name:t('Leído','Read'),exact:true}).waitFor()
+ state.readThrough=0
+}
 async function checkFilesAndEmoji(page,t){
  const chat=page.locator('.wf-chat-thread'),last=chat.locator('.wf-chat-bubble[data-own=true]').last(),send=chat.getByRole('button',{name:t('Enviar','Send'),exact:true}),field=chat.locator('form textarea')
  // Emojis are typed where the cursor is, and the device draws them.
@@ -92,7 +101,7 @@ try{
   const es=lang==='es',t=(a,b)=>es?a:b
   const ctx=await browser.newContext({viewport:{width,height:890},reducedMotion:'reduce',serviceWorkers:'block'})
   await ctx.addInitScript(({lang,theme})=>{localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)},{lang,theme})
-  const page=await ctx.newPage(),errors=[],uploads=new Map(),uploadBytes=new Map(),inboxState={empty:false},privateMessages=[],directMessages=[]
+  const page=await ctx.newPage(),errors=[],uploads=new Map(),uploadBytes=new Map(),inboxState={empty:false,readThrough:0},privateMessages=[],directMessages=[]
   let review=null,actor='consumer'
   page.on('pageerror',e=>errors.push(String(e)))
   await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:false}}))
@@ -141,7 +150,7 @@ try{
     if(data)return json({})
     if(params.get('scope')==='inbox'&&inboxState.empty)return json({conversations:[]})
     if(params.get('scope')==='inbox'||params.get('scope')==='owner'&&!params.get('id'))return json({conversations:[{id:threadId,name:actor==='owner'?'QA consumer':site.business.name,slug:site.slug,unread:1,updatedAt:Date.now()}]})
-    return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
+    return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',readThrough:inboxState.readThrough,expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
    }
    if(route==='marketplace-audience'){
     const previous=params.get('week')==='previous',start=previous?'2026-11-29':'2026-12-06'
@@ -223,6 +232,7 @@ try{
    if(width<=900)await checkKeyboard(page)
    await noOverflow(page)
    await checkMessageOptions(page.locator('.wf-chat-bubble[data-own=true]').last())
+   await checkSeen(page,t,inboxState,directMessages)
    await checkFullScreen(page)
    assert.equal(await page.locator('.mk-bottom-nav').isVisible(),false,'The conversation owns the bottom of the screen')
    actor='owner'
@@ -265,6 +275,7 @@ try{
    await page.getByRole('log').getByText('Respuesta privada QA',{exact:true}).waitFor()
    const own=page.locator('.wf-chat-bubble[data-own=true]').last()
    await checkMessageOptions(own)
+   await checkSeen(page,t,inboxState,directMessages)
    assert.match(await page.locator('.wf-thread-head').evaluate(el=>getComputedStyle(el).backdropFilter),/blur/,'The portal chat is glass over the wallpaper')
    assert.deepEqual(await own.evaluate(el=>{const c=getComputedStyle(el);return [c.borderTopWidth,c.boxShadow,c.outlineStyle]}),['0px','none','none'],'Bubbles stay plain')
    const height=(await own.boundingBox()).height
