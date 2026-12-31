@@ -1,5 +1,6 @@
 import {HoldClear} from './InboxGestures'
 import {ArrowDown,ArrowUp,Ban,Camera,Check,CheckCheck,Clock,Copy,Download,EllipsisVertical,FileText,Image as ImageIcon,Keyboard,Pencil,Plus,Smile,Trash2,X} from 'lucide-react'
+import ChatAvatar from './ChatAvatar'
 import ChatText,{onlyEmoji} from './ChatText'
 import EmojiPicker from './EmojiPicker'
 import {attach,chatFileUrl,documentTypes,fileSize,MAX_FILES,uploadChatFile,type Attachment,type ChatFile} from './chat-files'
@@ -12,21 +13,21 @@ type Message={id:string;sender:'business'|'consumer';text:string;file?:ChatFile;
 const byTime=(rows:Message[])=>rows.sort((a,b)=>a.sent-b.sent)
 const merge=(previous:Message[],incoming:Message[])=>byTime([...new Map([...previous,...incoming].map(m=>[m.sender+m.id,m])).values()])
 /** One conversation. Mount it with a key per contact: nothing here outlives the thread. */
-export default function ChatThread({siteId,target,name,lang,back,onChange,onCleared}:{siteId?:string;target:string;name:string;lang:'es'|'en';back?:(busy:boolean)=>ReactNode;onChange?:()=>void;onCleared?:()=>void}){
+export default function ChatThread({siteId,target,name,image,lang,back,onChange,onCleared}:{siteId?:string;target:string;name:string;image?:string;lang:'es'|'en';back?:(busy:boolean)=>ReactNode;onChange?:()=>void;onCleared?:()=>void}){
  const es=lang==='es',owner=!!siteId
  const [messages,setMessages]=useState<Message[]>([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false)
  const [before,setBefore]=useState<number|null>(null),[olderBusy,setOlderBusy]=useState(false)
  const [editing,setEditing]=useState<Message|null>(null),[correction,setCorrection]=useState('')
  const [outgoing,setOutgoing]=useState<{text:string;item?:Attachment}|null>(null)
  const [items,setItems]=useState<Attachment[]>([]),[preparing,setPreparing]=useState(false),[emoji,setEmoji]=useState(false),[viewing,setViewing]=useState<Message|null>(null)
- const [peer,setPeer]=useState(''),[away,setAway]=useState(false)
+ const [peer,setPeer]=useState<{name:string;image?:string}|null>(null),[away,setAway]=useState(false)
  const [expiry,setExpiry]=useState<number|null>(null),[expired,setExpired]=useState(false),[reference,setReference]=useState<{siteId:string;id:string}|null>(null)
  const [reload,setReload]=useState(0),[seen,setSeen]=useState(0) // How far the other person has read.
  const field=useRef<HTMLTextAreaElement>(null),anchor=useRef<number|null>(null)
  const revision=useRef<string|null>(null),generation=useRef<string|null>(null),historyInitialized=useRef(false)
  const pending=useRef<{text:string;id:string}|null>(null)
  const params:Record<string,string>=owner?{scope:'owner',siteId,id:target}:{slug:target}
- const contact=peer||name
+ const contact=peer?.name||name
  const announce=()=>{window.dispatchEvent(new CustomEvent(owner?'wf-chat-read':'wf-consumer-chat-read',{detail:siteId}));onChange?.()}
  useEffect(()=>{
   let active=true,loading=false
@@ -40,7 +41,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
     const result=await marketplaceRequest('messages?'+new URLSearchParams(params),undefined,controller.signal)
     if(!active)return
     const incoming:Message[]=result.messages||[]
-    setPeer(result.contact||'');setExpired(!!result.expired);setReference(result.reference??null)
+    setPeer({name:result.contact||'',image:result.image});setExpired(!!result.expired);setReference(result.reference??null)
     if(result.expired||revision.current!==result.revision||generation.current!==(result.generation??null)){
      revision.current=result.revision;generation.current=result.generation??null
      setMessages([]);setBefore(null);historyInitialized.current=false
@@ -217,7 +218,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
  return <div className="wf-chat-pane wf-chat-thread" onDragOver={e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()}} onDrop={dropped}>
   <header className="wf-thread-head">
    {back?.(busy||olderBusy)}
-   <span className="wf-chat-avatar" aria-hidden="true">{Array.from(contact)[0]}</span><h2>{contact}</h2>
+   <ChatAvatar name={contact} image={peer?.image??image} logo={!owner}/><h2>{contact}</h2>
    <details className="wf-thread-menu"><summary aria-label={es?'Opciones del chat':'Chat options'}><EllipsisVertical size={20} aria-hidden="true"/></summary>
     <div className="wf-chat-pop wf-dropdown-enter">
      {lastMessage&&!expired&&<HoldClear key={lastMessage.id} es={es} disabled={busy} clear={held=>void change('clear',lastMessage,held)}/>}

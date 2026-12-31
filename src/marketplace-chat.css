@@ -73,6 +73,9 @@ html[data-wf-theme="light"] #root #mensajes.wf-business-chat .wf-message-icon { 
 #mensajes .wf-message-icon > svg { display: block; flex: none; margin: 0 }
 #root #mensajes .wf-chat-avatar { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--chat-disc); color: #fff; font-weight: 700; font-size: 1.1rem }
 html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat .wf-chat-avatar { background: #0754b2 }
+#root #mensajes .wf-chat-avatar img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover }
+html #root #mensajes.wf-private-chat .wf-chat-avatar[data-logo=true] { box-sizing: border-box; border: 1px solid var(--chat-line); background: #fff }
+#root #mensajes .wf-chat-avatar[data-logo=true] img { object-fit: contain; filter: drop-shadow(0 0 1px #0009) }
 #root #mensajes .wf-chat-retention { font-size: .8rem; color: var(--chat-muted); line-height: 1.45 }
 
 /* ---- List of conversations ---- */

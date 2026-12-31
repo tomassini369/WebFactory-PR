@@ -36,7 +36,7 @@ function setup(){
   consumer:async()=>people[current],siteBySlug:async()=>site,clock:()=>time};
  const messages=createMessagesHandler({...shared,siteById:async()=>site,notify:async()=>{}}),files=createChatFileHandler(shared);
  const url=(name,params)=>origin+'/'+name+'?'+new URLSearchParams(params);
- return {db,rows,as:id=>{current=id;},later:ms=>{time+=ms;},now:()=>time,
+ return {db,rows,site,profile,portrait:(image,headers={})=>files(new Request(origin+image,{headers})),as:id=>{current=id;},later:ms=>{time+=ms;},now:()=>time,
   send:body=>messages(new Request(origin+'/messages',{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify({slug:'demo',action:'send',text:'',...body})})),
   read:params=>messages(new Request(url('messages',params))).then(r=>r.json()),
   upload:(params,body)=>files(new Request(url('file',{slug:'demo',...params}),{method:'POST',headers:{origin},body})),
@@ -93,4 +93,31 @@ test('files leave with their conversation, and unsent ones after a day',async()=
  await sweep();assert.equal(kept(),2);
  t.later(86400001);await sweep();assert.equal(kept(),1,'Only the unsent file is swept');
  t.later(CHAT_INACTIVITY_MS);await sweep();assert.equal(kept(),0);
+});
+
+test('the business sees the photo of the person and the person sees the logo',async()=>{
+ const t=setup();
+ await t.send({text:'Hola',messageId:uuid(1)});
+ assert.equal((await t.read({slug:'demo'})).image,'','Without a logo there is no image');
+ let [row]=(await t.read({scope:'owner',siteId:'shop'})).conversations;
+ assert.equal(row.image,'');
+ t.site.business.logoAssetKey='shop/logo/1';
+ assert.equal((await t.read({slug:'demo'})).image,'/.netlify/functions/client-asset?siteId=shop&key=shop%2Flogo%2F1');
+ assert.match((await t.read({scope:'inbox'})).conversations[0].image,/client-asset/);
+ const bytes=await sharp({create:{width:8,height:8,channels:3,background:'#336699'}}).webp().toBuffer();
+ t.profile.photo='data:image/webp;base64,'+bytes.toString('base64');
+ [row]=(await t.read({scope:'owner',siteId:'shop'})).conversations;
+ assert(!JSON.stringify(row).includes('base64'),'Lists carry an address, not the picture');
+ assert.equal((await t.read({scope:'owner',siteId:'shop',id:row.id})).image,row.image);
+ const shown=await t.portrait(row.image);
+ assert.equal(shown.status,200);assert.equal(shown.headers.get('content-type'),'image/webp');assert.match(shown.headers.get('cache-control'),/^private/);
+ assert.deepEqual(Buffer.from(await shown.arrayBuffer()),bytes);
+ assert.equal((await t.portrait(row.image.replace('siteId=shop','siteId=other'))).status,403,'Only the owner of that business');
+ assert.equal((await t.portrait(row.image.replace(/id=[a-f0-9]{64}/,'id='+'0'.repeat(64)))).status,404,'Only people who wrote to it');
+ assert.equal((await t.portrait(row.image.replace('scope=owner','slug=demo'))).status,400);
+ t.profile.photo='data:image/svg+xml;base64,PHN2Zz4=';
+ assert.equal((await t.portrait(row.image)).status,404,'Only the format the profile saves');
+ t.profile.photo='';
+ assert.equal((await t.read({scope:'owner',siteId:'shop',id:row.id})).image,'','Removing the photo removes it from the chat');
+ assert.equal((await t.portrait(row.image)).status,404);
 });

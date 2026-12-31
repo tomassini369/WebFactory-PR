@@ -8,7 +8,7 @@ import {assertSameOrigin,requireMarketplaceUser,requireSiteAccess,errorResponse}
 import {readAuthPayload,authJson} from '../lib/auth-gateway.mjs';
 import {clientCommerceStore,clientSiteStore,getClientSite,getClientSiteBySlug} from '../lib/client-store.mjs';
 import {consumerKey,publicConsumer,discoverableSite} from '../lib/marketplace.mjs';
-import {archived,chatFileKey,consumerAccess,consumerThreadId,fail,findMessage,hash,messageFile,messageIdPattern,openThread,segmentKey,valid,visibleMessage} from '../lib/marketplace-chat-thread.mjs';
+import {archived,businessImage,chatFileKey,consumerImage,consumerAccess,consumerThreadId,fail,findMessage,hash,messageFile,messageIdPattern,openThread,segmentKey,valid,visibleMessage} from '../lib/marketplace-chat-thread.mjs';
 
 // Without a caption, the list still says what arrived.
 const preview=message=>({preview:(message?.text||'').slice(0,160).replace(/[\uD800-\uDBFF]$/,''),...(message?.file?{previewFile:message.file.kind}:{})});
@@ -79,7 +79,7 @@ export function createMessagesHandler({
     const business=await siteById(row.siteId);
     if(!row.messages?.length||!discoverableSite(business)||expired(row,clock())||row.purging||row.purged)continue;
     if(row.consumerClearedThrough>=row.updatedAt)continue;
-    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,...preview(visibleMessage(row,row.messages?.at(-1))),updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
+    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,image:businessImage(business),...preview(visibleMessage(row,row.messages?.at(-1))),updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
     if(conversations.length>=100)break outer;
    }
    return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
@@ -107,12 +107,12 @@ export function createMessagesHandler({
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
     if(row.businessClearedThrough>=row.updatedAt)continue;
-    conversations.push({id:row.id,name:p.name||'Consumer',...preview(visibleMessage(row,row.messages?.at(-1))),updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
+    conversations.push({id:row.id,name:p.name||'Consumer',image:consumerImage(site.siteId,row.id,p),...preview(visibleMessage(row,row.messages?.at(-1))),updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
   }
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:nextOffset!==null,nextOffset});
  }
  if(!valid(id))throw fail('Invalid conversation.');
- const thread=await openThread({db,profiles,site,id,owner,authorKey,profile}),{key,saved,contact}=thread;let {row}=thread;
+ const thread=await openThread({db,profiles,site,id,owner,authorKey,profile}),{key,saved,contact,image}=thread;let {row}=thread;
  const retentionEvents=row?.retentionEvents;
  if(row?.purged){if(owner)return authJson({ok:true,messages:[],expired:true,nextBefore:null});row=undefined;}
  if(row?.purging||expired(row,clock())){if(req.method==='GET')return authJson({ok:true,messages:[],expired:true,nextBefore:null});throw fail('Conversation expired; cleanup pending.',410);}
@@ -132,7 +132,7 @@ export function createMessagesHandler({
    history=[...(await archived(db,row,s)).filter(m=>m.sent>cleared&&m.sent<before),...history];
   }
   const messages=history.slice(-50).map(m=>visibleMessage(row,m));
-  return authJson({ok:true,contact,messages,revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),readThrough:row?.[owner?'consumerReadAt':'businessReadAt']||0,expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
+  return authJson({ok:true,contact,image,messages,revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),readThrough:row?.[owner?'consumerReadAt':'businessReadAt']||0,expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
  }
  if(['edit','delete','clear'].includes(input.action)){
   if(!row||input.generation!==(row.generation??'legacy'))throw fail('Conversation changed.',409);

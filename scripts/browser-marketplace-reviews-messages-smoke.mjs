@@ -43,6 +43,16 @@ async function checkKeyboard(page){
  await show(full,0)
  assert.deepEqual(await edges(),[0,full],'Closing the keyboard gives the whole screen back')
 }
+const qaLogo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60"><path d="M10 50 60 10l50 40z" fill="#0a7c5a"/></svg>'
+const qaPerson='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90"><path fill="#7fb2e5" d="M0 0h90v90H0z"/><circle cx="45" cy="36" r="16" fill="#f3d3b5"/><circle cx="45" cy="92" r="34" fill="#374a7d"/></svg>'
+const portrait=actor=>'/.netlify/functions/'+(actor==='owner'?'marketplace-chat-file?scope=owner&photo=1':'client-asset?key=qa-logo')
+/** The round picture is the logo for the consumer, the person's photo for the business. */
+async function checkPortrait(place,logo){
+ const image=place.locator('.wf-chat-avatar img');await image.waitFor()
+ await image.evaluate(el=>el.decode())
+ const shown=await image.evaluate(el=>({fit:getComputedStyle(el).objectFit,round:getComputedStyle(el).borderRadius,wide:el.getBoundingClientRect().width,tall:el.getBoundingClientRect().height,loaded:el.naturalWidth>0}))
+ assert.deepEqual([shown.loaded,shown.fit,shown.round,Math.abs(shown.wide-shown.tall)<1],[true,logo?'contain':'cover','50%',true])
+}
 // One check when sent; two once the other person has read that far.
 async function checkSeen(page,t,state,sent){
  const last=page.locator('.wf-chat-bubble[data-own=true]').last()
@@ -125,6 +135,8 @@ try{
     if(params.get('scope')==='owner')return json({reviews:review?[review]:[]})
     return json({experiences:[{id:reviewId,name:site.business.name,item:'QA service',kind:'booking',date:'2026-12-01T12:00:00Z',review}]})
    }
+   if(route==='client-asset'&&params.get('key')==='qa-logo')return r.fulfill({contentType:'image/svg+xml',body:qaLogo})
+   if(route==='marketplace-chat-file'&&params.has('photo'))return r.fulfill({contentType:'image/svg+xml',body:qaPerson})
    if(route==='marketplace-chat-file'){
     const id=params.get('messageId')
     if(req.method()==='POST'){
@@ -149,8 +161,8 @@ try{
     }
     if(data)return json({})
     if(params.get('scope')==='inbox'&&inboxState.empty)return json({conversations:[]})
-    if(params.get('scope')==='inbox'||params.get('scope')==='owner'&&!params.get('id'))return json({conversations:[{id:threadId,name:actor==='owner'?'QA consumer':site.business.name,slug:site.slug,unread:1,updatedAt:Date.now()}]})
-    return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',readThrough:inboxState.readThrough,expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
+    if(params.get('scope')==='inbox'||params.get('scope')==='owner'&&!params.get('id'))return json({conversations:[{id:threadId,name:actor==='owner'?'QA consumer':site.business.name,slug:site.slug,image:portrait(actor),unread:1,updatedAt:Date.now()}]})
+    return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',image:params.get('slug')==='nuevo-qa'?'':portrait(actor),readThrough:inboxState.readThrough,expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
    }
    if(route==='marketplace-audience'){
     const previous=params.get('week')==='previous',start=previous?'2026-11-29':'2026-12-06'
@@ -225,7 +237,9 @@ try{
    await compose.getByRole('button',{name:t('Enviar','Send'),exact:true}).click()
    await inbox.getByRole('log').getByText('Nuevo contacto QA',{exact:true}).waitFor()
    if(width<=900)await inbox.getByRole('button',{name:t('Volver a conversaciones','Back to conversations')}).click()
+   await checkPortrait(page.locator('.wf-inbox-row').first(),true)
    await page.locator('.wf-private-chat').getByRole('button',{name:/Faro Norte QA/}).click()
+   await checkPortrait(page.locator('.wf-thread-head'),true)
    await page.locator('.wf-chat-thread textarea').fill('Mensaje directo QA')
    await page.locator('.wf-chat-thread form > button').click()
    await page.getByRole('log').getByText('Mensaje directo QA',{exact:true}).waitFor()
@@ -261,7 +275,9 @@ try{
    await page.locator('.wf-private-chat .wf-inbox-row').waitFor()
    assert.equal(await page.locator('.g-topbar').isVisible(),false,'Messages take the whole portal screen')
    assert.equal(await page.locator('.g-dock').isVisible(),true,'The list keeps the way back to the other sections')
+   await checkPortrait(page.locator('.wf-inbox-row').first(),false)
    await page.locator('.wf-private-chat').getByRole('button',{name:/QA consumer/}).click()
+   await checkPortrait(page.locator('.wf-thread-head'),false)
    await page.getByRole('log').getByText('Mensaje directo QA',{exact:true}).waitFor()
    await checkFullScreen(page)
    assert.equal(await page.locator('.g-dock').isVisible(),width>900)

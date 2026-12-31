@@ -59,8 +59,8 @@ export default function MarketplaceChat({slug,siteId,businesses,lang,initialThre
   return()=>{if(chat.matches(':popover-open'))chat.hidePopover();chat.removeAttribute('popover')}
  },[owner,active,wide])
  const rows=owner?threads:threads.flatMap(t=>t.slug?[{...t,id:t.slug}]:[])
- const recipients=new Map(rows.map(t=>[t.id,{id:t.id,name:t.name}]))
- for(const business of businesses||[])recipients.set(business.slug,{id:business.slug,name:businessName(business,lang)})
+ const recipients=new Map(rows.map(t=>[t.id,{id:t.id,name:t.name,image:t.image}]))
+ for(const business of businesses||[])recipients.set(business.slug,{id:business.slug,name:businessName(business,lang),image:business.logoUrl})
  const backLabel=es?'Volver a conversaciones':'Back to conversations',arrow=<ChevronLeft size={26} aria-hidden="true"/>
  const again=()=>setRefresh(value=>value+1)
  return <section ref={screen} id="mensajes" className={'wf-private-chat '+(owner?'wf-business-chat':'wf-consumer-chat')+(inboxed?wide?' wf-chat-split':'':' wf-chat-embed')+(active?' wf-thread':'')}>
@@ -76,6 +76,7 @@ export default function MarketplaceChat({slug,siteId,businesses,lang,initialThre
    <p className="wf-chat-retention">{es?'Las conversaciones están sujetas a una política de eliminación después de 7 días de inactividad, salvo conservación requerida.':'Conversations are subject to deletion after 7 days of inactivity, except where retention is required.'}</p>
   </div>}
   {active?<ChatThread key={active} siteId={siteId} target={active} lang={lang} name={recipients.get(active)?.name||(owner?(es?'Consumidor':'Consumer'):active)}
+    image={recipients.get(active)?.image}
     back={!inboxed||wide?undefined:busy=>slug===active?<a href="/cuenta#mensajes" aria-label={backLabel}>{arrow}</a>:<button type="button" disabled={busy} aria-label={backLabel} onClick={()=>setActive('')}>{arrow}</button>}
     onChange={wide?again:undefined} onCleared={inboxed?()=>{setActive('');again()}:undefined}/>
    :wide&&<div className="wf-chat-pane wf-chat-empty"><MessagesSquare size={52} strokeWidth={1.3} aria-hidden="true"/><h2>{es?'Elige una conversación':'Choose a conversation'}</h2><p>{es?'Los mensajes aparecerán aquí.':'The messages will show up here.'}</p></div>}

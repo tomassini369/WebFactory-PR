@@ -30,6 +30,18 @@ export async function findMessage(db,row,sender,id){
  return message;
 }
 
+const photoPattern=/^data:(image\/webp);base64,([A-Za-z0-9+/]+=*)$/;
+/** The consumer's profile photo, read by the chat's own endpoint. */
+export function consumerPhoto(profile){
+ const [,type,data]=photoPattern.exec(profile?.photo||'')||[];
+ return data?{type,bytes:Buffer.from(data,'base64')}:null;
+}
+/** What the round picture of a contact shows: the photo of a person or the logo of a business. */
+export const consumerImage=(siteId,id,profile)=>photoPattern.test(profile?.photo||'')
+ ?'/.netlify/functions/marketplace-chat-file?'+new URLSearchParams({scope:'owner',siteId,id,photo:hash(profile.photo).slice(0,16)}):'';
+export const businessImage=site=>site?.business?.logoAssetKey
+ ?'/.netlify/functions/client-asset?'+new URLSearchParams({siteId:site.siteId,key:site.business.logoAssetKey}):'';
+
 /** The signed-in consumer, only while the account may use private messages. */
 export async function consumerAccess({consumer,profiles}){
  const actor=await consumer();
@@ -45,14 +57,14 @@ export const consumerThreadId=(site,actor,profile)=>hash(site.siteId+':'+actor.i
 export async function openThread({db,profiles,site,id,owner,authorKey,profile}){
  const key='marketplace-chat/'+site.siteId+'/threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'}),row=saved?.data;
  // The name the inbox already shows, so a directly opened thread is not anonymous.
- let contact=owner?'':site.business?.name||'';
+ let contact=owner?'':site.business?.name||'',image=owner?'':businessImage(site),person;
  if(row){
   if(row.siteId!==site.siteId||row.id!==id||!owner&&row.authorKey!==authorKey)throw fail('Conversation unavailable.',404);
   const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
   if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
-  if(owner)contact=p.name||'';
+  if(owner){contact=p.name||'';image=consumerImage(site.siteId,id,p);person=p;}
  }else if(owner)throw fail('Conversation unavailable.',404);
- return {key,saved,row,contact};
+ return {key,saved,row,contact,image,person};
 }
 
 // Kept apart from the image code, which only the upload needs.
