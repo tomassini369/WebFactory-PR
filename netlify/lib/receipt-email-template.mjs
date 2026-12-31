@@ -14,7 +14,7 @@ export function renderReceiptBlock(site, receipt, language = receipt.language ||
     ...(typeof receipt.tax === 'number' ? [[es ? 'IVU' : 'Tax',money(receipt.tax)]] : []),
     ...(typeof receipt.tip === 'number' ? [[es ? 'Propina' : 'Tip',money(receipt.tip)]] : []),
     ['Total',money(receipt.total)],[es ? 'Estado' : 'Status',statuses[receipt.paymentStatus] || receipt.paymentStatus],
-    ...(receipt.paymentMethod ? [[es ? 'Método' : 'Method',receipt.paymentMethod.replaceAll('_',' ')]] : [])];
+    ...(receipt.paymentMethod ? [[es ? 'Método' : 'Method',['card','paid'].includes(receipt.paymentMethod) ? (es ? 'tarjeta' : 'card') : receipt.paymentMethod.replaceAll('_',' ')]] : [])];
   const text = fields.filter(([,v])=>v !== undefined && v !== '').map(([k,v])=>`${k}: ${v}`).join('\n');
   const row = (label,value) => `<tr><td style="padding:8px 6px;border-bottom:1px dashed #c4c4bf;vertical-align:top;overflow-wrap:anywhere">${e(label)}</td><td align="right" style="padding:8px 6px;border-bottom:1px dashed #c4c4bf;vertical-align:top;overflow-wrap:anywhere;${label==='Total'?'font-size:22px;font-weight:bold':''}">${e(value)}</td></tr>`;
   const html = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;background:#fbfbfa;color:#242426;font:14px/1.5 Courier,monospace;border-top:2px dashed #a3a39e;border-bottom:2px dashed #a3a39e;margin:16px 0"><tr><td colspan="2" align="center" style="padding:20px 12px;font-size:17px;font-weight:bold;letter-spacing:1px">${es?'RECIBO DE PAGO':'PAYMENT RECEIPT'}</td></tr>${fields.filter(([,v])=>v !== undefined && v !== '').map(([k,v])=>row(k,v)).join('')}</table>`;

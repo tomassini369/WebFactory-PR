@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {confirmStripeCheckout} from './checkout-confirmation.mjs'
 import {readBuyerReceipt} from './buyer-receipt-access.mjs'
+import {createReceiptRecord} from './webfactory-v3-domain.mjs'
 import {createHash} from 'node:crypto'
 
 let n=0
@@ -46,4 +47,8 @@ test('the waiting page gets the receipt as soon as Stripe confirms it',async()=>
  assert.deepEqual(await read(),{status:'pending'})
  const result=await read(record=>confirmStripeCheckout(record,f.options));assert.equal(result.status,'ready');assert.equal(result.receipt.total,1200)
  await assert.rejects(readBuyerReceipt('c'.repeat(32),{store,confirm:()=>assert.fail('asked without a valid link')}),{status:404})
+})
+test('a card receipt names the card, not the state of the payment',()=>{
+ const base={transactionId:'t',paymentStatus:'paid',items:[]},method=extra=>createReceiptRecord({siteId:'s',transaction:{...base,...extra}}).paymentMethod
+ assert.equal(method({stripePaymentIntentId:'pi_1'}),'card');assert.equal(method({paymentMethod:'ath_movil'}),'ath_movil');assert.equal(method({paymentMethod:'cash_qr',stripePaymentIntentId:'pi_1'}),'cash_qr')
 })

@@ -63,7 +63,12 @@ try{
   assert.match(await page.locator('.wf-buyer-receipt .wf-receipt-total').first().innerText(),/45[.,]67/)
   assert.equal(new URL(page.url()).searchParams.has('receipt'),false)
   assert(writes.every(name=>name==='public-buyer-receipt'))
-  await page.keyboard.press('Escape')
+  // The way to the order is on the receipt and stays at the top of the page, not below everything.
+  const order=origin+'/track/'+'b'.repeat(32),track=page.locator('.wf-buyer-receipt-track');assert.equal(await track.getAttribute('href'),order);assert((await track.boundingBox()).height>=44)
+  await dialog.screenshot({path:`${shots}/pedido-${width}-${theme}-${lang}.png`})
+  await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'})
+  const follow=page.locator('.cs-tracking-banner a');assert.equal(await follow.getAttribute('href'),order);const top=await follow.boundingBox();assert(top.y>=0&&top.y<160,'The order link is visible without scrolling')
+  await page.screenshot({path:`${shots}/enlace-${width}-${theme}-${lang}.png`})
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   assert.deepEqual(errors,[])
   console.log('PASS original printer controls/native print/PDF and automatic confirmed receipt:',width,theme,lang)

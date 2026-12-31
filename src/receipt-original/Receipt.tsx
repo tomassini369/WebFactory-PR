@@ -88,6 +88,8 @@ export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico
               ? <>QR {money(receipt.stripeCents)}<br/>{receipt.splitMethod === 'cash' ? (es?'Efectivo':'Cash') : 'ATH Móvil'} {money(receipt.manualCents)}</>
               : receipt.paymentMethod === 'cash_ath' && typeof receipt.cashCents === 'number' && typeof receipt.athCents === 'number'
               ? <>{es ? 'Efectivo' : 'Cash'} {money(receipt.cashCents)}<br/>ATH Móvil {money(receipt.athCents)}</>
+              : ['card', 'paid'].includes(receipt.paymentMethod || '') // Older card receipts were saved as "paid".
+              ? es ? 'tarjeta' : 'card'
               : receipt.paymentMethod?.replaceAll("_", " ") || "—"}</span>
           </div>
           <div className="receipt-row-between">
