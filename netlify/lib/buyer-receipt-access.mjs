@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { clientCommerceStore, commerceKey, getClientSite, publicClientSite } from './client-store.mjs';
+import { publicBusinessDesign } from './public-business-design.mjs';
 import { getV3Record } from './webfactory-v3-store.mjs';
 
 // A read-only capability for exactly one checkout. Store only its hash, expire in seven days.
@@ -9,7 +10,7 @@ export async function issueBuyerReceiptAccess(siteId, transactionId, store = cli
   await store.setJSON(`buyer-receipts/${hash}.json`, { siteId, transactionId, expiresAt: Date.now() + 7 * 86400000 });
   return { token, hash };
 }
-export async function readBuyerReceipt(token, { store = clientCommerceStore(), readSite = getClientSite, readReceipt = getV3Record, slug, confirm } = {}) {
+export async function readBuyerReceipt(token, { store = clientCommerceStore(), readSite = getClientSite, readReceipt = getV3Record, slug, confirm, withBusiness = false } = {}) {
   const missing = () => Object.assign(new Error('Receipt link is invalid or expired.'), { status: 404 });
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(token)) throw missing();
   const hash = crypto.createHash('sha256').update(token).digest('hex');
@@ -22,7 +23,13 @@ export async function readBuyerReceipt(token, { store = clientCommerceStore(), r
   let record = await read();
   if (!record || record.siteId !== pointer.siteId || record.transactionId !== pointer.transactionId || record.buyerReceiptHash !== hash) throw missing();
   if (confirm && await confirm(record)) record = await read();
-  return settledReceipt(record, pointer.siteId, { readSite, readReceipt, slug });
+  const result = await settledReceipt(record, pointer.siteId, { readSite, readReceipt, slug });
+  if (!withBusiness) return result;
+  // The page the buyer returns to shows whose payment it is while it is still pending. Public fields only.
+  const site = await readSite(pointer.siteId);
+  if (!site || site.siteId !== pointer.siteId || (slug && site.slug !== slug)) throw missing();
+  const { name, nameEs, nameEn, logoUrl } = publicClientSite(site).business;
+  return { ...result, business: { name: name || nameEs || nameEn || '', logo: logoUrl || '', design: publicBusinessDesign(site) } };
 }
 /** What the buyer of this record may see of its receipt. The caller has already proven who the buyer is. */
 export async function settledReceipt(record, siteId, { readSite = getClientSite, readReceipt = getV3Record, slug } = {}) {

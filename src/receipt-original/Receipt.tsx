@@ -125,7 +125,7 @@ export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico
 
         {/* Pricing calculations */}
         <div className="receipt-totals-table">
-          {[[es ? 'Subtotal' : 'Subtotal', receipt.subtotal], [es ? 'Descuentos' : 'Discounts', receipt.discounts === undefined ? undefined : -receipt.discounts], [es ? 'Impuestos' : 'Tax', receipt.tax], [es ? 'Propina' : 'Tip', receipt.tip]].map(([label, value]) => typeof value === 'number' && <div className="receipt-row-between" key={String(label)}><span>{label}:</span><span>{money(value)}</span></div>)}
+          {[[es ? 'Subtotal' : 'Subtotal', receipt.subtotal], [es ? 'Descuentos' : 'Discounts', receipt.discounts ? -receipt.discounts : receipt.discounts], [es ? 'Impuestos' : 'Tax', receipt.tax], [es ? 'Propina' : 'Tip', receipt.tip]].map(([label, value]) => typeof value === 'number' && <div className="receipt-row-between" key={String(label)}><span>{label}:</span><span>{money(value)}</span></div>)}
           <div className="receipt-divider-double">=================================</div>
           <div className="receipt-row-between receipt-grand-total wf-receipt-total">
             <span>{es ? "TOTAL USD:" : "TOTAL USD:"}</span>

@@ -57,7 +57,7 @@ export default function SlotPrinter({
   return (
     <div className="slot-printer-component">
       {/* 1. 3D MACHINE BEZEL ASSEMBLY (AT TOP OF SCREEN) */}
-      <div className="printer-assembly-stage" style={{ minHeight: Math.max(480, maxPaperHeight + 100) }}>
+      <div className="printer-assembly-stage" style={{ minHeight: Math.max(480, Math.round(maxPaperHeight * 1.12) + 150) }}>
         {/* The 3D Slot Bezel Chassis */}
         <div className="slot-bezel-chassis">
           {/* Base plate with rounded corners, silver-white satin bevel and 3D shadow */}

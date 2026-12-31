@@ -654,6 +654,9 @@
 .wf-original-receipt .receipt-divider-dashed,
 .wf-original-receipt .receipt-divider-double,
 .wf-original-receipt .receipt-divider-dots {
+  /* One line at any paper width: the extra marks are cut, never wrapped. */
+  overflow: hidden;
+  white-space: nowrap;
   text-align: center;
   letter-spacing: 2px;
   color: #9ca3af;
