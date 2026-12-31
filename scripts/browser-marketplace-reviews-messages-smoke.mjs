@@ -49,7 +49,8 @@ const portrait=actor=>'/.netlify/functions/'+(actor==='owner'?'marketplace-chat-
 /** The round picture is the logo for the consumer, the person's photo for the business. */
 async function checkPortrait(place,logo){
  const image=place.locator('.wf-chat-avatar img');await image.waitFor()
- await image.evaluate(el=>el.decode())
+ // Not decode(): WebKit rejects it when a lazy picture starts loading meanwhile.
+ for(let i=0;i<100&&!await image.evaluate(el=>el.complete&&el.naturalWidth>0);i++)await image.page().waitForTimeout(50)
  const shown=await image.evaluate(el=>({fit:getComputedStyle(el).objectFit,round:getComputedStyle(el).borderRadius,wide:el.getBoundingClientRect().width,tall:el.getBoundingClientRect().height,loaded:el.naturalWidth>0}))
  assert.deepEqual([shown.loaded,shown.fit,shown.round,Math.abs(shown.wide-shown.tall)<1],[true,logo?'contain':'cover','50%',true])
 }
