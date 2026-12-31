@@ -2,11 +2,43 @@ import {posCapabilities} from '../../netlify/lib/pos-capabilities.mjs'
 import type {PracticeEvent, PracticeRuntime} from './practice-runtime.mjs'
 export type Language = 'es' | 'en'
 export type TrainingScope = {siteId:string;userId:string;role:string;capabilities:string[];design?:any;category?:string;operations?:any}
-export type TrainingStep = {id:string;title:[string,string];instruction:[string,string];target:string;event?:string;accept?:(event:PracticeEvent,runtime:PracticeRuntime)=>boolean;read?:boolean;surface?:string}
+export type TrainingStep = {id:string;title:[string,string];instruction:[string,string];target:string;event?:string;accept?:(event:PracticeEvent,runtime:PracticeRuntime)=>boolean;read?:boolean;surface?:string;
+ /** Section the learner walks to from the menu. */ route?:string;
+ /** Section where the step happens, when it is not the lesson's own. */ tab?:string}
 export type TrainingCourse = {id:string;title:[string,string];description:[string,string];tab:string;capability:string;admin?:boolean;accounting?:boolean;mode:'practice'|'guide';steps:TrainingStep[]}
 export const localize = (copy:readonly [string,string],lang:Language) => copy[lang==='es'?0:1]
 const read = (id:string,title:[string,string],instruction:[string,string],target:string):TrainingStep => ({id,title,instruction,target,read:true})
 const action = (id:string,title:[string,string],instruction:[string,string],target:string,event:string,accept?:TrainingStep['accept']):TrainingStep => ({id,title,instruction,target,event,accept})
+/** Name in the menu, words to search and category of each section. */
+const sections:Record<string,[[string,string],[string,string],[string,string]]>={
+ pos:[['POS','POS'],['POS','POS'],['Ventas','Sales']],
+ kitchen:[['Preparar órdenes','Prepare orders'],['Preparar','Prepare'],['Ventas','Sales']],
+ orders:[['Ver órdenes','View orders'],['Órdenes','Orders'],['Ventas','Sales']],
+ payments:[['Cobros y pagos','Payments'],['Cobros','Payments'],['Ventas','Sales']],
+ customers:[['Ver clientes','View customers'],['Clientes','Customers'],['Ventas','Sales']],
+ bookings:[['Ver citas','View appointments'],['Citas','Appointments'],['Agenda','Schedule']],
+ team:[['Empleados','Employees'],['Empleados','Employees'],['Equipo','Team']],
+ locations:[['Sucursales','Locations'],['Sucursales','Locations'],['Equipo','Team']],
+ website:[['Editar página','Edit website'],['Editar','Edit'],['Página y catálogo','Website and catalog']],
+ share:[['Compartir página','Share website'],['Compartir','Share'],['Página y catálogo','Website and catalog']],
+ catalog:[['Productos y servicios','Products and services'],['Productos','Products'],['Página y catálogo','Website and catalog']],
+ marketing:[['Promoción','Marketing'],['Promoción','Marketing'],['Página y catálogo','Website and catalog']],
+ analytics:[['Resultados','Business results'],['Resultados','Results'],['Inicio','Home']],
+ integrations:[['Conexiones','Connected apps'],['Conexiones','Connected'],['Configuración','Settings']],
+ settings:[['Ajustes del negocio','Business settings'],['Ajustes','Business settings'],['Configuración','Settings']],
+ billing:[['Plan y pagos WebFactory','WebFactory plan'],['Plan','Plan'],['Configuración','Settings']],
+ security:[['Seguridad','Security'],['Seguridad','Security'],['Mi cuenta','My account']],
+ appearance:[['Personalización','Personalization'],['Personalización','Personalization'],['Mi cuenta','My account']]
+}
+/** Every lesson begins by walking to its section the way a person would. */
+const walk=(to:string):TrainingStep[]=>{
+ const [name,words,group]=sections[to],step=(id:string,title:[string,string],instruction:[string,string],target:string,event:string,accept?:TrainingStep['accept']):TrainingStep=>({id,title,instruction,target,event,accept,route:to,tab:'overview'})
+ return [
+  step('menu',['Abre el menú','Open the menu'],['Aquí están todas las secciones de tu negocio. El botón está siempre arriba a la izquierda.','All the sections of your business are here. The button is always at the top left.'],'.gd-menu-toggle','menu.opened'),
+  step('find',['Busca la sección','Search for the section'],[`Escribe “${words[0]}” en el buscador. También puedes bajar por las categorías.`,`Type “${words[1]}” in the search box. You can also scroll through the categories.`],'.gd-navigation input[type=search]','menu.searched',e=>e.detail?.found?.includes(to)&&e.detail.term.length>=3),
+  step('section',['Entra a la sección','Open the section'],[`“${name[0]}” está en la categoría ${group[0]}. Tócala para abrirla.`,`“${name[1]}” is in the ${group[1]} category. Tap it to open it.`],`.gd-navigation [data-module=${to}]`,'navigation.changed',e=>e.detail?.tab===to)
+ ]
+}
 const salePart='.pos-views [data-view=sale]',saleLine='.pos-order-lines article button:nth-last-of-type(2)',panelSave=(name:string)=>`[data-training="${name}"] button`
 /** Controls to signal in order; without a path the step's target is signaled. */
 const paths:Record<string,string[]>={
@@ -26,7 +58,7 @@ const paths:Record<string,string[]>={
  'kiosk.pair':['.kiosk-settings .ca-note button:last-child','.kiosk-connect .kiosk-primary'],
  'kiosk.order':['.kiosk-product button','.kiosk-mobile-cart','.kiosk-continue','.kiosk-cart form input[required]:not([type=email])','.kiosk-cart form input[type=email]','.kiosk-cart form .kiosk-primary'],
  'display.item':['.pos-product'],'display.create':['.pos-workspace-options','.pos-customer-display summary','.pos-customer-display[open] > button'],'display.pair':['.pos-customer-display [href="#practice-display"]','.display-connect button'],
- 'builder.name':['[data-training="builder-business"] input'],'builder.preview':['.wf-builder-view-switch button[aria-pressed=false]:last-child','.wf-device-switcher button[aria-pressed=false]']
+ 'builder.open':['.wf-personalization-areas button:last-child','[data-training=open-builder]'],'builder.name':['[data-training="builder-business"] input'],'builder.preview':['.wf-builder-view-switch button[aria-pressed=false]:last-child','.wf-device-switcher button[aria-pressed=false]']
 }
 /** What the demonstration writes, in the order of the path. */
 const samples:Record<string,(readonly [string,string])[]>={
@@ -35,13 +67,16 @@ const samples:Record<string,(readonly [string,string])[]>={
  'payments.link':[['Reparación','Repair'],['45','45']],'accounting.expense':[['Materiales','Supplies'],['25','25']],
  'kiosk.order':[['',''],['',''],['',''],['Alex Ejemplo','Alex Sample'],['alex@example.invalid','alex@example.invalid']],'builder.name':[['Café Ejemplo','Sample Cafe']]
 }
-export const stepSample=(course:TrainingCourse,step:TrainingStep,index:number,lang:Language)=>{const sample=samples[course.id+'.'+step.id]?.[index];return sample?localize(sample,lang):''}
-export const stepPath=(course:TrainingCourse,step:TrainingStep)=>paths[course.id+'.'+step.id]||[step.target]
-export const trainingCourses:TrainingCourse[] = [
+export const stepSample=(course:TrainingCourse,step:TrainingStep,index:number,lang:Language)=>{
+ if(step.route)return step.id==='find'&&index===1?localize(sections[step.route][1],lang):''
+ const sample=samples[course.id+'.'+step.id]?.[index];return sample?localize(sample,lang):''
+}
+export const stepPath=(course:TrainingCourse,step:TrainingStep)=>step.route&&step.id!=='menu'?['.gd-menu-toggle',step.target]:paths[course.id+'.'+step.id]||[step.target]
+const lessons:TrainingCourse[] = [
  {id:'overview',title:['Conocer el dashboard','Explore the dashboard'],description:['Encuentra tus herramientas y aprende a interpretar el resumen.','Find your tools and understand the overview.'],tab:'overview',capability:'overview',admin:true,mode:'guide',steps:[
   read('metrics',['Lee el resumen','Read the overview'],['Cada tarjeta cuenta lo que tienes hoy: citas, órdenes por revisar e inventario. Toca una para abrirla. Son datos de ejemplo.','Each card counts what you have today: appointments, orders to review and stock. Tap one to open it. This is sample data.'],'.pb__cards'),
-  read('navigation',['Encuentra tus herramientas','Find your tools'],['Todos los módulos reúne ventas, citas, equipo y ajustes. Solo verás destinos autorizados para tu rol.','All modules groups sales, appointments, team and settings. You only see destinations authorized for your role.'],'.gd-menu-toggle'),
-
+  ...walk('catalog'),
+  {...read('arrived',['Así llegas a cualquier sección','This is how you reach any section'],['Menú, buscador y sección: el camino es siempre el mismo. Solo verás las secciones autorizadas para tu rol.','Menu, search and section: the way is always the same. You only see sections authorized for your role.'],'.gd-client-work>header'),tab:'catalog'}
  ]},
  {id:'catalog',title:['Añadir un producto','Add a product'],description:['Crea, configura y guarda un artículo usando el editor del catálogo.','Create, configure and save an item using the catalog editor.'],tab:'catalog',capability:'catalog',admin:true,mode:'practice',steps:[
   action('add',['Añade un artículo','Add an item'],['Pulsa “+ Añadir” en Productos y servicios.','Choose “+ Add” in Products and services.'],'[data-training="catalog-add"]','draft.updated',(_,r)=>r.site.catalog.length>2),
@@ -129,6 +164,7 @@ export const trainingCourses:TrainingCourse[] = [
   {...read('privacy',['Revisa lo que ve el cliente','Review what the customer sees'],['La pantalla muestra artículos y totales de ejemplo. No contiene permisos del cajero, salarios ni información administrativa.','The display shows sample items and totals. It contains no cashier permissions, wages or administrative information.'],'.display-sale'),surface:'display'}
  ]},
  {id:'builder',title:['Explorar el Builder','Explore the Builder'],description:['Practica la edición y las vistas del Builder sin publicar ni reemplazar borradores.','Practice editing and Builder views without publishing or replacing drafts.'],tab:'redesign',capability:'website',admin:true,mode:'practice',steps:[
+  {...action('open',['Abre el Builder','Open the Builder'],['En Personalización, entra a la pestaña Página web y pulsa “Abrir editor de página”.','In Personalization, open the Website tab and choose “Open website editor”.'],'.wf-personalization-areas','navigation.changed',e=>e.detail?.tab==='redesign'),tab:'appearance'},
   action('name',['Cambia el nombre de ejemplo','Change the sample name'],['En el Builder de práctica, abre Negocio y cambia Business name · English.','In the practice Builder, open Business and change Business name · English.'],'[data-training="builder-business"]','ui.builder',e=>Boolean(e.detail?.business?.nameEn?.trim()&&e.detail.business.nameEn!=='Practice business')),
   action('preview',['Prueba una vista de dispositivo','Try a device view'],['Selecciona Mobile, Tablet o Desktop en la vista previa. En iPhone, abre primero Vista previa.','Choose Mobile, Tablet or Desktop in the preview. On iPhone, open Preview first.'],'.wf-live-panel','ui.builder-device'),
   read('publish',['Revisa antes de publicar','Review before publishing'],['El Builder de práctica no envía solicitudes ni publica páginas. Fuera de Training, revisa el diseño, el contenido y el plan antes de confirmar una publicación.','The practice Builder sends no requests and publishes no pages. Outside Training, review design, content and plan before confirming publication.'],'.wf-live-panel')
@@ -143,6 +179,7 @@ export const trainingCourses:TrainingCourse[] = [
   ['billing','Entender el plan de WebFactory','Understand the WebFactory plan','billing','billing','[data-training="sensitive-panel"]','Revisa el plan, su vigencia y el próximo cobro antes de cambiar una suscripción. Training no crea, renueva ni cancela suscripciones.','Check the plan, term and next charge before changing a subscription. Training does not create, renew or cancel subscriptions.']
  ].map(([id,es,en,tab,capability,target,instructionEs,instructionEn]):TrainingCourse=>({id,title:[es,en],description:[instructionEs,instructionEn],tab,capability,mode:'guide',steps:[read('review',[es,en],[instructionEs,instructionEn],target)]}))
 ]
+export const trainingCourses:TrainingCourse[]=lessons.map(course=>course.tab==='overview'?course:{...course,steps:[...walk(course.id==='builder'?'appearance':course.tab),...course.steps]})
 export function availableCourses(scope:TrainingScope):TrainingCourse[]{
  return trainingCourses.filter(course=>(course.id!=='orders-employee'||scope.role==='employee')&&(course.id!=='pos-cart'||scope.role==='employee'&&!scope.capabilities.includes('collect'))&&(course.id!=='pos'||scope.role!=='employee'||scope.capabilities.includes('collect'))&&(course.id!=='my-bookings'||scope.role==='employee')&&(course.capability==='security'||scope.capabilities.includes(course.capability))&&(course.id!=='kitchen'||posCapabilities({business:{category:scope.category}},scope.operations).kitchen)&&(!course.admin||['owner','admin'].includes(scope.role))&&(!course.accounting||['owner','admin'].includes(scope.role))&&(!['pos','pos-cart','display'].includes(course.id)||scope.operations?.cashierEnabled!==false)&&(course.id!=='display'||scope.operations?.displayEnabled===true))
 }

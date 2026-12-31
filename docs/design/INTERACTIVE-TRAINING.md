@@ -125,3 +125,12 @@ hierarchy; the activity list and progress use actual local state.
   continue to run.
 
 See `TRAINING-QA.md` for executed results, fixed defects and review limitations.
+
+## The walk to each section
+
+Every lesson starts at home and first walks to its section: open the menu, search for
+the section and open it. The Builder also goes through Personalization and its Website
+tab. The demonstration does this with the real controls: it scrolls at a visible pace,
+types letter by letter, opens option lists and rests on each control before pressing.
+Reaching the section another way (quick navigation, header) also counts. While the menu
+is open the guide stays above it: its buttons answer and any other touch pauses.

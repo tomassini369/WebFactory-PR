@@ -13,9 +13,10 @@ export function answerQuestions(onAsked:(question:string)=>void){
  const native=window.confirm;window.confirm=question=>{onAsked(String(question||''));return true}
  return()=>{window.confirm=native}
 }
+export const choiceIn=(control:HTMLSelectElement)=>{const options=[...control.options].filter(option=>option.value&&!option.disabled);return options.find(option=>option.value.startsWith('practice-'))||options.find(option=>option.value!==control.value)}
 export async function operate(control:HTMLElement,sample:string,instant:boolean,stopped:()=>boolean){
  if(control instanceof HTMLSelectElement){
-  const options=[...control.options].filter(option=>option.value&&!option.disabled),choice=options.find(option=>option.value.startsWith('practice-'))||options.find(option=>option.value!==control.value)
+  const choice=choiceIn(control)
   if(choice){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value')!.set!.call(control,choice.value);control.dispatchEvent(new Event('change',{bubbles:true}))}
   return
  }
@@ -24,5 +25,5 @@ export async function operate(control:HTMLElement,sample:string,instant:boolean,
  const value=sample||(field.type==='email'?'demo@example.invalid':field.type==='number'?'12':'Ejemplo')
  if(instant||field.type==='email'){write(field,value);return}
  // Leaving halfway still completes the word, so no field is left cut.
- for(let length=1;length<=value.length;length++){if(stopped()){write(field,value);return}write(field,value.slice(0,length));await pause(65)}
+ for(let length=1;length<=value.length;length++){if(stopped()){write(field,value);return}write(field,value.slice(0,length));await pause(135)}
 }

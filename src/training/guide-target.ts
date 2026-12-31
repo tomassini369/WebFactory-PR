@@ -56,3 +56,17 @@ export function controlName(element:HTMLElement){
 }
 export type How='tap'|'type'|'choose'
 export const howTo=(element:HTMLElement):How=>element.matches('select')?'choose':isField(element)||element.matches('label')&&element.querySelector('input:not([type=checkbox],[type=radio])')?'type':'tap'
+
+const above=(element:Element):Element|null=>element.assignedSlot||element.parentElement||(element.getRootNode() as ShadowRoot).host||null
+/** Travels to a control at a pace the eye can follow, through every scrolling area around it. */
+export function travel(element:HTMLElement,stopped:()=>boolean):Promise<void>{
+ const areas:Element[]=[];for(let node=above(element);node;node=above(node))if(node.scrollHeight>node.clientHeight||node.scrollWidth>node.clientWidth)areas.push(node)
+ const place=()=>areas.map(area=>[area.scrollLeft,area.scrollTop]),from=place()
+ element.scrollIntoView({block:element.getBoundingClientRect().height>innerHeight*.7?'start':'center',inline:'nearest',behavior:'instant'})
+ const to=place(),moves=areas.map((area,i)=>({area,from:from[i],to:to[i]})).filter(({from,to})=>from[0]!==to[0]||from[1]!==to[1])
+ const distance=Math.max(0,...moves.map(({from,to})=>Math.hypot(to[0]-from[0],to[1]-from[1]))),time=Math.max(700,Math.min(2200,distance*1.4)),start=performance.now()
+ const at=(share:number)=>moves.forEach(({area,from,to})=>area.scrollTo({left:from[0]+(to[0]-from[0])*share,top:from[1]+(to[1]-from[1])*share,behavior:'instant'}))
+ if(!distance)return Promise.resolve()
+ at(0)
+ return new Promise(resolve=>{const move=(now:number)=>{const part=Math.min(1,Math.max(0,(now-start)/time));if(stopped()){at(1);resolve();return}at(part<.5?2*part*part:1-(2-2*part)**2/2);if(part<1)requestAnimationFrame(move);else resolve()};requestAnimationFrame(move)})
+}

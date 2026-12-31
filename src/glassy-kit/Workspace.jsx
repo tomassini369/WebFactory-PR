@@ -89,6 +89,9 @@ export default function Workspace(p) {
       ? group.items
       : group.items.filter(item => portalSearchKey(item.label).includes(term)),
   })).filter(group => group.items.length) : p.groups;
+  useEffect(() => {
+    if (term) p.onMenuSearch?.({ term, found: visibleGroups.flatMap((g) => g.items.map((i) => i.id)) });
+  }, [term]);
   const all = p.groups.flatMap((g) => g.items);
   const module = (id) => all.find((m) => m.id === id);
   const destinations = (ids) =>
@@ -885,6 +888,7 @@ export default function Workspace(p) {
                       {g.items.map((i) => (
                         <Pill
                           key={i.id}
+                          data-module={i.id}
                           icon={portalIcons[i.id] || Grid2X2}
                           aria-current={i.id === currentModule ? "page" : undefined}
                           onClick={() => go(i.id)}

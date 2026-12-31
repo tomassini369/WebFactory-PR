@@ -26,7 +26,7 @@ export interface Activity {
 }
 export interface WorkspaceProps {
   noticeScope: string;
-  messageUnread?: number;
+  onMenuSearch?:(detail:unknown)=>void;messageUnread?: number;
   persistentNotices?: Activity[];
   lang: "es" | "en";
   name: string;
