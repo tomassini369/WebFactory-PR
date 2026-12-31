@@ -1,9 +1,8 @@
 /* Marketplace sign-in, registration, recovery and confirmation wear the account's own look
    (consumer-account.css): same palette, card, street and buttons. Their size and rhythm still
    come from the contract every login shares (login-interactions.css), hence the longer selectors. */
-html .mk-root.mk-consumer-access{--mk-canvas:#040a1c;--mk-surface:#0d1a37;--mk-raised:#182850;--mk-text:#f3f6fd;--mk-muted:#b3c0d8;--mk-line:#25365c;--mk-control:#6d83b4;--mk-accent:#8cbcff;--mk-focus:#ffb35c;--mk-bar:#050b1d;--ca-blue:#0a3cc0;background:var(--mk-canvas);color:var(--mk-text);min-height:100dvh}
-html[data-wf-theme=light] .mk-root.mk-consumer-access{--mk-canvas:#f3f7fe;--mk-surface:#fff;--mk-raised:#fff;--mk-text:#0d1f38;--mk-muted:#52647c;--mk-line:#cfdbec;--mk-control:#6d819b;--mk-accent:#0a3cc0;--mk-focus:#0b4fc4;--mk-bar:#fff}
-html .mk-root.mk-consumer-access>.mk-header{background:var(--mk-bar);border-color:var(--mk-line)}
+html .mk-root.mk-consumer-access{--mk-canvas:#040a1c;--mk-surface:#0d1a37;--mk-raised:#182850;--mk-text:#f3f6fd;--mk-muted:#b3c0d8;--mk-line:#25365c;--mk-control:#6d83b4;--mk-accent:#8cbcff;--mk-focus:#ffb35c;--ca-blue:#0a3cc0;background:var(--mk-canvas);color:var(--mk-text);min-height:100dvh}
+html[data-wf-theme=light] .mk-root.mk-consumer-access{--mk-canvas:#f3f7fe;--mk-surface:#fff;--mk-raised:#fff;--mk-text:#0d1f38;--mk-muted:#52647c;--mk-line:#cfdbec;--mk-control:#6d819b;--mk-accent:#0a3cc0;--mk-focus:#0b4fc4}
 .mk-root.mk-consumer-access .mk-account-wrap{padding-block:16px 32px}
 .mk-consumer-access .mk-auth-card{overflow:hidden;border:1px solid var(--mk-line);border-radius:20px;background:var(--mk-surface);box-shadow:none}
 .mk-auth-card>.cf{height:96px;--b:66px;margin:calc(-1*var(--wf-auth-card-padding)) calc(-1*var(--wf-auth-card-padding)) 18px}
