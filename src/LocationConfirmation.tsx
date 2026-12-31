@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,type KeyboardEvent} from 'react'
+import {useEffect,useLayoutEffect,useId,useRef,useState,type KeyboardEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {Crosshair,MapPin,X} from 'lucide-react'
 import type {Map as MapInstance,Marker as MarkerInstance} from 'maplibre-gl'
@@ -46,6 +46,9 @@ function LocationMap({point,onPoint,lang}:{point:MapPoint|null;onPoint:(p:MapPoi
 export default function LocationConfirmation({lang,address,value,onConfirm,place}:Props){
  const es=lang==='es',id=useId(),dialog=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null),[open,setOpen]=useState(false),[point,setPoint]=useState<MapPoint|null>(null),[instructions,setInstructions]=useState(''),[lat,setLat]=useState(''),[lng,setLng]=useState(''),[notice,setNotice]=useState(''),[gps,setGps]=useState(false)
  const request=useRef(0)
+ // Outside the form it belongs to, but still inside the page, so it keeps the colors of that page.
+ const trigger=useRef<HTMLDivElement>(null),[host,setHost]=useState<Element|null>(null),placing=Boolean(place)
+ useLayoutEffect(()=>{if(placing)setHost(trigger.current?.closest('.mk-root')||document.body)},[placing])
  function select(next:MapPoint){const precise={lat:Number(next.lat.toFixed(6)),lng:Number(next.lng.toFixed(6))};setPoint(precise);setLat(String(precise.lat));setLng(String(precise.lng));setNotice('')}
  function start(){
   const from=value?.point||place?.start||null
@@ -74,8 +77,8 @@ export default function LocationConfirmation({lang,address,value,onConfirm,place
    {!place&&<label>{es?'Instrucciones (opcional)':'Instructions (optional)'}<textarea maxLength={500} rows={2} value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder={es?'Ej. Entrada por el estacionamiento lateral.':'E.g. Use the side parking entrance.'}/></label>}
    <button className="wf-location-confirm-button" type="button" disabled={!validPuertoRicoPoint(point)} onClick={()=>{if(point&&validPuertoRicoPoint(point)){onConfirm({point,instructions:instructions.trim()});dialog.current?.close()}}}>{place?(es?'Usar este punto':'Use this point'):(es?'Confirmar ubicación':'Confirm location')}</button>
   </dialog>
- return <div className="wf-location-confirm"><button type="button" className="wf-directions-trigger" onClick={start}><MapPin size={17}/>{place?(value?(es?'Mover el pin':'Move the pin'):(es?'Marcar en el mapa':'Mark on the map')):value?(es?'Editar ubicación confirmada':'Edit confirmed location'):(es?'Confirmar ubicación en el mapa (opcional)':'Confirm map location (optional)')}</button>{value&&<button type="button" className="wf-location-clear" onClick={()=>onConfirm(null)}>{es?(place?'Quitar pin':'Quitar punto'):'Remove pin'}</button>}
-  {place?createPortal(sheet,document.body):sheet}
+ return <div className="wf-location-confirm" ref={trigger}><button type="button" className="wf-directions-trigger" onClick={start}><MapPin size={17}/>{place?(value?(es?'Mover el pin':'Move the pin'):(es?'Marcar en el mapa':'Mark on the map')):value?(es?'Editar ubicación confirmada':'Edit confirmed location'):(es?'Confirmar ubicación en el mapa (opcional)':'Confirm map location (optional)')}</button>{value&&<button type="button" className="wf-location-clear" onClick={()=>onConfirm(null)}>{es?(place?'Quitar pin':'Quitar punto'):'Remove pin'}</button>}
+  {place?host&&createPortal(sheet,host):sheet}
  </div>
 }
 /** The pin of a place, beside its Google Maps link. Either one is enough; with both, the map uses the pin. */

@@ -1,5 +1,7 @@
 .wf-directions-sheet{--wf-sheet-bg:#171b22;--wf-sheet-ink:#f4f7fc;--wf-sheet-muted:#c6ceda;--wf-sheet-line:#536073;--wf-sheet-card:#232a35;position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;max-height:85dvh;overflow:auto;overscroll-behavior:contain;background:var(--wf-sheet-bg);color:var(--wf-sheet-ink);border:1px solid var(--wf-sheet-line);border-radius:22px 22px 0 0;padding:10px 16px max(18px,env(safe-area-inset-bottom));box-sizing:border-box;box-shadow:0 -10px 36px #0005;font-family:inherit}
 html[data-wf-theme=light] .wf-directions-sheet{--wf-sheet-bg:#f6f9fe;--wf-sheet-ink:#102237;--wf-sheet-muted:#4d6076;--wf-sheet-line:#9aa9bc;--wf-sheet-card:#edf2fa}
+/* In the Marketplace it wears the day or night colors of the page it opens on. */
+html .mk-root .wf-directions-sheet{--wf-sheet-bg:var(--mk-surface);--wf-sheet-ink:var(--mk-text);--wf-sheet-muted:var(--mk-muted);--wf-sheet-line:var(--mk-line);--wf-sheet-card:var(--mk-raised)}
 .wf-directions-sheet::backdrop{background:#06152a80;overflow:hidden;overscroll-behavior:contain}
 .wf-sheet-handle{width:48px;height:5px;border-radius:10px;background:var(--wf-sheet-line);margin:0 auto 6px}
 .wf-sheet-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}

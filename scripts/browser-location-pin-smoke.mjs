@@ -77,7 +77,7 @@ try{
   await page.goto(origin+'/cuenta#publicidad',{waitUntil:'domcontentloaded'})
   await page.locator('.mc-campaign-create').click();const form=page.locator('.mc-campaign-center dialog[open]:not(.mc-full)');await form.locator('.wf-place-pin').waitFor()
   await place(form,'ad');assert(await form.isVisible(),'Closing the map keeps the ad being written')
-  await form.locator('.wf-place-pin .wf-directions-trigger').click();await sheet.waitFor();await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});assert(await form.isVisible(),'Escape closes only the map')
+  await form.locator('.wf-place-pin .wf-directions-trigger').click();await sheet.waitFor();const [sheetColor,pageColor]=await page.evaluate(selector=>{const sheet=document.querySelector(selector),probe=document.createElement('i');probe.style.backgroundColor='var(--mk-surface)';sheet.closest('.mk-root').append(probe);const expected=getComputedStyle(probe).backgroundColor;probe.remove();return [getComputedStyle(sheet).backgroundColor,expected]},'.wf-location-full[open]');assert.equal(sheetColor,pageColor,'The map follows the colors of the page');await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});assert(await form.isVisible(),'Escape closes only the map')
   await form.locator('input:not([type])').first().fill('Pin QA ad')
   await form.getByRole('button',{name:L('Guardar borrador','Save draft')}).click();await page.locator('.mc-campaign-row').filter({hasText:'Pin QA ad'}).getByRole('button',{name:/^Edit(ar)?$/}).click()
   await form.locator('.wf-place-pin small').filter({hasText:'18.470001, -66.720002'}).waitFor()

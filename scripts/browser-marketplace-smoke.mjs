@@ -106,6 +106,7 @@ try{
    const listCard=page.locator('.wf-explore-card').filter({hasText:'QA point'})
    await listCard.getByRole('button').click()
    const branch=page.locator('.wf-directions-sheet:modal .wf-sheet-branch select')
+   const [sheetColor,pageColor]=await page.evaluate(selector=>{const sheet=document.querySelector(selector),probe=document.createElement('i');probe.style.backgroundColor='var(--mk-surface)';sheet.closest('.mk-root').append(probe);const expected=getComputedStyle(probe).backgroundColor;probe.remove();return [getComputedStyle(sheet).backgroundColor,expected]},'.wf-directions-sheet:modal');assert.equal(sheetColor,pageColor,'The sheet follows the '+theme+' colors of the page')
    const branchProviders=page.locator('.wf-directions-sheet:modal .wf-sheet-providers a')
    assert.equal(await branchProviders.count(),0,'Multiple branches require explicit selection')
    const iconTiles=page.locator('.wf-directions-sheet:modal .wf-provider-icon')
