@@ -162,21 +162,37 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
   // On phones the keyboard covers the page instead of resizing it. Follow the
   // visible area so the text field stays right above the keyboard.
   const view=window.visualViewport,root=document.documentElement
+  // An installed iPhone app also shrinks innerHeight, so compare with the tallest screen seen.
+  let tallest=0,width=0,open=false,timers:number[]=[]
+  const release=()=>{root.style.removeProperty('--wf-chat-height');root.style.removeProperty('--wf-chat-top');delete root.dataset.wfKeyboard}
   function fit(){
    if(!view||view.scale>1.01)return
-   const keyboard=window.innerHeight-view.height>80
-   if(keyboard){root.style.setProperty('--wf-chat-height',view.height+'px');root.style.setProperty('--wf-chat-top',view.offsetTop+'px')}
-   else{root.style.removeProperty('--wf-chat-height');root.style.removeProperty('--wf-chat-top')}
+   if(width!==view.width){width=view.width;tallest=0}
+   tallest=Math.max(tallest,window.innerHeight,view.height)
+   const keyboard=tallest-view.height>120
+   if(keyboard){
+    root.style.setProperty('--wf-chat-height',view.height+'px');root.style.setProperty('--wf-chat-top',view.offsetTop+'px');root.dataset.wfKeyboard=''
+   }else{
+    release()
+    // iOS can leave the page scrolled where the keyboard had pushed it.
+    if(open&&window.scrollY&&!field.current?.closest('.wf-chat-embed'))window.scrollTo(0,0)
+   }
+   open=keyboard
    if(nearEnd.current)toEnd()
   }
+  // iOS keeps moving the page after its last event while the keyboard slides.
+  const settle=()=>{timers.forEach(clearTimeout);timers=[0,120,350,700].map(wait=>window.setTimeout(fit,wait))}
+  fit()
   document.addEventListener('pointerdown',dismiss)
   document.addEventListener('keydown',dismiss)
   view?.addEventListener('resize',fit)
   view?.addEventListener('scroll',fit)
+  document.addEventListener('focusin',settle);document.addEventListener('focusout',settle)
   return()=>{
    document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',dismiss)
    view?.removeEventListener('resize',fit);view?.removeEventListener('scroll',fit)
-   root.style.removeProperty('--wf-chat-height');root.style.removeProperty('--wf-chat-top')
+   document.removeEventListener('focusin',settle);document.removeEventListener('focusout',settle)
+   timers.forEach(clearTimeout);release()
   }
  },[])
  const text=editing?correction:body

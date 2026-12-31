@@ -39,8 +39,11 @@ html:has(#mensajes.wf-business-chat) .gd-client-work { min-height: 100dvh }
   /* The dock stays under the list, like the tabs of a phone app. */
   #root #mensajes.wf-business-chat:not(.wf-thread) { padding-bottom: calc(86px + env(safe-area-inset-bottom)) }
   /* Set while the keyboard is open: only the visible part of the screen is ours. */
-  #root #mensajes.wf-business-chat.wf-thread { bottom: auto; top: var(--wf-chat-top, 0px); height: var(--wf-chat-height, 100dvh) }
-  .mk-root.mc-messages:has(.wf-thread) { position: fixed; inset: var(--wf-chat-top, 0px) 0 auto; height: var(--wf-chat-height, 100dvh) }
+  #root #mensajes.wf-business-chat.wf-thread { width: auto; max-width: none; overflow: hidden; bottom: auto; top: var(--wf-chat-top, 0px); height: var(--wf-chat-height, 100dvh) }
+  html .mk-root.mc-messages:has(.wf-thread) { min-height: 0 !important; position: fixed; inset: var(--wf-chat-top, 0px) 0 auto; height: var(--wf-chat-height, 100dvh) }
+  html:has(#mensajes.wf-thread:not(.wf-chat-embed)) { overscroll-behavior: none }
+  /* The keyboard already covers the edge of the phone. */
+  html[data-wf-keyboard] :is(#root #mensajes.wf-business-chat.wf-thread, .mk-root.mc-messages:has(.wf-thread)) { padding-bottom: 0 }
 }
 @media (min-width: 901px) and (min-height: 561px) {
   #root #mensajes.wf-business-chat { padding-left: 118px }

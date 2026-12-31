@@ -51,6 +51,13 @@ export default function MarketplaceChat({slug,siteId,businesses,lang,initialThre
   portal.dataset.wfChat=active?'thread':'list'
   return()=>{delete portal.dataset.wfChat}
  },[owner,active])
+ useLayoutEffect(()=>{
+  // On phones the conversation goes above the portal frame, which would clip it when iOS scrolls the page.
+  const chat=screen.current
+  if(!chat?.showPopover||!owner||!active||wide)return
+  chat.popover='manual';chat.showPopover()
+  return()=>{if(chat.matches(':popover-open'))chat.hidePopover();chat.removeAttribute('popover')}
+ },[owner,active,wide])
  const rows=owner?threads:threads.flatMap(t=>t.slug?[{...t,id:t.slug}]:[])
  const recipients=new Map(rows.map(t=>[t.id,{id:t.id,name:t.name}]))
  for(const business of businesses||[])recipients.set(business.slug,{id:business.slug,name:businessName(business,lang)})

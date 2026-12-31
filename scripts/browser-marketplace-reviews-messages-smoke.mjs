@@ -29,6 +29,20 @@ async function checkFullScreen(page){
  const form=await page.locator('.wf-chat-thread form').boundingBox()
  assert(Math.abs(form.y+form.height-view.height)<=2,'The text field sits at the bottom')
 }
+// An installed iPhone app: the keyboard shrinks innerHeight too, and pushes the page up.
+async function checkKeyboard(page){
+ const full=page.viewportSize().height
+ const show=(height,top)=>page.evaluate(([height,top])=>{
+  for(const [target,key,value] of [[visualViewport,'height',height],[visualViewport,'offsetTop',top],[window,'innerHeight',height]])
+   Object.defineProperty(target,key,{configurable:true,get:()=>value})
+  visualViewport.dispatchEvent(new Event('resize'))
+ },[height,top]).then(()=>page.waitForTimeout(150))
+ const edges=()=>page.evaluate(()=>[document.querySelector('.wf-thread-head').getBoundingClientRect().top,document.querySelector('.wf-chat-composer').getBoundingClientRect().bottom].map(Math.round))
+ await show(480,120)
+ assert.deepEqual(await edges(),[120,600],'The header and the text field stay in view above the keyboard')
+ await show(full,0)
+ assert.deepEqual(await edges(),[0,full],'Closing the keyboard gives the whole screen back')
+}
 async function checkFilesAndEmoji(page,t){
  const chat=page.locator('.wf-chat-thread'),last=chat.locator('.wf-chat-bubble[data-own=true]').last(),send=chat.getByRole('button',{name:t('Enviar','Send'),exact:true}),field=chat.locator('form textarea')
  // Emojis are typed where the cursor is, and the device draws them.
@@ -194,6 +208,7 @@ try{
    await page.locator('.wf-chat-thread textarea').fill('Mensaje directo QA')
    await page.locator('.wf-chat-thread form > button').click()
    await page.getByRole('log').getByText('Mensaje directo QA',{exact:true}).waitFor()
+   if(width<=900)await checkKeyboard(page)
    await noOverflow(page)
    await checkMessageOptions(page.locator('.wf-chat-bubble[data-own=true]').last())
    await checkFullScreen(page)
@@ -228,6 +243,8 @@ try{
    await page.getByRole('log').getByText('Mensaje directo QA',{exact:true}).waitFor()
    await checkFullScreen(page)
    assert.equal(await page.locator('.g-dock').isVisible(),width>900)
+   assert.equal(await page.locator('#mensajes').evaluate(el=>el.matches(':popover-open')),width<=900,'On phones no portal frame can clip the conversation')
+   if(width<=900)await checkKeyboard(page)
    const writer=page.locator('.wf-chat-thread form textarea')
    const oneLine=(await writer.boundingBox()).height
    await writer.fill('Uno\nDos\nTres\nCuatro');assert((await writer.boundingBox()).height>oneLine*1.6,'The text field grows with the message')
