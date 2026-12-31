@@ -2,30 +2,20 @@
    each side only brings its own colors. */
 #root #mensajes {
   --message-target: max(44px, calc(44px / var(--ui-scale, 1)));
-  --chat-surface: #43382f; --chat-text: #fffaf5; --chat-muted: #e1d7cf; --chat-line: #716358;
-  --chat-in: #594c41; --chat-out: #775135; --chat-out-text: #fffaf5; --chat-out-muted: #f0e2d6;
-  --chat-bar: #4e4238; --chat-field: #362c25; --chat-send: #fffaf5; --chat-send-text: #43382f; --chat-disc: #78583e;
   --chat-danger: #ffb7b0;
   box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0;
-  color: var(--chat-text); background: linear-gradient(150deg, var(--chat-in), var(--chat-surface) 65%);
+  color: var(--chat-text); background: var(--chat-surface);
   font-size: 1rem;
-}
-html[data-wf-theme="light"] #root #mensajes.wf-business-chat {
-  --chat-surface: #faf6f0; --chat-text: #312820; --chat-muted: #5e5045; --chat-line: #c7b9ad;
-  --chat-in: #fffdfa; --chat-out: #ead0af; --chat-out-text: #312820; --chat-out-muted: #58483a;
-  --chat-bar: #f1e8dd; --chat-field: #fffdfa; --chat-send: #5b4029; --chat-send-text: #fff;
-  --chat-danger: #a11b31;
-  background: linear-gradient(150deg, #e9dfd5, var(--chat-surface) 65%);
 }
 #root #mensajes.wf-consumer-chat {
   --chat-surface: var(--mk-canvas); --chat-text: var(--mk-text); --chat-muted: var(--mk-muted); --chat-line: var(--mk-line);
-  --chat-in: var(--action-row, var(--mk-raised)); --chat-out: var(--action-face, var(--mk-surface)); --chat-out-text: var(--action-ink, var(--mk-text)); --chat-out-muted: var(--action-ink, var(--mk-muted));
+  --chat-in: var(--action-row, var(--mk-raised)); --chat-out: #f4f6fb; --chat-out-text: #0b1529; --chat-out-muted: #45506a;
   --chat-bar: var(--mk-canvas); --chat-field: var(--action-row, var(--mk-surface)); --chat-disc: var(--action-disc, #0754b2);
   --chat-send: linear-gradient(145deg, #087cbe, #0754b2); --chat-send-text: #fff;
   --chat-danger: #ffb7c2;
   background: var(--chat-surface);
 }
-html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat { --chat-danger: #a11b31 }
+html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat { --chat-danger: #a11b31; --chat-out: #1b1b1d; --chat-out-text: #fff; --chat-out-muted: #d5d8e0 }
 
 /* The whole screen belongs to the conversations, as in any messaging app. */
 html:has(#mensajes.wf-business-chat) .gd-client-work > :not(#mensajes),
@@ -167,14 +157,15 @@ html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat .wf-chat-avatar { b
 #root #mensajes .wf-chat-loading { margin: auto; padding: 16px; color: var(--chat-muted) }
 #root #mensajes .wf-chat-bubble {
   position: relative; display: flow-root; align-self: flex-start; box-sizing: border-box; min-width: 0; min-height: 41px; max-width: min(80%, 560px); padding: 9px 11px;
-  border: 1px solid var(--chat-line); border-radius: 16px; background: var(--chat-in); color: var(--chat-text); overflow-wrap: anywhere;
+  border: 0; border-radius: 16px; background: var(--chat-in); box-shadow: none; color: var(--chat-text); overflow-wrap: anywhere;
 }
 #root #mensajes .wf-chat-bubble[data-own=true] { align-self: flex-end; background: var(--chat-out); color: var(--chat-out-text) }
 #root #mensajes .wf-chat-bubble[data-first=true] { margin-top: 8px; border-top-left-radius: 4px }
 #root #mensajes .wf-chat-bubble[data-own=true][data-first=true] { border-radius: 16px 4px 16px 16px }
 #root #mensajes .wf-chat-bubble:has(.wf-chat-actions) { padding-inline-end: 24px }
 #root #mensajes .wf-chat-bubble:has([open]) { z-index: 3 }
-#root #mensajes .wf-chat-bubble[data-editing] { outline: 2px solid currentColor; outline-offset: 2px }
+/* Bubbles stay plain: no edge, sheen or outline, also while held or edited. */
+#root #mensajes .wf-chat-bubble, #root #mensajes .wf-chat-actions > summary { outline: 0; -webkit-tap-highlight-color: transparent }
 #mensajes .wf-chat-author { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 #root #mensajes .wf-chat-bubble p { display: inline; font-size: 1rem; line-height: 1.35; color: inherit; white-space: pre-wrap }
 #root #mensajes .wf-chat-deleted { font-style: italic; opacity: .85 }
@@ -200,6 +191,36 @@ html[data-wf-theme="light"] #root #mensajes.wf-consumer-chat .wf-chat-avatar { b
 }
 #root #mensajes textarea::placeholder { color: var(--chat-muted); opacity: 1 }
 #root #mensajes form > button { display: grid; place-items: center; width: var(--message-target); height: var(--message-target); min-width: 0; padding: 0; border: 0; border-radius: 50%; background: var(--chat-send); color: var(--chat-send-text) }
+
+/* ---- The portal's glass ----
+   The same wallpaper, tint and blur as the other sections, including what the owner
+   chose in Personalization. Only bubbles, menus and fields are denser, to be read. */
+#root #mensajes.wf-business-chat {
+  /* Tempered glass: a third of the panel blur, so the wallpaper stays recognizable. */
+  --chat-blur: calc(var(--glass-blur, 34px) * .3);
+  --chat-veil: rgb(20 18 17 / .3); --chat-glass: linear-gradient(var(--chat-veil), var(--chat-veil)), var(--glass-fill, #2c2b2f);
+  --chat-text: var(--text, #fff); --chat-muted: var(--text-2, #e4e4e8); --chat-line: var(--stroke-2, rgb(255 255 255 / .2)); --chat-surface: var(--gd-solid, #27262a); --chat-field: rgb(20 19 22 / .55);
+  --chat-in: rgb(44 43 47 / .84); --chat-out: rgb(255 255 255 / .93); --chat-out-text: #17171c; --chat-out-muted: #46444e;
+  --chat-disc: rgb(255 255 255 / .16); --chat-send: #fff; --chat-send-text: #17171c;
+  background: none;
+}
+html[data-wf-theme="light"] #root #mensajes.wf-business-chat {
+  --chat-veil: rgb(255 255 255 / .12); --chat-glass: rgba(var(--glass-rgb, 244, 243, 247), max(.64, calc(var(--glass-alpha, .36) * .9))); --chat-field: var(--gd-field, #fffffff0);
+  --chat-in: rgb(255 255 255 / .94); --chat-out: rgb(30 29 32 / .9); --chat-out-text: #fff; --chat-out-muted: #dcdbe0;
+  --chat-disc: rgb(30 29 32 / .8); --chat-send: #1e1d20; --chat-send-text: #fff;
+  --chat-danger: #a11b31;
+  background: none;
+}
+#root #mensajes.wf-business-chat :is(.wf-chat-inbox, .wf-chat-empty, .wf-thread-head, form, .wf-chat-editing, .wf-chat-thread > .wf-chat-note) {
+  background: var(--chat-glass); -webkit-backdrop-filter: blur(var(--chat-blur)) saturate(140%); backdrop-filter: blur(var(--chat-blur)) saturate(140%);
+}
+#root #mensajes.wf-business-chat .wf-chat-log > :is(.wf-chat-retention, .wf-chat-day, .wf-chat-note, .wf-chat-older), #root #mensajes.wf-business-chat .wf-chat-end { background: var(--chat-in) }
+#root #mensajes.wf-business-chat .wf-chat-area { background: var(--chat-veil); -webkit-backdrop-filter: blur(calc(var(--chat-blur) * .6)); backdrop-filter: blur(calc(var(--chat-blur) * .6)) }
+#root #mensajes.wf-business-chat .wf-chat-area::before { background: #fff; opacity: .1 }
+#root #mensajes.wf-business-chat .wf-inbox-meta b { background: #c4202f }
+#root #mensajes.wf-business-chat .wf-compose form { background: none; -webkit-backdrop-filter: none; backdrop-filter: none }
+@media (prefers-reduced-transparency: reduce) { #root #mensajes.wf-business-chat { background: var(--chat-surface) } }
+@supports not (backdrop-filter: blur(1px)) { #root #mensajes.wf-business-chat { background: var(--chat-surface) } }
 
 /* ---- New message ---- */
 #root #mensajes .wf-compose { box-sizing: border-box; width: min(460px, calc(100% - 24px)); max-height: 85dvh; padding: 16px; border: 1px solid var(--chat-line); border-radius: 24px; color: var(--chat-text); background: var(--chat-surface) }

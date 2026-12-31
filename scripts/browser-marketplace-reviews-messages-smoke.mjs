@@ -181,6 +181,8 @@ try{
    await page.getByRole('log').getByText('Respuesta privada QA',{exact:true}).waitFor()
    const own=page.locator('.wf-chat-bubble[data-own=true]').last()
    await checkMessageOptions(own)
+   assert.match(await page.locator('.wf-thread-head').evaluate(el=>getComputedStyle(el).backdropFilter),/blur/,'The portal chat is glass over the wallpaper')
+   assert.deepEqual(await own.evaluate(el=>{const c=getComputedStyle(el);return [c.borderTopWidth,c.boxShadow,c.outlineStyle]}),['0px','none','none'],'Bubbles stay plain')
    const height=(await own.boundingBox()).height
    assert.equal(await writer.inputValue(),'','Sending empties the text field')
    // Holding the message down opens the same menu as its button.
