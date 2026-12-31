@@ -62,6 +62,24 @@ async function checkSeen(page,t,state,sent){
  await last.getByRole('img',{name:t('Leído','Read'),exact:true}).waitFor()
  state.readThrough=0
 }
+/** The bubble comes and goes with the other person; a new message arrives without waiting for the full refresh. */
+async function checkTyping(page,t,state,sent){
+ const bubble=page.locator('.wf-chat-typing'),log=page.getByRole('log')
+ const start=state.told.length
+ await page.locator('.wf-chat-composer textarea').fill('Escribo')
+ await page.locator('.wf-chat-composer textarea').fill('')
+ for(let i=0;i<40&&state.told.length<start+2;i++)await page.waitForTimeout(50)
+ assert.deepEqual(state.told.slice(start),[true,false],'The other side hears when writing starts and stops')
+ state.typing=true;await bubble.waitFor()
+ assert.equal(await page.locator('.wf-thread-who small').innerText(),t('Escribiendo…','Typing…'))
+ const [dots,area]=[await bubble.boundingBox(),await log.boundingBox()]
+ assert(dots.y+dots.height<=area.y+area.height+1,'The bubble is in view')
+ assert.equal(await bubble.locator('i').first().evaluate(el=>getComputedStyle(el).animationName),'none','Reduced motion keeps the dots still')
+ const last=sent.at(-1),id=crypto.randomUUID()
+ state.typing=false;sent.push({slug:last.slug,id,sender:last.sender==='consumer'?'business':'consumer',text:'Llegó en vivo',sent:Date.now()})
+ await log.getByText('Llegó en vivo',{exact:true}).waitFor({timeout:6000});await bubble.waitFor({state:'detached'})
+ sent.splice(sent.findIndex(m=>m.id===id),1)
+}
 async function checkFilesAndEmoji(page,t){
  const chat=page.locator('.wf-chat-thread'),last=chat.locator('.wf-chat-bubble[data-own=true]').last(),send=chat.getByRole('button',{name:t('Enviar','Send'),exact:true}),field=chat.locator('form textarea')
  // Emojis are typed where the cursor is, and the device draws them.
@@ -111,7 +129,7 @@ try{
   const es=lang==='es',t=(a,b)=>es?a:b
   const ctx=await browser.newContext({viewport:{width,height:890},reducedMotion:'reduce',serviceWorkers:'block'})
   await ctx.addInitScript(({lang,theme})=>{localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)},{lang,theme})
-  const page=await ctx.newPage(),errors=[],uploads=new Map(),uploadBytes=new Map(),inboxState={empty:false,readThrough:0},privateMessages=[],directMessages=[]
+  const page=await ctx.newPage(),errors=[],uploads=new Map(),uploadBytes=new Map(),inboxState={empty:false,readThrough:0,typing:false,told:[]},privateMessages=[],directMessages=[]
   let review=null,actor='consumer'
   page.on('pageerror',e=>errors.push(String(e)))
   await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:false}}))
@@ -147,6 +165,10 @@ try{
      return json({})
     }
     return r.fulfill({body:uploads.get(id).body,contentType:uploads.get(id).file.type})
+   }
+   if(route==='marketplace-chat-live'){
+    if(data){inboxState.told.push(data.typing);return json({})}
+    return json({typing:inboxState.typing,readThrough:inboxState.readThrough,stamp:'qa:'+directMessages.length})
    }
    if(route==='marketplace-messages'){
     if(data?.action==='send'){
@@ -247,6 +269,7 @@ try{
    await noOverflow(page)
    await checkMessageOptions(page.locator('.wf-chat-bubble[data-own=true]').last())
    await checkSeen(page,t,inboxState,directMessages)
+   await checkTyping(page,t,inboxState,directMessages)
    await checkFullScreen(page)
    assert.equal(await page.locator('.mk-bottom-nav').isVisible(),false,'The conversation owns the bottom of the screen')
    actor='owner'
@@ -315,6 +338,7 @@ try{
    page.once('dialog',dialog=>dialog.accept())
    await own.getByRole('button',{name:t('Eliminar para ambos','Delete for both')}).click()
    await own.getByText(t('Mensaje eliminado','Message deleted'),{exact:true}).waitFor()
+   await checkTyping(page,t,inboxState,directMessages)
    await checkFilesAndEmoji(page,t)
    page.once('dialog',dialog=>dialog.accept())
    await page.getByLabel(t('Opciones del chat','Chat options'),{exact:true}).click()

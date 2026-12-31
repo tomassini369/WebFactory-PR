@@ -207,4 +207,4 @@ export function createMessagesHandler({
  }catch(e){return errorResponse(e)}};
 }
 export default createMessagesHandler();
-export const config={rateLimit:{windowLimit:30,windowSize:60,aggregateBy:['ip']}};
+export const config={rateLimit:{windowLimit:90,windowSize:60,aggregateBy:['ip']}};

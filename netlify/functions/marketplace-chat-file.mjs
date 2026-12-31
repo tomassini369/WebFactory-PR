@@ -1,10 +1,9 @@
 import {assertSameOrigin,errorResponse,requireMarketplaceUser,requireSiteAccess} from '../lib/client-auth.mjs';
 import {authJson} from '../lib/auth-gateway.mjs';
 import {clientCommerceStore,clientSiteStore,getClientSiteBySlug} from '../lib/client-store.mjs';
-import {discoverableSite} from '../lib/marketplace.mjs';
 import {chatExpired} from '../lib/marketplace-chat-policy.mjs';
 import {CHAT_FILE_BYTES,CHAT_FILE_LIMIT,prepareChatFile} from '../lib/marketplace-chat-files.mjs';
-import {chatFileKey,filesPrefix,consumerAccess,consumerPhoto,consumerThreadId,fail,findMessage,messageIdPattern,openThread,valid,visibleMessage} from '../lib/marketplace-chat-thread.mjs';
+import {chatFileKey,filesPrefix,consumerPhoto,fail,findMessage,messageIdPattern,openThread,participant,visibleMessage} from '../lib/marketplace-chat-thread.mjs';
 
 async function readFile(req){
  if(Number(req.headers.get('content-length')||0)>CHAT_FILE_BYTES)throw fail('Files can be up to 4 MB.',413);
@@ -29,20 +28,7 @@ export function createChatFileHandler({
   const input=Object.fromEntries(new URL(req.url).searchParams),db=store(),profiles=profileStore(),owner=input.scope==='owner';
   const portrait=req.method==='GET'&&owner&&input.photo!==undefined;
   if(!portrait&&!messageIdPattern.test(input.messageId||''))throw fail('Invalid message.');
-  let site,id,access={};
-  if(owner){
-   if(!/^[\w-]{1,120}$/.test(input.siteId||''))throw fail('Invalid business.');
-   const granted=await accessSite(input.siteId,['owner']);
-   if(granted.membership.role!=='owner')throw fail('Owner required.',403);
-   site=granted.site;id=input.id;
-  }else{
-   access=await consumerAccess({consumer,profiles});
-   if(!/^[a-z0-9-]{1,64}$/.test(input.slug||''))throw fail('Invalid business.');
-   site=await siteBySlug(input.slug);
-   if(!discoverableSite(site))throw fail('Business unavailable.',404);
-   id=consumerThreadId(site,access.actor,access.profile);
-  }
-  if(!valid(id))throw fail('Invalid conversation.');
+  const {site,id,access}=await participant({input,profiles,consumer,accessSite,siteBySlug});
   const {row,person}=await openThread({db,profiles,site,id,owner,authorKey:access.authorKey,profile:access.profile});
   if(row&&!row.purged&&(row.purging||chatExpired(row,clock()))||owner&&row?.purged)throw fail('Conversation expired.',410);
   const mine=owner?'business':'consumer';

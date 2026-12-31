@@ -6,6 +6,7 @@ import EmojiPicker from './EmojiPicker'
 import {attach,chatFileUrl,documentTypes,fileSize,MAX_FILES,uploadChatFile,type Attachment,type ChatFile} from './chat-files'
 import {chatDay,chatTime,sameDay} from './chat-time'
 import {currentVisit} from './marketplace-audience'
+import {startVisiblePolling} from './visible-polling'
 import MarketplacePushPreference from './MarketplacePushPreference'
 import {Fragment,useEffect,useLayoutEffect,useRef,useState,type ClipboardEvent,type DragEvent,type FormEvent,type ReactNode} from 'react'
 import {marketplaceRequest} from './marketplace-api'
@@ -23,17 +24,18 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
  const [peer,setPeer]=useState<{name:string;image?:string}|null>(null),[away,setAway]=useState(false)
  const [expiry,setExpiry]=useState<number|null>(null),[expired,setExpired]=useState(false),[reference,setReference]=useState<{siteId:string;id:string}|null>(null)
  const [reload,setReload]=useState(0),[seen,setSeen]=useState(0) // How far the other person has read.
+ const [typing,setTyping]=useState(false),told=useRef(0),lively=useRef(0)
  const field=useRef<HTMLTextAreaElement>(null),anchor=useRef<number|null>(null)
  const revision=useRef<string|null>(null),generation=useRef<string|null>(null),historyInitialized=useRef(false)
  const pending=useRef<{text:string;id:string}|null>(null)
  const params:Record<string,string>=owner?{scope:'owner',siteId,id:target}:{slug:target}
- const contact=peer?.name||name
+ const contact=peer?.name||name,mine=owner?'business':'consumer',newest=useRef(0)
  const announce=()=>{window.dispatchEvent(new CustomEvent(owner?'wf-chat-read':'wf-consumer-chat-read',{detail:siteId}));onChange?.()}
  useEffect(()=>{
   let active=true,loading=false
   const controller=new AbortController()
   setEditing(null);setAway(false);revision.current=null;generation.current=null;historyInitialized.current=false
-  setMessages([]);setExpiry(null);setReference(null);setExpired(false);setBefore(null);setSeen(0);setLoaded(false);setError('')
+  setMessages([]);setExpiry(null);setReference(null);setExpired(false);setBefore(null);setSeen(0);setTyping(false);setLoaded(false);setError('')
   const load=async()=>{
    if(loading)return
    loading=true
@@ -47,9 +49,11 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
      setMessages([]);setBefore(null);historyInitialized.current=false
     }
     setExpiry(result.expiresAt??null);setSeen(result.readThrough||0)
+    if(incoming[incoming.length-1]?.sender!==mine&&incoming[incoming.length-1]?.sent!==newest.current)setTyping(false)
+    newest.current=incoming[incoming.length-1]?.sent||0
     setMessages(previous=>merge(previous,incoming))
     if(!historyInitialized.current){historyInitialized.current=true;setBefore(result.nextBefore??null)}
-    if(incoming.some(m=>m.sender!==(owner?'business':'consumer'))&&document.visibilityState==='visible')
+    if(incoming.some(m=>m.sender!==(owner?'business':'consumer'))&&read.current!==incoming[incoming.length-1].sent&&document.visibilityState==='visible')
      void marketplaceRequest('messages',{...params,action:'read',through:incoming[incoming.length-1].sent}).then(()=>{
       if(active&&read.current!==incoming[incoming.length-1].sent){read.current=incoming[incoming.length-1].sent;announce()}
      }).catch(()=>{})
@@ -61,9 +65,31 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
   const update=()=>{if(document.visibilityState==='visible')void load()}
   const timer=setInterval(update,15000)
   document.addEventListener('visibilitychange',update) // Coming back to the app shows what is new right away.
-  return()=>{active=false;controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',update)}
+  // Between full loads, a light question every few seconds: is the other person typing, is there something new?
+  let stamp='',asked=0
+  lively.current=Date.now()
+  const live=startVisiblePolling(async signal=>{
+   if(Date.now()-lively.current>120000&&Date.now()-asked<10000)return
+   asked=Date.now()
+   const result=await marketplaceRequest('chat-live?'+new URLSearchParams(params),undefined,signal)
+   if(!active)return
+   if(result.typing||result.stamp!==stamp)lively.current=Date.now()
+   setTyping(!!result.typing);setSeen(value=>Math.max(value,result.readThrough||0))
+   if(loading)return // The next question notices it again.
+   if(stamp&&result.stamp!==stamp)await load()
+   stamp=result.stamp
+  },2500,{timeoutMs:10000})
+  return()=>{active=false;controller.abort();live.stop();clearInterval(timer);document.removeEventListener('visibilitychange',update)}
  },[siteId,target,reload])
  const read=useRef(0)
+ // Tell the other side while there is text being written, at most every three seconds.
+ function tell(text:string){
+  lively.current=Date.now()
+  const on=!!text.trim()
+  if(!lastMessage||expired||(on?Date.now()-told.current<3000:!told.current))return
+  told.current=on?Date.now():0
+  void marketplaceRequest('chat-live',{...params,typing:on}).catch(()=>{})
+ }
  async function older(){
   if(!before||olderBusy||expired)return
   const currentGeneration=generation.current,currentRevision=revision.current
@@ -99,7 +125,7 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
   if(editing){if(correction.trim()||editing.file)await change('edit',editing);return}
   let text=body.trim()
   if(busy||preparing||expired||!loaded||!text&&!items.length)return
-  setBusy(true);setError('');setEmoji(false)
+  setBusy(true);setError('');setEmoji(false);told.current=0
   try{
    // One message per file, as phones do. The text goes with the first one.
    for(const item of items){
@@ -136,7 +162,6 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
  }
  const log=useRef<HTMLDivElement>(null)
  const nearEnd=useRef(true)
- const mine=owner?'business':'consumer'
  const lastMessage=messages[messages.length-1]
  const toEnd=()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight}
  useLayoutEffect(()=>{
@@ -146,7 +171,7 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
  },[messages])
  useEffect(()=>{
   if(nearEnd.current||outgoing!==null||lastMessage?.sender===mine)toEnd()
- },[lastMessage?.id,outgoing])
+ },[lastMessage?.id,outgoing,typing])
  useLayoutEffect(()=>{
   const el=field.current
   if(!el)return
@@ -205,6 +230,7 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
   const [value,at]=change(text,Math.min(caret.current,text.length))
   if(value.length>2000)return
   caret.current=at;(editing?setCorrection:setBody)(value)
+  if(!editing)tell(value)
   if(window.matchMedia('(pointer:fine)').matches)requestAnimationFrame(()=>field.current?.setSelectionRange(at,at))
  }
  const insert=(char:string)=>write((value,at)=>[value.slice(0,at)+char+value.slice(at),at+char.length])
@@ -218,7 +244,7 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
  return <div className="wf-chat-pane wf-chat-thread" onDragOver={e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()}} onDrop={dropped}>
   <header className="wf-thread-head">
    {back?.(busy||olderBusy)}
-   <ChatAvatar name={contact} image={peer?.image??image} logo={!owner}/><h2>{contact}</h2>
+   <ChatAvatar name={contact} image={peer?.image??image} logo={!owner}/><div className="wf-thread-who"><h2>{contact}</h2>{typing&&!expired&&<small aria-hidden="true">{es?'Escribiendo…':'Typing…'}</small>}</div>
    <details className="wf-thread-menu"><summary aria-label={es?'Opciones del chat':'Chat options'}><EllipsisVertical size={20} aria-hidden="true"/></summary>
     <div className="wf-chat-pop wf-dropdown-enter">
      {lastMessage&&!expired&&<HoldClear key={lastMessage.id} es={es} disabled={busy} clear={held=>void change('clear',lastMessage,held)}/>}
@@ -243,6 +269,7 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
        edit={()=>{setEditing(m);caret.current=m.text.length;setCorrection(m.text);field.current?.focus()}} remove={()=>void change('delete',m)}/>
      </Fragment>
     })}
+    {typing&&!expired&&<article className="wf-chat-bubble wf-chat-typing" data-own="false" data-first={lastMessage?.sender===mine}><span className="wf-chat-author">{contact} {es?'está escribiendo':'is typing'}</span><i aria-hidden="true"/><i aria-hidden="true"/><i aria-hidden="true"/></article>}
     {outgoing!==null&&<article className="wf-chat-bubble" data-own="true" data-first={lastMessage?.sender!==mine}>{outgoing.item&&(outgoing.item.url?<span className="wf-chat-photo"><img src={outgoing.item.url} alt=""/></span>:<span className="wf-chat-file"><FileText size={26} aria-hidden="true"/><span><strong>{outgoing.item.name}</strong></span></span>)}{outgoing.text&&<p>{outgoing.text}</p>}<small className="wf-chat-meta"><Clock size={13} role="img" aria-label={es?'Enviando':'Sending'}/></small></article>}
    </div>
    {away&&<button type="button" className="wf-chat-end" aria-label={es?'Ir al último mensaje':'Go to the latest message'} onClick={toEnd}><ArrowDown size={20} aria-hidden="true"/></button>}
@@ -266,7 +293,7 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
    <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={chosen}/>
    <input ref={papers} hidden type="file" accept={documentTypes} multiple onChange={chosen}/>
    <span className="wf-chat-field">
-    <textarea ref={field} aria-label={editing?(es?'Editar mensaje':'Edit message'):(es?'Mensaje':'Message')} placeholder={es?'Mensaje':'Message'} disabled={expired} readOnly={busy} value={outgoing!==null?'':text} onChange={e=>{caret.current=e.target.selectionStart;(editing?setCorrection:setBody)(e.target.value)}} onSelect={e=>{caret.current=e.currentTarget.selectionStart}} maxLength={2000} rows={1} onPaste={paste}
+    <textarea ref={field} aria-label={editing?(es?'Editar mensaje':'Edit message'):(es?'Mensaje':'Message')} placeholder={es?'Mensaje':'Message'} disabled={expired} readOnly={busy} value={outgoing!==null?'':text} onChange={e=>{caret.current=e.target.selectionStart;(editing?setCorrection:setBody)(e.target.value);if(!editing)tell(e.target.value)}} onSelect={e=>{caret.current=e.currentTarget.selectionStart}} maxLength={2000} rows={1} onPaste={paste}
      onFocus={()=>{if(window.matchMedia('(pointer:coarse)').matches)setEmoji(false)}}
      onKeyDown={e=>{
       if(e.key==='Escape'&&emoji){setEmoji(false);return}

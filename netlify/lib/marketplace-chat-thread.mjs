@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import {consumerKey,publicConsumer} from './marketplace.mjs';
+import {consumerKey,discoverableSite,publicConsumer} from './marketplace.mjs';
 
 export const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 export const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
@@ -53,6 +53,25 @@ export async function consumerAccess({consumer,profiles}){
 }
 export const consumerThreadId=(site,actor,profile)=>hash(site.siteId+':'+actor.id+':'+Number(profile.reviewEpoch||0));
 
+/** Which side of which conversation a request speaks for. */
+export async function participant({input,profiles,consumer,accessSite,siteBySlug}){
+ const owner=input.scope==='owner';
+ let site,id,access={};
+ if(owner){
+  if(!/^[\w-]{1,120}$/.test(input.siteId||''))throw fail('Invalid business.');
+  const granted=await accessSite(input.siteId,['owner']);
+  if(granted.membership.role!=='owner')throw fail('Owner required.',403);
+  site=granted.site;id=input.id;
+ }else{
+  access=await consumerAccess({consumer,profiles});
+  if(!/^[a-z0-9-]{1,64}$/.test(input.slug||''))throw fail('Invalid business.');
+  site=await siteBySlug(input.slug);
+  if(!discoverableSite(site))throw fail('Business unavailable.',404);
+  id=consumerThreadId(site,access.actor,access.profile);
+ }
+ if(!valid(id))throw fail('Invalid conversation.');
+ return {site,id,owner,access};
+}
 /** Loads one thread for one of its two participants, or fails. */
 export async function openThread({db,profiles,site,id,owner,authorKey,profile}){
  const key='marketplace-chat/'+site.siteId+'/threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'}),row=saved?.data;
@@ -70,5 +89,7 @@ export async function openThread({db,profiles,site,id,owner,authorKey,profile}){
 // Kept apart from the image code, which only the upload needs.
 export const filesPrefix=(siteId,id)=>'marketplace-chat/'+siteId+'/files/'+id+'/';
 export const chatFileKey=(siteId,id,sender,messageId)=>filesPrefix(siteId,id)+sender+'-'+messageId.toLowerCase();
+/** Apart from the thread, so typing never collides with sending. */
+export const typingKey=(siteId,id,sender)=>'marketplace-chat/'+siteId+'/typing/'+id+'-'+sender+'.json';
 /** What a message keeps about its file. */
 export const messageFile=({kind,name,type,size,width,height})=>({kind,name,type,size,...(kind==='photo'?{width,height}:{})});

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {createMessagesHandler} from '../functions/marketplace-messages.mjs';
 import {createChatFileHandler} from '../functions/marketplace-chat-file.mjs';
+import {createChatLiveHandler,TYPING_MS} from '../functions/marketplace-chat-live.mjs';
 import {CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
 import {consumerKey} from './marketplace.mjs';
 import {CHAT_INACTIVITY_MS} from './marketplace-chat-policy.mjs';
@@ -34,9 +35,12 @@ function setup(){
  const shared={store:()=>db,profileStore:()=>({get:async k=>Object.values(people).some(p=>consumerKey(p.id)===k)?profile:null}),
   accessSite:async siteId=>{if(siteId!=='shop')throw Object.assign(new Error('No access'),{status:403});return {membership:{role:'owner'},site};},
   consumer:async()=>people[current],siteBySlug:async()=>site,clock:()=>time};
- const messages=createMessagesHandler({...shared,siteById:async()=>site,notify:async()=>{}}),files=createChatFileHandler(shared);
+ const messages=createMessagesHandler({...shared,siteById:async()=>site,notify:async()=>{}}),files=createChatFileHandler(shared),live=createChatLiveHandler(shared);
  const url=(name,params)=>origin+'/'+name+'?'+new URLSearchParams(params);
- return {db,rows,site,profile,portrait:(image,headers={})=>files(new Request(origin+image,{headers})),as:id=>{current=id;},later:ms=>{time+=ms;},now:()=>time,
+ return {db,rows,site,profile,
+  live:params=>live(new Request(url('live',params))).then(r=>r.json()),
+  type:(params,typing)=>live(new Request(origin+'/live',{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify({...params,typing})})),
+  portrait:(image,headers={})=>files(new Request(origin+image,{headers})),as:id=>{current=id;},later:ms=>{time+=ms;},now:()=>time,
   send:body=>messages(new Request(origin+'/messages',{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify({slug:'demo',action:'send',text:'',...body})})),
   read:params=>messages(new Request(url('messages',params))).then(r=>r.json()),
   upload:(params,body)=>files(new Request(url('file',{slug:'demo',...params}),{method:'POST',headers:{origin},body})),
@@ -120,4 +124,34 @@ test('the business sees the photo of the person and the person sees the logo',as
  t.profile.photo='';
  assert.equal((await t.read({scope:'owner',siteId:'shop',id:row.id})).image,'','Removing the photo removes it from the chat');
  assert.equal((await t.portrait(row.image)).status,404);
+});
+
+test('typing shows on the other side until it stops, is sent or expires',async()=>{
+ const t=setup(),me={slug:'demo'},none=t.rows.size;
+ assert.equal((await t.type(me,true)).status,200);
+ assert.equal(t.rows.size,none,'Nothing is stored before there is a conversation');
+ await t.send({text:'Hola',messageId:uuid(1)});
+ const [{id}]=(await t.read({scope:'owner',siteId:'shop'})).conversations,shop={scope:'owner',siteId:'shop',id};
+ const first=await t.live(shop);
+ assert.equal(first.typing,false);
+ t.later(1000);await t.type(me,true);
+ assert.equal((await t.live(shop)).typing,true);
+ assert.equal((await t.live(me)).typing,false,'You do not see yourself typing');
+ assert.equal((await t.live(shop)).stamp,first.stamp,'Typing is not a new message');
+ await t.type(me,false);assert.equal((await t.live(shop)).typing,false);
+ await t.type(me,true);t.later(TYPING_MS);assert.equal((await t.live(shop)).typing,false,'A pause ends it');
+ await t.type(me,true);t.later(100);await t.send({text:'Otra',messageId:uuid(2)});
+ const after=await t.live(shop);
+ assert.equal(after.typing,false,'The message takes the place of the bubble');assert.notEqual(after.stamp,first.stamp);
+ await t.type(shop,true);assert.equal((await t.live(me)).typing,true);
+ const last=(await t.read(shop)).messages.at(-1).sent;
+ await t.send({...shop,action:'read',through:last});
+ assert.equal((await t.live(me)).readThrough,last);
+ t.as('b');assert.equal((await t.live(me)).typing,false,'Another person sees nothing of it');t.as('a');
+ assert.equal((await t.type(me,'yes')).status,400);
+ assert.equal((await t.type({...shop,siteId:'other'},true)).status,403);
+ t.later(CHAT_INACTIVITY_MS+1);
+ assert.equal((await t.live(me)).stamp,'');
+ await runChatRetention(t.db,{clock:t.now});
+ assert.deepEqual([...t.rows.keys()].filter(key=>key.includes('/typing/')),[],'It leaves with the conversation');
 });

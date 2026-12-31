@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {chatExpired} from './marketplace-chat-policy.mjs';
-import {filesPrefix} from './marketplace-chat-thread.mjs';
+import {filesPrefix,typingKey} from './marketplace-chat-thread.mjs';
 import {purgeReviewChat,REVIEW_CHAT_PREFIX} from './review-chat.mjs';
 
 const DIRECT='marketplace-chat/';
@@ -54,6 +54,7 @@ async function purgeDirect(db,key,clock){
  for(const s of segments)if(!removed.has(s.digest))await db.delete(prefix+s.digest+'.json');
  // Photos and documents leave with the conversation they belong to.
  await purgeFiles(db,filesPrefix(row.siteId,row.id));
+ for(const sender of ['business','consumer'])await db.delete(typingKey(row.siteId,row.id,sender));
  const result=await db.setJSON(key,{id:row.id,siteId:row.siteId,authorKey:row.authorKey,epoch:row.epoch,updatedAt:row.updatedAt,purged:true,...(row.retentionEvents?{retentionEvents:row.retentionEvents}:{})},{onlyIfMatch:locked.etag});
  return result.modified;
 }
