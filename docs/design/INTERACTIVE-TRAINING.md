@@ -72,23 +72,25 @@ restores authority, a real site ID, payment-provider accounts or live images.
 
 ## Interaction and accessibility
 
-The guide occupies its own bounded area above the actual workspace. Instructions
-can collapse to leave more room on an iPhone; the workspace retains its own
-scrolling. The sidebar measures its available space when the workspace resizes,
-so it does not cover the guide. Exit and Pause remain explicit controls.
+The lesson runs on the regular dashboard: the practice portal uses the same
+workspace, dock and full screen POS as the live one. The guide floats over it in
+the top layer and lets every touch through except on its small bubble.
 
-Driver.js **1.9.0** is pinned and loaded with the training session. Its MIT notice
-is in `docs/licenses/driver.js-MIT.txt`. Source: https://github.com/nilbuild/driver.js.
-The scoped adapter in `nonmodal-spotlight.ts` keeps the visual indication without
-Driver's modal CSS. Version 1.9 installs a Tab trap even when keyboard navigation
-is disabled; the adapter removes only that instance's keyboard listener,
-preserves original ARIA attributes and retains normal portal keyboard behavior.
-If the version-specific hook changes, it destroys the instance and keeps the
-scoped CSS indication. Partially visible targets use that ring directly because
-Driver otherwise scrolls them during highlighting. Only the explicit Show the
-control action scrolls the workspace, so a delayed target discovery cannot move
-a control under an active pointer. Verify keyboard and pointer behavior before
-upgrading the dependency.
+- `curriculum.ts` lists the controls of each step in order (`paths`). The guide
+  signals the first empty field and otherwise the deepest control on screen, so
+  it also leads through tabs, drawers, sheets and menus (`guide-target.ts`).
+- `TrainingGuide.tsx` draws a blinking signal, a hand with the gesture and a
+  bubble placed where it hides the least. It scrolls to a control only when that
+  control is out of view and the person is not typing. After nine idle seconds
+  the hand grows and the bubble nudges. Pausing shrinks the bubble to a pill.
+- A completed step shows a check before the next one. The last one opens
+  `TrainingFinish.tsx`: congratulations, trophy and confetti (own drawing, no
+  dependency). The library counts one trophy per completed activity.
+- Bubble and finish card use the portal's frosted glass. Text contrast is checked
+  against the lightest and the darkest possible backdrop.
+- With reduced motion everything stays still and confetti is not drawn.
+
+Tab is never trapped by the guide. Exit and Pause remain explicit controls.
 
 The guide follows the native type and blue/navy design system. Practice POS
 surfaces retain the business colors and existing contrast helpers. New controls

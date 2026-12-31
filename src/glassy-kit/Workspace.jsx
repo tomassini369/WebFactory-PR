@@ -200,12 +200,12 @@ export default function Workspace(p) {
     );
   }, []);
   useLayoutEffect(() => {
-    if (!root || !redesign || p.practiceMode) return;
+    if (!root || !redesign) return;
     // The launch button sits below the fold on phones. Reset both scroll
     // containers once on entry, before the new section is painted.
     window.scrollTo({ top: 0, behavior: "instant" });
     host.current.querySelector(".gd-client-work")?.scrollTo({ top: 0, behavior: "instant" });
-  }, [root, redesign, p.practiceMode]);
+  }, [root, redesign]);
   useEffect(() => {
     const resize = () => setScale(fit());
     window.addEventListener("resize", resize);

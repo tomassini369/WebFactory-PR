@@ -133,7 +133,7 @@ export function TransactionPanel({records,kind,lang,onAction,busy,timeZone='Amer
 function TransactionSheet({sheet,record,lang,title,actions,date,calendar,employee,busy,onAction,onClose}:{sheet:React.RefObject<HTMLDialogElement|null>;record:Transaction;lang:Language;title:string;actions:ReturnType<typeof actionsFor>;date:(value?:string)=>string;calendar:string;employee:string;busy:boolean;onAction:Send;onClose:()=>void}){
   const t=(es:string,en:string)=>lang==='es'?es:en,es=lang==='es',booking=record.kind==='booking'
   const facts=(rows:Array<[string,string|false|undefined|null]>)=>rows.filter((row):row is [string,string]=>Boolean(row[1]))
-  const button=(action:Action,className='')=><button type="button" key={action.id} className={className} disabled={action.disabled} onClick={action.run}>{action.label}</button>
+  const button=(action:Action,className='')=><button type="button" key={action.id} data-action={action.id} className={className} disabled={action.disabled} onClick={action.run}>{action.label}</button>
   const tools=[...actions.next,...actions.more],warnings=[...warningsFor(record,es),emailWarning(record,es)].filter(Boolean)
   return <RecordSheet sheet={sheet} title={title} name={title} subtitle={[record.customer?.email,record.customer?.phone].filter(Boolean).filter(text=>text!==title).join(' · ')} lang={lang} onClose={onClose} badge={<Badge tone={tone(record.status)}>{recordLabel(record.status,es)}</Badge>}>
     {warnings.map(text=><p className="wf-rs-note" key={text}>{text}</p>)}

@@ -18,8 +18,6 @@ html body #root #pos-screen :is(.pos-heading, .pos-catalog, .pos-details, .pos-o
 }
 #pos-screen [hidden] { display: none !important }
 
-/* Practice keeps its guide above, so the screen stays in the page. */
-html body #root .wf-training-session #pos-screen { position: relative !important; height: min(820px, 92svh); padding: 0 !important }
 
 html body #root #pos-screen .pos-heading { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 8px var(--edge) !important; border-bottom: 1px solid var(--pos-line) !important }
 html body #root #pos-screen .pos-exit { flex: none; display: grid; place-items: center; width: var(--tap); padding: 0 !important }
@@ -109,12 +107,10 @@ html body #root #pos-screen .pos-remote {
 #pos-screen .pos-remote .kiosk-checkout-qr p { margin: 0; max-width: 46ch }
 #pos-screen .pos-remote .kiosk-checkout-qr img { width: min(100%, 420px, max(170px, 38svh)); border-radius: 18px }
 html body #root #pos-screen .pos-remote > :is(button, a) { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap) }
-html body #root .wf-training-session #pos-screen .pos-remote { padding: 16px !important }
 
 /* Cash register, history and settings open over the sale and close back to it. */
 #pos-screen .pos-drawer { position: absolute; z-index: 5; inset: 0; display: flex; flex-direction: column; align-items: stretch; gap: 12px; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 12px var(--edge) calc(86px + 12px + env(safe-area-inset-bottom)); background: var(--sales-base); color: var(--sales-ink) }
 @media (min-width: 901px) and (min-height: 561px) { #pos-screen .pos-drawer { padding: 20px 28px 20px 146px } }
-.wf-training-session #pos-screen .pos-drawer { padding: 16px }
 #pos-screen .pos-drawer > * { flex: none; width: 100%; max-width: 860px; margin-inline: auto !important; box-sizing: border-box }
 html body #root #pos-screen .pos-drawer > :is(button, a), html body #root #pos-screen .pos-drawer .pos-appearance-options { width: fit-content; margin: 0 auto 0 max(0px, (100% - 860px) / 2) !important }
 html body #root #pos-screen .pos-drawer :is(button, .pos-action-link) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap) }

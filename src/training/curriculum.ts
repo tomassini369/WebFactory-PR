@@ -7,9 +7,31 @@ export type TrainingCourse = {id:string;title:[string,string];description:[strin
 export const localize = (copy:readonly [string,string],lang:Language) => copy[lang==='es'?0:1]
 const read = (id:string,title:[string,string],instruction:[string,string],target:string):TrainingStep => ({id,title,instruction,target,read:true})
 const action = (id:string,title:[string,string],instruction:[string,string],target:string,event:string,accept?:TrainingStep['accept']):TrainingStep => ({id,title,instruction,target,event,accept})
+const salePart='.pos-views [data-view=sale]',saleLine='.pos-order-lines article button:nth-last-of-type(2)',panelSave=(name:string)=>`[data-training="${name}"] button`
+/** Controls to signal in order; without a path the step's target is signaled. */
+const paths:Record<string,string[]>={
+ 'pos.add':['.pos-product'],'pos.quantity':[salePart,saleLine],'pos.total':[salePart,'.pos-totals'],'pos.sale':[salePart,'[data-training="pos-pay"]'],'pos.history':['.pos-workspace-options','#pos-tools [data-module=payments]'],
+ 'pos-cart.add':['.pos-product'],'pos-cart.quantity':[salePart,saleLine],'pos-cart.scope':[salePart,'.pos-totals'],
+ 'catalog.details':['[data-training="catalog-item"]:last-child [data-training=item-name] input','[data-training="catalog-item"]:last-child [data-training=item-price] input'],'catalog.save':[panelSave('catalog-save')],
+ 'orders.complete':['.ca-transactions article nav .wf-row-main'],'bookings.filter':['.ca-booking-calendar-controls select:has(option[value="practice-employee"])'],'bookings.cancel':['.ca-transactions article nav [aria-haspopup=dialog]','dialog.wf-rs [data-action=cancel]'],
+ 'my-bookings.confirm':['[data-training="employee-agenda"] article button'],
+ 'inventory.adjust':['[data-training="inventory-adjustment"] input[type=number]','[data-training="inventory-adjustment"] .ca-save'],
+ 'kitchen.prepare':['[data-training="kitchen"] article button'],'kitchen.ready':['[data-training="kitchen"] article button'],
+ 'team.assign':['[data-training="team-member"]:last-child fieldset.wide input'],'team.save':[panelSave('team-save')],
+ 'locations.details':['[data-training="location-item"]:last-child label:nth-of-type(1) input','[data-training="location-item"]:last-child label:nth-of-type(3) input'],'locations.save':[panelSave('location-save')],
+ 'payments.link':['[data-training="payment-links"] label:nth-child(1) input','[data-training="payment-links"] label:nth-child(2) input','[data-training="payment-links"] .ca-save'],
+ 'accounting.expense':['.wf-accounting form label:nth-child(1) input','.wf-accounting form label:nth-child(2) input','.wf-accounting form .ca-save'],
+ 'settings.toggle':['.pos-module-options label:nth-of-type(2)','.pos-settings-actions .ca-save'],
+ 'kiosk.enable':['.kiosk-settings .ca-save'],'kiosk.create':['.kiosk-settings select[aria-label]:not(:disabled):has(option[value="practice-location"])','.kiosk-settings .ca-grid + .ca-save'],
+ 'kiosk.pair':['.kiosk-settings .ca-note button:last-child','.kiosk-connect .kiosk-primary'],
+ 'kiosk.order':['.kiosk-product button','.kiosk-mobile-cart','.kiosk-continue','.kiosk-cart form input[required]:not([type=email])','.kiosk-cart form input[type=email]','.kiosk-cart form .kiosk-primary'],
+ 'display.item':['.pos-product'],'display.create':['.pos-workspace-options','.pos-customer-display summary','.pos-customer-display[open] > button'],'display.pair':['.pos-customer-display [href="#practice-display"]','.display-connect button'],
+ 'builder.name':['[data-training="builder-business"] input'],'builder.preview':['.wf-builder-view-switch button[aria-pressed=false]:last-child','.wf-device-switcher button[aria-pressed=false]']
+}
+export const stepPath=(course:TrainingCourse,step:TrainingStep)=>paths[course.id+'.'+step.id]||[step.target]
 export const trainingCourses:TrainingCourse[] = [
  {id:'overview',title:['Conocer el dashboard','Explore the dashboard'],description:['Encuentra tus herramientas y aprende a interpretar el resumen.','Find your tools and understand the overview.'],tab:'overview',capability:'overview',admin:true,mode:'guide',steps:[
-  read('metrics',['Lee el resumen','Read the overview'],['Estas cifras son ejemplos de Training. En tu negocio, revisa el período y el estado de pago antes de interpretar los ingresos.','These are Training examples. In your business, check the period and payment status before interpreting revenue.'],'.bcc-metrics'),
+  read('metrics',['Lee el resumen','Read the overview'],['Cada tarjeta cuenta lo que tienes hoy: citas, órdenes por revisar e inventario. Toca una para abrirla. Son datos de ejemplo.','Each card counts what you have today: appointments, orders to review and stock. Tap one to open it. This is sample data.'],'.pb__cards'),
   read('navigation',['Encuentra tus herramientas','Find your tools'],['Todos los módulos reúne ventas, citas, equipo y ajustes. Solo verás destinos autorizados para tu rol.','All modules groups sales, appointments, team and settings. You only see destinations authorized for your role.'],'.gd-menu-toggle'),
 
  ]},
@@ -19,7 +41,7 @@ export const trainingCourses:TrainingCourse[] = [
   action('save',['Guarda el catálogo de práctica','Save the practice catalog'],['Pulsa “Guardar cambios”. El artículo se guarda solamente en este ejercicio.','Choose “Save changes”. The item is saved only in this exercise.'],'[data-training="catalog-save"]','saved.catalog')
  ]},
  {id:'pos',title:['Completar una venta de práctica','Complete a practice sale'],description:['Busca, añade, cambia cantidades y consulta el recibo de ejemplo.','Search, add items, change quantities and view a sample receipt.'],tab:'pos',capability:'pos',mode:'practice',steps:[
-  action('search',['Busca un artículo','Search for an item'],['Escribe “práctica” en la búsqueda del POS.','Enter “practice” in the POS search.'],'.pos-search','ui.pos',e=>Boolean(e.detail?.search?.trim())),
+  action('search',['Busca un artículo','Search for an item'],['Escribe “práctica” en la búsqueda del POS.','Enter “practice” in the POS search.'],'.pos-search','ui.pos',e=>String(e.detail?.search||'').trim().length>=3),
   action('add',['Añade un producto','Add a product'],['Selecciona el producto de práctica para añadirlo a la venta.','Select the practice product to add it to the sale.'],'.pos-product-grid','ui.pos',e=>e.detail?.cart?.some((line:any)=>line.id==='practice-product'&&line.quantity>=1)),
   action('quantity',['Cambia la cantidad','Change the quantity'],['En Venta actual, pulsa “Sumar” hasta tener dos unidades del producto.','In Current sale, choose “Increase” until the product has two units.'],'.pos-order-lines','ui.pos',e=>e.detail?.cart?.some((line:any)=>line.id==='practice-product'&&line.quantity>=2)),
   read('total',['Comprueba el total','Check the total'],['Revisa subtotal, IVU, descuento y propina. Son importes de ejemplo; no se mueve inventario real.','Review subtotal, tax, discount and tip. These are sample amounts; real stock is unchanged.'],'.pos-totals'),

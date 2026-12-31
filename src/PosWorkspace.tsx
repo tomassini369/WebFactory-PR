@@ -58,11 +58,11 @@ export default function PosWorkspace({site,lang,operator,operations=posOperation
  const layout=useRef<HTMLDivElement>(null),opener=useRef<HTMLElement|null>(null),closer=useRef<HTMLButtonElement>(null)
  useLayoutEffect(()=>{
   // The portal frame is isolated from our styles; tell it this screen takes all the room, like the chat.
-  const portal=practice?null:layout.current?.closest<HTMLElement>('.wf-original-workspace')
+  const portal=layout.current?.closest<HTMLElement>('.wf-original-workspace')
   if(!portal)return
   portal.dataset.wfChat='list'
   return()=>{delete portal.dataset.wfChat}
- },[practice])
+ },[])
  useEffect(()=>{
   // The guide asks for a control that is in a part not on screen.
   const screen=layout.current?.parentElement
@@ -212,7 +212,7 @@ export default function PosWorkspace({site,lang,operator,operations=posOperation
   {register&&<section id="pos-cash" className="pos-drawer" data-pos-part="cash" hidden={drawer!=='cash'} aria-label={t('Caja','Cash register')} onKeyDown={event=>{if(event.key==='Escape')closeDrawer()}}><button type="button" ref={drawer==='cash'?closer:undefined} className="pos-drawer-close" onClick={closeDrawer}><X aria-hidden="true"/>{t('Volver a la venta','Back to the sale')}</button>{register}</section>}
   <section id="pos-tools" className="pos-drawer" data-pos-part="tools" hidden={drawer!=='tools'} aria-label={t('Historial y herramientas','History and tools')} onKeyDown={event=>{if(event.key==='Escape')closeDrawer()}}><button type="button" ref={drawer==='tools'?closer:undefined} className="pos-drawer-close" onClick={closeDrawer}><X aria-hidden="true"/>{t('Volver a la venta','Back to the sale')}</button>
    <div className="pos-operator"><ShieldCheck aria-hidden="true"/><div><small>{t('Sesión activa','Active session')}</small><strong>{operator.name||operator.email}</strong><span>{practice?t('Identidad de práctica · sin sesión de empleado real','Practice identity · no real employee session'):t('Identidad del portal verificada en servidor','Portal identity verified on server')}</span></div></div>
-  <nav className="pos-shortcuts" aria-label={t('Operaciones del POS','POS operations')}>{(['orders','payments','catalog','bookings'] as Array<'orders'|'payments'|'catalog'|'bookings'>).filter(id=>onNavigate&&canNavigate?.(id)).map(id=><button key={id} onClick={()=>onNavigate?.(id)}><Receipt aria-hidden="true"/>{({orders:t('Historial','History'),payments:t('Recibos y pagos','Receipts and payments'),catalog:t('Editar catálogo','Edit catalog'),bookings:t('Reservaciones','Bookings')})[id]}<ArrowRight aria-hidden="true"/></button>)}</nav>
+  <nav className="pos-shortcuts" aria-label={t('Operaciones del POS','POS operations')}>{(['orders','payments','catalog','bookings'] as Array<'orders'|'payments'|'catalog'|'bookings'>).filter(id=>onNavigate&&canNavigate?.(id)).map(id=><button key={id} data-module={id} onClick={()=>onNavigate?.(id)}><Receipt aria-hidden="true"/>{({orders:t('Historial','History'),payments:t('Recibos y pagos','Receipts and payments'),catalog:t('Editar catálogo','Edit catalog'),bookings:t('Reservaciones','Bookings')})[id]}<ArrowRight aria-hidden="true"/></button>)}</nav>
   {(capabilities.kitchen||capabilities.professionals)&&<nav className="pos-context-actions" aria-label={t('Operación del negocio','Business operations')}>{capabilities.kitchen&&canNavigate?.('kitchen')&&onNavigate&&<button onClick={()=>onNavigate('kitchen')}><Receipt aria-hidden="true"/>{t('Preparar órdenes en Cocina','Prepare orders in Kitchen')}</button>}{capabilities.professionals&&canNavigate?.('team')&&onNavigate&&<button onClick={()=>onNavigate('team')}><Scissors aria-hidden="true"/>{t('Ver profesionales','View professionals')}</button>}</nav>}
   {!practice&&site.slug&&site.features?.bookings&&canNavigate?.('bookings')&&<nav className="pos-context-actions" aria-label={t('Nueva cita','New appointment')}><a className="pos-action-link" href={`/sites/${encodeURIComponent(site.slug)}?booking=1`} target="_blank" rel="noopener noreferrer"><CalendarPlus aria-hidden="true"/>{t('Agendar una cita','Book an appointment')}</a></nav>}
   {appearance&&onNavigate&&canNavigate?.('appearance')&&<div className="pos-appearance-options"><button type="button" onClick={()=>onNavigate('appearance')}>{t('Personalizar apariencia del POS','Customize POS appearance')} <ArrowRight aria-hidden="true"/></button></div>}

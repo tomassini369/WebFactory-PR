@@ -1,13 +1,13 @@
-import {Component,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
-import {highlightControl,type Spotlight} from './nonmodal-spotlight'
-import {Check,Pause,Play,Target,X} from 'lucide-react'
+import {Component,useCallback,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
+import TrainingGuide,{calmMotion} from './TrainingGuide'
+import TrainingFinish from './TrainingFinish'
 import ClientAdminPage from '../ClientAdminPage'
 import Kiosk from '../Kiosk'
 import CustomerDisplay from '../CustomerDisplay'
 import {WorkspaceServicesProvider} from './workspace-services'
 import {PracticeContext} from './practice-context'
 import {createPracticeRuntime,type PracticeEvent} from './practice-runtime.mjs'
-import {acceptsStep,availableCourses,localize,type Language,type TrainingScope} from './curriculum'
+import {acceptsStep,availableCourses,type Language,type TrainingScope} from './curriculum'
 import {loadProgress,saveProgress,type TrainingProgress} from './progress'
 import '../portal-training.css'
 
@@ -20,11 +20,13 @@ export default function TrainingSession(props:Props){
  return <PracticeBoundary key={restartKey} lang={props.lang} onRestart={restart} onExit={props.onExit}><Session key={props.scope.siteId+':'+props.scope.userId+':'+props.scope.role+':'+course.id} {...props} course={course} onRestart={restart}/></PracticeBoundary>
 }
 function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}:Props&{course:ReturnType<typeof availableCourses>[number];onRestart:()=>void}){
- const discarded=useRef(false)
+ const discarded=useRef(false),courses=availableCourses(scope)
  const [progress]=useState(()=>loadProgress(scope)),attempt=progress.attempts?.[course.id]
  const [runtime]=useState(()=>{const runtime=createPracticeRuntime({...scope,snapshot:attempt?.snapshot});runtime.ui.portalTab ||= course.tab;return runtime})
- const [index,setIndex]=useState(attempt?.step||0),indexRef=useRef(index),[paused,setPaused]=useState(false),[surface,setSurface]=useState(runtime.surface),[lang,setLang]=useState(initialLang),[saved,setSaved]=useState(true),[notice,setNotice]=useState(''),[targetMissing,setTargetMissing]=useState(true)
- const root=useRef<HTMLDivElement>(null),coach=useRef<HTMLElement>(null),spotlight=useRef<Spotlight|null>(null),progressRef=useRef<TrainingProgress>(progress),persistenceTimer=useRef<ReturnType<typeof setTimeout>|null>(null),finished=index>=course.steps.length
+ const [index,setIndex]=useState(attempt?.step||0),indexRef=useRef(index),[paused,setPaused]=useState(false),[surface,setSurface]=useState(runtime.surface),[lang,setLang]=useState(initialLang),[saved,setSaved]=useState(true),[notice,setNotice]=useState('')
+ // The guide stays a moment on the finished step to celebrate it.
+ const [shown,setShown]=useState(index),praise=shown!==index,finished=shown>=course.steps.length
+ const root=useRef<HTMLDivElement>(null),progressRef=useRef<TrainingProgress>(progress),persistenceTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
  const es=lang==='es',step=course.steps[index]
  const currentProps=useRef({es,onExit});currentProps.current={es,onExit}
  indexRef.current=index
@@ -35,10 +37,11 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}
   progressRef.current=next;setSaved(saveProgress(scope,next))
  },[runtime,course.id,course.steps.length,scope.siteId,scope.userId,scope.role])
  useEffect(()=>{
-  const title=document.title;document.body.classList.add('wf-training-running')
-  return()=>{document.body.classList.remove('wf-training-running');document.title=title;spotlight.current?.destroy()}
+  const title=document.title;document.body.classList.add('wf-training-running');window.scrollTo({top:0,behavior:'instant'})
+  return()=>{document.body.classList.remove('wf-training-running');document.title=title}
  },[])
  useEffect(()=>{setLang(initialLang)},[initialLang])
+ useEffect(()=>{if(shown===index)return;const timer=setTimeout(()=>setShown(index),calmMotion()?0:1100);return()=>clearTimeout(timer)},[index,shown])
  useLayoutEffect(()=>{
   const unsubscribe=runtime.subscribe((event:PracticeEvent)=>{
    if(event.name==='surface.changed'){setSurface(event.detail)}
@@ -46,7 +49,7 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}
    if(event.name==='navigation.blocked')setNotice(currentProps.current.es?'Ese enlace sale de la práctica y está bloqueado. Tu negocio real no cambió.':'That link leaves practice and is blocked. Your real business is unchanged.')
    const current=course.steps[indexRef.current]
    if(current&&acceptsStep(current,event,runtime)){
-    setTargetMissing(true);indexRef.current++;setIndex(indexRef.current);setNotice(currentProps.current.es?'Acción completada.':'Action completed.')
+    indexRef.current++;setIndex(indexRef.current);setNotice('');navigator.vibrate?.(30)
    }
    if(persistenceTimer.current)clearTimeout(persistenceTimer.current)
    persistenceTimer.current=setTimeout(persist,150)
@@ -57,42 +60,21 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}
   return()=>{unsubscribe();window.removeEventListener('pagehide',pagehide);if(persistenceTimer.current)clearTimeout(persistenceTimer.current);persist()}
  },[runtime,course,persist])
  useEffect(()=>{persist()},[index,persist])
- useLayoutEffect(()=>{
-  spotlight.current?.destroy();spotlight.current=null
-  if(paused||finished||!root.current||!step)return
-  let disposed=false,lastElement:Element|null=null,observer:MutationObserver|null=null,timer:ReturnType<typeof setTimeout>|null=null
-  const highlight=()=>{
-   if(disposed)return
-   const element=root.current?.querySelector(step.target)
-   const visible=element instanceof HTMLElement&&element.getClientRects().length>0
-   setTargetMissing(!visible)
-   if(!visible||element===lastElement)return
-   lastElement=element;spotlight.current?.destroy()
-   spotlight.current=highlightControl(element)
-  }
-  const schedule=()=>{if(timer)clearTimeout(timer);timer=setTimeout(highlight,80)}
-  observer=new MutationObserver(schedule);observer.observe(root.current,{childList:true,subtree:true})
-  root.current.addEventListener('click',schedule);window.addEventListener('resize',schedule)
-  highlight()
-  return()=>{disposed=true;root.current?.removeEventListener('click',schedule);window.removeEventListener('resize',schedule);observer?.disconnect();if(timer)clearTimeout(timer);spotlight.current?.destroy();spotlight.current=null}
- },[index,paused,surface,finished,step?.target])
  const returnToStep=()=>{
   setNotice('')
   const folded=step&&root.current?.querySelector(step.target)
-  if(folded&&!folded.getClientRects().length)folded.dispatchEvent(new CustomEvent('wf-reveal',{bubbles:true}))
+  if(folded&&!folded.getClientRects().length||folded?.closest('[inert]'))folded!.dispatchEvent(new CustomEvent('wf-reveal',{bubbles:true}))
   if(folded?.closest('[data-pos-part]'))return
-  if(step?.target==='.sidebar-container'){const toggle=root.current?.querySelector<HTMLButtonElement>('.wf-practice-portal .ca-mobile-menu-toggle');if(toggle&&toggle.getAttribute('aria-expanded')!=='true')toggle.click();return}
   if(step?.surface){runtime.setSurface(step.surface);return}
   if(surface!=='portal')runtime.setSurface('portal')
   // Re-mounting only on explicit recovery restores the adapter checkpoint.
   runtime.emit('coach.navigate',{tab:course.tab})
  }
- const reveal=()=>{const element=root.current?.querySelector(step?.target||'');if(targetMissing&&!element?.getClientRects().length){returnToStep();return}setTargetMissing(false);if(element instanceof HTMLElement){element.scrollIntoView({block:'center',behavior:'instant'});if(!element.matches('[tabindex],button,input,textarea,select,summary,a[href]'))element.setAttribute('tabindex','-1');element.focus({preventScroll:true})}else returnToStep()}
  const exit=()=>{persist();onExit()}
- const restart=()=>{if(confirm(es?'¿Reiniciar esta actividad? Solo se borrará su práctica actual.':'Restart this activity? Only this practice attempt will be cleared.')){discarded.current=true;onRestart()}}
- const toolbar=useMemo(()=>es?{pause:'Pausar guía',resume:'Continuar guía',exit:'Salir de Training'}:{pause:'Pause guide',resume:'Resume guide',exit:'Exit Training'},[es])
- const nextCourse=availableCourses(scope).find(candidate=>candidate.id!==course.id&&!progressRef.current.completed.includes(candidate.id))
- const acknowledge=()=>{const target=step&&root.current?.querySelector(step.target);if(!target||!target.getClientRects().length){setTargetMissing(true);return}if(step?.target==='.sidebar-container')runtime.emit('coach.navigate',{tab:course.tab});runtime.emit('guide.acknowledged',{stepId:step.id})}
+ const again=()=>{discarded.current=true;onRestart()}
+ const restart=()=>{if(confirm(es?'¿Reiniciar esta actividad? Solo se borrará su práctica actual.':'Restart this activity? Only this practice attempt will be cleared.'))again()}
+ const completed=new Set([...progressRef.current.completed,...(finished?[course.id]:[])])
+ const nextCourse=courses.find(candidate=>candidate.id!==course.id&&!completed.has(candidate.id))
  return <WorkspaceServicesProvider fetch={runtime.fetch}><PracticeContext.Provider value={runtime}>
   <div className="wf-training-session" ref={root} data-training-active={course.id} data-training-step={step?.id||'finished'} onSubmitCapture={event=>event.preventDefault()} onClickCapture={event=>{
    const anchor=(event.target as Element).closest?.('a[href]');if(!anchor)return
@@ -101,28 +83,8 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}
    else if(href==='#practice-kiosk'){event.preventDefault();runtime.setSurface('kiosk')}
    else if(!href.startsWith('#')){event.preventDefault();runtime.emit('navigation.blocked')}
   }}>
-   <aside className="wf-training-coach" ref={coach} aria-labelledby="wf-training-coach-title">
-    <header className="wf-training-session-bar">
-     <div><strong>{es?'Training · práctica aislada':'Training · isolated practice'}</strong><span>{es?'Sin cobros ni cambios reales':'No charges or real changes'}</span></div>
-     <nav aria-label={es?'Controles del entrenamiento':'Training controls'}>
-      {surface!=='portal'&&<button onClick={()=>runtime.setSurface('portal')}>{es?'Volver al portal de práctica':'Back to practice portal'}</button>}
-      <button type="button" onClick={()=>{setPaused(value=>!value);setNotice('')}} aria-pressed={paused}>{paused?<Play aria-hidden="true"/>:<Pause aria-hidden="true"/>}{paused?toolbar.resume:toolbar.pause}</button>
-      <button type="button" onClick={exit}><X aria-hidden="true"/>{toolbar.exit}</button>
-     </nav>
-    </header>
-    <div className="wf-training-coach-content">
-     <div className="wf-training-coach-heading"><div><p>{localize(course.title,lang)} · {course.mode==='practice'?(es?'Práctica':'Practice'):(es?'Guía de consulta':'Reference guide')}</p><h2 id="wf-training-coach-title">{finished?(es?'Actividad completada':'Activity completed'):paused?(es?'Guía pausada':'Guide paused'):localize(step.title,lang)}</h2></div><span>{Math.min(index+1,course.steps.length)} / {course.steps.length}</span></div>
-     <div className="wf-training-coach-body" aria-live="polite">
-      {finished?<p><Check aria-hidden="true"/>{es?'Terminaste esta actividad con datos de ejemplo. Puedes volver al portal o elegir otra actividad en la biblioteca.':'You finished this activity with sample data. Return to the portal or choose another activity in the library.'}</p>:paused?<p>{es?'Puedes explorar las pantallas de práctica. Las acciones completadas se siguen guardando.':'You can explore the practice screens. Completed actions are still saved.'}</p>:<details className="wf-training-instructions" open key={index}><summary>{es?'Instrucciones del paso':'Step instructions'}</summary><p>{localize(step.instruction,lang)}</p></details>}
-     </div>
-     <progress max={course.steps.length} value={index} aria-label={es?'Pasos completados':'Completed steps'}/>
-     <div className="wf-training-coach-actions">
-      {finished?<>{nextCourse&&onCourseChange&&<button className="wf-training-primary wf-training-next" onClick={()=>{persist();onCourseChange(nextCourse.id)}}>{es?'Siguiente actividad: ':'Next activity: '}{localize(nextCourse.title,lang)}</button>}<button onClick={exit}>{es?'Volver al portal':'Back to portal'}</button></>:!paused&&<><button type="button" onClick={reveal}><Target aria-hidden="true"/>{targetMissing?(es?'Ir al paso':'Go to step'):(es?'Señalar el control':'Show the control')}</button>{step.read?<button className="wf-training-primary" disabled={targetMissing} onClick={acknowledge}>{es?'Ya lo revisé':'I reviewed this'}</button>:<span>{es?'Avanza al completar la acción indicada.':'Advances when you complete the indicated action.'}</span>}</>}
-      <details className="wf-training-session-options"><summary>{es?'Opciones de práctica':'Practice options'}</summary><button type="button" onClick={restart}>{es?'Reiniciar actividad':'Restart activity'}</button><small role="status">{saved?(es?'Progreso guardado en este dispositivo':'Progress saved on this device'):(es?'No se pudo guardar; mantén abierta esta sesión.':'Could not save; keep this session open.')}</small></details>
-     </div>
-     {notice&&<p className="wf-training-notice" role="status">{notice}</p>}
-    </div>
-   </aside>
+   {finished?<TrainingFinish course={course} lang={lang} earned={courses.filter(item=>completed.has(item.id)).length} available={courses.length} next={onCourseChange&&nextCourse} onNext={()=>{persist();onCourseChange?.(nextCourse!.id)}} onRepeat={again} onExit={exit}/>
+   :<TrainingGuide course={course} index={shown} praise={praise} paused={paused} lang={lang} saved={saved} notice={notice} onPause={()=>{setPaused(value=>!value);setNotice('')}} onExit={exit} onRestart={restart} onGo={returnToStep} onAcknowledge={()=>runtime.emit('guide.acknowledged',{stepId:step?.id})} onLeaveScreen={surface==='portal'?undefined:()=>runtime.setSurface('portal')}/>}
    {surface==='kiosk'?<Kiosk lang={lang} setLang={setLang} pairing={runtime.ui.kioskPaired?'':'practice.demo'}/>:surface==='display'?<CustomerDisplay lang={lang} setLang={setLang} pairing={runtime.ui.displayPaired?'':'practice.demo'}/>:<ClientAdminPage practiceStartTab={runtime.ui.portalTab||course.tab}/>}
   </div>
  </PracticeContext.Provider></WorkspaceServicesProvider>
