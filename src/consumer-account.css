@@ -113,8 +113,6 @@ html .mk-root.mk-account-page .cc-panel .mk-auth-form>button{background:linear-g
 .mk-root .mac-alerts p{margin:0 0 14px;line-height:1.45}
 .mk-root .mac-alerts div>button{width:100%;min-height:46px;border:0;border-radius:14px;background:var(--ca-blue);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .mc-messages>.mk-bottom-nav{position:static;flex:none}
-/* Inside one conversation the text field owns the bottom of the screen. */
-.mc-messages:has(.wf-thread-head)>.mk-bottom-nav{display:none}
 
 @media(max-width:767px){
  .mk-account-header :is(.mk-brand,.mk-account-places){display:none}

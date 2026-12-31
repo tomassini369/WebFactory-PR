@@ -4,7 +4,7 @@ import {createMessagesHandler} from '../functions/marketplace-messages.mjs'
 import {CONSUMER_POLICY_VERSION} from './consumer-policy.mjs'
 import {consumerKey} from './marketplace.mjs'
 function setup(){
- const site={siteId:'shop',slug:'demo',status:'active',servicePlan:{subscriptionStatus:'active'}}
+ const site={siteId:'shop',slug:'demo',business:{name:'Demo Barber'},status:'active',servicePlan:{subscriptionStatus:'active'}}
  const customer={siteId:'shop',customerId:'cust-1',email:'customer@example.invalid'}
  const user={id:'abc',email:customer.email,confirmedAt:'2026-01-01'}
  const profile={name:'QA',status:'active',consent:{version:CONSUMER_POLICY_VERSION}}
@@ -29,6 +29,9 @@ test('owner can initiate a single chat without customer action',async()=>{
  assert.equal(alerts.length,1)
  const inbox=await handler(new Request('https://example.invalid/messages?slug=demo')).then(r=>r.json())
  assert.equal(inbox.messages[0].text,'Hola')
+ assert.equal(inbox.contact,'Demo Barber')
+ const own=await handler(new Request('https://example.invalid/messages?scope=owner&siteId=shop&id='+id)).then(r=>r.json())
+ assert.equal(own.contact,'QA')
 })
 test('no direct thread for other businesses, unverified users or inactive profiles',async()=>{
  const {post,customer,user,profile,records}=setup()

@@ -127,11 +127,14 @@ export function createMessagesHandler({
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:nextOffset!==null,nextOffset});
  }
  if(!valid(id))throw fail('Invalid conversation.');
+ // The name the inbox already shows, so a directly opened thread is not anonymous.
+ let contact=owner?'':site.business?.name||'';
  const key=prefix+'threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'});let row=saved?.data;
  if(row){
   if(row.siteId!==site.siteId||row.id!==id||!owner&&row.authorKey!==authorKey)throw fail('Conversation unavailable.',404);
   const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
   if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
+  if(owner)contact=p.name||'';
  }else if(owner)throw fail('Conversation unavailable.',404);
  const retentionEvents=row?.retentionEvents;
  if(row?.purged){if(owner)return authJson({ok:true,messages:[],expired:true,nextBefore:null});row=undefined;}
@@ -152,7 +155,7 @@ export function createMessagesHandler({
    history=[...(await archived(db,row,s)).filter(m=>m.sent>cleared&&m.sent<before),...history];
   }
   const messages=history.slice(-50).map(m=>visibleMessage(row,m));
-  return authJson({ok:true,messages,revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
+  return authJson({ok:true,contact,messages,revision:(row?.revision||0)+':'+cleared,reference:{siteId:site.siteId,id,kind:'direct'},generation:row?.generation??(row?'legacy':null),expiresAt:expiresAt(row),nextBefore:history.length>messages.length?messages[0].sent:null});
  }
  if(['edit','delete','clear'].includes(input.action)){
   if(!row||input.generation!==(row.generation??'legacy'))throw fail('Conversation changed.',409);

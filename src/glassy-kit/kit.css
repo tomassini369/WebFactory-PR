@@ -2550,6 +2550,11 @@ dialog .g-pill {margin:3px;}
 
 }
 
+/* Messages take the whole screen. The dock stays under the list like the tabs of a
+   phone app; inside a conversation the text field owns the bottom. */
+:host([data-wf-chat]) :is(.g-topbar, .g-pagehead) { display: none; }
+@media (min-width: 901px) and (min-height: 561px) { :host([data-wf-chat]) .g-dock-wrap { position: fixed; left: 12px; } }
+@media (max-width: 900px), (max-height: 560px) { :host([data-wf-chat="thread"]) .g-dock-wrap { display: none; } }
 /* Slotted expanded panels live in the top layer; hide the shell chrome behind them. */
 :host([data-wf-panel-ancestor]) :is(.g-topbar, .g-dock-wrap) {
   opacity: 0;
