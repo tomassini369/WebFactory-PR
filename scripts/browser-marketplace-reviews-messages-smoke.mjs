@@ -78,7 +78,7 @@ try{
   const es=lang==='es',t=(a,b)=>es?a:b
   const ctx=await browser.newContext({viewport:{width,height:890},reducedMotion:'reduce',serviceWorkers:'block'})
   await ctx.addInitScript(({lang,theme})=>{localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)},{lang,theme})
-  const page=await ctx.newPage(),errors=[],uploads=new Map(),privateMessages=[],directMessages=[]
+  const page=await ctx.newPage(),errors=[],uploads=new Map(),inboxState={empty:false},privateMessages=[],directMessages=[]
   let review=null,actor='consumer'
   page.on('pageerror',e=>errors.push(String(e)))
   await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:false}}))
@@ -125,6 +125,7 @@ try{
      Object.assign(message,data.action==='edit'?{edited:true,text:data.text}:{deleted:true,text:''})
     }
     if(data)return json({})
+    if(params.get('scope')==='inbox'&&inboxState.empty)return json({conversations:[]})
     if(params.get('scope')==='inbox'||params.get('scope')==='owner'&&!params.get('id'))return json({conversations:[{id:threadId,name:actor==='owner'?'QA consumer':site.business.name,slug:site.slug,unread:1,updatedAt:Date.now()}]})
     return json({messages:directMessages.filter(m=>m.slug===(params.get('slug')||site.slug)),generation:'qa',expiresAt:Date.now()+86400000,nextBefore:null,reference:{siteId:site.siteId,id:threadId}})
    }
@@ -152,7 +153,17 @@ try{
    await detail.getByRole('button',{name:t('Enviar mensaje privado','Send private message'),exact:true}).click()
    await detail.getByRole('log').getByText('Mensaje privado de reseña QA',{exact:false}).waitFor()
    await noOverflow(page)
+   // A first visit has no conversations yet: its only button must be readable.
+   inboxState.empty=true
+   const phone=engine==='chromium'?await ctx.newCDPSession(page):null
+   await phone?.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34}})
    await page.goto(origin+'/cuenta#mensajes')
+   const start=page.locator('.cc-empty button');await start.waitFor()
+   assert.equal(await start.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)','White letters on the blue button')
+   const gaps=await page.evaluate(()=>{const box=q=>document.querySelector(q)?.getBoundingClientRect(),nav=box('.mk-bottom-nav');return {card:box('.cc-empty').top-box('.mc-messages-head').bottom,nav:nav?.height?innerHeight-nav.bottom:0}})
+   assert(gaps.card>=12,'The first message card is apart from the title');assert(Math.abs(gaps.nav)<1,'The tabs reach the bottom of the screen')
+   await phone?.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+   inboxState.empty=false;await page.reload()
    const inbox=page.locator('.wf-private-chat')
    await inbox.waitFor()
    assert.equal(await page.locator('.mc-profile').count(),0)
