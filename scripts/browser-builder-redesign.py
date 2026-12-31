@@ -159,7 +159,10 @@ with sync_playwright() as p:
     assert not row['errors'],row['errors'];assert not row['console_errors'],row['console_errors'];assert not row['requests_failed'],row['requests_failed'];assert not row['http_errors'],row['http_errors'];assert not row['writes'],row['writes'];assert not page.evaluate('window.__rejections')
     row['passed']=True
    except Exception as e:
-    row['failure']=str(e);page.screenshot(path=str(out/f'failure-{len(rows)}.png'));(out/f'dom-{len(rows)}.html').write_text(page.content())
+    # Report the cause first: a page too busy for a picture must not hide it.
+    row['failure']=str(e);print('failure',engine,width,lang,theme,row['failure'],flush=True)
+    try:page.screenshot(path=str(out/f'failure-{len(rows)}.png'));(out/f'dom-{len(rows)}.html').write_text(page.content())
+    except Exception as evidence:print('no failure evidence:',str(evidence).splitlines()[0],flush=True)
    rows.append(row);(out/'results.json').write_text(json.dumps(rows,indent=2));print(engine,width,lang,theme,row.get('passed',False),row.get('failure',''),flush=True);context.close()
   browser.close()
 assert all(row.get('passed') for row in rows)
