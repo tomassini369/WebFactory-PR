@@ -36,7 +36,8 @@ try{
    assert(found.side<=0,name+' scrolls sideways');assert.deepEqual(found.small,[],name+' small targets');assert.deepEqual(found.over,[],name+' overlapping controls');assert(await page.locator('.client-top button').evaluateAll(all=>new Set(all.map(e=>getComputedStyle(e).backgroundColor)).size===1),name+' header buttons match');assert(found.toggles<=1,name+' one day/night control');assert.equal(found.titles,1,name+' one title');assert(found.top<=66,name+' keeps a compact header: '+found.top)
    await page.screenshot({path:`${output}/${name}-${width}-${theme}-${lang}.png`,fullPage:true})
   }
-  const title=text=>page.getByRole('heading',{level:1,name:text,exact:true}).waitFor()
+  // While the look of the business loads, a hidden title already says the state: wait for the page itself.
+  const title=async text=>{await page.getByRole('heading',{level:1,name:text,exact:true}).waitFor();await page.locator('.mac-loading').waitFor({state:'detached'})}
   const wears=async color=>{const [r,g,b]=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));assert.equal(await page.locator('.client-screen').evaluate(e=>{const probe=document.createElement('i');probe.style.color='var(--biz-main)';e.append(probe);const found=getComputedStyle(probe).color;probe.remove();return found}),`rgb(${r}, ${g}, ${b})`,'The colours of the business')}
   // Paying
   await open(`/pay/cafe-demo/${token}`,{'public-payment-link':[200,{...link,locale:lang}]});await title('Bandeja para actividad');await page.getByText('Café Demo',{exact:true}).first().waitFor()
