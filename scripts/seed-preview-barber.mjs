@@ -1,8 +1,8 @@
 import {loadDistritoPublic} from './distrito-public.mjs';
-// Create an owner-requested sample in this preview's own stores only.
+// Recreate an owner-requested sample in this deploy's existing stores only.
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
-import {buildPreviewStore} from '../netlify/lib/preview-store.mjs';
+import {getDeployStore} from '@netlify/blobs';
 import {memberIndexKey, currentIndexedSites, repairMemberIndex} from '../netlify/lib/member-index.mjs';
 import {validateKioskAppearance} from '../netlify/lib/kiosk-skins.mjs';
 
@@ -85,7 +85,7 @@ export async function distritoFadePreview(ownerEmail,accountId='',now=new Date()
   return data;
 }
 
-export async function seedPreviewBarber({env=process.env,store=buildPreviewStore,readPublic=loadDistritoPublic,loadAsset=name=>readFile(new URL(`images/${name}.webp`,fixtureRoot)),now=new Date()}={}){
+export async function seedPreviewBarber({env=process.env,store=getDeployStore,readPublic=loadDistritoPublic,loadAsset=name=>readFile(new URL(`images/${name}.webp`,fixtureRoot)),now=new Date()}={}){
   if(!previewBarberEnabled(env))return {seeded:false,reason:'disabled'};
   const branch=env.HEAD||env.BRANCH;
   const distrito=(env.REVIEW_ID==='180' && branch==='preview/stage-b2-kitchen-stations') ||
@@ -103,7 +103,7 @@ export async function seedPreviewBarber({env=process.env,store=buildPreviewStore
     configuration.appearancePresets[0].appearance=configuration.appearance;
   }
   const id=site.siteId;
-  // No production store, Identity creation, OAuth tokens, payments or seeded paid bookings.
+  // No getStore, Identity creation, OAuth tokens, payments or seeded paid bookings.
   const sites=store('webfactory-client-sites',{consistency:'strong'});
   const assets=store('webfactory-client-assets',{consistency:'strong'});
   const commerce=store('webfactory-client-commerce',{consistency:'strong'});

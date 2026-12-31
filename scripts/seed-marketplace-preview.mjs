@@ -1,10 +1,10 @@
 import {repairMemberIndex,currentIndexedSites} from '../netlify/lib/member-index.mjs';
-import {buildPreviewStore} from '../netlify/lib/preview-store.mjs';
+import {getDeployStore} from '@netlify/blobs';
 import {execFileSync} from 'node:child_process';
 import {adKey,offerKey,validOffer} from '../netlify/lib/marketplace-ads.mjs';
 import {readFile} from 'node:fs/promises';
 
-export async function seedMarketplacePreview(env=process.env,store=buildPreviewStore) {
+export async function seedMarketplacePreview(env=process.env,store=getDeployStore) {
   const branch=env.HEAD||env.BRANCH;
   const campaignPreview=env.REVIEW_ID==='152' && branch==='feat/marketplace-catalog-journeys';
   const layoutPreview=env.REVIEW_ID==='154' && branch==='feat/marketplace-social-layout';
