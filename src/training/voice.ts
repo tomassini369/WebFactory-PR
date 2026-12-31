@@ -6,6 +6,8 @@ export const voiceOn=()=>{try{return localStorage.getItem(KEY)!=='off'}catch{ret
 export const saveVoice=(on:boolean)=>{try{localStorage.setItem(KEY,on?'on':'off')}catch{/* Applies to this session only. */}}
 /** iPhone allows speech only after one that starts inside a touch. */
 export const unlockVoice=()=>{const speech=synth();if(!speech||!voiceOn())return;speech.getVoices();const silent=new SpeechSynthesisUtterance(' ');silent.volume=0;speech.speak(silent)}
+/** Whether the device is still talking; without a voice installed it never is. */
+export const talking=()=>{const speech=synth();return Boolean(speech&&speech.getVoices().length&&(speech.speaking||speech.pending))}
 export const hush=()=>synth()?.cancel()
 const order={es:['es-pr','es-us','es-mx','es-419','es'],en:['en-us','en']}
 function pickVoice(speech:SpeechSynthesis,lang:Language){

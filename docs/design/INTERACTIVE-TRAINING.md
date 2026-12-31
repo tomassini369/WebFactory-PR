@@ -88,6 +88,12 @@ the top layer and lets every touch through except on its small bubble.
   dependency). The library counts one trophy per completed activity.
 - Bubble and finish card use the portal's frosted glass. Text contrast is checked
   against the lightest and the darkest possible backdrop.
+- A lesson starts as a demonstration (`demo.ts`): the guide explains, moves the
+  hand to the control, presses or types sample text (`samples`) and continues by
+  itself. Touching the screen pauses it. "Do it myself" and "Show me" switch
+  modes at any step, and the finish screen offers "Now you try it". Confirm
+  questions are accepted and quoted in the bubble. If a control does not respond
+  after three tries the learner is asked to continue.
 - `voice.ts` reads each step, each next control, the praise and the trophy with
   the device's own voice, in the portal language. It is on by default, can be
   muted in the bubble and stops on pause, on exit and when the page is hidden.

@@ -1,17 +1,18 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowRight,Check,MoreHorizontal,Pause,Play,RotateCcw,Volume2,VolumeX,X} from 'lucide-react'
-import {controlName,currentControl,findControl,isField,openLayers,openModal,placeBubble,screenBox,type Box} from './guide-target'
-import {canSpeak} from './voice'
-import {localize,stepPath,type Language,type TrainingCourse} from './curriculum'
+import {ArrowRight,Check,Hand,MoreHorizontal,Pause,Play,RotateCcw,Volume2,VolumeX,X} from 'lucide-react'
+import {controlName,currentControl,findControl,howTo,openLayers,openModal,placeBubble,screenBox,type Box,type How} from './guide-target'
+import {canSpeak,talking} from './voice'
+import {answerQuestions,operate} from './demo'
+import {localize,stepPath,stepSample,type Language,type TrainingCourse} from './curriculum'
 
 export const calmMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
-type Props={course:TrainingCourse;index:number;praise:boolean;paused:boolean;lang:Language;saved:boolean;notice:string;voice:boolean;onVoice:()=>void;onPoint:(label:string,field:boolean)=>void;onRemind:()=>void;onPause:()=>void;onExit:()=>void;onRestart:()=>void;onGo:()=>void;onAcknowledge:()=>void;onLeaveScreen?:()=>void}
+type Props={course:TrainingCourse;index:number;praise:boolean;paused:boolean;lang:Language;saved:boolean;notice:string;voice:boolean;auto:boolean;asked:string;onAsked:(question:string)=>void;onAuto:(on:boolean)=>void;onStuck:()=>void;onVoice:()=>void;onPoint:(label:string,how:How)=>void;onRemind:()=>void;onPause:()=>void;onExit:()=>void;onRestart:()=>void;onGo:()=>void;onAcknowledge:()=>void;onLeaveScreen?:()=>void}
 /** The lesson floats over the regular dashboard: a pulsing signal on the control
  * to use, a hand that shows the gesture and one small bubble that keeps out of the way. */
 export default function TrainingGuide(p:Props){
  const es=p.lang==='es',step=p.course.steps[p.index],total=p.course.steps.length
  const layer=useRef<HTMLDivElement>(null),signal=useRef<HTMLDivElement>(null),hand=useRef<HTMLDivElement>(null),bubble=useRef<HTMLElement>(null)
- const [found,setFound]=useState(false),[offscreen,setOffscreen]=useState(false),[options,setOptions]=useState(false),[idle,setIdle]=useState(false)
+ const [found,setFound]=useState(false),[offscreen,setOffscreen]=useState(false),[options,setOptions]=useState(false),[idle,setIdle]=useState(false),[aim,setAim]=useState<{name:string;how:How}|null>(null)
  const live=useRef(p);live.current=p
  const jump=useRef(()=>{})
  useLayoutEffect(()=>{
@@ -25,28 +26,58 @@ export default function TrainingGuide(p:Props){
  useEffect(()=>{
   const path=stepPath(p.course,step)
   let control:HTMLElement|null=null,last='',frame=0,layers=-1,disposed=false,typed=0,active=Date.now(),shape='8px',pointed=false,reminded=false
+  // The demonstration explains, moves the hand, presses and waits for the result.
+  let busy=false,settled=Date.now(),lost=Date.now(),operated:HTMLElement|null=null,operatedAt=0,repeats=0,scrolls=0,heard=false,talk={at:Date.now(),words:(localize(step.title,p.lang)+' '+localize(step.instruction,p.lang)).split(/\s+/).length},release=()=>{}
+  const told=()=>{
+   const time=Date.now()-talk.at
+   if(live.current.voice&&talking()){heard=true;return time>talk.words*650+5000}
+   return heard&&live.current.voice?true:time>talk.words*270+900
+  }
+  const act=async(target:HTMLElement)=>{
+   busy=true;const marks=[hand.current,signal.current];marks.forEach(mark=>mark?.setAttribute('data-press','true'))
+   await new Promise(resolve=>setTimeout(resolve,380))
+   if(!disposed&&target.isConnected){
+    const restore=answerQuestions(question=>live.current.onAsked(question));release=restore
+    const place=path.findIndex(selector=>findControl(selector)===target)
+    await operate(target,stepSample(p.course,step,Math.max(0,place),p.lang),calmMotion(),()=>disposed)
+    await new Promise(resolve=>setTimeout(resolve,260));restore()
+   }
+   marks.forEach(mark=>mark?.removeAttribute('data-press'));operated=target;operatedAt=Date.now();busy=false
+  }
+  const play=()=>{
+   const now=Date.now()
+   if(!live.current.auto||live.current.paused||busy||disposed||document.hidden||!told())return
+   if(!control){if(now-lost>1600){lost=now;live.current.onGo()}return}
+   if(hidden(screenBox(control))&&scrolls<3){scrolls++;settled=now;show();return}
+   if(now-settled<1100||now-operatedAt<1500)return
+   if(step.read){busy=true;live.current.onAcknowledge();return}
+   if(control===operated){if(now-operatedAt<2800)return;if(++repeats>2){busy=true;live.current.onStuck();return}}
+   void act(control)
+  }
   const typing=()=>{const element=document.activeElement;return element instanceof HTMLElement&&element.matches('input:not([type=checkbox],[type=radio]),textarea')?element:null}
   const area=():Box=>{const view=window.visualViewport,left=view?.offsetLeft||0,top=view?.offsetTop||0,width=view?.width||innerWidth,height=view?.height||innerHeight;return {left:left+12,top:top+12,right:left+Math.min(width,document.documentElement.clientWidth)-12,bottom:top+height-12}}
   const hidden=(box:Box)=>{const view=area(),height=Math.min(box.bottom,view.bottom)-Math.max(box.top,view.top),width=Math.min(box.right,view.right)-Math.max(box.left,view.left);return height<Math.min(box.bottom-box.top,90)*.7||width<Math.min(box.right-box.left,90)*.7}
   const show=()=>control?.scrollIntoView({block:control.getBoundingClientRect().height>innerHeight*.7?'start':'center',inline:'nearest',behavior:calmMotion()?'instant':'smooth'})
   jump.current=show
   const look=()=>{
-   if(disposed||live.current.praise)return
+   if(disposed||busy||live.current.praise)return
    const count=openLayers(),element=layer.current
    // A sheet that opened later sits above the guide; bring the guide back up.
    if(element&&layers!==-1&&count!==layers&&element.matches(':popover-open')){const focused=document.activeElement;element.hidePopover();element.showPopover();if(focused instanceof HTMLElement&&focused!==document.activeElement)focused.focus({preventScroll:true})}
    layers=openLayers()
    const next=live.current.paused?null:currentControl(path,Date.now()-typed<1500?typing():null)
    if(next!==control){
-    control?.removeAttribute('data-training-current');control=next;active=Date.now();setIdle(false)
+    control?.removeAttribute('data-training-current');control=next;active=settled=lost=Date.now();scrolls=0;setIdle(false)
     if(control){
-     if(pointed&&!step.read){const name=controlName(control);if(name)live.current.onPoint(name,isField(control))}
+     const name=step.read?'':controlName(control);setAim(name?{name,how:howTo(control)}:null)
+     if(pointed&&name){live.current.onPoint(name,howTo(control));heard=false;talk={at:Date.now(),words:name.split(/\s+/).length+2}}
      pointed=true
      control.setAttribute('data-training-current','true');shape=getComputedStyle(control).borderTopLeftRadius
      if(hidden(screenBox(control))&&!typing())show()
     }
    }
    setFound(Boolean(control));if(control)setOffscreen(hidden(screenBox(control)))
+   if(live.current.auto){play();return}
    if(Date.now()-active>9000){setIdle(true);if(!reminded&&!live.current.paused&&Date.now()-active>14000){reminded=true;live.current.onRemind()}}
   }
   const draw=()=>{
@@ -76,10 +107,11 @@ export default function TrainingGuide(p:Props){
   look();draw()
   const timer=setInterval(look,200)
   document.addEventListener('input',onInput,true);document.addEventListener('click',onPress,true)
-  return()=>{disposed=true;clearInterval(timer);cancelAnimationFrame(frame);document.removeEventListener('input',onInput,true);document.removeEventListener('click',onPress,true);control?.removeAttribute('data-training-current')}
- },[p.index,p.paused,p.course,step])
- const mode=p.course.mode==='practice'?(es?'Práctica':'Practice'):(es?'Guía':'Guide')
- return <div className="wf-training-guide" ref={layer} data-praise={p.praise} data-paused={p.paused} data-idle={idle&&!p.praise}>
+  return()=>{disposed=true;release();clearInterval(timer);cancelAnimationFrame(frame);document.removeEventListener('input',onInput,true);document.removeEventListener('click',onPress,true);control?.removeAttribute('data-training-current')}
+ },[p.index,p.paused,p.auto,p.course,step])
+ const mode=p.auto?(es?'Demostración':'Demonstration'):p.course.mode==='practice'?(es?'Práctica':'Practice'):(es?'Guía':'Guide')
+ return <div className="wf-training-guide" ref={layer} data-praise={p.praise} data-paused={p.paused} data-idle={idle&&!p.praise} data-auto={p.auto}>
+  {p.auto&&!p.paused&&<div className="wf-training-shield" onClick={p.onPause}/>}
   <i className="wf-training-frame" aria-hidden="true"/>
   <div className="wf-training-signal" ref={signal} aria-hidden="true" data-on="false" data-kind={step.read?'read':'act'}><i/><i/><span><Check/></span></div>
   <div className="wf-training-hand" ref={hand} aria-hidden="true" data-on="false"><i/><svg viewBox="0 0 48 56"><path d="M17 25V8.5a4.5 4.5 0 0 1 9 0V22c0-2 1.6-3.6 3.6-3.6s3.6 1.6 3.6 3.6v2c0-1.8 1.5-3.2 3.3-3.2s3.2 1.4 3.2 3.2v2.6c0-1.6 1.3-2.8 2.8-2.8s2.8 1.2 2.8 2.8V38c0 9-6 15-15 15-7 0-10.800-3-14-8.500L8.600 33.600c-1-1.900-.4-4 1.300-5 1.800-1 3.800-.5 5 1.100L17 32.500Z"/></svg></div>
@@ -95,9 +127,11 @@ export default function TrainingGuide(p:Props){
    </header>
    <progress max={total} value={p.index+(p.praise?1:0)} aria-label={es?'Pasos completados':'Completed steps'}/>
    {!p.paused&&<div className="wf-training-coach-content">
-    <div key={p.index+String(p.praise)} className="wf-training-coach-body" aria-live="polite">{p.praise?<h2 id="wf-training-coach-title" className="wf-training-praise"><Check aria-hidden="true"/>{es?'¡Bien hecho!':'Well done!'}</h2>:<><h2 id="wf-training-coach-title">{localize(step.title,p.lang)}</h2><p>{localize(step.instruction,p.lang)}</p></>}</div>
-    {!p.praise&&(!found||offscreen||step.read)&&<div className="wf-training-coach-actions">
-     {!found||offscreen?<button type="button" className="wf-training-primary wf-training-go" onClick={()=>found?jump.current():p.onGo()}>{es?'Llévame':'Take me there'}<ArrowRight aria-hidden="true"/></button>:<button type="button" className="wf-training-primary wf-training-ack" onClick={p.onAcknowledge}>{es?'Entendido':'Got it'}<Check aria-hidden="true"/></button>}
+    <div key={p.index+String(p.praise)} className="wf-training-coach-body" aria-live="polite">{p.praise?<h2 id="wf-training-coach-title" className="wf-training-praise"><Check aria-hidden="true"/>{p.auto?(es?'¡Listo!':'Done!'):(es?'¡Bien hecho!':'Well done!')}</h2>:<><h2 id="wf-training-coach-title">{localize(step.title,p.lang)}</h2><p>{localize(step.instruction,p.lang)}</p></>}{p.praise&&p.asked&&<p>{es?'El sistema pregunta: ':'The system asks: '}“{p.asked}” {es?'Toca Aceptar.':'Tap OK.'}</p>}</div>
+    {!p.praise&&aim&&found&&<p className="wf-training-aim"><Hand aria-hidden="true"/><span>{aim.how==='type'?(es?'Escribe aquí: ':'Type here: '):aim.how==='choose'?(es?'Escoge aquí: ':'Choose here: '):(es?'Toca aquí: ':'Tap here: ')}<strong>{aim.name}</strong></span></p>}
+    {!p.praise&&<div className="wf-training-coach-actions">
+     {p.auto||found&&!offscreen&&!step.read?null:!found||offscreen?<button type="button" className="wf-training-primary wf-training-go" onClick={()=>found?jump.current():p.onGo()}>{es?'Llévame':'Take me there'}<ArrowRight aria-hidden="true"/></button>:<button type="button" className="wf-training-primary wf-training-ack" onClick={p.onAcknowledge}>{es?'Entendido':'Got it'}<Check aria-hidden="true"/></button>}
+     <button type="button" className="wf-training-mode" onClick={()=>p.onAuto(!p.auto)}>{p.auto?<><Hand aria-hidden="true"/>{es?'Hacerlo yo':'Do it myself'}</>:<><Play aria-hidden="true"/>{es?'Muéstrame':'Show me'}</>}</button>
     </div>}
     {options&&<div className="wf-training-session-options">
      {p.onLeaveScreen&&<button type="button" onClick={p.onLeaveScreen}>{es?'Volver al portal de práctica':'Back to practice portal'}</button>}

@@ -1,3 +1,4 @@
+import {NameField,NumberField} from './DefaultFields'
 import type {MapPoint} from '../shared/navigation-destinations.mjs'
 import {PlacePin} from './LocationConfirmation'
 import {ServiceCoverage} from './ServiceCoverage'
@@ -406,7 +407,7 @@ function Field({label,value,onChange,placeholder,type='text',disabled=false}:{
   return (
     <label className="wf-field">
       <span>{label}</span>
-      <input type={type} value={value} placeholder={placeholder} disabled={disabled} onChange={(event)=>onChange(event.target.value)} />
+      <NameField starter={['New service','New product','New team member']} type={type} value={value} placeholder={placeholder} disabled={disabled} onChange={onChange} />
     </label>
   )
 }
@@ -885,7 +886,7 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
                   <Field label="Nombre · Español" value={editingItem.nameEs ?? ''} onChange={(v)=>update(editingItem.id,{nameEs:v})} />
                 </div>
                 <div className="wf-mini-grid">
-                  <label className="wf-field"><span>{lang==='es'?'Precio':'Price'}</span><input type="number" min="0" step=".01" value={editingItem.price} onChange={(e)=>update(editingItem.id,{price:Number(e.target.value)})}/></label>
+                  <label className="wf-field"><span>{lang==='es'?'Precio':'Price'}</span><NumberField min="0" step=".01" placeholder="0.00" value={editingItem.price} onChange={price=>update(editingItem.id,{price})}/></label>
                   {editingItem.type==='service' && <label className="wf-field"><span>{lang==='es'?'Duración':'Duration'}</span><select value={editingItem.duration} onChange={(e)=>update(editingItem.id,{duration:Number(e.target.value)})}>{[15,30,45,60,75,90,120,180,240].map((min)=><option key={min} value={min}>{min} min</option>)}</select></label>}
                 </div>
                 <div className="wf-bilingual-grid">

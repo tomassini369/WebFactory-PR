@@ -54,3 +54,5 @@ export function controlName(element:HTMLElement){
  const label=isField(element)?element.getAttribute('aria-label')||[...(element.labels?.[0]?.childNodes||[])].find(node=>node.textContent?.trim())?.textContent:element.getAttribute('aria-label')||element.querySelector('strong')?.textContent||element.innerText
  const name=(label||'').split('\n')[0].split(' · ')[0].trim();return name.length<=60?name:''
 }
+export type How='tap'|'type'|'choose'
+export const howTo=(element:HTMLElement):How=>element.matches('select')?'choose':isField(element)||element.matches('label')&&element.querySelector('input:not([type=checkbox],[type=radio])')?'type':'tap'

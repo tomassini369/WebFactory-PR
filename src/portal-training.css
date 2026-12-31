@@ -100,7 +100,15 @@ html[data-wf-theme=dark] .wf-training-signal>span{color:#06281a}
 .wf-training-coach .wf-training-praise{display:flex;align-items:center;gap:10px;font-size:19px}
 .wf-training-praise svg{width:28px;height:28px;padding:5px;box-sizing:border-box;border-radius:50%;background:var(--done);color:#fff;stroke-width:3.500}
 html[data-wf-theme=dark] .wf-training-praise svg{color:#06281a}
-.wf-training-coach-actions{margin-top:12px}.wf-training-coach-actions button{width:100%}
+.wf-training-coach-actions{display:grid;gap:8px;margin-top:12px}.wf-training-coach-actions button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}.wf-training-coach-actions svg{width:18px;height:18px}
+.wf-training-coach .wf-training-mode:hover{background:transparent;box-shadow:inset 0 0 0 1px currentColor}
+.wf-training-aim{display:flex;align-items:center;gap:8px;margin:10px 0 0!important;font-size:15px;line-height:1.35;color:var(--training-ink)!important}.wf-training-aim svg{flex:none;width:20px;height:20px;color:var(--signal)}
+.wf-training-shield{position:absolute;inset:0;pointer-events:auto;cursor:pointer}
+/* Demonstration: the hand travels, rests on the control and presses once. */
+.wf-training-guide[data-auto=true] .wf-training-hand{transition:opacity .2s,transform .85s cubic-bezier(.45,.05,.2,1)}
+.wf-training-guide[data-auto=true] .wf-training-hand :is(svg,i){animation:none}.wf-training-guide[data-auto=true] .wf-training-hand svg{width:56px;height:66px;left:-20px;top:-5px;transition:transform .18s}.wf-training-guide[data-auto=true] .wf-training-hand i{opacity:0}
+.wf-training-guide[data-auto=true] .wf-training-hand[data-press] svg{transform:scale(.8)}.wf-training-guide[data-auto=true] .wf-training-hand[data-press] i{animation:wf-press .6s ease-out both}
+@keyframes wf-press{0%{transform:scale(.3);opacity:.9}100%{transform:scale(2.4);opacity:0}}
 .wf-training-session-options{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--training-line)}
 .wf-training-session-options small{color:var(--training-muted);font-size:13px;line-height:1.45}
 .wf-training-notice{margin:10px 0 0;color:var(--training-ink);font-size:14px;line-height:1.5}

@@ -28,6 +28,14 @@ const paths:Record<string,string[]>={
  'display.item':['.pos-product'],'display.create':['.pos-workspace-options','.pos-customer-display summary','.pos-customer-display[open] > button'],'display.pair':['.pos-customer-display [href="#practice-display"]','.display-connect button'],
  'builder.name':['[data-training="builder-business"] input'],'builder.preview':['.wf-builder-view-switch button[aria-pressed=false]:last-child','.wf-device-switcher button[aria-pressed=false]']
 }
+/** What the demonstration writes, in the order of the path. */
+const samples:Record<string,(readonly [string,string])[]>={
+ 'pos.search':[['práctica','practice']],'catalog.details':[['Café helado','Iced coffee'],['5','5']],'website.edit':[['cafe-ejemplo','sample-cafe']],
+ 'inventory.adjust':[['2','2']],'team.name':[['Alex Ejemplo','Alex Sample']],'locations.details':[['Sucursal Norte','North branch'],['Calle Ejemplo 12','12 Sample St']],
+ 'payments.link':[['Reparación','Repair'],['45','45']],'accounting.expense':[['Materiales','Supplies'],['25','25']],
+ 'kiosk.order':[['',''],['',''],['',''],['Alex Ejemplo','Alex Sample'],['alex@example.invalid','alex@example.invalid']],'builder.name':[['Café Ejemplo','Sample Cafe']]
+}
+export const stepSample=(course:TrainingCourse,step:TrainingStep,index:number,lang:Language)=>{const sample=samples[course.id+'.'+step.id]?.[index];return sample?localize(sample,lang):''}
 export const stepPath=(course:TrainingCourse,step:TrainingStep)=>paths[course.id+'.'+step.id]||[step.target]
 export const trainingCourses:TrainingCourse[] = [
  {id:'overview',title:['Conocer el dashboard','Explore the dashboard'],description:['Encuentra tus herramientas y aprende a interpretar el resumen.','Find your tools and understand the overview.'],tab:'overview',capability:'overview',admin:true,mode:'guide',steps:[
@@ -86,7 +94,7 @@ export const trainingCourses:TrainingCourse[] = [
  ]},
  {id:'team',title:['Añadir y asignar un empleado','Add and assign an employee'],description:['Practica nombre, servicios, sucursal y guardado del equipo.','Practice names, services, locations and saving the team.'],tab:'team',capability:'employees',admin:true,mode:'practice',steps:[
   action('add',['Añade una persona de ejemplo','Add a sample person'],['Pulsa “+ Añadir” en el panel Equipo.','Choose “+ Add” in the Team panel.'],'[data-training="team-add"]','draft.updated',(_,r)=>r.site.employees.length>1),
-  action('name',['Escribe el nombre de práctica','Enter a practice name'],['Cambia “New employee” por un nombre ficticio en la fila nueva.','Replace “New employee” with a fictional name in the new row.'],'[data-training="team-member"]:last-child label:first-child input','draft.updated',(_,r)=>r.site.employees.some((e:any)=>e.id!=='practice-employee'&&e.name?.trim()&&e.name!=='New employee')),
+  action('name',['Escribe el nombre de práctica','Enter a practice name'],['Escribe un nombre ficticio en la fila nueva.','Enter a fictional name in the new row.'],'[data-training="team-member"]:last-child label:first-child input','draft.updated',(_,r)=>r.site.employees.some((e:any)=>e.id!=='practice-employee'&&e.name?.trim()&&e.name!=='New employee')),
   action('assign',['Asigna un servicio','Assign a service'],['Marca el servicio de práctica para la persona nueva. También puedes asignarle la sucursal de ejemplo.','Select the practice service for the new person. You can also assign the sample location.'],'[data-training="team-member"]:last-child','draft.updated',(_,r)=>r.site.employees.some((e:any)=>e.id!=='practice-employee'&&e.serviceIds?.length)),
   action('save',['Guarda el equipo de práctica','Save the practice team'],['Pulsa “Guardar cambios” en Equipo. No se envían invitaciones ni se crean usuarios reales.','Choose “Save changes” in Team. No invitations are sent and no real users are created.'],'[data-training="team-save"]','saved.employees')
  ]},
