@@ -58,7 +58,8 @@ const freshContext=async({width=390,lang='en',theme='dark',role='owner',permissi
  }
  const guide=page.locator('.wf-training-coach'),ready=guide.locator('.wf-training-ack')
  const read=async()=>{
-  await guide.locator('.wf-training-go,.wf-training-ack').first().waitFor();if(await guide.locator('.wf-training-go').count())await guide.locator('.wf-training-go').click();await ready.waitFor()
+  await guide.locator('.wf-training-go,.wf-training-ack').first().waitFor();// "Take me there" gives way to "Got it" on its own when the page arrives.
+  const go=guide.locator('.wf-training-go');if(await go.count())await go.click({timeout:2000}).catch(async error=>{if(await go.count())throw error});await ready.waitFor()
   await page.locator('[data-training-current]').first().waitFor()
   assert(await ready.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),'The guide answer stays on screen and uncovered');await ready.click()
  }
