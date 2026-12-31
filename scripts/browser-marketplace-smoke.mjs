@@ -631,12 +631,13 @@ try{
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
  await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions()
  // /crear reads the session after its header mounts. Leaving mid-read makes Safari report the cancelled fetch.
- const landingSession=page.waitForResponse(r=>r.request().method()==='GET'&&/\/portal-session(?:\?|$)/.test(r.url()),{timeout:5000}).catch(()=>{})
+ const sessionRead=()=>page.waitForResponse(r=>r.request().method()==='GET'&&/\/portal-session(?:\?|$)/.test(r.url()),{timeout:5000}).catch(()=>{})
+ let landingSession=sessionRead()
  await page.goBack();await page.locator('.wf-h-header').waitFor();await landingSession;await waitForSessions();await page.goBack();await page.locator('.mk-root.mk-street-page').waitFor()
- await waitForSessions();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-h-header').waitFor();await noOverflow(page)
+ await waitForSessions();landingSession=sessionRead();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-h-header').waitFor();await noOverflow(page);await landingSession
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
  assert.equal(await page.locator('video[src]').count(),0)
- await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('html.ready.scrolly').waitFor();await page.locator('[data-rail="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-story]').dataset.s==='1');assert.equal(await page.locator('.shot.s1 video').getAttribute('data-src'),'/landing/video/abre.mp4')
- await page.route('**/*.webp',route=>route.abort());await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cv').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
+ await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();landingSession=sessionRead();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('html.ready.scrolly').waitFor();await page.locator('[data-rail="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-story]').dataset.s==='1');assert.equal(await page.locator('.shot.s1 video').getAttribute('data-src'),'/landing/video/abre.mp4')
+ await page.route('**/*.webp',route=>route.abort());await landingSession;await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cv').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
  assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}
