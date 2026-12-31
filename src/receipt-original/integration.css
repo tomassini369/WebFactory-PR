@@ -55,3 +55,13 @@ html[data-wf-theme="light"] .wf-original-receipt .receipt-sheet {
 html[data-wf-theme="light"] .wf-original-receipt .receipt-sheet :is(.lbl,.receipt-brand-badge,.receipt-table-head,.receipt-meta-info,.receipt-tagline) {
   color: var(--gd-muted);
 }
+
+/* On the narrowest phones the paper takes the room of the margins, and an amount is never split. */
+.wf-original-receipt :is(.receipt-totals-table span:last-child,.col-amt){white-space:nowrap}
+@media(max-width:360px){
+  .wf-buyer-receipt:has(.wf-original-receipt){padding:12px 6px}
+  .wf-buyer-receipt .wf-original-receipt{padding-inline:4px}
+  .wf-original-receipt .slot-paper-feed-viewport{width:calc(100% - 24px)}
+  .wf-original-receipt .col-qty{width:34px}
+  .wf-original-receipt .col-amt{width:58px}
+}

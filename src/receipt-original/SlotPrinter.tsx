@@ -34,13 +34,17 @@ export default function SlotPrinter({
   // 3D Forward Arching Tilt Angle (X-axis rotation)
   // Origin is pinned at top center (inside the slit at Z=2px, behind upper lip Z=14px)
   // As paper gets longer, the bottom naturally arches forward towards the user!
-  const tiltAngleX = isPrinting
+  // A long receipt leans less, so its end never comes so close that it covers the buttons.
+  const lean = Math.min(1, (Math.asin(Math.min(1, 130 / maxPaperHeight)) * 180) / Math.PI / 15);
+  const nearest = 1100 / (1100 - maxPaperHeight * Math.sin((18 * lean * Math.PI) / 180) - 45);
+  const stageHeight = Math.max(480, Math.round(((85 + maxPaperHeight) * nearest + 10) / (0.84 + 0.16 * nearest)));
+  const tiltAngleX = lean * (isPrinting
     ? 4 + (printProgress / 100) * 11
     : isCompleted
     ? 15
     : isTorn
     ? 18
-    : 4;
+    : 4);
 
   // Micro-stepper motor vibration on the paper during active printing
   const stepperJitterY = isPrinting ? (Math.round(printProgress * 6) % 2 === 0 ? 0.3 : -0.3) : 0;
@@ -57,7 +61,7 @@ export default function SlotPrinter({
   return (
     <div className="slot-printer-component">
       {/* 1. 3D MACHINE BEZEL ASSEMBLY (AT TOP OF SCREEN) */}
-      <div className="printer-assembly-stage" style={{ minHeight: Math.max(480, Math.round(maxPaperHeight * 1.12) + 150) }}>
+      <div className="printer-assembly-stage" style={{ minHeight: stageHeight }}>
         {/* The 3D Slot Bezel Chassis */}
         <div className="slot-bezel-chassis">
           {/* Base plate with rounded corners, silver-white satin bevel and 3D shadow */}
@@ -99,7 +103,7 @@ export default function SlotPrinter({
             style={{
               height: `${paperHeight}px`,
               transform: isTorn
-                ? 'translateX(-50%) translate3d(0, 26px, 45px) rotateX(18deg) rotateZ(-3deg)'
+                ? `translateX(-50%) translate3d(0, 26px, 45px) rotateX(${tiltAngleX}deg) rotateZ(-3deg)`
                 : `translateX(-50%) translate3d(0, ${stepperJitterY}px, 2px) rotateX(${tiltAngleX}deg)`,
             }}
             onClick={handlePaperClick}
