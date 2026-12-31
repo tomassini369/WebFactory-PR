@@ -2,6 +2,8 @@
    each side only brings its own colors. */
 #root #mensajes {
   --message-target: max(44px, calc(44px / var(--ui-scale, 1)));
+  /* What is drawn is smaller than what can be touched. */
+  --chat-ring: calc(var(--message-target) * .11);
   --chat-danger: #ffb7b0;
   box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0;
   color: var(--chat-text); background: var(--chat-surface);
@@ -205,13 +207,13 @@ html #root #mensajes.wf-private-chat .wf-chat-avatar[data-logo=true] { box-sizin
 #mensajes .wf-chat-editing > span { flex: 1; min-width: 0; display: grid; font-size: .85rem }
 #mensajes .wf-chat-editing > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chat-muted) }
 #root #mensajes .wf-chat-editing button { display: grid; place-items: center; width: var(--message-target); height: var(--message-target); padding: 0; border: 0; border-radius: 50%; background: none }
-#root #mensajes form { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) var(--message-target); align-items: end; gap: 8px; margin: 0; padding: 8px max(12px, calc((100% - 1000px) / 2)) 10px; border: 0; background: var(--chat-bar) }
+#root #mensajes form { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) var(--message-target); align-items: end; gap: 4px; margin: 0; padding: 8px max(12px, calc((100% - 1000px) / 2)) 10px; border: 0; background: var(--chat-bar) }
 #root #mensajes textarea {
-  display: block; box-sizing: border-box; width: 100%; min-height: 46px; margin: 0; padding: 11px 16px !important; resize: none; font: inherit; font-size: 16px; line-height: 1.35;
+  display: block; box-sizing: border-box; width: 100%; min-height: max(46px, var(--message-target)); margin: 0; padding: 11px 16px !important; resize: none; font: inherit; font-size: 16px; line-height: 1.35;
   color: var(--chat-text) !important; background: var(--chat-field) !important; border: 1px solid var(--chat-line) !important; border-radius: 23px !important;
 }
 #root #mensajes textarea::placeholder { color: var(--chat-muted); opacity: 1 }
-#root #mensajes form > button { display: grid; place-items: center; width: var(--message-target); height: var(--message-target); min-width: 0; padding: 0; border: 0; border-radius: 50%; background: var(--chat-send); color: var(--chat-send-text) }
+#root #mensajes form > button { display: grid; place-items: center; width: var(--message-target); height: var(--message-target); min-width: 0; padding: 0; border: var(--chat-ring) solid transparent; border-radius: 50%; background: var(--chat-send) padding-box; color: var(--chat-send-text) }
 
 /* ---- Files, emojis and links ---- */
 #root #mensajes .wf-chat-composer { position: relative; z-index: 4; grid-template-columns: var(--message-target) minmax(0, 1fr) var(--message-target) }
@@ -333,7 +335,9 @@ html[data-wf-theme="light"] #root #mensajes.wf-business-chat {
 #mensajes .wf-compose[open] { display: grid; gap: 14px; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: auto }
 #mensajes .wf-compose::backdrop { background: rgb(0 0 0 / .58) }
 #mensajes .wf-compose header { position: relative; display: grid; place-items: center; min-height: 44px; padding-inline: 44px; text-align: center }
-#root #mensajes .wf-compose header .wf-message-icon { position: absolute; top: 0; right: 0; background: transparent }
+#root #mensajes .wf-compose .wf-compose-icon { display: grid; place-items: center; flex: none; width: var(--message-target); height: var(--message-target); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit }
+#root #mensajes .wf-compose header .wf-compose-icon { position: absolute; top: 0; right: -8px }
+#root #mensajes .wf-compose .wf-contact-input { padding-inline-end: 2px }
 #mensajes .wf-recipients { min-height: min(24dvh, 160px); max-height: 40dvh; overflow: auto }
 #root #mensajes .wf-recipients button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--chat-line); border-radius: 0; background: none; text-align: start; overflow-wrap: anywhere }
 #root #mensajes .wf-recipients .wf-chat-avatar { width: 40px; height: 40px }
@@ -345,3 +349,17 @@ html[data-wf-theme="light"] #root #mensajes.wf-business-chat {
 
 .cs-nav a:has(.cs-message-count) { position: relative }
 .cs-nav .cs-message-count { position: absolute; top: 0; left: calc(50% + 4px); display: inline-grid; place-items: center; min-width: 20px; min-height: 20px; padding-inline: 5px; background: #ba2434; color: white; border-radius: 99px; font-size: .75rem; font-variant-numeric: tabular-nums }
+
+/* ---- Emojis next to the list of conversations ----
+   There is room: a small window over the conversation, above its button. */
+#mensajes .wf-chat-dock { display: contents }
+#mensajes.wf-chat-split .wf-chat-dock { position: relative; z-index: 4; display: block; flex: none }
+#root #mensajes.wf-chat-split .wf-chat-dock .wf-emoji {
+  position: absolute; right: max(12px, calc((100% - 1000px) / 2)); bottom: calc(100% + 8px); box-sizing: border-box; width: min(400px, calc(100% - 24px)); height: min(400px, 50dvh);
+  overflow: hidden; border: 1px solid var(--chat-line); border-radius: 20px; background: var(--chat-surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 16px 40px rgb(0 0 0 / .35);
+}
+#root #mensajes.wf-chat-split .wf-emoji :is(.wf-emoji-grid, .wf-emoji-tones) button { font-size: 1.5rem }
+#root #mensajes.wf-chat-split .wf-emoji .wf-emoji-tabs button { min-width: 0; font-size: 1.05rem }
+/* The whole search box is outlined, not the text inside it. */
+#root #mensajes .wf-contact-input input:focus-visible { outline: 0 !important }
+#root #mensajes .wf-contact-input:has(input:focus-visible) { outline: 2px solid currentColor; outline-offset: -2px }

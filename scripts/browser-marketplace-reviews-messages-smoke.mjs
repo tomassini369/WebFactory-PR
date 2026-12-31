@@ -112,7 +112,10 @@ async function checkFilesAndEmoji(page,t){
  await panel.getByRole('searchbox').fill(t('corazón rojo','red heart'));await panel.locator('.wf-emoji-grid button').first().click()
  assert.equal(await field.inputValue(),'Hola❤️')
  const box=await panel.boundingBox(),form=await chat.locator('form').boundingBox(),view=page.viewportSize()
- assert(Math.abs(box.y+box.height-view.height)<=2&&Math.abs(form.y+form.height-box.y)<=2,'The emojis open under the text field, inside the screen')
+ if(view.width>900){
+  assert(box.y>=0&&box.y+box.height<=form.y&&box.x+box.width<=view.width&&box.width<=500,'Next to the list the emojis are a small window above the text field')
+  await page.keyboard.press('Escape');await panel.waitFor({state:'detached'});await chat.getByRole('button',{name:'Emojis',exact:true}).click();await panel.waitFor()
+ }else assert(Math.abs(box.y+box.height-view.height)<=2&&Math.abs(form.y+form.height-box.y)<=2,'The emojis open under the text field, inside the screen')
  await noOverflow(page)
  await panel.getByRole('button',{name:t('Borrar','Delete'),exact:true}).click();assert.equal(await field.inputValue(),'Hola','An emoji is erased whole')
  await chat.getByRole('button',{name:t('Cerrar emojis','Close emojis')}).click();await panel.waitFor({state:'detached'})
@@ -280,6 +283,7 @@ try{
    assert.equal(layout.radius,'0px')
    assert.equal(layout.inboxColor,layout.screenColor)
    const search=inbox.getByRole('searchbox',{name:t('Buscar contactos','Search contacts'),exact:true})
+   await search.focus();assert(await search.evaluate(el=>['none','0px'].some(value=>[getComputedStyle(el).outlineStyle,getComputedStyle(el).outlineWidth].includes(value))),'Only the rounded search box is outlined')
    await search.fill('sin coincidencias');assert.equal(await inbox.locator('.wf-inbox-row').count(),0);await search.fill('Faro')
    await inbox.getByRole('button',{name:t('Editar','Edit'),exact:true}).click()
    await inbox.locator('.wf-inbox-row').click()
@@ -288,6 +292,11 @@ try{
    await inbox.locator('.wf-inbox-row').getByRole('img',{name:t('Chat fijado','Pinned chat')}).waitFor()
    await inbox.getByRole('button',{name:t('Nuevo mensaje','New message')}).click()
    const compose=inbox.getByRole('dialog')
+   for(const name of [t('Cerrar','Close'),t('Elegir contacto','Choose contact')]){
+    const icon=compose.getByRole('button',{name,exact:true}),box=await icon.boundingBox()
+    assert(box.width>=44&&box.height>=44,name+' is easy to touch')
+    assert.deepEqual(await icon.evaluate(el=>{const style=getComputedStyle(el);return[style.borderTopWidth,style.backgroundColor]}),['0px','rgba(0, 0, 0, 0)'],name+' has no circle')
+   }
    await compose.getByRole('textbox',{name:t('Para','To'),exact:true}).fill('nuevo')
    await compose.getByRole('button',{name:/Nuevo QA/}).click()
    await compose.locator('textarea').fill('Nuevo contacto QA')

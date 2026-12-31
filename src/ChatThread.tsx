@@ -184,6 +184,9 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
  },[body,correction,editing,outgoing])
  useEffect(()=>{
   function dismiss(event:Event){
+   // Beside the list the emojis float over the conversation, so they close like a menu.
+   const outside=event.target instanceof Element&&!event.target.closest('.wf-chat-dock')
+   if(event instanceof KeyboardEvent?event.key==='Escape':outside&&field.current?.closest('.wf-chat-split'))setEmoji(false)
    if(event instanceof KeyboardEvent&&event.key!=='Escape')return
    document.querySelectorAll<HTMLDetailsElement>('#mensajes :is(.wf-chat-actions,.wf-thread-menu,.wf-chat-attach)[open]').forEach(menu=>{
     if(!(event instanceof KeyboardEvent)&&menu.contains(event.target as Node))return
@@ -287,7 +290,7 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
     {item.url?<img src={item.url} alt={item.name}/>:<span className="wf-chat-paper"><FileText size={22} aria-hidden="true"/><span>{item.name}</span></span>}
     <button type="button" disabled={busy} aria-label={(es?'Quitar ':'Remove ')+item.name} onClick={()=>drop(item)}><X size={16} aria-hidden="true"/></button></li>)}
    {preparing&&<li role="status"><span className="wf-chat-paper">{es?'Preparando…':'Preparing…'}</span></li>}</ul>}
-  {recording&&!expired?<VoiceRecorder {...{es,busy}} send={item=>void deliver([item],'')} close={()=>setRecording(false)} fail={setError}/>:<form className="wf-chat-composer" onSubmit={send}>
+  <div className="wf-chat-dock">{recording&&!expired?<VoiceRecorder {...{es,busy}} send={item=>void deliver([item],'')} close={()=>setRecording(false)} fail={setError}/>:<form className="wf-chat-composer" onSubmit={send}>
    {!editing&&<details ref={menu} className="wf-chat-attach"><summary aria-label={es?'Adjuntar':'Attach'} aria-disabled={busy||expired||!loaded} onClick={e=>{if(busy||expired||!loaded)e.preventDefault()}}><Plus size={24} aria-hidden="true"/></summary>
     <div className="wf-chat-pop wf-dropdown-enter">
      <button type="button" onClick={choose(photos)}>{es?'Fotos':'Photos'}<ImageIcon size={18} aria-hidden="true"/></button>
@@ -306,12 +309,12 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
       // A mouse means a real keyboard: Enter sends. On touch it adds a line.
       if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&window.matchMedia('(pointer:fine)').matches){e.preventDefault();e.currentTarget.form?.requestSubmit()}
      }}/>
-    <button type="button" className="wf-chat-smile" aria-expanded={emoji} aria-label={emoji?(es?'Cerrar emojis':'Close emojis'):'Emojis'} disabled={expired||busy} onClick={()=>{if(emoji)field.current?.focus();else field.current?.blur();setEmoji(!emoji)}}>{emoji?<Keyboard size={21} aria-hidden="true"/>:<Smile size={21} aria-hidden="true"/>}</button>
+    <button type="button" className="wf-chat-smile" aria-expanded={emoji} aria-label={emoji?(es?'Cerrar emojis':'Close emojis'):'Emojis'} disabled={expired||busy} onClick={()=>{if(emoji)field.current?.focus();else field.current?.blur();setEmoji(!emoji)}}>{emoji?<Keyboard size={22} strokeWidth={1.6} aria-hidden="true"/>:<Smile size={22} strokeWidth={1.6} aria-hidden="true"/>}</button>
    </span>
-   {voice?<button type="button" aria-label={es?'Grabar mensaje de voz':'Record voice message'} disabled={busy||expired||!loaded} onClick={()=>{setError('');setEmoji(false);setRecording(true)}}><Mic size={21} aria-hidden="true"/></button>
-   :<button aria-busy={busy} aria-label={editing?(es?'Guardar':'Save'):(es?'Enviar':'Send')} onPointerDown={e=>e.preventDefault()} disabled={busy||preparing||expired||!loaded||!text.trim()&&!(editing?editing.file:items.length)}>{editing?<Check size={20} aria-hidden="true"/>:<ArrowUp size={20} aria-hidden="true"/>}</button>}
+   {voice?<button type="button" aria-label={es?'Grabar mensaje de voz':'Record voice message'} disabled={busy||expired||!loaded} onClick={()=>{setError('');setEmoji(false);setRecording(true)}}><Mic size={18} aria-hidden="true"/></button>
+   :<button aria-busy={busy} aria-label={editing?(es?'Guardar':'Save'):(es?'Enviar':'Send')} onPointerDown={e=>e.preventDefault()} disabled={busy||preparing||expired||!loaded||!text.trim()&&!(editing?editing.file:items.length)}>{editing?<Check size={18} aria-hidden="true"/>:<ArrowUp size={18} aria-hidden="true"/>}</button>}
   </form>}
-  {emoji&&!expired&&<EmojiPicker es={es} pick={insert} erase={erase}/>}
+  {emoji&&!expired&&<EmojiPicker es={es} pick={insert} erase={erase}/>}</div>
   {viewing?.file&&<Viewer es={es} file={viewing.file} url={chatFileUrl(params,viewing)} download={chatFileUrl(params,viewing,true)} close={()=>setViewing(null)}/>}
  </div>
 }

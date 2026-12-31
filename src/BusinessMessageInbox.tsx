@@ -68,14 +68,14 @@ export default function MessageInbox({threads,recipients,siteId,es,loaded,open,a
       {pagination}
     </div>
     <dialog ref={dialog} className="wf-compose" aria-label={newMessage} onCancel={e=>{if(sending.current)e.preventDefault()}}>
-      <header><h2>{newMessage}</h2><button className="wf-message-icon" type="button" disabled={busy} aria-label={tr('Close','Cerrar')} onClick={()=>dialog.current?.close()}><X size={16}/></button></header>
+      <header><h2>{newMessage}</h2><button className="wf-compose-icon" type="button" disabled={busy} aria-label={tr('Close','Cerrar')} onClick={()=>dialog.current?.close()}><X size={20} aria-hidden="true"/></button></header>
       <div className="wf-contact-input"><label htmlFor="wf-chat-to">{tr('To','Para')}</label>
         <input id="wf-chat-to" autoFocus disabled={busy} value={selected?selected.name:to} onChange={e=>{setRecipient('');setTo(e.target.value);setDraft(d=>({...d,messageId:crypto.randomUUID()}))}}/>
-        <button className="wf-message-icon" type="button" disabled={busy} aria-label={tr('Choose contact','Elegir contacto')} onClick={()=>{setRecipient('');setTo('');dialog.current?.querySelector('input')?.focus()}}><Plus size={18}/></button>
+        <button className="wf-compose-icon" type="button" disabled={busy} aria-label={tr('Choose contact','Elegir contacto')} onClick={()=>{setRecipient('');setTo('');dialog.current?.querySelector('input')?.focus()}}><Plus size={20} aria-hidden="true"/></button>
       </div>
       <div className="wf-recipients">{!selected&&(contacts.length?contacts.map(t=><button key={t.id} onClick={()=>{setRecipient(t.id);setDraft(d=>({...d,messageId:crypto.randomUUID()}));message.current?.focus()}}><ChatAvatar name={t.name} image={t.image} logo={!siteId}/>{t.name}</button>):<p>{!siteId?tr('No matching businesses.','No se encontraron negocios.'):tr('No contacts found. Contacts appear here when they message your business.','No se encontraron contactos. Aquí aparecen quienes le escriben a tu negocio.')}</p>)}</div>
       {error&&<p role="alert">{error}</p>}
-      <form onSubmit={e=>{e.preventDefault();void send()}}><textarea ref={message} rows={2} maxLength={2000} disabled={busy} aria-label={tr('Message','Mensaje')} placeholder={tr('Message','Mensaje')} value={draft.text} onChange={e=>setDraft({text:e.target.value,messageId:crypto.randomUUID()})}/><button aria-busy={busy} className="wf-message-icon" aria-label={tr('Send','Enviar')} disabled={busy||!selected||!draft.text.trim()}><ArrowUp size={18}/></button></form>
+      <form onSubmit={e=>{e.preventDefault();void send()}}><textarea ref={message} rows={2} maxLength={2000} disabled={busy} aria-label={tr('Message','Mensaje')} placeholder={tr('Message','Mensaje')} value={draft.text} onChange={e=>setDraft({text:e.target.value,messageId:crypto.randomUUID()})}/><button aria-busy={busy} aria-label={tr('Send','Enviar')} disabled={busy||!selected||!draft.text.trim()}><ArrowUp size={18} aria-hidden="true"/></button></form>
     </dialog>
   </>
 }

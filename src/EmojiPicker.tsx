@@ -13,14 +13,28 @@ const withTone=(char:string,tone:number)=>{
  if(rest[0]==='\ufe0f')rest.shift()
  return first+String.fromCodePoint(0x1f3fa+tone)+rest.join('')
 }
+// Windows has no drawings for flags and shows two letters instead: leave those out there.
+const lettered=/[\u{1f1e6}-\u{1f1ff}\u{e0020}-\u{e007f}]/u
+let flags:boolean|undefined
+function drawsFlags(){
+ if(flags!==undefined)return flags
+ const context=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+ if(!context)return flags=true
+ context.font='24px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';context.textBaseline='top';context.fillText('\u{1f1f5}\u{1f1f7}',0,2)
+ const {data}=context.getImageData(0,0,40,32)
+ flags=false
+ for(let at=0;at<data.length;at+=4)if(data[at+3]>200&&Math.max(data[at],data[at+1],data[at+2])-Math.min(data[at],data[at+1],data[at+2])>60){flags=true;break}
+ return flags
+}
+const shown=(char:string)=>!lettered.test(char)||drawsFlags()
 function saved<T>(key:string,fallback:T):T{try{return JSON.parse(localStorage.getItem(key)||'')??fallback}catch{return fallback}}
 function save(key:string,value:unknown){try{localStorage.setItem(key,JSON.stringify(value))}catch{/* Private browsing: this visit only. */}}
 export default function EmojiPicker({es,pick,erase}:{es:boolean;pick:(emoji:string)=>void;erase:()=>void}){
  const [groups,setGroups]=useState<Emoji[][]|null>(null),[failed,setFailed]=useState(false),[query,setQuery]=useState('')
- const [recent,setRecent]=useState<string[]>(()=>{const list=saved<unknown>(RECENT,[]);return Array.isArray(list)?list.filter(x=>typeof x==='string').slice(0,24):[]})
+ const [recent,setRecent]=useState<string[]>(()=>{const list=saved<unknown>(RECENT,[]);return Array.isArray(list)?list.filter(x=>typeof x==='string'&&shown(x)).slice(0,24):[]})
  const [tone,setTone]=useState(()=>{const value=saved(TONE,0);return Number.isInteger(value)&&value>=0&&value<=5?value:0})
  const list=useRef<HTMLDivElement>(null)
- useEffect(()=>{let active=true;import('./emoji-data.json').then(data=>{if(active)setGroups(data.default as unknown as Emoji[][])}).catch(()=>{if(active)setFailed(true)});return()=>{active=false}},[])
+ useEffect(()=>{let active=true;import('./emoji-data.json').then(data=>{if(active)setGroups((data.default as unknown as Emoji[][]).map(group=>group.filter(e=>shown(e[0]))))}).catch(()=>{if(active)setFailed(true)});return()=>{active=false}},[])
  const found=useMemo(()=>{
   const words=plain(query).split(/\s+/).filter(Boolean)
   if(!words.length)return null
