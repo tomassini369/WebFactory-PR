@@ -15,6 +15,7 @@ type Message={id:string;sender:'business'|'consumer';text:string;file?:ChatFile;
 const byTime=(rows:Message[])=>rows.sort((a,b)=>a.sent-b.sent)
 const merge=(previous:Message[],incoming:Message[])=>byTime([...new Map([...previous,...incoming].map(m=>[m.sender+m.id,m])).values()])
 /** One conversation. Mount it with a key per contact: nothing here outlives the thread. */
+const loadProblem=['No se pudo cargar la conversación.','Could not load conversation.']
 export default function ChatThread({siteId,target,name,image,lang,back,onChange,onCleared}:{siteId?:string;target:string;name:string;image?:string;lang:'es'|'en';back?:(busy:boolean)=>ReactNode;onChange?:()=>void;onCleared?:()=>void}){
  const es=lang==='es',owner=!!siteId
  const [messages,setMessages]=useState<Message[]>([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false)
@@ -58,8 +59,9 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
      void marketplaceRequest('messages',{...params,action:'read',through:incoming[incoming.length-1].sent}).then(()=>{
       if(active&&read.current!==incoming[incoming.length-1].sent){read.current=incoming[incoming.length-1].sent;announce()}
      }).catch(()=>{})
-    setError('');setLoaded(true)
-   }catch{if(active)setError(es?'No se pudo cargar la conversación.':'Could not load conversation.')}
+    // A refresh clears only its own warning, never one about a file or a message that was not sent.
+    setError(shown=>loadProblem.includes(shown)?'':shown);setLoaded(true)
+   }catch{if(active)setError(shown=>shown&&!loadProblem.includes(shown)?shown:loadProblem[es?0:1])}
    finally{loading=false}
   }
   void load()

@@ -141,6 +141,9 @@ async function checkFilesAndEmoji(page,t){
  const choosing=page.waitForEvent('filechooser');await chat.getByRole('button',{name:t('Fotos','Photos'),exact:true}).click()
  await (await choosing).setFiles([photoFixture,{name:'factura.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 fixture')},{name:'video.mov',mimeType:'video/quicktime',buffer:Buffer.from('not allowed')}])
  await chat.getByText(t('Ese archivo no se puede enviar','That file cannot be sent')).waitFor()
+ // The conversation refreshes by itself; the warning stays until the person does something.
+ const refreshed=page.waitForResponse(response=>/marketplace-messages$/.test(new URL(response.url()).pathname)&&response.request().method()==='GET');await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));await (await refreshed).finished();await page.waitForTimeout(300)
+ assert(await chat.getByText(t('Ese archivo no se puede enviar','That file cannot be sent')).isVisible(),'A refresh does not erase the warning')
  const items=chat.locator('.wf-chat-items li');assert.equal(await items.count(),2,'Only allowed files wait to be sent')
  await field.fill(t('Mira www.example.com/menu.','See www.example.com/menu.'));await send.click();await items.first().waitFor({state:'detached'})
  const paper=last.getByRole('link',{name:/factura\.pdf/});await paper.waitFor();assert.equal(await paper.getAttribute('download'),'factura.pdf')
