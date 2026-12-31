@@ -11,8 +11,16 @@ export const buildReview=env=>env.CONTEXT==='deploy-preview'&&reviewNumber.test(
 
 /** A build may only write to its own deploy. The first update copies the sample business
  *  it prepared there; later ones find it, with everything done since, and copy nothing. */
-export async function keepPreviewSample({review=previewReview,open=name=>previewStore(name,review),openDeploy=name=>getDeployStore(name,strong)}={}){
- if(!reviewNumber.test(review))return {copied:false};
+export async function keepPreviewSample(options={}){
+ const review=options.review??previewReview;
+ if(!reviewNumber.test(review))return {lasting:false,copied:false};
+ const result=await copySample({...options,review});
+ // The date these stores began: the same one after every update.
+ const store=(options.open??(name=>previewStore(name,review)))('webfactory-client-events');
+ await store.set('preview-since',new Date().toISOString(),{onlyIfNew:true});
+ return {lasting:true,...result,since:await store.get('preview-since')};
+}
+async function copySample({review,open=name=>previewStore(name,review),openDeploy=name=>getDeployStore(name,strong)}){
  const sample=openDeploy('webfactory-client-sites'),{blobs}=await sample.list({prefix:'sites/'});
  const records=blobs.map(({key})=>key),kept=open('webfactory-client-sites');
  if(!records.length)return {copied:false};

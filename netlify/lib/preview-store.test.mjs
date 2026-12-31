@@ -25,19 +25,19 @@ test('the sample business is copied once and never replaces what the owner did l
     const rows=new Map();
     stores.set(name,{rows,list:async({prefix=''}={})=>({blobs:[...rows.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))}),
      getMetadata:async key=>rows.has(key)?{metadata:rows.get(key).metadata}:null,getWithMetadata:async key=>rows.get(key)??null,
-     set:async(key,data,{metadata,onlyIfNew}={})=>{if(!(onlyIfNew&&rows.has(key)))rows.set(key,{data,metadata})}});
+     get:async key=>rows.get(key)?.data??null,set:async(key,data,{metadata,onlyIfNew}={})=>{if(!(onlyIfNew&&rows.has(key)))rows.set(key,{data,metadata})}});
    }
    return stores.get(name);
   };
  };
  const deploy=()=>{const open=memory();open('webfactory-client-sites').set('sites/shop.json','sample');open('webfactory-client-sites').set('slugs/shop.json','slug');open('webfactory-client-assets').set('photo','bytes',{metadata:{contentType:'image/webp'}});open('webfactory-client-commerce').set('shop/config.json','config');return open};
  const open=memory(),sites=open('webfactory-client-sites');
- assert.deepEqual(await keepPreviewSample({review:'',open,openDeploy:deploy()}),{copied:false});assert.equal(sites.rows.size,0);
- assert.deepEqual(await keepPreviewSample({review:'181',open,openDeploy:deploy()}),{copied:true});
+ assert.deepEqual(await keepPreviewSample({review:'',open,openDeploy:deploy()}),{lasting:false,copied:false});assert.equal(sites.rows.size,0);
+ const first=await keepPreviewSample({review:'181',open,openDeploy:deploy()});assert.equal(first.copied,true);assert(first.since);
  assert.deepEqual([...sites.rows.keys()],['slugs/shop.json','sites/shop.json']);
  assert.equal(open('webfactory-client-assets').rows.get('photo').metadata.contentType,'image/webp');
  await sites.set('sites/shop.json','edited');await sites.set('marketplace/consumers/a.json','account');open('webfactory-client-assets').rows.delete('photo');
- assert.deepEqual(await keepPreviewSample({review:'181',open,openDeploy:deploy()}),{copied:false});
+ assert.deepEqual(await keepPreviewSample({review:'181',open,openDeploy:deploy()}),{...first,copied:false});
  assert.equal(sites.rows.get('sites/shop.json').data,'edited');assert(sites.rows.has('marketplace/consumers/a.json'));
  assert.equal(open('webfactory-client-assets').rows.size,0,'What the owner removed stays removed');
 });
