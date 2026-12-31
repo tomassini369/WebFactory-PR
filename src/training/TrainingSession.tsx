@@ -28,7 +28,7 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart,
  const [runtime]=useState(()=>{const runtime=createPracticeRuntime({...scope,snapshot:attempt?.snapshot});runtime.ui.portalTab ||= course.tab;return runtime})
  const [index,setIndex]=useState(attempt?.step||0),indexRef=useRef(index),[paused,setPaused]=useState(false),[surface,setSurface]=useState(runtime.surface),[lang,setLang]=useState(initialLang),[saved,setSaved]=useState(true),[notice,setNotice]=useState('')
  // The lesson first plays by itself; the learner can take over at any step.
- const [auto,setAuto]=useState(!handsOn),[asked,setAsked]=useState('')
+ const [auto,setAuto]=useState(!handsOn),demonstrated=useRef(attempt?.shown===true),[asked,setAsked]=useState('')
  // The guide stays a moment on the finished step to celebrate it.
  const [shown,setShown]=useState(index),praise=shown!==index,finished=shown>=course.steps.length
  const root=useRef<HTMLDivElement>(null),progressRef=useRef<TrainingProgress>(progress),persistenceTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
@@ -38,7 +38,9 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart,
  const persist=useCallback(()=>{
   if(discarded.current)return
   const current=indexRef.current,snapshot=runtime.snapshot(),completed=current>=course.steps.length
-  const next:TrainingProgress={...progressRef.current,completed:[...new Set([...progressRef.current.completed,...(completed?[course.id]:[])])],attempts:{...progressRef.current.attempts,[course.id]:{step:current,snapshot}},active:completed?undefined:{courseId:course.id,step:current,snapshot}}
+  // The trophy is for practice: a lesson the system did, even in part, starts over.
+  const watched=demonstrated.current
+  const next:TrainingProgress={...progressRef.current,completed:[...new Set([...progressRef.current.completed,...(completed&&!watched?[course.id]:[])])],attempts:{...progressRef.current.attempts,[course.id]:completed&&watched?undefined:{step:current,snapshot,...(watched?{shown:true}:{})}},active:completed?undefined:{courseId:course.id,step:current,snapshot}}
   progressRef.current=next;setSaved(saveProgress(scope,next))
  },[runtime,course.id,course.steps.length,scope.siteId,scope.userId,scope.role])
  useEffect(()=>{
@@ -49,7 +51,7 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart,
  useEffect(()=>{if(shown===index)return;const timer=setTimeout(()=>{setShown(index);setAsked('')},asked?4200:calmMotion()?0:1100);return()=>clearTimeout(timer)},[index,shown,asked])
  // The voice follows what the guide shows: each step, each finished step and the trophy.
  const [voice,setVoice]=useState(voiceOn),told=useRef('')
- const lesson=()=>{const current=course.steps[shown];return current?localize(current.title,lang)+'. '+localize(current.instruction,lang):(es?'¡Felicidades! Ganaste el trofeo: ':'Congratulations! You earned the trophy: ')+localize(course.title,lang)+'.'}
+ const lesson=()=>{const current=course.steps[shown];return current?localize(current.title,lang)+'. '+localize(current.instruction,lang):demonstrated.current?(es?'Así se hace. Ahora hazlo tú para ganar el trofeo.':'That is how it works. Now try it yourself to earn the trophy.'):(es?'¡Felicidades! Ganaste el trofeo: ':'Congratulations! You earned the trophy: ')+localize(course.title,lang)+'.'}
  useEffect(()=>{
   if(!voice||paused){hush();told.current='';return}
   if(praise){say((auto?(es?'¡Listo!':'Done!'):(es?'¡Bien hecho!':'Well done!'))+(asked?(es?' El sistema te pregunta si deseas continuar. Toca Aceptar.':' The system asks whether to continue. Tap OK.'):''),lang);told.current='praise';return}
@@ -89,7 +91,7 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart,
  const exit=()=>{persist();onExit()}
  const again=(alone=false)=>{discarded.current=true;onRestart(alone)}
  const restart=()=>{if(confirm(es?'¿Reiniciar esta actividad? Solo se borrará su práctica actual.':'Restart this activity? Only this practice attempt will be cleared.'))again(!auto)}
- const completed=new Set([...progressRef.current.completed,...(finished?[course.id]:[])])
+ const completed=new Set([...progressRef.current.completed,...(finished&&!demonstrated.current?[course.id]:[])])
  const nextCourse=courses.find(candidate=>candidate.id!==course.id&&!completed.has(candidate.id))
  return <WorkspaceServicesProvider fetch={runtime.fetch}><PracticeContext.Provider value={runtime}>
   <div className="wf-training-session" ref={root} data-training-active={course.id} data-training-step={step?.id||'finished'} onSubmitCapture={event=>event.preventDefault()} onClickCapture={event=>{
@@ -99,8 +101,8 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart,
    else if(href==='#practice-kiosk'){event.preventDefault();runtime.setSurface('kiosk')}
    else if(!href.startsWith('#')){event.preventDefault();runtime.emit('navigation.blocked')}
   }}>
-   {finished?<TrainingFinish course={course} lang={lang} earned={courses.filter(item=>completed.has(item.id)).length} available={courses.length} demo={auto} onTry={()=>{unlockVoice();again(true)}} next={onCourseChange&&nextCourse} onNext={()=>{unlockVoice();persist();onCourseChange?.(nextCourse!.id)}} onRepeat={()=>{unlockVoice();again(!auto)}} onExit={exit}/>
-   :<TrainingGuide course={course} index={shown} praise={praise} paused={paused} lang={lang} saved={saved} notice={notice} voice={voice} auto={auto} asked={asked} onAsked={setAsked} onAuto={on=>{unlockVoice();setAuto(on);setNotice('')}} onStuck={()=>{setAuto(false);setNotice(es?'Continúa tú: toca el control señalado.':'Your turn: tap the signaled control.')}} onVoice={()=>{saveVoice(!voice);if(!voice)unlockVoice();setVoice(!voice)}} onPoint={point} onRemind={()=>{if(voice&&!paused&&!praise)say(lesson(),lang)}} onPause={()=>{unlockVoice();setPaused(value=>!value);setNotice('')}} onExit={exit} onRestart={restart} onGo={returnToStep} onAcknowledge={()=>runtime.emit('guide.acknowledged',{stepId:step?.id})} onLeaveScreen={surface==='portal'?undefined:()=>runtime.setSurface('portal')}/>}
+   {finished?<TrainingFinish course={course} lang={lang} earned={courses.filter(item=>completed.has(item.id)).length} available={courses.length} demo={demonstrated.current} onTry={()=>{unlockVoice();again(true)}} next={onCourseChange&&nextCourse} onNext={()=>{unlockVoice();persist();onCourseChange?.(nextCourse!.id)}} onRepeat={()=>{unlockVoice();again(!auto)}} onExit={exit}/>
+   :<TrainingGuide course={course} index={shown} praise={praise} paused={paused} lang={lang} saved={saved} notice={notice} voice={voice} auto={auto} asked={asked} onAsked={setAsked} onAuto={on=>{unlockVoice();setAuto(on);setNotice('')}} onDemonstrate={()=>{demonstrated.current=true}} onStuck={()=>{setAuto(false);setNotice(es?'Continúa tú: toca el control señalado.':'Your turn: tap the signaled control.')}} onVoice={()=>{saveVoice(!voice);if(!voice)unlockVoice();setVoice(!voice)}} onPoint={point} onRemind={()=>{if(voice&&!paused&&!praise)say(lesson(),lang)}} onPause={()=>{unlockVoice();setPaused(value=>!value);setNotice('')}} onExit={exit} onRestart={restart} onGo={returnToStep} onAcknowledge={()=>runtime.emit('guide.acknowledged',{stepId:step?.id})} onLeaveScreen={surface==='portal'?undefined:()=>runtime.setSurface('portal')}/>}
    {surface==='kiosk'?<Kiosk lang={lang} setLang={setLang} pairing={runtime.ui.kioskPaired?'':'practice.demo'}/>:surface==='display'?<CustomerDisplay lang={lang} setLang={setLang} pairing={runtime.ui.displayPaired?'':'practice.demo'}/>:<ClientAdminPage practiceStartTab={runtime.ui.portalTab||course.tab}/>}
   </div>
  </PracticeContext.Provider></WorkspaceServicesProvider>

@@ -91,7 +91,9 @@ the top layer and lets every touch through except on its small bubble.
 - A lesson starts as a demonstration (`demo.ts`): the guide explains, moves the
   hand to the control, presses or types sample text (`samples`) and continues by
   itself. Touching the screen pauses it. "Do it myself" and "Show me" switch
-  modes at any step, and the finish screen offers "Now you try it". Confirm
+  modes at any step, and the finish screen offers "Now you try it". The trophy and confetti are only
+  for lessons practiced from start to end; one demonstrated step is enough to
+  end on that screen instead, also after leaving and resuming. Confirm
   questions are accepted and quoted in the bubble. If a control does not respond
   after three tries the learner is asked to continue.
 - `voice.ts` reads each step, each next control, the praise and the trophy with

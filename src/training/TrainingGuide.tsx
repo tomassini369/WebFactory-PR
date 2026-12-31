@@ -6,7 +6,7 @@ import {answerQuestions,operate} from './demo'
 import {localize,stepPath,stepSample,type Language,type TrainingCourse} from './curriculum'
 
 export const calmMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
-type Props={course:TrainingCourse;index:number;praise:boolean;paused:boolean;lang:Language;saved:boolean;notice:string;voice:boolean;auto:boolean;asked:string;onAsked:(question:string)=>void;onAuto:(on:boolean)=>void;onStuck:()=>void;onVoice:()=>void;onPoint:(label:string,how:How)=>void;onRemind:()=>void;onPause:()=>void;onExit:()=>void;onRestart:()=>void;onGo:()=>void;onAcknowledge:()=>void;onLeaveScreen?:()=>void}
+type Props={course:TrainingCourse;index:number;praise:boolean;paused:boolean;lang:Language;saved:boolean;notice:string;voice:boolean;auto:boolean;asked:string;onAsked:(question:string)=>void;onAuto:(on:boolean)=>void;onStuck:()=>void;onDemonstrate:()=>void;onVoice:()=>void;onPoint:(label:string,how:How)=>void;onRemind:()=>void;onPause:()=>void;onExit:()=>void;onRestart:()=>void;onGo:()=>void;onAcknowledge:()=>void;onLeaveScreen?:()=>void}
 /** The lesson floats over the regular dashboard: a pulsing signal on the control
  * to use, a hand that shows the gesture and one small bubble that keeps out of the way. */
 export default function TrainingGuide(p:Props){
@@ -39,6 +39,7 @@ export default function TrainingGuide(p:Props){
    if(!disposed&&target.isConnected){
     const restore=answerQuestions(question=>live.current.onAsked(question));release=restore
     const place=path.findIndex(selector=>findControl(selector)===target)
+    live.current.onDemonstrate()
     await operate(target,stepSample(p.course,step,Math.max(0,place),p.lang),calmMotion(),()=>disposed)
     await new Promise(resolve=>setTimeout(resolve,260));restore()
    }
@@ -50,7 +51,7 @@ export default function TrainingGuide(p:Props){
    if(!control){if(now-lost>1600){lost=now;live.current.onGo()}return}
    if(hidden(screenBox(control))&&scrolls<3){scrolls++;settled=now;show();return}
    if(now-settled<1100||now-operatedAt<1500)return
-   if(step.read){busy=true;live.current.onAcknowledge();return}
+   if(step.read){busy=true;live.current.onDemonstrate();live.current.onAcknowledge();return}
    if(control===operated){if(now-operatedAt<2800)return;if(++repeats>2){busy=true;live.current.onStuck();return}}
    void act(control)
   }

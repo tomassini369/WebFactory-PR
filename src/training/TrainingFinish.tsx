@@ -39,21 +39,21 @@ function Confetti(){
  return <canvas ref={canvas} className="wf-training-confetti" aria-hidden="true"/>
 }
 export default function TrainingFinish({course,lang,earned,available,demo,onTry,next,onNext,onRepeat,onExit}:{course:TrainingCourse;lang:Language;earned:number;available:number;demo:boolean;onTry:()=>void;next?:TrainingCourse;onNext:()=>void;onRepeat:()=>void;onExit:()=>void}){
- const es=lang==='es',dialog=useRef<HTMLDialogElement>(null),title=useRef<HTMLHeadingElement>(null),all=earned>=available
+ const es=lang==='es',dialog=useRef<HTMLDialogElement>(null),title=useRef<HTMLHeadingElement>(null),all=!demo&&earned>=available
  useEffect(()=>{const element=dialog.current;if(element&&!element.open){element.showModal();title.current?.focus({preventScroll:true})}return()=>{if(element?.open)element.close()}},[])
  return <dialog ref={dialog} className="wf-training-finish" aria-labelledby="wf-training-finish-title" onCancel={event=>{event.preventDefault();onExit()}}>
   <div className="wf-training-finish-card">
-   <div className="wf-training-trophy" aria-hidden="true"><i/><b/><b/><b/><b/><TrophyArt/></div>
-   <h2 ref={title} tabIndex={-1} id="wf-training-finish-title">{all?(es?'¡Completaste todo el entrenamiento!':'You finished all the training!'):(es?'¡Felicidades!':'Congratulations!')}</h2>
-   <p>{es?'Ganaste el trofeo':'You earned the trophy'} <strong>{localize(course.title,lang)}</strong></p>
-   <div className="wf-training-finish-score"><span>{es?`${course.steps.length} ${course.steps.length===1?'paso completado':'pasos completados'}`:`${course.steps.length} ${course.steps.length===1?'step':'steps'} completed`}</span><span>{es?`Trofeos: ${earned} de ${available}`:`Trophies: ${earned} of ${available}`}</span><progress max={available} value={earned} aria-label={es?'Trofeos ganados':'Trophies earned'}/></div>
+   {demo?<div className="wf-training-turn" aria-hidden="true"><Hand/></div>:<div className="wf-training-trophy" aria-hidden="true"><i/><b/><b/><b/><b/><TrophyArt/></div>}
+   <h2 ref={title} tabIndex={-1} id="wf-training-finish-title">{demo?(es?'Ahora te toca a ti':'Now it is your turn'):all?(es?'¡Completaste todo el entrenamiento!':'You finished all the training!'):(es?'¡Felicidades!':'Congratulations!')}</h2>
+   {demo?<p>{es?'Ya viste cómo se hace. Practica todos los pasos para ganar el trofeo':'You saw how it is done. Practice every step to earn the trophy'} <strong>{localize(course.title,lang)}</strong></p>:<p>{es?'Ganaste el trofeo':'You earned the trophy'} <strong>{localize(course.title,lang)}</strong></p>}
+   <div className="wf-training-finish-score"><span>{demo?(es?'Demostración completa':'Demonstration complete'):es?`${course.steps.length} ${course.steps.length===1?'paso completado':'pasos completados'}`:`${course.steps.length} ${course.steps.length===1?'step':'steps'} completed`}</span><span>{es?`Trofeos: ${earned} de ${available}`:`Trophies: ${earned} of ${available}`}</span><progress max={available} value={earned} aria-label={es?'Trofeos ganados':'Trophies earned'}/></div>
    <div className="wf-training-finish-actions">
     {demo&&<button type="button" className="wf-training-primary wf-training-next" onClick={onTry}><Hand aria-hidden="true"/><span>{es?'Ahora hazlo tú':'Now you try it'}</span></button>}
     {next&&<button type="button" className={demo?'wf-training-next':'wf-training-primary wf-training-next'} onClick={onNext}><span>{es?'Siguiente: ':'Next: '}{localize(next.title,lang)}</span><ArrowRight aria-hidden="true"/></button>}
     <button type="button" onClick={onExit}>{es?'Volver al portal':'Back to portal'}</button>
-    <button type="button" className="wf-training-repeat" onClick={onRepeat}><RotateCcw aria-hidden="true"/>{es?'Repetir':'Repeat'}</button>
+    <button type="button" className="wf-training-repeat" onClick={onRepeat}><RotateCcw aria-hidden="true"/>{demo?(es?'Verlo otra vez':'Watch again'):(es?'Repetir':'Repeat')}</button>
    </div>
   </div>
-  <Confetti/>
+  {!demo&&<Confetti/>}
  </dialog>
 }
