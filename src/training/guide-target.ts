@@ -11,7 +11,7 @@ export function findControl(selector:string):HTMLElement|null{
  return null
 }
 type Field=HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement
-const isField=(element:HTMLElement):element is Field=>element.matches('input:not([type=checkbox],[type=radio]),textarea,select')
+export const isField=(element:HTMLElement):element is Field=>element.matches('input:not([type=checkbox],[type=radio]),textarea,select')
 const isEmpty=(field:Field)=>!field.value.trim()||field.type==='number'&&Number(field.value)===0||/^(new item|new employee)$/i.test(field.value.trim())
 /** A path lists the controls of one step from first to last. The guide points at
  * the first field still empty and otherwise at the deepest control on screen. */
@@ -48,4 +48,9 @@ export function placeBubble(area:Box,size:{width:number;height:number},target:Bo
   if(cost<lowest){lowest=cost;best={left,top,side:moved>1?'corner':option.side}}
  })
  return best
+}
+/** What the person reads on the control, for the voice. */
+export function controlName(element:HTMLElement){
+ const label=isField(element)?element.getAttribute('aria-label')||[...(element.labels?.[0]?.childNodes||[])].find(node=>node.textContent?.trim())?.textContent:element.getAttribute('aria-label')||element.querySelector('strong')?.textContent||element.innerText
+ const name=(label||'').split('\n')[0].split(' · ')[0].trim();return name.length<=60?name:''
 }

@@ -88,6 +88,9 @@ the top layer and lets every touch through except on its small bubble.
   dependency). The library counts one trophy per completed activity.
 - Bubble and finish card use the portal's frosted glass. Text contrast is checked
   against the lightest and the darkest possible backdrop.
+- `voice.ts` reads each step, each next control, the praise and the trophy with
+  the device's own voice, in the portal language. It is on by default, can be
+  muted in the bubble and stops on pause, on exit and when the page is hidden.
 - With reduced motion everything stays still and confetti is not drawn.
 
 Tab is never trapped by the guide. Exit and Pause remain explicit controls.

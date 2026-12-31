@@ -3,13 +3,14 @@ import {GraduationCap,Search} from 'lucide-react'
 import {availableCourses,localize,type Language,type TrainingScope} from './training/curriculum'
 import {loadProgress,saveProgress} from './training/progress'
 import {TrophyArt} from './training/TrainingFinish'
+import {unlockVoice} from './training/voice'
 import './portal-training.css'
 
 export function PortalTraining({lang,scope,onStart,onExit}:{lang:Language;scope:TrainingScope;onStart:(id:string)=>void;onExit:()=>void}){
  const es=lang==='es',courses=useMemo(()=>availableCourses(scope),[scope.role,scope.capabilities.join('|'),scope.operations?.cashierEnabled,scope.operations?.displayEnabled])
  const [search,setSearch]=useState(''),[progress,setProgress]=useState(()=>loadProgress(scope)),[storageError,setStorageError]=useState(false)
  const filtered=courses.filter(course=>(localize(course.title,lang)+' '+localize(course.description,lang)).toLocaleLowerCase().includes(search.toLocaleLowerCase().trim()))
- const start=(id:string,repeat=false)=>{if(repeat){const next={...progress,active:undefined,attempts:{...progress.attempts,[id]:undefined}};setStorageError(!saveProgress(scope,next));setProgress(next)}onStart(id)}
+ const start=(id:string,repeat=false)=>{unlockVoice();if(repeat){const next={...progress,active:undefined,attempts:{...progress.attempts,[id]:undefined}};setStorageError(!saveProgress(scope,next));setProgress(next)}onStart(id)}
  return <section className="wf-training wf-training-interactive" aria-labelledby="wf-training-title">
   <header className="wf-training-library-header"><div><h2 id="wf-training-title"><GraduationCap aria-hidden="true"/>{es?'Aprende usando tus herramientas':'Learn by using your tools'}</h2><p>{es?'Elige una actividad. La guía te acompañará dentro de la herramienta y comprobará tus acciones.':'Choose an activity. The guide walks you through the tool and checks your actions.'}</p></div><button type="button" onClick={onExit}>{es?'Volver al resumen':'Back to overview'}</button></header>
   <div className="wf-training-practice-notice" role="note"><strong>{es?'Práctica aislada':'Isolated practice'}</strong><span>{es?'Los ejercicios no cambian tu negocio ni procesan pagos, correos o asistencia reales.':'Exercises do not change your business or process real payments, emails or attendance.'}</span></div>

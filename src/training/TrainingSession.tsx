@@ -7,7 +7,8 @@ import CustomerDisplay from '../CustomerDisplay'
 import {WorkspaceServicesProvider} from './workspace-services'
 import {PracticeContext} from './practice-context'
 import {createPracticeRuntime,type PracticeEvent} from './practice-runtime.mjs'
-import {acceptsStep,availableCourses,type Language,type TrainingScope} from './curriculum'
+import {acceptsStep,availableCourses,localize,type Language,type TrainingScope} from './curriculum'
+import {hush,say,saveVoice,unlockVoice,voiceOn} from './voice'
 import {loadProgress,saveProgress,type TrainingProgress} from './progress'
 import '../portal-training.css'
 
@@ -42,6 +43,16 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}
  },[])
  useEffect(()=>{setLang(initialLang)},[initialLang])
  useEffect(()=>{if(shown===index)return;const timer=setTimeout(()=>setShown(index),calmMotion()?0:1100);return()=>clearTimeout(timer)},[index,shown])
+ // The voice follows what the guide shows: each step, each finished step and the trophy.
+ const [voice,setVoice]=useState(voiceOn),told=useRef('')
+ const lesson=()=>{const current=course.steps[shown];return current?localize(current.title,lang)+'. '+localize(current.instruction,lang):(es?'¡Felicidades! Ganaste el trofeo: ':'Congratulations! You earned the trophy: ')+localize(course.title,lang)+'.'}
+ useEffect(()=>{
+  if(!voice||paused){hush();told.current='';return}
+  if(praise){say(es?'¡Bien hecho!':'Well done!',lang);told.current='praise';return}
+  say(lesson(),lang,told.current==='praise');told.current='step'
+ },[shown,praise,paused,voice,lang])
+ useEffect(()=>{const away=()=>{if(document.hidden)hush()};document.addEventListener('visibilitychange',away);return()=>{document.removeEventListener('visibilitychange',away);hush()}},[])
+ const point=(label:string,field:boolean)=>{if(voice&&!paused&&!praise)say((field?(es?'Ahora completa ':'Now fill in '):(es?'Ahora toca ':'Now tap '))+label+'.',lang)}
  useLayoutEffect(()=>{
   const unsubscribe=runtime.subscribe((event:PracticeEvent)=>{
    if(event.name==='surface.changed'){setSurface(event.detail)}
@@ -83,8 +94,8 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}
    else if(href==='#practice-kiosk'){event.preventDefault();runtime.setSurface('kiosk')}
    else if(!href.startsWith('#')){event.preventDefault();runtime.emit('navigation.blocked')}
   }}>
-   {finished?<TrainingFinish course={course} lang={lang} earned={courses.filter(item=>completed.has(item.id)).length} available={courses.length} next={onCourseChange&&nextCourse} onNext={()=>{persist();onCourseChange?.(nextCourse!.id)}} onRepeat={again} onExit={exit}/>
-   :<TrainingGuide course={course} index={shown} praise={praise} paused={paused} lang={lang} saved={saved} notice={notice} onPause={()=>{setPaused(value=>!value);setNotice('')}} onExit={exit} onRestart={restart} onGo={returnToStep} onAcknowledge={()=>runtime.emit('guide.acknowledged',{stepId:step?.id})} onLeaveScreen={surface==='portal'?undefined:()=>runtime.setSurface('portal')}/>}
+   {finished?<TrainingFinish course={course} lang={lang} earned={courses.filter(item=>completed.has(item.id)).length} available={courses.length} next={onCourseChange&&nextCourse} onNext={()=>{unlockVoice();persist();onCourseChange?.(nextCourse!.id)}} onRepeat={again} onExit={exit}/>
+   :<TrainingGuide course={course} index={shown} praise={praise} paused={paused} lang={lang} saved={saved} notice={notice} voice={voice} onVoice={()=>{saveVoice(!voice);if(!voice)unlockVoice();setVoice(!voice)}} onPoint={point} onRemind={()=>{if(voice&&!paused&&!praise)say(lesson(),lang)}} onPause={()=>{setPaused(value=>!value);setNotice('')}} onExit={exit} onRestart={restart} onGo={returnToStep} onAcknowledge={()=>runtime.emit('guide.acknowledged',{stepId:step?.id})} onLeaveScreen={surface==='portal'?undefined:()=>runtime.setSurface('portal')}/>}
    {surface==='kiosk'?<Kiosk lang={lang} setLang={setLang} pairing={runtime.ui.kioskPaired?'':'practice.demo'}/>:surface==='display'?<CustomerDisplay lang={lang} setLang={setLang} pairing={runtime.ui.displayPaired?'':'practice.demo'}/>:<ClientAdminPage practiceStartTab={runtime.ui.portalTab||course.tab}/>}
   </div>
  </PracticeContext.Provider></WorkspaceServicesProvider>

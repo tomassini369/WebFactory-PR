@@ -38,6 +38,7 @@ import ContentClaimsConsole from './ContentClaimsConsole'
 import KioskCashConfirmation from './KioskCashConfirmation'
 import {lazy,Suspense} from 'react'
 import {useWorkspaceApi,WorkspaceActivityProvider} from './training/workspace-services'
+import {unlockVoice} from './training/voice'
 import {usePractice} from './training/practice-context'
 import {availableCourses,courseForTab,type TrainingScope} from './training/curriculum'
 import PracticeSensitivePanel from './training/PracticeSensitivePanel'
@@ -353,7 +354,7 @@ export default function ClientAdminPage({practiceStartTab}:{practiceStartTab?:st
   </section></main>
 
   const trainingScope:TrainingScope={siteId:site.siteId,userId:user.id,role:membership?.role||'',capabilities:Array.isArray(membership?.capabilities)?membership.capabilities:[],design:site.design,category:site.business.category,operations}
-  const startTraining=(id:string)=>{
+  const startTraining=(id:string)=>{unlockVoice();
     if(!availableCourses(trainingScope).some(course=>course.id===id))return
     try{if(sessionStorage.getItem(`wf-pos-active:${site.siteId}:${user.id}`)){setError(lang==='es'?'Verifica el cobro pendiente antes de abrir Training. Tu venta permanece en el POS.':'Verify the pending payment before opening Training. Your sale remains in the POS.');return}}catch{}
     if(confirmLeaveDrafts())setTrainingCourse(id)

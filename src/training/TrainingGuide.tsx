@@ -1,17 +1,18 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowRight,Check,MoreHorizontal,Pause,Play,RotateCcw,X} from 'lucide-react'
-import {currentControl,findControl,openLayers,openModal,placeBubble,screenBox,type Box} from './guide-target'
+import {ArrowRight,Check,MoreHorizontal,Pause,Play,RotateCcw,Volume2,VolumeX,X} from 'lucide-react'
+import {controlName,currentControl,findControl,isField,openLayers,openModal,placeBubble,screenBox,type Box} from './guide-target'
+import {canSpeak} from './voice'
 import {localize,stepPath,type Language,type TrainingCourse} from './curriculum'
 
 export const calmMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
-type Props={course:TrainingCourse;index:number;praise:boolean;paused:boolean;lang:Language;saved:boolean;notice:string;onPause:()=>void;onExit:()=>void;onRestart:()=>void;onGo:()=>void;onAcknowledge:()=>void;onLeaveScreen?:()=>void}
+type Props={course:TrainingCourse;index:number;praise:boolean;paused:boolean;lang:Language;saved:boolean;notice:string;voice:boolean;onVoice:()=>void;onPoint:(label:string,field:boolean)=>void;onRemind:()=>void;onPause:()=>void;onExit:()=>void;onRestart:()=>void;onGo:()=>void;onAcknowledge:()=>void;onLeaveScreen?:()=>void}
 /** The lesson floats over the regular dashboard: a pulsing signal on the control
  * to use, a hand that shows the gesture and one small bubble that keeps out of the way. */
 export default function TrainingGuide(p:Props){
  const es=p.lang==='es',step=p.course.steps[p.index],total=p.course.steps.length
  const layer=useRef<HTMLDivElement>(null),signal=useRef<HTMLDivElement>(null),hand=useRef<HTMLDivElement>(null),bubble=useRef<HTMLElement>(null)
  const [found,setFound]=useState(false),[offscreen,setOffscreen]=useState(false),[options,setOptions]=useState(false),[idle,setIdle]=useState(false)
- const live=useRef({praise:p.praise,paused:p.paused});live.current={praise:p.praise,paused:p.paused}
+ const live=useRef(p);live.current=p
  const jump=useRef(()=>{})
  useLayoutEffect(()=>{
   // The top layer keeps the signals over the full screen POS, sheets and menus.
@@ -23,7 +24,7 @@ export default function TrainingGuide(p:Props){
  useEffect(()=>{setOptions(false);setIdle(false)},[p.index,p.paused])
  useEffect(()=>{
   const path=stepPath(p.course,step)
-  let control:HTMLElement|null=null,last='',frame=0,layers=-1,disposed=false,typed=0,active=Date.now(),shape='8px'
+  let control:HTMLElement|null=null,last='',frame=0,layers=-1,disposed=false,typed=0,active=Date.now(),shape='8px',pointed=false,reminded=false
   const typing=()=>{const element=document.activeElement;return element instanceof HTMLElement&&element.matches('input:not([type=checkbox],[type=radio]),textarea')?element:null}
   const area=():Box=>{const view=window.visualViewport,left=view?.offsetLeft||0,top=view?.offsetTop||0,width=view?.width||innerWidth,height=view?.height||innerHeight;return {left:left+12,top:top+12,right:left+Math.min(width,document.documentElement.clientWidth)-12,bottom:top+height-12}}
   const hidden=(box:Box)=>{const view=area(),height=Math.min(box.bottom,view.bottom)-Math.max(box.top,view.top),width=Math.min(box.right,view.right)-Math.max(box.left,view.left);return height<Math.min(box.bottom-box.top,90)*.7||width<Math.min(box.right-box.left,90)*.7}
@@ -39,12 +40,14 @@ export default function TrainingGuide(p:Props){
    if(next!==control){
     control?.removeAttribute('data-training-current');control=next;active=Date.now();setIdle(false)
     if(control){
+     if(pointed&&!step.read){const name=controlName(control);if(name)live.current.onPoint(name,isField(control))}
+     pointed=true
      control.setAttribute('data-training-current','true');shape=getComputedStyle(control).borderTopLeftRadius
      if(hidden(screenBox(control))&&!typing())show()
     }
    }
    setFound(Boolean(control));if(control)setOffscreen(hidden(screenBox(control)))
-   if(Date.now()-active>9000)setIdle(true)
+   if(Date.now()-active>9000){setIdle(true);if(!reminded&&!live.current.paused&&Date.now()-active>14000){reminded=true;live.current.onRemind()}}
   }
   const draw=()=>{
    frame=requestAnimationFrame(draw)
@@ -85,6 +88,7 @@ export default function TrainingGuide(p:Props){
     <div><strong>{p.paused?(es?'Guía en pausa':'Guide paused'):mode}</strong><span>{es?`Paso ${p.index+1} de ${total}`:`Step ${p.index+1} of ${total}`}</span></div>
     <nav aria-label={es?'Controles del entrenamiento':'Training controls'}>
      {!p.paused&&<button type="button" className="wf-training-options-toggle" aria-expanded={options} aria-label={es?'Opciones de práctica':'Practice options'} onClick={()=>setOptions(value=>!value)}><MoreHorizontal aria-hidden="true"/></button>}
+     {!p.paused&&canSpeak()&&<button type="button" aria-pressed={p.voice} aria-label={p.voice?(es?'Silenciar la voz':'Mute the voice'):(es?'Activar la voz':'Turn on the voice')} onClick={p.onVoice}>{p.voice?<Volume2 aria-hidden="true"/>:<VolumeX aria-hidden="true"/>}</button>}
      <button type="button" onClick={p.onPause} aria-label={p.paused?(es?'Continuar guía':'Resume guide'):(es?'Pausar guía':'Pause guide')}>{p.paused?<Play aria-hidden="true"/>:<Pause aria-hidden="true"/>}</button>
      <button type="button" onClick={p.onExit} aria-label={es?'Salir de Training':'Exit Training'}><X aria-hidden="true"/></button>
     </nav>
