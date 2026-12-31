@@ -87,7 +87,7 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}
   // Re-mounting only on explicit recovery restores the adapter checkpoint.
   runtime.emit('coach.navigate',{tab:course.tab})
  }
- const reveal=()=>{if(targetMissing){returnToStep();return}const element=root.current?.querySelector(step?.target||'');if(element instanceof HTMLElement){element.scrollIntoView({block:'center',behavior:'instant'});if(!element.matches('[tabindex],button,input,textarea,select,summary,a[href]'))element.setAttribute('tabindex','-1');element.focus({preventScroll:true})}else returnToStep()}
+ const reveal=()=>{const element=root.current?.querySelector(step?.target||'');if(targetMissing&&!element?.getClientRects().length){returnToStep();return}setTargetMissing(false);if(element instanceof HTMLElement){element.scrollIntoView({block:'center',behavior:'instant'});if(!element.matches('[tabindex],button,input,textarea,select,summary,a[href]'))element.setAttribute('tabindex','-1');element.focus({preventScroll:true})}else returnToStep()}
  const exit=()=>{persist();onExit()}
  const restart=()=>{if(confirm(es?'¿Reiniciar esta actividad? Solo se borrará su práctica actual.':'Restart this activity? Only this practice attempt will be cleared.')){discarded.current=true;onRestart()}}
  const toolbar=useMemo(()=>es?{pause:'Pausar guía',resume:'Continuar guía',exit:'Salir de Training'}:{pause:'Pause guide',resume:'Resume guide',exit:'Exit Training'},[es])
