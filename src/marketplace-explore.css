@@ -4,18 +4,6 @@ html[data-wf-theme=light] .mk-root.mk-street-page.mk-exploration{--mk-canvas:#f3
 html .mk-root.mk-street-page.mk-exploration>.mk-header{background:var(--mk-bar);border-color:var(--mk-line)}
 @media(prefers-reduced-motion:no-preference){.mk-street-page.mk-exploration,.mk-street-page.mk-exploration>:is(.mk-header,.mk-bottom-nav){transition:background-color .35s ease,border-color .35s}}
 
-/* ── bottom bar: four places, always the same ── */
-@media(max-width:767px){
- .mk-root .mk-bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr));padding-block:4px max(6px,env(safe-area-inset-bottom))}
- .mk-root .mk-bottom-nav[data-items="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
- .mk-root .mk-bottom-nav a{min-height:54px;gap:3px;font-size:.8125rem;font-weight:700;text-align:center;line-height:1.1}
- .mk-root .mk-bottom-nav[data-items="5"] a{font-size:.6875rem}
- .mk-root .mk-bottom-nav a>svg{width:46px;height:26px;padding:3px 0;border-radius:13px;flex:none}
- .mk-root .mk-bottom-nav a[aria-current=page]>svg{background:linear-gradient(145deg,#ffb35c,#ff7a2e);color:#2a1000}
- html[data-wf-theme] .mk-root.mk-exploration .mk-bottom-nav{background:var(--mk-bar);border-color:var(--mk-line)}
- html[data-wf-theme] .mk-root.mk-exploration .mk-bottom-nav a[aria-current=page]{color:var(--mk-bar-on)}
-}
-
 /* ── search: the LED panel of the street ── */
 html[data-wf-theme] .mk-root.mk-street-page.mk-exploration .mk-discovery-form{--mk-search-edge:#0b1020;--mk-search-top:#0a3fc4;--mk-search-face:#041a66;--mk-search-ink:#fff;--mk-search-muted:#c9dbff;--mk-search-icon:#8fd0ff;--mk-field-top:#ffffff1f;--mk-field-bottom:#ffffff14;--mk-field-edge:#a9ccff8c;--mk-focus:#ffb35c;
  position:relative;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:9px;border:4px solid #0b1020;border-radius:18px;color:#fff;

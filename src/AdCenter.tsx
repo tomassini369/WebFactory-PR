@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ChevronLeft,ChevronRight,Info,Megaphone,Play,Plus,SlidersHorizontal,X,RefreshCw} from 'lucide-react'
+import {ChevronRight,Info,Megaphone,Play,Plus,SlidersHorizontal,X,RefreshCw} from 'lucide-react'
 import {PostGallery,type PostMedia} from './PromotionPost'
 import PromotionComposer from './PromotionComposer'
 import type {Campaign,LinkedPromotion} from './MarketplaceAdvertising'
@@ -158,7 +158,7 @@ export default function AdCenter({account,es,rows,offer,external,siteId,slug,lin
  const disabled=tr('Pagos deshabilitados. Puedes crear y guardar borradores.','Payments disabled. You can still create and save drafts.')
  const create=tr('Crear anuncio','Create ad')
  return <div className="mc-campaign-center">
-  <div className="mc-campaign-line mc-campaign-heading">{external&&<a href="#mi-perfil" aria-label={tr('Volver al perfil','Back to profile')}><ChevronLeft/></a>}<h1>{tr('Publicidad','Advertising')}</h1><Megaphone/></div>
+  {!external&&<div className="mc-campaign-line mc-campaign-heading"><h1>{tr('Publicidad','Advertising')}</h1><Megaphone/></div>}
   <button className="mc-campaign-create" onClick={()=>edit(null)}><Plus/>{create}</button>
   <p className="mc-campaign-notice"><Info size={18}/>{!loaded?error?tr('Puedes guardar un borrador.','You can save a draft.'):tr('Cargando campañas…','Loading campaigns…'):offer?tr('Se publica al confirmar el pago de prueba.','Published once test payment is confirmed.'):disabled}</p>
   <Performance rows={linked?[linked,...rows]:rows} es={es} available={loaded&&((!linked&&!linkedUnavailable)||!!linked?.days||rows.length>0)}/>

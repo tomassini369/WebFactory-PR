@@ -1,4 +1,4 @@
-import {pointsBalance,pointsFor,pointsReward} from '../../shared/points.mjs';
+import {pointsBalance,pointsLeft,pointsFor,pointsReward} from '../../shared/points.mjs';
 import {clientCommerceStore,commerceKey} from './client-store.mjs';
 import {settledUses} from './coupons.mjs';
 import {customerIdentityKey} from './webfactory-v3-domain.mjs';
@@ -78,9 +78,9 @@ const settle=async(store,siteId,data,now)=>({...data,spent:await settledUses(sto
 /** Balance of one customer, with the rules needed to show the reward. */
 export async function customerPoints(store,site,customer,now=Date.now()) {
   const rules=await getPointsRules(store,site),id=pointsCustomerId(customer);
-  if(!rules?.enabled||!id)return {rules,balance:0};
+  if(!rules?.enabled||!id)return {rules,balance:0,expires:''};
   const saved=await store.get(customerKey(site.siteId,id),{type:'json',consistency:'strong'});
-  return {rules,balance:saved?pointsBalance(saved.earned,(await settle(store,site.siteId,saved,now)).spent,now):0};
+  return {rules,...saved?pointsLeft(saved.earned,(await settle(store,site.siteId,saved,now)).spent,now):{balance:0,expires:''}};
 }
 /** Reward for this sale, or null. Whole rewards only, checked again when it is held. */
 export async function quotePoints(store,site,payload,{subtotal,customer,transactionId='',now=Date.now()}) {

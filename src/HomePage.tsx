@@ -92,7 +92,7 @@ export default function HomePage({ lang, setLang }: { lang: Language, setLang: (
               <a href="/builder"><UserPlus size={18} aria-hidden="true"/>{es?'Crear negocio':'Create business'}</a>
               {signedIn===false&&<a href="/cuenta?modo=crear"><UserRound size={18} aria-hidden="true"/>{es?'Crear cuenta Marketplace':'Create Marketplace account'}</a>}
               {signedIn&&<a href="/client-admin"><BriefcaseBusiness size={18} aria-hidden="true"/>{es?'Administra tu negocio':'Manage your business'}</a>}
-              {signedIn&&<a href="/cuenta#mi-perfil"><UserRound size={18} aria-hidden="true"/>{es?'Mi perfil':'My profile'}</a>}
+              {signedIn&&<a href="/cuenta#mi-perfil"><UserRound size={18} aria-hidden="true"/>{es?'Mi cuenta':'My account'}</a>}
               {signedIn&&<button type="button" disabled={signingOut} onClick={()=>void signOut()}><LogOut size={18} aria-hidden="true"/>{es?'Cerrar sesión':'Sign out'}</button>}
       </PlatformHeader>
     </div>

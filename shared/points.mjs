@@ -8,7 +8,7 @@ export function pointsReward(rules,balance,subtotalCents) {
   return {points:rewards*rules.rewardPoints,cents:rewards*rules.rewardCents}
 }
 /** Older points go first. Points spent and later taken back by a refund are owed by the next ones. */
-export function pointsBalance(earned,spent,now) {
+export function pointsLeft(earned,spent,now) {
   const lots=earned.map(({at,points,expiresAt})=>({at:Date.parse(at),left:points,ends:expiresAt?Date.parse(expiresAt):Infinity})).filter(lot=>lot.left>0).sort((a,b)=>a.at-b.at)
   const take=(points,live)=>{for(const lot of lots)if(points>0&&live(lot)){const used=Math.min(points,lot.left);lot.left-=used;points-=used}return points}
   let owed=0
@@ -16,5 +16,7 @@ export function pointsBalance(earned,spent,now) {
     const at=Date.parse(use.at);owed+=take(use.points,lot=>lot.at<=at&&lot.ends>at)
   }
   take(owed,lot=>lot.ends>now)
-  return lots.reduce((sum,lot)=>sum+(lot.ends>now?lot.left:0),0)
+  const live=lots.filter(lot=>lot.left>0&&lot.ends>now),ends=Math.min(...live.map(lot=>lot.ends))
+  return {balance:live.reduce((sum,lot)=>sum+lot.left,0),expires:Number.isFinite(ends)?new Date(ends).toISOString():''}
 }
+export const pointsBalance=(earned,spent,now)=>pointsLeft(earned,spent,now).balance

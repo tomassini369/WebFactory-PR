@@ -1,0 +1,176 @@
+/* The signed-in account: one card style, one header line and the same bottom bar as the rest of the Marketplace. */
+html .mk-root.mk-account-page{--mc-paper:var(--mk-surface);--mk-canvas:#040a1c;--mk-surface:#0d1a37;--mk-raised:#182850;--mk-text:#f3f6fd;--mk-muted:#b3c0d8;--mk-line:#25365c;--mk-control:#6d83b4;--mk-focus:#ffb35c;--mk-bar:#050b1d;--mk-bar-on:#8cbcff;--ca-blue:#0a3cc0;--ca-action:#0a3cc0;--ca-action-shadow:none;--ca-icon:#8cbcff;
+ --action-row:var(--mk-surface);--action-disc:var(--mk-raised);--action-edge:var(--mk-line);--action-text:var(--mk-text);--action-detail:var(--mk-muted);background:var(--mk-canvas);color:var(--mk-text);min-height:100dvh}
+html[data-wf-theme=light] .mk-root.mk-account-page{--mk-canvas:#f3f7fe;--mk-surface:#fff;--mk-raised:#e6eefb;--mk-text:#0d1f38;--mk-muted:#52647c;--mk-line:#cfdbec;--mk-control:#6d819b;--mk-focus:#0b4fc4;--mk-bar:#fff;--mk-bar-on:#0a3cc0;--ca-icon:#0a3cc0}
+html .mk-root.mk-account-page>:is(.mk-header,.mk-bottom-nav){background:var(--mk-bar);border-color:var(--mk-line)}
+html .mk-root.mk-account-page>.mk-bottom-nav a[aria-current=page]{color:var(--mk-bar-on)}
+.mk-root.mk-account-page .mk-account-wrap{padding-block:16px 32px}
+.mk-root.mk-account-page .mc-shell{display:block;max-width:760px;margin-inline:auto;padding:0;background:none;border-radius:0;color:var(--mk-text)}
+.mk-root.mk-account-page .mc-shell:has(>.mc-profile){max-width:none}
+.mk-root.mk-account-page .mc-shell .cs-pane.cs-pane{padding:0;margin:0;overflow:visible;background:none}
+
+/* header line */
+.mk-account-header .mk-header-inner{flex-wrap:nowrap;gap:12px}
+.mk-account-header .mk-brand{margin:0}
+.mk-account-title{margin:0;font-size:1.5rem;line-height:1.2;font-weight:800;letter-spacing:-.02em;min-width:0;overflow-wrap:anywhere}
+.mk-account-back{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;color:inherit}
+.mk-account-places{display:flex;gap:4px;margin-inline:auto 0}
+.mk-account-places a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;color:var(--mk-muted);font-weight:650;text-decoration:none}
+.mk-account-places a:hover{color:var(--mk-text);background:var(--mk-raised)}
+.mac-tools{display:flex;flex:none;gap:2px}
+.mk-root .mac-tools :is(a,button){position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--mk-text);cursor:pointer}
+.mac-tools b{position:absolute;top:1px;right:0;box-sizing:border-box;min-width:20px;padding-inline:5px;border-radius:10px;background:#d92d20;color:#fff;font-size:.75rem;line-height:20px;text-align:center}
+
+/* cards and buttons */
+.mac-card{box-sizing:border-box;min-width:0;border:1px solid var(--mk-line);border-radius:20px;background:var(--mk-surface);color:var(--mk-text)}
+.mk-root :is(.mac-orange,.mac-blue){box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:46px;padding:8px 7px;border:0;border-radius:14px;font:inherit;font-size:.9375rem;line-height:1.2;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+.mk-root .mac-orange{background:linear-gradient(120deg,#ffb35c,#ff7a2f);color:#2a1200}
+.mk-root .mac-blue{background:var(--ca-blue);color:#fff}
+.mk-root.mk-account-page :is(.mac-orange,.mac-blue,.mac-edit,.mac-tools :is(a,button),.mac-tiles a,.mac-stats a,.mac-menu a,.mac-filter a,.mac-switch button,.mk-account-back,.mk-account-places a):focus-visible{outline:3px solid var(--mk-focus);outline-offset:2px}
+.mac-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mac-two[data-count="1"]{grid-template-columns:minmax(0,1fr)}
+.mk-root .mac-title{display:flex;align-items:center;justify-content:space-between;margin:18px 0 10px;font-size:1.125rem;line-height:1.3;font-weight:700}
+.mac-title a{display:flex;align-items:center;gap:2px;min-height:44px;margin-block:-10px;color:var(--ca-icon);font-size:.9375rem}
+.mc-profile-settings>:first-child .mac-title,.mc-profile-settings>.mac-title:first-child{margin-top:0}
+.mac-notice{margin:0;color:var(--mk-muted);font-size:.9375rem}
+.mac-note{display:grid;gap:8px;padding:20px 16px;text-align:center}
+.mac-note :is(p,b){margin:0}.mac-note p+p{color:var(--mk-muted)}
+
+/* who */
+.mac-layout{display:grid;gap:18px}
+.mc-profile-settings,.mac-layout .cs-pane{min-width:0}
+.mac-next{display:grid;gap:12px}
+.mac-menu{display:none}
+.mac-identity{overflow:hidden}
+.mac-identity .cf{height:96px;--b:66px}
+.mac-who{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.mac-who>div{flex:1;min-width:0}
+.mk-root .mac-who h2{margin:0;font-size:1.25rem;line-height:1.25;overflow-wrap:anywhere}
+.mac-who p{display:flex;align-items:center;gap:4px;margin:2px 0 0;color:var(--mk-muted);font-size:.9375rem}
+.mac-avatar{display:grid;place-items:center;flex:none;width:58px;height:58px;overflow:hidden;border-radius:50%;background:linear-gradient(145deg,#0a3cc0,#041a66);color:#fff;font-size:1.25rem;font-weight:800}
+.mac-avatar img{width:100%;height:100%;object-fit:cover}
+.mac-edit{display:flex;align-items:center;gap:6px;flex:none;min-height:44px;padding:0 14px;border:1px solid var(--mk-line);border-radius:14px;color:inherit;font-size:.9375rem;font-weight:700}
+.mac-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 14px;padding-block:6px 8px;border-top:1px solid var(--mk-line)}
+.mac-stats a{display:grid;justify-items:center;align-content:center;min-height:52px;border-radius:12px;color:var(--mk-muted);font-size:.875rem;text-decoration:none}
+.mac-stats b{color:var(--mk-text);font-size:1.25rem;line-height:1.25}
+.mac-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mac-tiles a{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;min-height:66px;padding:11px 12px;text-decoration:none}
+.mac-tiles svg{grid-row:1/3;color:var(--ca-icon)}
+.mac-tiles b{align-self:end;font-size:.9688rem;line-height:1.25}
+.mac-tiles small{align-self:start;color:var(--mk-muted);font-size:.8438rem;line-height:1.35}
+
+/* bookings, orders, waiting list, points */
+.mac-activity{display:grid;gap:12px}
+.mac-filter{display:flex;gap:8px}
+.mac-filter a{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--mk-line);border-radius:22px;color:var(--mk-text);font-weight:650;text-decoration:none}
+.mac-filter a[aria-current]{border-color:var(--ca-icon);background:var(--mk-raised)}
+.mac-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--mk-line);border-radius:18px;background:var(--mk-surface)}
+.mk-root .mac-switch button{min-height:44px;border:0;border-radius:14px;background:none;color:var(--mk-text);font:inherit;font-weight:700;cursor:pointer}
+.mk-root .mac-switch [aria-pressed=true]{background:var(--ca-blue);color:#fff}
+.mac-entry,.mac-points{display:grid;gap:12px;padding:12px}
+.mac-entry-main{display:flex;align-items:center;gap:12px;min-width:0}
+.mac-entry-main>div{flex:1;min-width:0}
+.mac-picture{display:grid;place-items:center;flex:none;width:84px;height:84px;overflow:hidden;border-radius:14px;background:var(--mk-raised);color:var(--ca-icon)}
+.mac-picture img{width:100%;height:100%;object-fit:cover}
+.mac-state{display:inline-block;padding:3px 9px;border-radius:12px;font-size:.8125rem;line-height:1.35;font-weight:700}
+.mac-state[data-tone=good]{background:#dff3e6;color:#0d5a2c}
+.mac-state[data-tone=busy]{background:#ffe8cf;color:#7a3a00}
+.mac-state[data-tone=quiet]{background:var(--mk-raised);color:var(--mk-text)}
+.mk-root :is(.mac-entry,.mac-points) h3{margin:3px 0 0;font-size:1.0625rem;line-height:1.3;overflow-wrap:anywhere}
+.mk-root :is(.mac-entry,.mac-points) p{margin:0;color:var(--mk-muted);font-size:.9063rem;line-height:1.4;overflow-wrap:anywhere}
+.mk-root .mac-entry .mac-when{color:var(--mk-text);font-weight:650}
+.mac-when span{white-space:nowrap}
+.mac-steps{display:grid;gap:5px;margin:0;padding:0;list-style:none;color:var(--mk-muted);font-size:.8125rem;line-height:1.25}
+.mac-steps li{min-width:0;padding-top:5px;border-top:5px solid var(--mk-line);overflow-wrap:anywhere}
+.mac-steps [data-done]{border-color:#ff8a3a;color:var(--mk-text);font-weight:700}
+.mac-points .mac-picture{width:60px;height:60px}
+.mac-points strong{font-size:1.7rem;font-variant-numeric:tabular-nums}
+.mac-bar{height:9px;overflow:hidden;border-radius:5px;background:var(--mk-raised)}
+.mac-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#ffb35c,#ff7a2f)}
+.mac-loading{display:grid;gap:12px}
+.mac-loading i{height:168px;border-radius:20px;background:var(--mk-raised)}
+
+/* edit */
+.mac-settings{display:grid;gap:12px}
+.mac-photo{padding:14px}
+.mk-root .mac-settings .cs-photo-field{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0;padding:0;border:0}
+.mk-root .mac-settings .cs-photo-field>button{min-height:44px;margin-inline-start:auto;padding:0 12px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;font-weight:650;text-decoration:underline;cursor:pointer}
+.mk-root #perfil .mac-photo .cc-photo{flex:1;min-width:0}
+.mac-photo .cc-photo>span:last-of-type{flex:1;min-width:0;text-align:center}
+.mac-photo .cc-photo b{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border-radius:14px;background:var(--ca-blue);color:#fff;font-size:.9688rem}
+.mk-root .mac-photo .cc-avatar{width:58px;height:58px;overflow:hidden;border:0;background:linear-gradient(145deg,#0a3cc0,#041a66);color:#fff;font-size:1.25rem;font-weight:800}
+.mac-rows{overflow:hidden}
+.mk-root .mac-rows :is(button,a).cc-row{box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 14px;border:0;border-radius:0;background:none;color:inherit;font:inherit;font-weight:700;text-align:start;text-decoration:none;cursor:pointer}
+.mk-root .mac-rows>.cc-row~.cc-row{border-top:1px solid var(--mk-line)}
+.mk-root .mac-rows .cc-row>svg:first-child{box-sizing:border-box;flex:none;width:40px;height:40px;padding:10px;border-radius:12px;background:var(--mk-raised);color:var(--ca-icon)}
+.mk-root .mac-rows .cc-row small{font-size:.875rem}
+.mk-root .mac-rows .cc-row:focus-visible{outline:3px solid var(--mk-focus);outline-offset:-3px}
+.mk-root .mac-settings>.mk-profile-signout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0;border:1px solid var(--mk-line);border-radius:20px;background:var(--mk-surface);color:inherit;font:inherit;font-weight:700;cursor:pointer}
+html .mk-root.mk-account-page .cc-panel .mk-auth-form>button{background:linear-gradient(120deg,#ffb35c,#ff7a2f);color:#2a1200;border:0;border-radius:14px;box-shadow:none}
+.mk-root .cc-panel .mk-auth-form>label{display:grid;gap:6px}
+.mk-root .mac-alerts h2{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;font-size:1.25rem}
+.mk-root .mac-alerts h2 button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:none;color:inherit;cursor:pointer}
+.mk-root .mac-alerts p{margin:0 0 14px;line-height:1.45}
+.mk-root .mac-alerts div>button{width:100%;min-height:46px;border:0;border-radius:14px;background:var(--ca-blue);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.mc-messages>.mk-bottom-nav{position:static;flex:none}
+/* Inside one conversation the text field owns the bottom of the screen. */
+.mc-messages:has(.wf-thread-head)>.mk-bottom-nav{display:none}
+
+@media(max-width:767px){
+ .mk-account-header :is(.mk-brand,.mk-account-places){display:none}
+ .mk-account-header .mk-header-inner{gap:6px;min-height:64px}
+ .mk-account-header:has(.mk-account-back) .mac-tools{display:none}
+ .mk-account-header:has(.mk-account-back) .mk-account-title{font-size:1.1875rem;font-weight:700}
+ .mk-account-title{flex:1}
+ .mk-root.mk-account-page .mk-account-wrap{padding-block:12px calc(92px + env(safe-area-inset-bottom))}
+}
+@media(max-width:359px){.mac-tiles a{padding-inline:9px;column-gap:8px}.mac-who{gap:9px;padding-inline:10px}.mac-edit{padding:0 10px}.mac-picture{width:68px;height:68px}.mk-root :is(.mac-orange,.mac-blue){font-size:.875rem;padding-inline:6px}}
+@media(max-width:849px){
+ /* On a phone the first screen shows only the very next thing, and the inner screens only their own content. */
+ .mac-layout:not([data-overview])>.mc-profile-summary,.mac-next>:nth-child(n+2){display:none}
+}
+/* Computer: one column that never moves, and beside it whatever screen is open. */
+@media(min-width:850px){
+ .mac-layout{grid-template-columns:292px minmax(0,1fr);align-items:start;gap:24px}
+ .mc-profile-summary{position:sticky;top:98px;display:grid;gap:12px}
+ .mac-identity .cf{height:104px;--b:74px}
+ .mk-account-back,.mk-root .mac-edit{display:none}
+ .mk-account-header .mk-header-inner{gap:18px}
+ .mac-menu{display:grid;padding:8px}
+ .mac-menu a{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:14px;color:inherit;font-weight:650;text-decoration:none}
+ .mac-menu svg{color:var(--ca-icon)}
+ .mac-menu a:hover,.mac-stats a:hover,.mac-stats a[aria-current]{background:var(--mk-raised)}
+ .mac-menu a[aria-current]{background:var(--ca-blue);color:#fff}
+ .mac-menu a[aria-current] svg{color:inherit}
+ .mac-menu b{margin-left:auto;min-width:22px;padding-inline:6px;border-radius:11px;background:#d92d20;color:#fff;font-size:.8125rem;line-height:22px;text-align:center}
+ .mac-stats{margin-inline:8px}
+ .mac-next,.mac-activity,.mac-loading{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+ .mac-loading,.mac-activity>:is(.mac-note,.mac-notice){grid-column:1/-1}
+ .mac-entry,.mac-points{grid-template-rows:auto;align-content:space-between}
+ .mac-filter{align-items:center}
+ .mk-root.mk-account-page .cs-pane .wf-reviews{max-width:none}
+ .mk-account-page .cs-pane :has(>.mk-collection-row){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+ .mk-account-page .cs-pane :has(>.mk-collection-row)>:not(.mk-collection-row){grid-column:1/-1;margin-bottom:0}
+ .mk-account-page .cs-pane .mk-collection-row{margin:0}
+}
+@media(min-width:1100px){
+ .mac-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .mac-tiles a{min-height:84px}
+ .mac-settings{grid-template-columns:repeat(2,minmax(0,1fr))}
+ /* Name and photo on one side, how the account works on the other, both ending at the same height. */
+ .mac-settings>:nth-child(1){grid-area:1/1}
+ .mac-settings>:nth-child(2){grid-area:2/1}
+ .mac-settings>:nth-child(3){grid-area:1/2/3/2;display:grid}
+}
+@media(prefers-reduced-motion:no-preference){
+ .mk-root.mk-account-page :is(.mac-orange,.mac-blue,.mac-edit,.mac-tiles a){transition:transform .18s cubic-bezier(.22,.8,.24,1)}
+ .mk-root.mk-account-page :is(.mac-orange,.mac-blue,.mac-edit,.mac-tiles a):active{transform:scale(.97)}
+ .mac-loading i{animation:wf-access-pulse .85s ease-in-out infinite alternate}
+}
+/* Lists that already existed keep their rows and take the same switch and spacing. */
+html .mk-root.mk-account-page .cs-pane .cc-tabs{margin:0 0 12px;border-radius:18px;background:var(--mk-surface)}
+html .mk-root.mk-account-page .cs-pane .cc-tabs button{border-radius:14px;font-size:.9375rem;font-weight:700}
+html .mk-root.mk-account-page #mc-campaigns .mc-campaign-center .mc-campaign-create{min-height:50px;border-radius:14px;background:linear-gradient(120deg,#ffb35c,#ff7a2f);color:#2a1200;font-size:1rem}
+.mk-root.mk-account-page .cs-pane .wf-reviews article{border-color:var(--mk-line);border-radius:20px;background:var(--mk-surface)}
+.mk-root.mk-account-page .cs-pane .wf-reviews .wr-visit button{margin-top:8px;border-radius:14px;font-weight:700}
+.mk-root.mk-account-page .cs-pane :is(#favoritos,#me-gusta,#siguiendo,.wf-reviews){margin-top:0;padding-top:0}

@@ -23,23 +23,17 @@
 .wf-access-skeleton form > :is(.portal-remember,.mk-terms)::before {right:46%;height:14px;bottom:15px}
 .wf-access-skeleton > form::before {inset:auto 0 0;height:48px;border-radius:24px}
 .wf-recovery-skeleton {height:48px}
-.wf-profile-skeleton {max-width:1120px;margin:auto;color:var(--mk-text)}
-.wf-profile-skeleton .wf-cover-placeholder {height:clamp(155px,55vw,216px);border-radius:22px}
-.wf-profile-layout {padding-inline:clamp(12px,5vw,22px);text-align:center}
-.wf-profile-layout span {height:14px;width:42%;margin:16px auto}
-.wf-profile-layout .wf-avatar-placeholder {
-  position:relative;margin-top:-42px;width:84px;height:84px;border-radius:18px;
-  opacity:1;background:var(--mk-raised);border:3px solid var(--mk-canvas);
-}
-.wf-profile-layout .wf-name-placeholder {height:23px;width:64%}
-.wf-profile-layout .wf-count-placeholders {display:flex;gap:12px}
-.wf-count-placeholders span {width:50%;height:76px;border-radius:22px}
-.wf-profile-layout .wf-edit-placeholder {height:54px;width:100%;border-radius:28px;margin-top:8px}
-.wf-profile-layout .wf-settings-placeholder span {width:100%;height:42px;margin-block:22px}
+.wf-profile-skeleton {display:grid;gap:18px;max-width:none;margin:auto;color:var(--mk-text)}
+.wf-profile-card {overflow:hidden;border:1px solid var(--mk-line);border-radius:20px;background:var(--mk-surface)}
+.wf-profile-skeleton .wf-cover-placeholder {height:96px;border-radius:0}
+.wf-profile-card>div {display:flex;align-items:center;gap:12px;padding:12px 14px 84px}
+.wf-profile-skeleton .wf-avatar-placeholder {width:58px;height:58px;border-radius:50%}
+.wf-profile-skeleton .wf-name-placeholder {width:44%;height:22px}
+.wf-tile-placeholders {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wf-tile-placeholders span {height:88px;border-radius:20px}
 @media (min-width:850px) {
-  .wf-profile-skeleton .wf-cover-placeholder {height:clamp(220px,21vw,290px)}
-  .wf-profile-layout {display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,80px);padding-inline:clamp(28px,5vw,64px)}
-  .wf-profile-layout span {margin-inline:0}
+  .wf-profile-skeleton {grid-template-columns:292px minmax(0,1fr);align-items:start;gap:24px}
+  .wf-profile-skeleton .wf-cover-placeholder {height:104px}
 }
 @media (prefers-reduced-motion:no-preference) {
   .wf-access-skeleton > :is(h1,p,form)::before,

@@ -23,7 +23,7 @@ export function useConsumerNavigation(lang:'es'|'en',listing=false,enabled=true)
  },[visible])
  const signedIn=Boolean(user)
  const returnLink=!visible||user===undefined?null:<a className="wf-consumer-return" href={signedIn?'/cuenta#'+(section||'inicio'):'/'}>
-   <ChevronLeft size={22} aria-hidden="true"/>{signedIn?(lang==='es'?'Mi perfil':'My profile'):'Marketplace'}
+   <ChevronLeft size={22} aria-hidden="true"/>{signedIn?(lang==='es'?'Mi cuenta':'My account'):'Marketplace'}
  </a>
  return {user,returnLink}
 }

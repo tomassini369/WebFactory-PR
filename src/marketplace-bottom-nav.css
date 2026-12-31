@@ -1,0 +1,11 @@
+/* ── bottom bar: the same places on every Marketplace and account screen ── */
+@media(max-width:767px){
+ .mk-root .mk-bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr));padding-block:4px max(6px,env(safe-area-inset-bottom))}
+ .mk-root .mk-bottom-nav[data-items="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .mk-root .mk-bottom-nav a{min-height:54px;gap:3px;font-size:.8125rem;font-weight:700;text-align:center;line-height:1.1}
+ .mk-root .mk-bottom-nav[data-items="5"] a{font-size:.6875rem}
+ .mk-root .mk-bottom-nav a>svg{width:46px;height:26px;padding:3px 0;border-radius:13px;flex:none}
+ .mk-root .mk-bottom-nav a[aria-current=page]>svg{background:linear-gradient(145deg,#ffb35c,#ff7a2e);color:#2a1000}
+ html[data-wf-theme] .mk-root.mk-exploration .mk-bottom-nav{background:var(--mk-bar);border-color:var(--mk-line)}
+ html[data-wf-theme] .mk-root.mk-exploration .mk-bottom-nav a[aria-current=page]{color:var(--mk-bar-on)}
+}

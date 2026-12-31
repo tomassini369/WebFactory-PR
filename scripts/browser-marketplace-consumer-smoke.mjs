@@ -11,6 +11,13 @@ const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1'
 const launch=engine==='webkit'?(process.env.QA_WEBKIT_PATH?{executablePath:process.env.QA_WEBKIT_PATH}:{}):(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{})
 const browser=await(engine==='webkit'?webkit:chromium).launch({...launch,...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})}),artifact='/tmp/webfactory-marketplace-consumer';await mkdir(artifact,{recursive:true})
 const fixture={slug:'qa-fixture',name:'QA fixture business',nameEn:'QA fixture business',nameEs:'Negocio de prueba QA',category:'barberias',categoryLabel:'Barbería',description:'Isolated test fixture',descriptionEs:'Datos aislados de prueba',descriptionEn:'Isolated test fixture',municipalities:['Arecibo'],locations:[{name:'QA location',municipalities:['Arecibo'],address:'Arecibo, PR',mapsUrl:'https://maps.google.com/?q=Arecibo',point:{lat:18.45,lng:-66.1}}],heroUrl:'/marketplace/old-san-juan-960.webp',logoUrl:'',galleryUrls:['/marketplace/old-san-juan-960.webp'],services:[{id:'test-service',name:'QA service',nameEn:'QA service',nameEs:'Servicio de prueba',price:20,type:'service',imageUrl:'/marketplace/old-san-juan-960.webp',requiresAppointment:true}]}
+const qaBusiness={name:fixture.name,nameEs:fixture.nameEs,nameEn:fixture.nameEn,slug:fixture.slug,open:true},qaEntry={business:qaBusiness,image:'',timeZone:'America/Puerto_Rico',location:{name:'QA location',address:'Arecibo, PR',mapsUrl:'https://maps.google.com/?q=Arecibo'}}
+const qaActivity={more:false,upcoming:[
+ {...qaEntry,id:'1'.repeat(13)+'-'+'a'.repeat(64),kind:'booking',upcoming:true,status:'confirmed',title:{es:'Corte y barba',en:'Cut and beard'},at:new Date(Date.now()+50*36e5).toISOString(),professional:'Luis',manageUrl:'/.netlify/functions/manage-booking?token=qa',canChange:true,total:3500,paymentStatus:'due',receipt:false},
+ {...qaEntry,id:'2'.repeat(13)+'-'+'b'.repeat(64),kind:'order',upcoming:true,status:'confirmed',title:{es:'Café',en:'Coffee'},at:new Date(Date.now()-36e5).toISOString(),total:3850,count:2,paymentStatus:'paid',receipt:true,track:{steps:['received','preparing','ready','completed'],at:1,method:'pickup'}},
+ {...qaEntry,id:'3'.repeat(13)+'-'+'c'.repeat(64),kind:'waitlist',upcoming:true,status:'waiting',title:{es:'Manicura',en:'Manicure'},at:'2027-01-09',until:'2027-01-10'}],
+ past:[{...qaEntry,id:'4'.repeat(13)+'-'+'d'.repeat(64),kind:'booking',upcoming:false,status:'completed',title:{es:'Corte',en:'Cut'},at:'2026-11-01T15:00:00Z',itemId:'cut',total:2500,paymentStatus:'paid_in_person',receipt:true}]}
+const qaPoints={...qaBusiness,image:'',timeZone:'America/Puerto_Rico',balance:240,rewardPoints:300,rewardCents:500,expires:''}
 const overflow=async p=>{
  const snapshot=await p.evaluate(()=>{
   const width=innerWidth,scrollWidth=document.documentElement.scrollWidth
@@ -33,11 +40,30 @@ async function openSignedInProfileMenu(page,lang){
  assert.equal(await header.locator('a[href="/cuenta#mi-perfil"]').count(),1)
  await trigger.click()
  await profileLink.waitFor({state:'visible'})
- assert.equal((await profileLink.innerText()).trim(),lang==='es'?'Mi perfil':'My profile')
+ assert.equal((await profileLink.innerText()).trim(),lang==='es'?'Mi cuenta':'My account')
  const box=await profileLink.boundingBox()
  assert(box&&box.height>=44,'Profile remains a usable menu destination')
  await overflow(page)
  return profileLink
+}
+// One bar on every account screen: the same one as the Marketplace, never a second one.
+async function openAccount(page){
+ assert.equal(await page.locator('.mk-bottom-nav').count(),1)
+ const side=page.locator('.mac-menu a[href="#mi-perfil"]')
+ if(await side.isVisible()){await side.click();return page.locator('.mc-profile[data-overview=true]').waitFor()}
+ const phone=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]')
+ if(await phone.isVisible())await phone.click()
+ else{await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a[href="/cuenta#mi-perfil"]').click()}
+ await page.locator('.mc-profile[data-overview=true]').waitFor()
+}
+// Each line of the account opens on its own, keeps the text field readable and closes once saved.
+async function editAccountField(page,title,value){
+ await page.locator('#perfil .cc-row').filter({hasText:title}).click()
+ const panel=page.locator('dialog.cc-panel[open]'),field=panel.locator('input,select')
+ assert(await field.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16&&el.getBoundingClientRect().height>=44))
+ if(await panel.locator('select').count())await field.selectOption(value);else await field.fill(value)
+ await panel.locator('form > button').click()
+ await panel.waitFor({state:'hidden'})
 }
 // A rounded SVG with padding can crop the Lucide glyph in WebKit. The
 // decorative surface must be a separate element with an unclipped SVG.
@@ -169,6 +195,11 @@ try{
     return r.fulfill({json:{ok:true,reviews,average:5,total:1,nextOffset:null,distribution:[0,0,0,0,1]}})
    }
    if(path==='marketplace-business')return r.fulfill({json:{ok:true,business:fixture}})
+   if(path==='marketplace-activity'&&r.request().method()==='GET'){
+    assert(signedIn);const params=new URL(r.request().url()).searchParams
+    if(params.has('receipt'))return r.fulfill({json:{ok:true,status:'ready',timeZone:'America/Puerto_Rico',receipt:{receiptId:'qa-receipt',transactionId:'qa-order',total:3850,paymentStatus:'paid',createdAt:'2026-12-01T15:00:00Z',customer:{name:'',email:''},businessName:fixture.name,items:[{name:'QA item',quantity:2,unitAmount:1925,amount:3850}]}}})
+    return r.fulfill({json:{ok:true,...(params.has('points')?{points:[qaPoints]}:qaActivity)}})
+   }
    if(path==='marketplace-messages'&&r.request().method()==='GET'){
     const params=new URL(r.request().url()).searchParams
     if(params.get('scope')==='inbox')return r.fulfill({json:{ok:true,conversations:[]}})
@@ -303,7 +334,7 @@ try{
   assert.equal((await openedThread).status(),200,'Sign-in and eligibility preserve the intended conversation')
   await messagesScreen.getByText(lang==='es'?fixture.nameEs:fixture.nameEn,{exact:true}).waitFor()
   assert.equal(await page.locator('.mc-profile').count(),0,'The conversation opens as its own screen')
-  await messagesScreen.getByRole('link',{name:lang==='es'?'Volver al perfil':'Back to profile',exact:true}).click()
+  await messagesScreen.getByRole('link',{name:lang==='es'?'Volver a mi cuenta':'Back to my account',exact:true}).click()
   await page.waitForURL('**/cuenta#mi-perfil')
   const overview=page.locator('.mc-profile[data-overview=true]')
   await overview.waitFor()
@@ -319,9 +350,20 @@ try{
    const emptyIcon=section==='resenas'?'lucide-message-square-text':'lucide-tag'
    await assertIconDisc(emptyDisc(emptyIcon),58,26,emptyIcon)
    await overflow(page)
-   await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
+   await openAccount(page)
    await overview.waitFor()
   }
+  // Bookings, orders, waiting list and points come from what this email booked and bought.
+  const next=overview.locator('.mac-entry:visible');assert.equal(await next.count(),width>=850?2:1);assert.match(await next.first().innerText(),lang==='es'?/Cita confirmada[\s\S]*Corte y barba/:/Booking confirmed[\s\S]*Cut and beard/)
+  assert.equal(await overview.locator('.mac-tiles a').count(),4);assert.match(await overview.locator('.mac-tiles a[href="#puntos"]').innerText(),lang==='es'?/En 1 negocio/:/At 1 business/)
+  await overview.locator('.mac-tiles a[href="#pedidos"]').click()
+  const order=page.locator('.mac-entry');await order.waitFor();assert.equal(await order.count(),1);assert.equal(await order.locator('.mac-steps li').count(),4);assert.equal(await order.locator('.mac-steps [data-done]').count(),2)
+  await order.getByRole('button',{name:lang==='es'?'Ver recibo':'View receipt'}).click();await page.locator('.wf-buyer-receipt[open]').waitFor();await page.keyboard.press('Escape');await page.locator('.wf-buyer-receipt').waitFor({state:'detached'})
+  await page.locator('.mac-filter a[href="#actividad"]').click();await page.waitForFunction(()=>document.querySelectorAll('.mac-entry').length===3);await overflow(page)
+  await page.locator('.mac-switch button').last().click();await page.locator('.mac-entry a[href="/sites/qa-fixture?item=cut"]').waitFor()
+  await openAccount(page);await overview.waitFor();await overview.locator('.mac-tiles a[href="#puntos"]').click();assert.match(await page.locator('.mac-points').innerText(),lang==='es'?/240[\s\S]*Te faltan 60 para \$5/:/240[\s\S]*You need 60 more for \$5/);await overflow(page)
+  await openAccount(page);await overview.waitFor()
+  for(const control of await overview.locator('a:visible,button:visible').all()){const box=await control.boundingBox();assert(box.width>=44&&box.height>=43.5,'Every action of the account is easy to touch')}
   const summary=await overview.locator('.mc-profile-summary').boundingBox()
   const settings=await overview.locator('.mc-profile-settings').boundingBox()
   assert(summary&&settings)
@@ -329,17 +371,14 @@ try{
   else assert(settings.y>=summary.y+summary.height-1,'Mobile settings follow the profile')
   await overflow(page)
 
-  await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();await page.locator('#perfil').waitFor();await overflow(page)
+  await page.getByRole('link',{name:lang==='es'?'Editar cuenta':'Edit account',exact:true}).click();await page.locator('#perfil').waitFor();await overflow(page)
   const signOutLabel=lang==='es'?'Cerrar sesión':'Sign out'
   const profileExit=page.locator('.cs-pane').getByRole('button',{name:signOutLabel,exact:true})
   const rowStyle=node=>node.evaluate(el=>{const css=getComputedStyle(el);return [css.color,css.backgroundColor,css.borderRadius,css.borderTopWidth,css.borderBottomWidth,css.minHeight,css.fontWeight]})
   const expectedExitStyle=await rowStyle(profileExit)
   assert(parseFloat(expectedExitStyle[5])>=44 && parseFloat(expectedExitStyle[2])>0)
   assert.equal(await profileExit.locator('svg').count(),1)
-  const nameStyle=await rowStyle(page.locator('#perfil input[autocomplete=name]'))
-  assert(parseFloat(nameStyle[2])>0&&parseFloat(nameStyle[3])>=1)
-  assert(await page.locator('#perfil input[autocomplete=name]').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16))
-  await page.locator('#perfil .cc-row').click()
+  await page.locator('#perfil .cc-row').filter({hasText:lang==='es'?'Acceso y seguridad':'Sign-in and security'}).click()
   await page.locator('dialog[open] .mk-security').waitFor()
   await page.keyboard.press('Escape')
   await page.locator('dialog[open]').waitFor({state:'hidden'})
@@ -349,7 +388,8 @@ try{
   assert.equal(await menuExit.locator('svg').count(),1)
   await page.keyboard.press('Escape')
 
-  await page.locator('#perfil input[autocomplete=name]').fill('Updated QA consumer');await page.locator('#perfil select').selectOption('Arecibo');await page.getByRole('button',{name:lang==='es'?'Guardar perfil':'Save profile',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.wf-confirmation[role="status"]')?.textContent?.match(/guardado|saved/));assert.equal(profile.name,'Updated QA consumer')
+  await editAccountField(page,lang==='es'?'Municipio':'Municipality','Arecibo');assert.equal(profile.municipality,'Arecibo')
+  await editAccountField(page,lang==='es'?'Nombre':'Name','Updated QA consumer');await page.waitForFunction(()=>document.querySelector('.wf-confirmation[role="status"]')?.textContent?.match(/guardado|saved/));assert.equal(profile.name,'Updated QA consumer')
   await page.goto(origin+'/negocios/qa-fixture#resenas',{waitUntil:'domcontentloaded'})
   await page.locator('.wf-consumer-return[href="/cuenta#inicio"]').waitFor()
   await reviews.locator('.wf-review-visits').waitFor()
@@ -372,12 +412,12 @@ try{
   await linked.locator('[data-action="favorite"][aria-pressed=true]').waitFor()
   await linked.locator('[data-action="follow"]').click()
   await linked.locator('[data-action="follow"][aria-pressed=true]').waitFor()
-  await query.fill('QA fixture');const homeSearch=page.locator('.mk-profile-discovery-start'),homeUrl=page.url();await homeSearch.locator('select[name=categoria]').selectOption('barberias');await homeSearch.locator('select[name=municipio]').selectOption('Arecibo');await homeSearch.locator('.mk-more-filters summary').click();await homeSearch.locator('input[name=min]').fill('10');await homeSearch.locator('input[name=max]').fill('25');await homeSearch.locator('.mk-filter-apply').click();assert.equal(await page.locator('.mk-profile-exploration').count(),0,'Profile filters do not navigate before search');assert.equal(page.url(),homeUrl);assert.equal(await homeSearch.locator('.mk-more-filters').getAttribute('open'),null);await homeSearch.locator('.mk-search-button').click();await page.locator('.mk-profile-exploration .mk-explore-header').waitFor();assert.equal(await page.locator('.mc-tabs,.mk-bottom-nav').count(),0,'Profile exploration has no redundant bottom navigation');assert.equal(await page.locator('.cb-scene').count(),0,'Exploration retains its clean feed canvas');assert.equal(new URL(page.url()).hash,'#explorar');const selectedFilters=new URL(page.url()).searchParams;for(const [key,value] of Object.entries({q:'QA fixture',categoria:'barberias',municipio:'Arecibo',min:'10',max:'25'}))assert.equal(selectedFilters.get(key),value);assert.equal(await page.locator('form[role=search]').count(),1);await overflow(page)
+  await query.fill('QA fixture');const homeSearch=page.locator('.mk-profile-discovery-start'),homeUrl=page.url();await homeSearch.locator('select[name=categoria]').selectOption('barberias');await homeSearch.locator('select[name=municipio]').selectOption('Arecibo');await homeSearch.locator('.mk-more-filters summary').click();await homeSearch.locator('input[name=min]').fill('10');await homeSearch.locator('input[name=max]').fill('25');await homeSearch.locator('.mk-filter-apply').click();assert.equal(await page.locator('.mk-profile-exploration').count(),0,'Profile filters do not navigate before search');assert.equal(page.url(),homeUrl);assert.equal(await homeSearch.locator('.mk-more-filters').getAttribute('open'),null);await homeSearch.locator('.mk-search-button').click();await page.locator('.mk-profile-exploration .mk-explore-header').waitFor();assert.equal(await page.locator('.mk-bottom-nav').count(),1,'Exploration keeps the one bottom bar of the Marketplace');assert.equal(await page.locator('.mk-bottom-nav a[aria-current=page]').getAttribute('href'),'/#explorar');assert.equal(await page.locator('.cb-scene').count(),0,'Exploration retains its clean feed canvas');assert.equal(new URL(page.url()).hash,'#explorar');const selectedFilters=new URL(page.url()).searchParams;for(const [key,value] of Object.entries({q:'QA fixture',categoria:'barberias',municipio:'Arecibo',min:'10',max:'25'}))assert.equal(selectedFilters.get(key),value);assert.equal(await page.locator('form[role=search]').count(),1);await overflow(page)
   const exploreQuery=page.locator('.mk-explore-header input[type=search]');await exploreQuery.click();assert.deepEqual(await exploreQuery.evaluate(el=>[el,el.closest('.cc-search-integrated'),el.closest('.mk-search-integrated')].map(node=>getComputedStyle(node).outlineStyle)),['none','none','none'],'No extra focus rectangle in authenticated exploration')
   await page.locator('.wf-explore-switch').waitFor();await page.locator('.wf-explore-card').first().waitFor();
   await page.evaluate(()=>{Object.defineProperty(navigator.geolocation,'getCurrentPosition',{configurable:true,value:ok=>queueMicrotask(()=>ok({coords:{latitude:18.45,longitude:-66.1}}))})});await page.locator('.mk-more-filters summary').click();await page.locator('.mk-filter-panel select[name=municipio]').selectOption('__nearby');await page.keyboard.press('Escape');const profileRadius=page.locator('.mk-nearby-controls input[type=range]');await profileRadius.waitFor();assert.equal(await profileRadius.getAttribute('aria-valuetext'),'5 mi');await profileRadius.press('Home');await page.locator('.wf-explore-card').first().waitFor();assert.equal(await page.locator('.wf-explore-card').count(),1);await overflow(page)
   await page.locator('.mk-explore-tabs a[href="#explorar-negocios"]').click();await page.locator('.cs-feed .cs-card').first().waitFor();assert.equal(await profileRadius.getAttribute('aria-valuetext'),'1 mi','Nearby radius survives account feed navigation');await profileRadius.press('End');assert.match(await profileRadius.getAttribute('aria-valuetext'),/Todo Puerto Rico|All Puerto Rico/,'Account uses the same whole-island slider');await page.locator('.mk-more-filters summary').click();await page.locator('.mk-filter-panel select[name=municipio]').selectOption('Arecibo');await page.keyboard.press('Escape');assert.equal(await profileRadius.count(),0);await page.locator('.mk-explore-back').click();await page.locator('.mk-profile-discovery-start').waitFor();await scene.waitFor();assert.equal(await page.locator('.cb-scene').count(),1);
-  await page.locator('.mc-tabs a[href="#favoritos"]').click()
+  await openAccount(page);await overview.locator('.mac-stats a[href="#favoritos"]').click()
   const savedRow=page.locator('#favoritos .mk-collection-row')
   await savedRow.locator('a').click()
   const profileReturn=page.locator('.wf-consumer-return')
@@ -395,9 +435,9 @@ try{
   assert.equal(await page.locator('.mk-account-message,.wf-confirmation').count(),0)
   assert.deepEqual(profile.favorites,[])
   if(width<=767){await page.locator('.wf-public-menu > button').click();assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false')}
-  await page.locator('.mc-tabs a[href="#mi-perfil"]').click()
-  await page.locator('.mc-cover .cb-scene').waitFor()
-  await page.getByRole('link',{name:lang==='es'?'Editar perfil':'Edit profile',exact:true}).click();page.on('dialog',d=>d.accept());await page.locator('.cs-pane > .cc-row').click();await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Mi perfil':'My profile';assert.equal(await profileLink.textContent(),label);const menuProfileLink=await openSignedInProfileMenu(page,lang);await menuProfileLink.click();await page.waitForURL('**/cuenta#mi-perfil');await page.locator('.mk-account-aside button').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
+  await openAccount(page)
+  await page.locator('.mac-identity .cf').waitFor()
+  await page.getByRole('link',{name:lang==='es'?'Editar cuenta':'Edit account',exact:true}).click();page.on('dialog',d=>d.accept());await page.locator('#perfil .cc-row').filter({hasText:lang==='es'?'Privacidad del perfil':'Profile privacy'}).click();await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'restringido':'restricted'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Cuenta':'Account';assert.equal(await profileLink.textContent(),label);const menuProfileLink=await openSignedInProfileMenu(page,lang);await menuProfileLink.click();await page.waitForURL('**/cuenta#mi-perfil');await page.locator('.mk-account-aside button').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
   await page.goto(origin+'/');await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'});await page.locator('.mk-root:not([data-skeleton]) .mk-header .mk-login[href="/cuenta"]').waitFor({state:'attached'});assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0);assert.equal((await page.locator('.mk-header .mk-phone-account').textContent()).trim(),lang==='es'?'Iniciar sesión':'Log In');assert.equal((await page.locator('.mk-header .mk-login').textContent()).trim(),lang==='es'?'Iniciar sesión':'Log In')
   assert.equal(await page.locator('.mk-header .wf-public-dropdown a[href="/webfactory-admin"]').count(),0,'No private admin link on the public Marketplace')
   if([390,1440].includes(width))await page.screenshot({path:artifact+'/consumer-'+width+'-'+theme+'-'+lang+'-'+engine+'.png',fullPage:true})

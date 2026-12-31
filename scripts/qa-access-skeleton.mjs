@@ -48,7 +48,9 @@ try{
   })
   try{
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'})
-   const link=page.locator('.mk-header a[href="/cuenta#mi-perfil"]:visible').first()
+   // The bottom bar on a phone, the menu on a computer.
+   if(width>767)await page.locator('.wf-public-menu > button').click()
+   const link=page.locator('a[href="/cuenta#mi-perfil"]:visible').first()
    await link.waitFor()
    checking=true
    await link.click()

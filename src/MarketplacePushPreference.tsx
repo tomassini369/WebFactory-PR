@@ -6,7 +6,8 @@ function applicationKey(value:string){
  return Uint8Array.from(binary,c=>c.charCodeAt(0))
 }
 
-export default function MarketplacePushPreference({lang,siteId}:{lang:'es'|'en';siteId?:string}){
+/** `explain` says why the button is missing, for screens that are only about alerts. */
+export default function MarketplacePushPreference({lang,siteId,explain=false}:{lang:'es'|'en';siteId?:string;explain?:boolean}){
  const es=lang==='es',[key,setKey]=useState<string|null>(null),[sub,setSub]=useState<PushSubscription|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
  const supported=typeof window!=='undefined'&&'PushManager' in window&&'serviceWorker' in navigator&&'Notification' in window
  const query=siteId?'push?'+new URLSearchParams({scope:'owner',siteId}):'push'
@@ -24,7 +25,7 @@ export default function MarketplacePushPreference({lang,siteId}:{lang:'es'|'en';
   }).catch(()=>{})
   return ()=>c.abort()
  },[query,supported])
- if(!supported||!key&&!sub)return null
+ if(!supported||!key&&!sub)return explain?<p>{supported?(es?'Los avisos no están disponibles ahora.':'Alerts are not available right now.'):(es?'Este navegador no puede mostrar avisos. En iPhone, añade WebFactory a tu pantalla de inicio y ábrelo desde ahí.':'This browser cannot show alerts. On iPhone, add WebFactory to your home screen and open it from there.')}</p>:null
  async function update(enable:boolean){
   if(busy)return
   setMessage('');setBusy(true)

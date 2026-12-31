@@ -1,9 +1,5 @@
 /* Consumer surfaces inherit the same satin finishes as business actions. */
-.mk-root .mc-shell:not([data-view="mi-perfil"],[data-view="publicidad"]) {background:transparent}
 .mk-root .mc-shell:not([data-view="publicidad"]) .cs-pane {padding:12px 0 24px;overflow:visible;background:transparent}
-.mc-shell .mc-tabs {gap:0;justify-content:space-evenly;height:62px;border:1px solid var(--mk-line);background:var(--action-row)}
-.mc-shell .mc-tabs a {min-width:44px}
-.mc-shell .mc-tabs .mc-tab-icon {height:21px;width:21px}
 .mk-root .cs-pane :is(h2,.cc-back) {font-size:clamp(1.18rem,5.5vw,1.45rem);line-height:1.3;letter-spacing:-.025em}
 .mk-root .cc-title,.mk-root .cc-back,.cs-pane .wf-reviews h2,.mk-root .cc-row,.mk-root .cc-empty a,.cc-mail {display:flex;align-items:center;gap:10px}
 .mk-root .cc-title {justify-content:space-between;margin-bottom:12px}
@@ -15,8 +11,6 @@
  background:linear-gradient(145deg,color-mix(in srgb,var(--action-text) 6%,var(--mk-canvas)),var(--mk-canvas));
  color:var(--action-text);border:1px solid var(--mk-line);border-radius:18px;overflow-wrap:anywhere
 }
-.mk-root #perfil>.mk-auth-form {display:grid;margin:0 auto 14px;max-width:none;gap:14px;padding:clamp(12px,4vw,20px)}
-.mk-root #perfil>.mk-auth-form>label {display:grid;gap:6px;font-size:.94rem;font-weight:600}
 .mk-root #perfil>.mk-auth-form>label :is(input,select),.mk-root .cc-panel .mk-auth-form :is(input,select) {
  border:1px solid var(--mk-control);border-radius:11px;padding:9px 12px;width:100%;min-width:0;min-height:46px;
  background:var(--mk-surface);color:var(--mk-text);font-weight:400;line-height:1.35;font-family:inherit;font-size:max(16px,1rem)
@@ -28,14 +22,11 @@
 .mk-root #perfil .cc-photo:focus-within {outline:2px solid var(--mk-focus);outline-offset:3px}
 .mk-root .cc-avatar {position:relative;width:70px;height:70px;flex:none;font-size:1.55rem}
 #perfil .cc-avatar img {width:100%;height:100%;object-fit:cover;margin:0;border-radius:inherit}
-.cc-avatar svg {position:absolute;bottom:0;right:-3px;width:28px;height:28px;padding:5px;border:1px solid var(--action-edge);border-radius:50%;background:var(--mk-surface)}
 .mk-root #perfil>.mk-auth-form>button,.mc-messages #mensajes .cc-empty button,.mk-root .cc-panel .mk-auth-form>button {
  display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:10px;min-height:46px;border-radius:99px;
  border:0;background:var(--action-face);color:var(--action-ink);font-size:1rem;font-weight:700;text-align:center
 }
 .mk-root button.cc-row {width:100%;padding:15px;text-align:start;font-size:1rem;font-weight:600}
-.mk-root #perfil:has(.cc-row) .cc-row {border-radius:16px 16px 0 0}
-.mk-root #perfil:has(.cc-row)+.cc-row {border-top:0;border-radius:0 0 16px 16px}
 .cc-row>span {flex:1;min-width:0}
 .cc-row>svg {width:21px}
 .cc-row small {display:block;color:var(--action-detail);font-weight:400;margin-top:3px}
@@ -99,8 +90,8 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 .mc-shell[data-view=inicio] .cs-pane:has(>.mp-stream>p:only-of-type) > h2:has(+.mp-stream>p:only-of-type) {display:none}
 @media(prefers-reduced-motion:no-preference){
  .mk-root .cc-search {transition:width 280ms var(--action-ease)}
- .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.mc-tabs a,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon) {transition:scale 180ms cubic-bezier(.2,.9,.45,1.12)}
- .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.mc-tabs a,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon):active {scale:.96;transition-duration:90ms}
+ .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon) {transition:scale 180ms cubic-bezier(.2,.9,.45,1.12)}
+ .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon):active {scale:.96;transition-duration:90ms}
  .mk-root .cc-panel[open],.mk-root .cc-view,.mc-messages .wf-thread-head,.mk-root .cc-empty {animation:cc-in 210ms var(--action-ease)}
 }
 @keyframes cc-in {from{opacity:0;translate:8px 0}}
@@ -140,7 +131,6 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 .mk-root .cc-panel .mk-security form,.mk-root .cc-panel .mk-security {max-width:none}
 .mk-root .cc-panel .mk-security button.mk-security-row {min-height:48px;height:auto}
 .mk-root .cc-panel :is(.mk-security-row,.mk-profile-row) {white-space:normal}
-.mk-root .mc-tabs {box-sizing:border-box}
 .mk-root .cs-pane .cc-empty svg {flex:none}
 
 

@@ -204,8 +204,6 @@ html[data-wf-theme="light"] .mk-root .mk-discovery-form {
 }
 .mk-root.mk-exploration .mk-directory-rail .mk-feed-tile{min-width:0}
 .mk-root.mk-profile-exploration .mk-account-wrap{width:min(100% - 24px,820px);padding-block:12px max(16px,env(safe-area-inset-bottom))}
-.mk-root.mk-profile-exploration .mc-profile{padding:0;margin:0;border:0;background:none;height:0;min-height:0;overflow:visible}
-.mk-root.mk-profile-exploration .mc-profile :is(.mc-cover,.mc-body){display:none}
 .mk-root.mk-profile-exploration .cs-pane{padding:4px 0 18px;margin:0;overflow:visible}
 .mk-root .mk-profile-discovery-start{padding-block:4px 18px}
 .mk-root .mk-profile-discovery-start h2{margin-bottom:12px}

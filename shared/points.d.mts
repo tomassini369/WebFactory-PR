@@ -3,3 +3,4 @@ export type PointsSummary={customers:number;points:number;worthCents:number;used
 export function pointsFor(rules:PointsRules|null|undefined,cents:number):number
 export function pointsReward(rules:PointsRules|null|undefined,balance:number,subtotalCents:number):{points:number;cents:number}
 export function pointsBalance(earned:Array<{at:string;points:number;expiresAt?:string}>,spent:Array<{at:string;points:number}>,now:number):number
+export function pointsLeft(earned:Array<{at:string;points:number;expiresAt?:string}>,spent:Array<{at:string;points:number}>,now:number):{balance:number;expires:string}

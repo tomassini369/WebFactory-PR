@@ -20,14 +20,19 @@ export async function readBuyerReceipt(token, { store = clientCommerceStore(), r
     || await store.get(commerceKey(pointer.siteId, 'bookings', pointer.transactionId), { type: 'json' })
     || await store.get(commerceKey(pointer.siteId, 'transactions', pointer.transactionId), { type: 'json' });
   if (!record || record.siteId !== pointer.siteId || record.transactionId !== pointer.transactionId || record.buyerReceiptHash !== hash) throw missing();
+  return settledReceipt(record, pointer.siteId, { readSite, readReceipt, slug });
+}
+/** What the buyer of this record may see of its receipt. The caller has already proven who the buyer is. */
+export async function settledReceipt(record, siteId, { readSite = getClientSite, readReceipt = getV3Record, slug } = {}) {
+  const missing = () => Object.assign(new Error('Receipt link is invalid or expired.'), { status: 404 });
   if (['failed', 'cancelled', 'expired'].includes(record.paymentStatus) || record.status === 'cancelled') return { status: 'failed' };
   if (!['paid', 'paid_in_person', 'refunded', 'partially_refunded'].includes(record.paymentStatus)) return { status: 'pending' };
   if (!record.receiptId) return { status: 'pending' };
-  const receipt = await readReceipt(pointer.siteId, 'receipts', record.receiptId);
+  const receipt = await readReceipt(siteId, 'receipts', record.receiptId);
   if (!receipt) return { status: 'pending' };
-  if (receipt.siteId !== pointer.siteId || receipt.transactionId !== pointer.transactionId || receipt.receiptId !== record.receiptId || receipt.customer?.email !== record.customer?.email) throw missing();
-  const site = await readSite(pointer.siteId);
-  if (!site || site.siteId !== pointer.siteId || (slug && site.slug !== slug)) throw missing();
+  if (receipt.siteId !== siteId || receipt.transactionId !== record.transactionId || receipt.receiptId !== record.receiptId || receipt.customer?.email !== record.customer?.email) throw missing();
+  const site = await readSite(siteId);
+  if (!site || site.siteId !== siteId || (slug && site.slug !== slug)) throw missing();
   const business = publicClientSite(site).business;
   // Return presentation fields only; never return contact data, provider IDs, access tokens or owner settings.
   return { status: 'ready', timeZone: site.settings?.timezone || 'America/Puerto_Rico', receipt: {

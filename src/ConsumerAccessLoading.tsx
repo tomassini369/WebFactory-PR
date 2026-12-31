@@ -2,6 +2,7 @@ import {Mail} from 'lucide-react'
 import {skeletonHandoff} from './skeleton-handoff'
 import {profileViews} from './consumer-navigation'
 import './access-skeleton.css'
+import './consumer-account.css'
 import AccountPassword from './AccountPassword'
 import MarketplaceHeader,{RememberEmailSwitch} from './MarketplaceHeader'
 import './marketplace.css'
@@ -9,22 +10,17 @@ import './consumer-auth.css'
 
 type Props={lang:'es'|'en';setLang:(lang:'es'|'en')=>void}
 export function ProfileSkeleton({lang,setLang}:Props){
- return <div ref={skeletonHandoff} data-skeleton="page" className="mk-root wf-access-pending">
+ return <div ref={skeletonHandoff} data-skeleton="page" className="mk-root mk-account-page wf-access-pending">
   <MarketplaceHeader auth signedIn={null} lang={lang} setLang={setLang}/>
   <main className="mk-shell mk-account-wrap" aria-busy="true">
    <div className="wf-profile-skeleton" aria-hidden="true">
-    <span className="wf-cover-placeholder"/>
-    <div className="wf-profile-layout">
-     <div>
-      <span className="wf-avatar-placeholder"/><span className="wf-name-placeholder"/><span/>
-      <div className="wf-count-placeholders"><span/><span/></div>
-      <span className="wf-edit-placeholder"/>
-     </div>
-     <div className="wf-settings-placeholder"><span/><span/><span/></div>
+    <div className="wf-profile-card"><span className="wf-cover-placeholder"/>
+     <div><span className="wf-avatar-placeholder"/><span className="wf-name-placeholder"/></div>
     </div>
+    <div className="wf-tile-placeholders"><span/><span/><span/><span/></div>
    </div>
   </main>
-  <p className="mk-sr-only" role="status">{lang==='es'?'Cargando perfil…':'Loading profile…'}</p>
+  <p className="mk-sr-only" role="status">{lang==='es'?'Cargando tu cuenta…':'Loading your account…'}</p>
  </div>
 }
 

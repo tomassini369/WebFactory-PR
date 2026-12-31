@@ -1,5 +1,5 @@
 import {CollectionEmpty} from './ConsumerControls'
-import {ArrowLeft,Clock,CheckCircle,MessageSquareText} from 'lucide-react'
+import {Clock,CheckCircle,MessageSquareText} from 'lucide-react'
 import {useEffect,useState} from 'react'
 import {startVisiblePolling} from './visible-polling'
 import {marketplaceRequest} from './marketplace-api'
@@ -23,7 +23,7 @@ export default function ExperienceReviews({es,siteId,alias=''}:Props){
  const labels=siteId?[t('Resumen','Overview'),t('Requieren atención','Need attention'),t('Conversaciones','Conversations')]:[t('Pendientes','Pending'),t('Publicadas','Published')]
  const visit=visits.find(v=>v.id===selected),review=siteId?reviews.find(r=>r.id===selected):visit?.review
  const verified=(kind:string)=>kind==='booking'?t('Servicio verificado','Verified service'):t('Compra verificada','Verified purchase')
- return <section className="wf-reviews"><h2>{!siteId&&<a href="#mi-perfil" aria-label={t('Volver al perfil','Back to profile')}><ArrowLeft/></a>}{siteId?t('Reseñas del negocio','Business reviews'):t('Mis reseñas','My reviews')}</h2>
+ return <section className="wf-reviews">{siteId&&<h2>{t('Reseñas del negocio','Business reviews')}</h2>}
  {siteId&&!loading&&!failed&&<div className="wr-stats"><div><strong>☆ {reviews.length?(reviews.reduce((sum,r)=>sum+r.rating,0)/reviews.length).toFixed(1):'—'} / 5</strong>{reviews.length} {t('reseñas','reviews')}</div><div><strong>{low.length}</strong>{labels[1]}</div></div>}
  <nav className={siteId?undefined:"cc-tabs"}>{labels.map((label,i)=><button key={label} aria-pressed={i===tab} onClick={()=>{setTab(i);select('')}}>{!siteId&&(i?<CheckCircle size={17}/>:<Clock size={17}/>)}{label}</button>)}</nav>
  {failed?<button onClick={()=>refresh(v=>v+1)}>{t('Error al cargar. Reintentar','Could not load. Retry')}</button>:loading?<p role="status">{t('Cargando…','Loading…')}</p>:<>
