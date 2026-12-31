@@ -9,8 +9,6 @@ html[data-wf-platform-theme="true"] .wf-chatgpt .wf-chat-error{color:#a11b31;bac
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-chatgpt .wf-chat-error{color:#ffb7c2;background:#3c1e2a}
 html[data-wf-platform-theme="true"] .wf-accounting :is(th,td,legend,summary){color:var(--wf-readable-text)}
 html[data-wf-platform-theme="true"] .wf-accounting :is(small,caption){color:var(--wf-readable-muted)}
-html[data-wf-platform-theme="true"] .cs-tracking-card{background:var(--wf-readable-surface);color:var(--wf-readable-text)}
-html[data-wf-platform-theme="true"] .cs-tracking-card :is(p,small){color:var(--wf-readable-muted)}
 /* Measured on the eight Builder steps: keep the palette, deepen small labels. */
 html[data-wf-platform-theme="true"][data-wf-theme="light"] .wf-builder-app :is(.wf-builder-topbar span,.wf-builder-nav button,.wf-upload small,.wf-toggle small,.wf-toggle em,.wf-catalog-actions>span,.wf-empty-editor,.wf-service-assignment small,.wf-hours-editor span,.wf-hours-editor em,.wf-builder-navigation>span,.wf-review-grid article>span,.wf-guidance span,.wf-payment-methods>article>p,.wf-after-payment p,.wf-after-payment article span,.wf-checkout-box span,.wf-field-help){color:#52627a}
 html[data-wf-platform-theme="true"][data-wf-theme="light"] .wf-builder-app :is(.wf-step-intro small,.wf-upload span,.wf-toggle.on em,.wf-builder-nav button.selected,.wf-catalog-actions button,.wf-add-member,.wf-review-grid article>button,.wf-after-payment small,.wf-after-payment em){color:#245ea8}

@@ -87,7 +87,7 @@ def run(args):
        try:
         for query in ['checkout=success','checkout=cancelled']:
          visit('/pay/synthetic/public-token?'+query)
-         expect(page.get_by_role('heading',name='Estado del pago sin verificar' if es else 'Payment status unverified',exact=True)).to_be_visible()
+         expect(page.get_by_role('heading',name='No pudimos confirmar tu pago' if es else 'We could not confirm your payment',exact=True)).to_be_visible()
          assert page.get_by_role('heading',name='Pago recibido' if es else 'Payment received',exact=True).count()==0
          assert 'No charge was completed' not in page.inner_text('body');fits()
         for status in ['paid','pending','refunded']:

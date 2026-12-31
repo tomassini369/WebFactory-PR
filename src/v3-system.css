@@ -38,7 +38,7 @@ html body #root :is(input,select,textarea):is([aria-invalid=true],:user-invalid,
   outline-offset:3px!important;
 }
 /* Keep browser autofill paint and all error colors intact. */
-html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-pay-card,.wf-field,.wf-ai-body,.template-customer-grid)
+html body #root :is(.wf-login-form,.ca-login,.wfa-login,.ca-panel,.wf-field,.wf-ai-body,.template-customer-grid)
   :is(input,select,textarea):focus:not(:is([type=checkbox],[type=radio],[type=range],[type=file],.portal-password-field input,[aria-invalid=true],:user-invalid,[data-invalid=true],:autofill)){
   box-shadow:none!important;
   border-color:currentColor!important;

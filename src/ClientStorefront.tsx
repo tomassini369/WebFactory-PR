@@ -1,4 +1,5 @@
 import StorefrontCoupon,{useStorefrontCoupon} from './StorefrontCoupon'
+import NotFoundPage from './NotFoundPage'
 import {bookingCharge} from '../shared/booking-charge.mjs'
 import PointsCode from './PointsCode'
 import {usePointsCode} from './usePointsCode'
@@ -67,7 +68,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   useMarketplaceAudience(previewSite?undefined:slug)
   const [site,setSite]=useState<StorefrontSite|null>(previewSite||null)
   const [error,setError]=useState('')
-  const [lang,setLang]=useState<'es'|'en'>(previewLanguage)
+  const [lang,setLang]=useState<'es'|'en'>(previewLanguage),[missing,setMissing]=useState(false)
   const [catalog,setCatalog]=useState(false)
   const [selectedItem,setSelectedItem]=useState<Item|null>(null)
   const [cart,setCart]=useState<CartLine[]>([])
@@ -144,8 +145,10 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
       loading=true
       return fetch(`/.netlify/functions/public-client-site?slug=${encodeURIComponent(slug)}`,{signal:controller.signal}).then(async r=>{
         const x=await r.json()
+        if(r.status===404&&active)setMissing(true)
         if(!r.ok)throw new Error(x.message)
         if(!active)return
+        setMissing(false)
         loadedAt=Date.now()
         setError('')
         setSite(x.site)
@@ -329,7 +332,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     }catch(e){setContactStatus(e instanceof Error?e.message:(lang==='es'?'No se pudo enviar.':'Could not send.'))}
   }
 
-  if(error&&!site)return <main className="cs-state">{returnLink}<h1>{lang==='es'?'No disponible':'Unavailable'}</h1><p>{error}</p></main>
+  if(error&&!site)return <NotFoundPage site failed={!missing} back={returnLink}/>
   if(!site)return <main className="cs-state">{returnLink}{lang==='es'?'Cargando website…':'Loading website…'}</main>
 
   const inPersonCheckout=(booking?site.paymentRules?.bookingPayment:site.paymentRules?.productPayment)==='in_person'

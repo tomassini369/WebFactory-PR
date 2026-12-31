@@ -38,6 +38,7 @@ let displayPairing=''
 if(/^\/customer-display\/?$/.test(window.location.pathname)){displayPairing=new URLSearchParams(window.location.hash.slice(1)).get('pair')||'';if(window.location.hash)window.history.replaceState(window.history.state,'',window.location.pathname)}
 const ClientStorefront = lazy(() => import('./ClientStorefront'))
 const WebFactoryAdminPage = lazy(() => import('./WebFactoryAdminPage'))
+const NotFoundPage = lazy(() => import('./NotFoundPage'))
 const PasswordRecoveryPage = lazy(() => import('./PasswordRecoveryPage'))
 const LegalPage = lazy(() => import('./LegalPage'))
 const PaymentLinkPage = lazy(() => import('./PaymentLinkPage'))
@@ -108,7 +109,7 @@ function App(){
   if (clientAdminRoute) return <RouteView portal><MfaGate><ClientAdminPage /></MfaGate></RouteView>
   if (clientSiteMatch) return <RouteView><ClientStorefront slug={decodeURIComponent(clientSiteMatch[1])} /></RouteView>
   if (paymentLinkMatch) return <RouteView><PaymentLinkPage slug={decodeURIComponent(paymentLinkMatch[1])} token={decodeURIComponent(paymentLinkMatch[2])} /></RouteView>
-  if (trackingMatch) return <RouteView><OrderTrackingPage token={decodeURIComponent(trackingMatch[1])} /></RouteView>
+  if (trackingMatch) return <RouteView><OrderTrackingPage token={decodeURIComponent(trackingMatch[1])} lang={lang} setLang={setLang} /></RouteView>
   if (templateMatch) return <RouteView><TemplatePreview slug={templateMatch[1]} /></RouteView>
   if (templatesRoute) return <><PlatformHeader lang={lang} setLang={setLang} brandHref="/crear"><ReturnToPage lang={lang} href="/crear"/><a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</a></PlatformHeader><RouteView><TemplatesPage lang={lang}/></RouteView></>
   if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}>
@@ -121,7 +122,7 @@ function App(){
 
   if(/^\/crear\/?$/.test(pathname))return <RouteView><HomePage lang={lang} setLang={setLang}/></RouteView>
 
-  if(pathname!=='/')return <main className="cs-state"><h1>404 · {lang==='es'?'Página no encontrada':'Page not found'}</h1><p>{lang==='es'?'El enlace no existe o cambió.':'This link does not exist or has changed.'}</p><a className="btn" href="/">{lang==='es'?'Volver a WebFactory PR':'Return to WebFactory PR'}</a></main>
+  if(pathname!=='/')return <RouteView><NotFoundPage/></RouteView>
   return <WebFactoryIntro lang={lang}>{onReady=>(
     <RouteView marketplace><MarketplacePage lang={lang} setLang={setLang} onReady={onReady}/></RouteView>
   )}</WebFactoryIntro>

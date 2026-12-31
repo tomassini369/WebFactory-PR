@@ -1,10 +1,13 @@
 import {startVisiblePolling} from './visible-polling'
-import {MerchantCheckoutBrand} from './CheckoutPresentation'
-import {useEffect,useState,type FormEvent} from 'react'
+import {lazy,Suspense,useEffect,useRef,useState,type FormEvent} from 'react'
+import {Check,CircleHelp} from 'lucide-react'
+import {ClientBusiness,ClientMissing,ClientScreen} from './ClientScreen'
+import type {ReceiptRecord} from './ReceiptPaper'
 import {requestJson,HttpError} from '../shared/http-client.mjs'
 
+const BuyerReceipt=lazy(()=>import('./BuyerReceipt'))
 type PaymentLinkData={paymentMethods:{stripe:boolean;ath_movil:boolean};locale:'es'|'en';business:{name:string;logo:string};link:{title:string;description:string;amount:number;currency:string;allowQuantity:boolean}}
-type Verification='none'|'checking'|'pending'|'paid'|'failed'|'refunded'|'partial'|'unverified'
+type Verification='none'|'checking'|'pending'|'slow'|'paid'|'failed'|'refunded'|'partial'|'unverified'
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)
 const attemptKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
 export default function PaymentLinkPage({slug,token}:{slug:string;token:string}){
@@ -12,15 +15,17 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
  const [receiptToken]=useState(()=>new URLSearchParams(location.search).get('receipt')||'')
  const [returned]=useState(()=>Boolean(receiptToken||new URLSearchParams(location.search).has('checkout')))
  const [verification,setVerification]=useState<Verification>(returned?'checking':'none')
- const es=lang==='es'
+ const es=lang==='es',chosen=useRef(false)
+ const [missing,setMissing]=useState(false),[receipt,setReceipt]=useState<ReceiptRecord|null>(null),[timeZone,setTimeZone]=useState<string|undefined>(),[showReceipt,setShowReceipt]=useState(false)
+ const amount=typeof receipt?.total==='number'?' '+money(receipt.total):''
  useEffect(()=>{if(!uncertain)setCheckoutAttemptId('')},[name,email,phone,quantity,paymentProvider])
  useEffect(()=>{
-  const controller=new AbortController();setData(null);setError('')
+  const controller=new AbortController();setData(null);setError('');setMissing(false)
   void requestJson(`/.netlify/functions/public-payment-link?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(token)}`,{signal:controller.signal},{requireOk:true}).then(body=>{
    if(!body.business||typeof body.business.name!=='string'||!body.link||typeof body.link.title!=='string'||!Number.isSafeInteger(body.link.amount)||body.link.amount<=0||!body.paymentMethods||typeof body.paymentMethods.stripe!=='boolean'||typeof body.paymentMethods.ath_movil!=='boolean')throw Error('No se pudo validar el enlace de pago. / The payment link could not be validated.')
    if(controller.signal.aborted)return
-   setData(body);setPaymentProvider(body.paymentMethods.stripe?'stripe':'ath_movil');setLang(body.locale==='es'?'es':'en')
-  }).catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Payment link unavailable.')})
+   setData(body);setPaymentProvider(body.paymentMethods.stripe?'stripe':'ath_movil');if(!chosen.current)setLang(body.locale==='es'?'es':'en')
+  }).catch(e=>{if(controller.signal.aborted)return;if(e instanceof HttpError&&e.status===404)setMissing(true);else setError(e instanceof Error?e.message:'Payment link unavailable.')})
   return()=>controller.abort()
  },[slug,token,reload])
  useEffect(()=>{
@@ -35,11 +40,12 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
     if(!active||signal.aborted)return
     if(result.status==='pending'){
      setVerification('pending')
-     if(++attempts>=15)polling.stop()
+     if(++attempts>=15){setVerification('slow');polling.stop()}
      return
     }
     if(result.status==='ready'&&result.receipt){
      const state=result.receipt.paymentStatus
+     setReceipt(result.receipt);setTimeZone(result.timeZone)
      setVerification(state==='refunded'?'refunded':state==='partially_refunded'?'partial':['paid','paid_in_person'].includes(state)?'paid':'unverified')
     }else setVerification(result.status==='failed'?'failed':'unverified')
     polling.stop()
@@ -60,20 +66,46 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
    location.assign(body.checkoutUrl)
   }catch(e){if(e instanceof HttpError&&(e.status===0||e.status>=500))setUncertain(true);setError(e instanceof Error?e.message:'Checkout unavailable.');setBusy(false)}
  }
- const title=verification==='paid'?(es?'Pago recibido':'Payment received'):verification==='refunded'?(es?'Pago reembolsado':'Payment refunded'):verification==='partial'?(es?'Pago con reembolso parcial':'Payment partially refunded'):verification==='failed'?(es?'Pago no confirmado':'Payment not confirmed'):verification==='unverified'?(es?'Estado del pago sin verificar':'Payment status unverified'):(es?'Verificando pago…':'Verifying payment…')
- return <main className="wf-pay-page"><section className="wf-pay-card">
-  <div className="portal-language"><button disabled={busy||uncertain} className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button disabled={busy||uncertain} className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button></div>
-  {data&&<MerchantCheckoutBrand name={data.business.name} logo={data.business.logo}/>}<small>{es?'PAGO SEGURO · WEBFACTORY':'SECURE PAYMENT · WEBFACTORY'}</small>
-  {returned?<><h1>{title}</h1><p role="status">{verification==='paid'?(es?'El servidor confirmó el pago de esta transacción.':'The server confirmed payment for this transaction.'):(es?'Consulta tu recibo o contacta al negocio antes de repetir un pago. El regreso del checkout no confirma por sí solo un cargo.':'Check your receipt or contact the business before repeating payment. Returning from checkout alone does not confirm a charge.')}</p>{receiptToken&&['pending','unverified','failed'].includes(verification)&&<button type="button" onClick={()=>setRetryReceipt(value=>value+1)}>{es?'Verificar de nuevo':'Verify again'}</button>}<a href={'/sites/'+encodeURIComponent(slug)}>{es?'Volver al negocio':'Back to business'}</a></>:!data&&!error?<p role="status">{es?'Cargando pago…':'Loading payment…'}</p>:data?<>
-   <h1>{data.link.title}</h1>{data.link.description&&<p>{data.link.description}</p>}<div className="wf-pay-amount">{money(data.link.amount*quantity)}</div>
-   <form onSubmit={event=>void submit(event)}><label>{es?'Método de pago':'Payment method'}<select disabled={busy||uncertain} value={paymentProvider} onChange={event=>setPaymentProvider(event.target.value as 'stripe'|'ath_movil')}>{data.paymentMethods.stripe&&<option value="stripe">{es?'Tarjeta · Stripe':'Card · Stripe'}</option>}{data.paymentMethods.ath_movil&&<option value="ath_movil">ATH Móvil</option>}</select></label>
-    <label>{es?'Nombre':'Name'}<input disabled={busy||uncertain} value={name} maxLength={180} onChange={event=>setName(event.target.value)} required/></label><label>Email<input disabled={busy||uncertain} type="email" value={email} maxLength={320} onChange={event=>setEmail(event.target.value)} required/></label><label>{es?'Teléfono':'Phone'}<input disabled={busy||uncertain} value={phone} maxLength={80} onChange={event=>setPhone(event.target.value)}/></label>
-    {data.link.allowQuantity&&<label>{es?'Cantidad':'Quantity'}<input disabled={busy||uncertain} type="number" min="1" max="20" value={quantity} onChange={event=>setQuantity(Math.max(1,Math.min(20,Math.floor(Number(event.target.value)||1))))}/></label>}
-    <button disabled={busy||(!data.paymentMethods.stripe&&!data.paymentMethods.ath_movil)}>{busy?(es?'Abriendo checkout seguro…':'Opening secure checkout…'):uncertain?(es?'Consultar el mismo intento':'Check the same attempt'):`${es?'Pagar':'Pay'} ${money(data.link.amount*quantity)}`}</button>
-   </form>{uncertain&&<p role="alert">{es?'El resultado del intento es incierto. No cambies de método ni repitas el pago; consulta al negocio si no se puede recuperar este intento.':'The attempt outcome is uncertain. Do not switch methods or repeat payment; contact the business if this attempt cannot be recovered.'}{' '}<a href={'/sites/'+encodeURIComponent(slug)}>{es?'Volver al negocio':'Back to business'}</a></p>}
-   {!data.paymentMethods.stripe&&!data.paymentMethods.ath_movil&&<p>{es?'Este negocio debe conectar un método de pago.':'This business must connect a payment method.'}</p>}
-   <p className="wf-pay-note">{es?`El pago se procesa mediante la cuenta ${paymentProvider==='ath_movil'?'ATH Business':'Stripe'} de ${data.business.name}.`:`Payment is processed through ${data.business.name}’s ${paymentProvider==='ath_movil'?'ATH Business':'Stripe'} account.`}</p>
-  </>:null}
-  {error&&<div className="ca-error" role="alert"><p>{error}</p>{!data&&<button type="button" onClick={()=>setReload(value=>value+1)}>{es?'Reintentar':'Retry'}</button>}</div>}
- </section></main>
+ const t=(a:string,b:string)=>es?a:b,shopName=data?.business.name||''
+ const [heading,explain]:[string,string]=verification==='paid'?[t('Pago recibido','Payment received'),shopName?t(`Pagaste${amount} a ${shopName}.`,`You paid${amount} to ${shopName}.`):t('El negocio recibió tu pago.','The business received your payment.')]
+  :verification==='refunded'?[t('Pago reembolsado','Payment refunded'),t('El negocio devolvió este pago.','The business refunded this payment.')]
+  :verification==='partial'?[t('Pago con reembolso parcial','Payment partially refunded'),t('El negocio devolvió una parte de este pago.','The business refunded part of this payment.')]
+  :verification==='failed'?[t('Pago no confirmado','Payment not confirmed'),t('No vemos un cobro. Habla con el negocio antes de volver a pagar.','We do not see a charge. Contact the business before paying again.')]
+  :verification==='slow'?[t('Tu pago sigue en proceso','Your payment is still processing'),t('No pagues otra vez. Verifica de nuevo en un momento o habla con el negocio.','Do not pay again. Check again in a moment or contact the business.')]
+  :verification==='unverified'?[t('No pudimos confirmar tu pago','We could not confirm your payment'),t('No pagues otra vez. Revisa si te llegó el recibo o habla con el negocio.','Do not pay again. Check whether you got the receipt or contact the business.')]
+  :[t('Estamos confirmando tu pago','We are confirming your payment'),t('No pagues otra vez. Esto suele tardar unos segundos.','Do not pay again. This usually takes a few seconds.')]
+ const title=returned?heading:data?.link.title||t('Pagar','Pay')
+ useEffect(()=>{document.title=title+(shopName?' · '+shopName:' · WebFactory PR')},[title,shopName])
+ const waiting=['checking','pending'].includes(verification),settled=['paid','refunded','partial'].includes(verification)
+ const shop='/sites/'+encodeURIComponent(slug),methods=data?[...(data.paymentMethods.stripe?[['stripe',t('Tarjeta','Card')]]:[]),...(data.paymentMethods.ath_movil?[['ath_movil','ATH Móvil']]:[])] as Array<['stripe'|'ath_movil',string]>:[]
+ const field=(label:string,value:string,change:(value:string)=>void,rest:React.InputHTMLAttributes<HTMLInputElement>)=><label>{label}<input disabled={busy||uncertain} value={value} onChange={event=>change(event.target.value)} {...rest}/></label>
+ const choose=(next:'es'|'en')=>{chosen.current=true;setLang(next)}
+ if(missing&&!returned)return <ClientScreen lang={lang} setLang={choose} logo><ClientMissing title={t('Este enlace de pago no está disponible','This payment link is not available')} text={t('No se hizo ningún cobro. Pídele al negocio un enlace nuevo.','Nothing was charged. Ask the business for a new link.')}><a className="mac-orange" href={shop}>{t('Ver el negocio','See the business')}</a><a className="mac-blue" href="/">{t('Ir al inicio','Go to the start')}</a></ClientMissing></ClientScreen>
+ return <ClientScreen lang={lang} setLang={choose} locked={busy||uncertain}>
+  <section className="mac-card client-card">
+  {data&&<ClientBusiness name={data.business.name} logo={data.business.logo} detail={returned?data.link.title:undefined}/>}
+  {returned?<>
+   <div className="link-result" role="status"><span aria-hidden="true" data-state={waiting?'wait':settled?undefined:'ask'}>{waiting?null:settled?<Check size={38}/>:<CircleHelp size={38}/>}</span><h1>{heading}</h1><p>{explain}</p></div>
+   <div className="client-actions">{verification==='paid'&&receipt?.receiptId&&<button type="button" className="mac-orange" onClick={()=>setShowReceipt(true)}>{t('Ver recibo','See receipt')}</button>}
+    {receiptToken&&!settled&&<button type="button" className="mac-orange" disabled={verification==='checking'} onClick={()=>setRetryReceipt(value=>value+1)}>{t('Verificar de nuevo','Check again')}</button>}
+    <a className="mac-blue" href={shop}>{t('Volver al negocio','Back to the business')}</a></div></>
+  :!data?error?null:<div role="status" className="mac-loading"><span className="mk-sr-only">{t('Cargando pago…','Loading payment…')}</span><i aria-hidden="true"/><i aria-hidden="true"/></div>
+  :<>
+   <div><h1>{data.link.title}</h1>{data.link.description&&<p>{data.link.description}</p>}</div>
+   <div className="link-total"><span>{t('Total a pagar','Total to pay')}</span><b>{money(data.link.amount*quantity)}</b></div>
+   <form className="link-form" onSubmit={event=>void submit(event)}>
+    {methods.length>1&&<fieldset className="link-methods" disabled={busy||uncertain}><legend>{t('Cómo quieres pagar','How you want to pay')}</legend>{methods.map(([id,label])=><label key={id}><input type="radio" name="method" value={id} checked={paymentProvider===id} onChange={()=>setPaymentProvider(id)}/>{label}</label>)}</fieldset>}
+    {field(t('Nombre','Name'),name,setName,{name:'name',autoComplete:'name',maxLength:180,required:true})}
+    {field(t('Correo electrónico','Email'),email,setEmail,{name:'email',type:'email',autoComplete:'email',maxLength:320,required:true})}
+    {field(t('Teléfono (opcional)','Phone (optional)'),phone,setPhone,{name:'phone',type:'tel',autoComplete:'tel',maxLength:80})}
+    {data.link.allowQuantity&&field(t('Cantidad','Quantity'),String(quantity),value=>setQuantity(Math.max(1,Math.min(20,Math.floor(Number(value)||1)))),{name:'quantity',type:'number',min:1,max:20})}
+    <button className="mac-orange" disabled={busy||!methods.length}>{busy?t('Abriendo el pago…','Opening the payment…'):uncertain?t('Consultar el mismo intento','Check the same attempt'):`${t('Pagar','Pay')} ${money(data.link.amount*quantity)}`}</button>
+   </form>
+   {uncertain&&<p className="link-error" role="alert">{t('No sabemos si este intento terminó. No cambies de método ni pagues otra vez; si no se recupera aquí, habla con el negocio.','We do not know whether this attempt finished. Do not switch methods or pay again; if it does not recover here, contact the business.')}{' '}<a href={shop}>{t('Volver al negocio','Back to the business')}</a></p>}
+   <p className="link-note">{methods.length?t(`El pago se procesa en la cuenta de ${paymentProvider==='ath_movil'?'ATH Business':'Stripe'} de ${data.business.name}.`,`The payment is processed in ${data.business.name}’s ${paymentProvider==='ath_movil'?'ATH Business':'Stripe'} account.`):t('Este negocio todavía no tiene un método de pago conectado.','This business has not connected a payment method yet.')}</p>
+  </>}
+  {error&&!returned&&<><p className="link-error" role="alert">{error}</p>{!data&&<button type="button" className="mac-orange" onClick={()=>setReload(value=>value+1)}>{t('Reintentar','Retry')}</button>}</>}
+  </section>
+  {showReceipt&&receipt&&<Suspense fallback={null}><BuyerReceipt receipt={receipt} lang={lang} timeZone={timeZone} onClose={()=>setShowReceipt(false)}/></Suspense>}
+ </ClientScreen>
 }

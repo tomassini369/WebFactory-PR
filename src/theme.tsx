@@ -30,10 +30,6 @@ function platformSurfaceForPath(pathname: string) {
   return true
 }
 
-function legalPlatformPath(pathname: string) {
-  return /^\/(?:privacy|terms|refund-policy|copyright)\/?$/.test(pathname)
-}
-
 function applyDocumentTheme(theme: Theme, isPlatformSurface: boolean) {
   const root = document.documentElement
   root.dataset.wfTheme = theme
@@ -86,18 +82,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => platformSurfaceForPath(pathname),
     [pathname],
   )
-  const hasInlineThemeToggle = useMemo(
-    () => typeof window !== 'undefined' && (
-      legalPlatformPath(pathname)
-      || pathname === '/'
-      || /^\/pagar\/?$/.test(pathname)
-      || /^\/(?:crear|cuenta|builder|templates|preview-review|glisse-preview|chatgpt|customer-display|kiosk)\/?$/.test(pathname)
-      || /^\/negocios\//.test(pathname)
-      || /^\/(?:webfactory-admin|client-admin|password|password-recovery)\/?$/.test(pathname)
-      || /^#(?:invite_token|recovery_token)=/.test(window.location.hash)
-    ),
-    [pathname],
-  )
+  // Every page brings its own day/night control; only the two component samples borrow the floating one.
+  const needsFloatingToggle = /^\/(?:shadcn-preview|template-parity-preview)\/?$/.test(pathname)
 
   useLayoutEffect(() => {
     applyDocumentTheme(theme, isPlatformSurface)
@@ -117,7 +103,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
     <ThemeContext.Provider value={value}>
       {children}
-      {isPlatformSurface && !hasInlineThemeToggle && <ThemeToggle floating />}
+      {needsFloatingToggle && <ThemeToggle floating />}
     </ThemeContext.Provider>
   )
 }
