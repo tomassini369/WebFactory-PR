@@ -79,7 +79,7 @@ const appearance=createDashboardAppearanceHandler({store:()=>storage,siteAccess:
   const pos=page.locator('.pos-workspace')
   await pos.locator('.pos-product').filter({hasText:'Corte regular / Fade'}).click()
   await pos.getByLabel('Nombre',{exact:true}).fill(customer.name)
-  await pos.getByLabel('Correo electrónico',{exact:true}).fill(customer.email)
+  await pos.getByLabel('Email',{exact:true}).fill(customer.email)
   await pos.locator('select').filter({has:page.locator('option[value=stripe_qr]')}).selectOption('stripe_qr')
   await pos.locator('[data-training=pos-pay]').click()
   await pos.locator('.kiosk-checkout-qr img').waitFor()
