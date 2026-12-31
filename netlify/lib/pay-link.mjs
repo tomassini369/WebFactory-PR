@@ -60,8 +60,10 @@ const stateOf=(record,now)=>{
   return record.status==='awaiting_buyer'?'open':'paying';
 };
 /** The sale as its buyer sees it. Whoever confirmed it is never named here: the code hangs on a public screen. */
-export async function payLinkView(token,{account=null,store=clientCommerceStore(),readSite=getClientSite,receipt=settledReceipt,now=Date.now()}={}) {
-  const record=await readLink(token,{store,now}),site=await readSite(record.siteId);
+export async function payLinkView(token,{account=null,store=clientCommerceStore(),readSite=getClientSite,receipt=settledReceipt,confirm,now=Date.now()}={}) {
+  let record=await readLink(token,{store,now});
+  if(confirm&&await confirm(record))record=await readLink(token,{store,now});
+  const site=await readSite(record.siteId);
   if(!site)throw fail('Business unavailable.',404);
   const status=stateOf(record,now),{business}=publicClientSite(site),rules=await getPointsRules(store,site).catch(()=>null);
   const mine=sameEmail(account?.email,record.customer?.email);

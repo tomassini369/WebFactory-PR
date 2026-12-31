@@ -1,5 +1,4 @@
 import StorefrontCoupon,{useStorefrontCoupon} from './StorefrontCoupon'
-import NotFoundPage from './NotFoundPage'
 import {bookingCharge} from '../shared/booking-charge.mjs'
 import PointsCode from './PointsCode'
 import {usePointsCode} from './usePointsCode'
@@ -34,11 +33,14 @@ import TemplateLayout from './TemplateLayout'
 import TemplateMap from './TemplateMap'
 import { templateUi } from './templateI18n'
 import type { TemplateConfig, TemplateItem } from './templateData'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { templateBySlug } from './templateData'
 import MonthCalendar from './MonthCalendar'
 import './template-preview.css'
 import './client-storefront.css'
+
+// Only a site that cannot be shown needs it.
+const NotFoundPage = lazy(() => import('./NotFoundPage'))
 
 type Item={id:string;type:'product'|'service';name:string;nameEn?:string;nameEs?:string;description:string;descriptionEn?:string;descriptionEs?:string;price:number;inventory:number|null;requiresAppointment:boolean;duration:number;imageUrl:string}
 type Employee={id:string;name:string;role:string;roleEn?:string;roleEs?:string;serviceIds:string[];locationIds?:string[];photoUrl?:string;active?:boolean}
@@ -332,7 +334,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     }catch(e){setContactStatus(e instanceof Error?e.message:(lang==='es'?'No se pudo enviar.':'Could not send.'))}
   }
 
-  if(error&&!site)return <NotFoundPage site failed={!missing} back={returnLink}/>
+  if(error&&!site)return <Suspense fallback={null}><NotFoundPage site failed={!missing} back={returnLink}/></Suspense>
   if(!site)return <main className="cs-state">{returnLink}{lang==='es'?'Cargando website…':'Loading website…'}</main>
 
   const inPersonCheckout=(booking?site.paymentRules?.bookingPayment:site.paymentRules?.productPayment)==='in_person'

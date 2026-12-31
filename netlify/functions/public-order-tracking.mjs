@@ -1,6 +1,7 @@
 import {publicStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import { publicBusinessDesign } from "../lib/public-business-design.mjs";
 import crypto from "node:crypto";
+import { confirmStripeCheckout } from "../lib/checkout-confirmation.mjs";
 import { clientCommerceStore, clientOrderTurnIndexStore, commerceKey, getClientSite } from "../lib/client-store.mjs";
 
 import {indexedOrderTurnKeys} from "../lib/order-turn-index.mjs";
@@ -24,7 +25,7 @@ async function readTurns(store, keys, siteId, locationId, formatter, day) {
   return turns;
 }
 
-export function createPublicOrderTrackingHandler({ getStore = clientCommerceStore, getSite = getClientSite, getIndex = clientOrderTurnIndexStore, clock = Date.now } = {}) {
+export function createPublicOrderTrackingHandler({ getStore = clientCommerceStore, getSite = getClientSite, getIndex = clientOrderTurnIndexStore, clock = Date.now, confirm = confirmStripeCheckout } = {}) {
   // In-process cache for computed ranks only. The order and its access token are still checked on every request.
   const snapshots = new Map();
   function startSnapshot(key, load) {
@@ -76,10 +77,12 @@ export function createPublicOrderTrackingHandler({ getStore = clientCommerceStor
     const store = getStore();
     const pointer = await store.get(`tracking/${hash}.json`, { type: "json" });
     if (!pointer?.siteId || !pointer?.transactionId) return Response.json({ ok: false, message: "Order not found." }, { status: 404 });
-    const record = await store.get(commerceKey(pointer.siteId, "orders", pointer.transactionId), { type: "json" })
+    const read = async () => await store.get(commerceKey(pointer.siteId, "orders", pointer.transactionId), { type: "json" })
       || await store.get(commerceKey(pointer.siteId, "bookings", pointer.transactionId), { type: "json" })
       || await store.get(commerceKey(pointer.siteId, "transactions", pointer.transactionId), { type: "json" });
+    let record = await read();
     if (!record || (record.siteId && record.siteId !== pointer.siteId) || record.trackingHash !== hash) return Response.json({ ok: false, message: "Order not found." }, { status: 404 });
+    if (await confirm(record)) record = await read();
     let turnNumber = 0;
     const wantsBrand = new URL(req.url).searchParams.get("brand") === "1";
     let site;

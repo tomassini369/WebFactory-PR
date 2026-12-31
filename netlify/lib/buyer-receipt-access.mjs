@@ -9,17 +9,19 @@ export async function issueBuyerReceiptAccess(siteId, transactionId, store = cli
   await store.setJSON(`buyer-receipts/${hash}.json`, { siteId, transactionId, expiresAt: Date.now() + 7 * 86400000 });
   return { token, hash };
 }
-export async function readBuyerReceipt(token, { store = clientCommerceStore(), readSite = getClientSite, readReceipt = getV3Record, slug } = {}) {
+export async function readBuyerReceipt(token, { store = clientCommerceStore(), readSite = getClientSite, readReceipt = getV3Record, slug, confirm } = {}) {
   const missing = () => Object.assign(new Error('Receipt link is invalid or expired.'), { status: 404 });
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(token)) throw missing();
   const hash = crypto.createHash('sha256').update(token).digest('hex');
   const pointer = await store.get(`buyer-receipts/${hash}.json`, { type: 'json' });
   if (!pointer?.siteId || !pointer.transactionId || !Number.isFinite(pointer.expiresAt) || pointer.expiresAt <= Date.now()) throw missing();
   // Check the settled collection first; pending Stripe/ATH records may live in transactions.
-  const record = await store.get(commerceKey(pointer.siteId, 'orders', pointer.transactionId), { type: 'json' })
+  const read = async () => await store.get(commerceKey(pointer.siteId, 'orders', pointer.transactionId), { type: 'json' })
     || await store.get(commerceKey(pointer.siteId, 'bookings', pointer.transactionId), { type: 'json' })
     || await store.get(commerceKey(pointer.siteId, 'transactions', pointer.transactionId), { type: 'json' });
+  let record = await read();
   if (!record || record.siteId !== pointer.siteId || record.transactionId !== pointer.transactionId || record.buyerReceiptHash !== hash) throw missing();
+  if (confirm && await confirm(record)) record = await read();
   return settledReceipt(record, pointer.siteId, { readSite, readReceipt, slug });
 }
 /** What the buyer of this record may see of its receipt. The caller has already proven who the buyer is. */

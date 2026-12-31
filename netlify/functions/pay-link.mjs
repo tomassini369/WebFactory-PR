@@ -1,5 +1,6 @@
 import {assertSameOrigin,errorResponse,requireMarketplaceUser} from '../lib/client-auth.mjs';
 import {authJson} from '../lib/auth-gateway.mjs';
+import {confirmStripeCheckout} from '../lib/checkout-confirmation.mjs';
 import {clientSiteStore} from '../lib/client-store.mjs';
 import {consumerKey,publicConsumer} from '../lib/marketplace.mjs';
 import {confirmPayLink,payLinkView} from '../lib/pay-link.mjs';
@@ -11,7 +12,7 @@ async function buyerAccount(user,profiles){
   const profile=publicConsumer(await profiles().get(consumerKey(actor.id),{type:'json'}),actor);
   return profile.restricted||profile.needsAcceptance?null:{name:profile.name,email:actor.email,phone:profile.phone||''};
 }
-export function createPayLinkHandler({user=requireMarketplaceUser,profiles=clientSiteStore,view=payLinkView,confirm=confirmPayLink}={}){
+export function createPayLinkHandler({user=requireMarketplaceUser,profiles=clientSiteStore,view=(token,options)=>payLinkView(token,{...options,confirm:confirmStripeCheckout}),confirm=confirmPayLink}={}){
   return async req=>{
     try{
       // The code travels in the body, so it never stays in the access log.
