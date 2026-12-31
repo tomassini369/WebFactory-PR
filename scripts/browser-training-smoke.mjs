@@ -124,6 +124,11 @@ try{
  if(process.env.QA_TRAINING_DETAILS!=='0'){
   const qa=await freshContext({width:390,lang:'en'}),{page}=qa
   const activitySearch=page.getByRole('searchbox',{name:'Find an activity',exact:true});await activitySearch.fill('not-an-activity');assert.equal(await page.locator('[data-training-course]').count(),0);await page.getByRole('status').filter({hasText:'No activities match'}).waitFor();await activitySearch.fill('inventory');assert.equal(await page.locator('[data-training-course=inventory]').count(),1);await activitySearch.fill('');assert.equal(await page.locator('[data-training-course]').count(),22);console.log('PASS training library search and empty-state recovery')
+  // A touch on the bubble counts even when the bubble has to move before the finger lifts.
+  await qa.start('catalog',{demo:true});const own=page.locator('.wf-training-mode'),spot=async()=>{const box=await own.boundingBox();return [Math.round(box.x+box.width/2),Math.round(box.y+box.height/2)]}
+  await page.locator('[data-training-current]').waitFor();let before=await spot();for(let same=0;same<4;){await page.waitForTimeout(80);const now=await spot();same=String(now)===String(before)?same+1:0;before=now}
+  await page.mouse.move(...before);await page.mouse.down();await page.locator('[data-training-current]').evaluate(node=>{node.style.translate='0 420px'});await page.waitForTimeout(700);await page.mouse.up()
+  await page.locator('.wf-training-guide[data-auto=false]').waitFor({timeout:3000});await page.waitForTimeout(300);assert.notDeepEqual(await spot(),before,'The bubble moves once the finger lifts');await qa.exit();await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(/training/i.test(key))localStorage.removeItem(key)});await page.reload();await qa.openLibrary();console.log('PASS a touch on the guide is never lost while it moves')
   // A task cannot be completed by clicking an unvalidated Next button.
   await qa.start('catalog');await qa.step('add');await page.locator('[data-training="catalog-add"]').click();await qa.step('details')
   const item=page.locator('[data-training="catalog-item"]').last();await item.getByLabel('Name · English',{exact:true}).fill('Practice learner item');await item.getByLabel('Price USD',{exact:true}).fill('7.5');await qa.step('save')

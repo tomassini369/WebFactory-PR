@@ -11,7 +11,7 @@ type Props={course:TrainingCourse;index:number;praise:boolean;paused:boolean;lan
  * to use, a hand that shows the gesture and one small bubble that keeps out of the way. */
 export default function TrainingGuide(p:Props){
  const es=p.lang==='es',step=p.course.steps[p.index],total=p.course.steps.length
- const layer=useRef<HTMLDivElement>(null),signal=useRef<HTMLDivElement>(null),hand=useRef<HTMLDivElement>(null),bubble=useRef<HTMLElement>(null)
+ const layer=useRef<HTMLDivElement>(null),signal=useRef<HTMLDivElement>(null),hand=useRef<HTMLDivElement>(null),bubble=useRef<HTMLElement>(null),pressing=useRef(false)
  const list=useRef<HTMLUListElement>(null),[choices,setChoices]=useState<{names:string[];pick:number;style:CSSProperties}|null>(null)
  const [found,setFound]=useState(false),[offscreen,setOffscreen]=useState(false),[options,setOptions]=useState(false),[idle,setIdle]=useState(false),[aim,setAim]=useState<{name:string;how:How}|null>(null)
  const live=useRef(p);live.current=p
@@ -39,6 +39,13 @@ export default function TrainingGuide(p:Props){
   kinds.forEach(kind=>window.addEventListener(kind,pass,true));return()=>kinds.forEach(kind=>window.removeEventListener(kind,pass,true))
  },[])
  useEffect(()=>{setOptions(false);setIdle(false)},[p.index,p.paused])
+ useEffect(()=>{
+  // The bubble stays under the finger until it lifts; a button that moves away loses its click.
+  const card=bubble.current!,hold=()=>{pressing.current=true;card.style.transform=getComputedStyle(card).transform;card.style.transition='none'}
+  const free=()=>{if(pressing.current)setTimeout(()=>{pressing.current=false;card.style.transition=''})}
+  card.addEventListener('pointerdown',hold);window.addEventListener('pointerup',free,true);window.addEventListener('pointercancel',free,true)
+  return()=>{card.removeEventListener('pointerdown',hold);window.removeEventListener('pointerup',free,true);window.removeEventListener('pointercancel',free,true)}
+ },[])
  useEffect(()=>{
   const path=stepPath(p.course,step)
   let control:HTMLElement|null=null,last='',frame=0,layers=-1,disposed=false,typed=0,active=Date.now(),shape='8px',pointed=false,reminded=false
@@ -89,7 +96,7 @@ export default function TrainingGuide(p:Props){
   }
   jump.current=show
   const look=()=>{
-   if(disposed)return
+   if(disposed||pressing.current)return
    const count=openLayers(),element=layer.current
    // A sheet that opened later sits above the guide; bring the guide back up.
    if(element&&count!==layers&&element.matches(':popover-open')){const focused=document.activeElement;element.hidePopover();element.showPopover();if(focused instanceof HTMLElement&&focused!==document.activeElement)focused.focus({preventScroll:true})}
@@ -114,6 +121,7 @@ export default function TrainingGuide(p:Props){
    frame=requestAnimationFrame(draw)
    const ring=signal.current,pointer=hand.current,card=bubble.current
    if(!ring||!pointer||!card||live.current.praise)return
+   if(pressing.current){last='';return}
    const view=area(),held=focus||control,target=held?.isConnected&&held.getClientRects().length?screenBox(held):null,away=target&&hidden(target),modal=openModal()
    const key=[target?.left,target?.top,target?.right,target?.bottom,view.right,view.bottom,view.top,card.offsetWidth,card.offsetHeight,Boolean(modal),Boolean(list.current),control?.contains(document.activeElement)].join()
    if(key===last)return
