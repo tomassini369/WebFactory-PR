@@ -242,7 +242,7 @@ export function publicClientSite(site) {
       locationIds: member.locationIds || [],
     })),
     hours: site.hours || {},
-    settings: {...(Object.values(storefrontFulfillmentSettings(site)).some(Boolean)?{fulfillment:storefrontFulfillmentSettings(site)}:{}),timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
+    settings: {...(Object.values(storefrontFulfillmentSettings(site)).some(Boolean)?{fulfillment:storefrontFulfillmentSettings(site)}:{}),locale: site.settings?.locale==='es'?'es':'en',timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
     paymentRules: {
       bookingWithoutPayment: basic,
       methods: basic ? {} : site.paymentRules?.methods || {},

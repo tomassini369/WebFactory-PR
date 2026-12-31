@@ -37,7 +37,7 @@ try {
    else if(name==='client-admin')json=query.has('siteId')?{ok:true,site,membership:{role:'owner'}}:{ok:true,sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]}
    if(name==='client-inventory-health')json={ok:true,checkedAt:new Date().toISOString(),heldCount:0,reviewCount:0,hiddenReviewCount:0,reservations:[],journal:{operationCount:0,reservationCount:0,bytes:0,nearCapacity:false,atCapacity:false,archivedOperations:0,archivedReservations:0},pos:{pointerCount:0,cleanupEligibleCount:0,reviewCount:0,hiddenCount:0,rows:[]}}
    if(name==='client-restock')json={ok:true,plan:restockPlan(site,[],{cover:Number(query.get('cover')),now:Date.now(),costs:{}})}
-   if(name==='public-client-site'){const shown=publicClientSite(site);json={ok:true,site:{...shown,settings:{...shown.settings,locale:lang}}}}
+   if(name==='public-client-site')json={ok:true,site:publicClientSite(site)}
    if(name==='create-client-checkout'){orders.push(body.items);json={ok:true,transactionId:'txn-1',status:'confirmed'}}
    if(name.startsWith('client-pos-sale')){sales.push(body.items);json={ok:true,receipt:{receiptId:'r-1'},transaction:{transactionId:'pos-1'}}}
    await route.fulfill({status,json})
