@@ -9,7 +9,7 @@ export default async req=>{
   if(!['GET','POST'].includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});
   assertSameOrigin(req);
   const user=await requireMarketplaceUser();
-  if(!user.confirmedAt)throw Object.assign(new Error('Confirm your email before using your consumer profile.'),{status:403});
+  if(!user.confirmedAt)return authJson({ok:false,code:'EMAIL_UNCONFIRMED',message:'Confirm your email before using your consumer profile.'},403);
   const store=clientSiteStore();
   const input=req.method==='POST'?await readAuthPayload(req,new URL(req.url).searchParams.has('photo')?512*1024:8192):null;
   const profile=req.method==='GET'?publicConsumer(await store.get(consumerKey(user.id),{type:'json'}),user):await updateConsumer(store,user,input,getClientSiteBySlug,

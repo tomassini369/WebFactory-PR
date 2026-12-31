@@ -24,7 +24,7 @@ import {usePortalSession} from './portal-session'
 import {takeSale} from './pay-link'
 import {login,logout,requestPasswordRecovery} from './portal-auth'
 import {readRememberedEmail,rememberEmail} from './remembered-email'
-import AccountPending from './AccountPending'
+import AccountPending,{type AccountBlock} from './AccountPending'
 import MarketplaceHeader,{MarketplaceSignOut,RememberEmailSwitch} from './MarketplaceHeader'
 import {BusinessRow} from './BusinessActions'
 import {matchingBusinessItems,matchesBusiness,marketplaceRequest,type ConsumerProfile,type DirectoryBusiness} from './marketplace-api'
@@ -60,7 +60,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
   window.addEventListener('pageshow',restore)
   return ()=>window.removeEventListener('pageshow',restore)
  },[])
- const [resolvedUser,setResolvedUser]=useState(''),[unconfirmed,setUnconfirmed]=useState(false)
+ const [resolvedUser,setResolvedUser]=useState(''),[blocked,setBlocked]=useState<AccountBlock>('failed')
  const profile=resolvedUser===user?.id?storedProfile:null
  const profileReady=Boolean(profile&&!profile.needsAcceptance&&!profile.restricted)
  // Whoever signed in to pay a sale goes back to it.
@@ -110,7 +110,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  const [registrationEnabled,setRegistrationEnabled]=useState<boolean|null>(null)
  useEffect(()=>{let active=true;void getSettings().then(s=>{if(active)setRegistrationEnabled(!s.disableSignup)}).catch(()=>{if(active)setRegistrationEnabled(false)});return()=>{active=false}},[])
  useEffect(()=>{setProfile(null);setResolvedUser('');setDirectory([]);setName('');setTown('');setPhone('');setError('');if(!user)return;let active=true;setLoading(true)
- void marketplaceRequest('profile').then(p=>{if(!p.profile||typeof p.profile.needsAcceptance!=='boolean'||typeof p.profile.restricted!=='boolean')throw new Error('Invalid profile');if(active){setProfile(p.profile)}}).catch(e=>{if(active)setUnconfirmed((e as {status?:number})?.status===403)}).finally(()=>{if(active){setResolvedUser(user.id);setLoading(false)}})
+ void marketplaceRequest('profile').then(p=>{if(!p.profile||typeof p.profile.needsAcceptance!=='boolean'||typeof p.profile.restricted!=='boolean')throw new Error('Invalid profile');if(active){setProfile(p.profile)}}).catch(e=>{if(active){const {status,code}=e as {status?:number;code?:string};setBlocked(code==='EMAIL_UNCONFIRMED'?'unconfirmed':status===401?'expired':'failed')}}).finally(()=>{if(active){setResolvedUser(user.id);setLoading(false)}})
  return()=>{active=false}
  },[user?.id,reload])
  useEffect(()=>{if(!user)return;const controller=new AbortController();setDirectoryLoading(true);setDirectoryError(false);void marketplaceRequest(directoryQuery?'directory?'+directoryQuery:'directory',undefined,controller.signal).then(result=>{if(!controller.signal.aborted){setDirectory(result.entries);setDirectoryTruncated(result.truncated)}}).catch(()=>{if(!controller.signal.aborted)setDirectoryError(true)}).finally(()=>{if(!controller.signal.aborted)setDirectoryLoading(false)});return()=>controller.abort()},[user?.id,directoryRetry,reload,directoryQuery])
@@ -233,7 +233,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  {signup&&<AccountPassword es={es} name="repeatPassword" disabled={busy} invalid={mismatch==="repeatPassword"} label={es?'Confirmar contraseña':'Confirm password'} value={repeatPassword} onChange={setRepeatPassword} fresh={!completing}/>}
  {signup&&<label className="mk-terms"><input type="checkbox" checked={adult} disabled={busy} required onChange={e=>setAdult(e.target.checked)}/><span>{es?'Tengo 18 años o más. Puedes explorar sin cuenta si eres menor.':'I am 18 or older. Younger visitors may browse without an account.'}</span></label>}{signup&&<label className="mk-terms"><input type="checkbox" checked={accepted} disabled={busy} required onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms" target="_blank" rel="noreferrer">{es?'Términos':'Terms'}</a>{es?' y la ':' and the '}<a href="/privacy" target="_blank" rel="noreferrer">{es?'Privacidad':'Privacy Policy'}</a>.</span></label>}<button aria-busy={busy} disabled={busy||(signup&&registrationEnabled!==true)}>{busy?<PortalLoginProgress label={signup?(es?'Procesando…':'Processing…'):(es?'Verificando…':'Checking…')}/>:signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Iniciar sesión':'Sign in')}</button></form>
  <div className="mk-auth-links"><button type="button" disabled={busy} onClick={switchMode}>{signup?(es?'Ya tengo cuenta. Iniciar sesión':'I have an account. Sign in'):(es?'Crear cuenta':'Create account')}</button>{!signup&&<a href="/cuenta?modo=recuperar">{es?'¿Olvidaste tu contraseña?':'Forgot your password?'}</a>}<a href="/client-admin"><Store size={17}/>&nbsp;{es?'Acceso para dueños y empleados':'Owner and employee access'}</a><a href="/">{es?'Continuar explorando sin cuenta':'Continue exploring without an account'}</a></div>
- </section>:!profileReady?<AccountPending lang={lang} email={user.email||''} profile={profile} unconfirmed={unconfirmed} busy={busy} error={error} message={message} onRetry={()=>setReload(reload+1)} onAccept={()=>void run(async()=>{const r=await marketplaceRequest('profile',{action:'accept_policy',revision:profile?.revision,adult:true,acceptedTerms:true,policyVersion:CONSUMER_POLICY_VERSION});setProfile(r.profile)})} onSignOut={signOut} privacy={privacyPanel}/>
+ </section>:!profileReady?<AccountPending lang={lang} email={user.email||''} profile={profile} blocked={blocked} busy={busy} error={error} message={message} onRetry={()=>setReload(reload+1)} onAccept={()=>void run(async()=>{const r=await marketplaceRequest('profile',{action:'accept_policy',revision:profile?.revision,adult:true,acceptedTerms:true,policyVersion:CONSUMER_POLICY_VERSION});setProfile(r.profile)})} onSignOut={signOut} privacy={privacyPanel}/>
  :<div data-view={view} className="cs-shell mc-shell"><AccountFrame show={accountView} home={home} view={view} lang={lang} profile={profile} unread={unread}>{home&&<AccountHome lang={lang} pendingReviews={pendingReviews} points={points.points} {...activity}/>}<section className="cs-pane">
  {loading?<p role="status">{es?'Cargando tu perfil…':'Loading your profile…'}</p>:profile&&!profile.needsAcceptance&&!profile.restricted&&<>{target&&view==='inicio'&&<section className="mk-linked-business">
   <BusinessRow business={target} slug={target.slug} lang={lang} profile={profile} busy={busy} onFollow={follow} onSave={favorite} action={accountAction==='seguir'?'follow':accountAction==='guardar'?'favorite':undefined}/>
