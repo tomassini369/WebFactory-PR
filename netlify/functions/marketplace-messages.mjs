@@ -8,22 +8,10 @@ import {assertSameOrigin,requireMarketplaceUser,requireSiteAccess,errorResponse}
 import {readAuthPayload,authJson} from '../lib/auth-gateway.mjs';
 import {clientCommerceStore,clientSiteStore,getClientSite,getClientSiteBySlug} from '../lib/client-store.mjs';
 import {consumerKey,publicConsumer,discoverableSite} from '../lib/marketplace.mjs';
-const fail=(message,status=400)=>Object.assign(new Error(message),{status});
-const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
-const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+import {archived,chatFileKey,consumerAccess,consumerThreadId,fail,findMessage,hash,messageFile,messageIdPattern,openThread,segmentKey,valid,visibleMessage} from '../lib/marketplace-chat-thread.mjs';
 
-const segmentKey=(row,digest)=>'marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+(row.generation?row.generation+'/':'')+digest+'.json';
-async function archived(db,row,segment){
- if(!valid(segment.digest))throw fail('Invalid history segment.',503);
- const data=await db.get(segmentKey(row,segment.digest),{type:'json',consistency:'strong'});
- if(!Array.isArray(data)||hash(JSON.stringify(data))!==segment.digest)throw fail('History unavailable.',503);
- return data;
-}
-function visibleMessage(row, message){
- if(!message)return;
- const change=row.changes?.[message.sender+':'+message.id];
- return change?{...message,...change}:message;
-}
+// Without a caption, the list still says what arrived.
+const preview=message=>({preview:(message?.text||'').slice(0,160).replace(/[\uD800-\uDBFF]$/,''),...(message?.file?{previewFile:message.file.kind}:{})});
 async function unread(db,row,sender,through){
  let count=(row.messages||[]).filter(m=>m.sender===sender&&m.sent>through).length;
  for(const s of row.segments||[]){
@@ -77,11 +65,8 @@ export function createMessagesHandler({
    return authJson({ok:true,available:true,id});
   }
  }else{
-  const actor=await consumer();
-  if(!actor.confirmedAt)throw fail('Confirm email.',403);
-  authorKey=consumerKey(actor.id);profile=await profiles.get(authorKey,{type:'json'});
-  const eligibility=publicConsumer(profile,actor);
-  if(profile?.status!=='active'||eligibility.restricted||eligibility.needsAcceptance)throw fail('Profile unavailable.',403);
+  const access=await consumerAccess({consumer,profiles}),actor=access.actor;
+  ({authorKey,profile}=access);
   if(req.method==='GET'&&input.scope==='inbox'){
    const conversations=[];let scanned=0;
    const indexPrefix='marketplace-chat-index/'+authorKey+'/'+Number(profile.reviewEpoch||0)+'/';
@@ -94,7 +79,7 @@ export function createMessagesHandler({
     const business=await siteById(row.siteId);
     if(!row.messages?.length||!discoverableSite(business)||expired(row,clock())||row.purging||row.purged)continue;
     if(row.consumerClearedThrough>=row.updatedAt)continue;
-    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,preview:visibleMessage(row,row.messages?.at(-1))?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
+    conversations.push({id:row.id,slug:business.slug,name:business.business?.name||business.slug,...preview(visibleMessage(row,row.messages?.at(-1))),updatedAt:row.updatedAt,unread:await unread(db,row,'business',row.consumerReadAt||0)});
     if(conversations.length>=100)break outer;
    }
    return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:scanned>2000||conversations.length>=100});
@@ -102,7 +87,7 @@ export function createMessagesHandler({
   if(!/^[a-z0-9-]{1,64}$/.test(input.slug||''))throw fail('Invalid business.');
   site=await siteBySlug(input.slug);
   if(!discoverableSite(site))throw fail('Business unavailable.',404);
-  id=hash(site.siteId+':'+actor.id+':'+Number(profile.reviewEpoch||0));
+  id=consumerThreadId(site,actor,profile);
  }
  const prefix='marketplace-chat/'+site.siteId+'/';
  if(owner&&!id&&req.method==='GET'){
@@ -122,20 +107,12 @@ export function createMessagesHandler({
    if(p?.status==='active'&&!publicConsumer(p,{}).needsAcceptance&&Number(p.reviewEpoch||0)===row.epoch){
     await db.setJSON('marketplace-chat-index/'+row.authorKey+'/'+row.epoch+'/'+row.id+'.json',{id:row.id,siteId:site.siteId},{onlyIfNew:true});
     if(row.businessClearedThrough>=row.updatedAt)continue;
-    conversations.push({id:row.id,name:p.name||'Consumer',preview:visibleMessage(row,row.messages?.at(-1))?.text?.slice(0,160)||'',updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
+    conversations.push({id:row.id,name:p.name||'Consumer',...preview(visibleMessage(row,row.messages?.at(-1))),updatedAt:row.updatedAt,unread:await unread(db,row,'consumer',row.businessReadAt||0)});}
   }
   return authJson({ok:true,conversations:conversations.sort((a,b)=>b.updatedAt-a.updatedAt),truncated:nextOffset!==null,nextOffset});
  }
  if(!valid(id))throw fail('Invalid conversation.');
- // The name the inbox already shows, so a directly opened thread is not anonymous.
- let contact=owner?'':site.business?.name||'';
- const key=prefix+'threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'});let row=saved?.data;
- if(row){
-  if(row.siteId!==site.siteId||row.id!==id||!owner&&row.authorKey!==authorKey)throw fail('Conversation unavailable.',404);
-  const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
-  if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
-  if(owner)contact=p.name||'';
- }else if(owner)throw fail('Conversation unavailable.',404);
+ const thread=await openThread({db,profiles,site,id,owner,authorKey,profile}),{key,saved,contact}=thread;let {row}=thread;
  const retentionEvents=row?.retentionEvents;
  if(row?.purged){if(owner)return authJson({ok:true,messages:[],expired:true,nextBefore:null});row=undefined;}
  if(row?.purging||expired(row,clock())){if(req.method==='GET')return authJson({ok:true,messages:[],expired:true,nextBefore:null});throw fail('Conversation expired; cleanup pending.',410);}
@@ -176,7 +153,7 @@ export function createMessagesHandler({
    if(!message||sent<=cleared)throw fail('Message unavailable.',404);
    const edit=input.action==='edit';
    if(edit&&(clock()-sent>15*60*1000||visibleMessage(row,message).deleted))throw fail('Editing unavailable.',409);
-   if(edit&&(typeof input.text!=='string'||!input.text.trim()||input.text.length>2000))throw fail('Invalid message.');
+   if(edit&&(typeof input.text!=='string'||!input.text.trim()&&!message.file||input.text.length>2000))throw fail('Invalid message.');
    const change=edit?{text:input.text.trim(),edited:true}:{text:'',deleted:true,sender,sent};
    next={...row,revision:(row.revision||0)+1,changes:{...row.changes,[sender+':'+message.id]:change}};
   }
@@ -198,17 +175,22 @@ export function createMessagesHandler({
   if(!result.modified)throw fail('Conversation changed; retry.',409);
   return authJson({ok:true});
  }
- if(input.action!=='send'||typeof input.text!=='string'||!input.text.trim()||input.text.length>2000||! /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.messageId||''))throw fail('Invalid message.');
+ if(input.action!=='send'||typeof input.text!=='string'||!input.text.trim()&&input.file!==true||input.text.length>2000||!messageIdPattern.test(input.messageId||''))throw fail('Invalid message.');
  if(owner||!row){
   await db.setJSON('marketplace-chat-index/'+(owner?row.authorKey:authorKey)+'/'+(owner?row.epoch:Number(profile.reviewEpoch||0))+'/'+id+'.json',{id,siteId:site.siteId},{onlyIfNew:true});
  }
  const messages=row?.messages||[];
- let duplicate=messages.find(m=>m.id===input.messageId&&m.sender===sender);
- for(const s of row?.segments||[]){if(duplicate)break;if(s.ids&&!s.ids.includes(sender+':'+input.messageId))continue;duplicate=(await archived(db,row,s)).find(m=>m.id===input.messageId&&m.sender===sender);}
- if(duplicate){if(duplicate.text!==input.text.trim())throw fail('Message identifier already used.',409);return authJson({ok:true});}
+ const duplicate=await findMessage(db,row,sender,input.messageId);
+ if(duplicate){if(duplicate.text!==input.text.trim()||!!duplicate.file!==(input.file===true))throw fail('Message identifier already used.',409);return authJson({ok:true});}
  if(saved&&!saved.etag)throw fail('Concurrency unavailable.',503);
 
- const now=Math.max(clock(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0),generation:crypto.randomUUID(),...(retentionEvents?{retentionEvents}:{})}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now}]};
+ let file;
+ if(input.file===true){
+  const stored=await db.getMetadata(chatFileKey(site.siteId,id,sender,input.messageId),{consistency:'strong'});
+  if(!stored?.metadata)throw fail('Upload the file again.',409);
+  file=messageFile(stored.metadata);
+ }
+ const now=Math.max(clock(),Number(row?.updatedAt||0)+1),next={...(row||{id,siteId:site.siteId,authorKey,epoch:Number(profile?.reviewEpoch||0),generation:crypto.randomUUID(),...(retentionEvents?{retentionEvents}:{})}),updatedAt:now,messages:[...messages,{id:input.messageId,sender,text:input.text.trim(),sent:now,...(file?{file}:{})}]};
  const segments=[...(row?.segments||[])];
  while(next.messages.length>200){
   const chunk=next.messages.slice(0,100),digest=hash(JSON.stringify(chunk));

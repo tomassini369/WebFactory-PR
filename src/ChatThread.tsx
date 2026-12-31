@@ -1,11 +1,14 @@
 import {HoldClear} from './InboxGestures'
-import {ArrowDown,ArrowUp,Ban,Check,Clock,Copy,EllipsisVertical,Pencil,Trash2,X} from 'lucide-react'
+import {ArrowDown,ArrowUp,Ban,Camera,Check,Clock,Copy,Download,EllipsisVertical,FileText,Image as ImageIcon,Keyboard,Pencil,Plus,Smile,Trash2,X} from 'lucide-react'
+import ChatText,{onlyEmoji} from './ChatText'
+import EmojiPicker from './EmojiPicker'
+import {attach,chatFileUrl,documentTypes,fileSize,MAX_FILES,uploadChatFile,type Attachment,type ChatFile} from './chat-files'
 import {chatDay,chatTime,sameDay} from './chat-time'
 import {currentVisit} from './marketplace-audience'
 import MarketplacePushPreference from './MarketplacePushPreference'
-import {Fragment,useEffect,useLayoutEffect,useRef,useState,type FormEvent,type ReactNode} from 'react'
+import {Fragment,useEffect,useLayoutEffect,useRef,useState,type ClipboardEvent,type DragEvent,type FormEvent,type ReactNode} from 'react'
 import {marketplaceRequest} from './marketplace-api'
-type Message={id:string;sender:'business'|'consumer';text:string;sent:number;edited?:boolean;deleted?:boolean}
+type Message={id:string;sender:'business'|'consumer';text:string;file?:ChatFile;sent:number;edited?:boolean;deleted?:boolean}
 const byTime=(rows:Message[])=>rows.sort((a,b)=>a.sent-b.sent)
 const merge=(previous:Message[],incoming:Message[])=>byTime([...new Map([...previous,...incoming].map(m=>[m.sender+m.id,m])).values()])
 /** One conversation. Mount it with a key per contact: nothing here outlives the thread. */
@@ -14,7 +17,8 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
  const [messages,setMessages]=useState<Message[]>([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false)
  const [before,setBefore]=useState<number|null>(null),[olderBusy,setOlderBusy]=useState(false)
  const [editing,setEditing]=useState<Message|null>(null),[correction,setCorrection]=useState('')
- const [outgoing,setOutgoing]=useState<string|null>(null)
+ const [outgoing,setOutgoing]=useState<{text:string;item?:Attachment}|null>(null)
+ const [items,setItems]=useState<Attachment[]>([]),[preparing,setPreparing]=useState(false),[emoji,setEmoji]=useState(false),[viewing,setViewing]=useState<Message|null>(null)
  const [peer,setPeer]=useState(''),[away,setAway]=useState(false)
  const [expiry,setExpiry]=useState<number|null>(null),[expired,setExpired]=useState(false),[reference,setReference]=useState<{siteId:string;id:string}|null>(null)
  const [reload,setReload]=useState(0)
@@ -69,16 +73,44 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
   }catch{setError(es?'No se pudo cargar el historial.':'Could not load history.')}
   finally{setOlderBusy(false)}
  }
+ const itemsNow=useRef(items);itemsNow.current=items
+ useEffect(()=>()=>itemsNow.current.forEach(item=>item.url&&URL.revokeObjectURL(item.url)),[])
+ async function add(files:File[]){
+  if(!files.length||editing||expired||busy||preparing)return
+  setPreparing(true);setError('')
+  const ready:Attachment[]=[];let problem=''
+  for(const file of files){
+   if(items.length+ready.length>=MAX_FILES){problem=es?`Puedes enviar hasta ${MAX_FILES} archivos a la vez.`:`You can send up to ${MAX_FILES} files at once.`;break}
+   const result=await attach(file)
+   if(result==='size')problem=es?'Ese documento pasa de 4 MB.':'That document is over 4 MB.'
+   else if(result==='type')problem=es?'Ese archivo no se puede enviar. Usa fotos, PDF, Word, Excel, PowerPoint o texto.':'That file cannot be sent. Use photos, PDF, Word, Excel, PowerPoint or text.'
+   else ready.push(result)
+  }
+  setItems(previous=>[...previous,...ready]);setError(problem);setPreparing(false)
+  if(ready.length&&window.matchMedia('(pointer:fine)').matches)field.current?.focus()
+ }
+ const drop=(item:Attachment)=>{if(item.url)URL.revokeObjectURL(item.url);setItems(previous=>previous.filter(other=>other.id!==item.id))}
+ const post=(text:string,messageId:string,file=false)=>marketplaceRequest('messages',{...params,marketplaceVisit:owner?undefined:currentVisit(target)?.id,action:'send',text,messageId,...(file?{file:true}:{})})
  async function send(e:FormEvent){
   e.preventDefault()
-  if(editing){if(correction.trim())await change('edit',editing);return}
-  if(busy||expired||!loaded||!body.trim())return
-  const text=body.trim()
-  setBusy(true);setError('');setOutgoing(text)
+  if(editing){if(correction.trim()||editing.file)await change('edit',editing);return}
+  let text=body.trim()
+  if(busy||preparing||expired||!loaded||!text&&!items.length)return
+  setBusy(true);setError('');setEmoji(false)
   try{
-   if(pending.current?.text!==text)pending.current={text,id:crypto.randomUUID()}
-   await marketplaceRequest('messages',{...params,marketplaceVisit:owner?undefined:currentVisit(target)?.id,action:'send',text,messageId:pending.current.id})
-   pending.current=null;setBody('')
+   // One message per file, as phones do. The text goes with the first one.
+   for(const item of items){
+    if(item.text!==undefined&&item.text!==text)item.id=crypto.randomUUID()
+    item.text=text;setOutgoing({text,item})
+    await uploadChatFile(params,item);await post(text,item.id,true)
+    text='';setBody('');drop(item)
+   }
+   if(text){
+    setOutgoing({text})
+    if(pending.current?.text!==text)pending.current={text,id:crypto.randomUUID()}
+    await post(text,pending.current.id)
+    pending.current=null;setBody('')
+   }
    const result=await marketplaceRequest('messages?'+new URLSearchParams(params))
    setExpiry(result.expiresAt??null);setExpired(!!result.expired)
    if(result.expired||generation.current!==(result.generation??null)){generation.current=result.generation??null;setMessages([]);setBefore(result.nextBefore??null)}
@@ -94,7 +126,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
   try{
    await marketplaceRequest('messages',{...params,action,messageId:message.id,sent:message.sent,generation:generation.current,text:action==='edit'?correction:undefined})
    if(action==='clear'){if(onCleared)onCleared();else setReload(value=>value+1)}
-   else setMessages(previous=>previous.map(m=>m.id===message.id&&m.sender===message.sender?{...m,...(action==='edit'?{text:correction.trim(),edited:true}:{text:'',deleted:true})}:m))
+   else setMessages(previous=>previous.map(m=>m.id===message.id&&m.sender===message.sender?{...m,...(action==='edit'?{text:correction.trim(),edited:true}:{text:'',deleted:true,file:undefined})}:m))
    setEditing(null);announce()
   }catch{setError(es?'No se pudo guardar el cambio. Revisa la conversación e inténtalo de nuevo.':'Could not save the change. Check the conversation and try again.')}
   finally{setBusy(false)}
@@ -121,7 +153,7 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
  useEffect(()=>{
   function dismiss(event:Event){
    if(event instanceof KeyboardEvent&&event.key!=='Escape')return
-   document.querySelectorAll<HTMLDetailsElement>('#mensajes :is(.wf-chat-actions,.wf-thread-menu)[open]').forEach(menu=>{
+   document.querySelectorAll<HTMLDetailsElement>('#mensajes :is(.wf-chat-actions,.wf-thread-menu,.wf-chat-attach)[open]').forEach(menu=>{
     if(!(event instanceof KeyboardEvent)&&menu.contains(event.target as Node))return
     menu.open=false
     if(event instanceof KeyboardEvent)menu.querySelector('summary')?.focus()
@@ -148,8 +180,23 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
   }
  },[])
  const text=editing?correction:body
+ const caret=useRef(0)
+ // Works on the text, not the field: focusing it would bring the phone keyboard over the emojis.
+ function write(change:(value:string,at:number)=>[string,number]){
+  const [value,at]=change(text,Math.min(caret.current,text.length))
+  if(value.length>2000)return
+  caret.current=at;(editing?setCorrection:setBody)(value)
+  if(window.matchMedia('(pointer:fine)').matches)requestAnimationFrame(()=>field.current?.setSelectionRange(at,at))
+ }
+ const insert=(char:string)=>write((value,at)=>[value.slice(0,at)+char+value.slice(at),at+char.length])
+ const erase=()=>write((value,at)=>{const last=Array.from(new Intl.Segmenter().segment(value.slice(0,at))).pop();return last?[value.slice(0,last.index)+value.slice(at),last.index]:[value,at]})
+ const photos=useRef<HTMLInputElement>(null),camera=useRef<HTMLInputElement>(null),papers=useRef<HTMLInputElement>(null),menu=useRef<HTMLDetailsElement>(null)
+ const choose=(input:typeof photos)=>()=>{if(menu.current)menu.current.open=false;input.current?.click()}
+ const chosen=(e:{currentTarget:HTMLInputElement})=>{const files=Array.from(e.currentTarget.files||[]);e.currentTarget.value='';void add(files)}
+ const paste=(e:ClipboardEvent)=>{const files=Array.from(e.clipboardData.files);if(files.length&&!editing){e.preventDefault();void add(files)}}
+ const dropped=(e:DragEvent)=>{const files=Array.from(e.dataTransfer.files);if(files.length){e.preventDefault();void add(files)}}
  const retention=<p className="wf-chat-retention">{es?'Las conversaciones están sujetas a una política de eliminación después de 7 días de inactividad, salvo conservación requerida.':'Conversations are subject to deletion after 7 days of inactivity, except where retention is required.'}</p>
- return <div className="wf-chat-pane wf-chat-thread">
+ return <div className="wf-chat-pane wf-chat-thread" onDragOver={e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()}} onDrop={dropped}>
   <header className="wf-thread-head">
    {back?.(busy||olderBusy)}
    <span className="wf-chat-avatar" aria-hidden="true">{Array.from(contact)[0]}</span><h2>{contact}</h2>
@@ -173,30 +220,51 @@ export default function ChatThread({siteId,target,name,lang,back,onChange,onClea
      return <Fragment key={m.sender+m.id}>
       {newDay&&<p className="wf-chat-day"><time>{chatDay(m.sent,es)}</time></p>}
       <Bubble {...{m,own,es,busy,expired}} first={newDay||previous.sender!==m.sender} author={own?(es?'Tú':'You'):contact} editing={editing?.id===m.id&&editing.sender===m.sender}
-       edit={()=>{setEditing(m);setCorrection(m.text);field.current?.focus()}} remove={()=>void change('delete',m)}/>
+       url={download=>chatFileUrl(params,m,download)} view={()=>setViewing(m)}
+       edit={()=>{setEditing(m);caret.current=m.text.length;setCorrection(m.text);field.current?.focus()}} remove={()=>void change('delete',m)}/>
      </Fragment>
     })}
-    {outgoing!==null&&<article className="wf-chat-bubble" data-own="true" data-first={lastMessage?.sender!==mine}><p>{outgoing}</p><small className="wf-chat-meta"><Clock size={13} role="img" aria-label={es?'Enviando':'Sending'}/></small></article>}
+    {outgoing!==null&&<article className="wf-chat-bubble" data-own="true" data-first={lastMessage?.sender!==mine}>{outgoing.item&&(outgoing.item.url?<span className="wf-chat-photo"><img src={outgoing.item.url} alt=""/></span>:<span className="wf-chat-file"><FileText size={26} aria-hidden="true"/><span><strong>{outgoing.item.name}</strong></span></span>)}{outgoing.text&&<p>{outgoing.text}</p>}<small className="wf-chat-meta"><Clock size={13} role="img" aria-label={es?'Enviando':'Sending'}/></small></article>}
    </div>
    {away&&<button type="button" className="wf-chat-end" aria-label={es?'Ir al último mensaje':'Go to the latest message'} onClick={toEnd}><ArrowDown size={20} aria-hidden="true"/></button>}
   </div>
   {expiry!==null&&expiry-Date.now()<=86400000&&<p className="wf-chat-note" role="status">{es?'Esta conversación vence en las próximas 24 horas si no se envía un mensaje nuevo.':'This conversation expires within 24 hours unless a new message is sent.'}</p>}
   {error&&<p className="wf-chat-note" role="alert">{error}</p>}
-  {editing&&<div className="wf-chat-editing"><Pencil size={16} aria-hidden="true"/><span><strong>{es?'Editando mensaje':'Editing message'}</strong><span>{editing.text}</span></span>
+  {editing&&<div className="wf-chat-editing"><Pencil size={16} aria-hidden="true"/><span><strong>{es?'Editando mensaje':'Editing message'}</strong><span>{editing.text||editing.file?.name}</span></span>
    <button type="button" disabled={busy} aria-label={es?'Cancelar edición':'Cancel editing'} onClick={()=>setEditing(null)}><X size={18} aria-hidden="true"/></button></div>}
-  <form onSubmit={send}>
-   <textarea ref={field} aria-label={editing?(es?'Editar mensaje':'Edit message'):(es?'Mensaje':'Message')} placeholder={es?'Mensaje':'Message'} disabled={expired} readOnly={busy} value={outgoing!==null?'':text} onChange={e=>editing?setCorrection(e.target.value):setBody(e.target.value)} maxLength={2000} rows={1}
-    onKeyDown={e=>{
-     if(e.key==='Escape'&&editing){setEditing(null);return}
-     // A mouse means a real keyboard: Enter sends. On touch it adds a line.
-     if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&window.matchMedia('(pointer:fine)').matches){e.preventDefault();e.currentTarget.form?.requestSubmit()}
-    }}/>
-   <button aria-busy={busy} aria-label={editing?(es?'Guardar':'Save'):(es?'Enviar':'Send')} onPointerDown={e=>e.preventDefault()} disabled={busy||expired||!loaded||!text.trim()}>{editing?<Check size={20} aria-hidden="true"/>:<ArrowUp size={20} aria-hidden="true"/>}</button>
+  {!editing&&(items.length>0||preparing)&&<ul className="wf-chat-items" aria-label={es?'Archivos por enviar':'Files to send'}>{items.map(item=><li key={item.id}>
+    {item.url?<img src={item.url} alt={item.name}/>:<span className="wf-chat-paper"><FileText size={22} aria-hidden="true"/><span>{item.name}</span></span>}
+    <button type="button" disabled={busy} aria-label={(es?'Quitar ':'Remove ')+item.name} onClick={()=>drop(item)}><X size={16} aria-hidden="true"/></button></li>)}
+   {preparing&&<li role="status"><span className="wf-chat-paper">{es?'Preparando…':'Preparing…'}</span></li>}</ul>}
+  <form className="wf-chat-composer" onSubmit={send}>
+   {!editing&&<details ref={menu} className="wf-chat-attach"><summary aria-label={es?'Adjuntar':'Attach'} aria-disabled={busy||expired||!loaded} onClick={e=>{if(busy||expired||!loaded)e.preventDefault()}}><Plus size={24} aria-hidden="true"/></summary>
+    <div className="wf-chat-pop wf-dropdown-enter">
+     <button type="button" onClick={choose(photos)}>{es?'Fotos':'Photos'}<ImageIcon size={18} aria-hidden="true"/></button>
+     <button type="button" className="wf-chat-camera" onClick={choose(camera)}>{es?'Cámara':'Camera'}<Camera size={18} aria-hidden="true"/></button>
+     <button type="button" onClick={choose(papers)}>{es?'Documento':'Document'}<FileText size={18} aria-hidden="true"/></button>
+    </div></details>}
+   <input ref={photos} hidden type="file" accept="image/*" multiple onChange={chosen}/>
+   <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={chosen}/>
+   <input ref={papers} hidden type="file" accept={documentTypes} multiple onChange={chosen}/>
+   <span className="wf-chat-field">
+    <textarea ref={field} aria-label={editing?(es?'Editar mensaje':'Edit message'):(es?'Mensaje':'Message')} placeholder={es?'Mensaje':'Message'} disabled={expired} readOnly={busy} value={outgoing!==null?'':text} onChange={e=>{caret.current=e.target.selectionStart;(editing?setCorrection:setBody)(e.target.value)}} onSelect={e=>{caret.current=e.currentTarget.selectionStart}} maxLength={2000} rows={1} onPaste={paste}
+     onFocus={()=>{if(window.matchMedia('(pointer:coarse)').matches)setEmoji(false)}}
+     onKeyDown={e=>{
+      if(e.key==='Escape'&&emoji){setEmoji(false);return}
+      if(e.key==='Escape'&&editing){setEditing(null);return}
+      // A mouse means a real keyboard: Enter sends. On touch it adds a line.
+      if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&window.matchMedia('(pointer:fine)').matches){e.preventDefault();e.currentTarget.form?.requestSubmit()}
+     }}/>
+    <button type="button" className="wf-chat-smile" aria-expanded={emoji} aria-label={emoji?(es?'Cerrar emojis':'Close emojis'):'Emojis'} disabled={expired||busy} onClick={()=>{if(emoji)field.current?.focus();else field.current?.blur();setEmoji(!emoji)}}>{emoji?<Keyboard size={21} aria-hidden="true"/>:<Smile size={21} aria-hidden="true"/>}</button>
+   </span>
+   <button aria-busy={busy} aria-label={editing?(es?'Guardar':'Save'):(es?'Enviar':'Send')} onPointerDown={e=>e.preventDefault()} disabled={busy||preparing||expired||!loaded||!text.trim()&&!(editing?editing.file:items.length)}>{editing?<Check size={20} aria-hidden="true"/>:<ArrowUp size={20} aria-hidden="true"/>}</button>
   </form>
+  {emoji&&!expired&&<EmojiPicker es={es} pick={insert} erase={erase}/>}
+  {viewing?.file&&<Viewer es={es} file={viewing.file} url={chatFileUrl(params,viewing)} download={chatFileUrl(params,viewing,true)} close={()=>setViewing(null)}/>}
  </div>
 }
 
-function Bubble({m,own,first,author,es,busy,expired,editing,edit,remove}:{m:Message;own:boolean;first:boolean;author:string;es:boolean;busy:boolean;expired:boolean;editing:boolean;edit:()=>void;remove:()=>void}){
+function Bubble({m,own,first,author,es,busy,expired,editing,url,view,edit,remove}:{url:(download?:boolean)=>string;view:()=>void;m:Message;own:boolean;first:boolean;author:string;es:boolean;busy:boolean;expired:boolean;editing:boolean;edit:()=>void;remove:()=>void}){
  const menu=useRef<HTMLDetailsElement>(null)
  const press=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
  const options=own&&!m.deleted&&!expired
@@ -211,17 +279,30 @@ function Bubble({m,own,first,author,es,busy,expired,editing,edit,remove}:{m:Mess
   const area=list.getBoundingClientRect(),at=el.parentElement!.getBoundingClientRect()
   el.dataset.up=String(at.top+40+pop.offsetHeight>area.bottom&&at.bottom-pop.offsetHeight>area.top)
  }
- return <article className="wf-chat-bubble" data-own={own} data-first={first} data-editing={editing||undefined}
+ const file=m.deleted?undefined:m.file
+ return <article className="wf-chat-bubble" data-own={own} data-first={first} data-file={file?.kind} data-large={!file&&!m.deleted&&onlyEmoji(m.text)||undefined} data-editing={editing||undefined}
   onContextMenu={options?e=>{e.preventDefault();open()}:undefined}
   onTouchStart={options?()=>{release();press.current=setTimeout(open,450)}:undefined} onTouchMove={release} onTouchEnd={release} onTouchCancel={release}>
   <span className="wf-chat-author">{author}: </span>
-  {m.deleted?<p className="wf-chat-deleted"><Ban size={15} aria-hidden="true"/>{es?'Mensaje eliminado':'Message deleted'}</p>:<p>{m.text}</p>}
+  {m.deleted?<p className="wf-chat-deleted"><Ban size={15} aria-hidden="true"/>{es?'Mensaje eliminado':'Message deleted'}</p>:<>
+   {file?.kind==='photo'&&<button type="button" className="wf-chat-photo" aria-label={es?'Abrir foto':'Open photo'} onClick={view}><img src={url()} width={file.width} height={file.height} loading="lazy" decoding="async" alt=""/></button>}
+   {file?.kind==='file'&&<a className="wf-chat-file" href={url(true)} download={file.name}><FileText size={26} aria-hidden="true"/><span><strong>{file.name}</strong><small>{file.name.split('.').pop()?.toUpperCase()} · {fileSize(file.size,es)}</small></span><Download size={18} aria-hidden="true"/></a>}
+   {m.text&&<p><ChatText text={m.text}/></p>}</>}
   <small className="wf-chat-meta">{m.edited&&!m.deleted&&<span>{es?'Editado':'Edited'}</span>}<time dateTime={new Date(m.sent).toISOString()}>{chatTime(m.sent,es)}</time>{own&&!m.deleted&&<Check size={14} role="img" aria-label={es?'Enviado':'Sent'}/>}</small>
   {options&&<details ref={menu} className="wf-chat-actions" onToggle={place}><summary aria-label={es?'Opciones del mensaje':'Message options'}><EllipsisVertical size={14} aria-hidden="true"/></summary>
    <div className="wf-chat-pop wf-dropdown-enter">
-    <button type="button" onClick={act(()=>void navigator.clipboard?.writeText(m.text).catch(()=>{}))}>{es?'Copiar':'Copy'}<Copy size={18} aria-hidden="true"/></button>
+    {m.text&&<button type="button" onClick={act(()=>void navigator.clipboard?.writeText(m.text).catch(()=>{}))}>{es?'Copiar':'Copy'}<Copy size={18} aria-hidden="true"/></button>}
     {Date.now()-m.sent<=900000&&<button type="button" disabled={busy} onClick={act(edit)}>{es?'Editar':'Edit'}<Pencil size={18} aria-hidden="true"/></button>}
     <button type="button" className="wf-chat-danger" disabled={busy} onClick={act(remove)}>{es?'Eliminar para ambos':'Delete for both'}<Trash2 size={18} aria-hidden="true"/></button>
    </div></details>}
  </article>
+}
+
+function Viewer({es,file,url,download,close}:{es:boolean;file:ChatFile;url:string;download:string;close:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{dialog.current?.showModal()},[])
+ return <dialog ref={dialog} className="wf-chat-viewer" aria-label={es?'Foto':'Photo'} onClose={close} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close()}}>
+  <header><button type="button" autoFocus aria-label={es?'Cerrar foto':'Close photo'} onClick={()=>dialog.current?.close()}><X size={24} aria-hidden="true"/></button><a href={download} download={file.name} aria-label={es?'Descargar foto':'Download photo'}><Download size={22} aria-hidden="true"/></a></header>
+  <img src={url} width={file.width} height={file.height} alt={es?'Foto recibida en el chat':'Photo from the chat'}/>
+ </dialog>
 }

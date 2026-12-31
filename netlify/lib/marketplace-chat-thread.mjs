@@ -1,0 +1,62 @@
+import crypto from 'node:crypto';
+import {consumerKey,publicConsumer} from './marketplace.mjs';
+
+export const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+export const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
+export const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+export const messageIdPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+
+export const segmentKey=(row,digest)=>'marketplace-chat/'+row.siteId+'/archive/'+row.id+'/'+(row.generation?row.generation+'/':'')+digest+'.json';
+export async function archived(db,row,segment){
+ if(!valid(segment.digest))throw fail('Invalid history segment.',503);
+ const data=await db.get(segmentKey(row,segment.digest),{type:'json',consistency:'strong'});
+ if(!Array.isArray(data)||hash(JSON.stringify(data))!==segment.digest)throw fail('History unavailable.',503);
+ return data;
+}
+export function visibleMessage(row, message){
+ if(!message)return;
+ const change=row.changes?.[message.sender+':'+message.id];
+ if(!change)return message;
+ const {file,...rest}=message;
+ return {...rest,...(file&&!change.deleted?{file}:{}),...change};
+}
+export async function findMessage(db,row,sender,id){
+ let message=(row?.messages||[]).find(m=>m.id===id&&m.sender===sender);
+ for(const s of row?.segments||[]){
+  if(message)break;
+  if(s.ids&&!s.ids.includes(sender+':'+id))continue;
+  message=(await archived(db,row,s)).find(m=>m.id===id&&m.sender===sender);
+ }
+ return message;
+}
+
+/** The signed-in consumer, only while the account may use private messages. */
+export async function consumerAccess({consumer,profiles}){
+ const actor=await consumer();
+ if(!actor.confirmedAt)throw fail('Confirm email.',403);
+ const authorKey=consumerKey(actor.id),profile=await profiles.get(authorKey,{type:'json'});
+ const eligibility=publicConsumer(profile,actor);
+ if(profile?.status!=='active'||eligibility.restricted||eligibility.needsAcceptance)throw fail('Profile unavailable.',403);
+ return {actor,authorKey,profile};
+}
+export const consumerThreadId=(site,actor,profile)=>hash(site.siteId+':'+actor.id+':'+Number(profile.reviewEpoch||0));
+
+/** Loads one thread for one of its two participants, or fails. */
+export async function openThread({db,profiles,site,id,owner,authorKey,profile}){
+ const key='marketplace-chat/'+site.siteId+'/threads/'+id+'.json',saved=await db.getWithMetadata(key,{type:'json'}),row=saved?.data;
+ // The name the inbox already shows, so a directly opened thread is not anonymous.
+ let contact=owner?'':site.business?.name||'';
+ if(row){
+  if(row.siteId!==site.siteId||row.id!==id||!owner&&row.authorKey!==authorKey)throw fail('Conversation unavailable.',404);
+  const p=owner?await profiles.get(row.authorKey,{type:'json'}):profile;
+  if(p?.status!=='active'||publicConsumer(p,{}).needsAcceptance||Number(p.reviewEpoch||0)!==row.epoch)throw fail('Conversation unavailable.',404);
+  if(owner)contact=p.name||'';
+ }else if(owner)throw fail('Conversation unavailable.',404);
+ return {key,saved,row,contact};
+}
+
+// Kept apart from the image code, which only the upload needs.
+export const filesPrefix=(siteId,id)=>'marketplace-chat/'+siteId+'/files/'+id+'/';
+export const chatFileKey=(siteId,id,sender,messageId)=>filesPrefix(siteId,id)+sender+'-'+messageId.toLowerCase();
+/** What a message keeps about its file. */
+export const messageFile=({kind,name,type,size,width,height})=>({kind,name,type,size,...(kind==='photo'?{width,height}:{})});

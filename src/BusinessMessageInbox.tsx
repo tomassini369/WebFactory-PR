@@ -2,11 +2,11 @@ import './dropdown-motion.css'
 import {elasticList,SwipeThread} from './InboxGestures'
 import {currentVisit} from './marketplace-audience'
 import {type ReactNode, useMemo, useRef, useState} from 'react'
-import {ArrowUp, Ban, MessagesSquare, Pin, Plus, Search, SquarePen, X} from 'lucide-react'
+import {ArrowUp, Ban, Camera, FileText, MessagesSquare, Pin, Plus, Search, SquarePen, X} from 'lucide-react'
 import {inboxTime} from './chat-time'
 import {marketplaceRequest} from './marketplace-api'
 
-export type BusinessThread = {id:string; name:string; updatedAt:number; preview?:string; unread?:number}
+export type BusinessThread = {id:string; name:string; updatedAt:number; preview?:string; previewFile?:'photo'|'file'; unread?:number}
 type Draft = {text:string; messageId:string}
 const normalize = (text:string) => text.trim().normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase()
 
@@ -56,7 +56,7 @@ export default function MessageInbox({threads,recipients,siteId,es,loaded,open,a
     <div className="wf-inbox-list" {...edge}>
       {visible.map(t=><SwipeThread key={t.id} pinned={pinned.includes(t.id)} toggle={()=>togglePin(t.id)} es={es}><button type="button" className="wf-inbox-row" aria-current={!editing&&active===t.id?'true':undefined} aria-pressed={editing?pinned.includes(t.id):undefined} onClick={()=>editing?togglePin(t.id):open(t.id)}>
         <span className="wf-chat-avatar" aria-hidden="true">{Array.from(t.name)[0]}</span>
-        <span className="wf-inbox-copy"><strong>{t.name}</strong><span>{t.preview===''?<><Ban size={13} aria-hidden="true"/> {tr('Message deleted','Mensaje eliminado')}</>:t.preview}</span></span>
+        <span className="wf-inbox-copy"><strong>{t.name}</strong><span>{t.previewFile?<>{t.previewFile==='photo'?<Camera size={13} aria-hidden="true"/>:<FileText size={13} aria-hidden="true"/>} {t.preview||(t.previewFile==='photo'?tr('Photo','Foto'):tr('Document','Documento'))}</>:t.preview===''?<><Ban size={13} aria-hidden="true"/> {tr('Message deleted','Mensaje eliminado')}</>:t.preview}</span></span>
         <span className="wf-inbox-meta" data-unread={!!t.unread}><time>{inboxTime(t.updatedAt,es)}</time>
         <span>{pinned.includes(t.id)&&<Pin size={14} role="img" aria-label={tr('Pinned chat','Chat fijado')}/>}{!!t.unread&&<b aria-label={t.unread+' '+tr('unread','no leídos')}>{new Intl.NumberFormat(es?'es-PR':'en-US',{notation:'compact',maximumFractionDigits:1}).format(t.unread!)}</b>}</span></span>
         {editing&&<span aria-hidden="true">{pinned.includes(t.id)?'✓':'+'}</span>}</button></SwipeThread>)}

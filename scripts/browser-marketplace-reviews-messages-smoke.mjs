@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import sharp from 'sharp'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
@@ -10,6 +11,7 @@ const browser=await (engine==='webkit'?webkit:chromium).launch({
  ...(engine==='chromium'&&process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--no-sandbox']}:{}),
  ...(process.env.QA_ORIGIN&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})
 })
+const photoFixture={name:'IMG.png',mimeType:'image/png',buffer:await sharp({create:{width:1200,height:900,channels:3,background:'#5d7fa3'}}).png().toBuffer()}
 const reviewId='a'.repeat(64),threadId='b'.repeat(64)
 const site={siteId:'qa-fixture-business',slug:'qa-review-business',status:'published',revision:1,business:{name:'Faro Norte QA',category:'Barber'},design:{primary:'#0B1529',secondary:'#3C86F6',style:'Modern'},catalog:[],employees:[],hours:{},members:[],settings:{locale:'en',timezone:'America/Puerto_Rico',currency:'USD'},paymentRules:{},googleCalendar:{},features:{},servicePlan:{code:'complimentary',billingModel:'complimentary'}}
 const widths=(process.env.QA_WIDTHS||'390,1440').split(',').map(Number)
@@ -26,6 +28,37 @@ async function checkFullScreen(page){
  assert(chat.x<=0&&chat.y<=top+1&&Math.abs(chat.x+chat.width-view.width)<=2&&Math.abs(chat.y+chat.height-view.height)<=2,'A conversation fills the screen: '+JSON.stringify(chat))
  const form=await page.locator('.wf-chat-thread form').boundingBox()
  assert(Math.abs(form.y+form.height-view.height)<=2,'The text field sits at the bottom')
+}
+async function checkFilesAndEmoji(page,t){
+ const chat=page.locator('.wf-chat-thread'),last=chat.locator('.wf-chat-bubble[data-own=true]').last(),send=chat.getByRole('button',{name:t('Enviar','Send'),exact:true}),field=chat.locator('form textarea')
+ // Emojis are typed where the cursor is, and the device draws them.
+ await field.fill('Hola');await chat.getByRole('button',{name:'Emojis',exact:true}).click()
+ const panel=chat.locator('.wf-emoji');await panel.locator('.wf-emoji-grid button').first().waitFor()
+ assert(await panel.locator('.wf-emoji-grid button').count()>1700,'The whole emoji set of a phone')
+ await panel.getByRole('searchbox').fill(t('corazón rojo','red heart'));await panel.locator('.wf-emoji-grid button').first().click()
+ assert.equal(await field.inputValue(),'Hola❤️')
+ const box=await panel.boundingBox(),form=await chat.locator('form').boundingBox(),view=page.viewportSize()
+ assert(Math.abs(box.y+box.height-view.height)<=2&&Math.abs(form.y+form.height-box.y)<=2,'The emojis open under the text field, inside the screen')
+ await noOverflow(page)
+ await panel.getByRole('button',{name:t('Borrar','Delete'),exact:true}).click();assert.equal(await field.inputValue(),'Hola','An emoji is erased whole')
+ await chat.getByRole('button',{name:t('Cerrar emojis','Close emojis')}).click();await panel.waitFor({state:'detached'})
+ // A photo with its caption, a document, and a link.
+ await chat.getByLabel(t('Adjuntar','Attach'),{exact:true}).click()
+ const menu=await chat.locator('.wf-chat-attach .wf-chat-pop').boundingBox();assert(menu.x>=0&&menu.x+menu.width<=view.width&&menu.y>=0)
+ const choosing=page.waitForEvent('filechooser');await chat.getByRole('button',{name:t('Fotos','Photos'),exact:true}).click()
+ await (await choosing).setFiles([photoFixture,{name:'factura.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 fixture')},{name:'video.mov',mimeType:'video/quicktime',buffer:Buffer.from('not allowed')}])
+ await chat.getByText(t('Ese archivo no se puede enviar','That file cannot be sent')).waitFor()
+ const items=chat.locator('.wf-chat-items li');assert.equal(await items.count(),2,'Only allowed files wait to be sent')
+ await field.fill(t('Mira www.example.com/menu.','See www.example.com/menu.'));await send.click();await items.first().waitFor({state:'detached'})
+ const paper=last.getByRole('link',{name:/factura\.pdf/});await paper.waitFor();assert.equal(await paper.getAttribute('download'),'factura.pdf')
+ const photo=chat.locator('.wf-chat-bubble[data-file=photo]').last(),link=photo.getByRole('link')
+ assert.equal(await link.getAttribute('href'),'https://www.example.com/menu');assert.match(await link.getAttribute('rel'),/noopener/)
+ await photo.getByRole('button',{name:t('Abrir foto','Open photo')}).click()
+ const viewer=page.getByRole('dialog',{name:t('Foto','Photo'),exact:true});await viewer.locator('img').waitFor()
+ const shown=await viewer.boundingBox();assert(shown.width>=view.width-1&&shown.height>=view.height-1,'The photo opens full screen')
+ await viewer.getByRole('button',{name:t('Cerrar foto','Close photo')}).click();await viewer.waitFor({state:'detached'})
+ await field.fill('👍🏽');await send.click();await chat.locator('.wf-chat-bubble[data-large]').waitFor()
+ await noOverflow(page)
 }
 async function checkMessageOptions(bubble) {
  const trigger=bubble.locator('.wf-chat-actions summary')
@@ -45,13 +78,13 @@ try{
   const es=lang==='es',t=(a,b)=>es?a:b
   const ctx=await browser.newContext({viewport:{width,height:890},reducedMotion:'reduce',serviceWorkers:'block'})
   await ctx.addInitScript(({lang,theme})=>{localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)},{lang,theme})
-  const page=await ctx.newPage(),errors=[],privateMessages=[],directMessages=[]
+  const page=await ctx.newPage(),errors=[],uploads=new Map(),privateMessages=[],directMessages=[]
   let review=null,actor='consumer'
   page.on('pageerror',e=>errors.push(String(e)))
   await page.route('**/.netlify/identity/settings',r=>r.fulfill({json:{disable_signup:false}}))
   await page.route('**/.netlify/functions/**',r=>{
    const req=r.request(),u=new URL(req.url()),route=u.pathname.split('/').at(-1),params=u.searchParams
-   const data=req.method()==='POST'?req.postDataJSON():null
+   const data=req.method()==='POST'&&route!=='marketplace-chat-file'?req.postDataJSON():null
    const json=data=>r.fulfill({json:{ok:true,...data}})
    if(route==='portal-session')return json({user:{id:'qa-'+actor,email:actor+'@example.invalid',confirmedAt:'2026-12-01',roles:[],mfa:{required:false}}})
    if(route==='marketplace-profile')return json({profile:{name:'QA consumer',municipality:'Arecibo',needsAcceptance:false,restricted:false,revision:0,favorites:[],following:[]}})
@@ -69,12 +102,23 @@ try{
     if(params.get('scope')==='owner')return json({reviews:review?[review]:[]})
     return json({experiences:[{id:reviewId,name:site.business.name,item:'QA service',kind:'booking',date:'2026-12-01T12:00:00Z',review}]})
    }
+   if(route==='marketplace-chat-file'){
+    const id=params.get('messageId')
+    if(req.method()==='POST'){
+     const body=req.postDataBuffer(),name=params.get('name'),photo=!/\.pdf$/.test(name)
+     assert(body.length&&body.length<=4*1024*1024)
+     if(photo)assert.equal(body.readUInt16BE(0),0xffd8,'Photos leave the device as reduced JPEG')
+     uploads.set(id,{body,file:{kind:photo?'photo':'file',name,type:photo?'image/jpeg':'application/pdf',size:body.length,...(photo?{width:1200,height:900}:{})}})
+     return json({})
+    }
+    return r.fulfill({body:uploads.get(id).body,contentType:uploads.get(id).file.type})
+   }
    if(route==='marketplace-messages'){
     if(data?.action==='send'){
      if(actor==='owner'){assert.equal(data.scope,'owner');assert.equal(data.siteId,site.siteId);assert.equal(data.id,threadId)}
      else{assert.equal(data.slug,data.text==='Nuevo contacto QA'?'nuevo-qa':site.slug);assert.equal(data.scope,undefined)}
     }
-    if(data?.action==='send')directMessages.push({slug:data.slug||site.slug,id:data.messageId,sender:actor==='owner'?'business':'consumer',text:data.text,sent:Date.now()})
+    if(data?.action==='send')directMessages.push({slug:data.slug||site.slug,id:data.messageId,sender:actor==='owner'?'business':'consumer',text:data.text,...(data.file?{file:uploads.get(data.messageId).file}:{}),sent:Date.now()})
     if(data?.action==='edit'||data?.action==='delete'){
      const message=directMessages.find(m=>m.id===data.messageId)
      assert.equal(message.sender,actor==='owner'?'business':'consumer')
@@ -137,7 +181,7 @@ try{
    if(width<=900)await inbox.getByRole('button',{name:t('Volver a conversaciones','Back to conversations')}).click()
    await page.locator('.wf-private-chat').getByRole('button',{name:/Faro Norte QA/}).click()
    await page.locator('.wf-chat-thread textarea').fill('Mensaje directo QA')
-   await page.locator('.wf-chat-thread form button').click()
+   await page.locator('.wf-chat-thread form > button').click()
    await page.getByRole('log').getByText('Mensaje directo QA',{exact:true}).waitFor()
    await noOverflow(page)
    await checkMessageOptions(page.locator('.wf-chat-bubble[data-own=true]').last())
@@ -204,6 +248,7 @@ try{
    page.once('dialog',dialog=>dialog.accept())
    await own.getByRole('button',{name:t('Eliminar para ambos','Delete for both')}).click()
    await own.getByText(t('Mensaje eliminado','Message deleted'),{exact:true}).waitFor()
+   await checkFilesAndEmoji(page,t)
    page.once('dialog',dialog=>dialog.accept())
    await page.getByLabel(t('Opciones del chat','Chat options'),{exact:true}).click()
    await page.getByRole('button',{name:t('Eliminar chat para mí','Delete chat for me')}).click()
