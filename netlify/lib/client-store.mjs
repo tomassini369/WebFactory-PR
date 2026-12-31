@@ -14,7 +14,8 @@ import { availableInventory, reservedQuantity } from './inventory-availability.m
 import crypto from "node:crypto";
 import {currentIndexedSites,repairMemberIndex,changedMembershipEmails} from "./member-index.mjs";
 import { claimPublicSiteSlug, renamePublicSiteSlug } from "./client-site-slug.mjs";
-import { getDeployStore, getStore } from "@netlify/blobs";
+import { getStore } from "@netlify/blobs";
+import { previewStore } from "./preview-store.mjs";
 import { cleanText } from "./platform-utils.mjs";
 import {normalizeTemplateOverrides} from '../../shared/template-overrides.mjs';
 import {readSiteComposition,publicSiteComposition,prepareCompositionForSave} from './native-composition-persistence.mjs';
@@ -24,9 +25,9 @@ function isProduction() {
 }
 
 function scopedStore(name) {
-  return isProduction()
-    ? getStore(name, { consistency: "strong" })
-    : getDeployStore(name, { consistency: "strong" });
+  if (isProduction()) return getStore(name, { consistency: "strong" });
+  // Branch deploys and local runs keep a store per deploy.
+  return previewStore(name, globalThis.Netlify?.context?.deploy?.context === "deploy-preview" ? undefined : "");
 }
 
 export const clientSiteStore = () => scopedStore("webfactory-client-sites");
