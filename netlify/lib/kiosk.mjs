@@ -1,5 +1,6 @@
 import {kioskBookingModes,bookingKioskPin} from './kiosk-bookings.mjs';
 import crypto from 'node:crypto';
+import {buyerWritesLater,payLinkClosed} from './pay-link.mjs';
 import {kioskAppearance} from './kiosk-skins.mjs';
 import { availableInventory } from './inventory-availability.mjs';
 import { cleanText, validEmail } from './platform-utils.mjs';
@@ -59,7 +60,8 @@ export function kioskCheckoutPayload(site, state, input, configuration) {
     return { id: item.id, quantity: line.quantity };
   });
   const customer = { name: cleanText(input.customer?.name, 180), email: cleanText(input.customer?.email, 320), phone: cleanText(input.customer?.phone, 80), reviewOptIn: false };
-  if (!customer.name || !validEmail(customer.email)) throw kioskFail('Name and valid email required / Nombre y email válido requeridos.');
+  const later=buyerWritesLater(customer)&&input.paymentProvider==='stripe'&&configuration?.checkoutMode==='qr';
+  if (!later && (!customer.name || !validEmail(customer.email))) throw kioskFail('Name and valid email required / Nombre y email válido requeridos.');
   const {providers,splits}=kioskPaymentOptions(site,configuration);
   if(input.splitMethod!==undefined&&(input.paymentProvider!=='stripe'||!['cash','manual_ath'].includes(input.splitMethod)||!splits.includes(input.splitMethod)))throw kioskFail('Split unavailable / División no disponible.',409);
   if(input.paymentMethod==='cash_ath'&&(input.paymentProvider!=='in_person'||!splits.includes('cash_ath')))throw kioskFail('Split unavailable / División no disponible.',409);
@@ -91,7 +93,7 @@ export async function kioskSaleView(store, state) {
   }
   const paid = ['paid', 'paid_in_person'].includes(record.paymentStatus) && ['confirmed', 'completed'].includes(record.status) && Boolean(record.receiptId && (kind==='booking'||record.inventoryAppliedAt)) && !record.inventoryNeedsReview && !record.athFulfillmentNeedsReview;
   const checkoutCancelled=record.status==='cancelled'&&record.paymentStatus==='cancelled'&&Boolean(record.cancelledByCustomerAt)&&!record.inventoryAppliedAt;
-  const cashClosed=checkoutCancelled||active.checkoutMode==='qr'&&record.status==='cancelled'&&((record.source==='in_person_order'&&record.paymentStatus==='cancelled'&&!record.inventoryAppliedAt)||(kind==='booking'&&['due','cancelled'].includes(record.paymentStatus)&&!record.inventoryNeedsReview&&!record.athFulfillmentNeedsReview));
+  const cashClosed=checkoutCancelled||payLinkClosed(record)||active.checkoutMode==='qr'&&record.status==='cancelled'&&((record.source==='in_person_order'&&record.paymentStatus==='cancelled'&&!record.inventoryAppliedAt)||(kind==='booking'&&['due','cancelled'].includes(record.paymentStatus)&&!record.inventoryNeedsReview&&!record.athFulfillmentNeedsReview));
   const terminal = Boolean(record.inventoryNeedsReview || record.athFulfillmentNeedsReview) || ['paid', 'paid_in_person'].includes(record.paymentStatus) && !paid || ['failed', 'cancelled', 'expired', 'refunded', 'partially_refunded'].includes(record.paymentStatus) || ['failed', 'cancelled', 'expired', 'payment_failed'].includes(record.status);
   const due = (record.source === 'in_person_order'||kind==='booking') && record.paymentStatus === 'due' && record.status === 'confirmed' && !terminal;
   // Delivery retries update the canonical booking before its transaction mirror.
@@ -100,7 +102,7 @@ export async function kioskSaleView(store, state) {
   const confirmationEmailStatus = confirmation.customerEmailSent === true ? 'sent' : confirmation.customerEmailDeliveryStatus === 'action_required' ? 'action_required' : 'pending';
   // Expiration, cancellation and failure require inventory reconciliation before
   // the screen can start another order. Browser redirects are never proof.
-  return { kind, status: cashClosed ? 'cancelled' : terminal ? 'review' : paid ? 'paid' : due ? 'due' : 'pending', saleId: state.saleId, checkoutMode:active.checkoutMode==='qr'?'qr':'screen', canReset: paid || cashClosed || due&&active.checkoutMode!=='qr', canResume: !terminal && !paid && !due && Boolean(active.response?.checkoutUrl), checkoutUrl: !terminal && !paid && !due ? active.response?.checkoutUrl || '' : '',
+  return { kind, status: cashClosed ? 'cancelled' : terminal ? 'review' : paid ? 'paid' : due ? 'due' : 'pending', saleId: state.saleId, buyerPaying:Boolean(record.payLinkHash&&record.status!=='awaiting_buyer'&&!paid&&!terminal), checkoutMode:active.checkoutMode==='qr'?'qr':'screen', canReset: paid || cashClosed || due&&active.checkoutMode!=='qr', canResume: !terminal && !cashClosed && !paid && !due && Boolean(active.response?.checkoutUrl), checkoutUrl: !terminal && !cashClosed && !paid && !due ? active.response?.checkoutUrl || '' : '',
     transactionId, ...(kind==='booking'&&(paid||due)?{confirmationEmailStatus}:{}), ...(kind==='booking'&&(paid||due)&&bookingKioskPin(record)?{bookingReference:{code:record.bookingCode,pin:bookingKioskPin(record)}}:{}), total: Number(record.amountTotal || 0), subtotal: Number(record.subtotal || 0), discounts: Number(record.discounts || 0), couponCode: record.couponCode || '', pointsUsed: Number(record.pointsUsed || 0), tax: Number(record.tax || 0), taxIncluded: Boolean(record.pricesIncludeTax ?? state.active.pricesIncludeTax), queueNumber: record.queueNumber || '',
     receipt: paid ? { id: record.receiptId, createdAt: record.paidAt || record.createdAt } : null,
     items: (record.items || []).map(x => ({ name: String(x.name || ''), quantity: x.quantity, unitAmount: x.unitAmount })) };

@@ -192,7 +192,7 @@ export async function listRecords(siteId,collection,{limit=50,offset=0,query='',
     const {status,serviceId,employeeId,locationId,from,until,deliveryStatus}=row;
     rows.push({status,serviceId,employeeId,locationId,from,until,deliveryStatus});
    }else{
-    const {checkoutUrl,...record}=row;
+    const {checkoutUrl,cardUrl,...record}=row;
     rows.push(safeOutput(record));
    }
   }

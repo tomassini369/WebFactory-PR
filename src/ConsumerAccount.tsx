@@ -1,5 +1,5 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react'
-import {ArrowUpRight,Bell,CalendarCheck,CalendarDays,ChevronRight,Gift,Hourglass,Languages,MapPin,Megaphone,MessageCircle,Pencil,Phone,ShoppingBag,Star,UserRound,X,type LucideIcon} from 'lucide-react'
+import {ArrowUpRight,Bell,CalendarCheck,CalendarDays,ChevronRight,Gift,Hourglass,Languages,MapPin,Megaphone,MessageCircle,Pencil,Phone,ScanLine,ShoppingBag,Star,UserRound,X,type LucideIcon} from 'lucide-react'
 import CalleFranja from './calle-boricua/CalleFranja'
 import {AccountPanel} from './ConsumerControls'
 import ConsumerPhotoField from './ConsumerPhotoField'
@@ -11,7 +11,9 @@ import {marketplaceRequest,type ConsumerProfile} from './marketplace-api'
 import {startVisiblePolling} from './visible-polling'
 import {confirmAction} from './confirmation'
 import './consumer-account.css'
+import './pay-page.css'
 
+const ScanToPay=lazy(()=>import('./ScanToPay'))
 const BuyerReceipt=lazy(()=>import('./BuyerReceipt'))
 type Lang='es'|'en'
 type Names={name:string;nameEs?:string;nameEn?:string}
@@ -178,6 +180,7 @@ export function AccountFrame({show,home,view,lang,profile,unread,children}:{show
 }
 export function AccountHome({lang,pendingReviews,points,...data}:{lang:Lang;pendingReviews:number|null;points:Points[]|null}&CustomerActivity){
  const es=lang==='es',t=(a:string,b:string)=>es?a:b,receipt=useReceipt(lang),{activity}=data
+ const [scan,setScan]=useState(false)
  const next=activity?.upcoming.slice(0,2)||[],count=(kind:Entry['kind'])=>activity?.upcoming.filter(entry=>entry.kind===kind).length||0
  const bookings=count('booking'),orders=count('order')
  const tiles:[string,LucideIcon,string,string][]=[
@@ -187,6 +190,8 @@ export function AccountHome({lang,pendingReviews,points,...data}:{lang:Lang;pend
   ['resenas',Star,t('Mis reseñas','My reviews'),pendingReviews===null?'':pendingReviews?`${pendingReviews} ${t('por escribir','to write')}`:t('Al día','All done')]]
  return <>
   {receipt.view}
+  <button type="button" className="mac-orange scan-open" aria-haspopup="dialog" onClick={()=>setScan(true)}><ScanLine size={24} aria-hidden="true"/>{t('Escanear y pagar','Scan and pay')}</button>
+  {scan&&<Suspense fallback={null}><ScanToPay lang={lang} onClose={()=>setScan(false)}/></Suspense>}
   {(data.failed||!activity||next.length>0)&&<section aria-label={t('Lo próximo','Coming up')}><h2 className="mac-title">{t('Lo próximo','Coming up')}{activity&&activity.upcoming.length>1&&<a href="#actividad">{t('Ver todo','View all')} <ChevronRight size={17} aria-hidden="true"/></a>}</h2>
    {data.failed?<Failed es={es} again={data.reload}/>:!activity?<Loading es={es}/>:<div className="mac-next">{next.map(entry=><EntryCard key={entry.id} entry={entry} lang={lang} home onReceipt={receipt.open}/>)}</div>}</section>}
   <h2 className="mac-title">{t('Mi actividad','My activity')}</h2>

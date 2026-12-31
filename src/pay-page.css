@@ -1,0 +1,40 @@
+.pay-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;max-width:520px;margin-inline:auto;padding:calc(10px + env(safe-area-inset-top)) 12px 6px}
+.mk-root .pay-header h1{margin:0;font-size:1.25rem;line-height:1.3;font-weight:750;text-align:center}
+.mk-root .pay-header :is(a,button){display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:inherit;font:inherit;font-size:.9375rem;font-weight:700;cursor:pointer}
+.pay-main{display:grid;gap:14px;box-sizing:border-box;max-width:520px;margin-inline:auto;padding:6px 16px calc(32px + env(safe-area-inset-bottom))}
+.pay-page .mac-orange{min-height:52px;font-size:1rem}
+.mk-root .pay-other{min-height:52px;border:1px solid var(--mk-line);border-radius:16px;background:var(--mk-surface);color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.mk-root .pay-page :disabled,.mk-root.pay-page :disabled{opacity:.7;cursor:default}
+.pay-page :is(a,button,input):focus-visible{outline:3px solid var(--mk-focus);outline-offset:2px}
+.pay-sale,.pay-who,.pay-form{display:grid;gap:12px;padding:14px}
+.pay-business{display:flex;align-items:center;gap:12px;min-width:0}
+.pay-business>div{min-width:0}
+.pay-business .mac-picture{width:72px;height:72px}
+.mk-root .pay-page h2,.mk-root.pay-page h2{margin:0;font-size:1.0625rem;line-height:1.3;overflow-wrap:anywhere}
+.mk-root.pay-page p{margin:0;color:var(--mk-muted);font-size:.9375rem;line-height:1.45;overflow-wrap:anywhere}
+.pay-sale dl{display:grid;gap:10px;margin:0}
+.pay-sale dl>div{display:flex;justify-content:space-between;gap:16px}
+.pay-sale dt{min-width:0;overflow-wrap:anywhere}
+.pay-sale dd{flex:none;margin:0;font-variant-numeric:tabular-nums}
+.pay-sale .pay-total{padding-top:12px;border-top:1px solid var(--mk-line);font-size:1.0625rem;font-weight:750}
+.pay-sale .pay-now{font-weight:750}
+.pay-form label{display:grid;gap:6px;font-weight:650}
+.mk-root .pay-form input{box-sizing:border-box;width:100%;min-height:48px;padding:0 12px;border:1px solid var(--mk-control);border-radius:12px;background:var(--mk-canvas);color:inherit;font:inherit;font-size:1rem;font-weight:400}
+.pay-form p a{display:inline-flex;align-items:center;min-height:44px;color:var(--ca-icon);font-weight:700}
+.pay-done{display:grid;justify-items:center;gap:8px;padding:28px 16px 32px;text-align:center}
+.pay-done>span{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:#1b8545;color:#fff}
+.pay-done strong{font-size:2rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.mk-root.pay-page .pay-done .pay-rest{padding:8px 14px;border-radius:12px;background:#ffe8cf;color:#7a3a00;font-weight:700}
+.pay-rows .cc-row>span{display:grid;flex:1;min-width:0}
+.pay-rows .cc-row b{font-weight:700}
+.pay-rows .cc-row small{color:var(--mk-muted);font-weight:400}
+.mk-root.pay-page .pay-error{padding:12px 14px;border-radius:14px;background:#fde4e1;color:#8c1d13;font-weight:650}
+
+.mk-root .scan-open{gap:10px;width:100%;min-height:58px;margin-bottom:4px;border-radius:18px;font-size:1.0625rem}
+.scan-dialog{box-sizing:border-box;width:min(100vw - 24px,440px);max-height:calc(100dvh - 24px)}
+.scan-view{position:relative;overflow:hidden;aspect-ratio:1;border-radius:18px;background:#0b1220}
+.scan-view video{display:block;width:100%;height:100%;object-fit:cover}
+.scan-view::after{content:"";position:absolute;inset:16%;border:3px solid #ffb35c;border-radius:20px;pointer-events:none}
+.mk-root .scan-dialog>p{margin:12px 0 0}
+/* A computer is not carried to the register. */
+@media(min-width:850px) and (pointer:fine){.mk-root .scan-open{display:none}.scan-open+section>.mac-title{margin-top:0}}

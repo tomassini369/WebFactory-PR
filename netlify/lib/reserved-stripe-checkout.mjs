@@ -45,13 +45,19 @@ export async function createReservedStripeCheckout(site,record,params,{requestUr
       const write=await store.setJSON(key,record,{onlyIfNew:true});
       if(!write.modified)throw fail('Checkout changed. Try again.');
     }
-    await reserve(site.siteId,record.transactionId,record.items);
-    // Persist parameters and key before Stripe. A timeout may mean a session exists.
-    const session=await (client||stripeClient()).checkout.sessions.create(record.checkoutParameters,{stripeAccount:record.stripeAccountId,idempotencyKey:`reserved-checkout-${site.siteId}-${record.transactionId}`});
-    if(!session.id||!session.url)throw fail('Checkout response requires review.',503);
-    record={...record,stripeSessionId:session.id,checkoutUrl:session.url,status:'payment_pending',checkoutExpiresAt:new Date(session.expires_at*1000).toISOString(),updatedAt:new Date().toISOString()};
-    await store.setJSON(key,record);
-    await store.setJSON(commerceKey(site.siteId,'orders',record.transactionId),record);
-    return record;
+    return startReservedSession(site,record,{store,client,reserve});
   });
+}
+/** Runs inside the store lock, on a sale already saved with its parameters. */
+export async function startReservedSession(site,record,{store,client,reserve=reserveInventory,undo}){
+  const key=commerceKey(site.siteId,'transactions',record.transactionId);
+  try{await reserve(site.siteId,record.transactionId,record.items);}catch(error){await undo?.();throw error;}
+  // Persist parameters and key before Stripe. A timeout may mean a session exists.
+  const session=await (client||stripeClient()).checkout.sessions.create(record.checkoutParameters,{stripeAccount:record.stripeAccountId,idempotencyKey:`reserved-checkout-${site.siteId}-${record.transactionId}`});
+  if(!session.id||!session.url)throw fail('Checkout response requires review.',503);
+  // The code on the screen stays on the WebFactory page; only the buyer receives the card page with their email.
+  record={...record,stripeSessionId:session.id,...(record.payLinkHash?{cardUrl:session.url}:{checkoutUrl:session.url}),status:'payment_pending',checkoutExpiresAt:new Date(session.expires_at*1000).toISOString(),updatedAt:new Date().toISOString()};
+  await store.setJSON(key,record);
+  await store.setJSON(commerceKey(site.siteId,'orders',record.transactionId),record);
+  return record;
 }

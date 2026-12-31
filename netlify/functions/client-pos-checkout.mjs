@@ -6,6 +6,7 @@ import {assertPosLocation} from "../lib/commercial-access.mjs";
 import { requirePosAdjustments, saleProfessional } from '../lib/pos-permissions.mjs';
 import { requireCashierPos } from '../lib/pos-operations.mjs';
 import { clientCommerceStore } from '../lib/client-store.mjs';
+import { buyerWritesLater, openPayLink } from '../lib/pay-link.mjs';
 import { createReservedStripeCheckout } from '../lib/reserved-stripe-checkout.mjs';
 import { assertSameOrigin, errorResponse, requireSiteCapability } from "../lib/client-auth.mjs";
 import { cleanText, validEmail } from "../lib/platform-utils.mjs";
@@ -38,7 +39,8 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
       email:cleanText(payload.customer?.email,320).toLowerCase(),
       phone:cleanText(payload.customer?.phone,80),
     };
-    if(!customer.name||!validEmail(customer.email))throw Object.assign(new Error("Customer name and valid email are required for remote card payment."),{status:400});
+    const later=buyerWritesLater(customer);
+    if(!later&&(!customer.name||!validEmail(customer.email)))throw Object.assign(new Error("Customer name and valid email are required for remote card payment."),{status:400});
 
     const ids=new Set();
     for(const entry of requested){const quantity=Number(entry.quantity??1);if(!entry.id||ids.has(entry.id)||!Number.isSafeInteger(quantity)||quantity<1||quantity>100)throw Object.assign(new Error('Use unique items and whole quantities.'),{status:400});ids.add(entry.id);}
@@ -78,7 +80,7 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
 
     const params=new URLSearchParams();
     params.set("mode","payment");
-    params.set("customer_email",customer.email);
+    if(!later)params.set("customer_email",customer.email);
     params.set("client_reference_id",transactionId);
     params.set("metadata[flow]","webfactory_client_commerce");
     params.set("metadata[site_id]",site.siteId);
@@ -97,7 +99,7 @@ export function createPosCheckoutHandler({ authorize = requireSiteCapability, ge
       ...saleDiscount.record,...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
     };
     await saleDiscount.hold({subtotal,customer,transactionId});
-    const checkout=await createReservedStripeCheckout(site,record,params,{requestUrl:req.url,store:getStore(),buyerReceiptReturn:true});
+    const checkout=later?await openPayLink(site,record,params,{requestUrl:req.url,store:getStore()}):await createReservedStripeCheckout(site,record,params,{requestUrl:req.url,store:getStore(),buyerReceiptReturn:true});
     return Response.json({ok:true,transactionId,checkoutUrl:checkout.checkoutUrl},{headers:{'Cache-Control':'no-store'}});
   }catch(error){return errorResponse(error);}
 }; }

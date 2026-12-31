@@ -16,6 +16,7 @@ import {updatePublicPageMetadata} from './public-page-metadata'
 import './public-route-loading.css'
 import {usePortalNavigation} from './portal-navigation'
 import { Suspense, lazy, useEffect, type ReactNode } from 'react'
+const PayPage = lazy(() => import('./PayPage'))
 const HomePage = lazy(() => import('./HomePage'))
 const MarketplacePage = lazy(() => import('./MarketplacePage'))
 const ConsumerPage = lazy(() => import('./ConsumerPage'))
@@ -86,6 +87,7 @@ function App(){
   const refundRoute = /^\/refund-policy\/?$/.test(pathname)
 
   if (/^\/kiosk-receipt\/?$/.test(pathname)) return <RouteView><KioskMobileReceipt lang={lang} setLang={setLang}/></RouteView>
+  if (/^\/pagar\/?$/.test(pathname)) return <RouteView><PayPage lang={lang} setLang={setLang}/></RouteView>
   if (/^\/kiosk\/?$/.test(pathname)) return <RouteView><Kiosk allowFullscreen lang={lang} setLang={setLang} pairing={kioskPairing}/></RouteView>
   if (/^\/customer-display\/?$/.test(pathname)) return <RouteView><CustomerDisplay allowFullscreen lang={lang} setLang={setLang} pairing={displayPairing}/></RouteView>
   if (GlissePreview && /^\/glisse-preview\/?$/.test(pathname)) return <RouteView><GlissePreview/></RouteView>

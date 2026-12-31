@@ -14,6 +14,11 @@ export async function cancelPendingCheckout(site,id,{authorize,requestUrl,kind='
   if(!row||row.siteId!==site.siteId||row.transactionId!==id||row.kind!==kind)throw fail('Transaction unavailable.',404);
   await authorize(row);
   if(row.cancelledByCustomerAt&&row.paymentStatus==='cancelled'){if(kind==='order')await store.setJSON(commerceKey(site.siteId,'orders',id),row);return row;}
+  if(row.status==='awaiting_buyer'&&row.paymentStatus==='pending'){
+   // Nobody confirmed it yet, so there is no card page to close and no stock to give back.
+   const now=new Date().toISOString();row={...row,paymentStatus:'cancelled',status:'cancelled',checkoutUrl:'',cancelledByCustomerAt:now,updatedAt:now};
+   await store.setJSON(key,row);return row;
+  }
   if(row.inventoryAppliedAt||!['pending','expired'].includes(row.paymentStatus)||!row.stripeSessionId||!row.stripeAccountId)throw fail('Payment requires verification; it cannot be cancelled here. / Este pago requiere verificación.');
   assertStripeWriteAllowed({requestUrl});
   const stripe=client||stripeClient(),options={stripeAccount:row.stripeAccountId};
@@ -23,7 +28,7 @@ export async function cancelPendingCheckout(site,id,{authorize,requestUrl,kind='
   if(session.status==='open')session=await stripe.checkout.sessions.expire(session.id,{},options);
   if(!matches(session)||session.status!=='expired')throw fail('Payment is processing or completed. Cancellation unavailable.');
   if(row.inventoryReservationRequired)await release(site.siteId,id);
-  const now=new Date().toISOString();row={...row,paymentStatus:'cancelled',status:'cancelled',checkoutUrl:'',cancelledByCustomerAt:now,updatedAt:now};
+  const now=new Date().toISOString();row={...row,paymentStatus:'cancelled',status:'cancelled',checkoutUrl:'',cardUrl:'',cancelledByCustomerAt:now,updatedAt:now};
   await store.setJSON(key,row);
   if(kind==='order')await store.setJSON(commerceKey(site.siteId,'orders',id),row);
   else if(row.holdId)await store.delete(commerceKey(site.siteId,'holds',row.holdId));

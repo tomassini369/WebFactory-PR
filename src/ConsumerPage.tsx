@@ -21,6 +21,7 @@ import {getSettings} from '@netlify/identity'
 import {ArrowLeft,Bookmark,LogOut,Store,UserRound} from 'lucide-react'
 import {MfaGate} from './MfaAccess'
 import {usePortalSession} from './portal-session'
+import {takeSale} from './pay-link'
 import {login,logout,requestPasswordRecovery} from './portal-auth'
 import {readRememberedEmail,rememberEmail} from './remembered-email'
 import MarketplaceHeader,{MarketplaceSignOut,RememberEmailSwitch} from './MarketplaceHeader'
@@ -61,6 +62,8 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  const [resolvedUser,setResolvedUser]=useState('')
  const profile=resolvedUser===user?.id?storedProfile:null
  const profileReady=Boolean(profile&&!profile.needsAcceptance&&!profile.restricted)
+ // Whoever signed in to pay a sale goes back to it.
+ useEffect(()=>{if(!profileReady)return;const sale=takeSale();if(sale)location.replace(sale)},[profileReady])
  const checkingProfile=Boolean(user&&(loading||resolvedUser!==user.id))
  const view=useConsumerView()
  const [alerts,setAlerts]=useState(false),home=profileReady&&view==='mi-perfil'

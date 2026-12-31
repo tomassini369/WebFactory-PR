@@ -15,6 +15,7 @@ import { createCheckoutAttemptHandler } from '../lib/checkout-attempt.mjs';
 import { issueBuyerReceiptAccess } from '../lib/buyer-receipt-access.mjs';
 import { availableInventory } from '../lib/inventory-availability.mjs';
 import { createInPersonOrder } from '../lib/in-person-orders.mjs';
+import { buyerWritesLater, openPayLink } from '../lib/pay-link.mjs';
 import { createReservedStripeCheckout, stripeClient, checkoutParameters } from '../lib/reserved-stripe-checkout.mjs';
 import { syncBookingCalendar } from "../lib/booking-calendar.mjs";
 import { sendBookingConfirmationEmails } from "../lib/client-notifications.mjs";
@@ -90,7 +91,8 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       phone: cleanText(payload.customer?.phone, 80),
       reviewOptIn: payload.customer?.reviewOptIn === true,
     };
-    if (!customer.name || !validEmail(customer.email)) throw Object.assign(new Error("Customer name and a valid email are required."), { status: 400 });
+    const later = kiosk && kioskQr && !payload.booking && !balanceBooking && payload.paymentProvider === 'stripe' && buyerWritesLater(customer);
+    if (!later && (!customer.name || !validEmail(customer.email))) throw Object.assign(new Error("Customer name and a valid email are required."), { status: 400 });
 
     const lang = payload.lang === "es" ? "es" : "en";
     const transactionId = series?.transactionId || `txn_${crypto.randomUUID()}`;
@@ -263,8 +265,8 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       return Response.json({ ok: true, calendarUrl:record.customerCalendarInviteRequested ? "" : bookingCalendarUrl(record), calendarInvitationStatus:record.customerCalendarInviteRequested ? (record.customerCalendarInviteStatus === "sent" ? "sent" : "pending") : "none", manageUrl:bookingManageUrl(record), paymentRequired: false, transactionId, status: record.status, calendarSyncStatus: record.calendarSyncStatus, ...(trackingToken ? { trackingUrl: `${publicBaseUrl()}/track/${trackingToken}` } : {}) });
     }
 
-    const receiptAccess = await issueBuyerReceiptAccess(site.siteId, transactionId);
-    record.buyerReceiptHash = receiptAccess.hash;
+    const receiptAccess = later ? { token: '' } : await issueBuyerReceiptAccess(site.siteId, transactionId);
+    if (receiptAccess.hash) record.buyerReceiptHash = receiptAccess.hash;
     const receiptReturn = `receipt=${encodeURIComponent(receiptAccess.token)}`;
     const returns = clientCheckoutReturn({ slug: site.slug, kiosk, kioskQr, requestUrl: req.url, receiptReturn, trackingToken });
     if(payload.paymentProvider === "ath_movil") {
@@ -303,7 +305,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
 
     if(kind==='order'&&!balanceBooking){
       record.stripeAccountId=accountId;
-      const checkout=await createReservedStripeCheckout(site,record,params,{requestUrl:req.url});
+      const checkout=later?await openPayLink(site,record,params,{requestUrl:req.url}):await createReservedStripeCheckout(site,record,params,{requestUrl:req.url});
       return Response.json({ok:true,paymentRequired:true,checkoutUrl:checkout.checkoutUrl,transactionId},{headers:{'Cache-Control':'no-store'}});
     }
     if(balanceBooking){

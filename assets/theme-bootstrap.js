@@ -9,7 +9,7 @@ try {
 window.wfAppearance = (function () {
   const memory = new Map();
   function settings(path, now) {
-    if (path === '/' || /^\/(?:cuenta|negocios\/[^/]+)\/?$/.test(path)) {
+    if (path === '/' || /^\/(?:cuenta|pagar|negocios\/[^/]+)\/?$/.test(path)) {
       const hour = now.getHours();
       const light = hour >= 6 && hour < 19;
       // Next local boundary identifies this period, including nights across midnight.
