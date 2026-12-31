@@ -19,7 +19,7 @@ type Lang='es'|'en'
 type Names={name:string;nameEs?:string;nameEn?:string}
 type Entry={
  id:string;kind:'booking'|'order'|'waitlist';upcoming:boolean;status:string;title:{es:string;en:string};at:string;until?:string;timeZone:string;image:string
- business:Names&{slug:string;open:boolean};location:{name:string;address:string;mapsUrl:string}|null
+ business:Names&{slug:string;open:boolean};location:{name:string;address:string;mapsUrl:string;point?:{lat:number;lng:number}}|null
  itemId?:string;professional?:string;manageUrl?:string;canChange?:boolean;total?:number;paymentStatus?:string;receipt?:boolean;balance?:boolean;count?:number
  track?:{steps:string[];at:number;method:string;trackingUrl?:string}
 }

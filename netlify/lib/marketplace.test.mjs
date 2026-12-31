@@ -274,3 +274,17 @@ test('builder and partial Factory proposals retain mobile coverage',()=>{
  assert.equal(result.business.serviceMode,'mobile')
  assert.deepEqual(sanitizeFactoryProposal({business},{partial:true}).business.serviceMunicipalities,['Ponce'])
 })
+
+test('a business pin reaches the public page and the directory, never a hidden address',()=>{
+ const pin={lat:18.47,lng:-66.72},base={...site(),features:{maps:true}};
+ const save=(value,current=base)=>({...current,business:normalizeClientSection(current,'business',value)});
+ let shop=save({address:'Arecibo, PR',mapsUrl:'https://maps.google.com/?q=18.2,-65.4',point:pin,locations:[{id:'a',name:'Main',address:'Arecibo, PR',mapsUrl:'',point:pin},{id:'b',name:'Other',address:'Arecibo, PR',mapsUrl:'',point:{lat:40,lng:-74}}]});
+ assert.deepEqual(publicClientSite(shop).business.point,pin);
+ assert.deepEqual(directoryEntry(shop).locations.map(l=>l.point),[pin,undefined]);
+ // A partial edit leaves the pin; null removes it.
+ assert.deepEqual(save({phone:'787-555-0100'},shop).business.point,pin);
+ assert.equal(publicClientSite(save({point:null},shop)).business.point,undefined);
+ assert.deepEqual(directoryEntry(save({locations:[],address:'',mapsUrl:''},shop)).locations[0].point,pin);
+ shop=save({serviceMode:'mobile',serviceMunicipalities:['Ponce']},shop);
+ assert.doesNotMatch(JSON.stringify(publicClientSite(shop)),/18\.47/);
+});

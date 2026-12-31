@@ -1,3 +1,4 @@
+import { placedPoint, pointMapsUrl } from '../../shared/public-business-point.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import { renderReceiptBlock } from "./receipt-email-template.mjs";
 import { bookingKioskPin } from "./kiosk-bookings.mjs";
@@ -22,7 +23,7 @@ export function bookingDetails(site, record) {
     time:`${start.toLocaleTimeString(locale,{timeZone,hour:"numeric",minute:"2-digit"})} – ${end.toLocaleTimeString(locale,{timeZone,hour:"numeric",minute:"2-digit"})}`,
     employee:record.employeeId===teamBookingId ? site.business?.name || "" : (site.employees || []).find(item=>item.id === record.employeeId)?.name || "",
     address, phone:location?.phone || site.business?.phone || "", email:site.business?.email || "",
-    maps:safeWebUrl(location?.mapsUrl || site.business?.mapsUrl) || (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : ""),
+    maps:safeWebUrl(location?.mapsUrl) || pointMapsUrl(placedPoint(location?.point)) || safeWebUrl(site.business?.mapsUrl) || (location ? "" : pointMapsUrl(placedPoint(site.business?.point))) || (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : ""),
     website:`${publicBaseUrl()}/sites/${encodeURIComponent(site.slug || "")}`,
     reference:record.bookingCode || record.transactionId,
     price:new Intl.NumberFormat(locale,{style:"currency",currency:"USD"}).format(Number(record.amountTotal || 0)/100),

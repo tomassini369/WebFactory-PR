@@ -37,10 +37,10 @@ const views=new WeakMap(),view=site=>{if(!views.has(site))views.set(site,publicC
 /** One booking, order or waiting-list request as its own customer may see it. */
 export function presentActivity(site,row,{id,group,now}){
   const shown=view(site),{business}=shown,first=row.items?.[0],item=(site.catalog||[]).find(entry=>entry.id===(row.serviceId||first?.id));
-  const place=(business.locations||[]).find(entry=>entry.id===row.locationId)||(business.address||business.mapsUrl?{name:'',address:business.address,mapsUrl:business.mapsUrl}:null);
+  const place=(business.locations||[]).find(entry=>entry.id===row.locationId)||(business.address||business.mapsUrl||business.point?{name:'',address:business.address,mapsUrl:business.mapsUrl,point:business.point}:null);
   const image=shown.catalog?.find(entry=>entry.id===item?.id)?.imageUrl||business.logoUrl||business.heroUrl||'';
   const base={id,siteId:site.siteId,business:{name:business.name||business.nameEs||business.nameEn,nameEs:business.nameEs,nameEn:business.nameEn,slug:site.slug,open:discoverableSite(site)},
-    ...(item?.active!==false&&item?.id?{itemId:item.id}:{}),image,timeZone:site.settings?.timezone||'America/Puerto_Rico',location:place?{name:place.name||'',address:place.address||'',mapsUrl:place.mapsUrl||''}:null,createdAt:row.createdAt||''};
+    ...(item?.active!==false&&item?.id?{itemId:item.id}:{}),image,timeZone:site.settings?.timezone||'America/Puerto_Rico',location:place?{name:place.name||'',address:place.address||'',mapsUrl:place.mapsUrl||'',...(place.point?{point:place.point}:{})}:null,createdAt:row.createdAt||''};
   const title={es:item?.nameEs||item?.name||first?.name||'',en:item?.nameEn||item?.name||first?.name||''};
   if(group==='waitlist'){
     if(!['waiting','invited'].includes(row.status)||!(Date.parse(row.expiresAt)>now))return null;

@@ -100,8 +100,10 @@ test('external advertiser uses own identity, accepted offer and verified sandbox
  await profiles.setJSON(consumerKey(actor.id),active);
  assert.equal((await handler(request({...apply,municipality:"Unknown"}))).status,400);
  assert.equal((await handler(request({...apply,category:"Unknown"}))).status,400);
- assert.equal((await handler(request(apply))).status,200);
+ for(const publicLocation of [{address:'',mapsUrl:'https://evil.invalid/maps'},{address:'',mapsUrl:'',point:{lat:40,lng:-74}}])assert.equal((await handler(request({...apply,publicLocation}))).status,400);
+ assert.equal((await handler(request({...apply,publicLocation:{address:'',mapsUrl:'https://maps.app.goo.gl/abc',point:{lat:18.47,lng:-66.72}}}))).status,200);
  const row=await db.get(adKey(id));
+ assert.deepEqual(row.publicLocation,{address:'',mapsUrl:'https://maps.app.goo.gl/abc',point:{lat:18.47,lng:-66.72}});
  assert.notEqual(row.siteId,'tenant-a');
  actor={...consumer,id:'second'};
  await profiles.setJSON(consumerKey(actor.id),active);

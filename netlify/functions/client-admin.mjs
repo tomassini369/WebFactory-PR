@@ -31,6 +31,7 @@ function color(value, fallback) {
   return /^#[0-9a-fA-F]{6}$/.test(result) ? result : fallback;
 }
 
+import {placedPoint} from "../../shared/public-business-point.mjs";
 import {serviceFields} from "../../shared/service-mode.mjs";
 function sanitizeBusiness(value = {}, current = {}) {
   const locations = Array.isArray(value.locations ?? current.locations)
@@ -40,6 +41,7 @@ function sanitizeBusiness(value = {}, current = {}) {
       address: cleanText(location.address, 500),
       phone: cleanText(location.phone, 80),
       mapsUrl: cleanText(location.mapsUrl, 1500),
+      ...(placedPoint(location.point) ? { point: placedPoint(location.point) } : {}),
       hours: sanitizeHours(location.hours || {}),
       active: location.active !== false,
     })).filter((location) => location.name)
@@ -61,6 +63,8 @@ function sanitizeBusiness(value = {}, current = {}) {
     email: cleanText(value.email ?? current.email, 320),
     address: cleanText(value.address ?? current.address, 500),
     mapsUrl: cleanText(value.mapsUrl ?? current.mapsUrl, 1500),
+    // Absent means unchanged; null takes the pin away.
+    ...(value.point === undefined ? {} : { point: placedPoint(value.point) }),
     locations,
     ...(value.socialLinks === undefined ? {} : {socialLinks:normalizeSocialLinks(value.socialLinks)}),
     instagram: cleanText(value.instagram ?? current.instagram, 300),

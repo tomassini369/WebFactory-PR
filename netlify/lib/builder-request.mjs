@@ -1,3 +1,4 @@
+import { placedPoint } from '../../shared/public-business-point.mjs';
 import {serviceFields} from '../../shared/service-mode.mjs'
 import {motionKeys} from '../lib/restaurant-motion.mjs'
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
@@ -151,6 +152,7 @@ export function sanitizeBuilderRequest(payload) {
       email: cleanText(b.email || customerEmail, 320),
       address: cleanText(b.address, 500),
       mapsUrl: cleanText(b.mapsUrl, 1500),
+      ...(placedPoint(b.point) ? { point: placedPoint(b.point) } : {}),
       ...(Array.isArray(b.socialLinks) ? {socialLinks:normalizeSocialLinks(b.socialLinks)} : {}),
       instagram: cleanText(b.instagram, 300),
       facebook: cleanText(b.facebook, 500),

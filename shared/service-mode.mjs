@@ -4,7 +4,7 @@ export const withoutStorefront = mode => mode==='mobile'||mode==='online'
 export function serviceModeOf(b={}){
   if(['mobile','online','hybrid','local'].includes(b.serviceMode))return b.serviceMode
   if(!b.serviceMunicipalities?.length)return 'local'
-  return b.address||b.mapsUrl||b.locations?.some(l=>l.active!==false)?'hybrid':'mobile'
+  return b.address||b.mapsUrl||b.point||b.locations?.some(l=>l.active!==false)?'hybrid':'mobile'
 }
 
 // An omitted field in a partial portal edit must never change the existing visibility.

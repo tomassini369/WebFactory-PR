@@ -1,6 +1,6 @@
 import {serviceModeOf,withoutStorefront} from '../../shared/service-mode.mjs'
 import {BUSINESS_WEEK,daySchedule,isBusinessTime} from '../../shared/business-hours.mjs';
-import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
+import {placePoint} from '../../shared/public-business-point.mjs';
 import {audienceDay} from './marketplace-audience.mjs';
 import {normalizeConsumerPhone} from './consumer-contact.mjs';
 import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
@@ -40,8 +40,8 @@ export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
  const serviceMode=serviceModeOf(site.business)
- const sourceLocations=withoutStorefront(serviceMode)?[]:b.locations.length?b.locations:(b.mapsUrl||b.address)?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl}]:[];
- const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=publicBusinessPoint(mapsUrl);return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,hours:directoryHours(pub.hours,l.hours),...(point?{point}:{})}});
+ const sourceLocations=withoutStorefront(serviceMode)?[]:b.locations.length?b.locations:(b.mapsUrl||b.address||b.point)?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl,point:b.point}]:[];
+ const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=placePoint({point:l.point,mapsUrl});return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,hours:directoryHours(pub.hours,l.hours),...(point?{point}:{})}});
  const mainTowns=addressTowns(b.address);
  const towns=municipalities.filter(town=>locations.some(l=>l.municipalities.includes(town))||mainTowns.includes(town));
  const category=categoryFor(site);

@@ -1,3 +1,5 @@
+import type {MapPoint} from '../shared/navigation-destinations.mjs'
+import {PlacePin} from './LocationConfirmation'
 import {ServiceCoverage} from './ServiceCoverage'
 import {missingServiceArea,withoutStorefront} from '../shared/service-mode.mjs'
 import {slots,names,type Layers} from './RestaurantMotion'
@@ -117,6 +119,7 @@ export type BuilderState = {
     internationalService?:boolean
     address?: string
     mapsUrl: string
+    point?: MapPoint|null
     instagram: string
     facebook: string
     x: string
@@ -412,7 +415,7 @@ function Preview({state,device,lang}:{state:BuilderState;device:Device;lang:Lang
   const editing=useContext(EditingContext)
   const previewSite: StorefrontSite = {
     siteId:'builder-preview',slug:state.business.slug || 'preview',
-    business:{...state.business,...(withoutStorefront(state.business.serviceMode)?{address:'',mapsUrl:''}:{}),logoUrl:state.business.logo,heroUrl:state.business.hero,galleryUrls:state.business.gallery},
+    business:{...state.business,...(withoutStorefront(state.business.serviceMode)?{address:'',mapsUrl:'',point:null}:{}),logoUrl:state.business.logo,heroUrl:state.business.hero,galleryUrls:state.business.gallery},
     design:state.design,features:state.features,music:state.music,
     catalog:state.catalog.map(item=>({...item,imageUrl:item.image||'',inventory:null})),employees:state.team,
     hours:state.hours,paymentRules:state.payments,settings:{locale:lang,timezone:editing?.timezone||'America/Puerto_Rico',teamBookingEnabled:editing?.teamBookingEnabled},
@@ -439,7 +442,7 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
   const uploadBusy=Boolean(useContext(PendingUploadsContext)?.busy)
   const uploadingLogo=uploadingLocal||uploadBusy
   const [uploadError,setUploadError] = useState('')
-  const [optionalOpen,setOptionalOpen] = useState(()=>Boolean(state.business.socialLinks?.length||state.business.instagram||state.business.facebook||state.business.x||state.business.mapsUrl||state.business.logoAssetKey||state.business.heroAssetKey||state.business.galleryAssets?.length))
+  const [optionalOpen,setOptionalOpen] = useState(()=>Boolean(state.business.socialLinks?.length||state.business.instagram||state.business.facebook||state.business.x||state.business.mapsUrl||state.business.point||state.business.logoAssetKey||state.business.heroAssetKey||state.business.galleryAssets?.length))
   const setBusiness = <K extends keyof BuilderState['business']>(key:K, value:BuilderState['business'][K]) =>
     setState((current)=>({...current,business:{...current.business,[key]:value}}))
 
@@ -560,6 +563,7 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
             : (lang==='es'?'Abre Google Maps → Compartir → Copiar enlace y pégalo aquí':'Open Google Maps → Share → Copy link and paste it here')}
         </small>
       </label>
+      <PlacePin lang={lang} address={state.business.address} mapsUrl={state.business.mapsUrl} point={state.business.point} onChange={point=>setState(current=>({...current,business:{...current.business,point}}))}/>
       </>}
       <label className="wf-upload">
         <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir logo del cliente':'Upload customer logo'} onUpload={uploadLogo} />

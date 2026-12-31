@@ -1,4 +1,4 @@
-import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
+import {placedPoint,safeMapsUrl} from '../../shared/public-business-point.mjs';
 import {isLayoutPreview,pilotConsumer,publicPilot} from '../lib/preview-pilot-feed.mjs';
 import {municipalities,marketplaceCategories} from '../../src/marketplace-model.ts';
 import crypto from 'node:crypto';
@@ -70,9 +70,10 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
   if(external&&input.publicLocation!==undefined){
    const address=typeof input.publicLocation?.address==='string'&&input.publicLocation.address.trim()?adText(input.publicLocation.address,3,350):'';
    const link=typeof input.publicLocation?.mapsUrl==='string'?input.publicLocation.mapsUrl.trim():'';
-   const point=link?publicBusinessPoint(link):null;
-   if(link&&!point)throw adFail('Use a Google Maps link with explicit Puerto Rico coordinates. / Usa un enlace de Google Maps con coordenadas explícitas de Puerto Rico.');
-   if(address||point)row.publicLocation={address,mapsUrl:point?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point.lat+','+point.lng):''};
+   const mapsUrl=link.length<=1500?safeMapsUrl(link):'',point=placedPoint(input.publicLocation?.point);
+   if(link&&!mapsUrl)throw adFail('Use a Google Maps link. / Usa un enlace de Google Maps.');
+   if(input.publicLocation?.point&&!point)throw adFail('Place the pin inside Puerto Rico. / Coloca el pin dentro de Puerto Rico.');
+   if(address||point||mapsUrl)row.publicLocation={address,mapsUrl,...(point?{point}:{})};
   }
   if(input.destination){
    let target;try{target=new URL(input.destination)}catch{throw adFail('Invalid destination.')}

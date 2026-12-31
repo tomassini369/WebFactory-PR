@@ -1,3 +1,4 @@
+import { placedPoint } from '../../shared/public-business-point.mjs';
 import {withoutStorefront} from '../../shared/service-mode.mjs'
 import {storefrontFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {publicCarousels,eligibleMembers} from '../../shared/page-carousels.mjs';
@@ -185,7 +186,8 @@ export function publicClientSite(site) {
       email: site.business?.email || "",
       address: hideLocation?"":site.business?.address || "",
       mapsUrl: hideLocation?"":site.business?.mapsUrl || "",
-      locations: (site.business?.locations || []).filter((location) => location.active !== false).map((location) => ({ id: location.id, name: location.name, address: hideLocation?"":location.address, phone: location.phone, mapsUrl: hideLocation?"":location.mapsUrl, hours: location.hours || {} })),
+      ...(!hideLocation && placedPoint(site.business?.point) ? { point: placedPoint(site.business.point) } : {}),
+      locations: (site.business?.locations || []).filter((location) => location.active !== false).map((location) => ({ id: location.id, name: location.name, address: hideLocation?"":location.address, phone: location.phone, mapsUrl: hideLocation?"":location.mapsUrl, ...(!hideLocation && placedPoint(location.point) ? { point: placedPoint(location.point) } : {}), hours: location.hours || {} })),
       ...(Array.isArray(site.business?.socialLinks) ? {socialLinks:normalizeSocialLinks(site.business.socialLinks)} : {}),
       instagram: site.business?.instagram || "",
       facebook: site.business?.facebook || "",
