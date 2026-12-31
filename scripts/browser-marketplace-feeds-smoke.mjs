@@ -96,6 +96,7 @@ try{
   assert.equal(await page.evaluate(()=>Boolean(document.elementFromPoint(innerWidth/2,innerHeight-8)?.closest('.mk-bottom-nav'))),false,'The bar is not on top of the full screen')
   const back=full.getByRole('button',{name:t('Volver al feed','Back to feed')});const arrow=await back.boundingBox();assert(arrow.width>=44&&arrow.height>=44&&arrow.x<40&&arrow.y<60)
   assert.equal(await first.locator('.mp-slide[data-active] img').evaluate(e=>getComputedStyle(e).objectFit),'contain','Full screen shows the whole photo')
+  assert.equal(await first.evaluate(e=>getComputedStyle(e).scrollSnapStop),'always','A quick swipe stops at the next publication')
   await shot('negocios-completa')
   await back.click();await full.waitFor({state:'detached'});await settle()
   const near=async slug=>{const a=await main.boundingBox(),b=await reel(slug).boundingBox();assert(Math.abs(a.y-b.y)<2,'Back on the same publication '+slug)}
