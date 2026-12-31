@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {changeRegister,closingView,registerView} from '../shared/cash-register.mjs'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,posPart} from './qa-workspace-navigation.mjs'
 
 // A full shift: open, move cash, close and review it. Fixtures only; never contacts live endpoints.
 const port=Number(process.env.QA_PORT||5249),shots=process.env.QA_SHOTS,zone='America/Puerto_Rico'
@@ -43,7 +43,7 @@ try {
    await route.fulfill({status,json})
   })
   await page.goto(`http://127.0.0.1:${port}/client-admin`);await page.locator('.gd-client-dashboard').waitFor()
-  await selectPortalSection(page,'POS')
+  await selectPortalSection(page,'POS');await posPart(page,'cash')
   const cash=page.locator('.wf-cash'),button=name=>cash.getByRole('button',{name,exact:true}),amount=cash.locator('input[inputmode=decimal]')
   const shot=async name=>{if(shots)await cash.screenshot({path:`${shots}/caja-${name}-${width}-${theme}-${role}.png`})}
   const usd=cents=>new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(cents/100),clean=value=>value.replace(/\s/g,' ')

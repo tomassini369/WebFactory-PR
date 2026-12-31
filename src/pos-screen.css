@@ -1,0 +1,172 @@
+/* The POS takes the whole screen, like the chat: no page around it and no page scroll.
+   Sizes come from the screen itself (container), because the portal is zoomed on computers. */
+html:has(#pos-screen) .gd-client-work > :not(#pos-screen) { display: none !important }
+html:has(#pos-screen) .gd-client-work { min-height: 100dvh }
+html body #root #pos-screen {
+  --edge: 16px; --tap: var(--pos-tap-min, 44px);
+  position: fixed !important; z-index: 1; inset: 0; box-sizing: border-box; display: flex; flex-direction: column;
+  width: auto; max-width: none; height: auto; margin: 0 !important; border: 0 !important; border-radius: 0 !important; overflow: hidden !important;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(86px + env(safe-area-inset-bottom)) env(safe-area-inset-left) !important;
+  background: var(--sales-fill) !important; box-shadow: none !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur, 34px)) saturate(140%) !important; backdrop-filter: blur(var(--glass-blur, 34px)) saturate(140%) !important;
+}
+@media (min-width: 901px) and (min-height: 561px) { html body #root #pos-screen { padding-bottom: 0 !important; padding-left: 118px !important } }
+html body #root #pos-screen > .wf-panel-tools { display: none !important }
+html body #root #pos-screen :is(.pos-heading, .pos-catalog, .pos-details, .pos-order) {
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+#pos-screen [hidden] { display: none !important }
+
+/* Practice keeps its guide above, so the screen stays in the page. */
+html body #root .wf-training-session #pos-screen { position: relative !important; height: min(820px, 92svh); padding: 0 !important }
+
+html body #root #pos-screen .pos-heading { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 8px var(--edge) !important; border-bottom: 1px solid var(--pos-line) !important }
+html body #root #pos-screen .pos-exit { flex: none; display: grid; place-items: center; width: var(--tap); padding: 0 !important }
+html body #root #pos-screen .pos-identity { flex: 1; min-width: 0; gap: 12px; padding: 0 }
+html body #root #pos-screen .pos-identity > div { min-width: 0 }
+html body #root #pos-screen .pos-identity > img { width: 40px; height: 40px }
+html body #root #pos-screen .pos-identity h2 { margin: 0; font-size: 18px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+html body #root #pos-screen .pos-identity small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+html body #root #pos-screen .pos-identity p { display: none }
+#pos-screen .pos-heading-actions { flex: none; display: flex; gap: 8px }
+html body #root #pos-screen .pos-heading-actions button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: var(--tap); padding: 0 14px !important }
+
+#pos-screen .pos-alerts { flex: none; display: grid; gap: 8px; padding: 0 var(--edge) }
+#pos-screen .pos-alerts:not(:empty) { padding-block: 8px }
+html body #root #pos-screen .pos-alerts > * { margin: 0; padding-block: 10px }
+#pos-screen .pos-alerts .pos-pending p { margin: 4px 0 }
+#pos-screen .pos-alerts > button { justify-self: start }
+
+html body #root #pos-screen .pos-sale-layout { flex: 1 1 0; min-height: 0; display: grid; gap: 0; align-items: stretch; container: none; grid-template: "part" minmax(0, 1fr) "views" auto / minmax(0, 1fr) }
+#pos-screen { container: pos / inline-size }
+#pos-screen .pos-sale-layout > section, #pos-screen .pos-sale-layout > aside { grid-area: part; min-width: 0; min-height: 0; max-height: none; position: static }
+html body #root #pos-screen :is(.pos-catalog, .pos-details, .pos-order) { display: flex; flex-direction: column; overflow: hidden; padding: 12px var(--edge) !important }
+html body #root #pos-screen .pos-sale-layout:not([data-view=catalog]) > .pos-catalog,
+html body #root #pos-screen .pos-sale-layout:not([data-view=sale]) > .pos-order,
+html body #root #pos-screen .pos-sale-layout:not([data-view=details]) > .pos-details { display: none }
+
+#pos-screen .pos-views { grid-area: views; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 8px var(--edge) }
+html body #root #pos-screen .pos-views button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 6px; padding: 4px 8px !important; font-size: 14px !important; line-height: 1.25 }
+#pos-screen .pos-views b { font-variant-numeric: tabular-nums; font-size: 13px }
+html body #root #pos-screen .pos-views button[aria-pressed=true] { background: var(--pos-brand) !important; color: var(--pos-brand-ink) !important; border-color: var(--pos-brand) !important }
+
+/* Catalog */
+#pos-screen .pos-catalog-heading { display: none }
+html body #root #pos-screen .pos-search { flex: none; width: 100% }
+html body #root #pos-screen .pos-search input { min-height: 44px }
+html body #root #pos-screen .pos-search > svg { top: 50%; transform: translateY(-50%) !important }
+html body #root #pos-screen .pos-categories { flex: none; margin: 8px -4px; padding: 4px; scrollbar-width: none }
+html body #root #pos-screen .pos-categories button { padding: 0 14px !important }
+html body #root #pos-screen .pos-product-grid { --row-min: 148px; --row-max: 250px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); gap: 10px; padding: 2px }
+html body #root #pos-screen button.pos-product { height: 100%; min-height: 0; box-shadow: none !important }
+html body #root #pos-screen .pos-product-photo { flex: 1 1 0; min-height: 0; aspect-ratio: auto; background: var(--pos-canvas) }
+html body #root #pos-screen .pos-product-info { flex: none; gap: 2px; padding: 8px 12px }
+html body #root #pos-screen .pos-product-info > small { display: none }
+html body #root #pos-screen .pos-product-info strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 1.3 }
+html body #root #pos-screen .pos-product-info b { font-size: 15px }
+html body #root #pos-screen .pos-product-info > span { line-height: 1.3 }
+html body #root #pos-screen .wf-pager button { display: grid; place-items: center; width: var(--tap); padding: 0 !important }
+
+/* Customer and discounts */
+html body #root #pos-screen .pos-details { gap: 12px; overflow: hidden auto }
+#pos-screen .pos-details > label, #pos-screen .pos-payment label { display: grid; gap: 6px; font-size: 13px; font-weight: 600 }
+html body #root #pos-screen .pos-fields { flex: none; gap: 12px; padding: 0 }
+html body #root #pos-screen .pos-customer-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 }
+#pos-screen .pos-customer-info > :is(h3, .pos-note, .pos-points), #pos-screen .pos-customer-info > label:first-of-type { grid-column: 1 / -1 }
+#pos-screen .pos-note { margin: 0; line-height: 1.45 }
+
+/* Current sale: the products take what the total and the payment leave free. */
+html body #root #pos-screen .pos-order { gap: 10px; scroll-margin: 0; max-height: none }
+#pos-screen .pos-order > * { flex: none }
+html body #root #pos-screen .pos-order-heading { padding: 0 }
+html body #root #pos-screen .pos-order-heading h3 { margin: 0; font-size: 18px }
+#pos-screen .pos-order-heading small { display: none }
+html body #root #pos-screen .pos-order-empty { flex: 1 1 0; padding: 12px 0 }
+html body #root #pos-screen .pos-order-lines { --row-min: 62px; --row-max: 62px; flex: 1 1 0; min-height: 62px; max-height: none; display: grid; overflow: hidden auto; padding: 0 }
+html body #root #pos-screen .pos-order-lines article { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 }
+html body #root #pos-screen .pos-order-lines article > div:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; line-height: 1.25 }
+#pos-screen .pos-order-lines strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+html body #root #pos-screen .pos-quantity { flex: none; margin: 0; gap: 2px }
+html body #root #pos-screen .pos-quantity button { width: var(--tap); padding: 0 !important }
+html body #root #pos-screen .pos-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; margin: 0; padding: 10px 0 0 }
+#pos-screen .pos-totals > div { font-size: 13px }
+html body #root #pos-screen .pos-grand-total { grid-column: 1 / -1; margin: 4px 0 0; padding: 6px 0 0 }
+html body #root #pos-screen .pos-checkout-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 0 }
+#pos-screen .pos-checkout-actions:has(.pos-note) { grid-auto-flow: row }
+html body #root #pos-screen .pos-checkout-actions button { padding: 6px 12px !important; line-height: 1.25 }
+
+/* The code to pay: its own screen on phones, a centered window over the sale where there is room. */
+html body #root #pos-screen .pos-remote {
+  position: absolute; z-index: 6; inset: 0; box-sizing: border-box; display: flex; flex-flow: row wrap; align-content: safe center; align-items: center; justify-content: center; gap: 12px;
+  margin: 0; border: 0 !important; border-radius: 0 !important; outline: 0; overflow: hidden auto; overscroll-behavior: contain;
+  padding: 16px var(--edge) calc(86px + 16px + env(safe-area-inset-bottom)) !important; background: var(--sales-base) !important; color: var(--sales-ink); text-align: center;
+}
+#pos-screen .pos-remote > * { margin: 0 }
+#pos-screen .pos-remote > :is(p, strong, .ca-error) { flex: 0 0 100% }
+#pos-screen .pos-remote .kiosk-checkout-qr { order: -1; flex: 0 0 100%; margin: 0; gap: 12px; justify-items: center }
+#pos-screen .pos-remote .kiosk-checkout-qr h3 { margin: 0; font-size: 22px }
+#pos-screen .pos-remote .kiosk-checkout-qr p { margin: 0; max-width: 46ch }
+#pos-screen .pos-remote .kiosk-checkout-qr img { width: min(100%, 420px, max(170px, 38svh)); border-radius: 18px }
+html body #root #pos-screen .pos-remote > :is(button, a) { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap) }
+html body #root .wf-training-session #pos-screen .pos-remote { padding: 16px !important }
+
+/* Cash register, history and settings open over the sale and close back to it. */
+#pos-screen .pos-drawer { position: absolute; z-index: 5; inset: 0; display: flex; flex-direction: column; align-items: stretch; gap: 12px; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 12px var(--edge) calc(86px + 12px + env(safe-area-inset-bottom)); background: var(--sales-base); color: var(--sales-ink) }
+@media (min-width: 901px) and (min-height: 561px) { #pos-screen .pos-drawer { padding: 20px 28px 20px 146px } }
+.wf-training-session #pos-screen .pos-drawer { padding: 16px }
+#pos-screen .pos-drawer > * { flex: none; width: 100%; max-width: 860px; margin-inline: auto !important; box-sizing: border-box }
+html body #root #pos-screen .pos-drawer > :is(button, a), html body #root #pos-screen .pos-drawer .pos-appearance-options { width: fit-content; margin: 0 auto 0 max(0px, (100% - 860px) / 2) !important }
+html body #root #pos-screen .pos-drawer :is(button, .pos-action-link) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap) }
+html body #root #pos-screen .pos-drawer :is(.pos-shortcuts, .pos-context-actions) { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 }
+/* The register is already on its own screen. */
+html body #root #pos-screen #pos-cash > .wf-cash { margin-block: 0; box-shadow: none !important }
+html body #root #pos-screen #pos-cash > .wf-cash > .wf-panel-tools { display: none !important }
+html body #root #pos-screen .pos-operator { padding: 12px 14px !important; border-radius: 16px !important; box-shadow: none !important; max-width: 860px; -webkit-backdrop-filter: none !important; backdrop-filter: none !important }
+
+/* Tablets: the catalog stays open beside the sale or the customer. */
+@container pos (min-width: 800px) {
+  html body #root #pos-screen .pos-sale-layout { grid-template: "catalog views" auto "catalog part" minmax(0, 1fr) / minmax(0, 1fr) 380px }
+  html body #root #pos-screen .pos-sale-layout > .pos-catalog { grid-area: catalog; display: flex !important; border-right: 1px solid var(--pos-line) !important }
+  html body #root #pos-screen .pos-sale-layout[data-view=catalog] > .pos-order { display: flex }
+  html body #root #pos-screen .pos-views [data-view=catalog] { display: none }
+  html body #root #pos-screen .pos-order-lines { --row-min: 70px; --row-max: 70px }
+  html body #root #pos-screen .pos-sale-layout[data-view=catalog] .pos-views [data-view=sale] { background: var(--pos-brand) !important; color: var(--pos-brand-ink) !important; border-color: var(--pos-brand) !important }
+  html body #root #pos-screen .pos-product-grid { --row-min: 176px; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)) }
+}
+@media (min-height: 561px) {
+  @container pos (min-width: 800px) {
+    html body #root #pos-screen .pos-remote { inset: 0; margin: auto; width: min(560px, 100% - 48px); height: fit-content; max-height: calc(100% - 48px); padding: 28px !important; border-radius: 28px !important; box-shadow: 0 0 0 200vmax #0a101899, 0 24px 70px #0005 !important }
+  }
+}
+/* The customer already has the code on their screen: a small status over the sale. */
+html body #root #pos-screen .pos-remote[data-open=false] {
+  inset: auto 12px calc(152px + env(safe-area-inset-bottom)) auto; margin: 0; width: min(390px, 100% - 24px); height: auto; max-height: 60%; gap: 8px; padding: 14px !important;
+  border: 1px solid var(--pos-line) !important; border-radius: 22px !important; box-shadow: 0 12px 34px #0003 !important; font-size: 14px;
+}
+@media (min-height: 561px) { @container pos (min-width: 800px) { html body #root #pos-screen .pos-remote[data-open=false] { bottom: calc(98px + env(safe-area-inset-bottom)) } } }
+@media (min-width: 901px) and (min-height: 561px) { html body #root #pos-screen .pos-remote[data-open=false] { bottom: 16px !important } }
+@media (max-height: 560px) { html body #root #pos-screen .pos-remote[data-open=false] { bottom: 92px } }
+/* Computers: everything at once. */
+@container pos (min-width: 1240px) {
+  html body #root #pos-screen { --edge: 20px }
+  html body #root #pos-screen .pos-sale-layout { grid-template: "catalog details part" minmax(0, 1fr) / minmax(0, 1fr) 360px 390px }
+  html body #root #pos-screen .pos-views { display: none }
+  html body #root #pos-screen .pos-sale-layout > .pos-details { grid-area: details; display: flex !important; border-right: 1px solid var(--pos-line) !important }
+  html body #root #pos-screen .pos-sale-layout > .pos-order { display: flex !important }
+}
+@container pos (max-width: 620px) {
+  html body #root #pos-screen .pos-heading-actions button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  html body #root #pos-screen .pos-heading-actions button { padding: 0 !important }
+  html body #root #pos-screen .pos-identity small, html body #root #pos-screen .wf-fullscreen-action { display: none !important }
+  html body #root #pos-screen .pos-identity h2 { font-size: 16px }
+}
+/* A phone on its side is too short for whole parts: each one scrolls inside, the page never does. */
+@media (max-height: 560px) {
+  html body #root #pos-screen .pos-heading { padding-block: 3px !important }
+  html body #root #pos-screen .pos-sale-layout > :is(.pos-catalog, .pos-order) { overflow: hidden auto; padding-block: 8px !important }
+  html body #root #pos-screen .pos-product-grid { flex: none; height: 158px }
+  #pos-screen .pos-alerts .pos-pending p { display: none }
+  html body #root #pos-screen .pos-alerts { display: flex; flex-wrap: wrap; align-items: center }
+}
+@media print { html body #root #pos-screen { position: static !important } }

@@ -5,7 +5,7 @@ import {chromium} from 'playwright'
 import {createCouponsHandler} from '../netlify/functions/client-coupons.mjs'
 import {employeeSiteView} from '../netlify/lib/commercial-access.mjs'
 import {holdCoupon,quoteCoupon,saveCoupon} from '../netlify/lib/coupons.mjs'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,posPart} from './qa-workspace-navigation.mjs'
 
 // Coupons with the real rules and handler over an in-memory store. Fixtures only; never contacts live endpoints.
 const port=Number(process.env.QA_PORT||5255),shots=process.env.QA_SHOTS,zone='America/Puerto_Rico',now=Date.parse('2026-12-30T18:20:00Z')
@@ -65,24 +65,25 @@ try {
   }
   await selectPortalSection(page,'POS')
   const pos=page.locator('.pos-workspace'),code=pos.getByLabel(t('Cupón','Coupon'),{exact:true}),apply=pos.getByRole('button',{name:t('Aplicar','Apply'),exact:true}),totals=pos.locator('.pos-totals')
-  const charge=()=>pos.locator('.pos-order').getByRole('button',{name:es?/^(Cobrar|Registrar|Completar|Confirmar)/:/^(Charge|Record|Complete|Confirm)/}).click()
-  await pos.locator('.pos-product').first().click()
+  const charge=async()=>{await posPart(page,'sale');await pos.locator('.pos-order').getByRole('button',{name:es?/^(Cobrar|Registrar|Completar|Confirmar)/:/^(Charge|Record|Complete|Confirm)/}).click()}
+  const add=async()=>{await posPart(page,'catalog');await pos.locator('.pos-product').first().click();await posPart(page,'details')}
+  await add()
   if(owner) {
    await code.fill('verano10');await apply.click();await pos.getByRole('alert').filter({hasText:/no está disponible/}).waitFor()
    await selectPortalSection(page,marketing);await coupon.getByRole('button',{name:t(/^Activar/,/^Turn on/)}).click();await coupon.filter({hasText:t('Activo','Active')}).waitFor()
-   await selectPortalSection(page,'POS');if(!await pos.locator('.pos-order-lines').count())await pos.locator('.pos-product').first().click()
+   await selectPortalSection(page,'POS');if(!await pos.locator('.pos-order-lines').count())await add();else await posPart(page,'details')
   }
   assert(owner||await pos.getByLabel('Descuento $').count()===0,'Employees still cannot write a manual discount')
   await code.fill('verano10');await code.press('Enter');await pos.locator('.pos-coupon').filter({hasText:t('Faltan $8.00','$8.00 more')}).waitFor()
-  await pos.locator('.pos-product').first().click();await totals.filter({hasText:'−$2.40'}).filter({hasText:'$21.60'}).waitFor()
-  if(shots)await pos.locator('.pos-fields').screenshot({path:`${shots}/caja-${width}-${theme}-${role}.png`,style:'.gd-navigation{visibility:hidden}'})
+  await add();await posPart(page,'sale');await totals.filter({hasText:'−$2.40'}).filter({hasText:'$21.60'}).waitFor();await posPart(page,'details')
+  if(shots)await pos.locator('.pos-details').screenshot({path:`${shots}/caja-${width}-${theme}-${role}.png`,style:'.gd-navigation{visibility:hidden}'})
   for(const target of await pos.locator('.pos-coupon button').all())assert((await target.boundingBox()).height>=43.9,'Touch targets stay at 44px')
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)
   // Once per customer: without a contact nothing is charged, and the sale can go on.
-  await charge();await pos.getByRole('alert').filter({hasText:/email o el teléfono/}).waitFor();assert.deepEqual(sold,[])
+  await charge();await pos.getByRole('alert').filter({hasText:/email o el teléfono/}).waitFor();assert.deepEqual(sold,[]);await posPart(page,'details')
   await pos.getByLabel('Email').fill('ana@example.invalid');await charge();await page.waitForFunction(()=>!document.querySelector('.pos-order-lines'));assert.deepEqual(sold,[240])
   assert.equal(await code.inputValue(),'','The next sale starts without the coupon')
-  await pos.locator('.pos-product').first().click();await code.fill('VERANO10');await apply.click();await pos.getByRole('alert').filter({hasText:/no tiene usos/}).waitFor()
+  await add();await code.fill('VERANO10');await apply.click();await pos.getByRole('alert').filter({hasText:/no tiene usos/}).waitFor()
   if(owner) {
    await selectPortalSection(page,marketing);await coupon.filter({hasText:t('Usos agotados · 1 de 1 usos','No uses left · 1 of 1 uses')}).filter({hasText:'$2.40'}).waitFor()
    await coupon.getByRole('button',{name:t(/^Editar/,/^Edit/)}).click();await coupon.getByLabel(t('Usos en total','Total uses')).fill('50');await coupon.getByRole('button',{name:t('Guardar cambios','Save changes')}).click()

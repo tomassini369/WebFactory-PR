@@ -6,7 +6,7 @@ import type {PosLine} from './pos-domain'
 import {startVisiblePolling} from './visible-polling'
 import {displayRequest} from './customer-display-api'
 type Recovery={id:string;kind:'direct'|'card';transactionId:string;checkoutUrl?:string}
-export default function PosCustomerDisplay({siteId,operatorId,canShareStorefront,lang,items,customer,discountCents,tipCents,attemptId,invalid,onRestoreAttempt,onRestoring}:{siteId:string;operatorId:string;canShareStorefront:boolean;lang:'es'|'en';items:PosLine[];customer:{name:string;email:string;phone:string};discountCents:number;tipCents:number;attemptId:string;invalid:boolean;onRestoreAttempt:(value:Recovery|null)=>void;onRestoring:(value:boolean)=>void}){
+export default function PosCustomerDisplay({siteId,operatorId,canShareStorefront,lang,items,customer,discountCents,tipCents,attemptId,invalid,onRestoreAttempt,onRestoring,onPaired}:{siteId:string;operatorId:string;canShareStorefront:boolean;lang:'es'|'en';items:PosLine[];customer:{name:string;email:string;phone:string};discountCents:number;tipCents:number;attemptId:string;invalid:boolean;onRestoreAttempt:(value:Recovery|null)=>void;onRestoring:(value:boolean)=>void;onPaired?:(value:boolean)=>void}){
  const fetch=useWorkspaceFetch(),paused=useWorkspacePaused(),practice=usePractice()
  const request=(input:unknown,signal?:AbortSignal)=>displayRequest(fetch,{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(input)})
  const storageKey=`wf-pos-display:${siteId}:${operatorId}`
@@ -15,6 +15,7 @@ export default function PosCustomerDisplay({siteId,operatorId,canShareStorefront
  const [orderId,setOrderId]=useState(''),[sharedOrder,setSharedOrder]=useState('')
  const restore=useRef(onRestoreAttempt);restore.current=onRestoreAttempt
  const restoring=useRef(Boolean(session)),sequence=useRef(0),draft=useRef({items,customer,discountCents,tipCents,attemptId,invalid}),syncNow=useRef<(()=>void)|null>(null),lastSent=useRef('')
+ useEffect(()=>{onPaired?.(paired);return()=>onPaired?.(false)},[paired,onPaired])
  const t=(a:string,b:string)=>lang==='es'?a:b
  draft.current={items,customer,discountCents,tipCents,attemptId,invalid}
  const remember=()=>{if(practice||!session)return true;try{localStorage.setItem(storageKey,JSON.stringify({id:session.id}));return true}catch{setError(t('El navegador no permite recordar esta vinculación.','This browser cannot remember the pairing.'));return false}}

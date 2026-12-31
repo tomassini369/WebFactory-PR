@@ -7,7 +7,7 @@ import {employeeSiteView} from '../netlify/lib/commercial-access.mjs'
 import {saleProfessional} from '../netlify/lib/pos-permissions.mjs'
 import {businessAnalytics} from '../shared/business-analytics.mjs'
 import {moneyFlow} from '../shared/money-flow.mjs'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,posPart} from './qa-workspace-navigation.mjs'
 
 // Sales by person with the real rules and ledger. Fixtures only; never contacts live endpoints.
 const port=Number(process.env.QA_PORT||5254),shots=process.env.QA_SHOTS,zone='America/Puerto_Rico'
@@ -56,11 +56,12 @@ try {
   await selectPortalSection(page,'POS')
   const pos=page.locator('.pos-workspace'),who=pos.getByLabel(es?'¿Quién atendió?':'Who attended?')
   await pos.locator('.pos-product').first().click()
+  await posPart(page,'details')
   assert.equal(await who.inputValue(),role==='employee'?'leo':'','It starts on their own profile, or on nobody')
   assert.deepEqual(await who.locator('option').allInnerTexts(),[es?'Sin asignar':'Not assigned','Ana Rivera','Leo Díaz'])
   if(role!=='employee')await who.selectOption('ana')
   if(shots)await who.locator('xpath=ancestor::fieldset').screenshot({path:`${shots}/caja-${width}-${theme}-${role}.png`,style:'.gd-navigation{visibility:hidden}'})
-  await pos.locator('.pos-order').getByRole('button',{name:es?/^(Cobrar|Registrar|Completar|Confirmar)/:/^(Charge|Record|Complete|Confirm)/}).click()
+  await posPart(page,'sale');await pos.locator('.pos-order').getByRole('button',{name:es?/^(Cobrar|Registrar|Completar|Confirmar)/:/^(Charge|Record|Complete|Confirm)/}).click()
   await page.waitForFunction(()=>!document.querySelector('.pos-order-lines'))
   assert.deepEqual(sold,[role==='employee'?'leo':'ana']);assert.equal(await who.inputValue(),role==='employee'?'leo':'','The next sale starts without the last person')
   await selectPortalSection(page,es?'Resultados':'Business results')

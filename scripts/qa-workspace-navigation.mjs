@@ -2,6 +2,7 @@ import {themeControl} from './qa-theme-control.mjs'
 
 /** Settings are visible in the original workspace's real menu, not in its page header. */
 export async function withWorkspaceMenu(page,action){
+ await leavePos(page);
  const workspace=page.locator('.wf-original-workspace')
  if(!await workspace.count()){
   const drawer=page.locator('.gd-navigation')
@@ -33,8 +34,17 @@ export async function setPortalTheme(page,theme){
  await page.waitForFunction(value=>document.documentElement.dataset.wfTheme===value,theme)
 }
 
+/** The POS takes the whole screen, so the menu is one step back. */
+export async function leavePos(page){
+ const exit=page.locator('#pos-screen .pos-exit');
+ if(!await exit.isVisible())return;
+ const close=page.locator('.pos-drawer-close:visible');if(await close.count())await close.click();
+ await exit.click();await page.locator('#pos-screen').waitFor({state:'detached'});
+}
+
 /** Exercise the same disclosures and controls a portal user sees. */
 export async function selectPortalSection(page,name){
+ await leavePos(page);
  if(await page.locator('.gd-root').count()){
   if(['Seguridad de mi cuenta','Account security'].includes(name)){
    const es=name==='Seguridad de mi cuenta';await selectPortalSection(page,es?'Mi perfil':'My profile');
@@ -88,4 +98,30 @@ export async function savePortalSection(page,button,section,lang){
  if(saved.ok!==true||!saved.site)throw Error(`Portal ${section} save did not return the saved site`);
  await status.filter({hasText:lang==='es'?'Cambios publicados':'Changes published'}).waitFor();
  return saved.site;
+}
+
+/** The POS shows its parts side by side where they fit and one at a time where they do not. */
+export async function posPart(page,part){
+ const pos=page.locator('#pos-screen');
+ if(part==='tools'||part==='cash'){
+  if(!await pos.locator('#pos-'+part).isVisible()){await closePosDrawer(pos);await pos.locator(`[aria-controls=pos-${part}]`).click()}
+  return;
+ }
+ await closePosDrawer(pos);
+ const tab=pos.locator(`.pos-views [data-view=${part}]`);
+ if(await tab.isVisible())await tab.click();
+}
+async function closePosDrawer(pos){
+ const close=pos.locator('.pos-drawer-close:visible');
+ if(await close.count())await close.click();
+}
+/** The kiosk goes by steps: catalog, order and payment. */
+export async function kioskStep(page,step){
+ const kiosk=page.locator('#kiosk-screen'),current=()=>kiosk.locator('.kiosk-layout').getAttribute('data-step');
+ const back=kiosk.locator('.kiosk-back');
+ if(step!=='pay'&&await current()==='pay')await back.click();
+ if(step==='catalog'){if(await current()==='order'&&await back.isVisible())await back.click();return}
+ const open=kiosk.locator('.kiosk-mobile-cart');
+ if(await open.isVisible())await open.click();
+ if(step==='pay'&&await current()!=='pay')await kiosk.locator('.kiosk-continue').click();
 }

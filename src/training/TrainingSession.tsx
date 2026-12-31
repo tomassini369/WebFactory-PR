@@ -78,6 +78,9 @@ function Session({scope,course,lang:initialLang,onExit,onCourseChange,onRestart}
  },[index,paused,surface,finished,step?.target])
  const returnToStep=()=>{
   setNotice('')
+  const folded=step&&root.current?.querySelector(step.target)
+  if(folded&&!folded.getClientRects().length)folded.dispatchEvent(new CustomEvent('wf-reveal',{bubbles:true}))
+  if(folded?.closest('[data-pos-part]'))return
   if(step?.target==='.sidebar-container'){const toggle=root.current?.querySelector<HTMLButtonElement>('.wf-practice-portal .ca-mobile-menu-toggle');if(toggle&&toggle.getAttribute('aria-expanded')!=='true')toggle.click();return}
   if(step?.surface){runtime.setSurface(step.surface);return}
   if(surface!=='portal')runtime.setSurface('portal')

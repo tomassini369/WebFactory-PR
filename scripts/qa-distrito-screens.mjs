@@ -1,5 +1,5 @@
 import {distritoFadePreview} from './seed-preview-barber.mjs'
-import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,posPart,setPortalLanguage} from './qa-workspace-navigation.mjs'
 import {siteRoleCapabilities} from '../netlify/lib/client-auth.mjs'
 import {readFile} from 'node:fs/promises'
 import {createDashboardAppearanceHandler} from '../netlify/functions/dashboard-appearance.mjs'
@@ -78,8 +78,10 @@ const appearance=createDashboardAppearanceHandler({store:()=>storage,siteAccess:
   await selectPortalSection(page,'POS')
   const pos=page.locator('.pos-workspace')
   await pos.locator('.pos-product').filter({hasText:'Corte regular / Fade'}).click()
+  await posPart(page,'details')
   await pos.getByLabel('Nombre',{exact:true}).fill(customer.name)
   await pos.getByLabel('Email',{exact:true}).fill(customer.email)
+  await posPart(page,'sale')
   await pos.locator('select').filter({has:page.locator('option[value=stripe_qr]')}).selectOption('stripe_qr')
   await pos.locator('[data-training=pos-pay]').click()
   await pos.locator('.kiosk-checkout-qr img').waitFor()

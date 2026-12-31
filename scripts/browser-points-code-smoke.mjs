@@ -1,3 +1,4 @@
+import {kioskStep} from './qa-workspace-navigation.mjs'
 import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
@@ -77,11 +78,11 @@ try {
   })
   await page.goto(pairUrl);await page.getByRole('button',{name:t('Vincular este kiosco','Pair this kiosk')}).click()
   const product=page.locator('.kiosk-product').first(),cart=page.locator('.kiosk-cart'),panel=cart.locator('.kiosk-points'),totals=cart.locator('dl')
-  for(let i=0;i<2;i++)await product.locator('.kiosk-add').click();await cart.getByLabel(t('Nombre','Name')).fill('Fixture');await cart.getByLabel('Email').fill(email)
+  for(let i=0;i<2;i++)await product.locator('.kiosk-add').click();await kioskStep(page,'pay');await cart.getByLabel(t('Nombre','Name')).fill('Fixture');await cart.getByLabel('Email').fill(email)
   await prove(page,panel);await use(page,panel,'kiosco');await totals.filter({hasText:'−$10.00'}).filter({hasText:'$11.15'}).waitFor()
   await cart.locator('form>button.kiosk-primary').click();await page.locator('.kiosk-result').filter({hasText:'−$10.00'}).filter({hasText:t('Puntos','Points')}).waitFor();assert.equal((await customerPoints(f.store,f.site,{email},f.now())).balance,50)
   // The next customer sees nothing from the last one.
-  await page.getByRole('button',{name:t('Nueva orden','New order')}).click();await product.locator('.kiosk-add').click();await panel.getByRole('button',{name:t('Usar mis puntos','Use my points')}).waitFor();assert.equal(await cart.getByLabel('Email').inputValue(),'');assert.equal(await totals.filter({hasText:'−$'}).count(),0)
+  await page.getByRole('button',{name:t('Nueva orden','New order')}).click();await product.locator('.kiosk-add').click();await kioskStep(page,'pay');await panel.getByRole('button',{name:t('Usar mis puntos','Use my points')}).waitFor();assert.equal(await cart.getByLabel('Email').inputValue(),'');assert.equal(await totals.filter({hasText:'−$'}).count(),0)
   assert.deepEqual(errors,[]);await page.context().close();console.log('PASS',width,lang,theme,'kiosk points')
  }
 } finally {await browser?.close();await server.close()}

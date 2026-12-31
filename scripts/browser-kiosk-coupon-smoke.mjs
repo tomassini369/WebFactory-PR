@@ -1,3 +1,4 @@
+import {kioskStep} from './qa-workspace-navigation.mjs'
 import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
@@ -29,18 +30,18 @@ try {
   })
   await page.goto(pairUrl);await page.getByRole('button',{name:t('Vincular este kiosco','Pair this kiosk')}).click()
   const product=page.locator('.kiosk-product').first(),cart=page.locator('.kiosk-cart'),field=cart.locator('.kiosk-coupon'),code=field.getByLabel(t('¿Tienes un cupón?','Have a coupon?')),apply=field.getByRole('button',{name:t('Aplicar','Apply')})
-  await product.locator('.kiosk-add').click();await cart.locator('li').waitFor()
+  await product.locator('.kiosk-add').click();await kioskStep(page,'order');await cart.locator('li').waitFor()
   if(!enabled){while(!asked.includes('coupons'))await page.waitForTimeout(50);await page.waitForLoadState('networkidle');assert.equal(await field.count(),0,'No field without a kiosk coupon');assert.deepEqual(errors,[]);await context.close();console.log('PASS',width,lang,'no kiosk coupon');continue}
   await code.fill('NOPE');await apply.click();await field.getByRole('alert').filter({hasText:t('No encontramos ese cupón.','We could not find that coupon.')}).waitFor()
   for(const target of [code,apply])assert((await target.boundingBox()).height>=43.9,'Touch targets stay at 44px')
   await code.fill('kiosco 50');await code.press('Enter');await field.getByText(t('Añade $10.00 más','Add $10.00 more')).waitFor()
-  await product.locator('.kiosk-add').click();const totals=cart.locator('dl');await totals.filter({hasText:'−$10.00'}).filter({hasText:'$11.15'}).waitFor()
+  await kioskStep(page,'catalog');await product.locator('.kiosk-add').click();await kioskStep(page,'order');const totals=cart.locator('dl');await totals.filter({hasText:'−$10.00'}).filter({hasText:'$11.15'}).waitFor()
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)
   if(shots){await field.evaluate(element=>element.scrollIntoView({block:'center'}));await page.screenshot({path:`${shots}/kiosco-${width}-${theme}.png`})}
-  const fill=async()=>{await cart.getByLabel(t('Nombre','Name')).fill('Fixture');await cart.getByLabel('Email').fill('fixture@example.invalid')},send=cart.locator('form>button.kiosk-primary')
+  const fill=async()=>{await kioskStep(page,'pay');await cart.getByLabel(t('Nombre','Name')).fill('Fixture');await cart.getByLabel('Email').fill('fixture@example.invalid')},send=cart.locator('form>button.kiosk-primary')
   // The Owner changes the discount meanwhile: nothing is charged and the screen stays free.
   await saveCoupon(f.store,f.site,coupon({value:25}),{create:false,now:f.now()});await fill();await send.click();await page.locator('.kiosk-error').waitFor();assert.equal(f.calls(),0)
-  const remove=field.getByRole('button',{name:t('Quitar cupón','Remove coupon')});await page.waitForFunction(()=>!document.querySelector('.kiosk-coupon button')?.disabled,null,{timeout:12000});await remove.click();await code.fill('KIOSCO50');await apply.click();await totals.filter({hasText:'−$5.00'}).waitFor()
+  const remove=field.getByRole('button',{name:t('Quitar cupón','Remove coupon')});await page.waitForFunction(()=>!document.querySelector('.kiosk-coupon button')?.disabled,null,{timeout:12000});await kioskStep(page,'order');await remove.click();await code.fill('KIOSCO50');await apply.click();await totals.filter({hasText:'−$5.00'}).waitFor()
   await fill();await send.click();await page.locator('.kiosk-result').filter({hasText:'−$5.00'}).filter({hasText:'KIOSCO50'}).waitFor();assert.equal(f.calls(),1)
   assert.equal((await listCoupons(f.store,f.site,f.now()))[0].pending,1)
   // The next customer starts clean, and the spent coupon hides the field.

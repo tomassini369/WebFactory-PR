@@ -6,7 +6,7 @@ import {createPointsHandler} from '../netlify/functions/client-points.mjs'
 import {employeeSiteView} from '../netlify/lib/commercial-access.mjs'
 import {earnPoints,pointsCustomerId,savePointsRules} from '../netlify/lib/points.mjs'
 import {quoteSaleDiscount} from '../netlify/lib/sale-discount.mjs'
-import {selectPortalSection} from './qa-workspace-navigation.mjs'
+import {selectPortalSection,posPart} from './qa-workspace-navigation.mjs'
 
 // Points with the real rules and handler over an in-memory store. Fixtures only; never contacts live endpoints.
 const port=Number(process.env.QA_PORT||5258),shots=process.env.QA_SHOTS,zone='America/Puerto_Rico',now=Date.parse('2026-12-30T18:20:00Z')
@@ -65,24 +65,25 @@ try {
   }
   await selectPortalSection(page,'POS')
   const pos=page.locator('.pos-workspace'),points=pos.locator('.pos-points'),totals=pos.locator('.pos-totals'),product=pos.locator('.pos-product').first(),email=pos.getByLabel('Email')
-  const charge=()=>pos.locator('.pos-order').getByRole('button',{name:es?/^(Cobrar|Registrar|Completar|Confirmar)/:/^(Charge|Record|Complete|Confirm)/}).click()
-  await product.click();await email.fill('new@example.invalid');await points.filter({hasText:t('Le faltan 100 para $5.00','100 more for $5.00')}).waitFor()
+  const charge=async()=>{await posPart(page,'sale');await pos.locator('.pos-order').getByRole('button',{name:es?/^(Cobrar|Registrar|Completar|Confirmar)/:/^(Charge|Record|Complete|Confirm)/}).click()}
+  const add=async()=>{await posPart(page,'catalog');await product.click();await posPart(page,'details')}
+  await add();await email.fill('new@example.invalid');await points.filter({hasText:t('Le faltan 100 para $5.00','100 more for $5.00')}).waitFor()
   await email.fill('ana@example.invalid');await points.filter({hasText:t('Tiene 250 puntos','Has 250 points')}).waitFor()
-  await points.getByRole('button',{name:t('Usar 200 puntos · −$10.00','Use 200 points · −$10.00')}).click();await totals.filter({hasText:'−$10.00'}).filter({hasText:'$2.00'}).waitFor()
+  await points.getByRole('button',{name:t('Usar 200 puntos · −$10.00','Use 200 points · −$10.00')}).click();await posPart(page,'sale');await totals.filter({hasText:'−$10.00'}).filter({hasText:'$2.00'}).waitFor();await posPart(page,'details')
   assert(await pos.locator('#pos-coupon-code').isDisabled(),'Points and another discount never add up');if(owner)assert(await pos.getByLabel(t('Descuento $','Discount $')).isDisabled())
-  if(shots)await pos.locator('.pos-fields').screenshot({path:`${shots}/caja-${width}-${theme}-${role}.png`,style:'.gd-navigation{visibility:hidden}'})
+  if(shots)await pos.locator('.pos-details').screenshot({path:`${shots}/caja-${width}-${theme}-${role}.png`,style:'.gd-navigation{visibility:hidden}'})
   await touch(points);await fits()
-  await points.getByRole('button',{name:t(/^Quitar puntos/,/^Remove points/)}).click();await totals.filter({hasText:'−$10.00'}).waitFor({state:'detached'});await points.getByRole('button',{name:t(/^Usar 200/,/^Use 200/)}).click()
+  await points.getByRole('button',{name:t(/^Quitar puntos/,/^Remove points/)}).click();await posPart(page,'sale');await totals.filter({hasText:'−$10.00'}).waitFor({state:'detached'});await posPart(page,'details');await points.getByRole('button',{name:t(/^Usar 200/,/^Use 200/)}).click()
   await charge();await page.waitForFunction(()=>!document.querySelector('.pos-order-lines'));assert.deepEqual(sold,[1000]);assert.equal(await points.count(),0,'The next sale starts without a customer')
   // 50 left plus 20 for the $2 that was paid.
-  await product.click();await email.fill('ana@example.invalid');await points.filter({hasText:t('Tiene 70 puntos','Has 70 points')}).waitFor()
+  await add();await email.fill('ana@example.invalid');await points.filter({hasText:t('Tiene 70 puntos','Has 70 points')}).waitFor()
   if(owner) {
    await selectPortalSection(page,t('Ver clientes','View customers'));await page.locator('.wf-rows article').filter({hasText:'Ana Fixture'}).filter({hasText:t(/70\s*Puntos/,/70\s*Points/)}).waitFor();await fits()
    if(shots)await page.locator('[data-training="customers"]').screenshot({path:`${shots}/clientes-${width}-${theme}.png`,style:'.gd-navigation{visibility:hidden}'})
    await selectPortalSection(page,marketing);await panel.locator('article').filter({hasText:t('Descuentos ya usados','Discounts already used')}).filter({hasText:'$10.00'}).waitFor();await panel.locator('article').filter({hasText:t('Puntos sin usar','Unused points')}).filter({hasText:'70'}).waitFor();await touch(panel);await fits()
    if(shots)await panel.screenshot({path:`${shots}/puntos-${width}-${theme}.png`,style:'.gd-navigation{visibility:hidden}'})
    await panel.getByRole('button',{name:t('Apagar','Turn off')}).click();await panel.getByText(t('Los saldos se conservan.','Balances are kept.')).waitFor()
-   await selectPortalSection(page,'POS');if(!await pos.locator('.pos-order-lines').count())await product.click()
+   await selectPortalSection(page,'POS');if(!await pos.locator('.pos-order-lines').count())await add();else await posPart(page,'details')
    asked.length=0;await email.fill('');await email.fill('ana@example.invalid');await page.waitForTimeout(900);assert.equal(await points.count(),0,'Nothing about points while they are off')
   }
   assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);console.log(`PASS points: ${width} ${lang} ${theme} ${role}`)
