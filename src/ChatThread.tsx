@@ -2,14 +2,14 @@ import {HoldClear} from './InboxGestures'
 import {ArrowDown,ArrowUp,Ban,Camera,Check,CheckCheck,Clock,Copy,Download,EllipsisVertical,FileText,Image as ImageIcon,Keyboard,Mic,Pencil,Plus,Smile,Trash2,X} from 'lucide-react'
 import ChatAvatar from './ChatAvatar'
 import ChatText,{onlyEmoji} from './ChatText'
-import {canRecord,clock,VoicePlayer,VoiceRecorder} from './ChatVoice'
+import {canRecord,clock,isVoiceKey,voiceKeys,VoicePlayer,VoiceRecorder} from './ChatVoice'
 import EmojiPicker from './EmojiPicker'
 import {attach,chatFileUrl,documentTypes,fileSize,MAX_FILES,uploadChatFile,type Attachment,type ChatFile} from './chat-files'
 import {chatDay,chatTime,sameDay} from './chat-time'
 import {currentVisit} from './marketplace-audience'
 import {startVisiblePolling} from './visible-polling'
 import MarketplacePushPreference from './MarketplacePushPreference'
-import {Fragment,useEffect,useLayoutEffect,useRef,useState,type ClipboardEvent,type DragEvent,type FormEvent,type ReactNode} from 'react'
+import {Fragment,useEffect,useLayoutEffect,useRef,useState,type ClipboardEvent,type DragEvent,type FormEvent,type MouseEvent,type PointerEvent,type ReactNode} from 'react'
 import {marketplaceRequest} from './marketplace-api'
 type Message={id:string;sender:'business'|'consumer';text:string;file?:ChatFile;sent:number;edited?:boolean;deleted?:boolean}
 const byTime=(rows:Message[])=>rows.sort((a,b)=>a.sent-b.sent)
@@ -135,7 +135,7 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
     if(item.text!==undefined&&item.text!==text)item.id=crypto.randomUUID()
     item.text=text;setOutgoing({text,item})
     await uploadChatFile(params,item);await post(text,item.id,true)
-    if(item.voice)setRecording(false)
+    if(item.voice)stopRecording()
     else{text='';setBody('');drop(item)}
    }
    if(text){
@@ -232,6 +232,39 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
  },[])
  const text=editing?correction:body
  const voice=!editing&&!busy&&!preparing&&!text.trim()&&!items.length&&canRecord()
+ // Hold the microphone to record and let go to send, or tap it once to record hands-free.
+ const [hold,setHold]=useState(false),dock=useRef<HTMLDivElement>(null)
+ const press=useRef<{x:number;timer:number;held:boolean}>({x:0,timer:0,held:false}),release=useRef<(()=>void)|null>(null)
+ const record=(held:boolean)=>{setError('');setEmoji(false);setHold(held);setRecording(true)}
+ const stopRecording=()=>{setHold(false);setRecording(false)}
+ const slide=(distance:number)=>dock.current?.style.setProperty('--voice-slide',distance+'px')
+ useEffect(()=>()=>clearTimeout(press.current.timer),[])
+ const microphone={
+  onContextMenu:(e:MouseEvent)=>e.preventDefault(),
+  onPointerDown:(e:PointerEvent<HTMLButtonElement>)=>{
+   if(e.button||!e.isPrimary)return
+   e.currentTarget.setPointerCapture(e.pointerId)
+   clearTimeout(press.current.timer);slide(0)
+   press.current={x:e.clientX,held:false,timer:window.setTimeout(()=>{press.current.held=true;navigator.vibrate?.(15);record(true)},250)}
+  },
+  onPointerMove:(e:PointerEvent)=>{
+   if(!hold)return
+   const distance=Math.min(0,e.clientX-press.current.x)
+   if(distance<-90)stopRecording();else slide(distance)
+  },
+  onPointerUp:()=>{clearTimeout(press.current.timer);if(hold){setHold(false);release.current?.()}},
+  // The phone took over (a call, the permission question): nothing is sent by itself.
+  onPointerCancel:()=>{clearTimeout(press.current.timer);setHold(false)},
+  // The click that ends a hold is not a tap; one from the keyboard has no pointer.
+  onClick:(e:MouseEvent)=>{if(e.detail&&press.current.held)return;record(false)}
+ }
+ const shortcut=useRef<(e:KeyboardEvent)=>void>(()=>{})
+ shortcut.current=e=>{if(isVoiceKey(e)&&voice&&!recording&&loaded&&!expired&&!document.querySelector('dialog[open]')){e.preventDefault();record(false)}}
+ useEffect(()=>{
+  const press=(e:KeyboardEvent)=>shortcut.current(e)
+  document.addEventListener('keydown',press)
+  return()=>document.removeEventListener('keydown',press)
+ },[])
  const caret=useRef(0)
  // Works on the text, not the field: focusing it would bring the phone keyboard over the emojis.
  function write(change:(value:string,at:number)=>[string,number]){
@@ -290,7 +323,10 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
     {item.url?<img src={item.url} alt={item.name}/>:<span className="wf-chat-paper"><FileText size={22} aria-hidden="true"/><span>{item.name}</span></span>}
     <button type="button" disabled={busy} aria-label={(es?'Quitar ':'Remove ')+item.name} onClick={()=>drop(item)}><X size={16} aria-hidden="true"/></button></li>)}
    {preparing&&<li role="status"><span className="wf-chat-paper">{es?'Preparando…':'Preparing…'}</span></li>}</ul>}
-  <div className="wf-chat-dock">{recording&&!expired?<VoiceRecorder {...{es,busy}} send={item=>void deliver([item],'')} close={()=>setRecording(false)} fail={setError}/>:<form className="wf-chat-composer" onSubmit={send}>
+  <div ref={dock} className="wf-chat-dock" data-hold={recording&&hold||undefined}>
+  {recording&&!expired&&<VoiceRecorder {...{es,busy,hold}} control={release} send={item=>void deliver([item],'')} close={stopRecording} fail={setError}/>}
+  {/* The microphone stays on screen while it is held: a finger loses a button that goes away. */}
+  {(!recording||hold||expired)&&<form className="wf-chat-composer" onSubmit={send}>
    {!editing&&<details ref={menu} className="wf-chat-attach"><summary aria-label={es?'Adjuntar':'Attach'} aria-disabled={busy||expired||!loaded} onClick={e=>{if(busy||expired||!loaded)e.preventDefault()}}><Plus size={24} aria-hidden="true"/></summary>
     <div className="wf-chat-pop wf-dropdown-enter">
      <button type="button" onClick={choose(photos)}>{es?'Fotos':'Photos'}<ImageIcon size={18} aria-hidden="true"/></button>
@@ -311,8 +347,8 @@ export default function ChatThread({siteId,target,name,image,lang,back,onChange,
      }}/>
     <button type="button" className="wf-chat-smile" aria-expanded={emoji} aria-label={emoji?(es?'Cerrar emojis':'Close emojis'):'Emojis'} disabled={expired||busy} onClick={()=>{if(emoji)field.current?.focus();else field.current?.blur();setEmoji(!emoji)}}>{emoji?<Keyboard size={22} strokeWidth={1.6} aria-hidden="true"/>:<Smile size={22} strokeWidth={1.6} aria-hidden="true"/>}</button>
    </span>
-   {voice?<button type="button" aria-label={es?'Grabar mensaje de voz':'Record voice message'} disabled={busy||expired||!loaded} onClick={()=>{setError('');setEmoji(false);setRecording(true)}}><Mic size={18} aria-hidden="true"/></button>
-   :<button aria-busy={busy} aria-label={editing?(es?'Guardar':'Save'):(es?'Enviar':'Send')} onPointerDown={e=>e.preventDefault()} disabled={busy||preparing||expired||!loaded||!text.trim()&&!(editing?editing.file:items.length)}>{editing?<Check size={18} aria-hidden="true"/>:<ArrowUp size={18} aria-hidden="true"/>}</button>}
+   {voice?<button key="voice" type="button" className="wf-voice-mic" aria-label={es?'Grabar mensaje de voz':'Record voice message'} aria-keyshortcuts="Alt+R" title={(es?'Grabar mensaje de voz':'Record voice message')+' ('+voiceKeys()+')'} disabled={busy||expired||!loaded} {...microphone}><Mic size={18} aria-hidden="true"/></button>
+   :<button key="send" aria-busy={busy} aria-label={editing?(es?'Guardar':'Save'):(es?'Enviar':'Send')} onPointerDown={e=>e.preventDefault()} disabled={busy||preparing||expired||!loaded||!text.trim()&&!(editing?editing.file:items.length)}>{editing?<Check size={18} aria-hidden="true"/>:<ArrowUp size={18} aria-hidden="true"/>}</button>}
   </form>}
   {emoji&&!expired&&<EmojiPicker es={es} pick={insert} erase={erase}/>}</div>
   {viewing?.file&&<Viewer es={es} file={viewing.file} url={chatFileUrl(params,viewing)} download={chatFileUrl(params,viewing,true)} close={()=>setViewing(null)}/>}

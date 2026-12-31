@@ -363,3 +363,16 @@ html[data-wf-theme="light"] #root #mensajes.wf-business-chat {
 /* The whole search box is outlined, not the text inside it. */
 #root #mensajes .wf-contact-input input:focus-visible { outline: 0 !important }
 #root #mensajes .wf-contact-input:has(input:focus-visible) { outline: 2px solid currentColor; outline-offset: -2px }
+
+/* ---- Holding the microphone ----
+   Only the time, the way out and the microphone under the finger. */
+#root #mensajes .wf-voice-mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .15s }
+#mensajes .wf-chat-dock[data-hold] { position: relative; z-index: 4; display: block; flex: none }
+#root #mensajes .wf-chat-dock[data-hold] .wf-chat-composer > :not(.wf-voice-mic) { visibility: hidden }
+#root #mensajes .wf-chat-dock[data-hold] .wf-voice-mic { transform: translateX(var(--voice-slide, 0)) scale(1.4) }
+#mensajes .wf-voice-hold {
+  position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; gap: 6px; pointer-events: none; font-variant-numeric: tabular-nums;
+  padding-inline: calc(max(12px, (100% - 1000px) / 2) + 8px) calc(max(12px, (100% - 1000px) / 2) + var(--message-target) + 16px);
+}
+#root #mensajes .wf-voice-hold small { display: inline-flex; align-items: center; justify-content: center; gap: 2px; flex: 1; margin: 0; font-size: .9rem; color: var(--chat-muted); transform: translateX(calc(var(--voice-slide, 0px) * .5)) }
+@media (prefers-reduced-motion: reduce) { #root #mensajes .wf-voice-mic { transition: none } }

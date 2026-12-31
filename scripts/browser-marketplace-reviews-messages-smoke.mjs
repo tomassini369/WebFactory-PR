@@ -102,6 +102,22 @@ async function checkVoice(page,t){
  await bubble.getByRole('button',{name:t('Escuchar mensaje de voz','Play voice message')}).click();await bubble.getByRole('button',{name:t('Pausar','Pause')}).waitFor()
  await bubble.getByRole('button',{name:t('Escuchar mensaje de voz','Play voice message')}).waitFor()
  await noOverflow(page)
+ // Hold to record and let go to send; sliding away cancels; a short hold goes on hands-free.
+ const voices=chat.locator('.wf-chat-bubble[data-file=voice]'),held=chat.locator('.wf-voice-hold'),before=await voices.count()
+ const finger=page.viewportSize().width<=600?await page.context().newCDPSession(page):null
+ const touch=(type,x,y)=>finger.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]})
+ const down=async()=>{const box=await mic.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;if(finger)await touch('touchStart',x,y);else{await page.mouse.move(x,y);await page.mouse.down()}await held.waitFor();return box}
+ const up=()=>finger?touch('touchEnd'):page.mouse.up()
+ const box=await down();await held.getByText('0:01',{exact:true}).waitFor();await noOverflow(page)
+ for(const left of [30,60,120])await(finger?touch('touchMove',box.x-left,box.y+20):page.mouse.move(box.x-left,box.y+20));await field.waitFor();await up()
+ await page.waitForTimeout(150);assert.equal(await form.count(),0,'Sliding away cancels');assert.equal(await voices.count(),before)
+ await down();await up();await form.getByText('0:01',{exact:true}).waitFor()
+ await page.keyboard.press('Escape');await field.waitFor();assert.equal(await voices.count(),before,'Escape discards')
+ await down();await held.getByText('0:01',{exact:true}).waitFor();await up();await voices.nth(before).waitFor();await field.waitFor()
+ assert.equal(await page.evaluate(()=>window.qaMicrophone.getTracks().every(track=>track.readyState==='ended')),true,'The microphone is released after a hold')
+ // Keyboard: Alt+R records, Enter or Alt+R sends.
+ await field.focus();await page.keyboard.press('Alt+KeyR');await form.getByText('0:01',{exact:true}).waitFor();await page.keyboard.press(page.viewportSize().width>900?'Enter':'Alt+KeyR')
+ await voices.nth(before+1).waitFor();await field.waitFor();assert.equal(await field.inputValue(),'')
 }
 async function checkFilesAndEmoji(page,t){
  const chat=page.locator('.wf-chat-thread'),last=chat.locator('.wf-chat-bubble[data-own=true]').last(),send=chat.getByRole('button',{name:t('Enviar','Send'),exact:true}),field=chat.locator('form textarea')
