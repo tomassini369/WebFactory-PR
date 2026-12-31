@@ -1,19 +1,11 @@
 import {assertBusinessEnrollment} from '../lib/mfa-security.mjs';
 import crypto from 'node:crypto';
 import {admin,requestPasswordRecovery} from '@netlify/identity';
+import {findIdentity} from '../lib/confirmation-email.mjs';
 import {assertSameOrigin,errorResponse,requireSiteAccess} from '../lib/client-auth.mjs';
 import {normalizeEmail,saveClientSite} from '../lib/client-store.mjs';
 import {validEmail} from '../lib/platform-utils.mjs';
 import {changeCommercialMember} from '../lib/commercial-members.mjs';
-async function findIdentity(email) {
-  for(let page=1;page<=50;page++) {
-    const users=await admin.listUsers({page,perPage:100});
-    const found=(users || []).find(user=>normalizeEmail(user.email)===email);
-    if(found)return found;
-    if(!Array.isArray(users)||users.length<100)break;
-  }
-  return null;
-}
 export function createMemberAccessHandler({authorize=requireSiteAccess,save=saveClientSite,findUser=findIdentity,createUser=input=>admin.createUser(input),sendInvite=requestPasswordRecovery,checkEnrollment=authorize===requireSiteAccess?assertBusinessEnrollment:async()=>{}}={}) { return async req=>{
   try {
     if(req.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}});

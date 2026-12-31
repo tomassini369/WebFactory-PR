@@ -1,6 +1,7 @@
 import {useState,type FormEvent,type ReactNode} from 'react'
 import {CloudOff,LockKeyhole,LogOut,MailCheck,ShieldAlert,UserCheck,type LucideIcon} from 'lucide-react'
 import CalleFranja from './calle-boricua/CalleFranja'
+import ResendConfirmation from './ResendConfirmation'
 import type {ConsumerProfile} from './marketplace-api'
 import './consumer-account.css'
 export type AccountBlock='failed'|'expired'|'unconfirmed'
@@ -21,6 +22,7 @@ export default function AccountPending({lang,email,profile,blocked,busy,error,me
      <label><input type="checkbox" required checked={accepted} disabled={busy} onChange={event=>setAccepted(event.target.checked)}/><span>{t('Acepto los ','I accept the ')}<a href="/terms" target="_blank" rel="noreferrer">{t('Términos','Terms')}</a>{t(' y la ',' and the ')}<a href="/privacy" target="_blank" rel="noreferrer">{t('Privacidad','Privacy Policy')}</a>.</span></label>
      <button className="mac-orange" disabled={busy} aria-busy={busy}>{busy?t('Activando…','Activating…'):t('Activar mi cuenta','Activate my account')}</button></form>
     :!restricted&&<button type="button" className="mac-orange" disabled={busy} onClick={expired?onSignOut:onRetry}>{expired?t('Iniciar sesión','Sign in'):blocked==='unconfirmed'?t('Ya lo confirmé','I confirmed it'):t('Intentar de nuevo','Try again')}</button>}
+   {!profile&&blocked==='unconfirmed'&&email&&<ResendConfirmation lang={lang} email={email}/>}
    {activate&&error&&<button type="button" className="mac-pending-quiet" disabled={busy} onClick={onRetry}>{t('Recargar','Reload')}</button>}
    <a className="mac-blue" href="/">{t('Ir al Marketplace','Go to the Marketplace')}</a>
    {!expired&&<button type="button" className="mac-pending-quiet" disabled={busy} onClick={onSignOut}><LogOut size={18} aria-hidden="true"/>{t('Cerrar sesión','Sign out')}</button>}

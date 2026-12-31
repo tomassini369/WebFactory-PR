@@ -13,6 +13,12 @@ export function consumerRegistration(identity){return async(req,context)=>{
    const signedIn=await identity.confirm(p.token,context);
    return authJson({ok:true,signedIn:signedIn===true||signedIn?.signedIn===true,...(signedIn?.destination==="business"?{destination:"business"}:{})});
   }
+  if(p.action==='resend'){
+   const to=typeof p.email==='string'?p.email.trim().toLowerCase():'';
+   // The same answer for unknown, confirmed and pending accounts.
+   if(to.length<=320&&validEmail(to))await identity.resend(to);
+   return authJson({ok:true},202);
+  }
   const consent=consumerConsent(p);
   const email=typeof p.email==='string'?p.email.trim().toLowerCase():'';
   if(!validEmail(email)||email.length>320||typeof p.password!=='string'||Array.from(p.password).length<(p.action==='complete'?1:8)||p.password.length>1024||typeof p.name!=='string'||!p.name.trim()||p.name.length>100||p.acceptedTerms!==true)return authJson({ok:false,message:'Check the registration fields.'},400);

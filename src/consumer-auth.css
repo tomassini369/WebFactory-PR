@@ -107,3 +107,10 @@ html[data-wf-theme=dark] .mk-consumer-access .mk-auth-card .mk-account-button:no
 .mk-consumer-access .mk-registration-card .mk-auth-form>button{border-radius:12px}
 html[data-wf-theme=dark] .mk-consumer-access .mk-registration-card{border-color:#4eb9f4;box-shadow:0 8px 26px #078dd21c}
 @media(forced-colors:active){.mk-consumer-access .mk-registration-card{border-color:CanvasText;box-shadow:none}}
+
+/* ask for the confirmation link again */
+.mk-resend-box{display:grid;gap:8px;margin-top:14px}
+.mk-root .mk-resend{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;border:1px solid var(--mk-line);border-radius:14px;padding:8px 14px;background:none;color:inherit;font:inherit;font-weight:700;line-height:1.3;cursor:pointer}
+.mk-resend svg{flex:none}
+.mk-resend:focus-visible{outline:3px solid var(--mk-focus);outline-offset:2px}
+.mk-root .mk-resend-note{margin:0;text-align:center;line-height:1.45}

@@ -24,6 +24,7 @@ import {usePortalSession} from './portal-session'
 import {takeSale} from './pay-link'
 import {login,logout,requestPasswordRecovery} from './portal-auth'
 import {readRememberedEmail,rememberEmail} from './remembered-email'
+import ResendConfirmation from './ResendConfirmation'
 import AccountPending,{type AccountBlock} from './AccountPending'
 import MarketplaceHeader,{MarketplaceSignOut,RememberEmailSwitch} from './MarketplaceHeader'
 import {BusinessRow} from './BusinessActions'
@@ -60,7 +61,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
   window.addEventListener('pageshow',restore)
   return ()=>window.removeEventListener('pageshow',restore)
  },[])
- const [resolvedUser,setResolvedUser]=useState(''),[blocked,setBlocked]=useState<AccountBlock>('failed')
+ const [resolvedUser,setResolvedUser]=useState(''),[resend,setResend]=useState<{email:string;fresh:boolean}|null>(null),[blocked,setBlocked]=useState<AccountBlock>('failed')
  const profile=resolvedUser===user?.id?storedProfile:null
  const profileReady=Boolean(profile&&!profile.needsAcceptance&&!profile.restricted)
  // Whoever signed in to pay a sale goes back to it.
@@ -143,7 +144,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  async function submit(event:FormEvent){
   event.preventDefault()
   if(busy)return
-  setMismatch(null)
+  setMismatch(null);setResend(null)
   await run(async()=>{
   if(signup&&registrationEnabled!==true)throw new Error('Registration unavailable')
   if(signup){
@@ -178,6 +179,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
     return
    }
    switchMode()
+   setResend({email:email.trim(),fresh:true})
    setMessage(es?'Revisa tu correo si estás registrando una cuenta nueva. Si ya tienes cuenta, inicia sesión o recupera tu contraseña.':'Check your email if you are registering a new account. If you already have an account, sign in or reset your password.')
   }
   else{
@@ -189,6 +191,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
      setCompleting(true)
      setMessage(es?'Usa tu cuenta actual de WebFactory para completar tu perfil.':'Use your existing WebFactory account to complete your profile.')
     }else if(status===401){
+     setResend({email:email.trim(),fresh:false})
      setPassword('')
      setError(es?'No pudimos iniciar sesión. Verifica tu correo y contraseña o usa «¿Olvidaste tu contraseña?».':'Sign-in failed. Check your email and password or use “Forgot your password?”.')
     }else throw error
@@ -197,7 +200,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  })}
  async function favorite(slug:string,saved:boolean){if(!profile)return;await run(async()=>{const r=await marketplaceRequest('profile',{action:'favorite',slug,saved,revision:profile.revision});setProfile(r.profile)})}
  async function follow(slug:string,saved:boolean){if(!profile)return;await run(async()=>{const r=await marketplaceRequest('profile',{action:'follow',slug,saved,revision:profile.revision});setProfile(r.profile)})}
- function switchMode(){setMismatch(null);const url=new URL(window.location.href);if(signup)url.searchParams.delete('modo');else url.searchParams.set('modo','crear');setSignup(!signup);setPhone('');setRepeatPassword('');setRepeatEmail('');setCompleting(false);setName('');setTown('');setAccepted(false);setAdult(false);setPassword('');setMessage('');setError('');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
+ function switchMode(){setMismatch(null);setResend(null);const url=new URL(window.location.href);if(signup)url.searchParams.delete('modo');else url.searchParams.set('modo','crear');setSignup(!signup);setPhone('');setRepeatPassword('');setRepeatEmail('');setCompleting(false);setName('');setTown('');setAccepted(false);setAdult(false);setPassword('');setMessage('');setError('');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}
  if(openingProfile||checkingProfile)return <ProfileSkeleton lang={lang} setLang={setLang}/>
  if(user?.email&&emailToken)return <main className="mk-root"><section className="mk-account-grid"><AccountSecurity email={user.email} es={es} token={emailToken}/></section></main>
  if(user&&profileReady&&resolvedUser===user.id&&view==='mensajes'){
@@ -232,6 +235,7 @@ function Account({lang,setLang,emailToken}:Props & {emailToken:string}){
  {!signup&&<RememberEmailSwitch es={es} checked={rememberMe} onChange={setRememberMe} disabled={busy}/>}
  {signup&&<AccountPassword es={es} name="repeatPassword" disabled={busy} invalid={mismatch==="repeatPassword"} label={es?'Confirmar contraseña':'Confirm password'} value={repeatPassword} onChange={setRepeatPassword} fresh={!completing}/>}
  {signup&&<label className="mk-terms"><input type="checkbox" checked={adult} disabled={busy} required onChange={e=>setAdult(e.target.checked)}/><span>{es?'Tengo 18 años o más. Puedes explorar sin cuenta si eres menor.':'I am 18 or older. Younger visitors may browse without an account.'}</span></label>}{signup&&<label className="mk-terms"><input type="checkbox" checked={accepted} disabled={busy} required onChange={e=>setAccepted(e.target.checked)}/><span>{es?'Acepto los ':'I accept the '}<a href="/terms" target="_blank" rel="noreferrer">{es?'Términos':'Terms'}</a>{es?' y la ':' and the '}<a href="/privacy" target="_blank" rel="noreferrer">{es?'Privacidad':'Privacy Policy'}</a>.</span></label>}<button aria-busy={busy} disabled={busy||(signup&&registrationEnabled!==true)}>{busy?<PortalLoginProgress label={signup?(es?'Procesando…':'Processing…'):(es?'Verificando…':'Checking…')}/>:signup?(completing?(es?'Completar perfil':'Complete profile'):(es?'Crear cuenta':'Create account')):(es?'Iniciar sesión':'Sign in')}</button></form>
+ {resend&&!signup&&!busy&&<div className="mk-resend-box"><ResendConfirmation key={resend.email} lang={lang} email={resend.email} label={resend.fresh?undefined:es?'¿Te falta confirmar tu correo? Reenviar enlace':'Still need to confirm your email? Resend link'}/></div>}
  <div className="mk-auth-links"><button type="button" disabled={busy} onClick={switchMode}>{signup?(es?'Ya tengo cuenta. Iniciar sesión':'I have an account. Sign in'):(es?'Crear cuenta':'Create account')}</button>{!signup&&<a href="/cuenta?modo=recuperar">{es?'¿Olvidaste tu contraseña?':'Forgot your password?'}</a>}<a href="/client-admin"><Store size={17}/>&nbsp;{es?'Acceso para dueños y empleados':'Owner and employee access'}</a><a href="/">{es?'Continuar explorando sin cuenta':'Continue exploring without an account'}</a></div>
  </section>:!profileReady?<AccountPending lang={lang} email={user.email||''} profile={profile} blocked={blocked} busy={busy} error={error} message={message} onRetry={()=>setReload(reload+1)} onAccept={()=>void run(async()=>{const r=await marketplaceRequest('profile',{action:'accept_policy',revision:profile?.revision,adult:true,acceptedTerms:true,policyVersion:CONSUMER_POLICY_VERSION});setProfile(r.profile)})} onSignOut={signOut} privacy={privacyPanel}/>
  :<div data-view={view} className="cs-shell mc-shell"><AccountFrame show={accountView} home={home} view={view} lang={lang} profile={profile} unread={unread}>{home&&<AccountHome lang={lang} pendingReviews={pendingReviews} points={points.points} {...activity}/>}<section className="cs-pane">

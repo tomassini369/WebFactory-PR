@@ -1,4 +1,5 @@
 import {confirmMarketplaceAccount} from '../lib/confirm-marketplace-account.mjs';
+import {resendConfirmation} from '../lib/confirmation-email.mjs';
 import {recordConsumerConsent} from '../lib/marketplace.mjs';
 import {clientSiteStore} from '../lib/client-store.mjs';
 import {signup,login,getIdentityConfig,getSettings} from '@netlify/identity';
@@ -14,6 +15,7 @@ export default consumerRegistration({
   return user?.id?user:login(email,password);
  },{issueCookies:false}),
  verifyExisting:(email,password,context)=>withHttpOnlyIdentityCookies(context,()=>login(email,password),{issueCookies:false}),
+ resend:email=>resendConfirmation(email,getIdentityConfig()?.url),
  welcome:message=>sendEmail(message),
  confirm:(token,context)=>confirmMarketplaceAccount(token,context,getIdentityConfig()?.url,clientSiteStore()),
 });
