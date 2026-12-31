@@ -2,11 +2,11 @@ import {useEffect,useRef} from 'react'
 import './calle-franja.css'
 
 /** La misma calle 3D de la portada, en miniatura y sin pantallas: la guagua llega y se estaciona. Solo adorno. */
-export default function CalleFranja({className=''}:{className?:string}){
+export default function CalleFranja({className='',parked=false}:{className?:string;parked?:boolean}){
  const caja=useRef<HTMLDivElement>(null)
  useEffect(()=>{
   const el=caja.current,guagua=el?.querySelector<HTMLElement>('.cf-guagua')
-  if(!el||!guagua||matchMedia('(prefers-reduced-motion:reduce)').matches)return
+  if(parked||!el||!guagua||matchMedia('(prefers-reduced-motion:reduce)').matches)return
   let viaje:Animation|undefined
   const ver=new IntersectionObserver(([entrada])=>{
    if(!entrada.isIntersecting||viaje)return
@@ -16,6 +16,6 @@ export default function CalleFranja({className=''}:{className?:string}){
   },{threshold:.4})
   ver.observe(el)
   return()=>{ver.disconnect();viaje?.cancel();guagua.classList.remove('cf-rueda')}
- },[])
+ },[parked])
  return <div ref={caja} className={`cf ${className}`.trim()} aria-hidden="true"><div className="cf-casas"/><div className="cf-guagua"><b/><i/><i/><span/></div></div>
 }
