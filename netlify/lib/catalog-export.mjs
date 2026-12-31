@@ -30,5 +30,6 @@ export function catalogItem(row) {
   for (const key of ['nameEs','descriptionEs','sku',...specific]) {
     if (row[key] !== undefined) item[key] = row[key];
   }
+  if (row.variant) item.variant = row.variant;
   return item;
 }

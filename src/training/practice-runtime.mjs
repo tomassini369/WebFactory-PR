@@ -34,7 +34,7 @@ export function createPracticeRuntime(options) {
  if (restored && restored.version === 1) {
   for (const key of ['orders','bookings','receipts','links','movements','expenses','shifts','events','requests','confirmedOperationIds']) if (Array.isArray(restored[key]) && restored[key].length < 250) state[key] = copy(restored[key])
   if (restored.site && typeof restored.site === 'object') {
-   if(Array.isArray(restored.site.catalog)&&restored.site.catalog.length<=100&&restored.site.catalog.every(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&Number.isFinite(item.price)&&item.price>=0))site.catalog=copy(restored.site.catalog)
+   if(Array.isArray(restored.site.catalog)&&restored.site.catalog.length<=400&&restored.site.catalog.every(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&Number.isFinite(item.price)&&item.price>=0))site.catalog=copy(restored.site.catalog)
    if(Array.isArray(restored.site.employees)&&restored.site.employees.length<=100&&restored.site.employees.every(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&Array.isArray(item.serviceIds)))site.employees=copy(restored.site.employees)
    if(restored.site.hours&&typeof restored.site.hours==='object'&&!Array.isArray(restored.site.hours))site.hours=copy(restored.site.hours)
    if (restored.site.business) site.business = {...site.business,...copy(restored.site.business),logoAssetKey:'',email:'practice@example.invalid'}

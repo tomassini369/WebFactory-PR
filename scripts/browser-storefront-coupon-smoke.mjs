@@ -58,7 +58,7 @@ try {
   await coupon.getByRole('button',{name:t('Quitar cupón','Remove coupon')}).click();await code.fill('VERANO10');await apply.click();await coupon.filter({hasText:'−$1.20'}).waitFor()
   await checkout.locator('form>button[type=submit]').click();await checkout.waitFor({state:'detached'});assert.deepEqual(orders,[120]);assert.equal(dialogs.length,1)
   // Its only use is spent, so the next cart no longer offers the field.
-  await add();await checkout.waitFor();await page.waitForLoadState('networkidle');assert.equal(await code.count(),0)
+  await add();await checkout.waitFor();await code.waitFor({state:'detached'});await page.waitForLoadState('networkidle');assert.equal(await code.count(),0)
   assert.deepEqual(errors,[]);await page.context().close();console.log('PASS',width,lang,theme,'online coupon')
  }
 } finally {await browser?.close();await server.close()}

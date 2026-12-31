@@ -25,7 +25,7 @@ function Reel({business:b,items,es,full,onExpand,extra,profile,busy,onFollow,onS
  const lang=es?'es':'en',name=businessName(b,lang),slides=slidesOf(b,items)
  const item=(slides[slide]||slides[0])?.item||items[0]
  const title=item?(es?item.nameEs:item.nameEn)||item.name:b.categoryLabel||name
- const price=typeof item?.price==='number'?new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD',minimumFractionDigits:Number.isInteger(item.price)?0:2}).format(item.price):''
+ const price=typeof item?.price==='number'?(item.priceFrom?(es?'Desde ':'From '):'')+new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD',minimumFractionDigits:Number.isInteger(item.price)?0:2}).format(item.price):''
  const status=b.locations?.length===1?openStatus(b.locations[0].hours,es):''
  const place=[b.municipalities.join(', '),serviceCoverageLabel(b,es,true)].filter(Boolean).join(' · ')
  const description=(es?b.descriptionEs:b.descriptionEn)||b.description

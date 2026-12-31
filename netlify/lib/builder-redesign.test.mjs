@@ -157,3 +157,10 @@ test('temporary cover images must come from the submitting draft',async()=>{
   assert.throws(()=>motionKeys({pizza:k},'own'))
  }
 })
+test('renaming a product in the Builder also renames its hidden size and keeps its price and stock',async t=>{
+ const f=fixture(t),row=(id,value,price,inventory,active)=>({id,type:'product',name:'Shirt · '+value,nameEn:'Shirt · '+value,price,inventory,trackInventory:true,active,variant:{of:'shirt',name:'Shirt',nameEn:'Shirt',nameEs:'',options:[{name:'Talla',value}]}});
+ f.a.catalog=[row('shirt','S',12,8,true),row('large','L',15,3,false)];
+ const value=draft(f.a);value.catalog=[structuredClone(f.a.catalog[0])];value.catalog[0].variant.nameEn=value.catalog[0].variant.name='Tee';
+ const {catalog}=await normalizeBuilderUpdate(f.a,value,{},{role:'owner'});
+ assert.deepEqual(catalog.map(item=>[item.id,item.nameEn,item.price,item.inventory,item.active]),[['shirt','Tee · S',12,8,true],['large','Tee · L',15,3,false]]);
+});

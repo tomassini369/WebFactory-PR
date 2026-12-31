@@ -1,4 +1,4 @@
-export type PosItem = {id:string;type:'product'|'service';name?:string;nameEn?:string;nameEs?:string;description?:string;descriptionEn?:string;descriptionEs?:string;price:number;active?:boolean;inventory?:number|null;trackInventory?:boolean;allowBackorder?:boolean;taxable?:boolean;taxRateOverride?:number|null;imageAssetKey?:string;requiresAppointment?:boolean}
+export type PosItem = {id:string;variant?:import('../shared/variants.mjs').Variant;type:'product'|'service';name?:string;nameEn?:string;nameEs?:string;description?:string;descriptionEn?:string;descriptionEs?:string;price:number;active?:boolean;inventory?:number|null;trackInventory?:boolean;allowBackorder?:boolean;taxable?:boolean;taxRateOverride?:number|null;imageAssetKey?:string;requiresAppointment?:boolean}
 export type PosLine = {id:string;quantity:number}
 export type PosTax = {enabled?:boolean;stateRate?:number;municipalRate?:number;pricesIncludeTax?:boolean}
 export function posItemName(item:PosItem,lang:'es'|'en') {return (lang==='es'?item.nameEs||item.nameEn||item.name:item.nameEn||item.name||item.nameEs)||item.id}

@@ -1,3 +1,4 @@
+import {catalogProducts,productKey} from '../shared/variants.mjs'
 import {type BookingView} from './KioskBookingPanel'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {posCapabilities,posOperations,type PosProfile} from '../netlify/lib/pos-capabilities.mjs'
@@ -52,7 +53,8 @@ export function useKioskCore({lang,setLang,pairing}:{lang:Language;setLang:(lang
  const reset=async()=>{if(!view||busy||offline||!view.sale?.canReset)return;setBusy(true);setError('');try{const next=await kioskRequest({action:'reset',saleId:view.saleId});clearCoupon();setCart([]);setCustomer(emptyCustomer);setSubmitted(false);receive(next);touch()}catch(e){setError(e instanceof Error?e.message:'Error')}finally{setBusy(false)}}
  useEffect(()=>{if(!view?.sale?.canReset)return;const timer=setTimeout(()=>void reset(),45000);return()=>clearTimeout(timer)},[view?.saleId,view?.sale?.canReset,offline])
  const primary=/^#[a-f0-9]{6}$/i.test(view?.business.primary||'')?view!.business.primary:'#0b1529'
- const visible=(view?.catalog||[]).filter(item=>(category==='all'||item.type===category)&&posItemName(item,lang).toLocaleLowerCase().includes(search.toLocaleLowerCase()))
+ const matching=(view?.catalog||[]).filter(item=>(category==='all'||item.type===category)&&posItemName(item,lang).toLocaleLowerCase().includes(search.toLocaleLowerCase()))
+ const shownKeys=new Set(matching.map(productKey)),visible=catalogProducts(view?.catalog||[]).filter(group=>shownKeys.has(group.key))
  const capabilities=posCapabilities({catalog:view?.catalog||[]},{...posOperations(),profile:view?.presentation?.profile||'general'}),profileCopy=posProfileCopy(capabilities,lang)
  const categories=[{id:'all',label:t('Todo','All')},...(capabilities.serviceFirst?[{id:'service',label:profileCopy.services},{id:'product',label:profileCopy.products}]:[{id:'product',label:profileCopy.products},{id:'service',label:profileCopy.services}])].filter(group=>group.id==='all'||view?.catalog.some(item=>item.type===group.id))
  const sale=view?.sale

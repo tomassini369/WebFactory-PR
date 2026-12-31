@@ -14,7 +14,7 @@ export default function MarketplaceBusinessCard({business,lang,matches=[]}:{matc
  {matches.length > 0 && <ul className="mk-item-results">{matches.map(item =>
     <li key={item.id}><a href={businessLink(catalogItemUrl(business.slug,item.id))}>
       <strong>{(es ? item.nameEs : item.nameEn) || item.name}</strong>
-      {item.price !== null && <span>{new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(item.price)}</span>}
+      {item.price !== null && <span>{item.priceFrom&&(es?'Desde ':'From ')}{new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(item.price)}</span>}
       <MarketplaceActionLabel text={item.requiresAppointment ? (es?'Reservar':'Book') : item.type==='product'?(es?'Comprar':'Buy'):(es?'Ver servicio':'View service')}/>
     </a></li>
   )}</ul>}

@@ -63,7 +63,7 @@ export function BusinessFeedPost({business:b,items=b.services,showPrice=false,la
     </a>
    </header>
    <div className="cs-offer">
-   <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}{showPrice&&typeof item?.price==='number'&&' · '+new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(item.price)}<ArrowUpRight size={18}/></span></a>
+   <a href={businessLink(url)} className="cs-feature">{photo&&<img src={photo} alt="" loading="lazy"/>}<span>{item?((es?item.nameEs:item.nameEn)||item.name):(es?'Ver negocio':'View business')}{showPrice&&typeof item?.price==='number'&&' · '+(item.priceFrom?(es?'Desde ':'From '):'')+new Intl.NumberFormat(es?'es-PR':'en-US',{style:'currency',currency:'USD'}).format(item.price)}<ArrowUpRight size={18}/></span></a>
    <footer className="mp-actions">
     <BusinessToggle action="follow" slug={b.slug} active={!!following} busy={busy} change={onFollow} es={es}/>
     <button type="button" onClick={()=>void shareBusiness()}><MarketplaceIconDisc><Share2/></MarketplaceIconDisc><small>{es?'Compartir':'Share'}</small></button>

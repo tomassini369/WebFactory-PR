@@ -1,3 +1,4 @@
+import { patchProduct, productKey } from '../../shared/variants.mjs';
 import { timing, stock } from './chatgpt-catalog.mjs';
 import { siteCanPublishMusic, normalizeSiteMusic } from '../../shared/site-music.mjs';
 import { z } from 'zod';
@@ -126,7 +127,13 @@ export function catalogPatch(site, input, user, membership) {
     if (fields.descriptionEn !== undefined) next.description = normalized.description;
     changes.set(itemId, next);
   }
-  const result = catalog.map(x => changes.get(x.id) || x);
+  let result = catalog.map(x => changes.get(x.id) || x);
+  // Sizes and colors share one product name, so renaming one renames the product.
+  for (const {itemId,fields} of input.changes) {
+    const item = result.find(row => row.id === itemId);
+    if (item.variant && (fields.nameEn !== undefined || fields.nameEs !== undefined))
+      result = patchProduct(result, productKey(item), {...(fields.nameEn !== undefined ? {nameEn:fields.nameEn} : {}), ...(fields.nameEs !== undefined ? {nameEs:fields.nameEs} : {})});
+  }
   for (const {itemId,fields} of input.changes) {
     if (fields.sku && result.some(x=>x.id!==itemId && String(x.sku||'').trim().toLowerCase()===fields.sku.toLowerCase()))
       throw oauthError('Duplicate SKU.',409);

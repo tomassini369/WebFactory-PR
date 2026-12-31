@@ -1,0 +1,44 @@
+.wf-variants { display: grid; gap: 16px; margin-block: 16px }
+.wf-variant-option > span { display: block; margin-bottom: 8px; font-size: 14px }
+.wf-variant-option > div { display: flex; flex-wrap: wrap; gap: 8px }
+html body #root .wf-variants .wf-variant-option button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 44px; max-width: 100%; padding: 8px 14px; border: 1px solid color-mix(in srgb, currentColor 34%, transparent); border-radius: 12px; font: 600 15px/1.2 inherit; font-family: inherit; overflow-wrap: anywhere; text-align: center; color: inherit; cursor: pointer; transition: transform .16s ease-out }
+html body #root .wf-variants .wf-variant-option button[aria-pressed=true] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; background: color-mix(in srgb, currentColor 13%, transparent) }
+html body #root .wf-variants .wf-variant-option button[data-apart] { border-style: dashed }
+html body #root .wf-variants .wf-variant-option button:disabled { opacity: .5; text-decoration: line-through; cursor: not-allowed }
+html body #root .wf-variants .wf-variant-option button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px }
+/* Counter and kiosk skins restyle every button; the chosen value and the main action keep the business color. */
+html body #root .wf-variant-sheet .wf-variants button[aria-pressed=true], html body #root .wf-variant-sheet .wf-variant-add:not(:disabled) { background: var(--pos-brand, var(--kiosk-brand, #285fa6)) !important; color: var(--pos-brand-ink, var(--kiosk-brand-ink, #fff)) !important; border-color: currentColor !important }
+.wf-variants button:active:not(:disabled) { transform: scale(.96) }
+.wf-variant-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+.wf-variant-sheet { width: min(480px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 24px; background: var(--sales-base, #fff); color: var(--sales-field-ink, #0b1529); overflow: auto; overscroll-behavior: contain }
+.wf-variant-sheet::backdrop { background: rgb(5 10 20 / .56) }
+.wf-variant-sheet > section { padding: 20px }
+.wf-variant-sheet header { display: flex; align-items: flex-start; gap: 14px; margin: 0; padding: 0; background: none; border: 0 }
+.wf-variant-sheet header img { flex: none; width: 76px; height: 76px; object-fit: cover; border-radius: 14px }
+.wf-variant-sheet header > div { flex: 1; min-width: 0 }
+html body #root .wf-variant-sheet h2 { margin: 0; font-size: 20px; line-height: 1.2; color: inherit; overflow-wrap: anywhere }
+html body #root .wf-variant-sheet header p { min-height: 26px; margin: 6px 0 0; font-size: 15px; color: inherit }
+.wf-variant-sheet header b { font-size: 19px } .wf-variant-sheet header small { margin-left: 10px; font-size: 14px }
+html body #root .wf-variant-sheet .wf-variant-close { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px 0 0; font-size: 28px; color: inherit; cursor: pointer }
+html body #root .wf-variant-sheet .wf-variant-add { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 52px; padding: 14px 18px; border-radius: 14px; background: var(--pos-brand, var(--kiosk-brand, #285fa6)); color: var(--pos-brand-ink, var(--kiosk-brand-ink, #fff)); font: 700 16px/1.4 inherit; font-family: inherit; text-align: center; overflow-wrap: anywhere; cursor: pointer }
+html body #root .wf-variant-sheet .wf-variant-add:disabled { opacity: .5; cursor: not-allowed }
+html body #root .wf-variant-sheet :is(.wf-variant-close, .wf-variant-add):focus-visible { outline: 3px solid currentColor; outline-offset: 2px }
+@media (prefers-reduced-motion: no-preference) { .wf-variant-sheet[open] { animation: wf-variant-in .22s cubic-bezier(.22, 1, .36, 1) } @keyframes wf-variant-in { from { opacity: 0; transform: translateY(16px) } } }
+
+.wf-variant-editor { display: grid; gap: 14px; min-width: 0 }
+.wf-variant-editor > p { margin: 0 }
+html body #root .wf-variant-editor button { min-height: 44px !important }
+.wf-variant-fields { display: grid; gap: 12px }
+.wf-variant-field { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 14px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 14px }
+.wf-variant-field > div { display: flex; flex-wrap: wrap; align-items: end; gap: 8px }
+.wf-variant-field > div > label { flex: 1 1 180px; min-width: 0 }
+.wf-variant-value { display: inline-flex; align-items: center; max-width: 100% }
+html body #root .wf-variant-editor .wf-variant-value input { width: 104px; min-width: 0; margin: 0 }
+html body #root .wf-variant-editor .wf-variant-value button { min-width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; color: inherit; font-size: 20px }
+.wf-variant-rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none }
+.wf-variant-rows > li { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 14px }
+.wf-variant-rows > li > strong { align-self: center; overflow-wrap: anywhere }
+.wf-variant-rows > li > details { grid-column: 1 / -1 }
+.wf-variant-rows summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer }
+@media (max-width: 760px) { .wf-variant-rows > li { grid-template-columns: repeat(2, minmax(0, 1fr)) } .wf-variant-rows > li > strong { grid-column: 1 } }

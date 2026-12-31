@@ -10,7 +10,7 @@ export default function CatalogCard({
   onBook,
   language,
   ui,
-  bookEnabled=true,cartEnabled=true,disabled=false,
+  bookEnabled=true,cartEnabled=true,disabled=false,choose=false,
 }: {
   item: TemplateItem
   accent: string
@@ -19,7 +19,7 @@ export default function CatalogCard({
   onBook: () => void
   language: TemplateLanguage
   ui: TemplateUi
-  bookEnabled?:boolean;cartEnabled?:boolean;disabled?:boolean
+  bookEnabled?:boolean;cartEnabled?:boolean;disabled?:boolean;choose?:boolean
 }) {
   const price = item.displayPrice ?? money(item.price, language)
   const typeLabel = { product: ui.product, service: ui.serviceType, listing: ui.listing, class: ui.classType }[item.type]
@@ -41,7 +41,7 @@ export default function CatalogCard({
           {item.appointment && bookEnabled ? (
             <button className="template-solid" data-wf-press="primary" disabled={disabled} onClick={onBook}>{ui.reserve}</button>
           ) : !item.appointment && item.purchasable !== false && cartEnabled ? (
-            <button className="template-solid" disabled={disabled} onClick={event => onAdd(event.currentTarget)}>{ui.add}</button>
+            <button className="template-solid" disabled={disabled} onClick={event => onAdd(event.currentTarget)}>{choose?(language==='es'?'Elegir':'Choose'):ui.add}</button>
           ) : null}
         </div>
       </div>

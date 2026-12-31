@@ -214,6 +214,7 @@ export function publicClientSite(site) {
     features: { ...site.features, ...(basic?{cart:false}:{}), calendar: Boolean(site.features?.calendar && site.googleCalendar?.connected) },
     catalog: (site.catalog || []).filter((item) => item.active !== false).map((item) => ({
       id: item.id,
+      ...(item.variant ? { variant: item.variant } : {}),
       type: item.type,
       name: item.name,
       nameEn: item.nameEn || item.name || "",

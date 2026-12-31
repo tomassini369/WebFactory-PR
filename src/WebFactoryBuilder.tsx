@@ -1,3 +1,4 @@
+import {catalogProducts,patchProduct,priceRange,productKey} from '../shared/variants.mjs'
 import {NameField,NumberField} from './DefaultFields'
 import type {MapPoint} from '../shared/navigation-destinations.mjs'
 import {PlacePin} from './LocationConfirmation'
@@ -36,6 +37,7 @@ type ItemType = 'product' | 'service'
 
 type CatalogItem = {
   id: string
+  variant?: import('../shared/variants.mjs').Variant
   type: ItemType
   name: string
   nameEn?: string
@@ -780,12 +782,15 @@ function BuilderCatalogDialog({children,onClose}:{children:ReactNode;onClose:()=
 function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
   const uploadAsset=useBuilderUpload()
   const editing=useContext(EditingContext)
-  const itemName = (item:CatalogItem) => lang==='es' ? (item.nameEs || item.nameEn || item.name) : (item.nameEn || item.name || item.nameEs || '')
+  const products = catalogProducts(state.catalog), count = products.length
+  const itemName = (row:CatalogItem) => {const item=row.variant||row;return lang==='es' ? (item.nameEs || item.nameEn || item.name) : (item.nameEn || item.name || item.nameEs || '')}
   const [editingId,setEditingId] = useState<string | null>(null)
-  const editingItem = state.catalog.find((item)=>item.id===editingId) ?? null
+  const editingProduct = products.find(({rows})=>rows.some((item)=>item.id===editingId))
+  const editingItem = editingProduct?.item ?? null
+  const editingNames = editingItem?.variant || editingItem
 
   const addItem = (type:ItemType) => {
-    if (state.catalog.length>=CATALOG_LIMIT) return
+    if (count>=CATALOG_LIMIT) return
     const item:CatalogItem = {
       id:createId(type),
       type,
@@ -804,13 +809,13 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
   }
 
   const update = (id:string, patch:Partial<CatalogItem>) =>
-    setState((current)=>({...current,catalog:current.catalog.map((item)=>item.id===id?{...item,...patch}:item)}))
+    setState((current)=>{const row=current.catalog.find((item)=>item.id===id);return row?{...current,catalog:patchProduct(current.catalog,productKey(row),patch)}:current})
 
   const remove = (id:string) => {
     if(!window.confirm(lang==='es'?'¿Eliminar este artículo del borrador y quitar sus asignaciones de empleados?':'Remove this item from the draft and its employee assignments?'))return
     setState((current)=>({
       ...current,
-      catalog:current.catalog.filter((item)=>item.id!==id),
+      catalog:current.catalog.filter((item)=>productKey(item)!==productKey(current.catalog.find((row)=>row.id===id)||{id})),
       team:current.team.map((member)=>({...member,serviceIds:member.serviceIds.filter((serviceId)=>serviceId!==id)})),
     }))
     if (editingId===id) setEditingId(null)
@@ -845,19 +850,19 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
     <div className="wf-step-content">
       <div className="wf-step-intro"><small>{lang==='es'?'PASO 4':'STEP 4'}</small><h3>{lang==='es'?'Construye tu catálogo.':'Build your catalog.'}</h3><p>{lang==='es'?`Productos y servicios viven en un mismo sistema. Puedes configurar hasta ${CATALOG_LIMIT} en total.`:`Products and services live in one system. You can configure up to ${CATALOG_LIMIT} total.`}</p></div>
       <div className="wf-catalog-actions">
-        <button onClick={()=>addItem('product')} disabled={state.catalog.length>=CATALOG_LIMIT}>+ {lang==='es'?'Producto':'Product'}</button>
-        <button onClick={()=>addItem('service')} disabled={state.catalog.length>=CATALOG_LIMIT}>+ {lang==='es'?'Servicio':'Service'}</button>
-        <span>{state.catalog.length}/{CATALOG_LIMIT} {lang==='es'?'configurados':'configured'}</span>
+        <button onClick={()=>addItem('product')} disabled={count>=CATALOG_LIMIT}>+ {lang==='es'?'Producto':'Product'}</button>
+        <button onClick={()=>addItem('service')} disabled={count>=CATALOG_LIMIT}>+ {lang==='es'?'Servicio':'Service'}</button>
+        <span>{count}/{CATALOG_LIMIT} {lang==='es'?'configurados':'configured'}</span>
       </div>
 
       <div className="wf-catalog-library">
-        {state.catalog.map((item,index)=>(
-          <button key={item.id} className="wf-catalog-tile" onClick={()=>setEditingId(item.id)}>
+        {products.map(({key,item,rows,hasVariants},index)=>(
+          <button key={key} className="wf-catalog-tile" onClick={()=>setEditingId(item.id)}>
             {item.image ? <img src={item.image} alt="" /> : <span className="wf-catalog-tile-placeholder">{item.type==='service'?'S':'P'}</span>}
             <div>
               <small>{String(index+1).padStart(2,'0')} · {item.type==='service'?(lang==='es'?'SERVICIO':'SERVICE'):(lang==='es'?'PRODUCTO':'PRODUCT')}</small>
               <strong>{itemName(item) || (lang==='es'?'Sin nombre':'Untitled')}</strong>
-              <span>{item.price!==null&&Number.isFinite(Number(item.price))?`$${Number(item.price).toFixed(2)}`:(lang==='es'?'Revisa el precio':'Review price')}</span>
+              <span>{item.price!==null&&Number.isFinite(Number(item.price))?`${hasVariants&&priceRange(rows).min!==priceRange(rows).max?(lang==='es'?'Desde ':'From '):''}$${(hasVariants?priceRange(rows).min:Number(item.price)).toFixed(2)}${hasVariants?` · ${rows.length} ${lang==='es'?'variantes':'variants'}`:''}`:(lang==='es'?'Revisa el precio':'Review price')}</span>
             </div>
             <em>{lang==='es'?'Editar':'Edit'} →</em>
           </button>
@@ -882,11 +887,11 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
               <div>
                 {editingItem.imageAssetKey&&<button type="button" disabled={anyUpload||uploadingId===editingItem.id} onClick={()=>update(editingItem.id,{image:'',imageAssetKey:'',imageName:'',imageType:''})}>{lang==='es'?'Quitar imagen personalizada':'Remove custom image'}</button>}
                 <div className="wf-bilingual-grid">
-                  <Field label="Name · English" value={editingItem.nameEn ?? editingItem.name} onChange={(v)=>update(editingItem.id,{name:v,nameEn:v})} />
-                  <Field label="Nombre · Español" value={editingItem.nameEs ?? ''} onChange={(v)=>update(editingItem.id,{nameEs:v})} />
+                  <Field label="Name · English" value={editingNames?.nameEn ?? editingNames?.name ?? ''} onChange={(v)=>update(editingItem.id,{name:v,nameEn:v})} />
+                  <Field label="Nombre · Español" value={editingNames?.nameEs ?? ''} onChange={(v)=>update(editingItem.id,{nameEs:v})} />
                 </div>
                 <div className="wf-mini-grid">
-                  <label className="wf-field"><span>{lang==='es'?'Precio':'Price'}</span><NumberField min="0" step=".01" placeholder="0.00" value={editingItem.price} onChange={price=>update(editingItem.id,{price})}/></label>
+                  {editingProduct?.hasVariants?<p>{lang==='es'?'Los precios, el inventario y las fotos de cada variante se cambian en Productos y servicios.':'Prices, stock and photos of each variant are changed in Products and services.'}</p>:<label className="wf-field"><span>{lang==='es'?'Precio':'Price'}</span><NumberField min="0" step=".01" placeholder="0.00" value={editingItem.price} onChange={price=>update(editingItem.id,{price})}/></label>}
                   {editingItem.type==='service' && <label className="wf-field"><span>{lang==='es'?'Duración':'Duration'}</span><select value={editingItem.duration} onChange={(e)=>update(editingItem.id,{duration:Number(e.target.value)})}>{[15,30,45,60,75,90,120,180,240].map((min)=><option key={min} value={min}>{min} min</option>)}</select></label>}
                 </div>
                 <div className="wf-bilingual-grid">

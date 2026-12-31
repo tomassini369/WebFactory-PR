@@ -5,12 +5,13 @@ import { oauthError } from './chatgpt-oauth.mjs';
 import { catalogPriceCents } from './catalog-price.mjs';
 import { normalizeClientSection } from '../functions/client-admin.mjs';
 
+import {PRODUCT_LIMIT,ROW_LIMIT,productCount} from '../../shared/variants.mjs';
 import {common,revision} from '../../shared/catalog-import.mjs';
 export {timing,stock,importFields} from '../../shared/catalog-import.mjs';
 export function appendCatalog(site, input, user, membership) {
   if (site.revision !== input.revision) throw oauthError('Refresh catalog before importing.',409);
   const existing = site.catalog || [];
-  if (existing.length + input.items.length > 100) throw oauthError('Catalog limit is 100 including inactive items.');
+  if (productCount(existing) + input.items.length > PRODUCT_LIMIT) throw oauthError('Catalog limit is 100 products including inactive items.');
   const ids = new Set(existing.map(row => row.id));
   const skus = new Set(existing.map(row => String(row.sku || '').trim().toLowerCase()).filter(Boolean));
   for (const item of input.items) {
@@ -56,7 +57,7 @@ export function registerCatalog({tool,access,siteId,origin}) {
       includeInactive:z.boolean().default(false)}).strict(),async args=>{
       const {site}=await access(args,'catalog');
       const rows=(site.catalog||[]).filter(row=>row.type===args.type && (args.includeInactive || row.active!==false));
-      if (rows.length>100 || new Set(rows.map(row=>row.id)).size!==rows.length) throw oauthError('Review catalog identifiers or size.',409);
+      if (rows.length>ROW_LIMIT || new Set(rows.map(row=>row.id)).size!==rows.length) throw oauthError('Review catalog identifiers or size.',409);
       const selected=args.itemIds ? new Set(args.itemIds) : null;
       if(selected && (selected.size!==args.itemIds.length || rows.filter(row=>selected.has(row.id)).length!==selected.size))
         throw oauthError('Select unique items of the requested type and active status.',400);
