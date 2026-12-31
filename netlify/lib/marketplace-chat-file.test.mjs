@@ -126,6 +126,21 @@ test('the business sees the photo of the person and the person sees the logo',as
  assert.equal((await t.portrait(row.image)).status,404);
 });
 
+test('a voice message keeps its length and shape, and only real recordings enter',async()=>{
+ const t=setup(),wave='0123456789'.repeat(4),mp4=Buffer.concat([Buffer.from([0,0,0,24]),Buffer.from('ftypM4A fixture soun recording bytes')]);
+ const webm=Buffer.concat([Buffer.from([0x1a,0x45,0xdf,0xa3]),Buffer.from('webm fixture A_OPUS recording bytes')]);
+ assert.equal((await t.upload({messageId:uuid(1),name:'x.exe',seconds:'7',wave},mp4)).status,200);
+ assert.equal((await t.send({messageId:uuid(1),file:true})).status,200);
+ const [message]=(await t.read({slug:'demo'})).messages,response=await t.open({messageId:uuid(1)});
+ assert.deepEqual(message.file,{kind:'voice',name:'voz.m4a',type:'audio/mp4',size:mp4.length,seconds:7,wave});
+ assert.equal(response.headers.get('content-type'),'audio/mp4');assert.deepEqual(Buffer.from(await response.arrayBuffer()),mp4);
+ assert.equal((await t.read({scope:'inbox'})).conversations[0].previewFile,'voice');
+ t.as('b');assert.equal((await t.open({messageId:uuid(1)})).status,404,'Another person cannot listen');t.as('a');
+ assert.equal((await t.upload({messageId:uuid(2),seconds:'120',wave},webm)).status,200);
+ for(const [params,body,status] of [[{seconds:'121',wave},webm,400],[{seconds:'0',wave},webm,400],[{seconds:'5',wave:'<b>'},webm,400],[{seconds:'5',wave},pdf,415],[{seconds:'5',wave},await photo(),415],[{seconds:'5',wave},Buffer.concat([webm,Buffer.from('V_VP8')]),415]])
+  assert.equal((await t.upload({messageId:uuid(3),...params},body)).status,status);
+});
+
 test('typing shows on the other side until it stops, is sent or expires',async()=>{
  const t=setup(),me={slug:'demo'},none=t.rows.size;
  assert.equal((await t.type(me,true)).status,200);

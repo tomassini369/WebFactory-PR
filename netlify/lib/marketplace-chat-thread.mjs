@@ -92,4 +92,4 @@ export const chatFileKey=(siteId,id,sender,messageId)=>filesPrefix(siteId,id)+se
 /** Apart from the thread, so typing never collides with sending. */
 export const typingKey=(siteId,id,sender)=>'marketplace-chat/'+siteId+'/typing/'+id+'-'+sender+'.json';
 /** What a message keeps about its file. */
-export const messageFile=({kind,name,type,size,width,height})=>({kind,name,type,size,...(kind==='photo'?{width,height}:{})});
+export const messageFile=({kind,name,type,size,width,height,seconds,wave})=>({kind,name,type,size,...(kind==='photo'?{width,height}:kind==='voice'?{seconds,wave}:{})});

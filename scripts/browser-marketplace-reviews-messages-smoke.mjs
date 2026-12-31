@@ -81,6 +81,28 @@ async function checkTyping(page,t,state,sent){
  await log.getByText('Llegó en vivo',{exact:true}).waitFor({timeout:6000});await bubble.waitFor({state:'detached'})
  sent.splice(sent.findIndex(m=>m.id===id),1)
 }
+/** Records a tone, listens to it, discards one and sends another. */
+async function checkVoice(page,t){
+ const chat=page.locator('.wf-chat-thread'),field=chat.locator('textarea'),mic=chat.getByRole('button',{name:t('Grabar mensaje de voz','Record voice message')})
+ const send=chat.getByRole('button',{name:t('Enviar','Send'),exact:true}),form=chat.locator('.wf-voice-form'),stop=form.getByRole('button',{name:t('Terminar grabación','Stop recording')})
+ await mic.waitFor();await field.fill('a');await send.waitFor();assert.equal(await mic.count(),0,'With text, the button sends');await field.fill('')
+ const count=await chat.locator('.wf-chat-bubble[data-file=voice]').count()
+ await mic.click();await form.getByText('0:01',{exact:true}).waitFor()
+ for(const button of await form.getByRole('button').all()){const box=await button.boundingBox();assert(box.width>=44&&box.height>=44,'Voice buttons are easy to touch')}
+ assert.notEqual(await form.locator('.wf-voice-drop').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)','The trash can is visible on a light bar')
+ await noOverflow(page);await stop.click()
+ const listen=form.getByRole('button',{name:t('Escuchar mensaje de voz','Play voice message')});await listen.click()
+ await form.getByRole('button',{name:t('Pausar','Pause')}).waitFor();await listen.waitFor()
+ await form.getByRole('button',{name:t('Descartar audio','Discard audio')}).click();await field.waitFor()
+ assert.equal(await page.evaluate(()=>window.qaMicrophone.getTracks().every(track=>track.readyState==='ended')),true,'The microphone is released')
+ assert.equal(await chat.locator('.wf-chat-bubble[data-file=voice]').count(),count,'Discarding sends nothing')
+ await mic.click();await form.getByText('0:01',{exact:true}).waitFor();await send.click()
+ const bubble=chat.locator('.wf-chat-bubble[data-file=voice]').last();await bubble.waitFor();await field.waitFor()
+ assert(await bubble.locator('.wf-voice-wave i').evaluateAll(bars=>bars.length===40&&bars.some(bar=>bar.style.height!==bars[0].style.height)||bars.every(bar=>bar.offsetHeight>5)),'The sound is drawn')
+ await bubble.getByRole('button',{name:t('Escuchar mensaje de voz','Play voice message')}).click();await bubble.getByRole('button',{name:t('Pausar','Pause')}).waitFor()
+ await bubble.getByRole('button',{name:t('Escuchar mensaje de voz','Play voice message')}).waitFor()
+ await noOverflow(page)
+}
 async function checkFilesAndEmoji(page,t){
  const chat=page.locator('.wf-chat-thread'),last=chat.locator('.wf-chat-bubble[data-own=true]').last(),send=chat.getByRole('button',{name:t('Enviar','Send'),exact:true}),field=chat.locator('form textarea')
  // Emojis are typed where the cursor is, and the device draws them.
@@ -159,8 +181,13 @@ try{
    if(route==='marketplace-chat-file'){
     const id=params.get('messageId')
     if(req.method()==='POST'){
-     const body=uploadBytes.get(id),name=params.get('name'),photo=!/\.pdf$/.test(name)
+     const body=uploadBytes.get(id),name=params.get('name'),voice=params.has('seconds'),photo=!voice&&!/\.pdf$/.test(name)
      assert(body?.length&&body.length<=4*1024*1024)
+     if(voice){
+      const seconds=Number(params.get('seconds')),wave=params.get('wave');assert(seconds>=1&&seconds<=3);assert.match(wave,/^\d{40}$/)
+      uploads.set(id,{body,file:{kind:'voice',name,type:name.endsWith('.m4a')?'audio/mp4':'audio/webm',size:body.length,seconds,wave}})
+      return json({})
+     }
      if(photo)assert.equal(body.readUInt16BE(0),0xffd8,'Photos leave the device as reduced JPEG')
      uploads.set(id,{body,file:{kind:photo?'photo':'file',name,type:photo?'image/jpeg':'application/pdf',size:body.length,...(photo?{width:1200,height:900}:{})}})
      return json({})
@@ -200,6 +227,13 @@ try{
   })
   // WebKit does not show file bodies to the test runner: read them as the page sends them.
   await ctx.exposeFunction('qaUpload',(id,base64)=>{uploadBytes.set(id,Buffer.from(base64,'base64'))})
+  // A tone in place of a real microphone.
+  await ctx.addInitScript(()=>{
+   if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async()=>{
+    const sound=new AudioContext(),tone=sound.createOscillator(),out=sound.createMediaStreamDestination();tone.connect(out);tone.start();await sound.resume()
+    return window.qaMicrophone=out.stream
+   }
+  })
   await ctx.addInitScript(()=>{
    const send=window.fetch
    window.fetch=async(url,options)=>{
@@ -271,6 +305,7 @@ try{
    await checkMessageOptions(page.locator('.wf-chat-bubble[data-own=true]').last())
    await checkSeen(page,t,inboxState,directMessages)
    await checkTyping(page,t,inboxState,directMessages)
+   if(engine==='chromium'&&es===(theme==='light'))await checkVoice(page,t)
    await checkFullScreen(page)
    assert.equal(await page.locator('.mk-bottom-nav').isVisible(),false,'The conversation owns the bottom of the screen')
    actor='owner'
@@ -340,6 +375,7 @@ try{
    await own.getByRole('button',{name:t('Eliminar para ambos','Delete for both')}).click()
    await own.getByText(t('Mensaje eliminado','Message deleted'),{exact:true}).waitFor()
    await checkTyping(page,t,inboxState,directMessages)
+   if(engine==='chromium'&&es===(theme==='light'))await checkVoice(page,t)
    await checkFilesAndEmoji(page,t)
    page.once('dialog',dialog=>dialog.accept())
    await page.getByLabel(t('Opciones del chat','Chat options'),{exact:true}).click()

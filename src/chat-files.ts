@@ -1,5 +1,5 @@
-export type ChatFile={kind:'photo'|'file';name:string;type:string;size:number;width?:number;height?:number}
-export type Attachment={id:string;name:string;body:Blob;photo:boolean;url?:string;text?:string}
+export type ChatFile={kind:'photo'|'file'|'voice';name:string;type:string;size:number;width?:number;height?:number;seconds?:number;wave?:string}
+export type Attachment={id:string;name:string;body:Blob;photo:boolean;url?:string;text?:string;voice?:{seconds:number;wave:string}}
 export const FILE_BYTES=4*1024*1024,MAX_FILES=10
 export const documentTypes='.pdf,.docx,.xlsx,.pptx,.txt,.csv'
 const documents=/\.(pdf|docx|xlsx|pptx|txt|csv)$/i
@@ -30,7 +30,7 @@ export async function attach(file:File):Promise<Attachment|'type'|'size'>{
 }
 export const fileSize=(bytes:number,es:boolean)=>new Intl.NumberFormat(es?'es-PR':'en-US',{maximumFractionDigits:1}).format(bytes<1048576?Math.max(1,Math.round(bytes/1024)):bytes/1048576)+(bytes<1048576?' KB':' MB')
 export async function uploadChatFile(params:Record<string,string>,item:Attachment){
- const response=await fetch('/.netlify/functions/marketplace-chat-file?'+new URLSearchParams({...params,messageId:item.id,name:item.name}),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:item.body})
+ const response=await fetch('/.netlify/functions/marketplace-chat-file?'+new URLSearchParams({...params,messageId:item.id,name:item.name,...(item.voice?{seconds:String(item.voice.seconds),wave:item.voice.wave}:{})}),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:item.body})
  if(!response.ok)throw Object.assign(Error('Upload failed'),{status:response.status})
 }
 export const chatFileUrl=(params:Record<string,string>,message:{id:string;sender:string},download=false)=>

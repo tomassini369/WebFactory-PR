@@ -23,6 +23,16 @@ function matches(extension,bytes){
  // Office files are ZIP packages that name their own kind near the start.
  return bytes.readUInt32BE(0)===0x504b0304&&!bytes.includes('vbaProject.bin')&&bytes.includes({docx:'word/',xlsx:'xl/',pptx:'ppt/'}[extension]);
 }
+export const VOICE_SECONDS=120;
+/** A recording made in the chat. The type comes from the content; the length and the bars are only drawn. */
+export function prepareVoice(bytes,{seconds,wave}){
+ const length=Number(seconds);
+ if(!Number.isInteger(length)||length<1||length>VOICE_SECONDS||!/^\d{40}$/.test(wave||''))throw fail('Invalid voice message.');
+ const mp4=bytes.length>32&&bytes.toString('latin1',4,8)==='ftyp'&&bytes.includes('soun');
+ const webm=bytes.length>32&&bytes.readUInt32BE(0)===0x1a45dfa3&&bytes.includes('A_OPUS')&&!bytes.includes('V_VP');
+ if(!mp4&&!webm)throw fail('The recording cannot be used.',415);
+ return {bytes,meta:{kind:'voice',name:mp4?'voz.m4a':'voz.webm',type:mp4?'audio/mp4':'audio/webm',size:bytes.length,seconds:length,wave}};
+}
 /** Trusts the content, never the declared type. Photos are redrawn, which drops location data. */
 export async function prepareChatFile(bytes,original){
  if(bytes.length<8)throw fail('Empty file.');

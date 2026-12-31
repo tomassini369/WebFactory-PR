@@ -249,6 +249,29 @@ html #root #mensajes.wf-private-chat .wf-chat-avatar[data-logo=true] { box-sizin
 #mensajes .wf-chat-file > span { flex: 1; min-width: 0; display: grid; gap: 2px }
 #root #mensajes .wf-chat-file strong { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .95rem; font-weight: 600; line-height: 1.3; color: inherit }
 #root #mensajes .wf-chat-file small { font-size: .78rem; color: inherit; opacity: .8 }
+/* Voice messages: the same player in a bubble and before sending. */
+#root #mensajes .wf-chat-bubble[data-file=voice] { width: min(80%, 300px) }
+#root #mensajes .wf-chat-bubble[data-file=voice]:has(.wf-chat-actions) { padding-inline-end: 34px }
+#mensajes .wf-voice { display: grid; grid-template-columns: var(--message-target) minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; min-width: 0; color: inherit }
+#mensajes .wf-chat-bubble .wf-voice { grid-template-columns: var(--message-target) minmax(0, 1fr) }
+#root #mensajes .wf-voice .wf-voice-play { display: grid; place-items: center; width: var(--message-target); height: var(--message-target); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit }
+#mensajes .wf-voice-track { position: relative; display: block; height: 44px; min-width: 0 }
+#mensajes .wf-voice-wave { display: flex; align-items: center; gap: 1.5px; height: 100%; padding-block: 8px; box-sizing: border-box }
+#mensajes .wf-voice-wave i { flex: 1 1 0; min-width: 0; border-radius: 2px; background: currentColor; opacity: .38 }
+#mensajes .wf-voice-wave i[data-done] { opacity: 1 }
+#root #mensajes .wf-voice-track input { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer }
+#mensajes .wf-voice-track:has(input:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px }
+#root #mensajes .wf-voice small { margin: 0; font-size: .78rem; line-height: 1.2; font-variant-numeric: tabular-nums; color: inherit; white-space: nowrap }
+#root #mensajes .wf-chat-bubble .wf-voice small { grid-column: 2; white-space: normal }
+#root #mensajes .wf-chat-bubble[data-file=voice] .wf-chat-meta { margin-top: -15px }
+#root #mensajes .wf-chat-composer.wf-voice-form { grid-template-columns: var(--message-target) minmax(0, 1fr) var(--message-target); align-items: center }
+#root #mensajes .wf-voice-form > .wf-voice-drop { background: none !important; color: var(--chat-danger) !important }
+#mensajes .wf-voice-form > .wf-voice { padding-inline-end: 12px; border: 1px solid var(--chat-line); border-radius: 23px; background: var(--chat-field) }
+#mensajes .wf-voice-dot { display: inline-block; width: 9px; height: 9px; margin-inline-end: 6px; border-radius: 50%; background: #e5484d; animation: wf-voice-dot 1.2s ease-in-out infinite }
+#mensajes .wf-voice-wait { animation: wf-voice-wait 1s linear infinite }
+@keyframes wf-voice-dot { 50% { opacity: .25 } }
+@keyframes wf-voice-wait { to { transform: rotate(1turn) } }
+@media (prefers-reduced-motion: reduce) { #mensajes :is(.wf-voice-dot, .wf-voice-wait) { animation: none } }
 #root #mensajes .wf-chat-bubble p a { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere }
 #root #mensajes .wf-chat-bubble[data-large] p { font-size: 2.6rem; line-height: 1.2 }
 
