@@ -9,9 +9,11 @@ export function GlassCarousel({
   onChangeIndex,
   onExpandMovie,
   onOpenMenu,
-}: {movies:Highlight[]; activeIndex:number; onChangeIndex:(index:number)=>void; onExpandMovie:(item:Highlight)=>void; onOpenMenu:(item:Highlight)=>void}) {
+  clean,
+}: {clean?:boolean; movies:Highlight[]; activeIndex:number; onChangeIndex:(index:number)=>void; onExpandMovie:(item:Highlight)=>void; onOpenMenu:(item:Highlight)=>void}) {
   const rail=useRef<HTMLDivElement>(null)
   const reduced=useReducedMotion()
+  const dragged=useRef(false)
   const [xOffset, setXOffset] = useState(310)
 
   // Dynamically adapt 3D spacing to screen size
@@ -61,7 +63,8 @@ export function GlassCarousel({
         drag="x"
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={reduced?0:0.2}
-        onDragEnd={handleDragEnd}
+        onDragStart={()=>{dragged.current=true}}
+        onDragEnd={(event,info)=>{handleDragEnd(event,info);window.setTimeout(()=>{dragged.current=false},0)}}
       >
         {movies.map((movie, index) => {
           const diff = getDiff(index)
@@ -79,7 +82,8 @@ export function GlassCarousel({
               onSelect={(idx) => {
                 onChangeIndex(idx)
               }}
-              onExpand={onExpandMovie}
+              clean={clean}
+              onExpand={item=>{if(!dragged.current)onExpandMovie(item)}}
               onOpenMenu={onOpenMenu}
               onKeyboardSelect={()=>rail.current?.focus({preventScroll:true})}
             />

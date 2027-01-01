@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 const root = process.cwd();
-const source = await fs.readFile(path.join(root, "src", "templateData.ts"), "utf8");
+const source = (await Promise.all([["templateData.ts"], ["artist-genres", "genres.ts"]].map((file) => fs.readFile(path.join(root, "src", ...file), "utf8")))).join("\n");
 const ids = [...source.matchAll(/pexels\((\d+)/g)].map((match) => match[1]);
 // No template shows these any more, but a business created earlier may have saved one in its catalog.
 const retired = '58929 259588 439391 442150 602750 958545 1084540 1190297 1267361 1458694 1540406 3764014 3806288 5691622 5691630 6872172 7551754 7551762 8486972 8486974'.split(' ');

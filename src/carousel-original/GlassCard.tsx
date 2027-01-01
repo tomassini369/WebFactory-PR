@@ -16,7 +16,8 @@ export function GlassCard({
   onOpenMenu,
   xOffset = 305,
   onKeyboardSelect,
-}: {movie:Highlight; index:number; total:number; diff:number; isActive:boolean; onSelect:(index:number)=>void; onExpand:(item:Highlight)=>void; onOpenMenu:(item:Highlight)=>void; xOffset?:number; onKeyboardSelect:()=>void}) {
+  clean,
+}: {/** Photo, name and price only; the whole card opens the details. */clean?:boolean; movie:Highlight; index:number; total:number; diff:number; isActive:boolean; onSelect:(index:number)=>void; onExpand:(item:Highlight)=>void; onOpenMenu:(item:Highlight)=>void; xOffset?:number; onKeyboardSelect:()=>void}) {
   const cardRef = useRef<HTMLElement>(null)
   const reduced = useReducedMotion()
 
@@ -112,9 +113,9 @@ export function GlassCard({
     <motion.article
       ref={cardRef}
       data-active={isActive} data-index={index}
-      role={isActive ? 'group' : 'button'} tabIndex={isActive ? undefined : 0}
+      role={isActive&&!clean ? 'group' : 'button'} tabIndex={isActive&&!clean ? undefined : 0} aria-haspopup={isActive&&clean?'dialog':undefined}
       aria-label={`${index+1} / ${total}: ${movie.title}`}
-      onKeyDown={event=>{if(!isActive && (event.key==='Enter'||event.key===' ')){event.preventDefault();onSelect(index);onKeyboardSelect()}}}
+      onKeyDown={event=>{if(isActive&&clean&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onExpand(movie)}else if(!isActive && (event.key==='Enter'||event.key===' ')){event.preventDefault();onSelect(index);onKeyboardSelect()}}}
       className={`template-spatial-card glass-card-wrapper ${isActive ? 'is-active' : 'is-side'}`}
       style={{
         zIndex,
@@ -135,6 +136,7 @@ export function GlassCard({
       }}
       onClick={() => {
         if (!isActive) onSelect(index)
+        else if (clean) onExpand(movie)
       }}
     >
       <div className="glass-card-inner">
@@ -155,7 +157,7 @@ export function GlassCard({
 
         {/* Top Floating Glass Controls on active card */}
         <AnimatePresence>
-          {isActive && (
+          {isActive && !clean && (
             <motion.div
               className="card-top-controls"
               initial={reduced?false:{opacity: 0, y: -8}}
@@ -204,12 +206,12 @@ export function GlassCard({
             >
               <div className="card-title-header">
                 <h3 className="card-movie-title">{movie.title}</h3>
-                <span className="card-counter">
+                {!clean&&<span className="card-counter">
                   {index + 1} / {total}
-                </span>
+                </span>}
               </div>
 
-              <p tabIndex={isActive?0:undefined} className="card-description-text">{movie.description}</p>
+              {!clean&&<p tabIndex={isActive?0:undefined} className="card-description-text">{movie.description}</p>}
 
               <div className="card-location-meta">
                 <div className="meta-row primary-loc">

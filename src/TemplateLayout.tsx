@@ -19,7 +19,9 @@ import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared
 export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
  /** A cover that replaces the standard one. Only design samples use it. */
- cover?:ReactNode; allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
+ cover?:ReactNode;
+ /** Clean highlight cards: their actions appear when a card is opened. */
+ cleanHighlights?:boolean; allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
@@ -28,7 +30,7 @@ type Props = {
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({cover,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+export default function TemplateLayout({cover,cleanHighlights,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const layers=useRestaurantMotion()??config.motionUrls??(config.slug==='mesa-viva'?{}:null)
  const es=language==='es'
  const editable=(field:string,label:string)=>onPageEdit?{
@@ -95,7 +97,7 @@ export default function TemplateLayout({cover,allowFullscreen=false,storefront,f
             <p>{ui.catalogIntro}</p>
           </div>
           {manage('featured',(es?'Administrar destacados':'Manage highlights')+' · '+(Array.isArray(featured)?config.items.filter(item=>featured.includes(item.id)).length:Math.min(config.items.length,3))+'/10')}
-          <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language}/>
+          <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language} clean={cleanHighlights} onChoose={cleanHighlights?item=>item.appointment&&config.bookingEnabled?startBooking(item):setCatalogOpen(true):undefined}/>
           {config.slug==='mesa-viva'&&<div className="wf-menu-banner">
             <img loading="lazy" src={aboutUrls?.[1]||config.gallery[1]||layers?.sushi||'/mesa-viva/banner.webp'} alt=""/>
             <div><strong>{config.name}</strong><p>{config.hours}</p></div>

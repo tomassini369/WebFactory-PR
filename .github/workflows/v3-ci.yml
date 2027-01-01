@@ -661,6 +661,11 @@ jobs:
         run: |
           node scripts/browser-template-covers-smoke.mjs
           QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-template-covers-smoke.mjs
+      - name: Check the artist page styles
+        if: matrix.suite == 'experience-templates'
+        run: |
+          node scripts/browser-artist-genres-smoke.mjs
+          QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-artist-genres-smoke.mjs
       - name: Check kiosk pairing, privacy, checkout and mobile layouts on Chromium
         if: matrix.suite == 'commerce'
         run: node scripts/browser-kiosk-smoke.mjs

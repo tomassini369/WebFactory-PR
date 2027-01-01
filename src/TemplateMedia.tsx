@@ -32,13 +32,13 @@ export function MusicCover({src}:{src?:string}) {
     : <Music2 size={24}/>}</span>
 }
 
-const timeLabel=(seconds:number)=>{
+export const timeLabel=(seconds:number)=>{
   const value=Number.isFinite(seconds)?Math.max(0,Math.floor(seconds)):0
   return Math.floor(value/60)+':'+String(value%60).padStart(2,'0')
 }
 
-export function TemplateMusic({music,artist,lang,allowAutoplay}:{music:PublicMusic;artist:string;lang:Language;allowAutoplay:boolean}) {
-  const es=lang==='es'
+/** One song at a time, with its controls. Every music player on the page is drawn on top of this. */
+export function useTrackPlayer(music:PublicMusic,allowAutoplay:boolean) {
   const audio=useRef<HTMLAudioElement>(null)
   const playOnSelect=useRef(false)
   const attempted=useRef(false)
@@ -71,11 +71,10 @@ export function TemplateMusic({music,artist,lang,allowAutoplay}:{music:PublicMus
     return ()=>{element.pause();attempted.current=false}
   },[allowAutoplay,music.autoplay])
 
-  if (!track) return null
   const change=(next:number)=>{
     const nextTrack=music.tracks[next]
     const element=audio.current
-    if (!nextTrack || nextTrack.id===track.id || !element) return
+    if (!nextTrack || nextTrack.id===track?.id || !element) return
     const resume=!element.paused
     setBlocked(false);setError(false);setElapsed(0);setDuration(0);setSelected(nextTrack.id)
     // Set the source and play in the same user gesture so Safari can authorize it.
@@ -94,12 +93,30 @@ export function TemplateMusic({music,artist,lang,allowAutoplay}:{music:PublicMus
     else change(next)
     playOnSelect.current=false
   }
+  const seek=(seconds:number)=>{
+    if(!audio.current)return
+    audio.current.currentTime=seconds
+    setElapsed(audio.current.currentTime)
+  }
+  return {audio,source:initialSource.current,track,index,playing,blocked,error,duration,elapsed,change,toggle,choose,seek,setPlaying,setError,setDuration,setElapsed}
+}
+type TrackPlayer=ReturnType<typeof useTrackPlayer>
+
+export function MusicAudio({player}:{player:TrackPlayer}) {
+  return <audio ref={player.audio} src={player.source} preload="none" onPlay={()=>player.setPlaying(true)} onPause={()=>player.setPlaying(false)} onEnded={()=>player.setPlaying(false)}
+    onLoadedMetadata={event=>player.setDuration(Number.isFinite(event.currentTarget.duration)?event.currentTarget.duration:0)}
+    onTimeUpdate={event=>player.setElapsed(event.currentTarget.currentTime)}
+    onError={()=>{player.setPlaying(false);player.setError(true)}}/>
+}
+
+export function TemplateMusic({music,artist,lang,allowAutoplay}:{music:PublicMusic;artist:string;lang:Language;allowAutoplay:boolean}) {
+  const es=lang==='es'
+  const player=useTrackPlayer(music,allowAutoplay)
+  const {track,index,playing,blocked,error,duration,elapsed,change,toggle,choose,seek}=player
+  if (!track) return null
   const playLabel=playing?(es?'Pausar':'Pause'):blocked?(es?'Escuchar ahora':'Listen now'):(es?'Reproducir':'Play')
   return <section className="template-music" aria-label={es?'Reproductor de música':'Music player'}>
-    <audio ref={audio} src={initialSource.current} preload="none" onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)}
-      onLoadedMetadata={event=>setDuration(Number.isFinite(event.currentTarget.duration)?event.currentTarget.duration:0)}
-      onTimeUpdate={event=>setElapsed(event.currentTarget.currentTime)}
-      onError={()=>{setPlaying(false);setError(true)}}/>
+    <MusicAudio player={player}/>
     <div className="template-music-top">
       <MusicCover key={track.coverUrl} src={track.coverUrl}/>
       <div className="template-music-title"><strong>{track.title}</strong><span>{artist}</span></div>
@@ -114,7 +131,7 @@ export function TemplateMusic({music,artist,lang,allowAutoplay}:{music:PublicMus
     <div className="template-music-progress">
       <span>{timeLabel(elapsed)}</span>
       <input type="range" aria-label={es?'Posición de reproducción':'Playback position'} min={0} max={duration||1} step={0.1} value={Math.min(elapsed,duration)} disabled={!duration}
-        onChange={event=>{if(audio.current){audio.current.currentTime=Number(event.target.value);setElapsed(audio.current.currentTime)}}}/>
+        onChange={event=>seek(Number(event.target.value))}/>
       <span>{timeLabel(duration)}</span>
     </div>
     <details className="template-music-tracks wf-menu-details">

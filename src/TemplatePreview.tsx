@@ -11,6 +11,9 @@ import {templateAppearance} from './template-appearance'
 import CatalogCard from './TemplateCatalogCard'
 import TemplateLayout from './TemplateLayout'
 import TemplateCover,{coverConfig,coverFor} from './template-covers/TemplateCover'
+import ArtistCover from './artist-genres/ArtistCover'
+import GenrePicker from './artist-genres/GenrePicker'
+import {genreConfig,genreMusic,genres,readGenre} from './artist-genres/genres'
 import {TemplateMusic,TemplateSocialLinks,type SocialLink} from './TemplateMedia'
 import {siteCanPublishMusic} from '../shared/site-music.mjs'
 import demoAudioUrl from './demo-media/bright-melodic-edm.mp3?url'
@@ -48,12 +51,17 @@ function TemplateSite({ slug }: { slug: string }) {
   const baseConfig = templateBySlug(slug)
   const [language, setLanguage] = usePortalLanguage()
   // Samples awaiting approval open with ?muestra=nueva; the template in use does not change.
-  const sample = new URLSearchParams(location.search).get('muestra') === 'nueva' ? coverFor[slug] : undefined
+  const fresh = new URLSearchParams(location.search).get('muestra') === 'nueva'
+  const sample = fresh ? coverFor[slug] : undefined
+  const [chosenGenre, setGenre] = useState(() => readGenre(new URLSearchParams(location.search).get('estilo')))
+  const genre = fresh && siteCanPublishMusic({design:{templateSlug:slug}}) ? chosenGenre : undefined
   const config = useMemo(() => {
     const localized = baseConfig ? localizeTemplate(baseConfig, language) : undefined
+    if (localized && genre) return genreConfig(localized, genre, language === 'es')
     return localized && sample ? coverConfig(localized, sample, language === 'es') : localized
-  }, [baseConfig, language, sample])
-  const ui = templateUi[language]
+  }, [baseConfig, language, sample, genre])
+  const words = genre && genres[genre][language]
+  const ui = words ? {...templateUi[language], servicesHeading:words.packages, catalogIntro:words.packagesText, teamHeading:words.team, teamIntro:words.teamText} as unknown as TemplateUi : templateUi[language]
   const [selectedItem, setSelectedItem] = useState<TemplateItem | null>(null)
   const [bookingItem, setBookingItem] = useState<TemplateItem | null>(null)
   const [cart, setCart] = useState<CartLine[]>([])
@@ -208,13 +216,14 @@ function TemplateSite({ slug }: { slug: string }) {
   }
 
   return (
-    <div className={`template-site template-${config.slug} visual-${visualStyle}`} style={styles}>
+    <div className={`template-site template-${config.slug} visual-${visualStyle}${genre ? ` ag ag-${genre}` : ''}`} style={styles}>
       <TemplateNotice ui={ui} slug={slug} language={language} />
       {buyerReceipt && <BuyerReceipt receipt={buyerReceipt} lang={language} colors={{primary:config.dark,secondary:config.accent}} onClose={()=>setBuyerReceipt(null)}/>}
 
-      <TemplateLayout cover={sample&&<TemplateCover kind={sample} config={config} es={language==='es'} book={startBooking} catalog={()=>setCatalogOpen(true)}/>} allowFullscreen config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}
+      {genre&&<GenrePicker value={genre} es={language==='es'} change={setGenre}/>}
+      <TemplateLayout cleanHighlights={Boolean(genre)} aboutUrls={genre?[config.items[1].image,config.items[2].image]:undefined} cover={genre?<ArtistCover key={genre} genre={genre} config={config} es={language==='es'} music={genreMusic(genre)} social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>} book={()=>startBooking()} catalog={()=>setCatalogOpen(true)}/>:sample&&<TemplateCover kind={sample} config={config} es={language==='es'} book={startBooking} catalog={()=>setCatalogOpen(true)}/>} allowFullscreen config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}
         social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>}
-        music={musicDemo&&<TemplateMusic music={musicDemo} artist={language==='es'?'Fupi · Pista de demostración':'Fupi · Demo track'} lang={language} allowAutoplay={false}/>} />
+        music={!genre&&musicDemo&&<TemplateMusic music={musicDemo} artist={language==='es'?'Fupi · Pista de demostración':'Fupi · Demo track'} lang={language} allowAutoplay={false}/>} />
 
       <AnimatedOverlay open={Boolean(catalogOpen)}>{catalogOpen && (
         <div className="template-modal-backdrop" role="presentation" style={{visibility:selectedItem || bookingItem || cartOpen ? 'hidden' : undefined}} aria-hidden={Boolean(selectedItem || bookingItem || cartOpen)} onMouseDown={() => setCatalogOpen(false)}>
