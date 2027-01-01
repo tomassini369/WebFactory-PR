@@ -847,6 +847,7 @@ jobs:
           done
           python scripts/browser-builder-redesign.py --base http://127.0.0.1:5444 --widths 390 1440 --faults --out /tmp/builder-audit-regressions
           for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-conversation-smoke.mjs; done
+          for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-template-start-smoke.mjs; done
       - name: Keep preview-only notices in review deployments
         env:
           CONTEXT: deploy-preview

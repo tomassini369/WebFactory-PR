@@ -612,6 +612,18 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
   )
 }
 
+/** The design, category and functions a new site takes from a template. Content is never copied. */
+function startFromTemplate(current:BuilderState,slug:string):BuilderState{
+ const template=templateConfigs.find(entry=>entry.slug===slug)
+ if(!template)return current
+ const changed=slug!==current.design.templateSlug
+ return {
+  ...current,...templateDefaults(current,template),
+  ...(changed&&current.business.motionUrls?{business:{...templateDefaults(current,template).business,motionUrls:undefined,motionAssetKeys:undefined}}:{}),
+  design:{...current.design,templateSlug:slug,...(changed&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
+ }
+}
+
 /** Apply functional defaults only while the draft still uses an uncustomized preset. */
 function templateDefaults(current:BuilderState,template:typeof templateConfigs[number]){
  const previous=templateConfigs.find(entry=>entry.slug===current.design.templateSlug)
@@ -1226,11 +1238,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     const templateSlug = params.get('template') || ''
     const template = templateConfigs.find((entry)=>entry.slug===templateSlug)
     if (template) {
-      setState((current)=>({
-        ...current,
-        ...(editing?{}:templateDefaults(current,template)),
-        design:{...current.design,templateSlug:template.slug,...(template.slug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
-      }))
+      setState(current=>startFromTemplate(current,template.slug))
       setStep(0)
     }
     const inviteToken = params.get('complimentary_invite') || ''
@@ -1281,9 +1289,10 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     setStep(0)
   }
 
-  if(simplified)return <FactoryConversation draftId={temporaryDraftId} state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
+  const chosenTemplate=simplified&&templateConfigs.some(entry=>entry.slug===new URLSearchParams(location.search).get('template'))
+  if(simplified)return <FactoryConversation chosenTemplate={chosenTemplate?{change:startFromTemplate}:undefined} draftId={temporaryDraftId} state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
     notice={<>{complimentaryInviteError&&<p role="alert">{complimentaryInviteError}</p>}{onboardingResume&&<a href="/client-admin?onboarding=1">{lang==='es'?'Continuar registro existente':'Continue existing registration'}</a>}{(complimentaryInviteToken||trialInviteToken)&&<p className="wf-invite-banner">{lang==='es'?'Invitación activa.':'Invitation active.'}</p>}</>}
-    preview={<Preview state={state} device={device} lang={lang}/>}
+    preview={<Preview state={chosenTemplate&&!state.business.name?{...state,business:{...state.business,name:lang==='es'?'Tu negocio':'Your business',nameEs:'Tu negocio',nameEn:'Your business'}}:state} device={device} lang={lang}/>}
     previewControls={<FactoryDeviceControls lang={lang} device={device} onDevice={setDevice}/>}
     renderReview={({language,prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={language} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/>
   const stepContents = [

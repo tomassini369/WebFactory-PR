@@ -98,3 +98,12 @@ test('unknown and subsequently deactivated references fail the entire Factory AI
  await assert.rejects(finishFactoryProposal({recipeRef:reference,design:{templateSlug:'northline-barber'}},{},{conversation:true,offered:[],resolve:()=>assert.fail('Must not resolve an unoffered recipe')}),{status:409});
  await assert.rejects(finishFactoryProposal({recipeRef:reference},{},{conversation:true,offered:[{reference}],resolve:async()=>{throw Object.assign(Error('Deactivated'),{status:409})}}),{status:409});
 });
+
+import {keepChosenDesign} from '../functions/builder-ai.mjs'
+test('a template picked in the gallery only changes when the owner asks for it',()=>{
+ const reply={language:'es',business:{nameEs:'Ejemplo'},design:{templateSlug:'isla-living',primary:'#112233'},recipeRef:'native:x'}
+ assert.deepEqual(keepChosenDesign({...reply}),{language:'es',business:{nameEs:'Ejemplo'}})
+ assert.deepEqual(keepChosenDesign({...reply,designRequested:'true'}).design,undefined,'Only an exact true counts')
+ const {designRequested,...asked}=keepChosenDesign({...reply,designRequested:true})
+ assert.equal(designRequested,undefined);assert.deepEqual(asked,reply)
+})

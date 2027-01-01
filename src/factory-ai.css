@@ -38,3 +38,13 @@
 
 /* Keep the welcome notice visible beside the preview on smaller tablets. */
 @media(min-width:768px) and (max-width:1023px){.factory-workspace[data-view=split] .factory-wordmark{width:min(220px,90%)}.factory-workspace[data-view=split] .factory-messages{padding:12px}}
+.factory-template{flex:none;padding:8px 16px;border-bottom:1px solid var(--factory-border);background:var(--factory-surface)}
+.factory-template-row{display:flex;align-items:center;gap:12px;min-width:0}.factory-template-row img{width:44px;height:44px;object-fit:cover;border-radius:10px;flex:none}
+.factory-template-row>span{flex:1;min-width:0;display:grid}.factory-template-row small{font-size:12px;color:var(--factory-muted)}.factory-template-row strong{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.factory-template-change{position:relative;display:flex;align-items:center;min-height:44px;padding:0 4px;color:var(--factory-accent);font-size:14px;font-weight:600;border-radius:10px}
+.factory-workspace .factory-template-change select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;padding:0}.factory-template-change:focus-within{outline:2px solid var(--factory-accent);outline-offset:2px}
+.factory-template summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--factory-muted)}.factory-template summary::-webkit-details-marker{display:none}
+.factory-template summary::after{content:"";width:7px;height:7px;margin-left:10px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}.factory-template details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.factory-template ul{list-style:none;margin:0;padding:0 0 8px;display:grid;gap:8px;font-size:14px}.factory-template li{display:flex;align-items:center;gap:10px}
+.factory-template li>span{width:20px;height:20px;flex:none;display:grid;place-items:center;border:1.5px solid var(--factory-border);border-radius:50%;font-size:12px}.factory-template li[data-ready=true]>span{background:var(--factory-accent);border-color:var(--factory-accent);color:var(--factory-canvas)}
+.factory-workspace .factory-template~.factory-messages .factory-wordmark{width:min(132px,50%)}
