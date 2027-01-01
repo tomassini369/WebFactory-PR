@@ -13,7 +13,8 @@ import TemplateLayout from './TemplateLayout'
 import TemplateCover,{coverConfig,coverFor} from './template-covers/TemplateCover'
 import ArtistCover from './artist-genres/ArtistCover'
 import GenrePicker from './artist-genres/GenrePicker'
-import {genreConfig,genreMusic,genres,readGenre} from './artist-genres/genres'
+import {genreConfig,genreMusic,genres} from './artist-genres/genres'
+import {defaultPageStyle,normalizePageStyle,pageStylesFor} from '../shared/page-styles.mjs'
 import {TemplateMusic,TemplateSocialLinks,type SocialLink} from './TemplateMedia'
 import {siteCanPublishMusic} from '../shared/site-music.mjs'
 import demoAudioUrl from './demo-media/bright-melodic-edm.mp3?url'
@@ -35,12 +36,12 @@ type CartLine = { item: TemplateItem; quantity: number }
 const money = (value: number, language: TemplateLanguage) =>
   new Intl.NumberFormat(language === 'es' ? 'es-US' : 'en-US', { style: 'currency', currency: 'USD' }).format(value)
 
-function TemplateNotice({ ui, slug, language }: { ui: TemplateUi; slug: string; language: TemplateLanguage }) {
+function TemplateNotice({ ui, slug, look, language }: { ui: TemplateUi; slug: string; look: string; language: TemplateLanguage }) {
   return (
     <div className="wf-template-notice">
       <ReturnToPage lang={language} href="/templates"/>
       <span className="wf-template-demo-label">{ui.templateNotice}</span>
-      <a href={`/builder?template=${encodeURIComponent(slug)}`}>{ui.createWebsite}</a>
+      <a href={`/builder?template=${encodeURIComponent(slug)}${pageStylesFor(slug).length ? '&estilo='+(look || 'clasico') : ''}`}>{ui.createWebsite}</a>
     </div>
   )
 }
@@ -53,8 +54,10 @@ function TemplateSite({ slug }: { slug: string }) {
   // Samples awaiting approval open with ?muestra=nueva; the template in use does not change.
   const fresh = new URLSearchParams(location.search).get('muestra') === 'nueva'
   const sample = fresh ? coverFor[slug] : undefined
-  const [chosenGenre, setGenre] = useState(() => readGenre(new URLSearchParams(location.search).get('estilo')))
-  const genre = fresh && siteCanPublishMusic({design:{templateSlug:slug}}) ? chosenGenre : undefined
+  const [genre, setGenre] = useState(() => {
+    const asked = new URLSearchParams(location.search).get('estilo')
+    return asked === 'clasico' ? '' : normalizePageStyle(asked, slug) || defaultPageStyle(slug)
+  })
   const config = useMemo(() => {
     const localized = baseConfig ? localizeTemplate(baseConfig, language) : undefined
     if (localized && genre) return genreConfig(localized, genre, language === 'es')
@@ -121,7 +124,7 @@ function TemplateSite({ slug }: { slug: string }) {
   }
 
 
-  const {styles,visualStyle,cream}=templateAppearance(baseConfig)
+  const {styles,visualStyle,cream}=templateAppearance(baseConfig, {pageStyle:genre})
   const musicDemo=siteCanPublishMusic({design:{templateSlug:config.slug}}) ? {
     autoplay:false,
     welcomeId:'bright-melodic-edm',
@@ -217,10 +220,10 @@ function TemplateSite({ slug }: { slug: string }) {
 
   return (
     <div className={`template-site template-${config.slug} visual-${visualStyle}${genre ? ` ag ag-${genre}` : ''}`} style={styles}>
-      <TemplateNotice ui={ui} slug={slug} language={language} />
+      <TemplateNotice ui={ui} slug={slug} look={genre} language={language} />
       {buyerReceipt && <BuyerReceipt receipt={buyerReceipt} lang={language} colors={{primary:config.dark,secondary:config.accent}} onClose={()=>setBuyerReceipt(null)}/>}
 
-      {genre&&<GenrePicker value={genre} es={language==='es'} change={setGenre}/>}
+      {pageStylesFor(slug).length>0&&<GenrePicker slug={slug} value={genre} es={language==='es'} change={setGenre}/>}
       <TemplateLayout cleanHighlights={Boolean(genre)} aboutUrls={genre?[config.items[1].image,config.items[2].image]:undefined} cover={genre?<ArtistCover key={genre} genre={genre} config={config} es={language==='es'} music={genreMusic(genre)} social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>} book={()=>startBooking()} catalog={()=>setCatalogOpen(true)}/>:sample&&<TemplateCover kind={sample} config={config} es={language==='es'} book={startBooking} catalog={()=>setCatalogOpen(true)}/>} allowFullscreen config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}
         social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>}
         music={!genre&&musicDemo&&<TemplateMusic music={musicDemo} artist={language==='es'?'Fupi · Pista de demostración':'Fupi · Demo track'} lang={language} allowAutoplay={false}/>} />

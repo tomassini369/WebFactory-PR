@@ -1,3 +1,4 @@
+import {normalizePageStyle,withPageStyle} from '../../shared/page-styles.mjs';
 import {tableCount} from '../../shared/tables.mjs';
 import { placedPoint } from '../../shared/public-business-point.mjs';
 import {withoutStorefront} from '../../shared/service-mode.mjs'
@@ -42,7 +43,7 @@ export const clientOAuthStore = () => scopedStore("webfactory-client-oauth");
 
 export function normalizeSiteDesign(design = {}) {
   const templateSlug = cleanText(design.templateSlug, 80);
-  return readSiteComposition({
+  return readSiteComposition(withPageStyle({
     ...design,
     mode: design.mode || (templateSlug ? "template_base" : "custom"),
     templateSlug,
@@ -52,7 +53,7 @@ export function normalizeSiteDesign(design = {}) {
       ? cleanText(design.templateRoute, 500) || `/templates/${templateSlug}`
       : "",
     preserveTemplateStructure: Boolean(design.preserveTemplateStructure ?? templateSlug),
-  });
+  }));
 }
 
 export function normalizeEmail(value) {
@@ -95,7 +96,7 @@ function themeSnapshot(design){
   if(!['Modern','Luxury','Minimal','Bold'].includes(style)||![primary,secondary].every(v=>/^#[a-f0-9]{6}$/i.test(v))||
      (templateSlug&&!/^[a-z0-9-]{1,80}$/.test(templateSlug)))return null;
   const {composition}=readSiteComposition(design);
-  return {templateSlug,templateName,templateCategory,style,primary,secondary,templateOverrides:normalizeTemplateOverrides(design.templateOverrides),...(composition?{composition}:{})};
+  return {templateSlug,templateName,templateCategory,style,primary,secondary,templateOverrides:normalizeTemplateOverrides(design.templateOverrides),...(normalizePageStyle(design.pageStyle,templateSlug)?{pageStyle:design.pageStyle}:{}),...(composition?{composition}:{})};
 }
 
 export async function saveClientSite(site) {

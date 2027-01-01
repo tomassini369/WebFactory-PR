@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import type {BusinessLook} from '../shared/business-screen-colors.mjs'
 
-export type PublicBusinessDesign={templateSlug:string;primary:string;secondary:string;templateOverrides:string[]}
+export type PublicBusinessDesign={templateSlug:string;primary:string;secondary:string;templateOverrides:string[];pageStyle?:string}
 export const neutralLook:BusinessLook={primary:'#20242a',accent:'#4c5b67',cream:'#f6f7f8'}
 const load=()=>Promise.all([import('./template-appearance'),import('./templateData')])
 

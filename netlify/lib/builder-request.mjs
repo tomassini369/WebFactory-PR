@@ -1,3 +1,4 @@
+import {withPageStyle} from '../../shared/page-styles.mjs';
 import { placedPoint } from '../../shared/public-business-point.mjs';
 import {serviceFields} from '../../shared/service-mode.mjs'
 import {motionKeys} from '../lib/restaurant-motion.mjs'
@@ -170,7 +171,7 @@ export function sanitizeBuilderRequest(payload) {
       logoAssetName: cleanText(b.logoAssetName, 200),
       logoAssetType: cleanText(b.logoAssetType, 120),
     },
-    design: writeSiteComposition({
+    design: writeSiteComposition(withPageStyle({
       mode: template ? "template_base" : "custom",
       templateSlug: template ? requestedTemplateSlug : "",
       templateCategory: template?.category || "",
@@ -183,7 +184,7 @@ export function sanitizeBuilderRequest(payload) {
       style: ["Modern","Luxury","Minimal","Bold"].includes(d.style) ? d.style : "Modern",
       primary: cleanText(d.primary, 30),
       secondary: cleanText(d.secondary, 30),
-    },d.composition),
+    },d.pageStyle),d.composition),
     features: sanitizedFeatures,
     catalog: sanitizedCatalog,
     team: sanitizedTeam,

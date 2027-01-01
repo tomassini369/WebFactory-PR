@@ -18,6 +18,7 @@ import {usePractice} from './training/practice-context'
 import {useWorkspaceFetch} from './training/workspace-services'
 import {templateCapabilities,usesTemplateCapabilities} from './templateCapabilities'
 import './business-policies.css'
+import {defaultPageStyle,normalizePageStyle,pageStyle,pageStylesFor,type PageStyleId} from '../shared/page-styles.mjs'
 import type {StorefrontSite} from './ClientStorefront'
 import StorefrontPreview from './StorefrontPreview'
 import { useUnsavedChanges } from './interaction-state'
@@ -145,6 +146,7 @@ export type BuilderState = {
     customLayout: 'split' | 'centered' | 'editorial' | 'showcase'
     sectionOrder: string[]
     templateOverrides?: Array<'style'|'primary'|'secondary'>
+    pageStyle?: PageStyleId|''
     style: BuilderStyle
     primary: string
     secondary: string
@@ -613,14 +615,14 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
 }
 
 /** The design, category and functions a new site takes from a template. Content is never copied. */
-function startFromTemplate(current:BuilderState,slug:string):BuilderState{
+function startFromTemplate(current:BuilderState,slug:string,look:string=defaultPageStyle(slug)):BuilderState{
  const template=templateConfigs.find(entry=>entry.slug===slug)
  if(!template)return current
  const changed=slug!==current.design.templateSlug
  return {
   ...current,...templateDefaults(current,template),
   ...(changed&&current.business.motionUrls?{business:{...templateDefaults(current,template).business,motionUrls:undefined,motionAssetKeys:undefined}}:{}),
-  design:{...current.design,templateSlug:slug,...(changed&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
+  design:{...current.design,templateSlug:slug,pageStyle:normalizePageStyle(look,slug),...(changed&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
  }
 }
 
@@ -655,6 +657,8 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
       design:{
         ...current.design,
         templateSlug:slug,
+        // A page that already exists keeps its look until the owner picks another one.
+        pageStyle:slug===current.design.templateSlug?current.design.pageStyle:defaultPageStyle(slug),
         ...(slug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),
         templateOverrides:[],
         ...(template ? {primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]} : {}),
@@ -662,11 +666,14 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
     }))
   }
 
+  const pageLooks = pageStylesFor(state.design.templateSlug)
+  const activeLook = pageStyle(state.design.pageStyle,state.design.templateSlug)
+
   const restoreTemplateColors = () => {
     if (!selectedTemplate) return
     setState((current)=>({
       ...current,
-      design:{...current.design,primary:selectedTemplate.dark,secondary:selectedTemplate.accent,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')},
+      design:{...current.design,primary:selectedTemplate.dark,secondary:activeLook?.colors.accent||selectedTemplate.accent,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')},
     }))
   }
 
@@ -724,14 +731,21 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
               : 'Start with your own brand and content. The default layout stays the same; sections and actions follow the features you enable.')}</span>
       </div>
       <div className="wf-step-intro compact"><small>{lang==='es'?'PERSONALIZACIÓN':'CUSTOMIZATION'}</small><h3>{lang==='es'?'Ajusta estilo y colores.':'Adjust style and colors.'}</h3><p>{lang==='es'?'Estos cambios aplican tu identidad sobre el diseño base seleccionado. Todos los colores permanecen editables.':'These changes apply your identity to the selected base design. Every color remains editable.'}</p></div>
-      <div className="wf-style-grid">
+      {pageLooks.length>0&&<fieldset className="wf-page-looks"><legend>{lang==='es'?'Estilo musical':'Music style'}</legend>
+        {[...pageLooks,{id:'' as const,es:'Clásico',en:'Classic',cover:selectedTemplate!.heroImage,colors:{accent:selectedTemplate!.accent,primary:'',cream:''}}].map(look=>{
+          const on=(state.design.pageStyle||'')===look.id
+          return <button type="button" key={look.id||'classic'} aria-pressed={on} onClick={()=>setState(current=>({...current,design:{...current.design,pageStyle:look.id,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')}}))}>
+            <img src={look.cover} alt="" loading="lazy" width={160} height={104}/><i style={{background:look.colors.accent}} aria-hidden="true"/><strong>{look[lang==='es'?'es':'en']}</strong></button>
+        })}
+      </fieldset>}
+      {!state.design.pageStyle&&<div className="wf-style-grid">
         {styles.map((style)=>(
           <button key={style} className={state.design.style===style?'selected':''} onClick={()=>setDesign('style',style)}>
             <span className={`wf-style-thumb ${style.toLowerCase()}`}><i/><i/><i/></span>
             <strong>{style}</strong>
           </button>
         ))}
-      </div>
+      </div>}
       <div className="wf-color-preferences">
         <div>
           <strong>{lang==='es'?'Preferencias de colores':'Color preferences'}</strong>
@@ -742,10 +756,10 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
         {selectedTemplate && <button type="button" onClick={restoreTemplateColors}>{lang==='es'?'Restaurar colores del Template':'Restore Template colors'}</button>}
       </div>
       <div className="wf-color-grid">
-        <label><span>{lang==='es'?'Color principal · editable':'Primary color · editable'}</span><div><input type="color" value={state.design.primary} onChange={(e)=>setDesign('primary',e.target.value)} /><input value={state.design.primary} onChange={(e)=>setDesign('primary',e.target.value)} /></div></label>
-        <label><span>{lang==='es'?'Color secundario · editable':'Secondary color · editable'}</span><div><input type="color" value={state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /><input value={state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /></div></label>
+        {!activeLook&&<label><span>{lang==='es'?'Color principal · editable':'Primary color · editable'}</span><div><input type="color" value={state.design.primary} onChange={(e)=>setDesign('primary',e.target.value)} /><input value={state.design.primary} onChange={(e)=>setDesign('primary',e.target.value)} /></div></label>}
+        <label><span>{activeLook?(lang==='es'?'Color de los botones':'Button color'):lang==='es'?'Color secundario · editable':'Secondary color · editable'}</span><div><input type="color" value={activeLook&&!state.design.templateOverrides?.includes('secondary')?activeLook.colors.accent:state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /><input value={activeLook&&!state.design.templateOverrides?.includes('secondary')?activeLook.colors.accent:state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /></div></label>
       </div>
-      <div className="wf-palette-row">
+      {!activeLook&&<div className="wf-palette-row">
         {[
           ['#0B1529','#3C86F6'],
           ['#201A17','#C69C6D'],
@@ -757,7 +771,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
             <i style={{background:primary}}/><i style={{background:secondary}}/>
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
@@ -1238,7 +1252,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     const templateSlug = params.get('template') || ''
     const template = templateConfigs.find((entry)=>entry.slug===templateSlug)
     if (template) {
-      setState(current=>startFromTemplate(current,template.slug))
+      setState(current=>startFromTemplate(current,template.slug,params.get('estilo')||undefined))
       setStep(0)
     }
     const inviteToken = params.get('complimentary_invite') || ''

@@ -1,9 +1,10 @@
-import {genreIds,genres,readGenre,type GenreId} from './genres'
+import type {PageStyleId} from '../../shared/page-styles.mjs'
+import {pageStylesFor} from '../../shared/page-styles.mjs'
 
-/** Only on the sample: compare the same page in every style. */
-export default function GenrePicker({value,es,change}:{value:GenreId;es:boolean;change:(genre:GenreId)=>void}){
+/** In the template gallery: see the same page in every style before choosing one. */
+export default function GenrePicker({slug,value,es,change}:{slug:string;value:PageStyleId|'';es:boolean;change:(style:PageStyleId|'')=>void}){
  return <label className="ag-picker"><span>{es?'Estilo':'Style'}</span><select value={value} onChange={event=>{
-  const genre=readGenre(event.target.value),url=new URL(location.href)
-  url.searchParams.set('estilo',genre);history.replaceState(history.state,'',url);change(genre);window.scrollTo(0,0)
- }}>{genreIds.map(id=><option key={id} value={id}>{genres[id][es?'es':'en'].label}</option>)}</select></label>
+  const style=event.target.value as PageStyleId|'',url=new URL(location.href)
+  url.searchParams.set('estilo',style||'clasico');history.replaceState(history.state,'',url);change(style);window.scrollTo(0,0)
+ }}>{pageStylesFor(slug).map(entry=><option key={entry.id} value={entry.id}>{entry[es?'es':'en']}</option>)}<option value="">{es?'Clásico':'Classic'}</option></select></label>
 }

@@ -2,8 +2,9 @@ import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
+import {coveredName,weakText} from './qa-readable-text.mjs'
 
-// The artist page styles open only with ?muestra=nueva; the template in use stays as it is.
+// The artist and DJ templates in each music style, and the classic look beside them.
 const port=Number(process.env.QA_PORT||7014),base='http://127.0.0.1:'+port+'/templates/'
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const isWebkit=process.env.QA_ENGINE==='webkit'
@@ -14,22 +15,6 @@ const open=async(width,address,options={})=>{
  await context.addInitScript(()=>localStorage.setItem('webfactory-language','es'))
  page.on('pageerror',error=>errors.push(error.message))
  await page.goto(base+address);return {page,errors,close:()=>context.close()}
-}
-// Text against the plain colour behind it, for the blocks that sit on one colour.
-const weakText=root=>{
- // Measure the finished colour, not one halfway through a change.
- for(const change of document.getAnimations())if(change instanceof CSSTransition)change.finish()
- const canvas=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
- const rgba=value=>{canvas.clearRect(0,0,1,1);canvas.fillStyle=value;canvas.fillRect(0,0,1,1);return [...canvas.getImageData(0,0,1,1).data]}
- const light=([r,g,b])=>[r,g,b].map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)
- const behind=node=>{for(;node;node=node.parentElement){const color=rgba(getComputedStyle(node).backgroundColor);if(color[3]>250)return color}return [255,255,255,255]}
- const parts='.ag-main,.ag-player strong,.ag-player span,.ag-facts p,.ag-facts small,.ag-facts summary,.template-section-heading p,.template-story-copy :is(h2,p),.template-contact :is(h2,p,strong,small,button),.team-card[data-active=true] :is(h3,small,li,.team-card-book),.hl-clean .is-active :is(h3,.meta-text),.template-footer :is(strong,span,a)'
- // Inside a menu or a window every word counts, except the language switch, which inverts its own colours.
- const nodes=root?[...document.querySelectorAll(root+' *')].filter(node=>[...node.childNodes].some(child=>child.nodeType===3&&child.textContent.trim())&&!node.closest('.wf-menu-language,option,[aria-hidden=true]')):[...document.querySelectorAll(parts)]
- return nodes.filter(node=>node.textContent.trim()&&node.getClientRects().length&&!(node.closest('.ag-trap')&&node.closest('.is-active'))).map(node=>{
-  const a=light(rgba(getComputedStyle(node).color)),b=light(behind(node))
-  return {text:node.textContent.trim().slice(0,30),in:node.className||node.parentElement.className,ratio:Math.round((Math.max(a,b)+.05)/(Math.min(a,b)+.05)*10)/10}
- }).filter(row=>row.ratio<4.5)
 }
 // 60% main, 30% second, 10% loud: the loud colour belongs only to what can be tapped.
 const loudNotTappable=()=>{
@@ -42,8 +27,9 @@ const loudNotTappable=()=>{
  }).map(node=>node.className||node.tagName)
 }
 const check=async(id,width)=>{
- const where=id+' '+width,{page,errors,close}=await open(width,'sonido-vivo-artist?muestra=nueva&estilo='+id)
+ const where=id+' '+width,{page,errors,close}=await open(width,'sonido-vivo-artist?estilo='+id)
  await page.locator('.ag-'+id+' .ag-cover h1').waitFor();await page.evaluate(()=>document.fonts.ready)
+ assert.deepEqual(await page.evaluate(coveredName),[],where+' shows the whole name in front of everything')
  const view=await page.evaluate(()=>{
   const box=s=>document.querySelector(s).getBoundingClientRect(),name=[...document.querySelectorAll('.ag-copy h1 span')].map(n=>n.getBoundingClientRect())
   return {wide:document.documentElement.scrollWidth-innerWidth,cut:name.some(r=>r.left<-2||r.right>innerWidth+14),
@@ -93,18 +79,19 @@ try{
  const jobs=(process.env.QA_WIDTHS||'320,390,1440').split(',').flatMap(width=>ids.map(id=>[id,Number(width)]))
  await Promise.all(Array.from({length:isWebkit?2:4},async()=>{for(let job;(job=jobs.shift());)await check(...job)}))
 
- const today=await open(390,'sonido-vivo-artist')
+ const today=await open(390,'sonido-vivo-artist?estilo=clasico')
  await today.page.locator('.template-hero h1').waitFor()
- assert.equal(await today.page.locator('.ag,.ag-picker,.hl-clean').count(),0,'the template in use keeps its design')
+ assert.equal(await today.page.locator('.ag,.hl-clean,.ag-picker').count(),1,'the classic look is still there, with the picker')
  await today.page.locator('.template-music').waitFor();await today.close()
 
- const change=await open(390,'sonido-vivo-artist?muestra=nueva')
+ const change=await open(390,'pulse-dj-services')
  await change.page.locator('.ag-electronica .ag-cover').waitFor()
  await change.page.locator('.ag-picker select').selectOption('rock')
  await change.page.locator('.ag-rock .ag-amp').waitFor()
- assert.ok(change.page.url().endsWith('estilo=rock'));await change.close()
+ assert.ok(change.page.url().endsWith('estilo=rock'))
+ assert.equal(await change.page.locator('.wf-template-notice a[href*=builder]').getAttribute('href'),'/builder?template=pulse-dj-services&estilo=rock');await change.close()
 
- const still=await open(390,'sonido-vivo-artist?muestra=nueva&estilo=pop',{reducedMotion:'reduce'})
+ const still=await open(390,'sonido-vivo-artist?estilo=pop',{reducedMotion:'reduce'})
  await still.page.locator('.ag-cd .ag-spin').waitFor()
  assert.equal(await still.page.locator('.ag-cd .ag-spin').evaluate(node=>getComputedStyle(node).animationName),'none');await still.close()
  console.log('Artist page styles smoke passed')

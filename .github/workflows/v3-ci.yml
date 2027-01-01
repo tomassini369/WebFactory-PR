@@ -666,6 +666,8 @@ jobs:
         run: |
           node scripts/browser-artist-genres-smoke.mjs
           QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-artist-genres-smoke.mjs
+          node scripts/browser-page-styles-live-smoke.mjs
+          QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-page-styles-live-smoke.mjs
       - name: Check kiosk pairing, privacy, checkout and mobile layouts on Chromium
         if: matrix.suite == 'commerce'
         run: node scripts/browser-kiosk-smoke.mjs

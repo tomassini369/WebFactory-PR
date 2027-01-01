@@ -10,7 +10,7 @@
 @font-face{font-family:'AG Anton';font-display:swap;src:url(./fonts/anton.woff2) format('woff2')}
 @font-face{font-family:'AG Shrikhand';font-display:swap;src:url(./fonts/shrikhand.woff2) format('woff2')}
 
-.ag-electronica{--wide:0.84;--col:1;--bg:#050806;--ink:#effff5;--soft:#a5bdae;--accent:#3dff8b;--on:#04140a;--panel:#0d1410;--line:#26382d;--font:'AG Syne';--weight:800;--track:-.045em;--lead:.92;--size:clamp(3.3rem,13.5vw,11.5rem);--h2:clamp(2.1rem,5vw,4.2rem);--r:0px;--card-r:0px;--second:#101c15;--on-second:#effff5}
+.ag-electronica{--wide:0.9;--col:1;--bg:#050806;--ink:#effff5;--soft:#a5bdae;--accent:#3dff8b;--on:#04140a;--panel:#0d1410;--line:#26382d;--font:'AG Syne';--weight:800;--track:-.045em;--lead:.92;--size:clamp(3.3rem,13.5vw,11.5rem);--h2:clamp(2.1rem,5vw,4.2rem);--r:0px;--card-r:0px;--second:#101c15;--on-second:#effff5}
 .ag-pop{--wide:0.64;--col:0.72;--bg:#ffaed6;--ink:#5c0032;--soft:#7a1f4e;--accent:#ffe14a;--on:#5c0032;--panel:#ffd3e8;--line:#e57ab0;--font:'AG Bagel';--weight:400;--track:-.03em;--lead:.86;--size:min(25vw,33svh);--h2:clamp(2.5rem,6vw,5rem);--r:99px;--card-r:42px;--second:#8a0a4b;--on-second:#fff}
 .ag-orquesta{--wide:0.5;--col:1;--bg:#410c17;--ink:#f8f0df;--soft:#dcc3b5;--accent:#e5c07b;--on:#2b070e;--panel:#561420;--line:#84404a;--font:'AG Bodoni';--weight:400;--track:-.025em;--lead:1;--size:clamp(3rem,10vw,8.4rem);--h2:clamp(2.3rem,5vw,4.3rem);--r:0px;--card-r:0px;--second:#f8f0df;--on-second:#410c17}
 .ag-covers{--wide:0.72;--col:0.5;--bg:#f2b632;--ink:#2a1a12;--soft:#553a22;--accent:#b0281a;--on:#fff;--panel:#fbf1da;--line:#c48a14;--font:'AG Marker';--weight:400;--track:-.02em;--lead:1;--size:clamp(3.3rem,10.5vw,8.8rem);--h2:clamp(2.1rem,4.8vw,4rem);--r:8px;--card-r:4px;--second:#22706b;--on-second:#fff8e6}
@@ -66,6 +66,33 @@
 .ag.ag.ag.ag-electronica .ag-copy h1{text-shadow:0 0 .22em #000,0 0 .07em #000}
 .ag.ag.ag.ag-rock .ag-copy h1{text-shadow:0 0 .2em #000}
 .ag.ag.ag .wf-demo-booking-checkout>header>strong{display:block;margin-bottom:4px}
+
+/* published pages: booking, location notes and checkout of the real business */
+.ag.ag.ag .cs-modal>section{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:min(var(--card-r),26px)}
+.ag.ag.ag .cs-modal>section :is(h2,p,small,strong,label,legend,span,time){color:inherit}
+.ag.ag.ag .cs-modal>section header button{background:var(--well);color:var(--ink);border:1px solid var(--line)}
+.ag.ag.ag .cs-modal :is(select,input:not([type=checkbox],[type=radio]),textarea){background:var(--panel);color:var(--ink);border:1px solid var(--soft);border-radius:min(var(--card-r),12px)}
+.ag.ag.ag .cs-modal :is(.wf-month-calendar,.cs-booking-date-heading>div){background:var(--well);color:var(--ink);border-color:var(--line);border-radius:min(var(--card-r),16px)}
+.ag.ag.ag .cs-modal :is(fieldset,.wf-month-calendar-heading) button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:min(var(--card-r),10px)}
+.ag.ag.ag .cs-modal .cs-booking-date-heading button{background:transparent;color:var(--ink);border-radius:min(var(--card-r),12px)}
+.ag.ag.ag .cs-modal :is(.wf-month-weekday,.wf-month-calendar-legend){color:var(--ink)}
+.ag.ag.ag .cs-modal .wf-month-calendar-legend i,.ag.ag.ag .cs-modal .wf-month-day i{background:currentColor}
+.ag.ag.ag .cs-modal .wf-month-day{background:transparent;color:var(--soft);border-color:transparent}
+.ag.ag.ag .cs-modal .wf-month-day.has-availability{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.ag.ag.ag .cs-modal button:disabled{opacity:1;color:var(--soft)}
+.ag.ag.ag .cs-modal :is(.cs-primary,form>button[type=submit]){background:var(--accent);color:var(--on);border:1px solid var(--accent);border-radius:var(--r);box-shadow:none}
+.ag.ag.ag .cs-modal :is(.cs-primary,form>button[type=submit]):disabled{background:var(--well);border:1px dashed var(--soft);color:var(--ink)}
+.ag.ag.ag .cs-modal :is(button.active,.wf-month-day.selected){background:var(--accent);color:var(--on);border-color:var(--accent)}
+.ag.ag.ag .cs-modal :is(button.active,.wf-month-day.selected) *{color:inherit}
+.ag.ag.ag .cs-modal>.wf-universal-checkout{--co-canvas:var(--panel);--co-panel:var(--well);--co-field:var(--panel);--co-text:var(--ink);--co-muted:var(--soft);--co-border:var(--line);--co-focus:var(--ink)}
+.ag.ag.ag .cs-contact-form :is(input,textarea){background:var(--panel);color:var(--ink);border:1px solid var(--soft);border-radius:min(var(--card-r),12px)}
+.ag.ag.ag .cs-contact-form .template-solid{background:var(--accent);color:var(--on);border-color:var(--accent);border-radius:var(--r)}
+.ag .ag-facts p a{color:inherit;display:block;text-underline-offset:3px}
+.ag .ag-cover .wf-edit-chip{justify-self:start;width:fit-content}
+
+.ag.ag.ag .cs-contact-links a{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:min(var(--card-r),12px)}
+.ag.ag.ag :is(.cs-contact-grid,.cs-locations) :is(p,small,label,span,button:not(.template-solid)){color:inherit}
+.ag.ag.ag .cs-locations article{background:var(--panel);color:var(--ink);border-color:var(--line);border-radius:min(var(--card-r),20px)}
 
 /* sample switcher */
 .ag-picker{position:sticky;top:0;z-index:60;display:flex;justify-content:center;align-items:center;gap:10px;min-height:52px;background:#fff;color:#14181d;font:600 .95rem/1 system-ui,sans-serif}
@@ -386,3 +413,17 @@
  .ag.ag.ag.ag-orquesta .template-gallery,.ag.ag.ag.ag-tropical .template-gallery{gap:12px}
 }
 @media(prefers-reduced-motion:reduce){.ag-cover *,.ag-cover *::before{animation:none!important;transition:none!important}}
+
+/* pop with a long name: the words go above the CD instead of around it */
+.ag.ag.ag.ag-pop .ag-cover[data-long] .ag-copy{display:contents}
+.ag.ag.ag.ag-pop .ag-cover[data-long] .ag-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+.ag.ag.ag.ag.ag-pop .ag-cover[data-long] .ag-copy h1{-webkit-text-stroke:0;order:0;display:block;width:100%;--wide:.6;font-size:min(13svh,calc((min(100vw,1360px) - 40px)/var(--len)/var(--wide)))}
+.ag.ag.ag.ag.ag-pop .ag-cover[data-long] .ag-copy h1 span{display:block;margin:0}
+.ag.ag.ag.ag-pop .ag-cover[data-long] .ag-object{order:1;position:relative;inset:auto;margin:0;transform:none;width:min(58vw,40svh)}
+.ag.ag.ag.ag-pop .ag-cover[data-long] .ag-copy p{order:2;margin:0}
+.ag.ag.ag.ag-pop .ag-cover[data-long] .ag-actions{order:3;margin:0}
+/* the date picker icon of the phone or browser, light on dark sheets */
+.ag.ag.ag:is(.ag-electronica,.ag-orquesta,.ag-trap,.ag-rock) :is(input,select,textarea){color-scheme:dark}
+.ag.ag.ag.ag-electronica :is(.cs-modal,.template-modal-backdrop) h2{font-size:clamp(1.3rem,5.4vw,2rem)}
+/* pop: the name always goes in front of the CD, edged in the page colour so it also reads on the photo */
+.ag.ag.ag.ag-pop .ag-copy h1{position:relative;z-index:3;-webkit-text-stroke:.09em var(--bg);paint-order:stroke fill}

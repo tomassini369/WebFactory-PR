@@ -1,3 +1,4 @@
+import {withPageStyle} from '../../shared/page-styles.mjs';
 import {normalizeTables} from '../../shared/tables.mjs';
 import {cleanModifiers} from '../../shared/modifiers.mjs';
 import {ROW_LIMIT,checkCatalogSize,cleanVariant,withVariantName} from '../../shared/variants.mjs';
@@ -243,7 +244,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
       if(Object.hasOwn(incoming||{},'composition') &&
         (!(membership?.role==='owner'||(membership?.role==='admin'&&membership.platform===true))||
         !membershipAllowsCapability(site,'website')))throw Object.assign(Error('Active owner website access required.'),{status:403});
-      value=updateSiteComposition(value,incoming,site.design);
+      value=updateSiteComposition(withPageStyle(value,Object.hasOwn(incoming||{},'pageStyle')?incoming.pageStyle:site.design?.pageStyle),incoming,site.design);
     }
     if (section === "features") {
       const allowedFeatures = ["products", "services", "bookings", "cart", "maps", "calls", "whatsapp", "social", "form", "calendar"];

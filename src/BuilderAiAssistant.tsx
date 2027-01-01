@@ -1,3 +1,4 @@
+import {proposedPageStyle} from '../shared/page-styles.mjs'
 import {useWorkspaceFetch} from './training/workspace-services'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { BuilderState } from './WebFactoryBuilder'
@@ -41,7 +42,7 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
       const sameBase=template.slug===state.design.templateSlug
       // This is a native visual snapshot. Do not reset catalog, features,
       // payment preferences, staff, hours, content or business fields.
-      return {...state,design:{...state.design,templateSlug:template.slug,style:d.style,composition,
+      return {...state,design:{...state.design,templateSlug:template.slug,style:d.style,composition,pageStyle:sameBase?state.design.pageStyle:'',
         ...(sameBase?{}:{primary:template.dark,secondary:template.accent}),
         templateOverrides:[...new Set([...(sameBase?state.design.templateOverrides||[]:[]),'style' as const])]}}
     }
@@ -92,6 +93,7 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
         ...(template&&template.slug!==current.design.templateSlug?{primary:template.dark,secondary:template.accent,style:({modern:"Modern",luxury:"Luxury",minimal:"Minimal",bold:"Bold"} as const)[templateVisualStyle(template.category)],templateOverrides:[]}:{}),
         ...(proposal.design.templateSlug!==undefined&&proposal.design.templateSlug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),
         ...proposal.design,
+        pageStyle:proposedPageStyle(current.design,proposal.design),
         ...(conversation?{templateOverrides:[...new Set([...(template&&template.slug!==current.design.templateSlug?[]:current.design.templateOverrides||[]),...(['primary','secondary','style'] as const).filter(key=>proposal.design[key]!==undefined)])]}:{}) ,
       },
       features:{...current.features,...(conversation?templateFeatureDefaults:{}),...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},

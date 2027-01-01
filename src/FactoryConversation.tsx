@@ -84,7 +84,7 @@ type Snapshot={
 }
 type Props={draftId:{current:string};state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Lang;lockedEmail:boolean;blocked:boolean;upload:(file:File,id:string)=>Promise<BuilderAsset>;preview:ReactNode;previewControls:ReactNode;renderReview:(props:ReviewProps)=>ReactNode;notice?:ReactNode;markSessionEnded?:()=>void
  /** Set when the owner arrived with a template from the gallery. */
- chosenTemplate?:{change:(state:BuilderState,slug:string)=>BuilderState}}
+ chosenTemplate?:{change:(state:BuilderState,slug:string,look?:string)=>BuilderState}}
 export default function FactoryConversation({draftId,state,setState,lang,lockedEmail,blocked,upload,preview,previewControls,renderReview,notice,markSessionEnded,chosenTemplate}:Props){
  const fetch=useWorkspaceFetch()
  const coverageEditor=useRef<HTMLDetailsElement>(null)
@@ -326,7 +326,7 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
   <div className="factory-columns">
    <section className="factory-chat" aria-label="Factory AI">
     {notice}
-    {chosenTemplate&&!review&&<FactoryTemplate es={es} state={state} disabled={!loaded||busy||blocked} change={slug=>apply(chosenTemplate.change(stateRef.current,slug))}/>}
+    {chosenTemplate&&!review&&<FactoryTemplate es={es} state={state} disabled={!loaded||busy||blocked} change={(slug,look)=>apply(chosenTemplate.change(stateRef.current,slug,look))}/>}
     <div className="factory-messages" role="log" aria-label={t('Conversación','Conversation')} aria-live="polite">
      {!messages.length&&<div className="factory-welcome"><img className="factory-wordmark" src={factoryBrand} width={1536} height={1024} alt="Factory AI by WebFactory PR"/>{chosenTemplate?<><h2>{t('El diseño ya está. Faltan tus datos.','The design is ready. Now your details.')}</h2><p>{t('¿Cómo se llama tu negocio y qué ofreces? Si tienes los precios a mano, inclúyelos.','What is your business called and what do you offer? Include your prices if you have them handy.')}</p></>:<><h2>{t('¿Qué vamos a crear hoy?','What are we creating today?')}</h2><p>{t('Cuéntame sobre tu negocio y cómo quieres que se vea tu página.','Tell me about your business and how you want your website to look.')}</p></>}<small>{t('La IA procesa el texto y vistas reducidas de imágenes. No compartas contraseñas ni datos privados de clientes.','AI processes text and small image previews. Never share passwords or private customer data.')}</small></div>}
      {messages.map((row,i)=><div className={'factory-message '+row.role} key={i}><span className="factory-author">{row.role==='assistant'?'Factory AI':t('Tú','You')}</span><p>{row.text}</p>{row.status&&<small>{row.status}</small>}</div>)}

@@ -1,5 +1,6 @@
 import type {TemplateConfig} from '../templateData'
 import type {PublicMusic} from '../TemplateMedia'
+import type {PageStyleId} from '../../shared/page-styles.mjs'
 import edm from '../demo-media/bright-melodic-edm.mp3?url'
 import pop from './music/pop.mp3?url'
 import orquesta from './music/orquesta.mp3?url'
@@ -9,8 +10,7 @@ import trap from './music/trap.mp3?url'
 import rock from './music/rock.mp3?url'
 
 /** Visual styles of the artist page. They change how it looks and moves, never what it does. */
-export const genreIds=['electronica','pop','orquesta','covers','urbano','trap','rock','tropical'] as const
-export type GenreId=typeof genreIds[number]
+export type GenreId=PageStyleId
 type Words={label:string;title:string;packages:string;packagesText:string;names:[string,string,string];texts:[string,string,string];team:string;teamText:string;about:string;aboutText:string}
 type Genre={band:string;bpm:number;cover:string;items:[string,string,string];gallery:string[];track:{title:string;url:string};es:Words;en:Words}
 const pexels=(id:number)=>`/template-images/${id}.jpg`
@@ -41,7 +41,6 @@ export const genres:Record<GenreId,Genre>={
   es:{label:'Salsa y tropical',title:'Saca a bailar a la abuela.',packages:'Que empiece el baile',packagesText:'Conjunto pequeño u orquesta con metales.',names:['Trío de patio','Conjunto con metales','Escoger la música'],texts:['Güiro, bongó y voz para la sobremesa.','Trompetas, congas y coro para llenar la pista.','Salsa, bolero o plena: tú decides.'],team:'El conjunto',teamText:'Los que mantienen la clave toda la noche.',about:'La pista no se vacía',aboutText:'Empezamos suave en la sobremesa y terminamos con todos de pie. Tú pones la fecha.'},
   en:{label:'Salsa and tropical',title:'Ask grandma to dance.',packages:'Let the dancing start',packagesText:'A small combo or a band with horns.',names:['Backyard trio','Band with horns','Choosing the music'],texts:['Güiro, bongos and voice for after dinner.','Trumpets, congas and a chorus to fill the floor.','Salsa, bolero or plena: you decide.'],team:'The band',teamText:'The people who keep the clave all night.',about:'The dance floor never empties',aboutText:'We start soft after dinner and end with everyone standing. You set the date.'}},
 }
-export const readGenre=(value:string|null):GenreId=>genreIds.find(id=>id===value)||'electronica'
 
 const roles:Record<string,string>={'Vocalist':'Voz','Performing Artist':'Guitarra y voz','Percussionist':'Percusión','Lead DJ':'DJ principal','Event Production':'Producción'}
 

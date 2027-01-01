@@ -4,23 +4,28 @@ import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './q
 import assert from 'node:assert/strict'
 import {createServer,preview} from 'vite'
 import {chromium} from 'playwright'
+import {defaultPageStyle,pageStylesFor} from '../shared/page-styles.mjs'
 const server=await createServer({server:{middlewareMode:true},appType:'custom'})
 const production=await preview({preview:{host:'127.0.0.1',port:5191,strictPort:true}})
 const {templateConfigs}=await server.ssrLoadModule('/src/templateData.ts')
+const {genreConfig}=await server.ssrLoadModule('/src/artist-genres/genres.ts')
 const {localizeTemplate}=await server.ssrLoadModule('/src/templateI18n.ts')
 const launch=()=>chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--single-process']}:undefined)
 const cases=process.env.QA_TEMPLATE_SLUG?templateConfigs.filter(config=>config.slug===process.env.QA_TEMPLATE_SLUG):templateConfigs
 assert(cases.length>0,'Choose an existing template slug')
 let checked=0
+// A template with page styles opens with one; its classic look keeps the same functions.
+const jobs=cases.flatMap(base=>pageStylesFor(base.slug).length?[[base,''],[base,'clasico']]:[[base,'']])
 try{
- for(const base of cases)for(const lang of ['en','es']){
-  const config=localizeTemplate(base,lang)
+ for(const [base,look] of jobs)for(const lang of ['en','es']){
+  const styled=pageStylesFor(base.slug).length>0&&!look,hero=styled?'.ag-cover':'.template-hero',reserve=styled?'.ag-main':'.template-hero-actions .template-solid',browse=styled?'.ag-more':'.template-hero-actions .template-glass'
+  const localized=localizeTemplate(base,lang),config=styled?genreConfig(localized,defaultPageStyle(base.slug),lang==='es'):localized
   const browser=await launch()
   const page=await browser.newPage({viewport:{width:lang==='en'?390:1280,height:900}})
   try{
-   console.log('Checking template functions',config.slug,lang)
-   await page.goto('http://127.0.0.1:5191/templates/'+config.slug)
-   await page.locator('.template-hero h1').waitFor()
+   console.log('Checking template functions',config.slug,look||'style',lang)
+   await page.goto('http://127.0.0.1:5191/templates/'+config.slug+(look?'?estilo='+look:''))
+   await page.locator(hero+' h1').waitFor()
    await setTemplateLanguage(page,lang)
    const menuTrigger=page.locator('.wf-storefront-header .wf-menu-trigger'),menuNav=page.locator('.wf-storefront-header .wf-public-dropdown')
    {
@@ -38,11 +43,11 @@ try{
    }
    assert.equal(await page.locator('.template-location-map iframe').count(),0,'No Google iframe before an explicit choice');await page.locator('.template-map-consent button').click();assert.equal(await page.locator('.template-location-map iframe').count(),1,'Demo includes sample map')
    assert.equal(await page.locator('.template-header-actions .template-cart-button').count(),config.cartEnabled?1:0)
-   assert.equal(await page.locator('.template-hero-actions .template-solid').count(),config.bookingEnabled?1:0,`${config.slug}/${lang}: hero reservation action`)
+   assert.equal(await page.locator(reserve).count(),config.bookingEnabled?1:0,`${config.slug}/${lang}: hero reservation action`)
    for(const selector of ['.template-function-showcase','.template-feature-strip','.template-catalog-gateway','.template-booking-showcase'])assert.equal(await page.locator(selector).count(),0,'No repeated feature blocks')
-   assert.equal(await page.getByRole('button',{name:config.bookingLabel,exact:true}).count(),Number(config.bookingEnabled),'One primary reservation action')
+   assert.equal(await page.getByRole('button',{name:styled?(lang==='es'?'Reservar fecha':'Book a date'):config.bookingLabel,exact:true}).count(),Number(config.bookingEnabled),'One primary reservation action')
    assert.equal(await page.locator('.template-highlights .template-solid,.template-highlights .template-glass').count(),0,'Highlights do not repeat catalog actions')
-   await page.locator('.template-hero-actions .template-glass').click()
+   await page.locator(browse).click()
    await page.locator('.template-catalog-modal').waitFor()
    for(const item of config.items){
     const card=page.locator('.template-catalog-card').filter({has:page.getByRole('heading',{name:item.name,exact:true})})
@@ -65,7 +70,7 @@ try{
     }
    }
    if(config.bookingEnabled){
-    await page.locator('.template-hero-actions .template-solid').click()
+    await page.locator(reserve).click()
     const choices=page.locator('.template-choice-grid button')
     if(await choices.count())await choices.first().click()
     await page.locator('.wf-month-day.has-availability').first().click()
@@ -94,7 +99,7 @@ try{
    }
    const product=config.items.find(item=>!item.appointment&&item.purchasable!==false)
    if(config.cartEnabled&&product){
-    await page.locator('.template-hero-actions .template-glass').click()
+    await page.locator(browse).click()
     const add=page.locator('.template-catalog-card').filter({has:page.getByRole('heading',{name:product.name,exact:true})}).locator('.template-solid')
     await add.scrollIntoViewIfNeeded()
     // Playwright may scroll again to expose the button before dispatching the click.
@@ -136,8 +141,8 @@ try{
    await page.frameLocator('iframe.wf-template-preview-frame').locator('.template-site').waitFor()
    assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
    checked++
-   if(checked%10===0)console.log(`Completed ${checked}/${cases.length*2} functional cases`)
-  }catch(error){console.error('Template function failure',JSON.stringify({slug:config.slug,lang,url:page.url(),headings:await page.locator('.template-hero h1').allTextContents().catch(()=>[]),hero:await page.locator('.template-hero-actions').allInnerTexts().catch(()=>[])}));throw error}finally{await browser.close()}
+   if(checked%10===0)console.log(`Completed ${checked}/${jobs.length*2} functional cases`)
+  }catch(error){console.error('Template function failure',JSON.stringify({slug:config.slug,lang,url:page.url(),headings:await page.locator(hero+' h1').allTextContents().catch(()=>[]),hero:await page.locator('.template-hero-actions').allInnerTexts().catch(()=>[])}));throw error}finally{await browser.close()}
  }
  const preservedBrowser=await launch()
  try{
@@ -167,6 +172,6 @@ try{
   await factoryTurn(page,'Confirm my own items and team','Own configuration retained.')
   assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
  }finally{await preservedBrowser.close()}
- assert.equal(checked,cases.length*2,'Every requested template and language completed')
+ assert.equal(checked,jobs.length*2,'Every requested template and language completed')
  console.log(`Template functions: ${checked} template/language cases passed; commerce actions, employee preselection and fresh Builder defaults verified`)
 }finally{await server.close();await new Promise(resolve=>production.httpServer.close(resolve))}

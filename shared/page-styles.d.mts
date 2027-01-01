@@ -1,0 +1,11 @@
+export type PageStyleId='electronica'|'pop'|'orquesta'|'covers'|'urbano'|'trap'|'rock'|'tropical'
+export type PageStyle={id:PageStyleId;templates:readonly string[];es:string;en:string;cover:string;colors:{primary:string;accent:string;cream:string}}
+export const pageStyles:readonly PageStyle[]
+export function pageStylesFor(templateSlug?:string):PageStyle[]
+export function defaultPageStyle(templateSlug?:string):PageStyleId|''
+export function normalizePageStyle(value:unknown,templateSlug?:string):PageStyleId|''
+export function pageStyle(value:unknown,templateSlug?:string):PageStyle|undefined
+export function withPageStyle<T extends {templateSlug?:string}>(design:T,value?:unknown):T&{pageStyle?:PageStyleId}
+export function describePageStyles():string
+type DesignLook={templateSlug?:string;pageStyle?:string}
+export function proposedPageStyle(current:DesignLook,design:DesignLook):PageStyleId|''

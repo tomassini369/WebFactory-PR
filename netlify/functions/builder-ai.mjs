@@ -1,3 +1,4 @@
+import {describePageStyles,normalizePageStyle} from "../../shared/page-styles.mjs";
 import {meter} from '../lib/factory-meter.mjs'
 import {serviceFields} from '../../shared/service-mode.mjs'
 import {factoryPhotosEnabled,inferenceEstimate} from '../lib/factory-usage.mjs'
@@ -102,7 +103,7 @@ export function reconcileFactoryProposal(result,current={}){
     removeTeam:Array.isArray(result.removeTeam)?result.removeTeam.filter(id=>teamIds.has(id)):[],
   };
 }
-export function sanitizeFactoryProposal(result = {}, {partial=false} = {}) {
+export function sanitizeFactoryProposal(result = {}, {partial=false,currentTemplate=''} = {}) {
   if(!result||typeof result!=="object"||Array.isArray(result))throw Error("Invalid AI proposal.");
   const business = result.business && typeof result.business === "object" ? result.business : {};
   const design = result.design && typeof result.design === "object" ? result.design : {};
@@ -174,6 +175,11 @@ export function sanitizeFactoryProposal(result = {}, {partial=false} = {}) {
       if(!valid)delete safeDesign[key];
     }
   }
+  // The style belongs to one template: the proposed one, or the template the draft already has.
+  // '' goes back to the classic look; an unknown name is ignored.
+  const look=text(design.pageStyle,40),lookTemplate=safeDesign.templateSlug||text(currentTemplate,80);
+  if(look==="classic")safeDesign.pageStyle="";
+  else if(normalizePageStyle(look,lookTemplate))safeDesign.pageStyle=look;
   return {
     summaryEn: text(result.summaryEn,500),
     summaryEs: text(result.summaryEs,500),
@@ -235,7 +241,7 @@ export function keepChosenDesign(decoded){
 }
 export async function finishFactoryProposal(decoded,current,{conversation=false,offered=[],resolve}={}){
   const selected=await selectOfferedTemplateRecipe(decoded,offered,{resolve});
-  if(!selected)return sanitizeFactoryProposal(conversation?reconcileFactoryProposal(decoded,current):decoded,{partial:conversation});
+  if(!selected)return sanitizeFactoryProposal(conversation?reconcileFactoryProposal(decoded,current):decoded,{partial:conversation,currentTemplate:current?.design?.templateSlug});
   // Selecting a recipe is a design-only turn. Do not let a provider merge
   // incidental commercial defaults or unrelated mutations into that choice.
   // The user can supply business content through subsequent normal turns.
@@ -290,6 +296,7 @@ CRITICAL ARCHITECTURE RULES:
 - Use the same language for reply, questions and photo instructions. Never include internal usage, tokens, model costs or credit estimates in user-facing messages.
 - Preserve factual user data. Never invent phone numbers, emails, addresses, credentials, licenses, certifications, or claims the user did not provide.
 - ${describeFactoryTemplateResources()}
+- Page styles (design.pageStyle): ${describePageStyles()}. For an artist, band or DJ page, choose the one that matches the music the owner describes and name it in the reply; if the genre is unknown, ask for it in one short question. A page style brings its own colors, 60% main, 30% second and 10% loud, where the loud one is only for what can be tapped: omit primary and secondary unless the owner asks for a button color, and then return it only in secondary. Use "classic" only if the owner asks for the original look. Omit pageStyle for every other template.
 - Exception for a pre-approved native recipe listed in approvedNativeRecipes: when the user asks for such a design, you may return the exact reference in top-level recipeRef. Never generate a recipe reference, arbitrary composition, imported behavior, HTML or code. The server resolves and applies only the recipe's validated base, style and section variants. A listed section motionPreset is a fixed native progressive enhancement, not imported source animation; do not claim custom animation or behavior. The recipe does not add business content, commercial features, employee data or payment settings. Do not infer or change them from the recipe; ask if they are needed. If none are offered or the requested design is unavailable, select an existing native base or explain the limitation. If a recipe is selected, make that turn design-only: omit all other configuration changes, including business and commerce; the next conversation turn can process the already supplied facts. The server ignores the other proposed changes for that turn. Omit recipeRef unless deliberately selecting a different approved recipe.
 - Catalog may contain at most 20 proposed starter items in one response (existing business catalog limit is 100). Team may contain at most 12 proposed members per response. Ask to continue for larger catalogs.
 - For team.serviceIndexes use zero-based indexes into the catalog array you return. Only return employee schedules if the owner specified working days and times; omit schedule for employees who inherit business hours.
@@ -304,7 +311,7 @@ Return ONLY valid JSON with this exact top-level shape:
  "summaryEs":"",
  "recipeRef":null,
  "business":{"nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","category":"","contactName":"","phone":"","whatsapp":"","email":"","address":"","mapsUrl":"","instagram":"","facebook":"","x":""},
- "design":{"templateSlug":"","customLayout":"split|centered|editorial|showcase","style":"Modern|Luxury|Minimal|Bold","primary":"#RRGGBB","secondary":"#RRGGBB","sectionOrder":["catalog","team","about","gallery","contact"]},
+ "design":{"templateSlug":"","customLayout":"split|centered|editorial|showcase","style":"Modern|Luxury|Minimal|Bold","pageStyle":"","primary":"#RRGGBB","secondary":"#RRGGBB","sectionOrder":["catalog","team","about","gallery","contact"]},
  "features":{"products":true,"services":true,"cart":true,"whatsapp":true,"calls":true,"social":true,"form":true,"maps":true,"bookings":true,"calendar":true},
  "catalog":[{"type":"product|service","nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","price":null,"requiresAppointment":false,"duration":null}],
  "team":[{"name":"","roleEn":"","roleEs":"","serviceIndexes":[0],"schedule":{"Lunes":{"enabled":true,"open":"09:00","close":"17:00"}}}],
@@ -353,6 +360,7 @@ ${factoryPhotosEnabled()?'For visual customization, ask only for missing assets 
           templateSlug: text(current?.design?.templateSlug,80),
           customLayout: text(current?.design?.customLayout,40),
           style: text(current?.design?.style,40),
+          pageStyle: text(current?.design?.pageStyle,40),
           primary: text(current?.design?.primary,20),
           secondary: text(current?.design?.secondary,20),
           sectionOrder: Array.isArray(current?.design?.sectionOrder) ? current.design.sectionOrder.slice(0,5) : [],
