@@ -414,6 +414,13 @@ jobs:
           name: commercial-access-browser-evidence
           path: /tmp/webfactory-commercial-access/
           if-no-files-found: ignore
+      - name: Check that the portal keeps drawing with movement on
+        if: matrix.suite == 'core-access'
+        timeout-minutes: 12
+        run: |
+          QA_ENGINE=webkit node scripts/browser-portal-motion-smoke.mjs
+          QA_ENGINE=chromium QA_ROUNDS=3 node scripts/browser-portal-motion-smoke.mjs
+
       - name: Check interactive platform training, roles and safe practice
         if: matrix.suite == 'core-access'
         run: |
