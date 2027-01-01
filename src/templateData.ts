@@ -584,9 +584,9 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'cosmo-6',type:'service',name:'Consulta de transformación',price:0,displayPrice:'Consulta gratis',description:'Consulta para cambios de color, corte o transformación de imagen.',image:pexels(8834124),appointment:true,duration:30,employees:['Camila'],purchasable:false}
     ],
     employees: [
-      {id:'cosmo-camila',name:'Camila Rivera',photoUrl:'/images/team-demo/w7.webp',role:'Master Cosmetologist',initials:'CR',services:['Blower & Styling','Color completo','Keratina','Consulta de transformación']},
-      {id:'cosmo-andrea',name:'Andrea López',photoUrl:'/images/team-demo/w8.webp',role:'Hair Stylist',initials:'AL',services:['Blower & Styling','Keratina']},
-      {id:'cosmo-valeria',name:'Valeria Soto',photoUrl:'/images/team-demo/w1.webp',role:'Beauty & Nail Artist',initials:'VS',services:['Maquillaje profesional','Manicure & Gel']}
+      {id:'cosmo-camila',name:'Camila Rivera',photoUrl:'/images/team-demo/w7.webp',role:'Cosmetología principal',initials:'CR',services:['Blower & Styling','Color completo','Keratina','Consulta de transformación']},
+      {id:'cosmo-andrea',name:'Andrea López',photoUrl:'/images/team-demo/w8.webp',role:'Estilista de cabello',initials:'AL',services:['Blower & Styling','Keratina']},
+      {id:'cosmo-valeria',name:'Valeria Soto',photoUrl:'/images/team-demo/w1.webp',role:'Maquillaje y uñas',initials:'VS',services:['Maquillaje profesional','Manicure & Gel']}
     ],
     bookingLabel: 'Reservar cita', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Un salón completo con agenda por especialista.',

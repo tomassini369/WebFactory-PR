@@ -1,6 +1,7 @@
 import {useId,useState,type CSSProperties} from 'react'
 import type {TemplateConfig,TemplateItem} from '../templateData'
 import type {TradeStyleId} from '../../shared/page-styles.mjs'
+import CareObject,{isCare} from './CareObject'
 import PipeScene from './PipeScene'
 
 type Props={kind:TradeStyleId;config:TemplateConfig;es:boolean;on:boolean;toggle:()=>void;choose:(item:TemplateItem)=>void;price:(item:TemplateItem)=>string}
@@ -47,6 +48,7 @@ export default function CoverObject({kind,config,es,on,toggle,choose,price}:Prop
    <i className="ts-ring"/>{plates.map((plate,i)=><span key={plate.id} data-at={(i-dish%plates.length+plates.length)%plates.length}><img src={plate.image} alt=""/></span>)}{name&&<b>{name}</b>}
   </button>
  }
+ if(isCare(kind))return <CareObject kind={kind} photo={photo} es={es} on={on} toggle={toggle}/>
  const words=labels[kind]!
  return <button type="button" className={'ag-object ts-'+kind+'-object'} aria-pressed={on} aria-label={words[(es?0:2)+(on?1:0)]} onClick={toggle}>
   {kind==='poste'&&<><i className="ts-pole"><b/></i><span className="ts-arch"><img src={photo} alt=""/></span><i className="ts-pole"><b/></i></>}

@@ -6,6 +6,7 @@ import {nameLines} from '../artist-genres/name-lines'
 import CoverObject from './CoverObject'
 import '../artist-genres/genres.css'
 import './trades.css'
+import './care.css'
 
 const dollars=(value:number,es:boolean)=>new Intl.NumberFormat(es?'es-US':'en-US',{style:'currency',currency:'USD',minimumFractionDigits:value%1?2:0}).format(value)
 

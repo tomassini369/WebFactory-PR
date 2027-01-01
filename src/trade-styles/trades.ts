@@ -1,11 +1,11 @@
 import type {TemplateConfig} from '../templateData'
 import type {TradeStyleId} from '../../shared/page-styles.mjs'
 import {pageStyles} from '../../shared/page-styles.mjs'
+import {care} from './care'
 
 /** Sample pages for trades. A style changes how the page looks and moves, never what it does. */
-type Four=[string,string,string,string]
-type Words={title:string;packages:string;packagesText:string;names:Four;texts:Four;team:string;teamText:string;about:string;aboutText:string}
-type Trade={name:string;items:[number,number,number,number];gallery:[number,number,number];es:Words;en:Words}
+type Words={title:string;packages:string;packagesText:string;/** In the order of the services of the template. */names:string[];texts:string[];team:string;teamText:string;about:string;aboutText:string}
+export type Trade={name:string;items:number[];gallery:[number,number,number];es:Words;en:Words}
 const pexels=(id:number)=>`/template-images/${id}.jpg`
 const barberTeam={es:{team:'Tu barbero',teamText:'Escoge con quién te quieres cortar.'},en:{team:'Your barber',teamText:'Choose who cuts your hair.'}}
 const plumberTeam={es:{team:'Quién toca a tu puerta',teamText:'Conoce al técnico antes de la visita.'},en:{team:'Who knocks on your door',teamText:'Meet the technician before the visit.'}}
@@ -57,6 +57,7 @@ export const trades:Record<TradeStyleId,Trade>={
  fresco:{name:'Tres Ollas',items:[12791864,27365278,11223909,13537755],gallery:[12178045,14415367,39035455],
   es:{title:'Comida fresca para el día que llevas.',packages:'Arma tu almuerzo',packagesText:'Pide desde el celular y recoge sin esperar.',names:['Bowl de vegetales','Tacos de camarón','Bizcocho tibio','Reserva de mesa'],texts:['Brócoli, zanahoria, repollo y pasta.','Camarones, repollo y crema.','Chocolate, crema y fruta.','Mesa para el almuerzo o la cena.'],...diner.es,about:'Cocina abierta, menú corto',aboutText:'Cocinamos lo de hoy, hoy. Pide para llevar, a tu mesa o reserva con tu grupo.'},
   en:{title:'Fresh food for the day you are having.',packages:'Build your lunch',packagesText:'Order on your phone and pick up without waiting.',names:['Vegetable bowl','Shrimp tacos','Warm cake','Table reservation'],texts:['Broccoli, carrot, cabbage and pasta.','Shrimp, cabbage and crema.','Chocolate, cream and fruit.','A table for lunch or dinner.'],...diner.en,about:'Open kitchen, short menu',aboutText:'We cook today’s food today. Order to go, to your table, or book with your group.'}},
+ ...care,
 }
 
 /** The sample page of one style: same services, prices and bookings as the template, with its own words and photos. */

@@ -33,6 +33,11 @@ const check=async(style,slug,width)=>{
  if(await switcher.count()){await switcher.click();assert.equal(await switcher.getAttribute('aria-pressed'),'false',where+' obeys the tap')}
  if(style.id==='hogar'){const range=page.locator('.ts-split input');await range.fill('20');assert.equal(await page.locator('.ts-split').evaluate(node=>node.style.getPropertyValue('--cut')),'20%')}
  if(style.id==='costa'||['perla','fresco'].includes(style.id)){const before=await page.locator('.ts-plate>span,.ts-orbit,.ts-bento').first().innerText();const spot=await page.locator('.ts-plate,.ts-orbit,.ts-bento').boundingBox();await page.mouse.click(spot.x+spot.width/2,spot.y+spot.height/2);await page.waitForFunction(text=>document.querySelector('.ts-plate>span,.ts-orbit,.ts-bento').innerText!==text,before)}
+ if(['esmalte','tinte'].includes(style.id)){
+  // Every tap tries the next color.
+  const shown=()=>page.evaluate(()=>document.querySelector('.cr-hair')?.style.filter||document.querySelector('.ts-esmalte-object').style.getPropertyValue('--polish')),before=await shown()
+  await page.locator('.ag-object').click();assert.notEqual(await shown(),before,where+' tries another color')
+ }
  const first=page.locator('.ts-picks button,.ts-board button').first()
  await first.click()
  const sheet=page.locator(food.includes(slug)?'.template-detail-modal':'.template-booking-modal');await sheet.waitFor()

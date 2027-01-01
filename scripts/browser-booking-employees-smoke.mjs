@@ -13,7 +13,7 @@ try{
  for(const base of templateConfigs)for(const lang of ['es','en']){
   const config=localizeTemplate(base,lang)
   await page.setViewportSize({width:lang==='es'?390:1280,height:844})
-  await page.goto('http://127.0.0.1:5193/templates/'+base.slug)
+  await page.goto('http://127.0.0.1:5193/templates/'+base.slug+'?estilo=clasico')
   await page.locator('.template-hero h1').waitFor()
   await setTemplateLanguage(page,lang)
   if(!config.bookingEnabled){assert.equal(await page.locator('.template-hero-actions .template-solid').count(),0);continue}

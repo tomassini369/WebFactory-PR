@@ -3,6 +3,7 @@
     colors: primary (dark ground), accent (what you tap) and cream (ground of the windows). */
 const music=Object.freeze(['sonido-vivo-artist','pulse-dj-services']);
 const barber=['northline-barber'],food=['brisa-cocina','mesa-viva'],plumbing=['agua-clara-plumbing'];
+const beauty=['aura-beauty'],salon=['bella-vita-salon'],wellness=['balance-wellness'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -30,8 +31,23 @@ export const pageStyles=Object.freeze([
   style('hogar',plumbing,'Antes y después','Before and after',4194851,'#12403c','#c93c22','#fffaf1'),
   style('flujo',plumbing,'Plomería moderna','Modern plumbing',709749,'#0d3b2e','#5b2ee5','#f0fff5'),
   style('marmol',plumbing,'Baños de mármol','Marble bathrooms',39135399,'#22272b','#84550f','#ffffff'),
+  style('rocio',beauty,'Cuidado de la piel','Skin care',6417954,'#5b2415','#00635a','#fff1e6'),
+  style('esmalte',beauty,'Uñas y esmalte','Nails and polish',6429663,'#2b0a4a','#c9143f','#f3e6ff'),
+  style('mirada',beauty,'Cejas y maquillaje','Brows and makeup',39569860,'#4a0d1c','#b8102f','#f6f1c9'),
+  style('oro',beauty,'Ritual dorado','Golden ritual',22619771,'#0b2a22','#eab04a','#123a30'),
+  style('lumen',beauty,'Estética moderna','Modern aesthetics',5069494,'#141b3c','#1b2cff','#ffffff'),
+  style('blower',salon,'Salón de barrio','Neighborhood salon',3065171,'#7d1138','#ffdc3d','#e2fbf4'),
+  style('tinte',salon,'Color y mechas','Color and highlights',3356211,'#33105e','#ffb81c','#5d2b95'),
+  style('rizos',salon,'Rizos y cabello natural','Curls and natural hair',27394840,'#43180b','#07574c','#ffe3c4'),
+  style('seda',salon,'Salón de seda','Silk salon',10561323,'#141a33','#ec9a74','#1f2747'),
+  style('geometra',salon,'Corte moderno','Modern cut',6503332,'#1f0d0a','#5a0fc8','#fff1ea'),
+  style('loto',wellness,'Yoga','Yoga',3822625,'#56194a','#a3124f','#fff0d6'),
+  style('piedras',wellness,'Masajes y spa','Massage and spa',19641816,'#2c4740','#ff9a5c','#304e45'),
+  style('brisa',wellness,'Respiración y naturaleza','Breath and nature',8964902,'#21401a','#a83a0c','#f0f6d9'),
+  style('onsen',wellness,'Santuario de agua','Water sanctuary',6667430,'#191c1b','#8fdcdf','#272b2a'),
+  style('pulso',wellness,'Estudio moderno','Modern studio',6454139,'#06203a','#ffe14d','#dff2ff'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));

@@ -9,6 +9,7 @@ import {keepChosenDesign,sanitizeFactoryProposal} from '../functions/builder-ai.
 import {sanitizeBuilderRequest} from './builder-request.mjs'
 import {normalizeSiteDesign} from './client-store.mjs'
 import {publicBusinessDesign} from './public-business-design.mjs'
+import {care} from '../../src/trade-styles/care.ts'
 import {nameLines} from '../../src/artist-genres/name-lines.ts'
 
 const artist='sonido-vivo-artist'
@@ -20,6 +21,13 @@ test('each style belongs to real templates and keeps its colours readable',()=>{
   for(const colors of Object.values(businessScreenColors(style.colors)))assert.ok(contrast(colors['--biz-main-ink'],colors['--biz-main'])>=4.5)
  }
  for(const slug of new Set(pageStyles.flatMap(style=>style.templates)))assert.ok(normalizePageStyle(defaultPageStyle(slug),slug))
+})
+test('the samples of beauty, salon and wellness name every service of their template in both languages',()=>{
+ const services={'aura-beauty':4,'bella-vita-salon':6,'balance-wellness':4}
+ for(const [slug,count] of Object.entries(services)){
+  const styles=pageStylesFor(slug);assert.equal(styles.length,5)
+  for(const {id} of styles)for(const list of [care[id].items,care[id].es.names,care[id].es.texts,care[id].en.names,care[id].en.texts])assert.equal(list.filter(Boolean).length,count,id)
+ }
 })
 test('a style never reaches a template it was not made for',()=>{
  assert.equal(normalizePageStyle('rock','northline-barber'),'');assert.equal(normalizePageStyle('rock',''),'');assert.equal(normalizePageStyle({},artist),'')
