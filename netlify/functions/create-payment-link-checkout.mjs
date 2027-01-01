@@ -6,7 +6,7 @@ import { clientCommerceStore, commerceKey, getClientSiteBySlug } from "../lib/cl
 import { cleanText, publicBaseUrl, validEmail } from "../lib/platform-utils.mjs";
 import { siteEntitlement } from "../lib/subscription-billing.mjs";
 import { assertStripeWriteAllowed } from "../lib/stripe-runtime.mjs";
-import { calculateTax } from "../lib/webfactory-v3-domain.mjs";
+import { paymentLinkTax } from "../lib/webfactory-v3-domain.mjs";
 import { checkoutQuote } from "../lib/quotes.mjs";
 import { findPaymentLink } from "../lib/webfactory-v3-store.mjs";
 import { createAthCheckout } from "../lib/ath-movil.mjs";
@@ -53,19 +53,12 @@ export async function performPaymentLinkCheckout(req) {
     const checkoutAttemptId = cleanText(payload.checkoutAttemptId, 120).replace(/[^a-zA-Z0-9_-]/g, "");
     if(req.headers.has('Idempotency-Key')&&req.headers.get('Idempotency-Key')!==checkoutAttemptId)throw Object.assign(new Error('Checkout attempt does not match its key.'),{status:400});
     if (checkoutAttemptId.length < 8) throw Object.assign(new Error("A valid checkout attempt ID is required."), { status: 400 });
-    const baseAmount = Math.max(1, Number(link.amount || 0)) * quantity;
     const catalogItem = link.catalogItemId ? (site.catalog || []).find((item) => item.id === link.catalogItemId) : null;
     if (link.catalogItemId && !catalogItem) throw Object.assign(new Error("This payment link item is no longer available."), { status: 409 });
     if (catalogItem?.type === "product" && catalogItem.trackInventory && catalogItem.inventory !== null && catalogItem.inventory !== undefined && !catalogItem.allowBackorder && quantity > Number(catalogItem.inventory || 0)) {
       throw Object.assign(new Error(`${catalogItem.name || "Item"} does not have enough inventory.`), { status: 409 });
     }
-    const taxable = catalogItem ? catalogItem.taxable !== false : site.taxConfig?.defaultTaxable !== false;
-    const tax = calculateTax({
-      amountCents: baseAmount,
-      taxable,
-      taxRateOverride: catalogItem?.taxRateOverride ?? null,
-      config: site.taxConfig || {},
-    });
+    const tax = paymentLinkTax(site, link, quantity);
 
     if(payload.paymentProvider && !["stripe","ath_movil"].includes(payload.paymentProvider)) throw Object.assign(new Error("Unsupported payment provider."),{status:400});
     const provider=payload.paymentProvider || "stripe";

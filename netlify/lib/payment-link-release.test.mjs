@@ -33,3 +33,12 @@ test('payment-link checkout uses shared merchant verification and replays one st
  await store.setJSON(`${f.site.siteId}/v3/receipts/receipt-fixture.json`,{siteId:f.site.siteId,receiptId:'receipt-fixture',transactionId:first.transactionId,customer:record.customer,paymentStatus:'paid',total:record.amountTotal,items:record.items});
  const receipt=await readBuyerReceipt(token,{slug:f.site.slug});assert.equal(receipt.status,'ready');assert.equal(receipt.receipt.paymentStatus,'paid');assert.equal(receipt.receipt.customer.email,'');await assert.rejects(readBuyerReceipt(token,{slug:'other-shop'}),{status:404});
 });
+test('the page shows the same total the checkout charges, with sales tax',async t=>{
+ const {default:page}=await import('../functions/public-payment-link.mjs'),{quoteTotals}=await import('../../shared/quotes.mjs'),{paymentLinkTax}=await import('./webfactory-v3-domain.mjs');
+ const f=fixture(t);await f.prepare();const {link}=await (await page(new Request(`https://fixture.example.invalid/x?slug=${f.site.slug}&token=${f.link.token}`))).json();assert.deepEqual(link.tax,{rate:11.5,included:false});
+ const {transactionId}=await (await checkout(f.request())).json(),record=await clientCommerceStore().get(commerceKey(f.site.siteId,'transactions',transactionId),{type:'json'});assert.equal(record.amountTotal,1338);
+ for(const taxConfig of [{},{enabled:false},{pricesIncludeTax:true},{defaultTaxable:false},{stateRate:6.25,municipalRate:1}])for(const catalogItemId of ['','food'])for(const quantity of [1,7]){
+  const site={taxConfig,catalog:[{id:'food',taxRateOverride:7}]},row={amount:7533,catalogItemId},real=paymentLinkTax(site,row,quantity),{rate}=paymentLinkTax(site,row);
+  const shown=quoteTotals([{quantity,unitAmount:row.amount,taxable:Boolean(rate),taxRateOverride:rate}],{pricesIncludeTax:Boolean(taxConfig.pricesIncludeTax)});assert.deepEqual([shown.tax,shown.total],[real.taxCents,real.totalCents]);
+ }
+});

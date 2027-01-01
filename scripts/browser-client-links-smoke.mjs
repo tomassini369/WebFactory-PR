@@ -10,7 +10,7 @@ await mkdir(output,{recursive:true})
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const browser=await(engine==='webkit'?webkit.launch():chromium.launch({...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox']}))
 const token='a'.repeat(32),design={templateSlug:'verde-vivo-landscaping',primary:'',secondary:'',templateOverrides:[]},business={name:'Café Demo',logo:'',design}
-const link={ok:true,paymentMethods:{stripe:true,ath_movil:true},locale:'es',business,link:{title:'Bandeja para actividad',description:'Depósito del 50%',amount:7500,currency:'USD',allowQuantity:true}}
+const link={ok:true,paymentMethods:{stripe:true,ath_movil:true},locale:'es',business,link:{title:'Bandeja para actividad',description:'Depósito del 50%',amount:7500,currency:'USD',allowQuantity:true,tax:{rate:11.5,included:false}}}
 const receipt={receiptId:'r-1',transactionId:'t-1',total:7500,paymentStatus:'paid',createdAt:'2026-12-30T15:00:00Z',customer:{name:'Ana Prueba',email:'ana@example.invalid'},businessName:'Café Demo',items:[{name:'Bandeja',quantity:1,unitAmount:7500,amount:7500}]}
 const order=(method,status,extra={})=>({kind:'order',items:[{name:'Café colao',quantity:2},{name:'Quesito',quantity:1}],status:'confirmed',paymentStatus:'paid',kitchenStatus:'',queueNumber:'',turnNumber:method==='pickup'?14:0,locationName:'Local principal',updatedAt:'2026-12-30T15:00:00Z',paidAt:'2026-12-30T15:00:00Z',fulfillment:{method,status,...(method==='pickup'?{locationName:'Local principal',address:'Calle Demo 1, Ponce'}:{}),...(status==='shipped'?{trackingUrl:'https://tools.usps.com/go/demo'}:{})},...extra})
 try{
@@ -41,12 +41,12 @@ try{
   const wears=async color=>{const [r,g,b]=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));assert.equal(await page.locator('.client-screen').evaluate(e=>{const probe=document.createElement('i');probe.style.color='var(--biz-main)';e.append(probe);const found=getComputedStyle(probe).color;probe.remove();return found}),`rgb(${r}, ${g}, ${b})`,'The colours of the business')}
   // Paying
   await open(`/pay/cafe-demo/${token}`,{'public-payment-link':[200,{...link,locale:lang}]});await title('Bandeja para actividad');await page.getByText('Café Demo',{exact:true}).first().waitFor()
-  assert.equal(await page.locator('.link-total b').innerText(),'$75.00');await wears('#65a30d');await sound('pagar')
-  await page.getByLabel(t('Cantidad','Quantity')).fill('2');assert.equal(await page.locator('.link-total b').innerText(),'$150.00')
+  assert.equal(await page.locator('.link-total b').innerText(),'$83.63','The total is what the checkout charges');assert.deepEqual(await page.locator('.client-rows dd').allInnerTexts(),['$75.00','$8.63']);await wears('#65a30d');await sound('pagar')
+  await page.getByLabel(t('Cantidad','Quantity')).fill('2');assert.equal(await page.locator('.link-total b').innerText(),'$167.25')
   await page.getByLabel('ATH Móvil').check();await page.getByLabel(t('Nombre','Name'),{exact:true}).fill('Ana Prueba');await page.getByLabel(t('Correo electrónico','Email'),{exact:true}).fill('ana@example.invalid')
   await page.locator('.link-form button').click();await page.getByRole('alert').filter({hasText:'Prueba detenida'}).waitFor()
   assert.equal(checkouts.length,1);assert.equal(checkouts[0].paymentProvider,'ath_movil');assert.equal(checkouts[0].quantity,2);assert.equal(checkouts[0].lang,lang)
-  await page.getByRole('button',{name:t('Switch to English','Cambiar a español')}).click();await page.getByRole('button',{name:t('Pay $150.00','Pagar $150.00')}).waitFor();assert.equal(await page.locator('input[name=name]').inputValue(),'Ana Prueba','Changing the language keeps what was typed')
+  await page.getByRole('button',{name:t('Switch to English','Cambiar a español')}).click();await page.getByRole('button',{name:t('Pay $167.25','Pagar $167.25')}).waitFor();assert.equal(await page.locator('input[name=name]').inputValue(),'Ana Prueba','Changing the language keeps what was typed')
   await open(`/pay/cafe-demo/${token}`,{'public-payment-link':[200,{...link,locale:lang,business:{...business,design:{...design,primary:'#4b193b',secondary:'#ff66aa',templateOverrides:['primary','secondary']}}}]});await title('Bandeja para actividad');await wears('#ff66aa');await sound('pagar-colores-propios')
   // Coming back: it never claims the payment by itself
   const back=`/pay/cafe-demo/${token}?receipt=${token}`,paying={'public-payment-link':[200,{...link,locale:lang}]}

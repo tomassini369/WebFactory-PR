@@ -4,11 +4,12 @@ import {Check,CircleHelp} from 'lucide-react'
 import {ClientBusiness,ClientMissing,ClientScreen} from './ClientScreen'
 import {neutralLook,useBusinessLook,type PublicBusinessDesign} from './business-look'
 import type {ReceiptRecord} from './ReceiptPaper'
+import {quoteTotals} from '../shared/quotes.mjs'
 import QuoteView,{type PublicQuote} from './QuoteView'
 import {requestJson,HttpError} from '../shared/http-client.mjs'
 
 const BuyerReceipt=lazy(()=>import('./BuyerReceipt'))
-type PaymentLinkData={paymentMethods:{stripe:boolean;ath_movil:boolean};locale:'es'|'en';business:{name:string;logo:string;design?:PublicBusinessDesign};link:{title:string;description:string;amount:number;currency:string;allowQuantity:boolean};quote?:PublicQuote}
+type PaymentLinkData={paymentMethods:{stripe:boolean;ath_movil:boolean};locale:'es'|'en';business:{name:string;logo:string;design?:PublicBusinessDesign};link:{title:string;description:string;amount:number;currency:string;allowQuantity:boolean;tax?:{rate:number;included:boolean}};quote?:PublicQuote}
 type Verification='none'|'checking'|'pending'|'slow'|'paid'|'failed'|'refunded'|'partial'|'unverified'
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)
 const attemptKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -81,6 +82,8 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
  useEffect(()=>{document.title=title+(shopName?' · '+shopName:' · WebFactory PR')},[title,shopName])
  const look=useBusinessLook(data?data.business.design||null:undefined)
  const waiting=['checking','pending'].includes(verification),settled=['paid','refunded','partial'].includes(verification)
+ // What the checkout charges, sales tax included, for the chosen quantity.
+ const due=quoteTotals(data?[{name:'',quantity,unitAmount:data.link.amount,taxable:Boolean(data.link.tax?.rate),taxRateOverride:data.link.tax?.rate}]:[],{pricesIncludeTax:data?.link.tax?.included})
  const shop='/sites/'+encodeURIComponent(slug),methods=data?[...(data.paymentMethods.stripe?[['stripe',t('Tarjeta','Card')]]:[]),...(data.paymentMethods.ath_movil?[['ath_movil','ATH Móvil']]:[])] as Array<['stripe'|'ath_movil',string]>:[]
  const field=(label:string,value:string,change:(value:string)=>void,rest:React.InputHTMLAttributes<HTMLInputElement>)=><label>{label}<input disabled={busy||uncertain} value={value} onChange={event=>change(event.target.value)} {...rest}/></label>
  const choose=(next:'es'|'en')=>{chosen.current=true;setLang(next)}
@@ -97,14 +100,15 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
   :data.quote?<QuoteView quote={data.quote} title={data.link.title} business={data.business.name} methods={methods} slug={slug} token={token} lang={lang} onBusy={setBusy} onChange={quote=>setData({...data,quote})}/>
   :<>
    <div><h1>{data.link.title}</h1>{data.link.description&&<p>{data.link.description}</p>}</div>
-   <div className="link-total"><span>{t('Total a pagar','Total to pay')}</span><b>{money(data.link.amount*quantity)}</b></div>
+   {due.tax>0&&<dl className="client-rows"><div><dt>Subtotal</dt><dd>{money(due.subtotal)}</dd></div><div><dt>{t('IVU','Sales tax (IVU)')}</dt><dd>{money(due.tax)}</dd></div></dl>}
+   <div className="link-total"><span>{t('Total a pagar','Total to pay')}</span><b>{money(due.total)}</b></div>
    <form className="link-form" onSubmit={event=>void submit(event)}>
     {methods.length>1&&<fieldset className="link-methods" disabled={busy||uncertain}><legend>{t('Cómo quieres pagar','How you want to pay')}</legend>{methods.map(([id,label])=><label key={id}><input type="radio" name="method" value={id} checked={paymentProvider===id} onChange={()=>setPaymentProvider(id)}/>{label}</label>)}</fieldset>}
     {field(t('Nombre','Name'),name,setName,{name:'name',autoComplete:'name',maxLength:180,required:true})}
     {field(t('Correo electrónico','Email'),email,setEmail,{name:'email',type:'email',autoComplete:'email',maxLength:320,required:true})}
     {field(t('Teléfono (opcional)','Phone (optional)'),phone,setPhone,{name:'phone',type:'tel',autoComplete:'tel',maxLength:80})}
     {data.link.allowQuantity&&field(t('Cantidad','Quantity'),String(quantity),value=>setQuantity(Math.max(1,Math.min(20,Math.floor(Number(value)||1)))),{name:'quantity',type:'number',min:1,max:20})}
-    <button className="mac-orange" disabled={busy||!methods.length}>{busy?t('Abriendo el pago…','Opening the payment…'):uncertain?t('Consultar el mismo intento','Check the same attempt'):`${t('Pagar','Pay')} ${money(data.link.amount*quantity)}`}</button>
+    <button className="mac-orange" disabled={busy||!methods.length}>{busy?t('Abriendo el pago…','Opening the payment…'):uncertain?t('Consultar el mismo intento','Check the same attempt'):`${t('Pagar','Pay')} ${money(due.total)}`}</button>
    </form>
    {uncertain&&<p className="link-error" role="alert">{t('No sabemos si este intento terminó. No cambies de método ni pagues otra vez; si no se recupera aquí, habla con el negocio.','We do not know whether this attempt finished. Do not switch methods or pay again; if it does not recover here, contact the business.')}{' '}<a href={shop}>{t('Volver al negocio','Back to the business')}</a></p>}
    <p className="link-note">{methods.length?t(`El pago se procesa en la cuenta de ${paymentProvider==='ath_movil'?'ATH Business':'Stripe'} de ${data.business.name}.`,`The payment is processed in ${data.business.name}’s ${paymentProvider==='ath_movil'?'ATH Business':'Stripe'} account.`):t('Este negocio todavía no tiene un método de pago conectado.','This business has not connected a payment method yet.')}</p>

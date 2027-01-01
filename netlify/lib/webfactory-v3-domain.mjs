@@ -113,6 +113,17 @@ export function createPaymentLinkRecord({ siteId, slug, input = {}, createdBy = 
   };
 }
 
+/** The tax of a payment link. The page that shows the total and the checkout that charges it both use this. */
+export function paymentLinkTax(site, link, quantity = 1) {
+  const item = link.catalogItemId ? (site.catalog || []).find((entry) => entry.id === link.catalogItemId) : null;
+  return calculateTax({
+    amountCents: Math.max(1, Number(link.amount || 0)) * quantity,
+    taxable: item ? item.taxable !== false : site.taxConfig?.defaultTaxable !== false,
+    taxRateOverride: item?.taxRateOverride ?? null,
+    config: site.taxConfig || {},
+  });
+}
+
 export function createReceiptRecord({ siteId, transaction = {}, now = new Date().toISOString() }) {
   if (!siteId || !transaction.transactionId) throw new Error("Receipt requires siteId and transactionId.");
   const items = Array.isArray(transaction.items) ? transaction.items.slice(0, 100).map((item) => ({
