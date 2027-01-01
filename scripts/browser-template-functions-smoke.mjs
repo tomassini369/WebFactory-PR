@@ -4,11 +4,12 @@ import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './q
 import assert from 'node:assert/strict'
 import {createServer,preview} from 'vite'
 import {chromium} from 'playwright'
-import {defaultPageStyle,pageStylesFor} from '../shared/page-styles.mjs'
+import {defaultPageStyle,isMusicStyle,pageStylesFor} from '../shared/page-styles.mjs'
 const server=await createServer({server:{middlewareMode:true},appType:'custom'})
 const production=await preview({preview:{host:'127.0.0.1',port:5191,strictPort:true}})
 const {templateConfigs}=await server.ssrLoadModule('/src/templateData.ts')
 const {genreConfig}=await server.ssrLoadModule('/src/artist-genres/genres.ts')
+const {tradeConfig}=await server.ssrLoadModule('/src/trade-styles/trades.ts')
 const {localizeTemplate}=await server.ssrLoadModule('/src/templateI18n.ts')
 const launch=()=>chromium.launch(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH,args:['--single-process']}:undefined)
 const cases=process.env.QA_TEMPLATE_SLUG?templateConfigs.filter(config=>config.slug===process.env.QA_TEMPLATE_SLUG):templateConfigs
@@ -18,8 +19,8 @@ let checked=0
 const jobs=cases.flatMap(base=>pageStylesFor(base.slug).length?[[base,''],[base,'clasico']]:[[base,'']])
 try{
  for(const [base,look] of jobs)for(const lang of ['en','es']){
-  const styled=pageStylesFor(base.slug).length>0&&!look,hero=styled?'.ag-cover':'.template-hero',reserve=styled?'.ag-main':'.template-hero-actions .template-solid',browse=styled?'.ag-more':'.template-hero-actions .template-glass'
-  const localized=localizeTemplate(base,lang),config=styled?genreConfig(localized,defaultPageStyle(base.slug),lang==='es'):localized
+  const styled=pageStylesFor(base.slug).length>0&&!look,hero=styled?'.ag-cover':'.template-hero',reserve=styled?'.ag-actions [data-do=book]':'.template-hero-actions .template-solid',browse=styled?'.ag-actions [data-do=browse]':'.template-hero-actions .template-glass'
+  const localized=localizeTemplate(base,lang),wear=defaultPageStyle(base.slug),config=styled?(isMusicStyle(wear)?genreConfig:tradeConfig)(localized,wear,lang==='es'):localized
   const browser=await launch()
   const page=await browser.newPage({viewport:{width:lang==='en'?390:1280,height:900}})
   try{
@@ -45,7 +46,7 @@ try{
    assert.equal(await page.locator('.template-header-actions .template-cart-button').count(),config.cartEnabled?1:0)
    assert.equal(await page.locator(reserve).count(),config.bookingEnabled?1:0,`${config.slug}/${lang}: hero reservation action`)
    for(const selector of ['.template-function-showcase','.template-feature-strip','.template-catalog-gateway','.template-booking-showcase'])assert.equal(await page.locator(selector).count(),0,'No repeated feature blocks')
-   assert.equal(await page.getByRole('button',{name:styled?(lang==='es'?'Reservar fecha':'Book a date'):config.bookingLabel,exact:true}).count(),Number(config.bookingEnabled),'One primary reservation action')
+   assert.equal(await page.getByRole('button',{name:styled&&isMusicStyle(wear)?(lang==='es'?'Reservar fecha':'Book a date'):config.bookingLabel,exact:true}).count(),Number(config.bookingEnabled),'One primary reservation action')
    assert.equal(await page.locator('.template-highlights .template-solid,.template-highlights .template-glass').count(),0,'Highlights do not repeat catalog actions')
    await page.locator(browse).click()
    await page.locator('.template-catalog-modal').waitFor()

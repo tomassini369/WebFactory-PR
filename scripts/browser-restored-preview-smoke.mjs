@@ -25,7 +25,7 @@ try{
    if(!['data:','blob:'].includes(url.protocol)&&url.origin!==origin){await route.abort();return}
    await route.continue()
   })
-  await page.goto(origin+'/templates/brisa-cocina')
+  await page.goto(origin+'/templates/brisa-cocina?estilo=clasico')
   const carousel=page.locator('.template-highlights'),active=()=>carousel.locator('article[data-active=true]')
   await carousel.waitFor();await carousel.scrollIntoViewIfNeeded();await page.waitForTimeout(800)
   assert.equal(await carousel.locator('article').count(),3)

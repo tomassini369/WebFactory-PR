@@ -109,9 +109,10 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
  const [finalizing,setFinalizing]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[review,setReview]=useState(false),[view,setView]=useState<'split'|'chat'|'preview'>('split')
  const [attachments,setAttachments]=useState<LocalAsset[]>([])
- const layers=state.business.motionUrls??(state.design.templateSlug==='mesa-viva'?{}:null)
+ // The animated cover belongs to the classic design: a page style brings its own cover.
+ const layers=state.design.pageStyle?null:state.business.motionUrls??(state.design.templateSlug==='mesa-viva'?{}:null)
  const setLayers=(next:Layers|null)=>apply({...state,business:{...state.business,motionUrls:next},
-  design:!next&&state.design.templateSlug==='mesa-viva'?{...state.design,templateSlug:'brisa-cocina',composition:null}:state.design})
+  design:!next&&state.design.templateSlug==='mesa-viva'?{...state.design,templateSlug:'brisa-cocina',pageStyle:'',composition:null}:{...state.design,pageStyle:next?'':state.design.pageStyle}})
  const [editor,setEditor]=useState(false)
  const [suggested,setSuggested]=useState<{url:string;subject:string;outline?:[number,number][]}>()
  const hasPhotos=attachments.some(a=>canEdit(a.file))

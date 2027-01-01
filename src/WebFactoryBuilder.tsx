@@ -731,7 +731,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
               : 'Start with your own brand and content. The default layout stays the same; sections and actions follow the features you enable.')}</span>
       </div>
       <div className="wf-step-intro compact"><small>{lang==='es'?'PERSONALIZACIÓN':'CUSTOMIZATION'}</small><h3>{lang==='es'?'Ajusta estilo y colores.':'Adjust style and colors.'}</h3><p>{lang==='es'?'Estos cambios aplican tu identidad sobre el diseño base seleccionado. Todos los colores permanecen editables.':'These changes apply your identity to the selected base design. Every color remains editable.'}</p></div>
-      {pageLooks.length>0&&<fieldset className="wf-page-looks"><legend>{lang==='es'?'Estilo musical':'Music style'}</legend>
+      {pageLooks.length>0&&<fieldset className="wf-page-looks"><legend>{lang==='es'?'Estilo de la página':'Page style'}</legend>
         {[...pageLooks,{id:'' as const,es:'Clásico',en:'Classic',cover:selectedTemplate!.heroImage,colors:{accent:selectedTemplate!.accent,primary:'',cream:''}}].map(look=>{
           const on=(state.design.pageStyle||'')===look.id
           return <button type="button" key={look.id||'classic'} aria-pressed={on} onClick={()=>setState(current=>({...current,design:{...current.design,pageStyle:look.id,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')}}))}>

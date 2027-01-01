@@ -8,14 +8,14 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:920},serviceWorkers:'block'})
  page.setDefaultTimeout(17000)
  await page.addInitScript(()=>localStorage.setItem('webfactory-language','en'))
- await page.goto(base+'/templates/mesa-viva')
+ await page.goto(base+'/templates/mesa-viva?estilo=clasico')
  await page.locator('.wf-food-scene').waitFor()
  assert.equal(await page.locator('.wf-food-scene img').count(),5)
  const proposals=[],orders=[]
  await installFactoryFixture(page,async body=>{
   proposals.push(body)
   return {reply:'Animated menu ready',business:{...fixtureBusiness('Test Kitchen','Restaurant'),slug:'test-kitchen'},
-   design:{templateSlug:'mesa-viva'},features:{cart:true,bookings:false,form:true},
+   design:{templateSlug:'mesa-viva',pageStyle:'classic'},features:{cart:true,bookings:false,form:true},
    payments:{methods:{inPerson:true},productPayment:'in_person',bookingPayment:'in_person'},
    policies:{privacy:'Fixture privacy',terms:'Fixture terms',refund:'Fixture return'}}
  })

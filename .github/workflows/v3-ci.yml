@@ -656,16 +656,13 @@ jobs:
       - name: Check shared glass composition and motion
         if: matrix.suite == 'experience-templates'
         run: node scripts/browser-template-glass-smoke.mjs
-      - name: Check the three cover samples
-        if: matrix.suite == 'experience-templates'
-        run: |
-          node scripts/browser-template-covers-smoke.mjs
-          QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-template-covers-smoke.mjs
-      - name: Check the artist page styles
+      - name: Check the page styles of artists and trades
         if: matrix.suite == 'experience-templates'
         run: |
           node scripts/browser-artist-genres-smoke.mjs
           QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-artist-genres-smoke.mjs
+          node scripts/browser-trade-styles-smoke.mjs
+          QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-trade-styles-smoke.mjs
           node scripts/browser-page-styles-live-smoke.mjs
           QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-page-styles-live-smoke.mjs
       - name: Check kiosk pairing, privacy, checkout and mobile layouts on Chromium

@@ -58,6 +58,7 @@ try{
   await original.getByRole('button',{name:/Añadir recorte|Add cutout/}).click()
   assert.equal(calls.length,4)
   const controls=page.locator('.wf-motion-controls')
+  // The page opens with a modern cover; asking for the animated one shows it.
   await controls.locator('button').click()
   await controls.locator('select').last().selectOption({index:3})
   if(width<768)await factoryView(page,'preview')

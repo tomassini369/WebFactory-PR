@@ -1,4 +1,6 @@
-export type PageStyleId='electronica'|'pop'|'orquesta'|'covers'|'urbano'|'trap'|'rock'|'tropical'
+export type MusicStyleId='electronica'|'pop'|'orquesta'|'covers'|'urbano'|'trap'|'rock'|'tropical'|'gala'|'neo'
+export type TradeStyleId='poste'|'maquina'|'navaja'|'platino'|'linea'|'fonda'|'costa'|'autor'|'perla'|'fresco'|'agua'|'urgencia'|'hogar'|'marmol'|'flujo'
+export type PageStyleId=MusicStyleId|TradeStyleId
 export type PageStyle={id:PageStyleId;templates:readonly string[];es:string;en:string;cover:string;colors:{primary:string;accent:string;cream:string}}
 export const pageStyles:readonly PageStyle[]
 export function pageStylesFor(templateSlug?:string):PageStyle[]
@@ -9,3 +11,4 @@ export function withPageStyle<T extends {templateSlug?:string}>(design:T,value?:
 export function describePageStyles():string
 type DesignLook={templateSlug?:string;pageStyle?:string}
 export function proposedPageStyle(current:DesignLook,design:DesignLook):PageStyleId|''
+export function isMusicStyle(id:unknown):id is MusicStyleId

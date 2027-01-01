@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {existsSync} from 'node:fs'
-import {defaultPageStyle,normalizePageStyle,pageStyles,pageStylesFor,proposedPageStyle,withPageStyle} from '../../shared/page-styles.mjs'
+import {defaultPageStyle,isMusicStyle,normalizePageStyle,pageStyles,pageStylesFor,proposedPageStyle,withPageStyle} from '../../shared/page-styles.mjs'
 import {businessScreenColors,contrast} from '../../shared/business-screen-colors.mjs'
 import {TEMPLATE_CATALOG} from '../../shared/template-library.mjs'
 import {normalizeClientSection} from '../functions/client-admin.mjs'
@@ -24,7 +24,8 @@ test('each style belongs to real templates and keeps its colours readable',()=>{
 test('a style never reaches a template it was not made for',()=>{
  assert.equal(normalizePageStyle('rock','northline-barber'),'');assert.equal(normalizePageStyle('rock',''),'');assert.equal(normalizePageStyle({},artist),'')
  assert.deepEqual(withPageStyle({templateSlug:'northline-barber',pageStyle:'rock'}),{templateSlug:'northline-barber'})
- assert.deepEqual(pageStylesFor('northline-barber'),[])
+ assert.deepEqual(pageStylesFor('luna-market'),[]);assert.deepEqual(pageStylesFor('northline-barber').map(style=>style.id),['poste','maquina','navaja','platino','linea'])
+ assert.equal(isMusicStyle('rock'),true);assert.equal(isMusicStyle('fonda'),false);assert.equal(isMusicStyle(''),false)
 })
 test('saved pages keep their look; only the owner changes it',()=>{
  const site={siteId:'s',design:{templateSlug:artist,style:'Modern',primary:'#112233',secondary:'#445566',pageStyle:'rock'},servicePlan:{subscriptionStatus:'active'}}
@@ -53,7 +54,7 @@ test('a draft takes the style from the conversation and loses it with another te
  const empty={templateSlug:''},rock=proposedPageStyle(empty,{templateSlug:artist,pageStyle:'rock'})
  assert.equal(rock,'rock');const draft={templateSlug:artist,pageStyle:rock}
  assert.equal(proposedPageStyle(draft,{secondary:'#00ff00'}),'rock');assert.equal(proposedPageStyle(draft,{pageStyle:''}),'')
- assert.equal(proposedPageStyle(draft,{templateSlug:'northline-barber'}),'');assert.equal(proposedPageStyle(empty,{templateSlug:artist}),defaultPageStyle(artist))
+ assert.equal(proposedPageStyle(draft,{templateSlug:'luna-market'}),'');assert.equal(proposedPageStyle(draft,{templateSlug:'mesa-viva'}),'fonda');assert.equal(proposedPageStyle(empty,{templateSlug:artist}),defaultPageStyle(artist))
  assert.equal(proposedPageStyle({templateSlug:artist},{templateSlug:artist}),'','a classic draft stays classic')
 })
 test('any business name splits into lines that fit the cover',()=>{

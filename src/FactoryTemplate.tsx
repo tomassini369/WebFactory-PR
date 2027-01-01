@@ -28,7 +28,7 @@ export default function FactoryTemplate({state,es,disabled,change}:{state:Builde
      {templateGroups.map(group=><optgroup key={group.id} label={es?group.nameEs:group.nameEn}>{templateConfigs.filter(entry=>group.categories.includes(entry.category)).map(entry=><option key={entry.slug} value={entry.slug}>{entry.name}</option>)}</optgroup>)}
     </select></label>
   </div>
-  {pageStylesFor(template.slug).length>0&&<label className="factory-template-look"><span>{es?'Estilo musical':'Music style'}</span>
+  {pageStylesFor(template.slug).length>0&&<label className="factory-template-look"><span>{es?'Estilo de la página':'Page style'}</span>
    <select disabled={disabled} value={state.design.pageStyle||'classic'} onChange={e=>change(template.slug,e.target.value)}>
     {pageStylesFor(template.slug).map(look=><option key={look.id} value={look.id}>{look[es?'es':'en']}</option>)}<option value="classic">{es?'Clásico':'Classic'}</option>
    </select></label>}

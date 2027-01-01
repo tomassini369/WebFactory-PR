@@ -1,8 +1,9 @@
 /** Looks a template can wear. A style changes how the page looks and moves, never what it does.
     cover: photo used until the business uploads its own.
     colors: primary (dark ground), accent (what you tap) and cream (ground of the windows). */
-const music=['sonido-vivo-artist','pulse-dj-services'];
-const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates:Object.freeze(templates),es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
+const music=Object.freeze(['sonido-vivo-artist','pulse-dj-services']);
+const barber=['northline-barber'],food=['brisa-cocina','mesa-viva'],plumbing=['agua-clara-plumbing'];
+const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
   style('pop',music,'Pop','Pop',18472967,'#8a0a4b','#ffe14a','#ffd3e8'),
@@ -12,8 +13,27 @@ export const pageStyles=Object.freeze([
   style('trap',music,'Trap','Trap',7955539,'#0a0c0f','#7fdcff','#14181d'),
   style('rock',music,'Rock / Metal','Rock / Metal',38714914,'#130c0a','#d42a18','#221613'),
   style('tropical',music,'Salsa y tropical','Salsa and tropical',11489333,'#0c4332','#b81f3a','#ffe3a0'),
+  style('gala',music,'Gala de noche','Evening gala',38570125,'#17130e','#0b5c48','#fbf5ea'),
+  style('neo',music,'Escena moderna','Modern stage',8044064,'#101b46','#ff6a3c','#d6e4ff'),
+  style('poste',barber,'Barbería de barrio','Neighborhood barbershop',19664876,'#14304f','#c4202d','#fffaf0'),
+  style('maquina',barber,'Barbería urbana','Urban barbershop',12464837,'#0b0d1c','#d9ff3f','#1a2abf'),
+  style('navaja',barber,'Barbería de caballeros','Gentlemen’s barbershop',7697441,'#241813','#dda75a','#33231b'),
+  style('platino',barber,'Estudio platino','Platinum studio',30547746,'#111215','#9c3c17','#f4f5f6'),
+  style('linea',barber,'Corte moderno','Modern cut',29189825,'#1b1330','#ff5a2b','#ffffff'),
+  style('fonda',food,'Fonda criolla','Local home cooking',29450678,'#1f3a30','#ffd02e','#a82b18'),
+  style('costa',food,'Mar y costa','Seafood and coast',31495672,'#08394a','#ff5a36','#f4fbf9'),
+  style('autor',food,'Mesa de autor','Fine dining',29259652,'#1b1713','#7d1430','#fffdf9'),
+  style('perla',food,'Noche de perla','Pearl evening',8112891,'#2a1026','#f2b79a','#3d1a37'),
+  style('fresco',food,'Cocina moderna','Modern kitchen',7282786,'#570f22','#1f3df0','#fff1f3'),
+  style('agua',plumbing,'Agua clara','Clear water',5710332,'#07304a','#ff7a1a','#ffffff'),
+  style('urgencia',plumbing,'Emergencias','Emergencies',18274115,'#15130c','#c8141c','#ffe884'),
+  style('hogar',plumbing,'Antes y después','Before and after',4194851,'#12403c','#c93c22','#fffaf1'),
+  style('flujo',plumbing,'Plomería moderna','Modern plumbing',709749,'#0d3b2e','#5b2ee5','#f0fff5'),
+  style('marmol',plumbing,'Baños de mármol','Marble bathrooms',39135399,'#22272b','#84550f','#ffffff'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua'});
+/** Styles of artists and DJs: their cover is a music player. */
+export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));
 /** The style shown first in the gallery. Pages already made keep the classic look until their owner picks one. */
 export const defaultPageStyle=templateSlug=>firstStyle[templateSlug]||'';

@@ -2,6 +2,7 @@ import './qa-report-error.mjs'
 import {setTemplateLanguage} from './qa-template-header.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import {factoryLanguage,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
+import {pageStylesFor} from '../shared/page-styles.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
@@ -68,11 +69,11 @@ try{
   }finally{await browser.close()}
  }
  for(const baseConfig of representatives)for(const width of [320,390,1280]){
-  const config=localizeTemplate(baseConfig,'en')
+  const config=localizeTemplate(baseConfig,'en'),start='/builder?template='+config.slug+(pageStylesFor(config.slug).length?'&estilo=clasico':'')
   const browser=await launch()
   try{
    const page=await browser.newPage({viewport:{width,height:900}})
-   await page.goto(origin+'/templates/'+config.slug);await page.locator('.template-hero h1').waitFor()
+   await page.goto(origin+'/templates/'+config.slug+'?estilo=clasico');await page.locator('.template-hero h1').waitFor()
    await setTemplateLanguage(page,'en')
    await noOverflow(page,`demo ${config.slug}/${width}`)
    for(const box of await geometry(page,'.wf-storefront-header .wf-menu-trigger,.template-cart-button'))assert.ok(box.width>=43.5&&box.height>=43.5,`demo target ${config.slug}/${width}: ${JSON.stringify(box)}`)
@@ -107,8 +108,8 @@ try{
     assert.deepEqual(body.current.catalog,[],'Template URL must not seed sample inventory')
     return {reply:'Template fixture configured.',business:{...fixtureBusiness(config.shortName,config.category),descriptionEn:config.description,descriptionEs:config.description,address:'123 Main St, Arecibo',mapsUrl:'https://www.google.com/maps?q=Arecibo'},features:{products:true,services:true,cart:config.cartEnabled,bookings:config.bookingEnabled,maps:true},catalog:config.items.map(item=>({type:item.type==='product'?'product':'service',nameEn:item.name,nameEs:item.name,descriptionEn:item.description,descriptionEs:item.description,price:item.price,requiresAppointment:Boolean(item.appointment),duration:item.duration||30}))}
    })
-   assert.equal(await page.locator('.wf-template-notice a').last().getAttribute('href'),'/builder?template='+config.slug)
-   await page.goto(origin+'/builder?template='+config.slug);await page.locator('.factory-workspace').waitFor()
+   assert.equal(await page.locator('.wf-template-notice a').last().getAttribute('href'),start)
+   await page.goto(origin+start);await page.locator('.factory-workspace').waitFor()
    await factoryLanguage(page,'en')
    await factoryTurn(page,'Configure the supplied template fixture','Template fixture configured.')
    await factoryView(page,'preview');await page.frameLocator('iframe').locator('.template-hero').waitFor()

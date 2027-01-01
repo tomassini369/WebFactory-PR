@@ -513,8 +513,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'plumb-4',type:'service',name:'Instalación de fixture',price:165,displayPrice:'Desde $165',description:'Instalación de grifería, lavamanos u otros fixtures.',image:pexels(4048080),appointment:true,duration:120,deposit:35,employees:['Miguel','Leo']}
     ],
     employees: [
-      {id:'plumb-miguel',name:'Miguel Cruz',photoUrl:'/images/team-demo/m3.webp',role:'Licensed Plumber',initials:'MC',services:['Diagnóstico de plomería','Reparación de fuga','Instalación de fixture']},
-      {id:'plumb-leo',name:'Leo Rivera',photoUrl:'/images/team-demo/m4.webp',role:'Plumbing Technician',initials:'LR',services:['Diagnóstico de plomería','Destape de tubería','Instalación de fixture']}
+      {id:'plumb-miguel',name:'Miguel Cruz',photoUrl:'/images/team-demo/m3.webp',role:'Plomero licenciado',initials:'MC',services:['Diagnóstico de plomería','Reparación de fuga','Instalación de fixture']},
+      {id:'plumb-leo',name:'Leo Rivera',photoUrl:'/images/team-demo/m4.webp',role:'Técnico de plomería',initials:'LR',services:['Diagnóstico de plomería','Destape de tubería','Instalación de fixture']}
     ],
     bookingLabel: 'Reservar plomero', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Servicios de plomería organizados por problema.',

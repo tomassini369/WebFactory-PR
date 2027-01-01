@@ -1,9 +1,16 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { pageStyles } from "../shared/page-styles.mjs";
 
 const root = process.cwd();
 const source = (await Promise.all([["templateData.ts"], ["artist-genres", "genres.ts"]].map((file) => fs.readFile(path.join(root, "src", ...file), "utf8")))).join("\n");
-const ids = [...source.matchAll(/pexels\((\d+)/g)].map((match) => match[1]);
+const trades = await fs.readFile(path.join(root, "src", "trade-styles", "trades.ts"), "utf8");
+const ids = [
+  ...[...source.matchAll(/pexels\((\d+)/g)].map((match) => match[1]),
+  // The sample pages of each trade list their photos by number, and every page style has a cover.
+  ...[...trades.matchAll(/(?:items|gallery):\[([\d,]+)\]/g)].flatMap((match) => match[1].split(",")),
+  ...pageStyles.map((style) => style.cover.match(/(\d+)\.jpg$/)[1]),
+];
 // No template shows these any more, but a business created earlier may have saved one in its catalog.
 const retired = '58929 259588 439391 442150 602750 958545 1084540 1190297 1267361 1458694 1540406 3764014 3806288 5691622 5691630 6872172 7551754 7551762 8486972 8486974'.split(' ');
 const uniqueIds = [...new Set([...ids, ...retired])];

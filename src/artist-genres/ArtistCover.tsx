@@ -35,7 +35,7 @@ export default function ArtistCover({genre,config,es,music=silent,autoplay=false
     {edit&&<button type="button" className="wf-edit-chip" onClick={()=>edit('hero')}>{t('Editar portada','Edit cover')}</button>}
     <h1 {...field(es?'nameEs':'nameEn')}>{lines.map((line,i)=><span key={i}>{line} </span>)}</h1>
     {config.headline!==config.name&&<p>{config.headline}</p>}
-    <div className="ag-actions">{config.bookingEnabled&&<button type="button" className="ag-main" onClick={book}>{t('Reservar fecha','Book a date')}</button>}{catalog&&<button type="button" className="ag-more" onClick={catalog}>{t('Ver shows','See shows')}</button>}</div>
+    <div className="ag-actions">{config.bookingEnabled&&<button type="button" data-do="book" className="ag-main" onClick={book}>{t('Reservar fecha','Book a date')}</button>}{catalog&&<button type="button" data-do="browse" className="ag-more" onClick={catalog}>{t('Ver shows','See shows')}</button>}</div>
    </div>
   </div>
   {track&&<div className="ag-player" role="group" aria-label={t('Reproductor de música','Music player')}>

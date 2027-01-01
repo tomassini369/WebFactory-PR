@@ -22,7 +22,7 @@ try{
    if(name==='public-buyer-receipt')payload={ok:true,status:'ready',receipt,timeZone:'America/Puerto_Rico'}
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)})
   })
-  await page.goto(origin+'/templates/brisa-cocina');console.log('Opened template:',width,theme,lang)
+  await page.goto(origin+'/templates/brisa-cocina?estilo=clasico');console.log('Opened template:',width,theme,lang)
   await page.locator('.template-hero-actions .template-glass').click()
   await page.locator('.template-catalog-card').filter({has:page.locator('.template-solid')}).first().locator('.template-solid').click()
   await page.locator('.wf-universal-checkout form>button[type=submit]').click()

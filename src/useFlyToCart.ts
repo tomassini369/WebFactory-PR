@@ -43,7 +43,8 @@ export function useFlyToCart() {
         endX:cartRect.left+cartRect.width/2-20,endY:cartRect.top+cartRect.height/2-20}}))
       timer=view.setTimeout(()=>{
         if(root){const mountedRoot=root;mountedRoot.unmount();root=null}node?.remove();image.style.opacity=previousOpacity
-        wiggle=animate(destination!,{scale:1.15,rotate:-15},{type:'spring',stiffness:400,damping:10})
+        // The destination is a whole title: a larger tilt would cover the line below it.
+        wiggle=animate(destination!,{scale:1.03,rotate:-2},{type:'spring',stiffness:400,damping:10})
         timer=view.setTimeout(()=>{
           wiggle?.stop()
           wiggle=animate(destination!,{scale:1,rotate:0},{type:'spring',stiffness:400,damping:10})

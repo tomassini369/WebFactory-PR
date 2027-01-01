@@ -92,7 +92,7 @@ try {
     await page.unroute('**/api/builder-ai')
     const reply='Isolated restaurant preview ready.'
     await installFactoryFixture(page,()=>({language:lang,reply,business:fixtureBusiness('Phase 3 restaurant','Restaurant')}))
-    await page.goto(origin+'/builder?template=brisa-cocina')
+    await page.goto(origin+'/builder?template=brisa-cocina&estilo=clasico')
     await page.locator('.factory-workspace').waitFor()
     await factoryLanguage(page,lang)
     await factoryTheme(page,theme)

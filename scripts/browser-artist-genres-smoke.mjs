@@ -2,29 +2,19 @@ import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
-import {coveredName,weakText} from './qa-readable-text.mjs'
+import {coveredName,loudNotTappable,weakText} from './qa-readable-text.mjs'
 
 // The artist and DJ templates in each music style, and the classic look beside them.
 const port=Number(process.env.QA_PORT||7014),base='http://127.0.0.1:'+port+'/templates/'
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const isWebkit=process.env.QA_ENGINE==='webkit'
 const browser=await (isWebkit?webkit:chromium).launch(isWebkit?undefined:{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']})
-const ids=['electronica','pop','orquesta','covers','urbano','trap','rock','tropical']
+const ids=['electronica','pop','orquesta','covers','urbano','trap','rock','tropical','gala','neo']
 const open=async(width,address,options={})=>{
  const context=await browser.newContext({viewport:{width,height:width<600?844:900},...options}),page=await context.newPage(),errors=[]
  await context.addInitScript(()=>localStorage.setItem('webfactory-language','es'))
  page.on('pageerror',error=>errors.push(error.message))
  await page.goto(base+address);return {page,errors,close:()=>context.close()}
-}
-// 60% main, 30% second, 10% loud: the loud colour belongs only to what can be tapped.
-const loudNotTappable=()=>{
- const canvas=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
- const rgb=value=>{canvas.clearRect(0,0,1,1);canvas.fillStyle=value;canvas.fillRect(0,0,1,1);return [...canvas.getImageData(0,0,1,1).data].join()}
- const loud=rgb(getComputedStyle(document.querySelector('.ag')).getPropertyValue('--accent').trim())
- return [...document.querySelectorAll('.ag main *,.ag footer *')].filter(node=>node.getClientRects().length&&!node.closest('button,a,input,summary,select,.ag-object,.glass-card-wrapper,.team-card-dots')).filter(node=>{
-  const style=getComputedStyle(node)
-  return rgb(style.backgroundColor)===loud||(rgb(style.color)===loud&&[...node.childNodes].some(child=>child.nodeType===3&&child.textContent.trim()))
- }).map(node=>node.className||node.tagName)
 }
 const check=async(id,width)=>{
  const where=id+' '+width,{page,errors,close}=await open(width,'sonido-vivo-artist?estilo='+id)

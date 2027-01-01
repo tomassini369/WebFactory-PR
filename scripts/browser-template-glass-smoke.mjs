@@ -15,7 +15,7 @@ try {
    try {
    const page=await browser.newPage({viewport:{width,height:900}})
    const errors=[];page.on('pageerror',e=>errors.push(e.message))
-   await page.goto('http://127.0.0.1:5194/templates/'+config.slug)
+   await page.goto('http://127.0.0.1:5194/templates/'+config.slug+'?estilo=clasico')
    await setTemplateLanguage(page,language)
    await page.locator('.template-hero h1').waitFor()
    assert.equal(await page.locator('.template-demo-contact').count(),0)

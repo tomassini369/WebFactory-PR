@@ -26,6 +26,8 @@ export default function PlayerObject({genre,photo,name,song}:{genre:GenreId;phot
    <circle cx="110" cy="316" r="11" fill="none" stroke="url(#ag-chrome)" strokeWidth="6"/><circle cx="110" cy="384" r="66" fill="url(#ag-chrome)"/><circle cx="110" cy="384" r="56" fill="#0b0d10"/>
    <text x="110" y="413" textAnchor="middle" className="ag-initial" fill="url(#ag-chrome)">{name.slice(0,1)}</text></g>
  </svg>
+ if(genre==='neo')return <div className="ag-tiles"><span><img src={photo} alt=""/></span>{range(5).map(i=><i key={i} style={{'--i':i} as React.CSSProperties}/>)}</div>
+ if(genre==='gala')return <div className="ag-rings"><i/><i/><i/><span><img src={photo} alt=""/></span></div>
  if(genre==='rock')return <div className="ag-amp"><div className="ag-panel"><em>{song}</em>{[-50,20,70,110].map((angle,i)=><i key={angle} style={{'--a':angle+'deg','--i':i} as React.CSSProperties}/>)}<b/></div><div className="ag-grille"/></div>
  return <div className="ag-lp"><div className="ag-vinyl"><i className="ag-spin"><em>{name}</em></i></div><div className="ag-sleeve"><img src={photo} alt=""/></div></div>
 }

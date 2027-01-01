@@ -21,7 +21,9 @@ type Props = {
  /** A cover that replaces the standard one. Only design samples use it. */
  cover?:ReactNode;
  /** Clean highlight cards: their actions appear when a card is opened. */
- cleanHighlights?:boolean; allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
+ cleanHighlights?:boolean;
+ /** Opens one product with its sizes and extras. Without it, the whole catalog opens. */
+ viewItem?:(item:TemplateItem)=>void; startHref?:string; allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
@@ -30,7 +32,7 @@ type Props = {
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({cover,cleanHighlights,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+export default function TemplateLayout({cover,cleanHighlights,viewItem,startHref,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const layers=useRestaurantMotion()??config.motionUrls??(config.slug==='mesa-viva'?{}:null)
  const es=language==='es'
  const editable=(field:string,label:string)=>onPageEdit?{
@@ -65,7 +67,7 @@ export default function TemplateLayout({cover,cleanHighlights,allowFullscreen=fa
         </PublicHeaderMenu>
       </PlatformHeaderFrame>
 
-      <main id="template-top" className={cover?mainClass+' wf-new-cover':mainClass} data-restaurant={config.slug==='mesa-viva'?'mesa-viva':undefined}>
+      <main id="template-top" className={cover?mainClass+' wf-new-cover':mainClass} data-restaurant={config.slug==='mesa-viva'&&!cleanHighlights?'mesa-viva':undefined}>
         {cover||<section className={layers?"template-hero wf-food-cover":"template-hero"}>
           {config.heroImage&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
           {layers?<RestaurantMotion layers={layers}/>:<div className="template-hero-overlay" />}
@@ -97,8 +99,8 @@ export default function TemplateLayout({cover,cleanHighlights,allowFullscreen=fa
             <p>{ui.catalogIntro}</p>
           </div>
           {manage('featured',(es?'Administrar destacados':'Manage highlights')+' · '+(Array.isArray(featured)?config.items.filter(item=>featured.includes(item.id)).length:Math.min(config.items.length,3))+'/10')}
-          <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language} clean={cleanHighlights} onChoose={cleanHighlights?item=>item.appointment&&config.bookingEnabled?startBooking(item):setCatalogOpen(true):undefined}/>
-          {config.slug==='mesa-viva'&&<div className="wf-menu-banner">
+          <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language} clean={cleanHighlights} onChoose={cleanHighlights?item=>item.appointment&&config.bookingEnabled?startBooking(item):viewItem?viewItem(item):setCatalogOpen(true):undefined}/>
+          {config.slug==='mesa-viva'&&!cleanHighlights&&<div className="wf-menu-banner">
             <img loading="lazy" src={aboutUrls?.[1]||config.gallery[1]||layers?.sushi||'/mesa-viva/banner.webp'} alt=""/>
             <div><strong>{config.name}</strong><p>{config.hours}</p></div>
           </div>}
@@ -171,7 +173,7 @@ export default function TemplateLayout({cover,cleanHighlights,allowFullscreen=fa
 
       {footer || <footer className="template-footer">
         <div><strong>{config.shortName}</strong><span>{config.category} · {ui.templateBy}</span></div>
-        <nav><a href={`/builder?template=${config.slug}`}>{language==='es'?'Usar este Template':'Use this Template'} →</a><a href="/templates">{ui.moreTemplates}</a></nav>
+        <nav><a href={startHref||`/builder?template=${config.slug}`}>{language==='es'?'Usar este Template':'Use this Template'} →</a><a href="/templates">{ui.moreTemplates}</a></nav>
       </footer>}
 
 </>

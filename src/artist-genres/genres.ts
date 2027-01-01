@@ -1,6 +1,6 @@
 import type {TemplateConfig} from '../templateData'
 import type {PublicMusic} from '../TemplateMedia'
-import type {PageStyleId} from '../../shared/page-styles.mjs'
+import type {MusicStyleId} from '../../shared/page-styles.mjs'
 import edm from '../demo-media/bright-melodic-edm.mp3?url'
 import pop from './music/pop.mp3?url'
 import orquesta from './music/orquesta.mp3?url'
@@ -10,7 +10,7 @@ import trap from './music/trap.mp3?url'
 import rock from './music/rock.mp3?url'
 
 /** Visual styles of the artist page. They change how it looks and moves, never what it does. */
-export type GenreId=PageStyleId
+export type GenreId=MusicStyleId
 type Words={label:string;title:string;packages:string;packagesText:string;names:[string,string,string];texts:[string,string,string];team:string;teamText:string;about:string;aboutText:string}
 type Genre={band:string;bpm:number;cover:string;items:[string,string,string];gallery:string[];track:{title:string;url:string};es:Words;en:Words}
 const pexels=(id:number)=>`/template-images/${id}.jpg`
@@ -40,6 +40,12 @@ export const genres:Record<GenreId,Genre>={
  tropical:{band:'Conjunto Tamarindo',bpm:98,cover:pexels(11489333),items:[pexels(34006560),pexels(1703540),pexels(6449867)],gallery:[pexels(343683),pexels(11489333),pexels(1703540)],track:{title:'Funked Up',url:covers},
   es:{label:'Salsa y tropical',title:'Saca a bailar a la abuela.',packages:'Que empiece el baile',packagesText:'Conjunto pequeño u orquesta con metales.',names:['Trío de patio','Conjunto con metales','Escoger la música'],texts:['Güiro, bongó y voz para la sobremesa.','Trompetas, congas y coro para llenar la pista.','Salsa, bolero o plena: tú decides.'],team:'El conjunto',teamText:'Los que mantienen la clave toda la noche.',about:'La pista no se vacía',aboutText:'Empezamos suave en la sobremesa y terminamos con todos de pie. Tú pones la fecha.'},
   en:{label:'Salsa and tropical',title:'Ask grandma to dance.',packages:'Let the dancing start',packagesText:'A small combo or a band with horns.',names:['Backyard trio','Band with horns','Choosing the music'],texts:['Güiro, bongos and voice for after dinner.','Trumpets, congas and a chorus to fill the floor.','Salsa, bolero or plena: you decide.'],team:'The band',teamText:'The people who keep the clave all night.',about:'The dance floor never empties',aboutText:'We start soft after dinner and end with everyone standing. You set the date.'}},
+ gala:{band:'Valeria Luz',bpm:72,cover:pexels(38570125),items:[pexels(15735846),pexels(40988846),pexels(3984798)],gallery:[pexels(26890645),pexels(7450654),pexels(12448173)],track:{title:'A Legend Will Rise',url:orquesta},
+  es:{label:'Gala de noche',title:'La voz de una noche irrepetible.',packages:'Presentaciones',packagesText:'Para bodas, galas y eventos de marca.',names:['Voz de recepción','Gala completa','Consulta privada'],texts:['Voz y piano mientras llegan los invitados.','Banda vestida de etiqueta y tres cambios de vestuario.','Hablamos del salón, los invitados y el momento especial.'],team:'En escena',teamText:'Los músicos que cuidan cada detalle.',about:'Cada entrada se ensaya',aboutText:'Llegamos con el sonido probado, el vestuario listo y tu canción preparada para el momento exacto.'},
+  en:{label:'Evening gala',title:'The voice of a night that happens once.',packages:'Performances',packagesText:'For weddings, galas and brand events.',names:['Reception voice','Full gala','Private consultation'],texts:['Voice and piano while the guests arrive.','A black-tie band and three wardrobe changes.','We talk about the room, the guests and the special moment.'],team:'On stage',teamText:'The musicians who look after every detail.',about:'Every entrance is rehearsed',aboutText:'We arrive with the sound tested, the wardrobe ready and your song prepared for the exact moment.'}},
+ neo:{band:'Plaza Norte',bpm:94,cover:pexels(8044064),items:[pexels(9001967),pexels(16543610),pexels(8040845)],gallery:[pexels(26890645),pexels(2114365),pexels(3808102)],track:{title:'lofi hip hop',url:urbano},
+  es:{label:'Escena moderna',title:'Canciones nuevas, formas nuevas.',packages:'Elige el formato',packagesText:'Simple de reservar, fácil de montar.',names:['Formato corto','Formato completo','Videollamada'],texts:['Voz y una máquina de ritmos en cualquier esquina.','Banda, luces y pantallas.','Veinte minutos para aclarar fecha, lugar y sonido.'],team:'Quiénes tocan',teamText:'Pocas personas, muchos instrumentos.',about:'Menos adorno, más canción',aboutText:'Montamos en una hora, sonamos claro y dejamos el lugar como estaba.'},
+  en:{label:'Modern stage',title:'New songs, new shapes.',packages:'Choose the format',packagesText:'Simple to book, easy to set up.',names:['Short format','Full format','Video call'],texts:['Voice and a drum machine in any corner.','Band, lights and screens.','Twenty minutes to settle date, place and sound.'],team:'Who plays',teamText:'Few people, many instruments.',about:'Less decoration, more song',aboutText:'We set up in an hour, sound clear and leave the place the way it was.'}},
 }
 
 const roles:Record<string,string>={'Vocalist':'Voz','Performing Artist':'Guitarra y voz','Percussionist':'Percusión','Lead DJ':'DJ principal','Event Production':'Producción'}

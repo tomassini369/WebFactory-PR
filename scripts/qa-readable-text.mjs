@@ -28,3 +28,13 @@ export const coveredName=()=>{
  }
  return hidden
 }
+// 60% main, 30% second, 10% loud: the loud colour belongs only to what can be tapped.
+export const loudNotTappable=()=>{
+ const canvas=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+ const rgb=value=>{canvas.clearRect(0,0,1,1);canvas.fillStyle=value;canvas.fillRect(0,0,1,1);return [...canvas.getImageData(0,0,1,1).data].join()}
+ const loud=rgb(getComputedStyle(document.querySelector('.ag')).getPropertyValue('--accent').trim())
+ return [...document.querySelectorAll('.ag main *,.ag footer *')].filter(node=>node.getClientRects().length&&!node.closest('button,a,input,summary,select,.ag-object,.glass-card-wrapper,.team-card-dots')).filter(node=>{
+  const style=getComputedStyle(node)
+  return rgb(style.backgroundColor)===loud||(rgb(style.color)===loud&&[...node.childNodes].some(child=>child.nodeType===3&&child.textContent.trim()))
+ }).map(node=>node.className||node.tagName)
+}

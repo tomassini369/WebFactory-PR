@@ -1,4 +1,5 @@
 import './qa-report-error.mjs'
+import {pageStylesFor} from '../shared/page-styles.mjs'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
@@ -82,7 +83,7 @@ try{
     if(turn===5)return {language:lang,reply:'Approved recipe fixture ready',approvedTemplateRecipe:'native:'+'a'.repeat(64)+':'+'b'.repeat(64),design:{templateSlug:base,style:'Minimal',templateOverrides:['style'],composition:manifest(base,'luxury')},features:{cart:false,bookings:false},business:{nameEn:'Must not replace fixture'}}
     return {language:lang,reply:turn===2?'Minimal composition ready':turn===3?'Luxury composition ready':'Invalid composition fixture',design:{composition}}
    })
-   await page.goto(origin+'/builder?template='+base)
+   await page.goto(origin+'/builder?template='+base+(pageStylesFor(base).length?'&estilo=clasico':''))
    await page.locator('.factory-workspace').waitFor()
    await factoryLanguage(page,lang)
    await factoryTurn(page,'Prepare original fixture content','Composition baseline ready')
