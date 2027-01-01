@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import {assertSameOrigin,requirePlatformAdmin,requireSiteAccess,errorResponse} from '../lib/client-auth.mjs';
+import {assertSameOrigin,requirePlatformStaff,requireSiteAccess,errorResponse} from '../lib/client-auth.mjs';
+import {recordPlatformAction} from '../lib/platform-staff.mjs';
 import {clientCommerceStore,getClientSiteBySlug} from '../lib/client-store.mjs';
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
@@ -9,7 +10,7 @@ const ownerView=row=>({...summary(row),work:row.work,contentUrl:row.contentUrl,s
 const valid=id=>/^[a-f0-9-]{36}$/.test(id||'');
 function text(input,name,max,min=1){const value=input[name];if(typeof value!=='string'||value.trim().length<min||value.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value))throw fail(`Invalid ${name} / Revisa ${name}.`);return value.trim()}
 function attest(input,names){for(const name of names)if(input[name]!==true)throw fail('All legal declarations are required / Se requieren las declaraciones legales.');}
-export function createContentClaimsHandler({getStore=clientCommerceStore,admin=requirePlatformAdmin,owner=id=>requireSiteAccess(id,['owner']),getSiteBySlug=getClientSiteBySlug,clock=Date.now,uuid=crypto.randomUUID,allowSubmit=true,intakeOnly=false}={}){return async req=>{
+export function createContentClaimsHandler({getStore=clientCommerceStore,admin=()=>requirePlatformStaff('moderation'),owner=id=>requireSiteAccess(id,['owner']),getSiteBySlug=getClientSiteBySlug,clock=Date.now,uuid=crypto.randomUUID,allowSubmit=true,intakeOnly=false}={}){return async req=>{
  try{
   if(!['GET','POST'].includes(req.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, POST'}});
   if(intakeOnly&&req.method!=='POST')return new Response(null,{status:405,headers:{...headers,Allow:'POST'}});
@@ -50,6 +51,7 @@ export function createContentClaimsHandler({getStore=clientCommerceStore,admin=r
   const reason=input.action==='review'?text(input,'reason',2000,10):'Counter-notice submitted by authenticated business owner';
   next.revision=Number(current.revision||0)+1;next.updatedAt=now;next.history=[...current.history,{action:next.status,at:now,actor:actor.id,reason}];
   const changed=await store.setJSON(key(input.id),next,{onlyIfMatch:saved.etag});if(!changed.modified)throw fail('Case changed; reload before retrying.',409);
+  if(input.action==='review')await recordPlatformAction(actor,'claim.review',next.id);
   return Response.json({ok:true,claimId:next.id,status:next.status},{headers});
  }catch(error){return errorResponse(error instanceof SyntaxError?fail('Invalid JSON.'):error)}
 }}

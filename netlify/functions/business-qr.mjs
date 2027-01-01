@@ -1,5 +1,5 @@
 import { renderBusinessQr } from '../lib/business-qr-image.mjs'
-import { errorResponse, requirePlatformAdmin, requireSiteAccess } from '../lib/client-auth.mjs'
+import { errorResponse, requirePlatformStaff, requireSiteAccess } from '../lib/client-auth.mjs'
 import { clientAssetStore, getClientSite } from '../lib/client-store.mjs'
 import { publicBaseUrl } from '../lib/platform-utils.mjs'
 
@@ -37,7 +37,7 @@ async function businessLogo(site) {
 
 export function createBusinessQrHandler(deps = {}) {
  const access = deps.siteAccess || requireSiteAccess
- const admin = deps.platformAccess || requirePlatformAdmin
+ const admin = deps.platformAccess || (() => requirePlatformStaff('support'))
  const loadSite = deps.getSite || getClientSite
  const render = deps.render || renderBusinessQr
  return async (req) => {

@@ -7,10 +7,11 @@ import './client-directory.css'
 export type ClientRow={siteId:string;slug:string;businessName:string;ownerEmail:string;status:string;revision:number;catalogItems:number;employees:number;stripeStatus:string;calendarConnected:boolean;planName:string;billingModel:string;billingStatus:string;subscriptionStatus:string;tier?:string;trialEndsAt?:string;cancelAtPeriodEnd?:boolean;online?:boolean;templateMode?:string;templateName?:string;templateCategory?:string;templatePath?:string;updatedAt:string;publicPath:string;qrAccent?:string}
 type Language='es'|'en'
 type Actions={
-  onShowQr:(client:ClientRow)=>void
-  onBackup:(client:ClientRow)=>Promise<void>
-  onRevoke:(client:ClientRow)=>Promise<void>
-  onDelete:(client:ClientRow,confirmation:string)=>Promise<void>
+  /** An action left out is not offered: not everyone on the team may do it. */
+  onShowQr?:(client:ClientRow)=>void
+  onBackup?:(client:ClientRow)=>Promise<void>
+  onRevoke?:(client:ClientRow)=>Promise<void>
+  onDelete?:(client:ClientRow,confirmation:string)=>Promise<void>
 }
 const STEP=25,DELETE='DELETE PAGE',zone='America/Puerto_Rico'
 const locale=(lang:Language)=>lang==='es'?'es-PR':'en-US'
@@ -79,12 +80,12 @@ function ClientDetails({client,lang,onShowQr,onBackup,onRevoke,onDelete,onClose}
       {error&&<p role="alert">{error}</p>}
       <section className="wf-rs-tools" aria-label={t('Acciones','Actions')}>
         {client.publicPath&&<a className="wf-rs-main" href={client.publicPath} target="_blank" rel="noreferrer">{t('Abrir página','Open page')} <span aria-hidden="true">↗</span></a>}
-        <button type="button" disabled={Boolean(busy)} onClick={()=>{close();onShowQr(client)}}>{t('Código QR','QR code')}</button>
-        <button type="button" disabled={Boolean(busy)} onClick={()=>run('backup',()=>onBackup(client))}>{busy==='backup'?t('Preparando…','Preparing…'):t('Descargar respaldo','Download backup')}</button>
+        {onShowQr&&<button type="button" disabled={Boolean(busy)} onClick={()=>{close();onShowQr(client)}}>{t('Código QR','QR code')}</button>}
+        {onBackup&&<button type="button" disabled={Boolean(busy)} onClick={()=>run('backup',()=>onBackup(client))}>{busy==='backup'?t('Preparando…','Preparing…'):t('Descargar respaldo','Download backup')}</button>}
         {client.templatePath&&<a href={client.templatePath} target="_blank" rel="noreferrer">{t('Ver plantilla','View template')} <span aria-hidden="true">↗</span></a>}
       </section>
       {groups.map(([name,rows])=><Facts key={name} title={name} rows={rows}/>)}
-      <section className="wf-rs-danger"><h3>{t('Acciones delicadas','Sensitive actions')}</h3>
+      {onRevoke&&onDelete&&<section className="wf-rs-danger"><h3>{t('Acciones delicadas','Sensitive actions')}</h3>
         {!ask&&<div className="wf-rs-tools">
           {client.billingModel==='complimentary'&&<button type="button" disabled={Boolean(busy)} onClick={()=>{setError('');setAsk('revoke')}}>{t('Quitar acceso gratuito','Remove free access')}</button>}
           <button type="button" disabled={Boolean(busy)} onClick={()=>{setError('');setTyped('');setAsk('delete')}}>{t('Eliminar página','Delete page')}</button></div>}
@@ -94,6 +95,6 @@ function ClientDetails({client,lang,onShowQr,onBackup,onRevoke,onDelete,onClose}
           <p>{t('La página se elimina para siempre. Descarga un respaldo antes si lo necesitas.','The page is deleted forever. Download a backup first if you need one.')}</p>
           <label>{t(`Escribe ${DELETE} para confirmar`,`Type ${DELETE} to confirm`)}<input autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} value={typed} disabled={Boolean(busy)} onChange={event=>setTyped(event.target.value)}/></label>
           <div className="wf-rs-tools"><button type="submit" className="wf-rs-red" disabled={Boolean(busy)||typed.trim()!==DELETE}>{busy==='delete'?t('Eliminando…','Deleting…'):t('Eliminar para siempre','Delete forever')}</button><button type="button" disabled={Boolean(busy)} onClick={()=>setAsk('')}>{t('Cancelar','Cancel')}</button></div></form>}
-      </section>
+      </section>}
   </RecordSheet>
 }

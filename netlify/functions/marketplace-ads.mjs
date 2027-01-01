@@ -3,7 +3,8 @@ import {isLayoutPreview,pilotConsumer,publicPilot} from '../lib/preview-pilot-fe
 import {municipalities,marketplaceCategories} from '../../src/marketplace-model.ts';
 import crypto from 'node:crypto';
 import Stripe from 'stripe';
-import {requirePlatformAdmin,requireMarketplaceUser,requireSiteAccess,assertSameOrigin,errorResponse} from '../lib/client-auth.mjs';
+import {requirePlatformStaff,requireMarketplaceUser,requireSiteAccess,assertSameOrigin,errorResponse} from '../lib/client-auth.mjs';
+import {recordPlatformAction} from '../lib/platform-staff.mjs';
 import {withBookingLock} from '../lib/booking-lock.mjs';
 import {readAuthPayload,authJson} from '../lib/auth-gateway.mjs';
 import {clientAssetStore,clientCommerceStore,clientSiteStore,getClientSiteBySlug} from '../lib/client-store.mjs';
@@ -18,7 +19,7 @@ async function readPilot(lookup){
  try{return {promotion:await lookup(),unavailable:false}}
  catch{return {promotion:null,unavailable:true}}
 }
-export function createAdsHandler({store=clientCommerceStore,consumer=requireMarketplaceUser,profiles=clientSiteStore,admin=requirePlatformAdmin,owner=id=>requireSiteAccess(id,['owner']),site=getClientSiteBySlug,clock=Date.now,pilotLookup=publicPilot,isPilotConsumer=pilotConsumer,uuid=crypto.randomUUID,stripeFactory=()=>new Stripe(env('STRIPE_SECRET_KEY'),{apiVersion:'2026-08-26.dahlia'}),safe=url=>{const s=stripeRuntimeState({context:globalThis.Netlify?.context?.deploy?.context||env('CONTEXT'),requestUrl:url});if(s.production||s.keyMode!=='test')throw adFail('Advertisement checkout requires the isolated test environment.',503)}}={}){return async req=>{try{
+export function createAdsHandler({store=clientCommerceStore,consumer=requireMarketplaceUser,profiles=clientSiteStore,admin=()=>requirePlatformStaff('moderation'),owner=id=>requireSiteAccess(id,['owner']),site=getClientSiteBySlug,clock=Date.now,pilotLookup=publicPilot,isPilotConsumer=pilotConsumer,uuid=crypto.randomUUID,stripeFactory=()=>new Stripe(env('STRIPE_SECRET_KEY'),{apiVersion:'2026-08-26.dahlia'}),safe=url=>{const s=stripeRuntimeState({context:globalThis.Netlify?.context?.deploy?.context||env('CONTEXT'),requestUrl:url});if(s.production||s.keyMode!=='test')throw adFail('Advertisement checkout requires the isolated test environment.',503)}}={}){return async req=>{try{
  if(!['GET','POST'].includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});assertSameOrigin(req);
  const input=req.method==='POST'?await readAuthPayload(req):Object.fromEntries(new URL(req.url).searchParams),db=store();
  const offerRow=await db.getWithMetadata(offerKey,{type:'json'}),offer=offerRow?.data;
@@ -32,7 +33,11 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
  }
  const isAdmin=input.scope==='admin',external=input.scope==='advertiser';
  let actor,accountId;
- if(isAdmin)actor=await admin();
+ if(isAdmin){
+  actor=await admin();
+  // Prices, payments and cancellations stay with the owner.
+  if(actor.staffAreas&&req.method==='POST'&&input.action!=='pause')throw adFail('This role does not have permission for this action.',403);
+ }
  else if(external){
   actor=await consumer();
   if(!actor.confirmedAt)throw adFail('Confirm your email first.',403);
@@ -119,7 +124,7 @@ export function createAdsHandler({store=clientCommerceStore,consumer=requireMark
   if(!discardablePlacement(row))throw adFail('Verify the existing payment before canceling.',409);await saveAd(db,{...row,status:'cancelled',cancelledAt:clock(),cancelledBy:actor.id},saved,input.revision);return authJson({ok:true});
  }
  if(input.action==='pause'){
-  if(row.status!=='paid')throw adFail('Only a paid placement can be paused.',409);await saveAd(db,{...row,status:'paused',pausedAt:clock(),pauseRequestedBy:actor.id},saved,input.revision);return authJson({ok:true});
+  if(row.status!=='paid')throw adFail('Only a paid placement can be paused.',409);await saveAd(db,{...row,status:'paused',pausedAt:clock(),pauseRequestedBy:actor.id},saved,input.revision);if(isAdmin)await recordPlatformAction(actor,'ad.pause',`${row.brand||row.slug} · ${row.title}`);return authJson({ok:true});
  }
  throw adFail('Invalid action.');
  }catch(error){return errorResponse(error)}}}

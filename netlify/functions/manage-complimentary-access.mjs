@@ -1,4 +1,5 @@
 import { assertSameOrigin, errorResponse, requirePlatformAdmin } from "../lib/client-auth.mjs";
+import { recordPlatformAction } from "../lib/platform-staff.mjs";
 import { getClientSite, patchClientSite } from "../lib/client-store.mjs";
 import { createSubscriptionRequiredServicePlan } from "../lib/subscription-billing.mjs";
 
@@ -30,6 +31,7 @@ export default async (req) => {
       status: "subscription_required",
       servicePlan,
     }, {expectedRevision:site.revision});
+    await recordPlatformAction(administrator, "business.revoke_free", site.business?.name || site.slug || siteId);
     return Response.json({
       ok: true,
       siteId: updated.siteId,

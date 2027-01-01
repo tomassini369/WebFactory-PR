@@ -12,7 +12,7 @@ export function validateResetRequest(payload){
 }
 export async function resetClientAuthenticator({actor,target,siteId,context,store,payload,notify,clock=Date.now}){
  const input=validateResetRequest(payload);
- if(!isPlatformAdmin(actor)||!actor?.id||!target?.id||!target.email||isPlatformAdmin(target)||actor.id===target.id)throw fail('Only client accounts may be reset by an authorized platform administrator.',403);
+ if(!isPlatformAdmin(actor)&&!actor?.staffAreas?.includes('support')||!actor?.id||!target?.id||!target.email||isPlatformAdmin(target)||actor.id===target.id)throw fail('Only client accounts may be reset by an authorized platform administrator.',403);
  await assertRecentSecondFactor(actor,context,store,clock());
  return withBookingLock(store,`${userPrefix(target)}lock`,async()=>{
   await assertRecentSecondFactor(actor,context,store,clock());

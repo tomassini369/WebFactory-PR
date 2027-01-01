@@ -1,10 +1,10 @@
-import {requirePlatformAdmin} from '../lib/client-auth.mjs';
+import {requirePlatformStaff} from '../lib/client-auth.mjs';
 import {mfaStore} from '../lib/mfa-security.mjs';
 import {authHeaders,authJson} from '../lib/auth-gateway.mjs';
 export default async req=>{
  if(req.method!=='GET')return new Response(null,{status:405,headers:{...authHeaders,Allow:'GET'}});
  try{
-  await requirePlatformAdmin();const store=mfaStore(),rows=[],started=Date.now();let count=0;
+  await requirePlatformStaff('support');const store=mfaStore(),rows=[],started=Date.now();let count=0;
   for await(const page of store.list({prefix:'support-resets/',paginate:true}))for(const {key} of page.blobs||[]){
    if(++count>5000||Date.now()-started>10000)throw Object.assign(Error(),{status:503});
    if(!/^support-resets\/[a-f0-9-]{36}\.json$/.test(key))continue;

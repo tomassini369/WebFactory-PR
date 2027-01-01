@@ -107,6 +107,8 @@ export default function Workspace(p) {
     "resources",
     "orders",
     "clients",
+    "moderation",
+    "revenue",
     "locations",
     "team",
     "operations",

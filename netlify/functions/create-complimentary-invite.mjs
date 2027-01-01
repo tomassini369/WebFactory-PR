@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { assertSameOrigin, errorResponse, requirePlatformAdmin } from "../lib/client-auth.mjs";
 import { clientSiteStore, emailHash, normalizeEmail } from "../lib/client-store.mjs";
+import { recordPlatformAction } from "../lib/platform-staff.mjs";
 import { cleanText, validEmail } from "../lib/platform-utils.mjs";
 import { dispatchInvitation } from "../lib/invitation-dispatch.mjs";
 import { renderInvitationEmail } from "../lib/platform-email-template.mjs";
@@ -41,6 +42,7 @@ export default async(req)=>{
       ...renderInvitationEmail({kind:"complimentary",builderUrl,language:payload.language === "es" || payload.lang === "es" ? "es" : "en"}),
     });
 
+    await recordPlatformAction(administrator,"business.invite_free",email);
     return Response.json({ok:true,status:"pending",email,smtp,verified:true,invitationSent:true,expiresAt:record.expiresAt},{headers:{"Cache-Control":"no-store"}});
   }catch(error){return errorResponse(error);}
 };

@@ -4,6 +4,7 @@ import { admin as identityAdmin, getUser } from "@netlify/identity";
 import { getClientSite, normalizeEmail, sitesForEmail } from "./client-store.mjs";
 import { assertSecondFactor, assertBusinessEnrollment } from "./mfa-security.mjs";
 import { authorizedAction } from "./internal-action-auth.mjs";
+import { assertStaffFactor, staffMember } from "./platform-staff.mjs";
 
 export function assertSameOrigin(req) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
@@ -82,6 +83,21 @@ export async function requirePlatformAdmin() {
     throw error;
   }
   return user;
+}
+
+/** The platform owner, or a member of the WebFactory team who was given this area.
+ *  Without an area, anyone on the team. It never opens a business: isPlatformAdmin does. */
+export async function requirePlatformStaff(area, {identify = requireClientUser, member = staffMember, factor = assertStaffFactor} = {}) {
+  // Connected assistants act only for the owner.
+  if (authorizedAction()) return requirePlatformAdmin();
+  const user = await identify();
+  if (isPlatformAdmin(user)) return user;
+  const staff = await member(user);
+  if (!staff || (area && !staff.areas.includes(area))) {
+    throw Object.assign(new Error("This account is not authorized for the WebFactory Control Center."), { status: 403 });
+  }
+  await factor(user);
+  return { ...user, staffAreas: staff.areas };
 }
 
 export async function authorizedSites() {
