@@ -14,6 +14,8 @@ export function quoteTotals(lines,config={}){
  }
  return {subtotal:included?sum-tax:sum,tax,total:included?sum:sum+tax};
 }
+/** The first payment of a quote, or 0 when it is paid all at once. */
+export const quoteDeposit=(total,percent)=>percent?Math.round(total*percent/100):0;
 export const quoteDay=(now=Date.now(),timeZone='America/Puerto_Rico')=>new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
 export const addDays=(day,days)=>new Date(Date.parse(day+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
 const validDay=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00Z'))&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value;
@@ -39,15 +41,27 @@ export function normalizeQuote(site,input={},now=Date.now()){
  });
  const totals=quoteTotals(lines,site.taxConfig||{});
  if(totals.total<100||totals.total>QUOTE_MAX_CENTS)throw fail('El total debe ser de $1.00 a $999,999.99.','The total must be from $1.00 to $999,999.99.');
- return {title,quote:{customer:{name,email,phone},lines,...totals,note:text(input.note,2000),validUntil,status:'sent'}};
+ const depositPercent=input.depositPercent||0,deposit=quoteDeposit(totals.total,depositPercent);
+ if(!Number.isInteger(depositPercent)||depositPercent<0||depositPercent>95)throw fail('El depósito debe ser un por ciento entero, de 1 a 95.','The deposit must be a whole percent, from 1 to 95.');
+ if(depositPercent&&(deposit<100||totals.total-deposit<100))throw fail('El depósito y el balance deben ser de al menos $1.00 cada uno.','The deposit and the balance must be at least $1.00 each.');
+ return {title,quote:{customer:{name,email,phone},lines,...totals,...(deposit?{deposit,depositPercent}:{}),note:text(input.note,2000),validUntil,status:'sent'}};
 }
+const PAID=['paid','paid_in_person','partially_refunded'];
 /** One word for where the quote is. Payments decide before anything else. */
 export function quoteState(link,payments=[],{now=Date.now(),timeZone}={}){
- const quote=link.quote,found=states=>payments.some(row=>states.includes(row?.paymentStatus));
- if(found(['paid','paid_in_person','partially_refunded']))return 'paid';
- if(found(['refunded']))return 'refunded';
+ const quote=link.quote,paid=part=>payments.some(row=>PAID.includes(row?.paymentStatus)&&(row.quotePart||'full')===part);
+ if(paid('full')||paid('deposit')&&paid('balance'))return 'paid';
+ if(payments.some(row=>row?.paymentStatus==='refunded'))return 'refunded';
+ if(paid('deposit'))return 'deposit';
  if(link.active===false)return 'cancelled';
  if(quote.status!=='sent')return quote.status;
  return quote.validUntil<quoteDay(now,timeZone||undefined)?'expired':'sent';
+}
+/** The payment that comes next: all of it, the deposit or the balance. Its sales tax is a fair share, and both parts add up to the cent. */
+export function quoteDue(quote,state){
+ if(!['sent','accepted','deposit'].includes(state))return null;
+ if(!quote.deposit)return {part:'full',amount:quote.total,tax:quote.tax};
+ const tax=Math.round(quote.tax*quote.deposit/quote.total);
+ return state==='deposit'?{part:'balance',amount:quote.total-quote.deposit,tax:quote.tax-tax}:{part:'deposit',amount:quote.deposit,tax};
 }
 export const quoteNumber=id=>String(id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();

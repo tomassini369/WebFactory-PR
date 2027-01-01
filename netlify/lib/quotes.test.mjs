@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getStore} from '@netlify/blobs';
-import {addDays,normalizeQuote,quoteDay,quoteTotals} from '../../shared/quotes.mjs';
+import {addDays,normalizeQuote,quoteDay,quoteDue,quoteTotals} from '../../shared/quotes.mjs';
 import {goesToKitchen} from '../../shared/tables.mjs';
-import {answerQuote,cancelQuote,checkoutQuote,createQuote,emailQuote,listQuotes,publicQuote,renderQuoteEmail} from './quotes.mjs';
+import {answerQuote,cancelQuote,checkoutQuote,createQuote,emailQuote,listQuotes,publicQuote,recordQuotePayment,renderQuoteEmail} from './quotes.mjs';
 import {createQuotesHandler} from '../functions/client-quotes.mjs';
 import publicAnswer from '../functions/public-quote.mjs';
 import publicLink from '../functions/public-payment-link.mjs';
@@ -45,7 +45,7 @@ test('quote totals follow the same sales tax as every other sale',()=>{
 });
 test('a quote is checked by the server before it exists',async t=>{
  const {site,input}=await fixture(t),line=(extra={})=>({name:'x',quantity:1,unitAmount:1000,...extra}),today=quoteDay();
- for(const bad of [{title:''},{customer:{name:''}},{customer:{name:'A',email:'no'}},{validUntil:addDays(today,-1)},{validUntil:addDays(today,366)},{validUntil:'2027-02-31'},{lines:[]},{lines:Array(31).fill(line())},{lines:[line({name:' '})]},{lines:[line({quantity:0})]},{lines:[line({quantity:1.5})]},{lines:[line({unitAmount:-1})]},{lines:[line({unitAmount:80})]},{lines:[line({catalogItemId:'missing'})]},{lines:[line({catalogItemId:'paint'}),line({catalogItemId:'paint'})]}])
+ for(const bad of [{title:''},{customer:{name:''}},{customer:{name:'A',email:'no'}},{validUntil:addDays(today,-1)},{validUntil:addDays(today,366)},{validUntil:'2027-02-31'},{depositPercent:96},{depositPercent:-1},{depositPercent:10.5},{depositPercent:1,lines:[line({unitAmount:5000})]},{lines:[]},{lines:Array(31).fill(line())},{lines:[line({name:' '})]},{lines:[line({quantity:0})]},{lines:[line({quantity:1.5})]},{lines:[line({unitAmount:-1})]},{lines:[line({unitAmount:80})]},{lines:[line({catalogItemId:'missing'})]},{lines:[line({catalogItemId:'paint'}),line({catalogItemId:'paint'})]}])
   assert.throws(()=>normalizeQuote(site,input(bad)),{status:400},JSON.stringify(bad));
  // Whether a catalog item is taxed comes from the catalog, never from the request.
  const {quote}=normalizeQuote(site,input({lines:[line({catalogItemId:'visit',taxable:true}),line({catalogItemId:'paint',taxable:false})]}));
@@ -126,4 +126,33 @@ test('the endpoints need the payments permission, the same origin and an open bu
  assert.equal((await handler(post({siteId:site.siteId,action:'create'},'https://evil.example'))).status,403);assert.equal((await handler(post({siteId:site.siteId,action:'cancel',quoteId:'plink-other'}))).status,400);
  const key=await token(made.quote.quoteId);assert.equal((await publicAnswer(post({slug:site.slug,token:key,answer:'accepted'},'https://evil.example'))).status,403);
  const closed={...site,servicePlan:{tier:'basic',subscriptionStatus:'active'}};await clientSiteStore().setJSON(`sites/${site.siteId}.json`,closed);assert.equal((await publicAnswer(post({slug:site.slug,token:key,answer:'accepted'}))).status,404);
+});
+test('the deposit and the balance add up to the cent, tax included',()=>{
+ for(const config of [{},{pricesIncludeTax:true},{enabled:false}])for(const unitAmount of [1001,33333,98765])for(const depositPercent of [1,33,50,95]){
+  const {quote}=normalizeQuote({catalog:[],taxConfig:config},{title:'x',customer:{name:'A'},validUntil:quoteDay(),depositPercent,lines:[{name:'x',quantity:10,unitAmount}]}),first=quoteDue(quote,'accepted'),last=quoteDue(quote,'deposit');
+  assert.deepEqual([first.part,last.part],['deposit','balance']);assert.equal(first.amount+last.amount,quote.total);assert.equal(first.tax+last.tax,quote.tax);
+ }
+ assert.equal(quoteDue({total:5},'paid'),null);
+});
+test('the deposit is paid first, takes the products from stock once, and the balance closes the quote',async t=>{
+ const f=await fixture(t),{quoteId}=await createQuote(f.site,f.input({depositPercent:50}),{requestId:requestId(1)}),key=await f.token(quoteId),state=async()=>(await listQuotes(f.site)).quotes[0];await answerQuote(f.site,key,{answer:'accepted'},{deliver:async()=>{}});
+ const first=await f.pay(quoteId,'a');assert.equal(f.sessions.get('cs_1').amount_total,29460);
+ const deposit=await f.transaction(first.transactionId);assert.deepEqual(deposit.items.map(row=>[row.id,row.quantity,row.unitAmount]),[[`${quoteId}-deposit`,1,29000],['paint',2,0]]);assert.equal(deposit.subtotal+deposit.tax,29460);
+ await f.settle(first.transactionId);assert.equal((await state()).state,'deposit');await assert.rejects(cancelQuote(f.site,quoteId,{requestUrl}),/depósito/);
+ assert.equal((await publicQuote(f.site,await findPaymentLink(f.site.siteId,key))).due.amount,29460);
+ const last=await f.pay(quoteId,'b');assert.equal(f.sessions.get('cs_2').amount_total,29460);assert.deepEqual((await f.transaction(last.transactionId)).items.map(row=>row.id),[`${quoteId}-balance`]);
+ await f.settle(last.transactionId);assert.equal((await state()).state,'paid');await assert.rejects(f.pay(quoteId,'c'),/ya está pagada/);
+});
+test('money received by hand is recorded once, closes the open card page and leaves a receipt',async t=>{
+ const f=await fixture(t),{quoteId}=await createQuote(f.site,f.input({depositPercent:50}),{requestId:requestId(1)}),mails=[],options={actor:{id:'u',email:'owner@example.invalid'},requestUrl,client:f.client,deliver:async(_site,mail)=>{mails.push(mail)}};
+ await answerQuote(f.site,await f.token(quoteId),{answer:'accepted'},{deliver:async()=>{}});await f.pay(quoteId,'a');
+ await assert.rejects(recordQuotePayment(f.site,quoteId,{part:'deposit',method:'card'},options),{status:400});await assert.rejects(recordQuotePayment(f.site,quoteId,{part:'balance',method:'cash'},options),/cambió/);
+ const quote=await recordQuotePayment(f.site,quoteId,{part:'deposit',method:'cash'},options);assert.equal(f.sessions.get('cs_1').status,'expired');
+ assert.equal(quote.state,'deposit');assert.deepEqual(quote.payments.map(row=>[row.part,row.amount,row.method]),[['deposit',29460,'cash']]);assert.equal(mails.length,1);assert.equal(mails[0].to,'ana@example.invalid');
+ await assert.rejects(recordQuotePayment(f.site,quoteId,{part:'deposit',method:'cash'},options),/cambió/);
+ const done=await recordQuotePayment(f.site,quoteId,{part:'balance',method:'other'},options);assert.equal(done.state,'paid');assert.equal(done.payments.reduce((sum,row)=>sum+row.amount,0),58920);assert.equal(done.payments[1].method,'other');
+ assert.equal((await clientSiteStore().get(`sites/${f.site.siteId}.json`)).catalog[0].inventory,3);
+});
+test('a payment by hand also accepts a quote the customer agreed to in person',async t=>{
+ const f=await fixture(t),{quoteId}=await createQuote(f.site,f.input({customer:{name:'Ana'}}),{requestId:requestId(1)}),quote=await recordQuotePayment(f.site,quoteId,{part:'full',method:'manual_ath'},{requestUrl});assert.equal(quote.state,'paid');assert.ok(quote.answeredAt);
 });

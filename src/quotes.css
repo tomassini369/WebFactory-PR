@@ -9,7 +9,7 @@
 .wf-quotes .wf-quote-totals { grid-column: 1 / -1; display: grid; gap: 6px; max-width: 340px; margin: 0; }
 .wf-quote-totals > div { display: flex; justify-content: space-between; gap: 16px; }
 .wf-quote-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
-.wf-quote-totals > div:last-child { font-size: 1.125rem; font-weight: 700; }
+.wf-quote-totals > div[data-total] { font-size: 1.125rem; font-weight: 700; }
 .wf-quotes .wf-quote-wide { grid-column: 1 / -1; margin: 0; }
 .wf-quotes .wf-quote-new { margin-block: 4px 16px; }
 .wf-quote-note { white-space: pre-line; }

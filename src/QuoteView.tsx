@@ -1,9 +1,9 @@
 import {useEffect,useState,type FormEvent} from 'react'
 import {Check} from 'lucide-react'
-import type {QuoteState} from '../shared/quotes.mjs'
+import type {QuoteDue,QuoteState} from '../shared/quotes.mjs'
 import {HttpError,requestJson} from '../shared/http-client.mjs'
 
-export type PublicQuote={number:string;customerName:string;hasEmail:boolean;lines:Array<{name:string;quantity:number;unitAmount:number}>;subtotal:number;tax:number;total:number;note:string;validUntil:string;createdAt:string;state:QuoteState}
+export type PublicQuote={number:string;customerName:string;hasEmail:boolean;lines:Array<{name:string;quantity:number;unitAmount:number}>;subtotal:number;tax:number;total:number;deposit:number;depositPercent:number;due:QuoteDue|null;note:string;validUntil:string;createdAt:string;state:QuoteState}
 type Method='stripe'|'ath_movil'
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)
 const post=(name:string,body:object,headers:Record<string,string>={})=>requestJson('/.netlify/functions/'+name,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)},{requireOk:true})
@@ -43,20 +43,21 @@ export default function QuoteView({quote,title,business,methods,slug,token,lang,
   <dl className="client-rows">{quote.lines.map((line,i)=><div key={i}><dt>{line.name}{line.quantity>1&&<small>{line.quantity} × {money(line.unitAmount)}</small>}</dt><dd>{money(line.quantity*line.unitAmount)}</dd></div>)}
    {quote.tax>0&&<><div><dt>Subtotal</dt><dd>{money(quote.subtotal)}</dd></div><div><dt>{t('IVU','Sales tax (IVU)')}</dt><dd>{money(quote.tax)}</dd></div></>}</dl>
   <div className="link-total"><span>Total</span><b>{money(quote.total)}</b></div>
+  {quote.deposit>0&&['sent','accepted','deposit'].includes(quote.state)&&<dl className="client-rows"><div><dt>{t('Depósito','Deposit')}<small>{quote.depositPercent}%</small></dt><dd>{money(quote.deposit)}{quote.state==='deposit'&&<small>{t('Pagado','Paid')}</small>}</dd></div><div><dt>{t('Balance','Balance')}<small>{quote.state==='deposit'?t('Por pagar','Unpaid'):t('Se paga después','Paid later')}</small></dt><dd>{money(quote.total-quote.deposit)}</dd></div></dl>}
   {quote.note&&<p className="quote-note">{quote.note}</p>}
   {quote.state==='sent'&&<>
    {declining?<form className="link-form" onSubmit={event=>{event.preventDefault();void answer('declined')}}>
      <label>{t('¿Por qué no? (opcional)','Why not? (optional)')}<textarea rows={3} maxLength={500} value={reason} disabled={Boolean(busy)} onChange={event=>setReason(event.target.value)}/></label>
      <div className="client-actions"><button className="mac-orange" disabled={Boolean(busy)}>{busy?t('Enviando…','Sending…'):t('Rechazar cotización','Decline quote')}</button><button type="button" className="mac-blue" disabled={Boolean(busy)} onClick={()=>setDeclining(false)}>{t('Volver','Go back')}</button></div></form>
    :<div className="client-actions"><button type="button" className="mac-orange" disabled={Boolean(busy)} onClick={()=>void answer('accepted')}>{busy?t('Aceptando…','Accepting…'):t('Aceptar cotización','Accept quote')}</button><button type="button" className="mac-blue" disabled={Boolean(busy)} onClick={()=>{setDeclining(true);setError('')}}>{t('No la acepto','Decline')}</button></div>}
-   <p className="link-note">{t(`Precio válido hasta el ${day}. Aceptar no cobra nada; el pago es el próximo paso.`,`Price valid until ${day}. Accepting charges nothing; payment is the next step.`)}</p>
+   <p className="link-note">{t(`Precio válido hasta el ${day}. Aceptar no cobra nada; el ${quote.deposit?'depósito':'pago'} es el próximo paso.`,`Price valid until ${day}. Accepting charges nothing; the ${quote.deposit?'deposit':'payment'} is the next step.`)}</p>
   </>}
-  {quote.state==='accepted'&&<>
-   <div className="quote-state" role="status" data-state="accepted"><b><Check size={20} aria-hidden="true"/>{t('Cotización aceptada','Quote accepted')}</b><span>{methods.length?t('Solo falta el pago.','Only the payment is left.'):t(`${business} te dirá cómo pagar.`,`${business} will tell you how to pay.`)}</span></div>
+  {['accepted','deposit'].includes(quote.state)&&quote.due&&<>
+   <div className="quote-state" role="status" data-state="accepted"><b><Check size={20} aria-hidden="true"/>{quote.state==='deposit'?t('Depósito pagado','Deposit paid'):t('Cotización aceptada','Quote accepted')}</b><span>{quote.state==='deposit'?t(`Paga el balance cuando ${business} te lo pida.`,`Pay the balance when ${business} asks for it.`):methods.length?quote.deposit?t('El próximo paso es pagar el depósito.','The next step is to pay the deposit.'):t('Solo falta el pago.','Only the payment is left.'):t(`${business} te dirá cómo pagar.`,`${business} will tell you how to pay.`)}</span></div>
    {methods.length>0&&<form className="link-form" onSubmit={pay}>
     {methods.length>1&&<fieldset className="link-methods" disabled={Boolean(busy)}><legend>{t('Cómo quieres pagar','How you want to pay')}</legend>{methods.map(([id,label])=><label key={id}><input type="radio" name="method" value={id} checked={method===id} onChange={()=>{setMethod(id);setAttempt('')}}/>{label}</label>)}</fieldset>}
     {!quote.hasEmail&&<label>{t('Correo para tu recibo','Email for your receipt')}<input name="email" type="email" autoComplete="email" maxLength={320} required disabled={Boolean(busy)} value={email} onChange={event=>{setEmail(event.target.value);setAttempt('')}}/></label>}
-    <button className="mac-orange" disabled={Boolean(busy)}>{busy?t('Abriendo el pago…','Opening the payment…'):`${t('Pagar','Pay')} ${money(quote.total)}`}</button></form>}
+    <button className="mac-orange" disabled={Boolean(busy)}>{busy?t('Abriendo el pago…','Opening the payment…'):`${quote.due.part==='deposit'?t('Pagar depósito de','Pay deposit of'):quote.due.part==='balance'?t('Pagar balance de','Pay balance of'):t('Pagar','Pay')} ${money(quote.due.amount)}`}</button></form>}
   </>}
   {error&&<p className="link-error" role="alert">{error}</p>}
  </>

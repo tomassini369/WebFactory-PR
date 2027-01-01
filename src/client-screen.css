@@ -86,6 +86,7 @@ html[data-wf-theme] .mk-root .client-top button{display:grid;place-items:center;
 @media(prefers-reduced-motion:no-preference){.link-result>[data-state=wait]{animation:link-turn 1s linear infinite}}
 @keyframes link-turn{to{transform:rotate(1turn)}}
 /* A quote: what it includes, where it is and the answer of the customer. */
+.client-rows dd small{display:block;color:var(--mk-muted);font-size:.875rem;font-weight:400}
 .client-rows dt small{display:block;color:var(--mk-muted);font-size:.875rem}
 .mk-root .client-card .quote-note{white-space:pre-line;overflow-wrap:anywhere}
 .quote-state{display:grid;gap:2px;padding:14px 16px;border-radius:16px;background:var(--mk-raised);overflow-wrap:anywhere}

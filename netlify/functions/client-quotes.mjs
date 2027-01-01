@@ -1,5 +1,5 @@
 import {assertSameOrigin,errorResponse,requireSiteCapability} from '../lib/client-auth.mjs';
-import {cancelQuote,createQuote,emailQuote,listQuotes} from '../lib/quotes.mjs';
+import {cancelQuote,createQuote,emailQuote,listQuotes,recordQuotePayment} from '../lib/quotes.mjs';
 
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 export function createQuotesHandler({authorize=requireSiteCapability}={}){
@@ -21,6 +21,7 @@ export function createQuotesHandler({authorize=requireSiteCapability}={}){
    if(!/^plink-q-[0-9a-f-]{36}$/.test(input.quoteId||''))throw fail('Invalid quote.');
    if(input.action==='cancel')return reply({quote:await cancelQuote(site,input.quoteId,{requestUrl:req.url})});
    if(input.action==='email')return reply({quote:await emailQuote(site,input.quoteId,{language:input.language})});
+   if(input.action==='record_payment')return reply({quote:await recordQuotePayment(site,input.quoteId,{part:input.part,method:input.method},{actor:user,requestUrl:req.url})});
    throw fail('Invalid request.');
   }catch(error){return errorResponse(error)}
  };

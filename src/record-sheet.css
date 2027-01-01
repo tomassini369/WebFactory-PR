@@ -30,13 +30,13 @@
 .wf-rs-danger > .wf-rs-tools button { border-color:var(--rs-bad); color:var(--rs-bad); }
 .wf-rs-ask { display:grid; gap:14px; }
 .wf-rs-ask label { display:grid; gap:6px; font-size:.875rem; font-weight:600; }
-.wf-rs-ask input { width:100%; min-height:46px; box-sizing:border-box; padding:8px 14px; border:1px solid #7a8ba1; border-radius:14px; background:#fff; color:#17263b; font:inherit; font-size:1rem; }
+.wf-rs-ask :is(input,select) { width:100%; min-height:46px; box-sizing:border-box; padding:8px 14px; border:1px solid #7a8ba1; border-radius:14px; background:#fff; color:#17263b; font:inherit; font-size:1rem; }
 .wf-rs button.wf-rs-red { border-color:#a3261b; background:#a3261b; color:#fff; }
 .wf-rs button:disabled { opacity:.55; cursor:default; }
 .wf-rs [role=alert] { color:var(--rs-bad); font-weight:600; }
 .wf-rs :is(a,button,input):focus-visible { outline:3px solid #3c86f6; outline-offset:2px; }
 html[data-wf-theme=dark] .wf-rs { --rs-line:#3d3d45; --rs-muted:#c3c8d1; --rs-good:#7fe0ac; --rs-bad:#ffb4a9; --rs-wait:#ffd58a; background:#232327; color:#f4f5f7; }
-html[data-wf-theme=dark] .wf-rs-ask input { border-color:#8b8b95; background:#2c2c31; color:#f4f5f7; }
+html[data-wf-theme=dark] .wf-rs-ask :is(input,select) { border-color:#8b8b95; background:#2c2c31; color:#f4f5f7; }
 html[data-wf-theme=dark] .wf-rs .wf-rs-tools > a.wf-rs-main { border-color:#f4f5f7; background:#f4f5f7; color:#1b1b1f; }
 html[data-wf-theme=dark] .wf-rs-avatar { background:#46464f; }
 @media (max-width:600px) {
