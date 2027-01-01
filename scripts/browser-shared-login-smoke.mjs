@@ -20,10 +20,12 @@ for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').spli
    await password.fill('isolated fixture password');
   }
   gate=new Promise(r=>release=r);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto','The page must not slide under a press');
+  await page.evaluate(()=>{window.qaPress=[];for(const name of ['mousedown','mouseup','click'])addEventListener(name,event=>window.qaPress?.push([name,event.target.tagName,Math.round(event.clientY),scrollY].join(' ')),{capture:true,once:true})});
   let pressed=false;
   await Promise.all([page.waitForRequest(r=>new URL(r.url()).pathname.endsWith('/portal-login')),button.click().then(()=>{pressed=true})]).catch(async error=>{
    // Tells a lost press from an emptied form or a browser that stopped drawing.
-   const state=await page.evaluate(async()=>{const form=document.querySelector('.wf-login-form:not([inert])'),started=performance.now();let frames=0;const tick=()=>{frames++;requestAnimationFrame(tick)};requestAnimationFrame(tick);await new Promise(resolve=>setTimeout(resolve,1000));return {frames,elapsed:Math.round(performance.now()-started),visible:document.visibilityState,valid:form?.checkValidity(),filled:[...form?.querySelectorAll('input')||[]].map(input=>input.name+':'+input.value.length),button:form?.querySelector(':scope>button')?.outerHTML.slice(0,200),alerts:[...document.querySelectorAll('[role=alert]')].map(node=>node.textContent)}}).catch(reason=>String(reason));
+   const state=await page.evaluate(async()=>{const form=document.querySelector('.wf-login-form:not([inert])'),started=performance.now();let frames=0;const tick=()=>{frames++;requestAnimationFrame(tick)};requestAnimationFrame(tick);await new Promise(resolve=>setTimeout(resolve,1000));return {press:window.qaPress,frames,elapsed:Math.round(performance.now()-started),visible:document.visibilityState,valid:form?.checkValidity(),filled:[...form?.querySelectorAll('input')||[]].map(input=>input.name+':'+input.value.length),button:form?.querySelector(':scope>button')?.outerHTML.slice(0,200),alerts:[...document.querySelectorAll('[role=alert]')].map(node=>node.textContent)}}).catch(reason=>String(reason));
    throw new Error(`Sign-in was not sent (${route} ${width} ${theme} ${lang}, expecting ${failure}): `+JSON.stringify({pressed,requests,state}),{cause:error});
   });
   assert.equal(await button.getAttribute('aria-busy'),'true');assert(await button.isDisabled());

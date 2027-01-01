@@ -186,3 +186,5 @@ html body #root .wf-login-form>button :is(.portal-login-progress,.portal-login-p
 html body #root :is(.wf-unified-access,.mk-consumer-access) :is(.ca-login,.wfa-login,.mk-auth-card) :is(input,button,select,a){
  scroll-margin-block:12px;
 }
+/* The home page scrolls smoothly; here that slid the button away from a press right after a refused sign-in. */
+html:has(.wf-login-form){scroll-behavior:auto}
