@@ -16,7 +16,7 @@ const open=async(width,address,options={})=>{
  page.on('pageerror',error=>errors.push(error.message))
  await page.goto(base+address);return {page,errors,close:()=>context.close()}
 }
-const food=['brisa-cocina','mesa-viva']
+const food=['brisa-cocina','mesa-viva'],shops=['luna-market']
 const check=async(style,slug,width)=>{
  const where=style.id+' on '+slug+' '+width,{page,errors,close}=await open(width,slug+'?estilo='+style.id)
  const readable=async(root,what)=>assert.deepEqual(await page.evaluate(weakText,root),[],where+' '+what+' is easy to read')
@@ -40,14 +40,22 @@ const check=async(style,slug,width)=>{
  }
  const first=page.locator('.ts-picks button,.ts-board button').first()
  await first.click()
- const sheet=page.locator(food.includes(slug)?'.template-detail-modal':'.template-booking-modal');await sheet.waitFor()
- await readable(food.includes(slug)?'.template-detail-modal':'.template-booking-modal','first choice')
+ const shop=shops.includes(slug),opened=food.includes(slug)||shop?'.template-detail-modal':'.template-booking-modal'
+ const sheet=page.locator(opened);await sheet.waitFor()
+ await readable(opened,'first choice')
+ if(shop){
+  // A shop sells: the product goes to the cart, and nothing offers a booking.
+  await sheet.locator('.template-detail-actions button').first().click();await page.locator('.cs-cart-line').first().waitFor()
+  await page.waitForTimeout(600);await readable('.cs-checkout-overlay','cart');await page.keyboard.press('Escape');await page.locator('.cs-checkout-overlay').waitFor({state:'detached'})
+  assert.equal(await page.locator('.ag-actions [data-do=book]').count(),0,where+' has no booking button')
+ }else{
  await sheet.locator('.template-modal-close').click();await sheet.waitFor({state:'detached'})
  await page.locator('.ag-actions [data-do=book]').click()
  const booking=page.locator('.template-booking-modal');await booking.waitFor()
  if(await booking.locator('.template-choice-grid button').count())await booking.locator('.template-choice-grid button').first().click()
  await booking.locator('.wf-month-calendar-heading button').last().click();await booking.locator('.wf-month-day.has-availability').first().click();await booking.locator('.template-time-grid button').first().click()
  await readable('.template-booking-modal','chosen time');await booking.locator('.template-modal-close').click();await booking.waitFor({state:'detached'})
+ }
  await page.locator('.ag-actions [data-do=browse]').click();await page.locator('.template-catalog-modal').waitFor();await readable('.template-catalog-modal','catalog')
  await page.locator('.catalog-close').click();await page.locator('.template-catalog-modal').waitFor({state:'detached'})
  await page.locator('.wf-menu-trigger').click();await page.locator('.wf-public-dropdown').waitFor();await readable('.wf-public-dropdown','menu')
@@ -55,7 +63,7 @@ const check=async(style,slug,width)=>{
  assert.deepEqual(errors,[],where);await close()
 }
 try{
- const styles=pageStyles.filter(style=>!isMusicStyle(style.id))
+ const only=process.env.QA_ONLY?.split(','),styles=pageStyles.filter(style=>!isMusicStyle(style.id)&&(!only||only.includes(style.id)))
  const jobs=(process.env.QA_WIDTHS||'320,390,1440').split(',').flatMap(width=>styles.flatMap(style=>(Number(width)===390?style.templates:style.templates.slice(0,1)).map(slug=>()=>check(style,slug,Number(width)))))
  jobs.push(async()=>{for(const slug of new Set(styles.flatMap(style=>style.templates))){
   const {page,close}=await open(390,slug+'?estilo=clasico');await page.locator('.template-hero h1').waitFor();assert.equal(await page.locator('.ag,.hl-clean').count(),0,slug+' keeps its classic look');await close()

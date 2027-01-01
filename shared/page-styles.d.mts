@@ -1,6 +1,7 @@
 export type MusicStyleId='electronica'|'pop'|'orquesta'|'covers'|'urbano'|'trap'|'rock'|'tropical'|'gala'|'neo'
-export type TradeStyleId='poste'|'maquina'|'navaja'|'platino'|'linea'|'fonda'|'costa'|'autor'|'perla'|'fresco'|'agua'|'urgencia'|'hogar'|'marmol'|'flujo'|CareStyleId|BuildStyleId|ShineStyleId|HandStyleId
+export type TradeStyleId='poste'|'maquina'|'navaja'|'platino'|'linea'|'fonda'|'costa'|'autor'|'perla'|'fresco'|'agua'|'urgencia'|'hogar'|'marmol'|'flujo'|CareStyleId|BuildStyleId|ShineStyleId|HandStyleId|FrontStyleId
 /** Beauty, hair salons and wellness. */
+export type FrontStyleId='percha'|'caja'|'toldo'|'joya'|'giro'|'grafica'|'sello'|'paraguas'|'balanza'|'puntos'|'llave'|'rotulo'|'maleta'|'porton'|'torre'
 export type HandStyleId='tuerca'|'freno'|'tablero'|'faro'|'bateria'|'golpe'|'spray'|'piezas'|'laca'|'escaner'|'cubos'|'album'|'familia'|'serenata'|'rutina'
 export type ShineStyleId='espuma'|'esponja'|'mudanza'|'lino'|'nitido'|'cesped'|'poda'|'hojas'|'cipres'|'sendero'|'rodillos'|'brillo'|'canon'|'charol'|'tunel'
 export type BuildStyleId='bloque'|'plano'|'grua'|'travertino'|'modulo'|'aguacero'|'sellado'|'teja'|'cobre'|'dron'|'bombilla'|'breaker'|'chispa'|'candelabro'|'domo'

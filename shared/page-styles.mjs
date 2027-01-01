@@ -7,6 +7,7 @@ const beauty=['aura-beauty'],salon=['bella-vita-salon'],wellness=['balance-welln
 const building=['solid-build-construction'],roofing=['sealpro-roofing'],electric=['volt-pro-electric'];
 const cleaning=['fresh-home-cleaning'],yards=['verde-vivo-landscaping'],carwash=['aqua-shine-carwash'];
 const garage=['motorlab-garage'],bodyshop=['precision-auto-body'],family=['manos-de-confianza-care'];
+const shops=['luna-market'],advice=['summit-advisory'],realty=['isla-living'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -94,8 +95,23 @@ export const pageStyles=Object.freeze([
   style('familia',family,'Apoyo a la familia','Family support',8307532,'#26154d','#a3154f','#f1ebff'),
   style('serenata',family,'Cuido privado de lujo','Luxury private care',39536569,'#1d2a4a','#e6c88f','#283759'),
   style('rutina',family,'Cuido moderno','Modern care',7551661,'#1b1a3a','#c02f0c','#ffffff'),
+  style('percha',shops,'Boutique de ropa','Clothing boutique',8386652,'#3d2410','#8a1c4a','#fdefbf'),
+  style('caja',shops,'Tenis y calle','Sneakers and street',40231621,'#121a02','#3a12c9','#dcf79b'),
+  style('toldo',shops,'Regalos y hogar','Gifts and home',14723067,'#0c2538','#b5261e','#dff1f9'),
+  style('joya',shops,'Joyería de lujo','Luxury jewelry',13595442,'#2d1a1c','#6d1230','#f7f0e9'),
+  style('giro',shops,'Tienda moderna','Modern shop',32109641,'#1626c9','#fff04a','#1626c9'),
+  style('grafica',advice,'Asesoría de negocios','Business advice',3183171,'#0b3a29','#ffc43d','#0b3a29'),
+  style('sello',advice,'Contabilidad','Accounting',8296974,'#10291d','#2a3fa0','#f0f8f2'),
+  style('paraguas',advice,'Seguros','Insurance',8441866,'#5c0d15','#ffd23f','#a81624'),
+  style('balanza',advice,'Bufete de lujo','Luxury law firm',6077089,'#1c1a17','#c9a25e','#2a2722'),
+  style('puntos',advice,'Consultoría moderna','Modern consulting',39204848,'#17113d','#4a1fd1','#f2f0ff'),
+  style('llave',realty,'Casas para familias','Family homes',4258282,'#2a1a00','#0b4f5c','#ffe5ab'),
+  style('rotulo',realty,'Casas del casco','Old town homes',18891904,'#08302b','#a8232f','#c9f0e9'),
+  style('maleta',realty,'Casas de playa','Beach homes',3897529,'#09546f','#ffd66b','#09546f'),
+  style('porton',realty,'Residencias de lujo','Luxury residences',20798291,'#23291f','#d2b679','#30382b'),
+  style('torre',realty,'Apartamentos modernos','Modern apartments',13173863,'#141414','#0f3df0','#f6f4ef'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));

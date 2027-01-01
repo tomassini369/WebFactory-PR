@@ -191,8 +191,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'sum-4',type:'service',name:'Consulta introductoria',price:0,displayPrice:'Free',description:'Conversación inicial uno a uno para conocer las necesidades del cliente.',image:pexels(7979435),appointment:true,duration:20,employees:['Andrea','Miguel'],purchasable:false}
     ],
     employees: [
-      {id:'andrea',name:'Andrea Vázquez',photoUrl:'/images/team-demo/w5.webp',role:'Principal Consultant',initials:'AV',services:['Consulta de negocio','Revisión de documentos y operaciones','Consulta introductoria']},
-      {id:'miguel',name:'Miguel Santos',photoUrl:'/images/team-demo/m3.webp',role:'Growth Advisor',initials:'MS',services:['Consulta de negocio','Reunión de estrategia de equipo','Consulta introductoria']}
+      {id:'andrea',name:'Andrea Vázquez',photoUrl:'/images/team-demo/w5.webp',role:'Consultora principal',initials:'AV',services:['Consulta de negocio','Revisión de documentos y operaciones','Consulta introductoria']},
+      {id:'miguel',name:'Miguel Santos',photoUrl:'/images/team-demo/m3.webp',role:'Asesor de crecimiento',initials:'MS',services:['Consulta de negocio','Reunión de estrategia de equipo','Consulta introductoria']}
     ],
     bookingLabel: 'Schedule consultation', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Professional services without a generic contact page.',
@@ -214,8 +214,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'isla-4',type:'service',name:'Consulta con agente',price:0,displayPrice:'Free consultation',description:'Reunión profesional con asesor para conversar sobre compra, propiedades y próximos pasos.',image:pexels(7979435),appointment:true,duration:30,employees:['Valeria','Diego'],purchasable:false}
     ],
     employees: [
-      {id:'valeria',name:'Valeria León',photoUrl:'/images/team-demo/w6.webp',role:'Real Estate Advisor',initials:'VL',services:['Casa moderna con jardín','Apartamento moderno con vista urbana','Consulta con agente']},
-      {id:'diego',name:'Diego Font',photoUrl:'/images/team-demo/m4.webp',role:'Property Advisor',initials:'DF',services:['Apartamento moderno con vista urbana','Casa mediterránea con jardín','Consulta con agente']}
+      {id:'valeria',name:'Valeria León',photoUrl:'/images/team-demo/w6.webp',role:'Asesora de bienes raíces',initials:'VL',services:['Casa moderna con jardín','Apartamento moderno con vista urbana','Consulta con agente']},
+      {id:'diego',name:'Diego Font',photoUrl:'/images/team-demo/m4.webp',role:'Asesor de propiedades',initials:'DF',services:['Apartamento moderno con vista urbana','Casa mediterránea con jardín','Consulta con agente']}
     ],
     bookingLabel: 'Schedule a viewing', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Listings that lead directly to action.',
