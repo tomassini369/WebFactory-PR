@@ -590,6 +590,10 @@ try{
  const settled=request=>pendingSessions.delete(request)
  page.on('requestfinished',settled)
  page.on('requestfailed',settled)
+ // Every function answers 200 here, so a session read only fails when leaving the page cancels it. WebKit also
+ // reports that as a page error, in these exact words; one report per cancelled read is expected, nothing else.
+ let cancelledReads=0;page.on('requestfailed',request=>{if(/\/portal-session(?:\?|$)/.test(request.url()))cancelledReads++})
+ const unexpectedErrors=()=>{let left=engine==='webkit'?cancelledReads:0;return errors.filter(message=>!(message===`/${new URL(origin).host}/.netlify/functions/portal-session due to access control checks.`&&left-->0))}
  const waitForSessions=async()=>{
   // getUser holds this lock across both refresh POST and session GET.
   // A snapshot of pending requests can be empty between the two.
@@ -639,5 +643,5 @@ try{
  assert.equal(await page.locator('video[src]').count(),0)
  await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();landingSession=sessionRead();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('html.ready.scrolly').waitFor();await page.locator('[data-rail="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-story]').dataset.s==='1');assert.equal(await page.locator('.shot.s1 video').getAttribute('data-src'),'/landing/video/abre.mp4')
  await page.route('**/*.webp',route=>route.abort());await landingSession;await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cv').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
- assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
+ assert.deepEqual(unexpectedErrors(),[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}
