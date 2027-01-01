@@ -11,7 +11,7 @@ import {MediaController,MediaControlBar,MediaPlayButton,MediaMuteButton,MediaSee
 import {MapPin,Heart,Bookmark,Share2,UserRoundPlus,UserRoundCheck,ChevronLeft,ChevronRight} from 'lucide-react'
 import './promotion-post.css'
 export type PostMedia={url:string;type:string;coverTime?:number}
-export type PromotionPostData={locations?:import("./ExploreCard").ExploreLocation[];adId?:string;advertiserKey?:string;catalogItem?:{id:string;type:string;price?:number|null};serviceMode?:import('../shared/service-mode.mjs').ServiceMode;internationalService?:boolean;serviceMunicipalities?:string[];slug?:string;municipalities?:string[];category?:string;keywords?:string;id:string;brand:string;title:string;body:string;media:PostMedia[];href?:string;cta?:string;sponsored?:boolean;ends?:number}
+export type PromotionPostData={locations?:import("./ExploreCard").ExploreLocation[];adId?:string;advertiserKey?:string;catalogItem?:{id:string;type:string;price?:number|null};serviceMode?:import('../shared/service-mode.mjs').ServiceMode;internationalService?:boolean;serviceMunicipalities?:string[];slug?:string;municipalities?:string[];category?:string;keywords?:string;id:string;brand:string;title:string;body:string;media:PostMedia[];href?:string;cta?:string;sponsored?:boolean;published?:number;ends?:number}
 const soundChoice=()=>{try{return sessionStorage.getItem('wf-promo-sound')}catch{return null}}
 /** In the feed a video plays muted while it is on screen; full screen turns the sound on unless the person muted it. */
 const mutedNow=(loud:boolean)=>loud?soundChoice()==='off':soundChoice()!=='on'
@@ -34,7 +34,7 @@ function Clip({src,active,loud}:{src:string;active:boolean;loud:boolean}){
   observer.observe(video);document.addEventListener('visibilitychange',update)
   return ()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);video.pause()}
  },[src,update])
- return <MediaController gesturesDisabled onClickCapture={event=>{const path=event.nativeEvent.composedPath(),video=ref.current;if(video&&path.some(node=>node instanceof Element&&node.localName==='media-play-button')){if(video.paused)delete video.dataset.held;else video.dataset.held='1'}}}><video onLoadedMetadata={({currentTarget:v})=>v.toggleAttribute('data-wide',v.videoWidth>v.videoHeight*1.2)} ref={ref} slot="media" src={src} playsInline muted loop preload="metadata"/><MediaSeekBackwardButton className="mp-seek mp-seek-back" seekOffset={10}/>
+ return <MediaController gesturesDisabled onClickCapture={event=>{/* A custom element hands over the browser's own event, not React's. */const path=(event.nativeEvent||event as unknown as Event).composedPath(),video=ref.current;if(video&&path.some(node=>node instanceof Element&&node.localName==='media-play-button')){if(video.paused)delete video.dataset.held;else video.dataset.held='1'}}}><video onLoadedMetadata={({currentTarget:v})=>v.toggleAttribute('data-wide',v.videoWidth>v.videoHeight*1.2)} ref={ref} slot="media" src={src} playsInline muted loop preload="metadata"/><MediaSeekBackwardButton className="mp-seek mp-seek-back" seekOffset={10}/>
   <MediaPlayButton className="mp-play"/>
   <MediaSeekForwardButton className="mp-seek mp-seek-forward" seekOffset={10}/><MediaMuteButton className="mp-mute" onClick={()=>requestAnimationFrame(()=>{try{sessionStorage.setItem('wf-promo-sound',ref.current?.muted?'off':'on')}catch{}})}/><MediaControlBar><MediaTimeRange/></MediaControlBar></MediaController>
 }

@@ -11,6 +11,8 @@ const clip=await readFile(new URL('./qa-feed-video.webm',import.meta.url))
 const picture=(label,color,w=800,h=1000)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" y2="1"><stop stop-color="${color}"/><stop offset="1" stop-color="#0b1a40"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="50%" cy="38%" r="190" fill="#ffffff33"/><text x="50%" y="40%" fill="#fff" font-size="90" text-anchor="middle" font-family="sans-serif">${label}</text></svg>`
 const pictures={'uno.svg':picture('Uno','#d8374a'),'dos.svg':picture('Dos','#1f9d8b'),'tres.svg':picture('Tres','#2f6fdc'),'ancha.svg':picture('Ancha','#ee7637',1600,700)}
 const image=name=>'/qa-media/'+name
+// Served in ranges like the real host; without them a browser cannot jump inside the video.
+const sendClip=route=>{const [,from,to]=/bytes=(\d+)-(\d*)/.exec(route.request().headers().range||'')||[],start=Number(from||0),end=to?Math.min(Number(to),clip.length-1):clip.length-1;return route.fulfill({status:from?206:200,body:clip.subarray(start,end+1),contentType:'video/webm',headers:{'accept-ranges':'bytes',...(from?{'content-range':`bytes ${start}-${end}/${clip.length}`}:{})}})}
 const service=(id,nameEs,nameEn,price,photo,type='service')=>({id,name:nameEn,nameEn,nameEs,price,type,imageUrl:photo?image(photo):'',requiresAppointment:type==='service'})
 const hours=Object.fromEntries(['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(d=>[d,{enabled:true,open:'10:00',close:'19:00'}]))
 const business=(slug,name,category,municipality,services,extra={})=>({slug,name,nameEn:name,nameEs:name,category,categoryLabel:'QA',description:'QA description long enough to need the More button on a small phone screen.',descriptionEn:'QA description long enough to need the More button on a small phone screen.',descriptionEs:'Descripción de prueba con largo suficiente para necesitar el botón Más en un celular pequeño.',municipalities:[municipality],serviceMode:'local',serviceMunicipalities:[],locations:[{id:slug+'-1',municipalities:[municipality],name,address:'',mapsUrl:'',hours}],heroUrl:'',logoUrl:'',galleryUrls:[],services,...extra})
@@ -36,7 +38,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.method()!=='GET')posts.push(r.postData()||'')})
   await page.clock.setFixedTime(new Date(now))
   await context.addInitScript(l=>localStorage.setItem('webfactory-language',l),lang)
-  await page.route('**/qa-media/**',r=>{const name=new URL(r.request().url()).pathname.split('/').at(-1);return name==='clip.webm'?r.fulfill({body:clip,contentType:'video/webm'}):r.fulfill({body:pictures[name],contentType:'image/svg+xml'})})
+  await page.route('**/qa-media/**',r=>{const name=new URL(r.request().url()).pathname.split('/').at(-1);return name==='clip.webm'?sendClip(r):r.fulfill({body:pictures[name],contentType:'image/svg+xml'})})
   await page.route('**/.netlify/functions/**',r=>{const url=r.request().url();return r.fulfill({json:{ok:true,...(url.includes('-directory')?{entries,truncated:false}:url.includes('-ads?')?{ads}:url.includes('-promotions')?{offers}:{user:null})}})})
   const shot=async name=>{if(shots)await page.screenshot({path:`${shots}/feeds-${width}-${lang}-${theme}-${name}.png`})}
   const settle=()=>page.waitForTimeout(350)
@@ -120,6 +122,12 @@ try{
   await tapPhoto(promo);await full.waitFor();await page.waitForFunction(()=>{const v=document.querySelector('#post-p-ad-video video');return !v.paused&&!v.muted})
   assert((await state()).time>.3,'The video goes on from the same second');await shot('ofertas-completa')
   await page.waitForTimeout(400);await tapPhoto(promo);await page.waitForFunction(()=>document.querySelector('#post-p-ad-video video').paused)
+  // Paused, the 10-second buttons are in reach on a phone too.
+  for(const name of ['.mp-seek-forward','.mp-seek-back']){
+   const button=promo.locator(name),b=await button.boundingBox();assert(b.width>=44&&b.height>=44);assert.equal(await button.evaluate(e=>getComputedStyle(e).opacity),'1')
+   await button.click();await page.waitForFunction(([s])=>{const v=document.querySelector('#post-p-ad-video video');return s==='.mp-seek-back'?v.currentTime<.1:v.currentTime>=Math.min(10,v.duration-.1)},[name])
+  }
+  await shot('ofertas-pausa')
   await page.waitForTimeout(400);await tapPhoto(promo);await page.waitForFunction(()=>!document.querySelector('#post-p-ad-video video').paused)
   await promo.getByRole('button',{name:t('Más','More'),exact:true}).click();await promo.getByRole('button',{name:t('Cerrar descripción','Close description')}).waitFor();await shot('ofertas-texto')
   await page.keyboard.press('Escape');await promo.getByRole('button',{name:t('Más','More'),exact:true}).waitFor()

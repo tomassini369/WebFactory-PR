@@ -9,7 +9,7 @@ export function publicPromotion(site, offer, now) {
   const stored = site.catalog.find(row => row.id === offer.itemId);
   if (item.type === "product" && stored?.trackInventory && !stored.allowBackorder && item.inventory != null && item.inventory <= 0) return null;
   const {municipalities,serviceMunicipalities,serviceMode,internationalService,category,nameEs,nameEn}=directoryEntry(site);
-  return {municipalities,serviceMunicipalities,serviceMode,internationalService,category,keywords:[nameEs,nameEn,item.nameEs,item.nameEn].join(' '),image:item.imageUrl||business.business.logoUrl||null,buy:item.type==="product",book:Boolean(item.requiresAppointment),slug:site.slug, business:business.business.name, itemId:item.id, name:item.name, price:item.price, title:offer.title, terms:offer.terms, end:offer.end};
+  return {municipalities,serviceMunicipalities,serviceMode,internationalService,category,keywords:[nameEs,nameEn,item.nameEs,item.nameEn].join(' '),image:item.imageUrl||business.business.logoUrl||null,buy:item.type==="product",book:Boolean(item.requiresAppointment),slug:site.slug, business:business.business.name, itemId:item.id, name:item.name, price:item.price, title:offer.title, terms:offer.terms, start:offer.start, end:offer.end};
 }
 
 export function validatePromotion(site, input, now) {

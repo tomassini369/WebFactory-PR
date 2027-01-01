@@ -8,6 +8,7 @@ test('only eligible, current offers use current public catalog prices',()=>{
  assert.equal(offer.price,20);
  for(const now of [99,200]) assert.equal(publicPromotion(site,offer,now),null);
  assert.equal(publicPromotion(site,offer,100).itemId,'cut');
+ assert.equal(publicPromotion(site,offer,100).start,offer.start);
  assert.equal(publicPromotion({...site,siteId:'other'},offer,110),null);
  assert.equal(publicPromotion({...site,status:'suspended'},offer,110),null);
  assert.equal(publicPromotion({...site,catalog:[]},offer,110),null);

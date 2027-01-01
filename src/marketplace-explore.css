@@ -48,7 +48,7 @@ html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0
  .mk-root.mk-street-page.mk-exploration .mk-branded-explore .mk-brand{grid-column:1;grid-row:1}
  .mk-root.mk-street-page.mk-exploration .mk-branded-explore .mk-explore-back{grid-column:2;grid-row:1;margin:0;align-self:center}
  .mk-root.mk-street-page.mk-exploration .mk-branded-explore .mk-explore-tabs-slot{grid-column:3;grid-row:1;border:0;justify-self:start}
- .mk-root.mk-street-page.mk-exploration .mk-explore-tabs{grid-template-columns:repeat(3,auto);gap:4px}
+ .mk-root.mk-street-page.mk-exploration .mk-explore-tabs{grid-auto-columns:auto;gap:4px}
  .mk-root.mk-street-page.mk-exploration .mk-explore-tabs a{padding-inline:14px}
  .mk-root.mk-street-page.mk-exploration .mk-branded-explore .mk-explore-login{grid-column:4;grid-row:1}
  .mk-root.mk-street-page.mk-exploration .mk-branded-explore .wf-public-menu{grid-column:5;grid-row:1}
@@ -80,6 +80,16 @@ html .mk-root.mk-street-page.mk-exploration .mk-explore-search-slot{border-top:0
  .mk-street-page.mk-exploration .mk-filters-word{display:none}
  .mk-street-page.mk-wide-feed .mk-branded-explore :is(.mk-brand,.mk-explore-login,.wf-public-menu){display:none!important}
  html .mk-root.mk-street-page.mk-exploration .mk-more-filters>summary{padding:0}
+}
+
+/* phones: Offers and Following share one place in the bar and are switched on top of the feed */
+.mk-feed-switch{display:none}
+@media(max-width:767px){
+ .mk-wide-feed>.mk-feed-switch{display:block;flex:none;position:relative;z-index:6;height:0}
+ .mk-feed-switch>div{position:absolute;top:8px;left:50%;display:flex;transform:translateX(-50%);border:1px solid #ffffff40;border-radius:22px;background:#0b1a40cc}
+ .mk-root .mk-feed-switch a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:22px;color:#dfe8fa;font-size:.92rem;font-weight:700;white-space:nowrap}
+ .mk-root .mk-feed-switch a[aria-current=page]{background:#fff;color:#0a2a86}
+ .mk-root .mk-feed-switch a:focus-visible{outline:3px solid #ffb35c;outline-offset:2px}
 }
 
 /* ── Explore ── */
@@ -224,6 +234,8 @@ html .mk-root.mk-street-page .mp-reader:modal .mp-post{width:100%;height:100dvh}
 html .mk-root.mk-street-page .mp-reader:modal .mp-post:not([data-reading]){padding-bottom:calc(46px + env(safe-area-inset-bottom));background:#000}
 html .mk-root.mk-street-page .mp-reader:modal .mp-post:not([data-reading]) .mp-actions{bottom:calc(46px + env(safe-area-inset-bottom))}
 html .mk-root.mk-street-page .mp-reader:modal .mp-post:not([data-reading])>:is(header,.mp-copy,footer,p){max-width:560px}
+/* a phone on its side: the text stays left of the video controls in the middle */
+@media(max-height:500px) and (orientation:landscape){html .mk-root.mk-street-page .mp-reader:modal .mp-post:not([data-reading]):has(.mp-slide[data-active] video)>:is(header,.mp-copy,footer,p){max-width:min(560px,calc(50vw - 110px))}}
 html .mk-root.mk-street-page .mp-reader:modal .mp-slide[style]::before{filter:blur(30px) brightness(.35)}
 .mk-street-page .mp-reader:modal .mp-post:not([data-reading]) .mp-carousel-tools>span{top:max(18px,env(safe-area-inset-top))}
 .mk-street-page .mp-reader:modal media-control-bar{position:absolute;inset:auto 0 env(safe-area-inset-bottom);z-index:4}
