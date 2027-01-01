@@ -16,12 +16,14 @@ jobs:
     # Experience runs the complete cross-browser workspace, Marketplace and Home matrices.
     # Experience-portal runs the dashboard and profile matrices, split out after both together
     # exceeded 50 minutes on slower runners. Coverage is unchanged.
+    # Core-access runs login, workforce, training and map pins, split out after core
+    # exceeded 35 minutes during training. Coverage is unchanged.
     # Commerce runs the full POS, display, kiosk, and receipt matrices sequentially.
-    timeout-minutes: ${{ (matrix.suite == 'experience' || matrix.suite == 'experience-portal') && 50 || matrix.suite == 'commerce' && 45 || 35 }}
+    timeout-minutes: ${{ (matrix.suite == 'core-access' || matrix.suite == 'experience' || matrix.suite == 'experience-portal') && 50 || matrix.suite == 'commerce' && 45 || 35 }}
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, commerce, experience, experience-portal, experience-navigation, experience-templates]
+        suite: [core, core-access, commerce, experience, experience-portal, experience-navigation, experience-templates]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -339,7 +341,7 @@ jobs:
           fi
           cat "$log"
       - name: Check login and MFA text contrast on Chromium and WebKit
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         run: |
           for engine in chromium webkit; do
             phase="auth-contrast-$engine"
@@ -361,7 +363,7 @@ jobs:
             QA_ENGINE="$engine" node scripts/browser-marketplace-return-smoke.mjs
           done
       - name: Save login contrast browser evidence
-        if: always() && matrix.suite == 'core'
+        if: always() && matrix.suite == 'core-access'
         uses: actions/upload-artifact@v4
         with:
           name: auth-contrast-browser-evidence
@@ -370,13 +372,13 @@ jobs:
             /tmp/auth-contrast-*.log
           if-no-files-found: ignore
       - name: Check Owner/Employee portal and safe workforce retirement
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         env:
           QA_BUILT: 1
           QA_PORT: 5222
         run: node scripts/browser-workforce-smoke.mjs
       - name: Check Owner/Employee portal on touch WebKit
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         env:
           QA_BUILT: 1
           QA_ENGINE: webkit
@@ -384,14 +386,14 @@ jobs:
           QA_WIDTHS: 320,375,390,430
         run: node scripts/browser-workforce-smoke.mjs
       - name: Save commercial access browser evidence
-        if: always() && matrix.suite == 'core'
+        if: always() && matrix.suite == 'core-access'
         uses: actions/upload-artifact@v4
         with:
           name: commercial-access-browser-evidence
           path: /tmp/webfactory-commercial-access/
           if-no-files-found: ignore
       - name: Check interactive platform training, roles and safe practice
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         run: |
           for engine in chromium webkit; do
             phase="training-$engine"
@@ -404,13 +406,13 @@ jobs:
             cat "$log"
           done
       - name: Check location links and map pins for businesses and advertisers
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         run: |
           for engine in chromium webkit; do
             QA_ENGINE="$engine" QA_PORT=5391 node scripts/browser-location-pin-smoke.mjs
           done
       - name: Save training browser evidence
-        if: always() && matrix.suite == 'core'
+        if: always() && matrix.suite == 'core-access'
         uses: actions/upload-artifact@v4
         with:
           name: training-browser-evidence
