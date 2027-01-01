@@ -108,3 +108,11 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 .mk-root #perfil .cc-photo:has(.wf-liquid-upload-wrap){flex-wrap:wrap}.mk-root #perfil .cc-photo .wf-liquid-upload-wrap{flex:0 0 100%}
 .mk-root .mk-following-link{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;margin-bottom:12px;padding:0 16px;border-radius:12px;background:#0a3cc0;color:#fff;font-weight:700}
 .mk-root .mk-following-link:focus-visible{outline:3px solid var(--mk-focus);outline-offset:3px}
+
+.mk-root .mk-close-account a.mk-security-row {display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--mk-line);padding:10px 0;color:inherit;font-weight:600;text-decoration:none}
+.mk-root .cc-panel .mk-close-account button.mk-security-row.mk-danger {color:#ff9797}
+html[data-wf-theme=light] .mk-root .cc-panel .mk-close-account button.mk-security-row.mk-danger {color:#a42026}
+.mk-root .mk-close-account form button.mk-danger {background:#b3262d;color:#fff}
+.mk-root .mk-close-account a.mk-security-row svg {margin:0}
+.mk-root .cc-panel .mk-close-account {margin-top:0}
+.mk-root .cc-panel .mk-close-account form p {margin:0}

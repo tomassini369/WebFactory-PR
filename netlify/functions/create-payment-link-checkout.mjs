@@ -1,3 +1,4 @@
+import {noteFailure} from '../lib/error-alerts.mjs';
 import {issueBuyerReceiptAccess} from '../lib/buyer-receipt-access.mjs';
 import {createCheckoutAttemptHandler} from '../lib/checkout-attempt.mjs';
 import {verifyMerchantCapability} from '../lib/stripe-merchant-capability.mjs';
@@ -136,6 +137,7 @@ export async function performPaymentLinkCheckout(req) {
 
     return Response.json({ ok: true, checkoutUrl: session.url, transactionId }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (Number(error?.status || 500) >= 500) noteFailure(error?.status);
     return Response.json({ ok: false, message: error?.message || "Payment link checkout could not be prepared." }, { status: Number(error?.status || 500), headers: { "Cache-Control": "no-store" } });
   }
 };

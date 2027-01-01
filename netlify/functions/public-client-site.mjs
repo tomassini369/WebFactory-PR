@@ -25,3 +25,4 @@ export default async (req) => {
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return Response.json({ ok: true, site: publicClientSite(site) }, { headers });
 };
+export const config={rateLimit:{windowLimit:240,windowSize:60,aggregateBy:['ip']}};

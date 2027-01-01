@@ -26,3 +26,4 @@ export default async req=>{
   return req.method==='HEAD'?new Response(null,{headers:response.headers,status:response.status}):response;
  }catch(error){return errorResponse(error)}
 };
+export const config={rateLimit:{windowLimit:240,windowSize:60,aggregateBy:['ip']}};

@@ -53,6 +53,17 @@ export async function updatePushSubscription({db,scope,actor,action,subscription
  return {};
 }
 
+/** Forget every device of a closed consumer account. */
+export async function purgeConsumerPush(db,authorKey,epoch){
+ const scope=consumerPushScope(authorKey,epoch);
+ for await(const page of db.list({prefix:SUBS+scope+'/',paginate:true}))for(const blob of page.blobs||[]){
+  const device=(await db.get(blob.key,{type:'json'}))?.device;
+  // Another account may be using the same phone by now.
+  if(/^marketplace-push-device\/[a-f0-9]{64}\.json$/.test(device||'')&&(await db.get(device,{type:'json'}))?.scope===scope)await db.delete(device);
+  await db.delete(blob.key);
+ }
+}
+
 const isCurrentOwner=(row,site)=>(site.members||[]).some(m=>activeMembership(m)&&m.role==='owner'&&(m.userId?m.userId===row.actorId:hash(normalizedEmail(m.email))===row.emailHash));
 export async function notifyMarketplacePush({db,scope,site,route,keys,transport,clock=Date.now}){
  if(keys===undefined)keys=await pushKeys();

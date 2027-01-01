@@ -5,6 +5,21 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
+// Closing needs the word and the right password; the copy of the data is a plain download.
+async function checkCloseAccount(page,lang,width,theme){
+ const es=lang==='es',panel=page.locator('dialog[open] .mk-close-account')
+ assert.equal(await panel.getByRole('link',{name:es?'Descargar mis datos':'Download my data'}).getAttribute('href'),'/.netlify/functions/marketplace-account')
+ await panel.getByRole('button',{name:es?'Cerrar mi cuenta':'Close my account',exact:true}).click()
+ const send=panel.getByRole('button',{name:es?'Cerrar mi cuenta para siempre':'Close my account for good'})
+ await panel.locator('input[name=closePassword]').fill('otra-clave')
+ assert.equal(await send.isDisabled(),true)
+ await panel.locator('input[name=closeWord]').fill(es?'eliminar':'delete')
+ await send.click()
+ await panel.getByRole('alert').filter({hasText:es?'contraseña no es correcta':'password is not correct'}).waitFor()
+ for(const control of await panel.locator('a,button,input').all())if(await control.isVisible())assert((await control.boundingBox()).height>=43.5)
+ assert(await panel.evaluate(node=>node.closest('dialog').scrollWidth<=node.closest('dialog').clientWidth+1))
+ if(process.env.QA_SHOTS)await page.screenshot({path:process.env.QA_SHOTS+'/cerrar-'+width+'-'+theme+'-'+lang+'.png'})
+}
 const engine=process.env.QA_ENGINE||'chromium',widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number)
 const port=Number(process.env.QA_PORT||5342)
 const server=process.env.QA_ORIGIN?null:await preview({preview:{host:'127.0.0.1',port,strictPort:true}}),origin=process.env.QA_ORIGIN||`http://127.0.0.1:${port}`
@@ -205,6 +220,7 @@ try{
     if(params.get('scope')==='inbox')return r.fulfill({json:{ok:true,conversations:[]}})
     if(params.get('slug')===fixture.slug)return r.fulfill({json:{ok:true,messages:[]}})
    }
+   if(path==='marketplace-account'&&p){assert.equal(p.confirmation,'ELIMINAR');return r.fulfill({json:{ok:true,...(p.password==='QaCorrecta1'?{deleted:true}:{reason:'password'})}})}
    if(path==='marketplace-register'&&p.action==='resend'){resent.push(p.email);return r.fulfill({status:202,json:{ok:true}})}
    if(path==='marketplace-register'){writes.push(p);return r.fulfill({status:202,json:{ok:true,confirmationRequired:true}})}
    if(path==='marketplace-profile'){
@@ -440,7 +456,7 @@ try{
   if(width<=767){await page.locator('.wf-public-menu > button').click();assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await page.locator('.wf-public-menu > button').getAttribute('aria-expanded'),'false')}
   await openAccount(page)
   await page.locator('.mac-identity .cf').waitFor()
-  await page.getByRole('link',{name:lang==='es'?'Editar cuenta':'Edit account',exact:true}).click();page.on('dialog',d=>d.accept());await page.locator('#perfil .cc-row').filter({hasText:lang==='es'?'Privacidad del perfil':'Profile privacy'}).click();await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'en revisión':'under review'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Cuenta':'Account';assert.equal(await profileLink.textContent(),label);const menuProfileLink=await openSignedInProfileMenu(page,lang);await menuProfileLink.click();await page.waitForURL('**/cuenta#mi-perfil');await page.locator('.mac-pending-quiet').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
+  await page.getByRole('link',{name:lang==='es'?'Editar cuenta':'Edit account',exact:true}).click();page.on('dialog',d=>d.accept());await page.locator('#perfil .cc-row').filter({hasText:lang==='es'?'Privacidad del perfil':'Profile privacy'}).click();await checkCloseAccount(page,lang,width,theme);await page.getByRole('button',{name:lang==='es'?'Reportar perfil de menor':'Report underage profile',exact:true}).click();await page.locator('[role=alert]').filter({hasText:lang==='es'?'en revisión':'under review'}).waitFor();assert.equal(await page.locator('#perfil').count(),0);assert.deepEqual(profile.favorites,[]);await overflow(page);await page.goto(origin+'/');const profileLink=page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]');await profileLink.waitFor({state:'attached'});const label=lang==='es'?'Cuenta':'Account';assert.equal(await profileLink.textContent(),label);const menuProfileLink=await openSignedInProfileMenu(page,lang);await menuProfileLink.click();await page.waitForURL('**/cuenta#mi-perfil');await page.locator('.mac-pending-quiet').waitFor();await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown').getByRole('button',{name:lang==='es'?'Cerrar sesión':'Sign out',exact:true}).click();await page.locator('.mk-auth-card').waitFor();assert.equal(signedIn,false)
   await page.goto(origin+'/');await page.locator('.mk-bottom-nav a[href="#marketplace-content"]').waitFor({state:'attached'});await page.locator('.mk-root:not([data-skeleton]) .mk-header .mk-login[href="/cuenta"]').waitFor({state:'attached'});assert.equal(await page.locator('.mk-bottom-nav a[href="/cuenta#mi-perfil"]').count(),0);assert.equal((await page.locator('.mk-header .mk-phone-account').textContent()).trim(),lang==='es'?'Iniciar sesión':'Log In');assert.equal((await page.locator('.mk-header .mk-login').textContent()).trim(),lang==='es'?'Iniciar sesión':'Log In')
   assert.equal(await page.locator('.mk-header .wf-public-dropdown a[href="/webfactory-admin"]').count(),0,'No private admin link on the public Marketplace')
   if([390,1440].includes(width))await page.screenshot({path:artifact+'/consumer-'+width+'-'+theme+'-'+lang+'-'+engine+'.png',fullPage:true})

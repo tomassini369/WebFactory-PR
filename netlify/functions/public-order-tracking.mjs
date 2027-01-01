@@ -112,3 +112,4 @@ export function createPublicOrderTrackingHandler({ getStore = clientCommerceStor
 }
 
 export default createPublicOrderTrackingHandler();
+export const config={rateLimit:{windowLimit:180,windowSize:60,aggregateBy:['ip']}};

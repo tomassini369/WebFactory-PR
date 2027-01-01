@@ -1,3 +1,4 @@
+import {noteFailure} from '../lib/error-alerts.mjs';
 import crypto from "node:crypto";
 import { assertSameOrigin } from "../lib/client-auth.mjs";
 import { clientCommerceStore, clientOAuthStore, commerceKey } from "../lib/client-store.mjs";
@@ -28,6 +29,7 @@ export default async (req) => {
     await clientOAuthStore().setJSON(storageKey,{...session,encrypted:null,completedAt:new Date().toISOString()});
     return Response.json({ ok: true, paid: true, referenceNumber, receiptId: settled.receiptId }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (Number(error?.status || 500) >= 500) noteFailure(error?.status);
     return Response.json({ ok: false, message: error?.status ? error.message : "ATH verification could not be completed. Try again or contact the business." }, { status: error?.status || 500, headers: { "Cache-Control": "no-store" } });
   }
 };

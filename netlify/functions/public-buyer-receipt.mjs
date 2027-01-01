@@ -15,3 +15,4 @@ export default async req => {
     return Response.json({ ok: false, message: error.status === 404 ? 'Receipt link is invalid or expired.' : 'Receipt is temporarily unavailable.' }, { status: error.status || 503, headers });
   }
 };
+export const config={rateLimit:{windowLimit:60,windowSize:60,aggregateBy:['ip']}};

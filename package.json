@@ -63,7 +63,7 @@
     "@vitejs/plugin-react": "6.1.1",
     "playwright": "^1.62.1",
     "typescript": "^5.9.2",
-    "vite": "8.3.5"
+    "vite": "8.4.6"
   },
   "optionalDependencies": {
     "@ffmpeg-installer/linux-x64": "^4.1.0"

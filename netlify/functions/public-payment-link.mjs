@@ -29,3 +29,4 @@ export default async (req) => {
     return Response.json({ ok: false, message: error?.message || "Payment link is unavailable." }, { status: Number(error?.status || 500), headers: { "Cache-Control": "no-store" } });
   }
 };
+export const config={rateLimit:{windowLimit:60,windowSize:60,aggregateBy:['ip']}};

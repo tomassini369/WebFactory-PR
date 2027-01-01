@@ -1,3 +1,4 @@
+import {noteFailure} from './error-alerts.mjs';
 import {withBookingLock} from './booking-lock.mjs';
 import {clientCommerceStore} from './client-store.mjs';
 import {stripeClient} from './reserved-stripe-checkout.mjs';
@@ -25,6 +26,7 @@ export async function confirmStripeCheckout(record,{store,client,finalize=settle
   return true;
  }catch(error){
   // The sale stays pending and the page keeps waiting; a notice being handled right now holds the lock (409).
+  if(error?.status!==409)noteFailure(500,{name:'checkout-confirmation'});
   if(error?.status!==409)console.error('checkout-confirmation',{reason:error?.message==='mismatch'?'mismatch':'unavailable',status:Number(error?.statusCode||error?.status)||500});
   return error?.status===409;
  }
