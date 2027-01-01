@@ -44,20 +44,20 @@ html body #root .wf-variant-editor .wf-variant-value button { min-width: 44px; m
 @media (max-width: 760px) { .wf-variant-rows > li { grid-template-columns: repeat(2, minmax(0, 1fr)) } .wf-variant-rows > li > strong { grid-column: 1 } }
 
 /* Extras of an item: a list with what each one adds. */
-.wf-modifiers { display: grid; gap: 20px; margin-block: 16px }
-.wf-modifier-group { min-width: 0; margin: 0; padding: 0; border: 0 }
-.wf-modifier-group legend { float: left; width: 100%; padding: 0; font-size: 16px; font-weight: 700; line-height: 1.25; color: inherit; overflow-wrap: anywhere }
-.wf-modifier-group > small { display: block; clear: both; margin-bottom: 4px; font-size: 13px; color: inherit; opacity: .78 }
-.wf-modifier-group > small[data-needed] { font-weight: 700; opacity: 1 }
+.wf-modifiers { display: grid; gap: 10px; margin-block: 16px }
+.wf-modifier-group { min-width: 0 }
+.wf-modifier-group strong, .wf-modifier-head strong { display: block; font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere }
+.wf-modifier-group small, .wf-modifier-head small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; letter-spacing: normal; color: inherit; opacity: .8; overflow-wrap: anywhere }
+.wf-modifier-group small[data-needed] { font-weight: 700; opacity: 1 }
+.wf-modifier-group > div { padding: 2px 0 6px }
+:is(.wf-modifier-group, .wf-modifier-editor) button > svg { flex: none; width: 20px; height: 20px }
 html body #root .wf-modifiers .wf-modifier-group button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 2px; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); font: 500 16px/1.3 inherit; font-family: inherit; text-align: left; color: inherit; cursor: pointer }
-html body #root .wf-modifiers .wf-modifier-group button:last-child { border-bottom: 0 }
+html body #root .wf-modifiers .wf-modifier-group > div button:last-child { border-bottom: 0 }
 .wf-modifier-group button > span { flex: 1; min-width: 0; overflow-wrap: anywhere }
 .wf-modifier-group button > b { flex: none; font-variant-numeric: tabular-nums }
-.wf-modifier-group button > i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 7px }
-.wf-modifier-group button[data-single] > i { border-radius: 50% }
-.wf-modifier-group button[aria-checked=true] > i { border-color: currentColor }
-.wf-modifier-group button[aria-checked=true] > i::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--wf-tick, currentColor); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) }
-.wf-variant-sheet .wf-modifier-group button[aria-checked=true] > i { border-color: var(--pos-brand, var(--kiosk-brand, #285fa6)); background: var(--pos-brand, var(--kiosk-brand, #285fa6)); --wf-tick: var(--pos-brand-ink, var(--kiosk-brand-ink, #fff)) }
+.wf-modifier-group button > i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 50% }
+.wf-modifier-group button[aria-checked=true] > i { --wf-fill: var(--pos-brand, var(--kiosk-brand, var(--template-accent, #285fa6))); --wf-tick: var(--pos-brand-ink, var(--kiosk-brand-ink, var(--template-button-ink, #fff))); border-color: var(--wf-fill); background: var(--wf-fill) }
+.wf-modifier-group button[aria-checked=true] > i::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--wf-tick); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) }
 html body #root .wf-modifiers .wf-modifier-group button:disabled { opacity: .45; cursor: not-allowed }
 html body #root .wf-modifiers .wf-modifier-group button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 6px }
 .wf-modifier-rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none }
@@ -68,6 +68,11 @@ html body #root .wf-modifier-editor .wf-modifier-rows button { width: 44px; min-
 .wf-modifier-add label { flex: 0 1 260px; min-width: 0 }
 @media (max-width: 760px) { .wf-modifier-rows > li { grid-template-columns: minmax(0, 1fr) 44px; padding-bottom: 12px; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent) } .wf-modifier-rows > li > label:first-child { grid-column: 1 / -1 } .wf-modifier-rows > li > label:nth-child(3) { grid-column: 1; grid-row: 3 } .wf-modifier-rows > li > button { grid-column: 2; grid-row: 3 } .wf-modifier-rows > li > label:nth-child(2) { grid-column: 1 / -1 } }
 .wf-modifiers { width: 100% }
-html body #root .wf-variant-sheet .wf-modifiers .wf-modifier-group button { margin: 8px 0 0; padding: 8px 14px; border: 1px solid color-mix(in srgb, currentColor 34%, transparent); border-radius: 14px }
-html body #root .wf-variant-sheet .wf-modifier-group > small { letter-spacing: normal }
-html body #root .wf-modifier-editor .wf-variant-field { display: grid; grid-template-columns: minmax(0, 1fr) }
+html body #root .wf-modifiers .wf-modifier-group > button { min-height: 60px; padding: 8px 14px; border: 1px solid color-mix(in srgb, currentColor 34%, transparent); border-radius: 14px }
+html body #root .wf-variant-sheet .wf-modifiers .wf-modifier-group button { margin: 0; padding: 8px 14px; border-radius: 14px }
+html body #root .wf-variant-sheet .wf-modifiers .wf-modifier-group > div button { width: calc(100% - 18px); margin: 8px 0 0 18px }
+html body #root .wf-variant-sheet .wf-modifier-group small:not([data-needed]) { font-weight: 400 !important; letter-spacing: normal !important }
+html body #root .wf-modifier-editor .wf-variant-field { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; border: 0 }
+html body #root .wf-modifier-editor .wf-modifier-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; color: inherit; cursor: pointer }
+html body #root .wf-modifier-editor .wf-modifier-head:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 6px }
+.wf-modifier-head > span { flex: 1; min-width: 0 }

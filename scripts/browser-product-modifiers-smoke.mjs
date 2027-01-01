@@ -44,6 +44,13 @@ try {
   })
   const open=async url=>{const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>void dialog.accept());await page.goto(url);return page}
 
+  // Every mark looks the same: round and filled, whether one or several can be chosen.
+  const marks=async box=>assert.deepEqual(await box.locator('.wf-modifiers button>i').evaluateAll(all=>all.filter(mark=>{const style=getComputedStyle(mark);return style.borderRadius!=='50%'||(mark.parentElement.ariaChecked==='true')===(style.backgroundColor==='rgba(0, 0, 0, 0)')}).length),0)
+
+  // Every group is a closed drop-down. One choice closes it and stays in sight; several keep it open.
+  const choose=async(box,title,names)=>{const group=box.locator('.wf-modifier-group').filter({has:page(box).locator('strong',{hasText:title})}),head=group.locator('[data-modifier-toggle]');if(await head.getAttribute('aria-expanded')==='false')await head.click();for(const name of names){await group.locator('div>button').filter({hasText:name}).click()}await group.getByText(names.join(', '),{exact:true}).first().waitFor();if(await head.getAttribute('aria-expanded')==='true')assert.equal(await head.locator('.lucide-chevron-up').count(),1,'The arrow shows the group is open');return head}
+  const page=box=>box.page(),closed=async box=>assert.equal(await box.locator('.wf-modifiers [aria-expanded=true]').count(),0,'Groups start closed'),side=t('Acompañante','Side')
+
   // Portal: a required side, then paid extras, copied to another plate.
   const portal=await open(`${origin}/client-admin`);await portal.locator('.gd-client-dashboard').waitFor();await selectPortalSection(portal,t('Productos y servicios','Products and services'))
   const card=portal.locator('[data-page-item=plate]'),editor=card.locator('.wf-modifier-editor'),group=index=>editor.locator('[data-modifier-group]').nth(index)
@@ -53,9 +60,9 @@ try {
   await group(0).locator('select').selectOption('1');await group(0).getByLabel(t('Obligatorio','Required')).check()
   await editor.locator('[data-modifiers-add]').click();await group(1).locator('input').first().fill('Extras');await fill(1,0,t('Queso','Cheese'),'1.50');await more(1);await fill(1,1,t('Sin cebolla','No onion'));await more(1);await fill(1,2,t('Huevo','Egg'),'1')
   await group(1).getByLabel(t('Disponible · Huevo','Available · Egg')).uncheck()
-  await fits(portal,'Portal');await editor.evaluate(node=>node.scrollIntoView({block:'start'}));await shot(portal,'portal')
+  assert.equal(await editor.locator('.wf-modifier-head[aria-expanded=true]').count(),1,'Only one group is open');await fits(portal,'Portal');await editor.evaluate(node=>node.scrollIntoView({block:'start'}));await shot(portal,'portal')
   const second=portal.locator('[data-page-item=rice] .wf-modifier-editor');await second.locator('.wf-modifier-add select').selectOption({label:t('Bistec','Steak')});assert.equal(await second.locator('[data-modifier-group]').count(),2)
-  await second.getByRole('button',{name:t('Quitar grupo','Remove group')}).first().click();assert.equal(await second.locator('[data-modifier-group]').count(),1)
+  assert.equal(await second.locator('.wf-modifier-head[aria-expanded=true]').count(),0);await second.locator('.wf-modifier-head').first().click();await second.getByRole('button',{name:t('Quitar grupo','Remove group')}).first().click();assert.equal(await second.locator('[data-modifier-group]').count(),1)
   await portal.locator('[data-training=catalog-save] button').click();for(const start=Date.now();!saves&&Date.now()-start<10000;)await portal.waitForTimeout(50)
   assert.equal(saves,1);const plate=site.catalog[1],id=(at,index)=>plate.modifiers[at].options[index].id
   assert.deepEqual(plate.modifiers.map(entry=>[entry.min,entry.max,entry.options.map(option=>option.price)]),[[1,1,[0,3]],[0,0,[1.5,0,1]]]);assert.equal(site.catalog[2].modifiers.length,1);assert.notEqual(site.catalog[2].modifiers[0].id,plate.modifiers[1].id)
@@ -65,18 +72,18 @@ try {
   const store=await open(`${origin}/sites/variants-fixture`);await store.locator('.template-hero').waitFor()
   const openPlate=async()=>{const catalog=store.locator('.template-catalog-modal');if(!await catalog.isVisible())await store.locator('.template-hero-actions .template-glass').click();await catalog.locator('.template-catalog-card').filter({hasText:t('Bistec','Steak')}).locator('.template-solid').click();await detail.waitFor()}
   const detail=store.locator('.template-detail-modal'),buy=detail.locator('.template-detail-actions .template-solid'),checkout=store.locator('.wf-universal-checkout')
-  await openPlate();assert(await buy.isDisabled());assert.match(await buy.innerText(),new RegExp(t('Acompañante','Side')));assert.equal(await detail.getByRole('checkbox',{name:t('Huevo','Egg')}).count(),0,'An unavailable extra is not offered')
-  await detail.getByRole('radio',{name:t('Arroz','Rice')}).click();await detail.getByRole('radio',{name:/Mofongo/}).click();assert.equal(await detail.locator('[role=radio][aria-checked=true]').count(),1)
-  await detail.getByRole('checkbox',{name:new RegExp(t('Queso','Cheese'))}).click();await detail.getByText('$16.50',{exact:true}).waitFor();await fits(store,'Store');await shot(store,'pagina');await buy.click()
+  await openPlate();await closed(detail);await shot(store,'pagina-cerrada');assert(await buy.isDisabled());assert.match(await buy.innerText(),new RegExp(t('Acompañante','Side')));
+  const head=await choose(detail,side,[t('Arroz','Rice')]);await closed(detail);assert(await head.evaluate(node=>node===document.activeElement),'The keyboard stays on the group');await head.click();assert.equal(await detail.locator('[role=radio][aria-checked=true]').count(),1);await choose(detail,side,['Mofongo'])
+  await choose(detail,'Extras',[t('Queso','Cheese')]);assert.equal(await detail.getByRole('checkbox',{name:t('Huevo','Egg')}).count(),0,'An unavailable extra is not offered');await detail.getByText('$16.50',{exact:true}).waitFor();await marks(detail);await fits(store,'Store');await shot(store,'pagina');await buy.click()
   await checkout.getByText('$16.50').first().waitFor();await checkout.getByText(t('Mofongo, Queso','Mofongo, Cheese')).waitFor();await shot(store,'carrito')
-  await store.locator('.wf-checkout-close,.wf-universal-checkout header button').first().click();await openPlate();await detail.getByRole('radio',{name:t('Arroz','Rice')}).click();await buy.click();await checkout.locator('.cs-cart-line').nth(1).waitFor()
+  await store.locator('.wf-checkout-close,.wf-universal-checkout header button').first().click();await openPlate();await closed(detail);await choose(detail,side,[t('Arroz','Rice')]);await buy.click();await checkout.locator('.cs-cart-line').nth(1).waitFor()
   await checkout.getByText('$28.50').first().waitFor();await checkout.locator('.cs-cart-remove').nth(1).click();await checkout.getByRole('button',{name:t('Deshacer','Undo')}).click();assert.equal(await checkout.locator('.cs-cart-line').count(),2)
 
   // Counter: stock is shared by both versions and the sale sends the choices.
   await portal.bringToFront();await selectPortalSection(portal,'POS');const tile=portal.locator('#pos-screen .pos-product').filter({hasText:t('Bistec','Steak')});await tile.waitFor()
-  const sheet=portal.locator('.wf-variant-sheet'),put=sheet.locator('.wf-variant-add');await tile.click();await sheet.waitFor();assert(await put.isDisabled());await sheet.getByRole('radio',{name:/Mofongo/}).click();await sheet.getByRole('checkbox',{name:new RegExp(t('Queso','Cheese'))}).click();await sheet.getByText('$16.50',{exact:true}).waitFor()
-  await fits(portal,'POS');await shot(portal,'pos');await put.click();await sheet.waitFor({state:'detached'})
-  for(let n=0;n<3;n++){await tile.click();await sheet.getByRole('radio',{name:t('Arroz','Rice')}).click();await put.click();await sheet.waitFor({state:'detached'})}
+  const sheet=portal.locator('.wf-variant-sheet'),put=sheet.locator('.wf-variant-add');await tile.click();await sheet.waitFor();assert(await put.isDisabled());await closed(sheet);await choose(sheet,side,['Mofongo']);await choose(sheet,'Extras',[t('Queso','Cheese')]);await sheet.getByText('$16.50',{exact:true}).waitFor()
+  await marks(sheet);await fits(portal,'POS');await shot(portal,'pos');await put.click();await sheet.waitFor({state:'detached'})
+  for(let n=0;n<3;n++){await tile.click();await choose(sheet,side,[t('Arroz','Rice')]);await put.click();await sheet.waitFor({state:'detached'})}
   assert(await tile.isDisabled(),'Four in stock, four in the sale');if(width<1000)await portal.locator('.pos-views [data-view=sale]').click()
   const rows=portal.locator('.pos-order-lines article');assert.equal(await rows.count(),2);await rows.filter({hasText:t('Bistec (Mofongo, Queso)','Steak (Mofongo, Cheese)')}).getByText('$16.50').waitFor();const rice=rows.filter({hasText:t('(Arroz)','(Rice)')});assert(await rice.getByRole('button',{name:t('Sumar','Increase')}).isDisabled());await rice.getByRole('button',{name:t('Restar','Decrease')}).click();await shot(portal,'pos-venta')
   await portal.locator('[data-training=pos-pay]').click();for(const start=Date.now();!sales.length&&Date.now()-start<10000;)await portal.waitForTimeout(50)
@@ -86,7 +93,7 @@ try {
   kiosk.setMode('in_person');kiosk.site.catalog=[...kiosk.site.catalog,plate];await kiosk.admin('configure',{enabled:true})
   const {pairUrl}=await (await kiosk.admin('create',{locationId:'branch'})).json(),screen=await open(pairUrl);await screen.getByRole('button',{name:t('Vincular este kiosco','Pair this kiosk')}).click()
   const item=screen.locator('.kiosk-product').filter({hasText:t('Bistec','Steak')}),choice=screen.locator('.wf-variant-sheet');await item.first().waitFor({state:'attached'});await screen.getByRole('searchbox').fill(t('Bistec','Steak'))
-  const order=async(names)=>{await item.locator('.kiosk-add').click();await choice.waitFor();for(const name of names)await choice.getByText(name,{exact:true}).click();if(names.length>1){await fits(screen,'Kiosk');await shot(screen,'kiosco')}await choice.locator('.wf-variant-add').click();await choice.waitFor({state:'detached'})}
+  const order=async(names)=>{await item.locator('.kiosk-add').click();await choice.waitFor();await choose(choice,side,names.slice(0,1));if(names[1])await choose(choice,'Extras',names.slice(1));if(names.length>1){await marks(choice);await fits(screen,'Kiosk');await shot(screen,'kiosco')}await choice.locator('.wf-variant-add').click();await choice.waitFor({state:'detached'})}
   await order([t('Arroz','Rice')]);await order(['Mofongo',t('Queso','Cheese')]);await kioskStep(screen,'order');const lines=screen.locator('.kiosk-cart li');assert.equal(await lines.count(),2);await lines.filter({hasText:t('Bistec (Mofongo, Queso)','Steak (Mofongo, Cheese)')}).getByText('$16.50').waitFor();await shot(screen,'kiosco-orden')
   await kioskStep(screen,'pay');await screen.getByLabel(t('Nombre','Name'),{exact:true}).fill('Fixture');await screen.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');await screen.getByRole('button',{name:t('Enviar orden · pagar presencialmente','Place order · pay in person')}).click()
   const result=screen.locator('.kiosk-result');await result.getByText(t('1× Bistec (Mofongo, Queso)','1× Steak (Mofongo, Cheese)')).waitFor();await result.getByText('$16.50').first().waitFor()

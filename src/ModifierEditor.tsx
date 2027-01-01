@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {ChevronDown,ChevronUp} from 'lucide-react'
 import {NumberField} from './DefaultFields'
 import {CHOICE_LIMIT,GROUP_LIMIT,modifierName,type ModifierGroup,type ModifierOption} from '../shared/modifiers.mjs'
 import './variant-picker.css'
@@ -7,7 +8,7 @@ const newId=(kind:string)=>kind+'_'+crypto.randomUUID().replace(/-/g,'').slice(0
 /** Extras of one product, such as "Choose your side" or "Add cheese +$1". */
 export function ModifierEditor({groups=[],others,lang,busy,onChange}:{groups?:ModifierGroup[];others:{key:string;name:string;groups:ModifierGroup[]}[];lang:'es'|'en';busy:boolean;onChange:(groups:ModifierGroup[])=>void}){
  const es=lang==='es',t=(a:string,b:string)=>es?a:b,field=es?'nameEs':'nameEn' as const
- const [error,setError]=useState('')
+ const [error,setError]=useState(''),[open,setOpen]=useState('')
  const other=(row:{nameEn?:string;nameEs?:string})=>(es?row.nameEn:row.nameEs)||''
  const change=(id:string,patch:Partial<ModifierGroup>)=>onChange(groups.map(group=>{
   if(group.id!==id)return group
@@ -25,7 +26,8 @@ export function ModifierEditor({groups=[],others,lang,busy,onChange}:{groups?:Mo
   <strong>{t('Extras y opciones','Extras and choices')}{groups.length?` · ${groups.length}`:''}</strong>
   {!groups.length&&<p>{t('Para que el cliente escoja acompañantes, añada extras con costo o quite ingredientes.','So customers can choose sides, add paid extras or leave ingredients out.')}</p>}
   {groups.map((group,index)=><fieldset key={group.id} className="wf-variant-field" data-modifier-group={group.id} disabled={busy}>
-   <div><label>{t('Nombre del grupo','Group name')}<input maxLength={40} value={group[field]||''} placeholder={other(group)||t('Escoge tu acompañante','Choose your side')} onChange={event=>change(group.id,{[field]:event.target.value})}/></label>
+   <button type="button" className="wf-modifier-head" aria-expanded={open===group.id} onClick={()=>setOpen(open===group.id?'':group.id)}><span><strong>{modifierName(group,lang)||t('Grupo nuevo','New group')}</strong><small>{[t(`${group.options.length} ${group.options.length===1?'opción':'opciones'}`,`${group.options.length} ${group.options.length===1?'option':'options'}`),group.min>0?t('obligatorio','required'):t('opcional','optional')].join(' · ')}</small></span>{open===group.id?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}</button>
+   {open===group.id&&<><div><label>{t('Nombre del grupo','Group name')}<input maxLength={40} value={group[field]||''} placeholder={other(group)||t('Escoge tu acompañante','Choose your side')} onChange={event=>change(group.id,{[field]:event.target.value})}/></label>
     <label>{t('El cliente puede escoger','Customers can choose')}<select value={group.max} onChange={event=>change(group.id,{max:Number(event.target.value),min:Math.min(group.min,1)})}><option value={0}>{t('Las que quiera','Any number')}</option>{group.options.map((_,at)=><option key={at} value={at+1}>{at?t(`Hasta ${at+1}`,`Up to ${at+1}`):t('Solo una','Only one')}</option>)}</select></label>
     <label className="check"><input type="checkbox" checked={group.min>0} onChange={event=>change(group.id,{min:event.target.checked?1:0})}/> {t('Obligatorio','Required')}</label></div>
    <ul className="wf-modifier-rows">{group.options.map(row=>{const name=modifierName(row,lang)||t('opción nueva','new option');return <li key={row.id}>
@@ -35,10 +37,10 @@ export function ModifierEditor({groups=[],others,lang,busy,onChange}:{groups?:Mo
     {group.options.length>1&&<button type="button" aria-label={t(`Quitar ${name}`,`Remove ${name}`)} onClick={()=>change(group.id,{options:group.options.filter(entry=>entry.id!==row.id)})}>×</button>}
    </li>})}</ul>
    <div><button type="button" disabled={group.options.length>=CHOICE_LIMIT} onClick={()=>change(group.id,{options:[...group.options,blank()]})}>{t('+ Otra opción','+ Another option')}</button>
-    <button type="button" onClick={()=>{if(window.confirm(t(`¿Quitar el grupo ${modifierName(group,lang)||index+1}?`,`Remove the group ${modifierName(group,lang)||index+1}?`)))onChange(groups.filter(entry=>entry.id!==group.id))}}>{t('Quitar grupo','Remove group')}</button></div>
+    <button type="button" onClick={()=>{if(window.confirm(t(`¿Quitar el grupo ${modifierName(group,lang)||index+1}?`,`Remove the group ${modifierName(group,lang)||index+1}?`)))onChange(groups.filter(entry=>entry.id!==group.id))}}>{t('Quitar grupo','Remove group')}</button></div></>}
   </fieldset>)}
   {error&&<p role="alert">{error}</p>}
-  {groups.length<GROUP_LIMIT&&<div className="wf-modifier-add"><button type="button" disabled={busy} data-modifiers-add onClick={()=>{setError('');onChange([...groups,{id:newId('grp'),nameEn:'',nameEs:'',min:0,max:0,options:[blank()]}])}}>{groups.length?t('+ Otro grupo','+ Another group'):t('+ Añadir extras u opciones','+ Add extras or choices')}</button>
+  {groups.length<GROUP_LIMIT&&<div className="wf-modifier-add"><button type="button" disabled={busy} data-modifiers-add onClick={()=>{const id=newId('grp');setError('');setOpen(id);onChange([...groups,{id,nameEn:'',nameEs:'',min:0,max:0,options:[blank()]}])}}>{groups.length?t('+ Otro grupo','+ Another group'):t('+ Añadir extras u opciones','+ Add extras or choices')}</button>
    {others.length>0&&<label>{t('Copiar de otro producto','Copy from another product')}<select value="" disabled={busy} onChange={event=>copy(event.target.value)}><option value="">{t('Elegir…','Choose…')}</option>{others.map(row=><option key={row.key} value={row.key}>{row.name}</option>)}</select></label>}</div>}
  </div>
 }

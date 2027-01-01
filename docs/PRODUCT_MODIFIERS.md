@@ -24,7 +24,7 @@ A saved line has the full `name` ("Steak (Mofongo, Cheese)") and `unitAmount` wi
 ## Where it shows
 
 - Portal, Products and services: create, price, require, limit, hide, or copy from another product.
-- Business page, POS and kiosk: the card opens the choices. Nothing is added while a required one is missing.
+- Business page, POS and kiosk: the card opens the choices, one closed drop-down per group that shows what was chosen. Nothing is added while a required one is missing.
 - Customer screen, kitchen, receipts, order tracking and payment pages: the choices follow the product name.
 - ChatGPT: `wf_export_catalog` in JSON lists them and `record_pos_sale` accepts them. They are edited in the portal.
 
