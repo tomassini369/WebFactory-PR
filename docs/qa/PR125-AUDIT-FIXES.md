@@ -111,7 +111,9 @@ The failed run is retained, not relabeled as a clean pass.
 
 `RouteErrorBoundary` now preserves the diagnostic in console and renders an
 ES/EN error with a deliberate retry action, using the existing loading styles.
-There are no automatic retries. On a user retry, at most four failed same-origin
+There are no automatic retries of a failed file. If a newer version was published after
+the page opened (the entry script of the current HTML is another one), the old files are
+gone, so the page reloads by itself, once per version. On a user retry, at most four failed same-origin
 `/assets/*.js` or `*.css` resources are refreshed with GET/cache reload and a
 10-second shared timeout, then the page reloads without changing route/query/hash.
 No authentication submission, payment or business write is repeated by this code.
