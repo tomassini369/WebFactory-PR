@@ -1,3 +1,4 @@
+import {tableCount} from '../../shared/tables.mjs';
 import { placedPoint } from '../../shared/public-business-point.mjs';
 import {withoutStorefront} from '../../shared/service-mode.mjs'
 import {storefrontFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
@@ -243,7 +244,7 @@ export function publicClientSite(site) {
       locationIds: member.locationIds || [],
     })),
     hours: site.hours || {},
-    settings: {...(Object.values(storefrontFulfillmentSettings(site)).some(Boolean)?{fulfillment:storefrontFulfillmentSettings(site)}:{}),locale: site.settings?.locale==='es'?'es':'en',timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
+    settings: {...(Object.values(storefrontFulfillmentSettings(site)).some(Boolean)?{fulfillment:storefrontFulfillmentSettings(site)}:{}),...(tableCount(site)?{tables:{enabled:true,count:tableCount(site)}}:{}),locale: site.settings?.locale==='es'?'es':'en',timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
     paymentRules: {
       bookingWithoutPayment: basic,
       methods: basic ? {} : site.paymentRules?.methods || {},

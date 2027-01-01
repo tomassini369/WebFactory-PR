@@ -166,3 +166,5 @@ html body #root #pos-screen .pos-remote[data-open=false] {
   html body #root #pos-screen .pos-alerts { display: flex; flex-wrap: wrap; align-items: center }
 }
 @media print { html body #root #pos-screen { position: static !important } }
+html body #root #pos-screen .pos-table { width: auto; max-width: 60%; min-height: 44px; margin: 0; font-size: 16px; font-weight: 600 }
+html body #root #pos-screen .pos-order-heading:has(.pos-table) { padding-bottom: 8px }

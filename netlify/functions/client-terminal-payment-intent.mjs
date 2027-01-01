@@ -1,3 +1,4 @@
+import {orderTable} from '../../shared/tables.mjs';
 import {hasRepeatedLine,pricedLine,unitsOf} from '../../shared/modifiers.mjs';
 import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
@@ -20,6 +21,7 @@ export function createTerminalPaymentIntentHandler({ authorize = requireSiteCapa
     assertPosLocation(site,membership,payload);
     requirePosAdjustments(membership,payload);
     const employeeId=saleProfessional(site,membership,payload);
+    const tableNumber=orderTable(site,payload.tableNumber);
     await requireCashierPos(site.siteId,getStore());
     const requested=Array.isArray(payload.items)?payload.items.slice(0,50):[];
     if(!requested.length)throw Object.assign(new Error("Add at least one item to the sale."),{status:400});
@@ -72,7 +74,7 @@ export function createTerminalPaymentIntentHandler({ authorize = requireSiteCapa
       items:items.map(({taxable,taxRateOverride,...item})=>item),
       subtotal,discounts:discount,tax,tip,amountTotal:total,currency:"usd",
       paymentStatus:"pending",status:"payment_pending",createdAt:now,updatedAt:now,
-      ...saleDiscount.record,...(employeeId?{employeeId}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
+      ...saleDiscount.record,...(employeeId?{employeeId}:{}),...(tableNumber?{tableNumber}:{}),createdById:user.id,locationId:cleanText(payload.locationId,120),createdBy:cleanText(user.email||user.id,320),stripeAccountId:accountId,
     };
     await saleDiscount.hold({subtotal,customer,transactionId});
     const {intent}=await createReservedTerminalIntent(record,{requestUrl:req.url});

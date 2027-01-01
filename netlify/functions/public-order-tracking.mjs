@@ -105,7 +105,7 @@ export function createPublicOrderTrackingHandler({ getStore = clientCommerceStor
       ...(publicStorefrontFulfillment(record)?{fulfillment:publicStorefrontFulfillment(record)}:{}),
       kind: record.kind, items: (record.items || []).map(({ name, quantity }) => ({ name, quantity })),
       status: record.status, paymentStatus: record.paymentStatus, kitchenStatus: record.kitchenStatus || "",
-      queueNumber: record.queueNumber || "", turnNumber, locationName: record.locationName || "",
+      queueNumber: record.queueNumber || "", turnNumber, locationName: record.locationName || "", ...(record.tableNumber ? { tableNumber: record.tableNumber } : {}),
       updatedAt: record.updatedAt || record.createdAt, paidAt: record.paidAt || "",
     } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   };

@@ -1,3 +1,4 @@
+import {normalizeTables} from '../../shared/tables.mjs';
 import {cleanModifiers} from '../../shared/modifiers.mjs';
 import {ROW_LIMIT,checkCatalogSize,cleanVariant,withVariantName} from '../../shared/variants.mjs';
 import {normalizeKitchenRouting} from '../../shared/kitchen-stations.mjs'
@@ -282,6 +283,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
     if (section === "settings") value = {
       ...site.settings,
       ...(payload.value?.fulfillment!==undefined?{fulfillment:normalizeFulfillmentSettings(site,payload.value.fulfillment)}:{}),
+      ...(payload.value?.tables!==undefined?{tables:normalizeTables(payload.value.tables)}:{}),
       bookingPolicy: normalizeBookingPolicy(payload.value?.bookingPolicy || {}, site.settings?.bookingPolicy),
       waitlistEnabled: typeof payload.value?.waitlistEnabled==='boolean'?payload.value.waitlistEnabled:site.settings?.waitlistEnabled===true,
       bookingApproval: payload.value?.bookingApproval ?? site.settings?.bookingApproval ?? 'automatic',

@@ -10,6 +10,7 @@ export function renderCommerceEmail(site, record, {audience = 'customer', receip
   const payment = record.paymentStatus === 'due' ? (es ? 'Pago pendiente en el negocio' : 'Payment due at the business') : record.paymentStatus === 'paid_in_person' || record.paymentMethod === 'manual_ath' ? (es ? 'Pago registrado por el negocio' : 'Payment recorded by the business') : record.paymentStatus === 'paid' ? (es ? 'Pago confirmado' : 'Payment confirmed') : receipt ? (es ? 'Recibo registrado por el negocio' : 'Receipt recorded by the business') : (es ? 'Consulta el estado del pago con el negocio' : 'Contact the business for payment status');
   const fields = [[es ? 'Confirmación' : 'Confirmation',record.transactionId],...(receipt ? [[es ? 'Recibo' : 'Receipt',record.receiptId]] : []),
     ...(audience === 'business' ? [[es ? 'Cliente' : 'Customer',record.customer?.name],['Email',record.customer?.email],[es ? 'Teléfono' : 'Phone',record.customer?.phone]] : []),
+    ...(record.tableNumber ? [[es ? 'Mesa' : 'Table',String(record.tableNumber)]] : []),
     ...(record.items || []).map(item => [`${item.name} × ${item.quantity}`,money(receipt ? item.amount : Number(item.unitAmount || 0) * Number(item.quantity || 0),es)]),
     ...(receipt && record.tax ? [['IVU',money(record.tax,es)]] : []),
     [es ? 'Total' : 'Total',money(receipt ? record.total : record.amountTotal,es)],

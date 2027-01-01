@@ -31,7 +31,7 @@ async function record(store,email,pointer){
 function progress(row){
   const shown=publicStorefrontFulfillment(row),status=shown?.status||(row.queueNumber?row.kitchenStatus||'received':'');
   const steps=byMethod[shown?.method]||kitchen,at=steps.indexOf(status);
-  return at<0?null:{steps,at,method:shown?.method||'pickup',...(shown?.trackingUrl?{trackingUrl:shown.trackingUrl}:{})};
+  return at<0?null:{steps,at,method:shown?.method||'pickup',...(row.tableNumber?{table:row.tableNumber}:{}),...(shown?.trackingUrl?{trackingUrl:shown.trackingUrl}:{})};
 }
 const views=new WeakMap(),view=site=>{if(!views.has(site))views.set(site,publicClientSite(site));return views.get(site)};
 /** One booking, order or waiting-list request as its own customer may see it. */

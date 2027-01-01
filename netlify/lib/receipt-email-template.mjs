@@ -7,7 +7,7 @@ export function renderReceiptBlock(site, receipt, language = receipt.language ||
   const statuses = es ? {paid:'Pagado',paid_in_person:'Pagado presencialmente',refunded:'Reembolsado',partially_refunded:'Reembolso parcial',due:'Pendiente'} : {paid:'Paid',paid_in_person:'Paid in person',refunded:'Refunded',partially_refunded:'Partially refunded',due:'Due'};
   const date = new Date(receipt.createdAt), zone = site.settings?.timezone || 'America/Puerto_Rico';
   const timestamp = Number.isFinite(date.getTime()) ? date.toLocaleString(es ? 'es-PR' : 'en-US',{timeZone:zone}) : '';
-  const fields = [[es ? 'Recibo' : 'Receipt',receipt.receiptId],[es ? 'Transacción' : 'Transaction',receipt.transactionId],[es ? 'Fecha' : 'Date',timestamp],[es ? 'Cliente' : 'Customer',receipt.customer?.name || receipt.customer?.email],
+  const fields = [[es ? 'Recibo' : 'Receipt',receipt.receiptId],[es ? 'Transacción' : 'Transaction',receipt.transactionId],[es ? 'Fecha' : 'Date',timestamp],[es ? 'Cliente' : 'Customer',receipt.customer?.name || receipt.customer?.email],...(receipt.tableNumber ? [[es ? 'Mesa' : 'Table',String(receipt.tableNumber)]] : []),
     ...(receipt.items || []).map(item => [`${item.name} × ${item.quantity}`,money(item.amount)]),
     ...(typeof receipt.subtotal === 'number' ? [[es ? 'Subtotal' : 'Subtotal',money(receipt.subtotal)]] : []),
     ...(typeof receipt.discounts === 'number' ? [[es ? 'Descuentos' : 'Discounts',money(-receipt.discounts)]] : []),

@@ -83,6 +83,7 @@ export function createPracticeRuntime(options) {
    } else if (body.section==='slug') {site.slug=validatePublicSiteSlug(body.value)}
    else if (body.section==='business') site.business={...copy(body.value),logoAssetKey:'',email:'practice@example.invalid'}
    else if (body.section==='paymentRules') site.paymentRules={...copy(body.value),methods:{inPerson:true,stripe:false,ath:false}}
+   else if (body.section==='settings') site.settings={...site.settings,...copy(body.value)}
    else site[body.section]=copy(body.value)
    site.revision++;emit('saved.'+body.section,{site});return {ok:true,site:copy(site)}
   }

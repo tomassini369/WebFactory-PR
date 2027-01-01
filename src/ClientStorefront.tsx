@@ -1,3 +1,5 @@
+import {tableCount,tableName} from '../shared/tables.mjs'
+import {useTableVisit} from './useTableVisit'
 import {VariantPicker} from './VariantPicker'
 import {catalogProducts,priceRange,productKey,productName} from '../shared/variants.mjs'
 import StorefrontCoupon,{useStorefrontCoupon} from './StorefrontCoupon'
@@ -24,7 +26,7 @@ import { BusinessPolicies, CustomerDataNotice } from './BusinessPolicies'
 import {templateAppearance} from './template-appearance'
 import {templateButtonInk} from './templateVisual'
 import {CheckoutFrame,CheckoutSection,CheckoutPaymentChoices} from './CheckoutPresentation'
-import {CalendarDays,ClipboardList,CreditCard,MapPin,ShoppingCart,UserRound} from 'lucide-react'
+import {CalendarDays,ClipboardList,CreditCard,MapPin,ShoppingCart,UserRound,Utensils} from 'lucide-react'
 import {TemplateMusic, TemplateSocialLinks, type PublicMusic} from './TemplateMedia'
 import {businessSocialLinks} from '../shared/social-links.mjs'
 import {siteCanPublishMusic} from '../shared/site-music.mjs'
@@ -84,6 +86,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const [copyStatus,setCopyStatus]=useState('')
   useEffect(()=>{if(!removed)return;const timer=window.setTimeout(()=>setRemoved(null),8000);return()=>window.clearTimeout(timer)},[removed])
   const [selectedLocationId,setSelectedLocationId]=useState('')
+  const [tableVisit,setTableVisit]=useTableVisit(previewSite?'':slug)
   const [booking,setBooking]=useState<{serviceId:string;employeeId:string;date:string;start:string;locationId:string}|null>(null)
   const [dailyAvailability,setDailyAvailability]=useState<{query:string;slots:Array<{start:string;end:string}>}|null>(null)
   const [bookingMonth,setBookingMonth]=useState(()=>currentMonth())
@@ -200,10 +203,13 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const visibleCatalog=useMemo(()=>site?.catalog.filter(item=>item.type==='product'?site.features.products!==false:site.features.services!==false)||[],[site])
   const products=useMemo(()=>catalogProducts(visibleCatalog),[visibleCatalog])
   const cartItems=useMemo(()=>cart.map(line=>({line,item:visibleCatalog.find(x=>x.id===line.id)})).filter(x=>x.item),[cart,visibleCatalog])
-  const fulfillmentMethods: string[]=booking?(site?.settings?.fulfillment?.onsite?['business','onsite']:[]):site?availableOrderMethods(site,{productsOnly:cartItems.every(({item})=>item?.type==='product')}):[]
+  const tables=previewSite?0:tableCount(site),atTable=!booking&&tables>0&&tableVisit!==null,table=atTable&&tableVisit!.table<=tables?tableVisit!.table:0
+  const fulfillmentMethods: string[]=table?[]:booking?(site?.settings?.fulfillment?.onsite?['business','onsite']:[]):site?availableOrderMethods(site,{productsOnly:cartItems.every(({item})=>item?.type==='product')}):[]
   const selectedFulfillment=fulfillmentMethods.includes(deliveryMethod)?deliveryMethod:booking&&fulfillmentMethods.includes('business')?'business':fulfillmentMethods.length===1&&fulfillmentMethods[0]==='pickup'?'pickup':''
   useEffect(()=>{if(!checkoutOpen)setLocationConfirmation(null)},[checkoutOpen])
   const locationKey=JSON.stringify(deliveryAddress),confirmedLocation=locationConfirmation?.key===locationKey?locationConfirmation.value:null
+  // The QR of a table also says which branch it belongs to.
+  useEffect(()=>{const branch=tableVisit?.locationId;if(branch&&site?.business.locations?.some((row:{id:string})=>row.id===branch))setSelectedLocationId(current=>current||branch)},[site?.siteId,tableVisit?.locationId])
   const fulfillmentNeedsAddress=selectedFulfillment==='shipping'||selectedFulfillment==='delivery'||selectedFulfillment==='onsite'
   useEffect(()=>{setLocationConfirmation(null);setDeliveryMethod('');setDeliveryAddress({street:'',unit:'',urbanization:'',municipality:'',postalCode:'',country:'PR'})},[site?.siteId])
   const total=cartItems.reduce((sum,x)=>sum+lineUnitCents(x.item,x.line)/100*x.line.quantity,0)
@@ -319,7 +325,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     setBusy(true);setError('')
     try{
       const couponUse=storeCoupon.coupon&&storeCoupon.cents>0?{couponCode:storeCoupon.coupon.code,couponCents:storeCoupon.cents}:{},unfinished=unfinishedCheckout(unfinishedKey)?{previousTransactionId:unfinishedCheckout(unfinishedKey)}:{}
-      const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang,...couponUse,...unfinished}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,lang,...(storeCoupon.coupon?couponUse:storePoints.payload),...unfinished}
+      const body=booking?{siteId:site.siteId,customer,booking,locationId:booking.locationId,lang,...couponUse,...unfinished}:{siteId:site.siteId,customer,items:cart,locationId:selectedLocationId,...(table?{tableNumber:table}:{}),lang,...(storeCoupon.coupon?couponUse:storePoints.payload),...unfinished}
       const r=await fetch('/.netlify/functions/create-client-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,...(fulfillmentMethods.length?{fulfillment:{method:selectedFulfillment,...(fulfillmentNeedsAddress?{address:deliveryAddress,...((selectedFulfillment==="delivery"||selectedFulfillment==="onsite")&&confirmedLocation?{location:confirmedLocation}:{})}:{})}}:{}),paymentProvider,marketplaceVisit:currentVisit(slug)?.id})})
       const x=await r.json()
       if(!r.ok)throw new Error(x.message)
@@ -390,6 +396,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   return <div data-wf-editing={previewSite && onPageEdit ? true : undefined} className={`template-site client-template template-${site.design?.templateSlug||'custom'} visual-${visualStyle}`} style={styles}>
     {!catalog&&!selectedItem&&!booking&&!checkoutOpen&&returnLink}
     {(receiptStatus||returnedFromCheckout)&&<div className="cs-tracking-banner" role="status">{receiptStatus||(lang==='es'?'Volviste de Stripe. Si sales antes de completar el pago, la orden puede seguir pendiente hasta que venza el enlace.':'You returned from Stripe. If you leave before completing payment, the order may stay pending until the link expires.')}</div>}
+    {table>0&&!trackingUrl&&<div className="cs-tracking-banner cs-table-banner" role="status"><Utensils size={18} aria-hidden="true"/><span>{tableName(table,lang)} · {lang==='es'?'Pide aquí y te lo llevamos.':'Order here and we bring it to you.'}</span></div>}
     {trackingUrl&&<div className="cs-tracking-banner"><span>{lang==='es'?'Sigue el progreso de tu orden.':'Follow the progress of your order.'}</span><a href={trackingUrl}>{lang==='es'?'Ver estado':'View status'} ↗</a><button onClick={copyTracking}>{lang==='es'?'Copiar':'Copy'}</button><span role="status">{copyStatus}</span></div>}
     {buyerReceipt&&<BuyerReceipt receipt={buyerReceipt} trackingUrl={buyerReceipt.demo?undefined:trackingUrl} lang={lang} colors={{primary,secondary:accent}} timeZone={receiptTimeZone||site.settings?.timezone} onClose={()=>setBuyerReceipt(null)}/>}
     <TemplateLayout allowFullscreen={!previewSite} compositionManifest={previewSite&&Object.hasOwn(site.design||{},'composition')?site.design.composition:site.design?.publishedComposition} storefront={previewSite?undefined:{siteId:site.siteId,slug:site.slug}} featured={site.business.carousels?.featured} musicAvailable={musicEligible} aboutUrls={site.business.aboutUrls} onPageEdit={previewSite?onPageEdit:undefined} hideAbout={hidden.includes('about')} config={layoutConfig} ui={layoutUi} language={lang} setLanguage={setLang} startBooking={startLayoutBooking} teamBooking={teamBooking} setCatalogOpen={setCatalog} setCartOpen={open=>{setBooking(null);setCheckoutOpen(open)}} cart={cart} logoUrl={site.business.logoUrl} locationHref={site.features.maps?site.business.mapsUrl||pointMapsUrl(placePoint(site.business))||undefined:undefined} phoneHref={site.features.calls&&site.business.phone?`tel:${site.business.phone}`:undefined} catalogEnabled={site.features.products!==false||site.features.services!==false}
@@ -431,6 +438,9 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
         <form onSubmit={checkout}>
           {locations.length>0&&!booking&&<CheckoutSection title={lang==='es'?'Sucursal':'Location'} icon={MapPin}>
             <label className="cs-location-select"><span className="wf-checkout-sr-only">{lang==='es'?'Selecciona una sucursal':'Choose a location'}</span><select name="location" value={selectedLocationId} onChange={event=>setSelectedLocationId(event.target.value)} required><option value="">—</option>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+          </CheckoutSection>}
+          {atTable&&<CheckoutSection title={lang==='es'?'Tu mesa':'Your table'} icon={Utensils}>
+            <label className="cs-location-select"><span>{table?(lang==='es'?'Te llevamos el pedido aquí':'We bring your order here'):(lang==='es'?'Escoge tu mesa si quieres que te lo lleven':'Choose your table to have it brought to you')}</span><select name="table" value={table} onChange={event=>setTableVisit({...tableVisit!,table:Number(event.target.value)})}><option value={0}>{lang==='es'?'No estoy en una mesa':'I am not at a table'}</option>{Array.from({length:tables},(_,index)=><option key={index} value={index+1}>{tableName(index+1,lang)}</option>)}</select></label>
           </CheckoutSection>}
           {fulfillmentMethods.length>0&&<CheckoutSection title={booking?(lang==='es'?'Lugar del servicio':'Service location'):(lang==='es'?'Modalidad de entrega':'Fulfillment method')} icon={MapPin}>
             <label>{booking?(lang==='es'?'Dónde recibir el servicio':'Where to receive service'):(lang==='es'?'Cómo recibir el pedido':'How to receive your order')}<select required name="fulfillmentMethod" value={selectedFulfillment} onChange={event=>setDeliveryMethod(event.target.value)}><option value="">{lang==='es'?'Selecciona':'Choose'}</option>{fulfillmentMethods.map(method=><option key={method} value={method}>{method==='business'?(lang==='es'?'En el comercio':'At business'):method==='onsite'?(lang==='es'?'Servicio a domicilio':'On-site service'):method==='pickup'?(lang==='es'?'Recogido en el comercio':'Store pickup'):method==='shipping'?(lang==='es'?'Envío por correo':'Shipping'):(lang==='es'?'Entrega directa':'Direct delivery')}</option>)}</select></label>

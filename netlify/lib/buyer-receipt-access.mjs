@@ -47,7 +47,7 @@ export async function settledReceipt(record, siteId, { readSite = getClientSite,
   return { status: 'ready', timeZone: site.settings?.timezone || 'America/Puerto_Rico', receipt: {
     receiptId: receipt.receiptId, transactionId: receipt.transactionId, total: receipt.total, subtotal: receipt.subtotal,
     discounts: receipt.discounts, tax: receipt.tax, tip: receipt.tip, paymentStatus: receipt.paymentStatus,
-    paymentMethod: receipt.paymentMethod, createdAt: receipt.createdAt,
+    paymentMethod: receipt.paymentMethod, createdAt: receipt.createdAt, ...(receipt.tableNumber ? { tableNumber: receipt.tableNumber } : {}),
     items: (receipt.items || []).map(({name, quantity, unitAmount, amount}) => ({name, quantity, unitAmount, amount})),
     customer: { name: '', email: '' }, businessName: business.name || business.nameEs || business.nameEn || '', logoUrl: business.logoUrl || '',
   }};

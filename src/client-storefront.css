@@ -11,3 +11,5 @@
 .cs-location-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.cs-location-grid article{background:#fff;border:1px solid #dbe3ef;border-radius:16px;padding:20px}.cs-location-grid h3{margin:0 0 8px}.cs-location-grid a{color:#245fd3}.cs-tracking-banner{position:sticky;top:0;z-index:20;display:flex;justify-content:center;align-items:center;gap:14px;padding:12px;background:#e9f6ed;color:#143e22}.cs-tracking-banner button{border:0;border-radius:8px;padding:9px 13px;cursor:pointer}.cs-location-select{display:grid;gap:6px;margin:14px 0}
 
 .cs-cart-lines .cs-cart-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}.cs-cart-line>span{overflow-wrap:anywhere}.cs-cart-remove{grid-column:1/-1;justify-self:start;min-height:44px;padding:8px 14px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#b91c1c;cursor:pointer;font-weight:700}.cs-cart-remove:disabled{opacity:.5;cursor:wait}.cs-cart-remove:focus-visible{outline:3px solid #b91c1c;outline-offset:2px}
+
+.cs-table-banner{position:static;gap:8px;font-weight:700}.cs-table-banner svg{flex:none}

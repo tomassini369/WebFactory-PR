@@ -137,6 +137,7 @@ export function createReceiptRecord({ siteId, transaction = {}, now = new Date()
       email: cleanText(transaction.customer?.email, 320).toLowerCase(),
       phone: normalizedPhoneValue(transaction.customer?.phone),
     },
+    ...(Number.isSafeInteger(transaction.tableNumber) ? {tableNumber:transaction.tableNumber} : {}),
     items,
     subtotal,
     discounts,

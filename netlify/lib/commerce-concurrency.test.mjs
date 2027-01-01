@@ -895,3 +895,19 @@ test('an order with extras charges them, lowers one stock, and prints them on th
  assert.equal((await sale(saleRequest([{id:'last-item',quantity:1,modifiers:['cheese']}]))).status,200);assert.equal((await getClientSite('shop')).catalog[0].inventory,0);
  const receipts=[...f.rows.entries()].filter(([key])=>key.includes('/v3/receipts/')).map(([,row])=>row.data.items.map(item=>item.name));assert.deepEqual(receipts.flat().sort(),['Product','Product (Cheese)','Product (Queso, Sin cebolla)']);
 });
+
+test('an order for a table reaches the kitchen from the page and the counter, in any kind of business',async t=>{
+ const f=fixture(t,5);f.site.paymentRules={productPayment:'in_person'};f.site.servicePlan={billingModel:'complimentary'};f.site.settings={tables:{enabled:true,count:6},fulfillment:{pickup:true}};await f.prepare();
+ const {performCheckout}=await import('../functions/create-client-checkout.mjs'),store=clientCommerceStore();
+ const order=extra=>performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',lang:'es',items:[{id:'last-item',quantity:1}],customer:{name:'Fixture',email:'fixture@example.invalid'},...extra})}));
+ assert.equal((await order({tableNumber:7})).status,409);assert.equal((await order({})).status,409,'Without a table the usual method is required');
+ const placed=await order({tableNumber:4});assert.equal(placed.status,200,await placed.clone().text());const id=(await placed.json()).transactionId,read=()=>store.get(commerceKey('shop','orders',id));
+ let record=await read();assert.equal(record.tableNumber,4);assert.equal(record.fulfillment,undefined);assert.equal(record.queueNumber,undefined,'The kitchen waits for the payment');
+ assert.equal((await commerceAdmin(orderAction(id,'mark_paid'))).status,200);record=await read();assert.equal(record.kitchenStatus,'received');assert.match(record.queueNumber,/^Q\d+$/);assert.equal(record.tableNumber,4);
+ const counter=async extra=>sale(new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',items:[{id:'last-item',quantity:1}],paymentMethod:'cash',...extra})}));
+ assert.equal((await counter({tableNumber:9})).status,409);assert.equal((await getClientSite('shop')).catalog[0].inventory,4,'A wrong table sells nothing');
+ assert.equal((await counter({tableNumber:2})).status,200);assert.equal((await counter({})).status,200);
+ const sold=[...f.rows.entries()].filter(([key])=>key.includes('/shop/orders/')).map(([,row])=>row.data).filter(row=>row.source!=='in_person_order');
+ assert.deepEqual(sold.map(row=>[row.tableNumber||0,row.kitchenStatus]).sort(),[[0,undefined],[2,'received']]);
+ const receipts=[...f.rows.entries()].filter(([key])=>key.includes('/v3/receipts/')).map(([,row])=>row.data.tableNumber||0).sort();assert.deepEqual(receipts,[0,2,4]);
+});

@@ -1,3 +1,4 @@
+import {orderTable} from '../../shared/tables.mjs';
 import {hasRepeatedLine,pricedLine,unitsOf} from '../../shared/modifiers.mjs';
 import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
@@ -28,6 +29,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
     if (!['owner','admin'].includes(membership?.role) && membership?.permissions?.collect !== true) throw Object.assign(new Error('Collection permission required / Se requiere permiso de cobro.'),{status:403});
     requirePosAdjustments(membership,payload);
     const employeeId=saleProfessional(site,membership,payload);
+    const tableNumber=orderTable(site,payload.tableNumber);
     await requireCashierPos(site.siteId, getStore());
     return await withBookingLock(clientCommerceStore(), `locks/commerce/${site.siteId}`, async () => {
     site = await getClientSite(site.siteId);
@@ -107,7 +109,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       inventoryProtocol:1,
       posAttemptId:cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,''),
       posAttemptFingerprint:crypto.createHash('sha256').update(JSON.stringify({items:payload.items,customer:payload.customer,discountCents:payload.discountCents,tipCents:payload.tipCents,paymentMethod:payload.paymentMethod,
-        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{}),...(payload.couponCode?{couponCode:payload.couponCode}:{}),...(payload.points?{points:payload.points}:{})})).digest('hex'),
+        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{}),...(payload.couponCode?{couponCode:payload.couponCode}:{}),...(payload.points?{points:payload.points}:{}),...(payload.tableNumber?{tableNumber:payload.tableNumber}:{})})).digest('hex'),
       siteId: site.siteId,
       locationId:cleanText(payload.locationId,120),
       kind: "order",
@@ -129,12 +131,12 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       completedAt: now,
       createdAt: now,
       updatedAt: now,
-      ...saleDiscount.record,...(employeeId?{employeeId}:{}),createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
+      ...saleDiscount.record,...(employeeId?{employeeId}:{}),...(tableNumber?{tableNumber}:{}),createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
     };
 
-    if(site.kitchenRouting?.enabled===true){
+    if(tableNumber||site.kitchenRouting?.enabled===true){
       const ticket=routeKitchenTicket(site,{...record,kitchenStatus:'received',queueNumber:'Q'+Date.parse(now)})
-      if(ticket.kitchenWork)Object.assign(record,ticket)
+      if(tableNumber||ticket.kitchenWork)Object.assign(record,ticket)
     }
 
     await saleDiscount.hold({subtotal,customer,transactionId});

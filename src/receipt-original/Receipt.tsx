@@ -68,6 +68,7 @@ export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico
           <h2 className="receipt-store-title">{receipt.businessName || (es ? "Recibo" : "Receipt")}</h2>
           <div className="receipt-tagline">{receipt.customer?.name || receipt.customer?.email}</div>
           <div className="receipt-meta-info font-mono-sm">{receipt.customer?.name && receipt.customer.email}</div>
+          {receipt.tableNumber && <div className="receipt-tagline">{es ? 'Mesa' : 'Table'} {receipt.tableNumber}</div>}
         </div>
 
         <div className="receipt-divider-stars">* * * * * * * * * * * * * * * *</div>

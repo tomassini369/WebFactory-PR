@@ -1,3 +1,4 @@
+import {goesToKitchen} from '../../shared/tables.mjs';
 import {earnPoints,pointsCustomerId,refundPoints} from '../lib/points.mjs';
 import {assertKitchenReady,updateKitchen,kitchenDay,routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {updateStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
@@ -184,7 +185,7 @@ export function createCommerceAdminHandler({authorizeAccess=requireSiteAccess,au
     } else if (payload.action === "mark_paid" && record.paymentStatus === "due") {
       if (["cancelled", "failed", "refunded", "no_show", "pending_approval"].includes(record.status)) throw Object.assign(new Error("This transaction is no longer active or requires approval."), { status: 409 });
       record = { ...record, paymentStatus: "paid_in_person", status: "confirmed", ...(payload.cash===true?{paymentMethod:"cash",cashConfirmedBy:displayActor(user)}:{}), paidAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-      if (kind === "orders" && /restaurant|food|catering|bakery|cafe|coffee|comida|alimento|panader|cafeter|restaurante/i.test(`${site.business?.category || ""} ${site.business?.name || ""}`)) {
+      if (kind === "orders" && goesToKitchen(/restaurant|food|catering|bakery|cafe|coffee|comida|alimento|panader|cafeter|restaurante/i.test(`${site.business?.category || ""} ${site.business?.name || ""}`), record)) {
         record.kitchenStatus = "received";
         record.queueNumber = `Q${Date.parse(record.paidAt)}`;
         record=routeKitchenTicket(site,record);

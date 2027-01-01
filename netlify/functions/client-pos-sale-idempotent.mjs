@@ -27,7 +27,7 @@ export function createIdempotentPosSaleHandler({ authorize = requireSiteCapabili
     const key=markerKey(site.siteId,saleAttemptId);
     return await withBookingLock(store, `locks/pos-attempt/${site.siteId}/${saleAttemptId}`, async()=>{
     const fingerprint=crypto.createHash("sha256").update(JSON.stringify({items:payload.items,customer:payload.customer,discountCents:payload.discountCents,tipCents:payload.tipCents,paymentMethod:payload.paymentMethod,
-        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{}),...(payload.couponCode?{couponCode:payload.couponCode}:{}),...(payload.points?{points:payload.points}:{})})).digest("hex");
+        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{}),...(payload.couponCode?{couponCode:payload.couponCode}:{}),...(payload.points?{points:payload.points}:{}),...(payload.tableNumber?{tableNumber:payload.tableNumber}:{})})).digest("hex");
     const existing=await store.get(key,{type:"json"});
     if(existing && !['owner','admin'].includes(membership?.role) && existing.actorId !== user.id)throw Object.assign(new Error('Sale attempt belongs to another operator.'),{status:403});
     if(existing?.fingerprint&&existing.fingerprint!==fingerprint)throw Object.assign(new Error("Use a new attempt ID for a changed sale."),{status:409});

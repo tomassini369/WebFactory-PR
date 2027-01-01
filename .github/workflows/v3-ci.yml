@@ -173,6 +173,17 @@ jobs:
             exit 1
           fi
           cat "$log"
+      - name: Check table numbers from settings to kitchen
+        if: matrix.suite == 'core'
+        run: |
+          phase="table-number"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-table-number-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
       - name: Check coupons in the online store checkout
         if: matrix.suite == 'core'
         run: |

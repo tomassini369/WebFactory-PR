@@ -101,7 +101,7 @@ add('set_payment_link_active','payments','client-v3-admin',z.object({paymentLink
 add('resend_receipt','payments','client-v3-admin',z.object({receiptId:z.string().max(180)}).strict(),{action:'resend_receipt',description:'Send one receipt through the connected business email.'});
 for(const action of ['invite','revoke'])add('member_'+action,'settings','client-member-access',z.object({email:z.string().email(),role:z.literal('employee').optional(),employeeId:z.string().max(120).optional()}).strict(),{action,owner:true,confirmation:action==='revoke'?'sensitive':'none',description:'Change membership in this business only. Invitation recipients set their own credentials.'});
 for(const action of ['disconnect_business_email','disconnect_google','disconnect_stripe','disconnect_ath','enable_stripe'])add(action,'integrations','client-integration-management',z.object({}).strict(),{action,owner:true,confirmation:action.startsWith('disconnect_')?'sensitive':'none'});
-add('record_pos_sale','pos','client-pos-sale-idempotent',z.object({items:z.array(z.object({id:z.string(),quantity:z.number().int().min(1).max(20),modifiers:z.array(z.string().max(60)).max(15).optional()}).strict()).min(1).max(50),customer:value.optional(),discountCents:z.number().int().nonnegative().optional(),tipCents:z.number().int().nonnegative().optional(),paymentMethod:z.enum(['cash','manual_ath','other']),locationId:z.string().optional()}).strict(),{confirmation:'sensitive',description:'Record a sale already paid outside WebFactory; does not charge a card. modifiers lists the option IDs of the extras chosen for that item.'});
+add('record_pos_sale','pos','client-pos-sale-idempotent',z.object({items:z.array(z.object({id:z.string(),quantity:z.number().int().min(1).max(20),modifiers:z.array(z.string().max(60)).max(15).optional()}).strict()).min(1).max(50),customer:value.optional(),discountCents:z.number().int().nonnegative().optional(),tipCents:z.number().int().nonnegative().optional(),paymentMethod:z.enum(['cash','manual_ath','other']),locationId:z.string().optional(),tableNumber:z.number().int().min(1).max(200).optional()}).strict(),{confirmation:'sensitive',description:'Record a sale already paid outside WebFactory; does not charge a card. modifiers lists the option IDs of the extras chosen for that item.'});
 add('reschedule_batch','bookings','agenda-batch',z.object({moves,planVersion:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),{
  owner:true,confirmation:'sensitive',description:'Use wf_preview_reschedule first and show each old and new time with timezone. Confirm once. Sends normal booking notifications. Sequential changes can partially succeed. Read wf_reschedule_status before any retry.'});
 operations.reschedule_batch.merchantOnly=true;
@@ -179,9 +179,9 @@ export async function listRecords(siteId,collection,{limit=50,offset=0,query='',
        ['cancelled','refunded','failed'].includes(row.status)||(!includeCompleted&&row.kitchenStatus==='completed'))continue;
     if(localDay(row.paidAt||row.createdAt,timezone)!==today||(locationFilter&&row.locationId!==locationFilter))continue;
     if(needle&&![row.queueNumber,row.transactionId,row.locationId].some(v=>String(v||'').toLowerCase().includes(needle)))continue;
-    const {transactionId,queueNumber,kitchenStatus,locationId,paidAt,createdAt,updatedAt}=row;
+    const {transactionId,queueNumber,tableNumber,kitchenStatus,locationId,paidAt,createdAt,updatedAt}=row;
     const items=(Array.isArray(row.items)?row.items:[]).map(({id,name,quantity})=>({id,name,quantity}));
-    rows.push(safeOutput({transactionId,queueNumber,kitchenStatus,locationId,paidAt,createdAt,updatedAt,items}));
+    rows.push(safeOutput({transactionId,queueNumber,...(tableNumber?{tableNumber}:{}),kitchenStatus,locationId,paidAt,createdAt,updatedAt,items}));
     continue;
    }
    const customer=row.customer||row;

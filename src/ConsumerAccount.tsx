@@ -21,7 +21,7 @@ type Entry={
  id:string;kind:'booking'|'order'|'waitlist';upcoming:boolean;status:string;title:{es:string;en:string};at:string;until?:string;timeZone:string;image:string
  business:Names&{slug:string;open:boolean};location:{name:string;address:string;mapsUrl:string;point?:{lat:number;lng:number}}|null
  itemId?:string;professional?:string;manageUrl?:string;canChange?:boolean;total?:number;paymentStatus?:string;receipt?:boolean;balance?:boolean;count?:number
- track?:{steps:string[];at:number;method:string;trackingUrl?:string}
+ track?:{table?:number;steps:string[];at:number;method:string;trackingUrl?:string}
 }
 type Activity={upcoming:Entry[];past:Entry[];more:boolean}
 type Points=Names&{slug:string;image:string;timeZone:string;balance:number;rewardPoints:number;rewardCents:number;expires:string}
@@ -86,7 +86,7 @@ function state(entry:Entry,es:boolean):[string,'good'|'busy'|'quiet']{
  if(entry.paymentStatus==='refunded')return [t('Reembolsado','Refunded'),'quiet']
  if(entry.paymentStatus==='partially_refunded')return [t('Reembolso parcial','Partly refunded'),'quiet']
  if(entry.kind==='booking')return entry.status==='pending_approval'?[t('Por confirmar','Not confirmed yet'),'busy']:entry.status==='no_show'?[t('No asististe','Missed'),'quiet']:entry.upcoming?[t('Cita confirmada','Booking confirmed'),'good']:[t('Cita pasada','Past booking'),'quiet']
- if(entry.track&&entry.upcoming){const [a,b]=({received:['Pedido recibido','Order received'],preparing:['Pedido en preparación','Order being prepared'],ready:['Listo para recoger','Ready for pickup'],shipped:['Enviado','Shipped'],out_for_delivery:['En camino','On its way']} as Record<string,[string,string]>)[entry.track.steps[entry.track.at]]||['Pedido','Order'];return [t(a,b),['ready','shipped','out_for_delivery'].includes(entry.track.steps[entry.track.at])?'good':'busy']}
+ if(entry.track&&entry.upcoming){const [a,b]=({received:['Pedido recibido','Order received'],preparing:['Pedido en preparación','Order being prepared'],ready:entry.track.table?['Listo, va a tu mesa','Ready, coming to your table']:['Listo para recoger','Ready for pickup'],shipped:['Enviado','Shipped'],out_for_delivery:['En camino','On its way']} as Record<string,[string,string]>)[entry.track.steps[entry.track.at]]||['Pedido','Order'];return [t(a,b),['ready','shipped','out_for_delivery'].includes(entry.track.steps[entry.track.at])?'good':'busy']}
  if(entry.paymentStatus==='due')return [t('Por pagar','To pay'),'busy']
  return entry.balance?[t('Saldo de cita','Booking balance'),'quiet']:[t('Compra completada','Purchase completed'),'quiet']
 }

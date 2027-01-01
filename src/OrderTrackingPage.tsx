@@ -1,3 +1,4 @@
+import {tableName} from '../shared/tables.mjs'
 import {useEffect,useState} from 'react'
 import {Check,ExternalLink} from 'lucide-react'
 import {ClientBusiness,ClientMissing,ClientScreen} from './ClientScreen'
@@ -6,7 +7,7 @@ import {startVisiblePolling} from './visible-polling'
 import {orderProgress,type OrderState,type OrderStep} from '../shared/order-progress.mjs'
 
 type Lang='es'|'en'
-type Order={fulfillment?:{method:string;status:string;locationName?:string;address?:string;trackingUrl?:string};kind:string;items:Array<{name:string;quantity:number}>;status:string;paymentStatus:string;kitchenStatus:string;queueNumber:string;turnNumber:number;locationName:string;updatedAt:string;paidAt:string}
+type Order={tableNumber?:number;fulfillment?:{method:string;status:string;locationName?:string;address?:string;trackingUrl?:string};kind:string;items:Array<{name:string;quantity:number}>;status:string;paymentStatus:string;kitchenStatus:string;queueNumber:string;turnNumber:number;locationName:string;updatedAt:string;paidAt:string}
 const stepNames:Record<OrderStep,[string,string]>={received:['Recibido','Received'],preparing:['Preparando','Preparing'],ready:['Listo','Ready'],shipped:['Enviado','Shipped'],out_for_delivery:['En ruta','On its way'],completed:['Entregado','Delivered']}
 const headlines:Record<OrderState,[string,string]>={
  received:['Recibimos tu pedido','We received your order'],preparing:['Estamos preparando tu pedido','We are preparing your order'],ready:['Tu pedido está listo','Your order is ready'],
@@ -43,13 +44,14 @@ export default function OrderTrackingPage({token,lang,setLang}:{token:string;lan
   {trouble==='missing'?<ClientMissing title={t('No encontramos este pedido','We could not find this order')} text={t('Revisa que el enlace esté completo o pídeselo otra vez al negocio.','Check that the link is complete, or ask the business for it again.')}><a className="mac-orange" href="/cuenta#pedidos">{t('Ver mis pedidos','See my orders')}</a><a className="mac-blue" href="/">{t('Ir al inicio','Go to the start')}</a></ClientMissing>
   :<ClientMissing title={t('No pudimos cargar tu pedido','We could not load your order')} text={t('Revisa tu conexión. Tu pedido sigue igual.','Check your connection. Your order has not changed.')}><button type="button" className="mac-orange" onClick={()=>setAgain(n=>n+1)}>{t('Reintentar','Retry')}</button></ClientMissing>}
  </ClientScreen>
+ const table=tableName(order?.tableNumber,lang)
  const f=order?.fulfillment,turn=order&&order.turnNumber>0?t(`Turno #${order.turnNumber}`,`Turn #${order.turnNumber}`):''
  const pickup=[f?.locationName||order?.locationName,f?.address].filter(Boolean).join(' · ')
  const details:Record<OrderState,string>={
   received:t('El negocio ya lo tiene.','The business has it.'),preparing:t('Esta página cambia cuando el negocio avance.','This page changes when the business moves forward.'),
-  ready:t('Ya puedes pasar a recogerlo.','You can pick it up now.')+(turn?` ${turn}.`:''),shipped:f?.trackingUrl?t('Sigue el paquete con su rastreo.','Follow the package with its tracking.'):t('El negocio ya entregó el paquete al correo.','The business handed the package to the carrier.'),
+  ready:(table?t('Te lo llevamos a tu mesa.','We are bringing it to your table.'):t('Ya puedes pasar a recogerlo.','You can pick it up now.'))+(turn?` ${turn}.`:''),shipped:f?.trackingUrl?t('Sigue el paquete con su rastreo.','Follow the package with its tracking.'):t('El negocio ya entregó el paquete al correo.','The business handed the package to the carrier.'),
   out_for_delivery:t('El negocio ya salió a entregarlo.','The business is on its way to you.'),completed:t('¡Gracias por tu compra!','Thank you for your purchase!'),
-  due:t('Pagas en el local.','You pay at the location.'),confirming:t('Esto suele tardar unos segundos.','This usually takes a few seconds.'),paid:t('El negocio recibió tu pago.','The business received your payment.'),
+  due:table?t('Paga en el local para que empiecen a prepararlo.','Pay at the location so they can start preparing it.'):t('Pagas en el local.','You pay at the location.'),confirming:t('Esto suele tardar unos segundos.','This usually takes a few seconds.'),paid:t('El negocio recibió tu pago.','The business received your payment.'),
   cancelled:t('Si tienes dudas, habla con el negocio.','If you have questions, contact the business.'),refunded:t('Tu banco puede tardar unos días en mostrarlo.','Your bank may take a few days to show it.'),
  }
  const last=progress?progress.steps.length-1:0
@@ -64,7 +66,8 @@ export default function OrderTrackingPage({token,lang,setLang}:{token:string;lan
    </section>
    <section className="mac-card client-card">
     <dl className="client-rows">
-     {(!f||f.method==='pickup')&&pickup&&<div><dt>{t('Recoger en','Pick up at')}</dt><dd>{pickup}</dd></div>}
+     {table&&<div><dt>{t('Te lo llevan a','Brought to')}</dt><dd>{table}</dd></div>}
+     {(!f||f.method==='pickup')&&pickup&&<div><dt>{table?t('Local','Location'):t('Recoger en','Pick up at')}</dt><dd>{pickup}</dd></div>}
      {f&&f.method!=='pickup'&&<div><dt>{t('Entrega','Delivery')}</dt><dd>{f.method==='shipping'?t('Por correo','By mail'):t('Directa del negocio','Direct from the business')}</dd></div>}
      {order.items.map((item,i)=><div key={`${item.name}-${i}`}><dt>{item.name}</dt><dd>× {item.quantity}</dd></div>)}
     </dl>

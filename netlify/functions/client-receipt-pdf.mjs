@@ -51,6 +51,7 @@ export default async (req) => {
     page.drawText(`Customer: ${receipt.customer?.name || ""}`, { x: 48, y, size: 10, font: regular, color: muted });
     y -= 16;
     if (receipt.customer?.email) { page.drawText(`Email: ${receipt.customer.email}`, { x: 48, y, size: 10, font: regular, color: muted }); y -= 16; }
+    if (receipt.tableNumber) { page.drawText(`Table: ${receipt.tableNumber}`, { x: 48, y, size: 10, font: regular, color: muted }); y -= 16; }
     page.drawText(`Transaction: ${receipt.transactionId}`, { x: 48, y, size: 10, font: regular, color: muted });
     y -= 28;
 
