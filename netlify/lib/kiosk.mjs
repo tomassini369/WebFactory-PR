@@ -1,3 +1,4 @@
+import {hasRepeatedLine,pricedLine,unitsOf} from '../../shared/modifiers.mjs';
 import {kioskBookingModes,bookingKioskPin} from './kiosk-bookings.mjs';
 import crypto from 'node:crypto';
 import {buyerWritesLater,payLinkClosed} from './pay-link.mjs';
@@ -50,14 +51,14 @@ export function kioskBookingProviders(site,balance=false){
 }
 export function kioskCheckoutPayload(site, state, input, configuration) {
   if (!Array.isArray(input.items) || !input.items.length || input.items.length > 20) throw kioskFail('Choose 1–20 items / Escoge 1–20 artículos.');
-  const ids = new Set();
+  if (hasRepeatedLine(input.items)) throw kioskFail('Invalid quantities / Cantidades inválidas.');
   const items = input.items.map(line => {
-    if (!line || ids.has(line.id) || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > 20) throw kioskFail('Invalid quantities / Cantidades inválidas.');
-    ids.add(line.id);
+    if (!line || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > 20) throw kioskFail('Invalid quantities / Cantidades inválidas.');
     const item = (site.catalog || []).find(x => x.id === line.id && x.active !== false && !x.requiresAppointment);
     if (!item || !Number.isFinite(item.price) || item.price < 0) throw kioskFail('Item unavailable / Artículo no disponible.', 409);
-    if (item.type === 'product' && item.trackInventory && item.inventory != null && !item.allowBackorder && line.quantity > availableInventory(site, item)) throw kioskFail('Insufficient stock / Inventario insuficiente.', 409);
-    return { id: item.id, quantity: line.quantity };
+    if (item.type === 'product' && item.trackInventory && item.inventory != null && !item.allowBackorder && unitsOf(input.items, item.id) > availableInventory(site, item)) throw kioskFail('Insufficient stock / Inventario insuficiente.', 409);
+    const { modifiers } = pricedLine(item, line, input.lang === 'es' ? 'es' : 'en');
+    return { id: item.id, quantity: line.quantity, ...(modifiers ? { modifiers: modifiers.map(option => option.id) } : {}) };
   });
   const customer = { name: cleanText(input.customer?.name, 180), email: cleanText(input.customer?.email, 320), phone: cleanText(input.customer?.phone, 80), reviewOptIn: false };
   const later=buyerWritesLater(customer)&&input.paymentProvider==='stripe'&&configuration?.checkoutMode==='qr';
@@ -118,7 +119,7 @@ export async function kioskView(store, state, site) {
     appointmentServices:modes.newBookings?(site.catalog||[]).filter(x=>x.active!==false&&x.requiresAppointment&&x.type==='service').map(x=>({id:x.id,nameEn:x.nameEn||x.name,nameEs:x.nameEs||x.name,price:x.price})):[],
     professionals:modes.newBookings?(site.employees||[]).filter(x=>x.active!==false&&(!state.locationId||x.locationIds?.includes(state.locationId))).map(x=>({id:x.id,name:x.name,serviceIds:x.serviceIds||[]})):[],
     presentation: { touchKeyboard:configuration?.touchKeyboard===true, profile: capabilities.profile, appearance:kioskAppearance(configuration?.appearance,site.siteId) }, saleId: state.saleId, providers: payments.providers, splitOptions:payments.splits, orderQr:configuration?.checkoutMode==='qr', taxConfig: { enabled: site.taxConfig?.enabled !== false, stateRate: site.taxConfig?.stateRate ?? 10.5, municipalRate: site.taxConfig?.municipalRate ?? 1, pricesIncludeTax: Boolean(site.taxConfig?.pricesIncludeTax) },
-    catalog: (site.catalog || []).filter(x => x.active !== false && !x.requiresAppointment && Number.isFinite(x.price) && x.price >= 0).map(x => ({ id: x.id, ...(x.variant ? { variant: x.variant } : {}), type: x.type, nameEn: x.nameEn || x.name || x.nameEs || x.id, nameEs: x.nameEs || x.nameEn || x.name || x.id,
+    catalog: (site.catalog || []).filter(x => x.active !== false && !x.requiresAppointment && Number.isFinite(x.price) && x.price >= 0).map(x => ({ id: x.id, ...(x.variant ? { variant: x.variant } : {}), ...(x.modifiers ? { modifiers: x.modifiers } : {}), type: x.type, nameEn: x.nameEn || x.name || x.nameEs || x.id, nameEs: x.nameEs || x.nameEn || x.name || x.id,
       price: x.price, imageAssetKey: x.imageAssetKey || '', descriptionEn: x.descriptionEn || x.description || '', descriptionEs: x.descriptionEs || x.descriptionEn || x.description || '', taxable: x.taxable !== false, taxRateOverride: x.taxRateOverride ?? null,
       trackInventory: Boolean(x.trackInventory), inventory: x.type === 'product' && x.trackInventory && x.inventory != null ? availableInventory(site, x) : null, allowBackorder: Boolean(x.allowBackorder) })),
     hasAppointments: site.features?.bookings !== false && (site.catalog || []).some(x => x.active !== false && x.requiresAppointment), sale: await kioskSaleView(store, state) };

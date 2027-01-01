@@ -3,7 +3,8 @@ import {type BookingView} from './KioskBookingPanel'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {posCapabilities,posOperations,type PosProfile} from '../netlify/lib/pos-capabilities.mjs'
 import {posProfileCopy} from './pos-profile'
-import {estimatePosTotals,posItemName,posQuantityLimit,type PosItem,type PosLine,type PosTax} from './pos-domain'
+import {lineKey} from '../shared/modifiers.mjs'
+import {estimatePosTotals,posItemName,posLineLimit,type PosItem,type PosLine,type PosTax} from './pos-domain'
 import {couponDiscount,type CouponTerms} from '../shared/coupons.mjs'
 import {useKioskRequest} from './kiosk-api'
 import {usePointsCode} from './usePointsCode'
@@ -45,7 +46,7 @@ export function useKioskCore({lang,setLang,pairing}:{lang:Language;setLang:(lang
  waitingCode.current=points.sent
  const onPhone=Boolean(view?.orderQr)&&provider==='stripe'&&!typing
  const total=estimatePosTotals(view?.catalog||[],cart,coupon?couponCents:points.cents,0,view?.taxConfig||{}),locked=busy||submitted||offline
- const change=(item:PosItem,delta:number)=>{if(locked)return;touch();setCart(current=>{const qty=(current.find(x=>x.id===item.id)?.quantity||0)+delta;if(delta>0&&qty>posQuantityLimit(item)||qty>0&&!current.some(x=>x.id===item.id)&&current.length>=20)return current;return qty<=0?current.filter(x=>x.id!==item.id):current.some(x=>x.id===item.id)?current.map(x=>x.id===item.id?{...x,quantity:qty}:x):[...current,{id:item.id,quantity:qty}]})}
+ const change=(item:PosItem,delta:number,modifiers:string[]=[])=>{if(locked)return;touch();const line:PosLine={id:item.id,quantity:0,...(modifiers.length?{modifiers}:{})},key=lineKey(line);setCart(current=>{const found=current.find(x=>lineKey(x)===key),qty=(found?.quantity||0)+delta;if(delta>0&&qty>posLineLimit(item,current,line)||qty>0&&!found&&current.length>=20)return current;return qty<=0?current.filter(x=>x!==found):found?current.map(x=>x===found?{...x,quantity:qty}:x):[...current,{...line,quantity:qty}]})}
  const applyCoupon=async()=>{if(locked||!couponText.trim())return;touch();setBusy(true);setCouponError('');try{const result=await kioskRequest({action:'coupon',code:couponText});setCoupon(result.coupon);setCouponText('')}catch(e){const parts=(e instanceof Error?e.message:'').split(' / ');setCouponError((lang==='es'?parts[1]||parts[0]:parts[0])||t('No se pudo revisar el cupón.','The coupon could not be checked.'))}finally{setBusy(false)}}
  const submit=async(event:FormEvent)=>{event.preventDefault();if(!view||locked||total.invalid||!cart.length||!view.providers.includes(provider))return;setBusy(true);setSubmitted(true);setError('');try{const data=await kioskRequest({action:'checkout',saleId:view.saleId,items:cart,customer:onPhone?emptyCustomer:customer,paymentProvider:provider,lang,...(coupon&&couponCents>0?{couponCode:coupon.code,couponCents}:coupon?{}:points.payload),...(provider==="in_person"&&splitMethod==="cash_ath"?{paymentMethod:"cash_ath",cashCents:manualCents,athCents:total.total-manualCents}:{}),...(provider==="stripe"&&splitMethod?{splitMethod,manualCents,stripeCents:total.total-manualCents}:{})});receive(data);setCustomer(emptyCustomer)}catch(e){setCustomer(emptyCustomer);setError(e instanceof Error?e.message:'Error')}finally{setBusy(false)}}
  const resume=async()=>{if(!view||busy||offline)return;setBusy(true);setError('');try{receive(await kioskRequest({action:'resume',saleId:view.saleId}))}catch(e){setError(e instanceof Error?e.message:'Error')}finally{setBusy(false)}}

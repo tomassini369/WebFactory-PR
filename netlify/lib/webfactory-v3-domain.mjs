@@ -1,3 +1,4 @@
+import {LINE_NAME_LIMIT} from '../../shared/modifiers.mjs';
 import crypto from "node:crypto";
 import { cleanText } from "./platform-utils.mjs";
 
@@ -116,7 +117,7 @@ export function createReceiptRecord({ siteId, transaction = {}, now = new Date()
   if (!siteId || !transaction.transactionId) throw new Error("Receipt requires siteId and transactionId.");
   const items = Array.isArray(transaction.items) ? transaction.items.slice(0, 100).map((item) => ({
     id: cleanText(item.id, 120),
-    name: cleanText(item.name, 220),
+    name: cleanText(item.name, LINE_NAME_LIMIT),
     quantity: Math.max(1, Number(item.quantity || 1)),
     unitAmount: moneyCents(item.unitAmount),
     amount: moneyCents(item.amount ?? Number(item.unitAmount || 0) * Number(item.quantity || 1)),

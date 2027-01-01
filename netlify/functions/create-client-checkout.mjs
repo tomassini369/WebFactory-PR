@@ -1,3 +1,4 @@
+import {hasRepeatedLine,pricedLine,unitsOf} from '../../shared/modifiers.mjs';
 import {resolveStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
 import {bookingCharge} from '../../shared/booking-charge.mjs';
 import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
@@ -46,29 +47,30 @@ function localizedText(item, lang, field) {
 
 function canonicalCart(site, requested, lang) {
   if (!Array.isArray(requested) || requested.length === 0 || requested.length > 20) throw Object.assign(new Error("Choose between 1 and 20 catalog items."), { status: 400 });
-  const ids = new Set();
+  if (hasRepeatedLine(requested)) throw Object.assign(new Error("Use unique catalog items and quantities between 1 and 20."), { status: 400 });
   for (const entry of requested) {
     const quantity = Number(entry.quantity ?? 1);
-    if (!entry.id || ids.has(entry.id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+    if (!entry.id || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       throw Object.assign(new Error("Use unique catalog items and quantities between 1 and 20."), { status: 400 });
     }
-    ids.add(entry.id);
   }
   return requested.map((entry) => {
     const item = (site.catalog || []).find((candidate) => candidate.id === entry.id && candidate.active !== false && !candidate.requiresAppointment);
     if (!item) throw Object.assign(new Error("A selected catalog item is unavailable."), { status: 409 });
     const quantity = Math.max(1, Math.min(20, Math.floor(Number(entry.quantity || 1))));
-    if (item.type==='product'&&item.trackInventory&&item.inventory!=null&&!item.allowBackorder&&quantity>Number(availableInventory(site,item))) {
+    if (item.type==='product'&&item.trackInventory&&item.inventory!=null&&!item.allowBackorder&&unitsOf(requested,item.id)>Number(availableInventory(site,item))) {
       throw Object.assign(new Error(`${localizedText(item, lang, "name")} does not have enough inventory.`), { status: 409 });
     }
-    return { id: item.id, name: localizedText(item, lang, "name"), description: localizedText(item, lang, "description"), quantity, unitAmount: catalogPriceCents(item.price) };
+    catalogPriceCents(item.price);
+    return { id: item.id, ...pricedLine(item, entry, lang), description: localizedText(item, lang, "description"), quantity };
   });
 }
 
 function appendLine(params, index, item) {
   params.set(`line_items[${index}][price_data][currency]`, "usd");
-  params.set(`line_items[${index}][price_data][product_data][name]`, item.name.slice(0, 250));
-  if (item.description) params.set(`line_items[${index}][price_data][product_data][description]`, item.description.slice(0, 450));
+  params.set(`line_items[${index}][price_data][product_data][name]`, (item.baseName || item.name).slice(0, 250));
+  const description = item.modifiers?.length ? item.modifiers.map((option) => option.name).join(", ") : item.description;
+  if (description) params.set(`line_items[${index}][price_data][product_data][description]`, description.slice(0, 450));
   params.set(`line_items[${index}][price_data][unit_amount]`, String(item.unitAmount));
   params.set(`line_items[${index}][quantity]`, String(item.quantity));
 }

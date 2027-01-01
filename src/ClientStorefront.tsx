@@ -28,6 +28,8 @@ import {CalendarDays,ClipboardList,CreditCard,MapPin,ShoppingCart,UserRound} fro
 import {TemplateMusic, TemplateSocialLinks, type PublicMusic} from './TemplateMedia'
 import {businessSocialLinks} from '../shared/social-links.mjs'
 import {siteCanPublishMusic} from '../shared/site-music.mjs'
+import {ModifierPicker} from './ModifierPicker'
+import {hasModifiers,lineKey,lineUnitCents,missingGroup,modifierName,modifierText,modifiersValid,withModifiers} from '../shared/modifiers.mjs'
 import {localizeTemplate} from './templateI18n'
 import CatalogCard from './TemplateCatalogCard'
 import {teamBookingId} from '../shared/team-booking.mjs'
@@ -44,11 +46,11 @@ import './client-storefront.css'
 // Only a site that cannot be shown needs it.
 const NotFoundPage = lazy(() => import('./NotFoundPage'))
 
-type Item={id:string;variant?:import('../shared/variants.mjs').Variant;type:'product'|'service';name:string;nameEn?:string;nameEs?:string;description:string;descriptionEn?:string;descriptionEs?:string;price:number;inventory:number|null;requiresAppointment:boolean;duration:number;imageUrl:string}
+type Item={id:string;modifiers?:import('../shared/modifiers.mjs').ModifierGroup[];variant?:import('../shared/variants.mjs').Variant;type:'product'|'service';name:string;nameEn?:string;nameEs?:string;description:string;descriptionEn?:string;descriptionEs?:string;price:number;inventory:number|null;requiresAppointment:boolean;duration:number;imageUrl:string}
 type Employee={id:string;name:string;role:string;roleEn?:string;roleEs?:string;serviceIds:string[];locationIds?:string[];photoUrl?:string;active?:boolean}
 type Location={id:string;name:string;address:string;phone:string;mapsUrl:string;point?:{lat:number;lng:number};hours:any}
 export type StorefrontSite={siteId:string;slug:string;business:any;design:any;features:Record<string,boolean>;catalog:Item[];employees:Employee[];hours:any;paymentRules:any;settings:any;music?:PublicMusic}
-type CartLine={id:string;quantity:number}
+type CartLine={id:string;quantity:number;modifiers?:string[]}
 const money=(value:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value)
 const currentMonth=(timeZone='America/Puerto_Rico')=>{
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit'}).formatToParts(new Date()).reduce((acc,part)=>({...acc,[part.type]:part.value}),{} as Record<string,string>)
@@ -77,6 +79,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const [selectedItem,setSelectedItem]=useState<Item|null>(null)
   const [variantChoice,setVariantChoice]=useState<Item|null>(null)
   const [cart,setCart]=useState<CartLine[]>([])
+  const [extras,setExtras]=useState<string[]>([])
   const [removed,setRemoved]=useState<{line:CartLine;index:number;name:string}|null>(null)
   const [copyStatus,setCopyStatus]=useState('')
   useEffect(()=>{if(!removed)return;const timer=window.setTimeout(()=>setRemoved(null),8000);return()=>window.clearTimeout(timer)},[removed])
@@ -203,33 +206,35 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const locationKey=JSON.stringify(deliveryAddress),confirmedLocation=locationConfirmation?.key===locationKey?locationConfirmation.value:null
   const fulfillmentNeedsAddress=selectedFulfillment==='shipping'||selectedFulfillment==='delivery'||selectedFulfillment==='onsite'
   useEffect(()=>{setLocationConfirmation(null);setDeliveryMethod('');setDeliveryAddress({street:'',unit:'',urbanization:'',municipality:'',postalCode:'',country:'PR'})},[site?.siteId])
-  const total=cartItems.reduce((sum,x)=>sum+(x.item?.price||0)*x.line.quantity,0)
-  const subtotalCents=cartItems.reduce((sum,x)=>sum+Math.round((x.item?.price||0)*100)*x.line.quantity,0)
+  const total=cartItems.reduce((sum,x)=>sum+lineUnitCents(x.item,x.line)/100*x.line.quantity,0)
+  const subtotalCents=cartItems.reduce((sum,x)=>sum+lineUnitCents(x.item,x.line)*x.line.quantity,0)
   const bookingCents=Math.round((site?.catalog.find(item=>item.id===booking?.serviceId)?.price||0)*100)
   const storeCoupon=useStorefrontCoupon(previewSite||site?.paymentRules?.bookingWithoutPayment?undefined:site?.siteId,checkoutOpen,booking?bookingCents:subtotalCents,booking?'booking':'online')
   const unfinishedKey='wf-coupon-checkout:'+slug
   const storePoints=usePointsCode({signedIn:true,email:customer.email,subtotalCents,lang,scope:!previewSite&&site&&checkoutOpen&&!booking&&cartItems.length?site.siteId:'',
     ask:input=>requestJson('/.netlify/functions/storefront-points',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,siteId:site?.siteId,previousTransactionId:unfinishedCheckout(unfinishedKey)||undefined})},{retry:false})})
-  const add=(item:Item,source?:HTMLElement)=>{
+  const add=(item:Item,source?:HTMLElement,modifiers:string[]=[])=>{
     if(site?.features.cart===false)return
     flyToCart(source)
     setBooking(null);setSelectedItem(null);setCheckoutOpen(true)
-    setCart(current=>{const found=current.find(x=>x.id===item.id);return found?current.map(x=>x.id===item.id?{...x,quantity:Math.min(20,x.quantity+1)}:x):[...current,{id:item.id,quantity:1}]})
+    const line:CartLine={id:item.id,quantity:1,...(modifiers.length?{modifiers}:{})},key=lineKey(line)
+    setCart(current=>{const found=current.find(x=>lineKey(x)===key);return found?current.map(x=>x===found?{...x,quantity:Math.min(20,x.quantity+1)}:x):[...current,line]})
   }
-  const openItem=(item:Item)=>{setVariantChoice(null);setSelectedItem(item)}
-  const removeFromCart=(id:string)=>{
+  const lineTitle=(item:Item,line:CartLine)=>withModifiers(itemName(item),modifierText(item,line.modifiers,lang))
+  const openItem=(item:Item)=>{setVariantChoice(null);setExtras([]);setSelectedItem(item)}
+  const removeFromCart=(key:string)=>{
     if(busy)return
-    const index=cart.findIndex(line=>line.id===id)
+    const index=cart.findIndex(line=>lineKey(line)===key)
     if(index<0)return
-    const item=visibleCatalog.find(item=>item.id===id)
-    setRemoved({line:cart[index],index,name:item?itemName(item):''})
-    setCart(current=>current.filter(line=>line.id!==id))
+    const item=visibleCatalog.find(item=>item.id===cart[index].id)
+    setRemoved({line:cart[index],index,name:item?lineTitle(item,cart[index]):''})
+    setCart(current=>current.filter(line=>lineKey(line)!==key))
     setError('')
   }
   const undoRemove=()=>{
     if(!removed||busy)return
     const {line,index}=removed
-    setCart(current=>{const found=current.find(row=>row.id===line.id);if(found)return current.map(row=>row.id===line.id?{...row,quantity:Math.min(20,row.quantity+line.quantity)}:row);const next=[...current];next.splice(Math.min(index,next.length),0,line);return next})
+    setCart(current=>{const found=current.find(row=>lineKey(row)===lineKey(line));if(found)return current.map(row=>row===found?{...row,quantity:Math.min(20,row.quantity+line.quantity)}:row);const next=[...current];next.splice(Math.min(index,next.length),0,line);return next})
     setRemoved(null)
   }
   const copyTracking=async()=>{try{await navigator.clipboard.writeText(trackingUrl);setCopyStatus('');confirmAction('link',lang==='es','storefront')}catch{setCopyStatus(lang==='es'?'No se pudo copiar. Mantén pulsado el enlace para copiarlo.':'Could not copy. Press and hold the link to copy it.')}}
@@ -261,7 +266,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
       return
     }
     if (item.requiresAppointment && site.features.bookings !== false) beginBooking(item)
-    else if (itemId) {setSelectedItem(item);setVariantChoice(item.variant && item.id === itemId && products.every(group=>group.item.id!==item.id) ? item : null)}
+    else if (itemId) {setExtras([]);setSelectedItem(item);setVariantChoice(item.variant && item.id === itemId && products.every(group=>group.item.id!==item.id) ? item : null)}
   }, [previewSite, site, slug, visibleCatalog, products, lang])
   const locations=(site?.business.locations||[]) as Location[]
   const employees=site?.employees.filter(x=>x.serviceIds.includes(booking?.serviceId||'')&&(!locations.length||(booking?.locationId&&x.locationIds?.includes(booking.locationId))))||[]
@@ -305,7 +310,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
     event.preventDefault()
     if(previewSite){
       const selected=booking?site?.catalog.find(item=>item.id===booking.serviceId):null
-      const items=selected?[{name:itemName(selected),quantity:1,unitAmount:Math.round(selected.price*100),amount:Math.round(selected.price*100)}]:cartItems.map(({line,item})=>({name:itemName(item!),quantity:line.quantity,unitAmount:Math.round(item!.price*100),amount:Math.round(item!.price*100)*line.quantity}))
+      const items=selected?[{name:itemName(selected),quantity:1,unitAmount:Math.round(selected.price*100),amount:Math.round(selected.price*100)}]:cartItems.map(({line,item})=>({name:lineTitle(item!,line),quantity:line.quantity,unitAmount:lineUnitCents(item,line),amount:lineUnitCents(item,line)*line.quantity}))
       if(!site||!items.length)return
       setBuyerReceipt(demoReceipt(businessName,items,paymentProvider,customer,site.business.logoUrl));if(!booking){setCart([]);setRemoved(null)}setCheckoutOpen(false);setBooking(null);setError('');return
     }
@@ -413,9 +418,9 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
       footer={<footer className="template-footer"><div><strong>{businessName}</strong><span>{businessCategory}</span></div><nav><a href="#template-top">{lang==='es'?'Inicio':'Home'}</a><a href="#contact">{t.contact}</a><BusinessPolicies policies={site.business.policies} lang={lang} businessName={businessName}/></nav></footer>}
     />
 
-    <AnimatedOverlay open={Boolean(catalog)}>{catalog&&<div className="template-modal-backdrop" style={{visibility:selectedItem || booking || checkoutOpen ? 'hidden' : undefined}} aria-hidden={Boolean(selectedItem || booking || checkoutOpen)} onMouseDown={()=>setCatalog(false)}><section className="template-catalog-modal" role="dialog" aria-modal="true" onMouseDown={e=>e.stopPropagation()}>{!selectedItem&&!booking&&!checkoutOpen&&returnLink}<header><div><small>CATALOG</small><h2>{t.available}</h2></div><button className="template-modal-close catalog-close" onClick={()=>setCatalog(false)}>×</button></header>{visibleCatalog.length===0?<p>{t.empty}</p>:<div className="template-catalog-modal-grid">{products.map(({key,item,rows,hasVariants})=><CatalogCard key={key} choose={hasVariants} item={layoutConfig.items.find(entry=>entry.id===item.id)!} accent={layoutConfig.accent} language={lang} ui={templateUi[lang]} disabled={rows.every(row=>row.inventory===0)} bookEnabled={site.features.bookings} cartEnabled={site.features.cart!==false} onView={()=>previewSite&&onPageEdit?onPageEdit('catalog',item.id):openItem(item)} onBook={()=>beginBooking(item)} onAdd={source=>hasVariants?openItem(item):add(item,source)}/>)}</div>}</section></div>}</AnimatedOverlay>
+    <AnimatedOverlay open={Boolean(catalog)}>{catalog&&<div className="template-modal-backdrop" style={{visibility:selectedItem || booking || checkoutOpen ? 'hidden' : undefined}} aria-hidden={Boolean(selectedItem || booking || checkoutOpen)} onMouseDown={()=>setCatalog(false)}><section className="template-catalog-modal" role="dialog" aria-modal="true" onMouseDown={e=>e.stopPropagation()}>{!selectedItem&&!booking&&!checkoutOpen&&returnLink}<header><div><small>CATALOG</small><h2>{t.available}</h2></div><button className="template-modal-close catalog-close" onClick={()=>setCatalog(false)}>×</button></header>{visibleCatalog.length===0?<p>{t.empty}</p>:<div className="template-catalog-modal-grid">{products.map(({key,item,rows,hasVariants})=><CatalogCard key={key} choose={hasVariants||hasModifiers(item)} item={layoutConfig.items.find(entry=>entry.id===item.id)!} accent={layoutConfig.accent} language={lang} ui={templateUi[lang]} disabled={rows.every(row=>row.inventory===0)} bookEnabled={site.features.bookings} cartEnabled={site.features.cart!==false} onView={()=>previewSite&&onPageEdit?onPageEdit('catalog',item.id):openItem(item)} onBook={()=>beginBooking(item)} onAdd={source=>hasVariants||hasModifiers(item)?openItem(item):add(item,source)}/>)}</div>}</section></div>}</AnimatedOverlay>
 
-    <AnimatedOverlay open={Boolean(selectedItem)}>{selectedItem&&shownItem&&<div className="template-modal-backdrop" onMouseDown={()=>setSelectedItem(null)}><article className="template-detail-modal" role="dialog" aria-modal="true" onMouseDown={event=>event.stopPropagation()}>{returnLink}<button className="template-modal-close" onClick={()=>setSelectedItem(null)}>×</button><div className="template-detail-image">{shownItem.imageUrl&&<img src={shownItem.imageUrl} alt=""/>}</div><div className="template-detail-copy"><small>{selectedItem.type==='service'?templateUi[lang].serviceType:templateUi[lang].product}</small><h2>{selectedVariants?productName(selectedItem,lang):itemName(selectedItem)}</h2><strong aria-live="polite">{selectedVariants&&!variantChoice&&priceRange(selectedVariants).min!==priceRange(selectedVariants).max?(lang==='es'?'Desde ':'From ')+money(priceRange(selectedVariants).min):money(shownItem.price)}</strong><p>{itemDescription(shownItem)}</p>{selectedVariants&&<VariantPicker key={productKey(selectedItem)} rows={selectedVariants} lang={lang} initial={variantChoice} soldOut={row=>row.inventory===0} onPick={setVariantChoice}/>}{selectedItem.requiresAppointment&&<span>{selectedItem.duration} min</span>}<div className="template-detail-actions">{(selectedVariants?selectedVariants.every(row=>row.inventory===0):selectedItem.inventory===0)?<span>{lang==='es'?'Agotado':'Sold out'}</span>:selectedItem.requiresAppointment&&site.features.bookings?<button className="template-solid" onClick={()=>beginBooking(selectedItem)}>{t.book}</button>:!selectedItem.requiresAppointment&&site.features.cart!==false?<button className="template-solid" disabled={Boolean(selectedVariants)&&(!variantChoice||variantChoice.inventory===0)} onClick={event=>{add(shownItem,event.currentTarget);setSelectedItem(null);setCheckoutOpen(true)}}>{selectedVariants&&!variantChoice?(lang==='es'?'Elige una opción':'Choose an option'):t.shop}</button>:null}<button className="template-outline" onClick={()=>setSelectedItem(null)}>{templateUi[lang].close}</button></div></div></article></div>}</AnimatedOverlay>
+    <AnimatedOverlay open={Boolean(selectedItem)}>{selectedItem&&shownItem&&<div className="template-modal-backdrop" onMouseDown={()=>setSelectedItem(null)}><article className="template-detail-modal" role="dialog" aria-modal="true" onMouseDown={event=>event.stopPropagation()}>{returnLink}<button className="template-modal-close" onClick={()=>setSelectedItem(null)}>×</button><div className="template-detail-image">{shownItem.imageUrl&&<img src={shownItem.imageUrl} alt=""/>}</div><div className="template-detail-copy"><small>{selectedItem.type==='service'?templateUi[lang].serviceType:templateUi[lang].product}</small><h2>{selectedVariants?productName(selectedItem,lang):itemName(selectedItem)}</h2><strong aria-live="polite">{selectedVariants&&!variantChoice&&priceRange(selectedVariants).min!==priceRange(selectedVariants).max?(lang==='es'?'Desde ':'From ')+money(priceRange(selectedVariants).min):money(lineUnitCents(shownItem,{modifiers:extras})/100)}</strong><p>{itemDescription(shownItem)}</p>{selectedVariants&&<VariantPicker key={productKey(selectedItem)} rows={selectedVariants} lang={lang} initial={variantChoice} soldOut={row=>row.inventory===0} onPick={setVariantChoice}/>}{site.features.cart!==false&&hasModifiers(shownItem)&&<ModifierPicker item={shownItem} lang={lang} picked={extras} onPick={setExtras} price={value=>money(value/100)}/>}{selectedItem.requiresAppointment&&<span>{selectedItem.duration} min</span>}<div className="template-detail-actions">{(selectedVariants?selectedVariants.every(row=>row.inventory===0):selectedItem.inventory===0)?<span>{lang==='es'?'Agotado':'Sold out'}</span>:selectedItem.requiresAppointment&&site.features.bookings?<button className="template-solid" onClick={()=>beginBooking(selectedItem)}>{t.book}</button>:!selectedItem.requiresAppointment&&site.features.cart!==false?<button className="template-solid" disabled={Boolean(selectedVariants)&&(!variantChoice||variantChoice.inventory===0)||!modifiersValid(shownItem,extras)} onClick={event=>{add(shownItem,event.currentTarget,extras);setSelectedItem(null);setCheckoutOpen(true)}}>{selectedVariants&&!variantChoice?(lang==='es'?'Elige una opción':'Choose an option'):missingGroup(shownItem,extras)?(lang==='es'?'Elige: ':'Choose: ')+modifierName(missingGroup(shownItem,extras)!,lang):t.shop}</button>:null}<button className="template-outline" onClick={()=>setSelectedItem(null)}>{templateUi[lang].close}</button></div></div></article></div>}</AnimatedOverlay>
 
     <AnimatedOverlay open={Boolean(booking)}>{booking&&<div className="cs-modal"><section>{!checkoutOpen&&returnLink}<header><div><small>BOOKING</small><h2>{(()=>{const service=site.catalog.find(x=>x.id===booking.serviceId);return service?itemName(service):''})()}</h2></div><button onClick={()=>setBooking(null)}>×</button></header><div className="cs-booking"><label>{lang==='es'?'Selecciona un servicio':'Choose a service'}<select value={booking.serviceId} onChange={event=>{const service=visibleCatalog.find(item=>item.id===event.target.value&&item.requiresAppointment);if(service){setAvailableDates({});setBooking({...booking,serviceId:service.id,employeeId:teamBooking?teamBookingId:'any',date:'',start:''})}}}>{visibleCatalog.filter(item=>item.requiresAppointment).map(item=><option key={item.id} value={item.id}>{itemName(item)}</option>)}</select></label>{locations.length>0&&<label>{lang==='es'?'Localidad':'Location'}<select value={booking.locationId} onChange={e=>{const locationId=e.target.value;setAvailableDates({});setBooking({...booking,locationId,employeeId:teamBooking?teamBookingId:site.employees.some(employee=>employee.id===booking.employeeId&&employee.locationIds?.includes(locationId))?booking.employeeId:'any',date:'',start:''})}}><option value="">—</option>{locations.map(location=><option value={location.id} key={location.id}>{location.name}</option>)}</select></label>}{teamBooking?<p>{lang==='es'?'Agenda del equipo':'Team calendar'}</p>:<label>{t.team}<select value={booking.employeeId} disabled={locations.length>0&&!booking.locationId} onChange={e=>{setAvailableDates({});setBooking({...booking,employeeId:e.target.value,date:'',start:''})}}><option value="any">{lang==='es'?'Cualquier profesional disponible':'Any available professional'}</option>{employees.map(x=><option key={x.id} value={x.id}>{x.name} · {employeeRole(x)}</option>)}</select></label>}{!teamBooking&&employees.length===0&&<p role="status">{locations.length>0&&!booking.locationId?(lang==='es'?'Selecciona una localidad para ver los profesionales.':'Select a location to see professionals.'):(lang==='es'?'Este servicio no tiene profesionales disponibles. Contacta al negocio para coordinar.':'No professionals are available for this service. Contact the business to arrange it.')}</p>}<section className="cs-booking-date"><div className="cs-booking-date-heading"><strong>{t.date}</strong><div role="group" aria-label={lang==='es'?'Vista de fechas':'Date view'}><button type="button" className={calendarView?'active':''} aria-pressed={calendarView} onClick={()=>setCalendarView(true)}>{t.calendarView}</button><button type="button" className={!calendarView?'active':''} aria-pressed={!calendarView} onClick={()=>setCalendarView(false)}>{t.quickDate}</button></div></div>{calendarView?<MonthCalendar month={bookingMonth} locale={lang} timeZone={site.settings?.timezone||'America/Puerto_Rico'} selectedDate={booking.date} availability={availableDates} loading={calendarLoading} onMonthChange={setBookingMonth} onSelectDate={date=>setBooking({...booking,date,start:''})}/>:<label className="cs-quick-date"><span>{t.date}</span><input type="date" min={currentDate(site.settings?.timezone)} value={booking.date} onChange={e=>{const date=e.target.value;if(date)setBookingMonth(date.slice(0,7));setBooking({...booking,date,start:''})}}/></label>}</section><fieldset><legend>{t.times}</legend>{!bookingAgendaReady&&locations.length>0&&!booking.locationId?<p>{lang==='es'?'Selecciona una sucursal para ver horarios.':'Choose a location to view times.'}</p>:!bookingAgendaReady?null:slotsLoading?<p role="status">{lang==='es'?'Consultando…':'Checking…'}</p>:!booking.date?<p>{lang==='es'?'Selecciona un día disponible.':'Choose an available day.'}</p>:slots.length===0?<p>{lang==='es'?'No quedan horarios para este día.':'No times remain for this day.'}</p>:slots.map(slot=><button type="button" className={booking.start===slot.start?'active':''} key={slot.start} onClick={()=>setBooking({...booking,start:slot.start})}>{new Date(slot.start).toLocaleTimeString(lang==='es'?'es-PR':'en-US',{hour:'numeric',minute:'2-digit',timeZone:site.settings?.timezone||'America/Puerto_Rico'})}</button>)}</fieldset>{previewSite&&<button type="button" className="cs-primary" onClick={()=>{const item=site.catalog.find(item=>item.id===booking.serviceId);if(item){setBuyerReceipt(demoReceipt(businessName,[{name:itemName(item),quantity:1,unitAmount:Math.round(item.price*100),amount:Math.round(item.price*100)}],'demo',undefined,site.business.logoUrl));setBooking(null)}}}>{lang==='es'?'Ver recibo de demostración · sin reservar':'View demo receipt · no booking'}</button>}{!previewSite&&site.settings?.waitlistEnabled===true&&<WaitlistRequest key={[booking.serviceId,booking.employeeId,booking.locationId].join(':')} siteId={site.siteId} serviceId={booking.serviceId} employeeId={teamBooking||booking.employeeId==='any'?'':booking.employeeId} locationId={booking.locationId} date={booking.date} lang={lang}/>}<button className="cs-primary" disabled={!booking.start} onClick={()=>setCheckoutOpen(true)}>{t.continue}</button></div></section></div>}</AnimatedOverlay>
 
@@ -457,10 +462,10 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
           </CheckoutSection>
           {!booking?<CheckoutSection title={lang==='es'?'Resumen de la orden':'Order summary'} icon={ShoppingCart}>
             <div className="cs-cart-lines" aria-live="polite">
-              {cartItems.map(({line,item})=><div className="cs-cart-line" key={line.id}>
-                <div className="wf-checkout-item">{item?.imageUrl&&<img src={item.imageUrl} alt="" loading="lazy"/>}<span>{item?itemName(item):''}<small>{lang==='es'?'Cantidad':'Quantity'}: {line.quantity}</small></span></div>
-                <b>{money((item?.price||0)*line.quantity)}</b>
-                <button type="button" className="cs-cart-remove" disabled={busy} aria-label={`${lang==='es'?'Eliminar':'Remove'} ${item?itemName(item):''}`} onClick={()=>removeFromCart(line.id)}>{lang==='es'?'Eliminar':'Remove'}</button>
+              {cartItems.map(({line,item})=><div className="cs-cart-line" key={lineKey(line)}>
+                <div className="wf-checkout-item">{item?.imageUrl&&<img src={item.imageUrl} alt="" loading="lazy"/>}<span>{item?itemName(item):''}{Boolean(line.modifiers?.length)&&<small>{modifierText(item,line.modifiers,lang)}</small>}<small>{lang==='es'?'Cantidad':'Quantity'}: {line.quantity}</small></span></div>
+                <b>{money(lineUnitCents(item,line)/100*line.quantity)}</b>
+                <button type="button" className="cs-cart-remove" disabled={busy} aria-label={`${lang==='es'?'Eliminar':'Remove'} ${item?lineTitle(item,line):''}`} onClick={()=>removeFromCart(lineKey(line))}>{lang==='es'?'Eliminar':'Remove'}</button>
               </div>)}
               {cartItems.length===0&&<p role="status">{lang==='es'?'Tu carrito está vacío.':'Your cart is empty.'}</p>}
               <strong>{lang==='es'?'Subtotal':'Subtotal'} <b>{money(total)}</b></strong>

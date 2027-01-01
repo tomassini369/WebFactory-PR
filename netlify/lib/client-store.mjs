@@ -215,6 +215,7 @@ export function publicClientSite(site) {
     catalog: (site.catalog || []).filter((item) => item.active !== false).map((item) => ({
       id: item.id,
       ...(item.variant ? { variant: item.variant } : {}),
+      ...(item.modifiers ? { modifiers: item.modifiers } : {}),
       type: item.type,
       name: item.name,
       nameEn: item.nameEn || item.name || "",

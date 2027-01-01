@@ -1,3 +1,4 @@
+import {pricedLine} from '../../shared/modifiers.mjs'
 import {posCapabilities} from '../../netlify/lib/pos-capabilities.mjs'
 import {validatePublicSiteSlug} from '../../netlify/lib/client-site-slug.mjs'
 import {businessAnalytics} from '../../shared/business-analytics.mjs'
@@ -54,7 +55,7 @@ export function createPracticeRuntime(options) {
  const requireAdmin = () => {if (!admin) throw fail('Administrator permission required. / Requiere permisos administrativos.',403)}
  const totals = (items, discount=0, tip=0) => {
   if (!Array.isArray(items) || !items.length || items.length > 50) throw fail('Add practice items first. / Añade artículos de práctica.')
-  const lines=items.map(line=>{const item=site.catalog.find(item=>item.id===line.id);if(!item||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>20)throw fail('Invalid practice items. / Artículos de práctica inválidos.');return {id:item.id,name:item.nameEn||item.name,nameEn:item.nameEn||item.name,nameEs:item.nameEs||item.name,quantity:line.quantity,unitAmount:Math.round(item.price*100)}})
+  const lines=items.map(line=>{const item=site.catalog.find(item=>item.id===line.id);if(!item||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>20)throw fail('Invalid practice items. / Artículos de práctica inválidos.');const en=pricedLine(item,line);return {id:item.id,name:en.name,nameEn:en.name,nameEs:pricedLine(item,line,'es').name,quantity:line.quantity,unitAmount:en.unitAmount}})
   const subtotal=lines.reduce((sum,line)=>sum+line.unitAmount*line.quantity,0)
   if (![discount,tip].every(value=>Number.isInteger(value)&&value>=0) || discount>subtotal) throw fail('Invalid practice amount. / Importe de práctica inválido.')
   if (!admin && discount>0) throw fail('Discounts require permission. / Descuentos requieren permiso.',403)

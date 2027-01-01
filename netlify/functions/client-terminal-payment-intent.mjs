@@ -1,3 +1,4 @@
+import {hasRepeatedLine,pricedLine,unitsOf} from '../../shared/modifiers.mjs';
 import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
 import { requirePosAdjustments, saleProfessional } from '../lib/pos-permissions.mjs';
@@ -30,17 +31,17 @@ export function createTerminalPaymentIntentHandler({ authorize = requireSiteCapa
     };
     if(customer.email&&!validEmail(customer.email))throw Object.assign(new Error("Customer email is invalid."),{status:400});
 
-    const ids=new Set();
-    for(const entry of requested){const quantity=Number(entry.quantity??1);if(!entry.id||ids.has(entry.id)||!Number.isSafeInteger(quantity)||quantity<1||quantity>100)throw Object.assign(new Error('Use unique products and whole quantities.'),{status:400});ids.add(entry.id);}
+    if(hasRepeatedLine(requested))throw Object.assign(new Error('Use unique products and whole quantities.'),{status:400});
+    for(const entry of requested){const quantity=Number(entry.quantity??1);if(!entry.id||!Number.isSafeInteger(quantity)||quantity<1||quantity>100)throw Object.assign(new Error('Use unique products and whole quantities.'),{status:400});}
     for(const field of ['discountCents','tipCents'])if(payload[field]!==undefined&&(!Number.isSafeInteger(Number(payload[field]))||Number(payload[field])<0))throw Object.assign(new Error('Discount and tip must be nonnegative integer cents.'),{status:400});
     const items=requested.map((entry)=>{
       const item=(site.catalog||[]).find((candidate)=>candidate.id===entry.id&&candidate.active!==false);
       if(!item)throw Object.assign(new Error("A selected item is unavailable."),{status:409});
       const quantity=Math.max(1,Math.min(100,Math.floor(Number(entry.quantity||1))));
-      if(item.type==="product"&&item.trackInventory&&item.inventory!==null&&item.inventory!==undefined&&!item.allowBackorder&&quantity>Number(item.inventory||0)){
+      if(item.type==="product"&&item.trackInventory&&item.inventory!==null&&item.inventory!==undefined&&!item.allowBackorder&&unitsOf(requested,item.id)>Number(item.inventory||0)){
         throw Object.assign(new Error(`${item.name||"Item"} does not have enough inventory.`),{status:409});
       }
-      return {id:item.id,name:cleanText(item.nameEn||item.name||item.nameEs,220),quantity,unitAmount:Math.max(0,Math.round(Number(item.price||0)*100)),taxable:item.taxable!==false,taxRateOverride:item.taxRateOverride??null};
+      return {id:item.id,...pricedLine(item,entry),quantity,taxable:item.taxable!==false,taxRateOverride:item.taxRateOverride??null};
     });
 
     const subtotal=items.reduce((sum,item)=>sum+item.unitAmount*item.quantity,0);

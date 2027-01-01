@@ -1,3 +1,4 @@
+import {pricedLine} from '../../shared/modifiers.mjs'
 import crypto from 'node:crypto';
 import {kioskBookingCodeKey,bookingBalance,applyBookingBalance} from '../../netlify/lib/kiosk-bookings.mjs';
 import {createKioskHandler} from '../../netlify/functions/client-kiosk.mjs';
@@ -15,7 +16,7 @@ export function kioskFixture(origin='https://kiosk.example.invalid',dependencies
   const balanceRecord=body.balanceReference?await store.get(commerceKey(site.siteId,'bookings',body.balanceReference)):null;
   const balance=balanceRecord?await bookingBalance(store,balanceRecord):null;
   const requested=balanceRecord?[{id:balanceRecord.serviceId,quantity:1}]:body.booking?[{id:body.booking.serviceId,quantity:1}]:body.items;
-  const items=requested.map(line=>{const item=site.catalog.find(x=>x.id===line.id);return {id:item.id,name:body.lang==='es'?item.nameEs||item.name:item.nameEn||item.name,quantity:line.quantity,unitAmount:balanceRecord?balance.due:Math.round(item.price*100)}});
+  const items=requested.map(line=>{const item=site.catalog.find(x=>x.id===line.id);const priced=pricedLine(item,line,body.lang);return {id:item.id,...priced,quantity:line.quantity,unitAmount:balanceRecord?balance.due:priced.unitAmount}});
   const subtotal=items.reduce((s,x)=>s+x.quantity*x.unitAmount,0),tax=balanceRecord?0:items.reduce((s,x)=>s+calculateTax({amountCents:Math.round((subtotal-(body.couponCents||0)-(body.pointsCents||0))*(x.quantity*x.unitAmount/(subtotal||1))),taxable:site.catalog.find(i=>i.id===x.id).taxable!==false,config:site.taxConfig}).taxCents,0);
   const sale={subtotal,customer:body.customer,transactionId,channel:body.booking?'booking':'kiosk',now},discount=await quoteSaleDiscount(store,site,body,sale);await discount.hold(sale);
   const inPerson=!balanceRecord&&(body.booking?site.paymentRules.bookingPayment:body.paymentProvider)==='in_person';

@@ -31,5 +31,6 @@ export function catalogItem(row) {
     if (row[key] !== undefined) item[key] = row[key];
   }
   if (row.variant) item.variant = row.variant;
+  if (row.modifiers) item.modifiers = row.modifiers;
   return item;
 }

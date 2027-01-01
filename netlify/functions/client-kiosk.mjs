@@ -1,3 +1,4 @@
+import {lineUnitCents} from '../../shared/modifiers.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
 import {kioskOpticsResponse,preserveKioskDistortion,preservePresetDistortions} from '../lib/kiosk-optics-compat.mjs';
@@ -212,7 +213,7 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
           }else{
             payload=kioskCheckoutPayload(site,state,input,configuration);
             // Checked before the sale is frozen, so a refused discount never leaves this screen waiting for staff.
-            const subtotal=payload.items.reduce((sum,line)=>sum+catalogPriceCents(site.catalog.find(item=>item.id===line.id).price)*line.quantity,0);
+            const subtotal=payload.items.reduce((sum,line)=>sum+lineUnitCents(site.catalog.find(item=>item.id===line.id),line)*line.quantity,0);
             const {couponCode,couponCents,points,pointsCents}=input,asked={...(couponCode?{couponCode,couponCents}:{}),...(points?{points,pointsCents}:{})};
             if(points)await assertPointsProof(store,site,payload.customer.email,input.pointsToken,{now});
             const discount=(await quoteSaleDiscount(store,site,asked,{subtotal,customer:payload.customer,channel:'kiosk',now})).cents;

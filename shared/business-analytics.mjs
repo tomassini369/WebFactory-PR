@@ -151,7 +151,7 @@ export function businessAnalytics(records,{from,to,timeZone='America/Puerto_Rico
   for(const row of [...paying,...dated.filter(row=>row.state==='completed')])if(row.who)people.set(row.who,known.get(row.who)<from?'returning':'new')
   const items=new Map()
   for(const row of paying)for(const item of row.items) {
-    const key=item.name||'—',entry=items.get(key)||{name:key,quantity:0,netCents:0}
+    const key=item.baseName||item.name||'—',entry=items.get(key)||{name:key,quantity:0,netCents:0}
     entry.quantity+=Number(item.quantity)||0
     entry.netCents+=Math.round(cents(Number(item.quantity)*Number(item.unitAmount))*row.netCents/row.grossCents)
     items.set(key,entry)

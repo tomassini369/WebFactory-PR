@@ -1,3 +1,4 @@
+import {cleanModifiers} from '../../shared/modifiers.mjs';
 import {ROW_LIMIT,checkCatalogSize,cleanVariant,withVariantName} from '../../shared/variants.mjs';
 import {normalizeKitchenRouting} from '../../shared/kitchen-stations.mjs'
 import {motionKeys} from '../lib/restaurant-motion.mjs'
@@ -105,10 +106,11 @@ function sanitizeCatalog(value) {
     ids.add(id);
     const price = Math.round(Math.max(0, catalogNumber(item.price)) * 100);
     if (!Number.isSafeInteger(price)) throw Object.assign(new Error("Catalog price exceeds the supported range."), { status: 400 });
-    const variant = cleanVariant(item);
+    const variant = cleanVariant(item), modifiers = cleanModifiers(item);
     return withVariantName({
       id,
       ...(variant ? { variant } : {}),
+      ...(modifiers ? { modifiers } : {}),
       type: item.type === "service" ? "service" : "product",
       name: cleanText(item.nameEn || item.name || item.nameEs, 220),
       nameEn: cleanText(item.nameEn || item.name, 220),

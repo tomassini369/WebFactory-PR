@@ -1,3 +1,4 @@
+import {hasRepeatedLine,pricedLine,unitsOf} from '../../shared/modifiers.mjs';
 import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
 import {manualSplit} from '../lib/manual-split.mjs';
@@ -34,13 +35,12 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
     const requested = Array.isArray(payload.items) ? payload.items.slice(0, 50) : [];
     if (!requested.length) throw Object.assign(new Error("Add at least one item to the sale."), { status: 400 });
 
-  const ids = new Set();
+  if (hasRepeatedLine(requested)) throw Object.assign(new Error("Use unique catalog items and quantities between 1 and 20."), { status: 400 });
   for (const entry of requested) {
     const quantity = Number(entry.quantity ?? 1);
-    if (!entry.id || ids.has(entry.id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+    if (!entry.id || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       throw Object.assign(new Error("Use unique catalog items and quantities between 1 and 20."), { status: 400 });
     }
-    ids.add(entry.id);
   }
     const items = requested.map((entry) => {
       const item = (site.catalog || []).find((candidate) => candidate.id === entry.id && candidate.active !== false);
@@ -48,15 +48,15 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       const quantity = Math.max(1, Math.min(100, Math.floor(Number(entry.quantity || 1))));
       if (item.type === "product" && item.trackInventory && item.inventory !== null && item.inventory !== undefined) {
         const available = Number(item.inventory || 0);
-        if (!item.allowBackorder && quantity > available) {
+        if (!item.allowBackorder && unitsOf(requested, item.id) > available) {
           throw Object.assign(new Error(`${item.name || "Item"} does not have enough inventory.`), { status: 409 });
         }
       }
+      catalogPriceCents(item.price);
       return {
         id: item.id,
-        name: cleanText(item.nameEn || item.name || item.nameEs, 220),
+        ...pricedLine(item, entry),
         quantity,
-        unitAmount: catalogPriceCents(item.price),
         taxable: item.taxable !== false,
         taxRateOverride: item.taxRateOverride ?? null,
       };

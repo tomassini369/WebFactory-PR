@@ -1,3 +1,4 @@
+import {hasRepeatedLine,LINE_NAME_LIMIT,pricedLine} from '../../shared/modifiers.mjs';
 import {isStorefrontStripeOrder} from './cancel-pending-checkout.mjs';
 import crypto from 'node:crypto';
 import {payLinkClosed} from './pay-link.mjs';
@@ -29,11 +30,13 @@ export function displayCustomer(value){
 export function displayDraft(site,membership,input){
  if(!Array.isArray(input.items)||input.items.length>50)throw displayFail('Invalid display items.');
  requirePosAdjustments(membership,input);
- const ids=new Set(),items=input.items.map(line=>{
-  if(!line||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>20||ids.has(line.id))throw displayFail('Invalid quantities.');
-  ids.add(line.id);const item=(site.catalog||[]).find(x=>x.id===line.id&&x.active!==false);
+ if(hasRepeatedLine(input.items))throw displayFail('Invalid quantities.');
+ const items=input.items.map(line=>{
+  if(!line||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>20)throw displayFail('Invalid quantities.');
+  const item=(site.catalog||[]).find(x=>x.id===line.id&&x.active!==false);
   if(!item||!Number.isFinite(item.price)||item.price<0)throw displayFail('Item unavailable.',409);
-  return {id:item.id,nameEn:String(item.nameEn||item.name||item.nameEs||item.id).slice(0,220),nameEs:String(item.nameEs||item.nameEn||item.name||item.id).slice(0,220),quantity:line.quantity,unitAmount:Math.round(item.price*100),taxable:item.taxable!==false,taxRateOverride:item.taxRateOverride??null};
+  const en=pricedLine(item,line);
+  return {id:item.id,nameEn:en.name||item.id,nameEs:pricedLine(item,line,'es').name||item.id,quantity:line.quantity,unitAmount:en.unitAmount,taxable:item.taxable!==false,taxRateOverride:item.taxRateOverride??null};
  });
  const subtotal=items.reduce((s,x)=>s+x.quantity*x.unitAmount,0),discount=Math.min(subtotal,Number(input.discountCents||0)),tip=Number(input.tipCents||0),base=subtotal-discount;
  const tax=items.reduce((s,x)=>s+calculateTax({amountCents:subtotal?Math.round(base*x.quantity*x.unitAmount/subtotal):0,taxable:x.taxable,taxRateOverride:x.taxRateOverride,config:site.taxConfig||{}}).taxCents,0);
@@ -68,7 +71,7 @@ export async function displaySale(store,state){
  const expiredStorefront=!state.attemptId&&Number.isFinite(expiresAt)&&expiresAt<=now;
  const failed=expiredStorefront||payLinkClosed(record,now)||['expired','cancelled','payment_failed','failed'].includes(record.status);
  const checkout=record.source==='pos'?null:displayCheckout(record,expiresAt,now);
- const items=(record.items||[]).map(x=>({id:x.id,nameEn:String(x.name||x.id).slice(0,220),nameEs:String(x.name||x.id).slice(0,220),quantity:x.quantity,unitAmount:x.unitAmount}));
+ const items=(record.items||[]).map(x=>({id:x.id,nameEn:String(x.name||x.id).slice(0,LINE_NAME_LIMIT),nameEs:String(x.name||x.id).slice(0,LINE_NAME_LIMIT),quantity:x.quantity,unitAmount:x.unitAmount}));
  const totals={customer:displayCustomer(paid||!state.attemptId||record.payLinkHash?null:record.customer),items,subtotal:Number(record.subtotal||0),discount:Number(record.discounts||0),tip:Number(record.tip||0),tax:Number(record.tax||0),total:Number(record.amountTotal||0),taxIncluded:Boolean(record.pricesIncludeTax)};
  return {payment:paid?'paid':failed?'failed':'pending',source:record.source,buyerPaying:Boolean(record.payLinkHash&&record.status!=='awaiting_buyer'&&!paid&&!failed),transactionId:record.transactionId||id,totals,checkout,completedAt:record.v3ArtifactsCreatedAt||record.paidAt||record.createdAt,receipt:state.attemptId&&paid&&record.receiptId?{id:record.receiptId,createdAt:record.paidAt||record.createdAt}:null};
 }

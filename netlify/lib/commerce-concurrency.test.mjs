@@ -881,3 +881,17 @@ test('legacy null or invalid catalog prices cannot create a free POS sale or rec
  }
  f.site.catalog[0].price=0;await f.prepare();assert.equal((await sale(saleRequest())).status,200,'An intentionally free item remains valid');
 });
+
+test('an order with extras charges them, lowers one stock, and prints them on the receipt',async t=>{
+ const f=fixture(t,4);f.site.paymentRules={productPayment:'in_person'};f.site.servicePlan={billingModel:'complimentary'};
+ f.site.catalog[0]={...f.site.catalog[0],price:10,modifiers:[{id:'add',nameEn:'Extras',nameEs:'Extras',min:0,max:0,options:[{id:'cheese',nameEn:'Cheese',nameEs:'Queso',price:1.5},{id:'plain',nameEn:'No onion',nameEs:'Sin cebolla',price:0}]}]};await f.prepare();
+ const {performCheckout}=await import('../functions/create-client-checkout.mjs'),store=clientCommerceStore(),items=[{id:'last-item',quantity:1},{id:'last-item',quantity:2,modifiers:['plain','cheese']}];
+ const order=(lines)=>performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',lang:'es',items:lines,customer:{name:'Fixture',email:'fixture@example.invalid'}})}));
+ assert.equal((await order([...items,{id:'last-item',quantity:2,modifiers:['plain']}])).status,409,'five units of four');assert.equal((await order([items[1],items[1]])).status,400);assert.equal((await order([{id:'last-item',quantity:1,modifiers:['other']}])).status,409);
+ const placed=await order(items);assert.equal(placed.status,200,await placed.clone().text());const record=await store.get(commerceKey('shop','orders',(await placed.json()).transactionId));
+ assert.deepEqual(record.items.map(item=>[item.name,item.quantity,item.unitAmount]),[['Product',1,1000],['Product (Queso, Sin cebolla)',2,1150]]);assert.equal(record.subtotal,3300);
+ assert.equal((await commerceAdmin(orderAction(record.transactionId,'mark_paid'))).status,200);assert.equal((await getClientSite('shop')).catalog[0].inventory,1);
+ assert.equal((await sale(saleRequest([{id:'last-item',quantity:1},{id:'last-item',quantity:1,modifiers:['cheese']}]))).status,409);
+ assert.equal((await sale(saleRequest([{id:'last-item',quantity:1,modifiers:['cheese']}]))).status,200);assert.equal((await getClientSite('shop')).catalog[0].inventory,0);
+ const receipts=[...f.rows.entries()].filter(([key])=>key.includes('/v3/receipts/')).map(([,row])=>row.data.items.map(item=>item.name));assert.deepEqual(receipts.flat().sort(),['Product','Product (Cheese)','Product (Queso, Sin cebolla)']);
+});

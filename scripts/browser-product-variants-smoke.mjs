@@ -46,7 +46,7 @@ try {
 
   // Portal: two sizes, then two colors. The product keeps its stock; the rest start at zero.
   const portal=await open(`${origin}/client-admin`);await portal.locator('.gd-client-dashboard').waitFor();await selectPortalSection(portal,t('Productos y servicios','Products and services'))
-  const card=portal.locator('[data-page-item=shirt]'),editor=card.locator('.wf-variant-editor'),rows=editor.locator('.wf-variant-rows>li')
+  const card=portal.locator('[data-page-item=shirt]'),editor=card.locator('.wf-variant-editor[data-variants]'),rows=editor.locator('.wf-variant-rows>li')
   const option=async(name,values)=>{await editor.locator('[data-variants-add]').click();const form=editor.locator('fieldset').last();await form.locator('input').nth(0).fill(name);await form.locator('input').nth(1).fill(values);await form.getByRole('button',{name:t('Crear variantes','Create variants')}).click()}
   await option(t('Talla','Size'),'S, M, s');await rows.nth(1).waitFor();assert.equal(await rows.count(),2,'A repeated value is ignored')
   await option('Color',t('Negro, Rojo','Black, Red'));await rows.nth(3).waitFor()
