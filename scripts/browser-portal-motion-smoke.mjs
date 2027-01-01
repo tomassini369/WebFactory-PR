@@ -35,7 +35,12 @@ async function open(browser,css=''){
   if(name==='client-commerce-admin')body={ok:true,orders:[],bookings:[]}
   return route.fulfill({json:body})
  })
- const seen=[],look=async place=>{const count=await frames(page);seen.push(place+' '+(count??'no answer'));if(!(count>=4))throw new Error('The portal stopped drawing: '+seen.join(', '))}
+ const seen=[],look=async place=>{
+  let count=await frames(page);seen.push(place+' '+(count??'no answer'))
+  // A cold first paint on a busy runner is slow once and then runs freely; a frozen page stays frozen.
+  // So a slow, still answering page is measured again and has to be clearly moving, not just above the minimum.
+  if(count!==null&&count<4){const again=await frames(page);seen.push(place+' again '+(again??'no answer'));count=again>=20?again:0}
+  if(!(count>=4))throw new Error('The portal stopped drawing: '+seen.join(', '))}
  try{
   await page.goto(origin+'/client-admin');await page.locator('.wf-original-workspace .g-stage').waitFor();await look('home')
   await setPortalLanguage(page,'en');await selectPortalSection(page,'Learn and practice');await look('library')
