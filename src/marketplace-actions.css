@@ -136,8 +136,9 @@ html .mk-root .mp-reader:not(:modal) .mp-post>footer a,
   width:22px;height:22px;stroke-width:1.7
 }
 .mk-root :is(.mk-business-tools,.cs-card footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions) button[aria-pressed=true]>.mk-icon-disc {
-  background:var(--action-face);color:var(--action-ink)
+  border:2px solid #ff8a3c;color:#ff8a3c
 }
+html[data-wf-theme=light] .mk-root :is(.mk-business-tools,.cs-card footer.mp-actions,.mp-reader:not(:modal) .mp-post .mp-actions) button[aria-pressed=true]>.mk-icon-disc {border-color:#c2410c;color:#c2410c}
 .mk-root :is(.cs-card,.mk-profile-hero,.mk-service-grid,.mp-reader:not(:modal) .mp-post) :is(button,a):focus-visible {
   outline:2px solid var(--mk-focus);outline-offset:-3px
 }

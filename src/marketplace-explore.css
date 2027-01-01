@@ -211,7 +211,7 @@ html .mk-root.mk-street-page .mp-reader:modal .mp-post[data-reading]>footer>a{di
 html .mk-root.mk-street-page .mp-reader .mp-post:not([data-reading]) .mp-actions{position:absolute;z-index:3;top:auto;right:6px;bottom:14px;transform:none;display:flex;flex-direction:column;align-items:stretch;gap:10px;width:76px;margin:0;padding:0;background:none;border:0;filter:none}
 html .mk-root.mk-street-page .mp-reader .mp-post:not([data-reading]) .mp-actions>button{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;width:100%;height:auto;min-width:0;min-height:44px;margin:0;padding:0;border:0;background:none;color:#fff;font-size:.8125rem;font-weight:700;line-height:1.1}
 html .mk-root.mk-street-page .mp-reader .mp-post:not([data-reading]) .mp-actions .mk-icon-disc{display:grid;place-items:center;width:48px;height:48px;border:1px solid #ffffff59;border-radius:50%;background:#0b1a40c9;color:#fff;box-shadow:none}
-html .mk-root.mk-street-page .mp-reader .mp-post:not([data-reading]) .mp-actions button[aria-pressed=true] .mk-icon-disc{background:#ff8a3c;border-color:#ff8a3c;color:#2a1000}
+html .mk-root.mk-street-page .mp-reader .mp-post:not([data-reading]) .mp-actions button[aria-pressed=true] .mk-icon-disc{border:2px solid #ff8a3c;color:#ff8a3c}
 html .mk-root.mk-street-page .mp-reader .mp-post .mp-actions>.mp-action-follow{display:grid}
 html .mk-root.mk-street-page .mp-reader .mp-post .mp-author-follow{display:none}
 html .mk-root.mk-street-page .mp-reader .mp-post:not([data-reading]) :is(a,button):focus-visible{outline:3px solid #ffb35c;outline-offset:2px}

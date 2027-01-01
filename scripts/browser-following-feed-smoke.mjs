@@ -32,7 +32,7 @@ try{
     if(body?.action==='follow'){assert.equal(body.revision,profile.revision);profile={...profile,revision:profile.revision+1,following:body.saved?[...profile.following,body.slug]:profile.following.filter(s=>s!==body.slug)}}
     return r.fulfill({json:{ok:true,profile}})
    }
-   return r.fulfill({json:{ok:true,...(url.includes('-directory')?{entries,truncated:false}:url.includes('-ads?')?{ads}:url.includes('-promotions')?{offers}:{user:signed?user:null})}})
+   return r.fulfill({json:{ok:true,...(url.includes('-directory')?{entries,truncated:false}:url.includes('reviews')?{reviews:[],average:null,total:0,nextOffset:null,distribution:[0,0,0,0,0]}:url.includes('marketplace-business?')?{business:entries.find(b=>url.includes(b.slug))}:url.includes('-ads?')?{ads}:url.includes('-promotions')?{offers}:{user:signed?user:null})}})
   })
   const shot=async name=>{if(shots){await page.waitForTimeout(300);await page.screenshot({path:`${shots}/following-${width}-${lang}-${theme}-${name}.png`})}}
   const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'No sideways scroll')
@@ -55,6 +55,8 @@ try{
   const area=await main.boundingBox();for(const post of await posts.all()){const b=await post.boundingBox();assert(Math.abs(b.height-area.height)<2,'One per screen')}
   for(const control of await posts.first().locator('footer>a,.mp-actions>button').all()){const b=await control.boundingBox();assert(b.y>=area.y-1&&b.y+b.height<=area.y+area.height+1,'Controls fit '+JSON.stringify({width,b,area}))}
   await fits();await shot('feed')
+  // Only the icon and the edge of the circle take the color; the circle stays dark like the others.
+  {const look=row=>row.locator('.mk-icon-disc').evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.borderTopColor,s.color]}),on=await look(posts.first().locator('.mp-action-follow')),off=await look(posts.first().locator('.mp-actions>button').first());assert.equal(on[0],off[0]);assert.equal(on[1],'rgb(255, 138, 60)');assert.equal(on[2],'rgb(255, 138, 60)')}
   // Unfollowing here keeps the post in place, so it can be undone; it is gone on the next visit.
   const toggle=posts.first().locator('.mp-action-follow');await toggle.click();await page.waitForFunction(()=>document.querySelector('.mp-post .mp-action-follow').getAttribute('aria-pressed')==='false');assert.deepEqual(profile.following,['fixture-a']);assert.equal(await posts.count(),5)
   const reel=page.locator('#post-fixture-b');await reel.scrollIntoViewIfNeeded();assert.equal(await reel.locator('.mp-actions button').first().getAttribute('aria-pressed'),'false','Every post of the business agrees')
@@ -68,6 +70,7 @@ try{
   await page.goto(origin+'/cuenta#siguiendo');const link=page.locator('#siguiendo .mk-following-link');await link.waitFor();await fits();await shot('cuenta')
   await page.goto(origin+'/cuenta#explorar-ofertas');const last=page.locator('.mk-explore-tabs a').last();await last.waitFor();if(await last.isVisible()){const b=await last.boundingBox();assert(b.x+b.width<=width+1&&await last.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Account tabs fit')}await fits();await shot('cuenta-ofertas')
   await page.goto(origin+'/cuenta#siguiendo');await link.click();await posts.nth(2).waitFor()
+  await page.goto(origin+'/negocios/fixture-a');await page.locator('.mk-business-tools button[aria-pressed=true]').first().waitFor();assert.equal(await page.locator('.mk-business-tools button[aria-pressed=true] .mk-icon-disc').first().evaluate(e=>getComputedStyle(e).color),theme==='light'?'rgb(194, 65, 12)':'rgb(255, 138, 60)');await shot('perfil');await page.goto(origin+'/#feed-siguiendo');await posts.nth(2).waitFor()
   // A profile that needs something says where to go.
   profile={...profile,needsAcceptance:true};await page.reload();await feedEnd.getByRole('link',{name:t('Ir a mi cuenta','Go to my account')}).waitFor()
   assert.deepEqual(errors,[]);await context.close();console.log('PASS following feed',width,lang,theme)

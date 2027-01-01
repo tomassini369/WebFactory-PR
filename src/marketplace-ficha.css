@@ -21,7 +21,8 @@ html .mk-root.mk-ficha .mk-profile-actions>.mk-ficha-message{background:#0a3cc0;
 html .mk-root.mk-ficha .mk-profile-actions>:is(.mk-business-tools,p){grid-column:1/-1;margin:0}
 html .mk-root.mk-ficha .mk-business-tools{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);margin-top:4px}
 html .mk-root.mk-ficha .mk-business-tools .mk-icon-disc{background:var(--mk-raised);border:1px solid var(--mk-line);color:var(--mk-text);box-shadow:none}
-html .mk-root.mk-ficha .mk-business-tools button[aria-pressed=true] .mk-icon-disc{background:#ff8a3c;border-color:#ff8a3c;color:#2a1000}
+html .mk-root.mk-ficha .mk-business-tools button[aria-pressed=true] .mk-icon-disc{border:2px solid #ff8a3c;color:#ff8a3c}
+html[data-wf-theme=light] .mk-root.mk-ficha .mk-business-tools button[aria-pressed=true] .mk-icon-disc{border-color:#c2410c;color:#c2410c}
 html .mk-root.mk-ficha .mk-profile-body{margin-top:14px;padding:16px;border:1px solid var(--mk-line);border-radius:18px;background:var(--mk-surface)}
 html .mk-root.mk-ficha .mk-profile-body h2{margin:0 0 10px;font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 html .mk-root.mk-ficha .wf-review-heading h2{margin:0}
