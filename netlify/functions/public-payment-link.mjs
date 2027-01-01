@@ -2,6 +2,7 @@ import { getClientSiteBySlug } from "../lib/client-store.mjs";
 import { publicBusinessDesign } from "../lib/public-business-design.mjs";
 import { cleanText } from "../lib/platform-utils.mjs";
 import { siteEntitlement } from "../lib/subscription-billing.mjs";
+import { publicQuote } from "../lib/quotes.mjs";
 import { findPaymentLink } from "../lib/webfactory-v3-store.mjs";
 
 export default async (req) => {
@@ -21,7 +22,8 @@ export default async (req) => {
       locale: site.settings?.locale === "es" ? "es" : "en",
       paymentMethods: { stripe: Boolean(site.paymentRules?.methods?.stripe && site.paymentRules?.stripeConnectedAccountId), ath_movil: Boolean(site.paymentRules?.methods?.ath && site.paymentRules?.ath?.credentialsConfigured && site.paymentRules?.ath?.credentialVersion) },
       link: { title: link.title, description: link.description, amount: Number(link.amount || 0), currency: link.currency || "usd", allowQuantity: Boolean(link.allowQuantity) },
-    }, { headers: { "Cache-Control": "public, max-age=30" } });
+      ...(link.quote ? { quote: await publicQuote(site, link) } : {}),
+    }, { headers: { "Cache-Control": link.quote ? "private, no-store" : "public, max-age=30" } });
   } catch (error) {
     return Response.json({ ok: false, message: error?.message || "Payment link is unavailable." }, { status: Number(error?.status || 500), headers: { "Cache-Control": "no-store" } });
   }

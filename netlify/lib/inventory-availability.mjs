@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { lineKey } from '../../shared/modifiers.mjs';
 
+// Payment links and quotes sell lines written by the business; those have no catalog row and move no stock.
+const freeLine = id => id.startsWith('plink-');
 export const reservationId = reference => crypto.createHash('sha256').update(`reservation:${reference}`).digest('hex');
 export function inventoryLines(items) {
   if (!Array.isArray(items) || !items.length || items.length > 100) throw Object.assign(new Error('Invalid inventory items.'), {status:400});
@@ -10,7 +12,7 @@ export function inventoryLines(items) {
     const quantity = Number(row.quantity);
     if (typeof row.id !== 'string' || !row.id || seen.has(lineKey(row)) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) throw Object.assign(new Error('Use unique products and whole quantities.'), {status:400});
     seen.add(lineKey(row));
-    lines.set(row.id, (lines.get(row.id) || 0) + quantity);
+    if (!freeLine(row.id)) lines.set(row.id, (lines.get(row.id) || 0) + quantity);
   }
   return [...lines].map(([id,quantity]) => ({id,quantity})).sort((a,b) => a.id.localeCompare(b.id));
 }

@@ -4,10 +4,11 @@ import {Check,CircleHelp} from 'lucide-react'
 import {ClientBusiness,ClientMissing,ClientScreen} from './ClientScreen'
 import {neutralLook,useBusinessLook,type PublicBusinessDesign} from './business-look'
 import type {ReceiptRecord} from './ReceiptPaper'
+import QuoteView,{type PublicQuote} from './QuoteView'
 import {requestJson,HttpError} from '../shared/http-client.mjs'
 
 const BuyerReceipt=lazy(()=>import('./BuyerReceipt'))
-type PaymentLinkData={paymentMethods:{stripe:boolean;ath_movil:boolean};locale:'es'|'en';business:{name:string;logo:string;design?:PublicBusinessDesign};link:{title:string;description:string;amount:number;currency:string;allowQuantity:boolean}}
+type PaymentLinkData={paymentMethods:{stripe:boolean;ath_movil:boolean};locale:'es'|'en';business:{name:string;logo:string;design?:PublicBusinessDesign};link:{title:string;description:string;amount:number;currency:string;allowQuantity:boolean};quote?:PublicQuote}
 type Verification='none'|'checking'|'pending'|'slow'|'paid'|'failed'|'refunded'|'partial'|'unverified'
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)
 const attemptKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -24,6 +25,7 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
   const controller=new AbortController();setData(null);setError('');setMissing(false)
   void requestJson(`/.netlify/functions/public-payment-link?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(token)}`,{signal:controller.signal},{requireOk:true}).then(body=>{
    if(!body.business||typeof body.business.name!=='string'||!body.link||typeof body.link.title!=='string'||!Number.isSafeInteger(body.link.amount)||body.link.amount<=0||!body.paymentMethods||typeof body.paymentMethods.stripe!=='boolean'||typeof body.paymentMethods.ath_movil!=='boolean')throw Error('No se pudo validar el enlace de pago. / The payment link could not be validated.')
+   if(body.quote&&(!Array.isArray(body.quote.lines)||typeof body.quote.state!=='string'))throw Error('No se pudo validar la cotización. / The quote could not be validated.')
    if(controller.signal.aborted)return
    setData(body);setPaymentProvider(body.paymentMethods.stripe?'stripe':'ath_movil');if(!chosen.current)setLang(body.locale==='es'?'es':'en')
   }).catch(e=>{if(controller.signal.aborted)return;if(e instanceof HttpError&&e.status===404)setMissing(true);else setError(e instanceof Error?e.message:'Payment link unavailable.')})
@@ -92,6 +94,7 @@ export default function PaymentLinkPage({slug,token}:{slug:string;token:string})
     {receiptToken&&!settled&&<button type="button" className="mac-orange" disabled={verification==='checking'} onClick={()=>setRetryReceipt(value=>value+1)}>{t('Verificar de nuevo','Check again')}</button>}
     <a className="mac-blue" href={shop}>{t('Volver al negocio','Back to the business')}</a></div></>
   :!data||!look?error?null:<div role="status" className="mac-loading"><span className="mk-sr-only">{t('Cargando pago…','Loading payment…')}</span><i aria-hidden="true"/><i aria-hidden="true"/></div>
+  :data.quote?<QuoteView quote={data.quote} title={data.link.title} business={data.business.name} methods={methods} slug={slug} token={token} lang={lang} onBusy={setBusy} onChange={quote=>setData({...data,quote})}/>
   :<>
    <div><h1>{data.link.title}</h1>{data.link.description&&<p>{data.link.description}</p>}</div>
    <div className="link-total"><span>{t('Total a pagar','Total to pay')}</span><b>{money(data.link.amount*quantity)}</b></div>

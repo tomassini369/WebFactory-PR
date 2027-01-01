@@ -20,5 +20,5 @@ export function orderTable(site,value){
 export const tableName=(table,lang)=>table?`${lang==='es'?'Mesa':'Table'} ${table}`:'';
 /** What a table QR opens. The branch travels along, so nobody orders to table 5 of another one. */
 export const tablePath=(slug,table,locationId='')=>`/sites/${encodeURIComponent(slug)}?mesa=${table}${locationId?`&sucursal=${encodeURIComponent(locationId)}`:''}`;
-/** Food goes to the kitchen; so does anything that has to reach a table. */
-export const goesToKitchen=(food,record)=>Boolean(food||record?.tableNumber);
+/** Food goes to the kitchen; so does anything that has to reach a table. A paid quote waits for its own date. */
+export const goesToKitchen=(food,record)=>Boolean(food&&!record?.quoteNumber||record?.tableNumber);

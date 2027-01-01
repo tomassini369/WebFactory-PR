@@ -7,6 +7,7 @@ import { cleanText, publicBaseUrl, validEmail } from "../lib/platform-utils.mjs"
 import { siteEntitlement } from "../lib/subscription-billing.mjs";
 import { assertStripeWriteAllowed } from "../lib/stripe-runtime.mjs";
 import { calculateTax } from "../lib/webfactory-v3-domain.mjs";
+import { checkoutQuote } from "../lib/quotes.mjs";
 import { findPaymentLink } from "../lib/webfactory-v3-store.mjs";
 import { createAthCheckout } from "../lib/ath-movil.mjs";
 import { assertSameOrigin } from "../lib/client-auth.mjs";
@@ -33,6 +34,12 @@ export async function performPaymentLinkCheckout(req) {
     const link = await findPaymentLink(site.siteId, token);
     if (!link || link.active === false) throw Object.assign(new Error("Payment link is unavailable."), { status: 404 });
     if (link.expiresAt && Date.parse(link.expiresAt) <= Date.now()) throw Object.assign(new Error("Payment link has expired."), { status: 410 });
+
+    if (link.quote) {
+      const attempt = req.headers.get("Idempotency-Key") || "";
+      if (!/^[a-f0-9]{64}$/.test(attempt) || payload.checkoutAttemptId !== attempt) throw Object.assign(new Error("A valid checkout attempt ID is required."), { status: 400 });
+      return Response.json(await checkoutQuote(site, link.paymentLinkId, payload, { attempt, requestUrl: req.url }), { headers: { "Cache-Control": "no-store" } });
+    }
 
     const customer = {
       name: cleanText(payload.customer?.name, 180),

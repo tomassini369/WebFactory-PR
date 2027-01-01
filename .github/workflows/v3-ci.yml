@@ -184,6 +184,17 @@ jobs:
             exit 1
           fi
           cat "$log"
+      - name: Check quotes from the portal to the payment
+        if: matrix.suite == 'core'
+        run: |
+          phase="quotes"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-quotes-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
       - name: Check coupons in the online store checkout
         if: matrix.suite == 'core'
         run: |

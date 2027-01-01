@@ -23,6 +23,8 @@ export default async (req) => {
       }
       await requireSiteCapability(siteId, collectionCapability[collection] || "overview");
       const page = await listV3RecordsPage(siteId, collection, { limit: Number(url.searchParams.get("limit") || 250),cursor:url.searchParams.get("cursor")||'' });
+      // Quotes have their own section and their own rules.
+      if (collection === "payment-links") page.records = page.records.filter((row) => !row.quote);
       return Response.json({ ok: true, ...page }, { headers: { "Cache-Control": "no-store" } });
     }
 
@@ -51,7 +53,7 @@ export default async (req) => {
       const id = cleanText(payload.paymentLinkId, 180);
       const saved = await clientCommerceStore().getWithMetadata(v3Key(site.siteId,'payment-links',id),{type:'json'});
       const current=saved?.data;
-      if (!saved?.etag || current?.siteId!==site.siteId || current.paymentLinkId!==id) throw Object.assign(new Error("Payment link not found."), { status: 404 });
+      if (!saved?.etag || current?.siteId!==site.siteId || current.paymentLinkId!==id || current.quote) throw Object.assign(new Error("Payment link not found."), { status: 404 });
       const record = { ...current, active: Boolean(payload.active), updatedAt: new Date().toISOString() };
       await putV3Record(site.siteId, "payment-links", id, record, {onlyIfMatch:saved.etag});
       return Response.json({ ok: true, record }, { headers: { "Cache-Control": "no-store" } });
