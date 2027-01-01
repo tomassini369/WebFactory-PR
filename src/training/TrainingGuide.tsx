@@ -41,10 +41,17 @@ export default function TrainingGuide(p:Props){
  useEffect(()=>{setOptions(false);setIdle(false)},[p.index,p.paused])
  useEffect(()=>{
   // The bubble stays under the finger until it lifts; a button that moves away loses its click.
-  const card=bubble.current!,hold=()=>{pressing.current=true;card.style.transform=getComputedStyle(card).transform;card.style.transition='none'}
-  const free=()=>{if(pressing.current)setTimeout(()=>{pressing.current=false;card.style.transition=''})}
+  // Text that arrives inside the bubble pushes the button too, so the bubble makes up for it.
+  const card=bubble.current!;let pressed:Element|null=null,top=0,left=0
+  const still=new MutationObserver(()=>{if(!pressed?.isConnected)return;const box=pressed.getBoundingClientRect(),x=left-box.left,y=top-box.top;if(Math.abs(x)>=1||Math.abs(y)>=1)card.style.transform=`translate(${x}px,${y}px) ${card.style.transform}`})
+  const hold=(event:PointerEvent)=>{
+   pressing.current=true;card.style.transform=getComputedStyle(card).transform;card.style.transition='none'
+   pressed=(event.target as Element).closest('button');if(!pressed)return
+   const box=pressed.getBoundingClientRect();top=box.top;left=box.left;still.observe(card,{childList:true,subtree:true,characterData:true})
+  }
+  const free=()=>{if(pressing.current)setTimeout(()=>{still.disconnect();pressed=null;pressing.current=false;card.style.transition=''})}
   card.addEventListener('pointerdown',hold);window.addEventListener('pointerup',free,true);window.addEventListener('pointercancel',free,true)
-  return()=>{card.removeEventListener('pointerdown',hold);window.removeEventListener('pointerup',free,true);window.removeEventListener('pointercancel',free,true)}
+  return()=>{still.disconnect();card.removeEventListener('pointerdown',hold);window.removeEventListener('pointerup',free,true);window.removeEventListener('pointercancel',free,true)}
  },[])
  useEffect(()=>{
   const path=stepPath(p.course,step)
