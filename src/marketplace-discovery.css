@@ -188,6 +188,8 @@ html[data-wf-theme="light"] .mk-root .mk-discovery-form {
 .mk-root .mk-explore-header .mk-search-integrated .mk-search-button{box-shadow:none}
 .mk-root .mk-explore-header .mk-more-filters{max-height:min(34dvh,240px);overflow-y:auto;margin:4px 0;overscroll-behavior:contain}
 .mk-root .mk-explore-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+/* Four names on a narrow phone: each takes the room its word needs. */
+@media(max-width:400px){.mk-root .mk-explore-tabs{grid-auto-columns:auto;gap:2px}}
 .mk-root .mk-explore-tabs a{
   min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
   padding:4px 2px;border-bottom:2px solid transparent;color:var(--mk-muted);font-size:.875rem;font-weight:650;text-align:center
