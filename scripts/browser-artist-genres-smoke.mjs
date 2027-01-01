@@ -16,13 +16,17 @@ const open=async(width,address,options={})=>{
  await page.goto(base+address);return {page,errors,close:()=>context.close()}
 }
 // Text against the plain colour behind it, for the blocks that sit on one colour.
-const weakText=()=>{
+const weakText=root=>{
+ // Measure the finished colour, not one halfway through a change.
+ for(const change of document.getAnimations())if(change instanceof CSSTransition)change.finish()
  const canvas=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
  const rgba=value=>{canvas.clearRect(0,0,1,1);canvas.fillStyle=value;canvas.fillRect(0,0,1,1);return [...canvas.getImageData(0,0,1,1).data]}
  const light=([r,g,b])=>[r,g,b].map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)
  const behind=node=>{for(;node;node=node.parentElement){const color=rgba(getComputedStyle(node).backgroundColor);if(color[3]>250)return color}return [255,255,255,255]}
  const parts='.ag-main,.ag-player strong,.ag-player span,.ag-facts p,.ag-facts small,.ag-facts summary,.template-section-heading p,.template-story-copy :is(h2,p),.template-contact :is(h2,p,strong,small,button),.team-card[data-active=true] :is(h3,small,li,.team-card-book),.hl-clean .is-active :is(h3,.meta-text),.template-footer :is(strong,span,a)'
- return [...document.querySelectorAll(parts)].filter(node=>node.textContent.trim()&&node.getClientRects().length&&!(node.closest('.ag-trap')&&node.closest('.is-active'))).map(node=>{
+ // Inside a menu or a window every word counts, except the language switch, which inverts its own colours.
+ const nodes=root?[...document.querySelectorAll(root+' *')].filter(node=>[...node.childNodes].some(child=>child.nodeType===3&&child.textContent.trim())&&!node.closest('.wf-menu-language,option,[aria-hidden=true]')):[...document.querySelectorAll(parts)]
+ return nodes.filter(node=>node.textContent.trim()&&node.getClientRects().length&&!(node.closest('.ag-trap')&&node.closest('.is-active'))).map(node=>{
   const a=light(rgba(getComputedStyle(node).color)),b=light(behind(node))
   return {text:node.textContent.trim().slice(0,30),in:node.className||node.parentElement.className,ratio:Math.round((Math.max(a,b)+.05)/(Math.min(a,b)+.05)*10)/10}
  }).filter(row=>row.ratio<4.5)
@@ -47,7 +51,7 @@ const check=async(id,width)=>{
    facts:document.querySelectorAll('.ag-facts>div').length,social:document.querySelectorAll('.ag-facts .template-social a').length,order:box('.ag-player').top<box('.ag-facts').top}
  })
  assert.ok(view.wide<=1&&!view.cut&&view.small===0&&view.facts===3&&view.social>2&&view.order,where+' '+JSON.stringify(view))
- assert.deepEqual(await page.evaluate(weakText),[],where+' text is easy to read')
+ assert.deepEqual(await page.evaluate(weakText,""),[],where+' text is easy to read')
  assert.deepEqual(await page.evaluate(loudNotTappable),[],where+' keeps the loud colour for what can be tapped')
  if(process.env.QA_SHOTS)await page.screenshot({path:process.env.QA_SHOTS+'/'+id+'-'+width+'.png',fullPage:true})
  if(!isWebkit){
@@ -65,7 +69,24 @@ const check=async(id,width)=>{
  const dialog=page.locator('.wf-carousel-dialog[open]');await dialog.waitFor()
  await dialog.getByRole('button',{name:'Me gusta',exact:true}).waitFor()
  await dialog.getByRole('button',{name:'Reservar',exact:true}).click()
- await page.locator('.template-booking-modal').waitFor()
+ const booking=page.locator('.template-booking-modal'),readable=async(root,what)=>assert.deepEqual(await page.evaluate(weakText,root),[],where+' '+what+' is easy to read')
+ await booking.waitFor();await readable('.template-booking-modal','booking')
+ await booking.locator('.template-choice-grid button').nth(1).click()
+ await booking.locator('.wf-month-calendar-heading button').last().click()
+ await booking.locator('.wf-month-day.has-availability').first().click()
+ await booking.locator('.template-time-grid button').first().click()
+ await readable('.template-booking-modal','chosen time')
+ await booking.locator('.template-confirm-booking').click();await booking.locator('.template-customer-grid').waitFor()
+ await readable('.template-booking-modal','checkout')
+ await booking.locator('.template-booking-actions .template-solid').click();await booking.locator('.template-booking-verified').waitFor()
+ await readable('.template-booking-modal','payment')
+ await booking.locator('.template-modal-close').click();await booking.waitFor({state:'detached'})
+ await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
+ await page.locator('.ag-more').click();await page.locator('.template-catalog-modal').waitFor()
+ await readable('.template-catalog-modal','catalog')
+ await page.locator('.catalog-close').click();await page.locator('.template-catalog-modal').waitFor({state:'detached'})
+ await page.locator('.wf-menu-trigger').click();await page.locator('.wf-public-dropdown').waitFor()
+ await readable('.wf-public-dropdown','menu')
  assert.deepEqual(errors,[],where);await close()
 }
 try{
