@@ -4,7 +4,7 @@ import { pageStyles } from "../shared/page-styles.mjs";
 
 const root = process.cwd();
 const source = (await Promise.all([["templateData.ts"], ["artist-genres", "genres.ts"]].map((file) => fs.readFile(path.join(root, "src", ...file), "utf8")))).join("\n");
-const trades = (await Promise.all(["trades.ts", "care.ts", "build.ts"].map((file) => fs.readFile(path.join(root, "src", "trade-styles", file), "utf8")))).join("\n");
+const trades = (await Promise.all(["trades.ts", "care.ts", "build.ts", "shine.ts"].map((file) => fs.readFile(path.join(root, "src", "trade-styles", file), "utf8")))).join("\n");
 const ids = [
   ...[...source.matchAll(/pexels\((\d+)/g)].map((match) => match[1]),
   // The sample pages of each trade list their photos by number, and every page style has a cover.

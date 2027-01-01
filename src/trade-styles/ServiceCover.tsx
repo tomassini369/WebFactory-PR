@@ -8,6 +8,7 @@ import '../artist-genres/genres.css'
 import './trades.css'
 import './care.css'
 import './build.css'
+import './shine.css'
 
 const dollars=(value:number,es:boolean)=>new Intl.NumberFormat(es?'es-US':'en-US',{style:'currency',currency:'USD',minimumFractionDigits:value%1?2:0}).format(value)
 

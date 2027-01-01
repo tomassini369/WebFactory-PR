@@ -260,8 +260,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'aqua-4',type:'product',name:'Kit de cuidado',price:39,description:'Productos básicos para mantener el acabado entre visitas.',image:pexels(11139243),badge:'Shop'}
     ],
     employees: [
-      {id:'aqua-luis',name:'Luis Vega',photoUrl:'/images/team-demo/m6.webp',role:'Detail Specialist',initials:'LV',services:['Lavado Express','Full Detail']},
-      {id:'aqua-mara',name:'Mara Cruz',photoUrl:'/images/team-demo/w8.webp',role:'Wash Specialist',initials:'MC',services:['Lavado Express','Ceramic Boost']}
+      {id:'aqua-luis',name:'Luis Vega',photoUrl:'/images/team-demo/m6.webp',role:'Especialista en detalle',initials:'LV',services:['Lavado Express','Full Detail']},
+      {id:'aqua-mara',name:'Mara Cruz',photoUrl:'/images/team-demo/w8.webp',role:'Lavado y brillo',initials:'MC',services:['Lavado Express','Ceramic Boost']}
     ],
     bookingLabel: 'Reservar lavado', cartEnabled: true, bookingEnabled: true,
     aboutTitle: 'Un car wash que también vende conveniencia.',
@@ -283,8 +283,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'verde-4',type:'service',name:'Visita para cotización',price:0,displayPrice:'Cotización gratis',description:'Evaluación presencial para trabajos especiales.',image:pexels(7174110),appointment:true,duration:30,employees:['Javier'],purchasable:false}
     ],
     employees: [
-      {id:'verde-javier',name:'Javier Soto',photoUrl:'/images/team-demo/m7.webp',role:'Landscape Lead',initials:'JS',services:['Recorte de patio','Mantenimiento de jardín','Visita para cotización']},
-      {id:'verde-noel',name:'Noel Díaz',photoUrl:'/images/team-demo/m8.webp',role:'Outdoor Care Technician',initials:'ND',services:['Recorte de patio','Limpieza de patio']}
+      {id:'verde-javier',name:'Javier Soto',photoUrl:'/images/team-demo/m7.webp',role:'Encargado de jardinería',initials:'JS',services:['Recorte de patio','Mantenimiento de jardín','Visita para cotización']},
+      {id:'verde-noel',name:'Noel Díaz',photoUrl:'/images/team-demo/m8.webp',role:'Limpieza de patios',initials:'ND',services:['Recorte de patio','Limpieza de patio']}
     ],
     bookingLabel: 'Agendar servicio', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Mantenimiento exterior organizado por zona y horario.',
@@ -467,8 +467,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'clean-4',type:'service',name:'Consulta de frecuencia',price:0,displayPrice:'Gratis',description:'Consulta para organizar mantenimiento semanal o quincenal.',image:pexels(4099264),appointment:true,duration:20,employees:['Mia'],purchasable:false}
     ],
     employees: [
-      {id:'clean-ana',name:'Ana López',photoUrl:'/images/team-demo/w5.webp',role:'Cleaning Lead',initials:'AL',services:['Limpieza básica','Deep Cleaning','Move In / Move Out']},
-      {id:'clean-mia',name:'Mia Torres',photoUrl:'/images/team-demo/w6.webp',role:'Home Care Specialist',initials:'MT',services:['Limpieza básica','Move In / Move Out','Consulta de frecuencia']}
+      {id:'clean-ana',name:'Ana López',photoUrl:'/images/team-demo/w5.webp',role:'Encargada de limpieza',initials:'AL',services:['Limpieza básica','Deep Cleaning','Move In / Move Out']},
+      {id:'clean-mia',name:'Mia Torres',photoUrl:'/images/team-demo/w6.webp',role:'Cuidado del hogar',initials:'MT',services:['Limpieza básica','Move In / Move Out','Consulta de frecuencia']}
     ],
     bookingLabel: 'Reservar limpieza', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Limpieza residencial con horarios claros.',

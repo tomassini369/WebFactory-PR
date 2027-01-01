@@ -3,6 +3,7 @@ import type {TemplateConfig,TemplateItem} from '../templateData'
 import type {TradeStyleId} from '../../shared/page-styles.mjs'
 import BuildObject,{isBuild} from './BuildObject'
 import CareObject,{isCare} from './CareObject'
+import ShineObject,{isShine} from './ShineObject'
 import PipeScene from './PipeScene'
 
 type Props={kind:TradeStyleId;config:TemplateConfig;es:boolean;on:boolean;toggle:()=>void;choose:(item:TemplateItem)=>void;price:(item:TemplateItem)=>string}
@@ -49,6 +50,7 @@ export default function CoverObject({kind,config,es,on,toggle,choose,price}:Prop
    <i className="ts-ring"/>{plates.map((plate,i)=><span key={plate.id} data-at={(i-dish%plates.length+plates.length)%plates.length}><img src={plate.image} alt=""/></span>)}{name&&<b>{name}</b>}
   </button>
  }
+ if(isShine(kind))return <ShineObject kind={kind} photo={photo} es={es} on={on} toggle={toggle}/>
  if(isBuild(kind))return <BuildObject kind={kind} photo={photo} es={es} on={on} toggle={toggle}/>
  if(isCare(kind))return <CareObject kind={kind} photo={photo} es={es} on={on} toggle={toggle}/>
  const words=labels[kind]!

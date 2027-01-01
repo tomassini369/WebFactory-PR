@@ -5,6 +5,7 @@ const music=Object.freeze(['sonido-vivo-artist','pulse-dj-services']);
 const barber=['northline-barber'],food=['brisa-cocina','mesa-viva'],plumbing=['agua-clara-plumbing'];
 const beauty=['aura-beauty'],salon=['bella-vita-salon'],wellness=['balance-wellness'];
 const building=['solid-build-construction'],roofing=['sealpro-roofing'],electric=['volt-pro-electric'];
+const cleaning=['fresh-home-cleaning'],yards=['verde-vivo-landscaping'],carwash=['aqua-shine-carwash'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -62,8 +63,23 @@ export const pageStyles=Object.freeze([
   style('chispa',electric,'Averías eléctricas','Electrical faults',9679179,'#2b060c','#ffe14a','#9a0f24'),
   style('candelabro',electric,'Iluminación de lujo','Luxury lighting',14613922,'#2b2130','#efcf94','#3a2e40'),
   style('domo',electric,'Casa inteligente','Smart home',34675222,'#2c0d30','#2637f0','#ffe9f0'),
+  style('espuma',cleaning,'Limpieza del hogar','Home cleaning',20773076,'#0a2748','#c4124f','#ffffff'),
+  style('esponja',cleaning,'Cocinas y baños','Kitchens and baths',6782431,'#17301f','#0e47b8','#fff5c4'),
+  style('mudanza',cleaning,'Mudanzas','Moving',36777549,'#2a1608','#00564a','#f3dfc3'),
+  style('lino',cleaning,'Casas de lujo','Luxury homes',4946758,'#2e2a25','#4b4f2c','#fbf8f2'),
+  style('nitido',cleaning,'Limpieza moderna','Modern cleaning',10567498,'#111318','#5a28f0','#ffffff'),
+  style('cesped',yards,'Recorte de grama','Lawn care',7174110,'#14532a','#ffdc3c','#17642a'),
+  style('poda',yards,'Jardín y poda','Garden and pruning',40582859,'#173b26','#a8124f','#fff0f3'),
+  style('hojas',yards,'Limpieza de patio','Yard cleanup',20805905,'#34130a','#0b5138','#ffe6bd'),
+  style('cipres',yards,'Jardines de autor','Signature gardens',34845955,'#13291f','#dcb86e','#1d382b'),
+  style('sendero',yards,'Paisajismo moderno','Modern landscaping',37788388,'#1d2520','#b83a0c','#f2f3ec'),
+  style('rodillos',carwash,'Lavado express','Express wash',5233271,'#04203a','#b80d55','#d4f5ff'),
+  style('brillo',carwash,'Detailing y pulido','Detailing and polish',37809581,'#a51812','#ffd21f','#a51812'),
+  style('canon',carwash,'Lavado con espuma','Foam wash',6872161,'#3a1696','#ffe04a','#461cae'),
+  style('charol',carwash,'Detailing de lujo','Luxury detailing',18320398,'#101216','#d9b987','#1b1e24'),
+  style('tunel',carwash,'Lavado moderno','Modern wash',10029773,'#0b1a24','#0049e6','#ffffff'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));

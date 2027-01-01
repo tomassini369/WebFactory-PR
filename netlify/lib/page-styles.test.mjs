@@ -11,6 +11,7 @@ import {normalizeSiteDesign} from './client-store.mjs'
 import {publicBusinessDesign} from './public-business-design.mjs'
 import {care} from '../../src/trade-styles/care.ts'
 import {build} from '../../src/trade-styles/build.ts'
+import {shine} from '../../src/trade-styles/shine.ts'
 import {nameLines} from '../../src/artist-genres/name-lines.ts'
 
 const artist='sonido-vivo-artist'
@@ -24,7 +25,7 @@ test('each style belongs to real templates and keeps its colours readable',()=>{
  for(const slug of new Set(pageStyles.flatMap(style=>style.templates)))assert.ok(normalizePageStyle(defaultPageStyle(slug),slug))
 })
 test('the samples of each group name every service of their template in both languages',()=>{
- const services={'aura-beauty':4,'bella-vita-salon':6,'balance-wellness':4,'solid-build-construction':4,'sealpro-roofing':4,'volt-pro-electric':4},samples={...care,...build}
+ const services={'aura-beauty':4,'bella-vita-salon':6,'balance-wellness':4,'solid-build-construction':4,'sealpro-roofing':4,'volt-pro-electric':4,'fresh-home-cleaning':4,'verde-vivo-landscaping':4,'aqua-shine-carwash':4},samples={...care,...build,...shine}
  for(const [slug,count] of Object.entries(services)){
   const styles=pageStylesFor(slug);assert.equal(styles.length,5)
   for(const {id} of styles)for(const list of [samples[id].items,samples[id].es.names,samples[id].es.texts,samples[id].en.names,samples[id].en.texts])assert.equal(list.filter(Boolean).length,count,id)
