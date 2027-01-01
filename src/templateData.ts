@@ -272,15 +272,15 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'verde-vivo-landscaping', category: 'Landscaping', name: 'Verde Vivo Landscaping', shortName: 'VERDE VIVO',
     kicker: 'LAWNS · GARDENS · OUTDOOR CARE', headline: 'Tu patio, siempre listo.',
     description: 'Servicios de recorte, mantenimiento, limpieza y diseño exterior con visitas programadas y cotizaciones.',
-    heroImage: pexels(1458694), gallery: [pexels(58929), pexels(1301856), pexels(1084540)],
+    heroImage: pexels(7174107), gallery: [pexels(6728933), pexels(5027602), pexels(1301856)],
     location: 'Arecibo, Puerto Rico', phone: '(787) 555-0202', hours: 'Lun–Sáb · 7 AM–5 PM',
     accent: '#65A30D', accent2: '#B7E37B', dark: '#17351E', cream: '#F6FAF1',
     features: ['Service booking', 'Maintenance services', 'Quote requests', 'Maps'],
     items: [
-      {id:'verde-1',type:'service',name:'Recorte de patio',price:55,description:'Corte y terminación básica de césped residencial.',image:pexels(58929),appointment:true,duration:90,employees:['Javier','Noel'],badge:'Popular'},
-      {id:'verde-2',type:'service',name:'Limpieza de patio',price:95,description:'Remoción de hojas, ramas y desperdicios de áreas exteriores.',image:pexels(1301856),appointment:true,duration:120,deposit:20,employees:['Noel']},
-      {id:'verde-3',type:'service',name:'Mantenimiento de jardín',price:125,description:'Mantenimiento de plantas, bordes y áreas verdes.',image:pexels(1084540),appointment:true,duration:150,deposit:25,employees:['Javier']},
-      {id:'verde-4',type:'service',name:'Visita para cotización',price:0,displayPrice:'Cotización gratis',description:'Evaluación presencial para trabajos especiales.',image:pexels(1458694),appointment:true,duration:30,employees:['Javier'],purchasable:false}
+      {id:'verde-1',type:'service',name:'Recorte de patio',price:55,description:'Corte y terminación básica de césped residencial.',image:pexels(6728933),appointment:true,duration:90,employees:['Javier','Noel'],badge:'Popular'},
+      {id:'verde-2',type:'service',name:'Limpieza de patio',price:95,description:'Remoción de hojas, ramas y desperdicios de áreas exteriores.',image:pexels(11364122),appointment:true,duration:120,deposit:20,employees:['Noel']},
+      {id:'verde-3',type:'service',name:'Mantenimiento de jardín',price:125,description:'Mantenimiento de plantas, bordes y áreas verdes.',image:pexels(5027602),appointment:true,duration:150,deposit:25,employees:['Javier']},
+      {id:'verde-4',type:'service',name:'Visita para cotización',price:0,displayPrice:'Cotización gratis',description:'Evaluación presencial para trabajos especiales.',image:pexels(7174110),appointment:true,duration:30,employees:['Javier'],purchasable:false}
     ],
     employees: [
       {id:'verde-javier',name:'Javier Soto',photoUrl:'/images/team-demo/m7.webp',role:'Landscape Lead',initials:'JS',services:['Recorte de patio','Mantenimiento de jardín','Visita para cotización']},
@@ -295,12 +295,12 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'sonido-vivo-artist', category: 'Music Artist', name: 'Sonido Vivo', shortName: 'SONIDO VIVO',
     kicker: 'LIVE MUSIC · EVENTS · BOOKINGS', headline: 'Bring the live set to your event.',
     description: 'Template para artista musical con paquetes de presentación, fechas reservables, depósitos y contacto para eventos privados.',
-    heroImage: pexels(1763075), gallery: [pexels(1190297), pexels(164829), pexels(167636)],
+    heroImage: pexels(1763075), gallery: [pexels(2419535), pexels(164829), pexels(167636)],
     location: 'Puerto Rico', phone: '(787) 555-0203', hours: 'Bookings · By availability',
     accent: '#C084FC', accent2: '#E2B7FF', dark: '#120A1D', cream: '#FAF5FF',
     features: ['Artist booking', 'Event packages', 'Deposits', 'Social media'],
     items: [
-      {id:'music-1',type:'service',name:'Set acústico',price:450,description:'Presentación íntima para restaurantes, lounges y eventos pequeños.',image:pexels(1190297),appointment:true,duration:90,deposit:100,employees:['Alex','Mia'],badge:'Popular'},
+      {id:'music-1',type:'service',name:'Set acústico',price:450,description:'Presentación íntima para restaurantes, lounges y eventos pequeños.',image:pexels(2419535),appointment:true,duration:90,deposit:100,employees:['Alex','Mia'],badge:'Popular'},
       {id:'music-2',type:'service',name:'Full Live Performance',price:1200,description:'Presentación completa para actividades privadas y eventos.',image:pexels(1763075),appointment:true,duration:180,deposit:300,employees:['Alex','Mia','Diego'],badge:'Featured'},
       {id:'music-3',type:'service',name:'Meet & Plan',price:0,displayPrice:'Consulta gratis',description:'Llamada para coordinar repertorio, horario y requisitos técnicos.',image:pexels(164829),appointment:true,duration:30,employees:['Alex'],purchasable:false}
     ],
@@ -318,14 +318,14 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'motorlab-garage', category: 'Auto Repair', name: 'MotorLab Garage', shortName: 'MOTORLAB',
     kicker: 'DIAGNOSTICS · REPAIR · MAINTENANCE', headline: 'Repairs explained. Appointments simplified.',
     description: 'Taller de mecánica con diagnóstico, mantenimiento, servicios reservables y técnicos asignados.',
-    heroImage: pexels(4489732), gallery: [pexels(3806288), pexels(6872172), pexels(8985454)],
+    heroImage: pexels(4489732), gallery: [pexels(13065696), pexels(30470930), pexels(8985454)],
     location: 'Bayamón, Puerto Rico', phone: '(787) 555-0204', hours: 'Lun–Sáb · 8 AM–5 PM',
     accent: '#F59E0B', accent2: '#FFD27A', dark: '#151515', cream: '#FFF9ED',
     features: ['Repair booking', 'Diagnostics', 'Technicians', 'Deposits'],
     items: [
-      {id:'motor-1',type:'service',name:'Diagnóstico general',price:75,description:'Inspección inicial para identificar fallas y próximos pasos.',image:pexels(3806288),appointment:true,duration:60,employees:['Carlos','Edwin'],badge:'Start here'},
-      {id:'motor-2',type:'service',name:'Cambio de aceite',price:65,description:'Servicio de aceite y revisión básica de mantenimiento.',image:pexels(4489732),appointment:true,duration:45,employees:['Edwin']},
-      {id:'motor-3',type:'service',name:'Frenos',price:180,description:'Inspección y servicio de frenos según condición del vehículo.',image:pexels(6872172),appointment:true,duration:120,deposit:40,employees:['Carlos']},
+      {id:'motor-1',type:'service',name:'Diagnóstico general',price:75,description:'Inspección inicial para identificar fallas y próximos pasos.',image:pexels(8985456),appointment:true,duration:60,employees:['Carlos','Edwin'],badge:'Start here'},
+      {id:'motor-2',type:'service',name:'Cambio de aceite',price:65,description:'Servicio de aceite y revisión básica de mantenimiento.',image:pexels(13065696),appointment:true,duration:45,employees:['Edwin']},
+      {id:'motor-3',type:'service',name:'Frenos',price:180,description:'Inspección y servicio de frenos según condición del vehículo.',image:pexels(30470930),appointment:true,duration:120,deposit:40,employees:['Carlos']},
       {id:'motor-4',type:'service',name:'Evaluación de reparación mayor',price:95,description:'Evaluación para trabajos de motor, suspensión o transmisión.',image:pexels(8985454),appointment:true,duration:90,employees:['Carlos'],badge:'Advanced'}
     ],
     employees: [
@@ -341,14 +341,14 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'manos-de-confianza-care', category: 'Care Services', name: 'Manos de Confianza', shortName: 'MANOS DE CONFIANZA',
     kicker: 'CHILDCARE · SENIOR CARE · FAMILY SUPPORT', headline: 'Care built around the people you love.',
     description: 'Servicios de cuido para niños y envejecientes con consultas, visitas, cuidadores y horarios coordinados.',
-    heroImage: pexels(7551754), gallery: [pexels(3768131), pexels(7551762), pexels(4473870)],
+    heroImage: pexels(3768131), gallery: [pexels(8612923), pexels(7551667), pexels(4473870)],
     location: 'San Juan, Puerto Rico', phone: '(787) 555-0205', hours: 'Lun–Dom · By schedule',
     accent: '#4F8A8B', accent2: '#A8D8D8', dark: '#17393A', cream: '#F4FBFB',
     features: ['Care consultation', 'Caregiver booking', 'Family contact', 'Scheduling'],
     items: [
-      {id:'care-1',type:'service',name:'Consulta de cuido infantil',price:0,displayPrice:'Consulta gratis',description:'Conversación inicial para conocer necesidades, horarios y rutina del menor.',image:pexels(3768131),appointment:true,duration:30,employees:['María'],purchasable:false},
-      {id:'care-2',type:'service',name:'Cuido infantil por hora',price:22,description:'Servicio programado de cuidado infantil en el hogar.',image:pexels(7551754),appointment:true,duration:120,deposit:25,employees:['María','Elena']},
-      {id:'care-3',type:'service',name:'Acompañamiento para envejecientes',price:24,description:'Compañía y apoyo no médico para adultos mayores.',image:pexels(7551762),appointment:true,duration:120,deposit:25,employees:['Elena'],badge:'Senior care'},
+      {id:'care-1',type:'service',name:'Consulta de cuido infantil',price:0,displayPrice:'Consulta gratis',description:'Conversación inicial para conocer necesidades, horarios y rutina del menor.',image:pexels(6743148),appointment:true,duration:30,employees:['María'],purchasable:false},
+      {id:'care-2',type:'service',name:'Cuido infantil por hora',price:22,description:'Servicio programado de cuidado infantil en el hogar.',image:pexels(8612923),appointment:true,duration:120,deposit:25,employees:['María','Elena']},
+      {id:'care-3',type:'service',name:'Acompañamiento para envejecientes',price:24,description:'Compañía y apoyo no médico para adultos mayores.',image:pexels(7551686),appointment:true,duration:120,deposit:25,employees:['Elena'],badge:'Senior care'},
       {id:'care-4',type:'service',name:'Consulta familiar',price:0,displayPrice:'Consulta gratis',description:'Coordinación inicial de horarios y tipo de apoyo requerido.',image:pexels(4473870),appointment:true,duration:30,employees:['María','Elena'],purchasable:false}
     ],
     employees: [
@@ -364,15 +364,15 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'pour-house-bartending', category: 'Bartending', name: 'Pour House Events', shortName: 'POUR HOUSE',
     kicker: 'MOBILE BAR · EVENTS · EXPERIENCES', headline: 'A polished bar experience, wherever you celebrate.',
     description: 'Bartending móvil para bodas, cumpleaños y eventos corporativos con paquetes, add-ons y depósitos.',
-    heroImage: pexels(1283219), gallery: [pexels(602750), pexels(2531186), pexels(1267361)],
+    heroImage: pexels(1283219), gallery: [pexels(6174011), pexels(2531186), pexels(1189257)],
     location: 'Puerto Rico', phone: '(787) 555-0206', hours: 'Events · By reservation',
     accent: '#D4A373', accent2: '#F0D1B2', dark: '#1B1715', cream: '#FFF9F3',
     features: ['Event booking', 'Packages', 'Deposits', 'Inquiry form'],
     items: [
-      {id:'bar-1',type:'service',name:'Bartender Solo',price:350,description:'Servicio de bartender para eventos pequeños de duración limitada.',image:pexels(602750),appointment:true,duration:240,deposit:100,employees:['Nico'],badge:'Small events'},
+      {id:'bar-1',type:'service',name:'Bartender Solo',price:350,description:'Servicio de bartender para eventos pequeños de duración limitada.',image:pexels(6174011),appointment:true,duration:240,deposit:100,employees:['Nico'],badge:'Small events'},
       {id:'bar-2',type:'service',name:'Mobile Bar Experience',price:850,description:'Paquete de barra móvil con setup y servicio para eventos medianos.',image:pexels(1283219),appointment:true,duration:300,deposit:200,employees:['Nico','Sara'],badge:'Popular'},
       {id:'bar-3',type:'service',name:'Wedding Bar Service',price:1500,description:'Servicio ampliado para bodas y actividades de mayor duración.',image:pexels(2531186),appointment:true,duration:420,deposit:350,employees:['Nico','Sara']},
-      {id:'bar-4',type:'service',name:'Event consultation',price:0,displayPrice:'Free consultation',description:'Consulta para estimar invitados, tiempo y necesidades del evento.',image:pexels(1267361),appointment:true,duration:30,employees:['Sara'],purchasable:false}
+      {id:'bar-4',type:'service',name:'Event consultation',price:0,displayPrice:'Free consultation',description:'Consulta para estimar invitados, tiempo y necesidades del evento.',image:pexels(30133464),appointment:true,duration:30,employees:['Sara'],purchasable:false}
     ],
     employees: [
       {id:'bar-nico',name:'Nico Rivera',photoUrl:'/images/team-demo/m3.webp',role:'Lead Bartender',initials:'NR',services:['Bartender Solo','Mobile Bar Experience','Wedding Bar Service']},
@@ -387,13 +387,13 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'mesa-boricua-catering', category: 'Catering', name: 'Mesa Boricua Catering', shortName: 'MESA BORICUA',
     kicker: 'CATERING · EVENTS · PRIVATE DINING', headline: 'Menus made for gathering.',
     description: 'Catering para eventos con paquetes por tamaño, degustaciones, depósitos y consultas de menú.',
-    heroImage: pexels(587741), gallery: [pexels(1267320), pexels(958545), pexels(262978)],
+    heroImage: pexels(587741), gallery: [pexels(1267320), pexels(29450678), pexels(262978)],
     location: 'Puerto Rico', phone: '(787) 555-0207', hours: 'Lun–Sáb · 9 AM–6 PM',
     accent: '#C96A3D', accent2: '#F3B38D', dark: '#2B1C17', cream: '#FFF7F1',
     features: ['Catering packages', 'Tastings', 'Event booking', 'Deposits'],
     items: [
       {id:'cat-1',type:'service',name:'Paquete íntimo · hasta 20 personas',price:650,description:'Paquete de catering para reuniones pequeñas y familiares.',image:pexels(1267320),appointment:true,duration:240,deposit:150,employees:['Ana'],badge:'20 guests'},
-      {id:'cat-2',type:'service',name:'Paquete celebración · hasta 50 personas',price:1450,description:'Catering para cumpleaños, actividades y celebraciones medianas.',image:pexels(958545),appointment:true,duration:300,deposit:300,employees:['Ana','Luis'],badge:'Popular'},
+      {id:'cat-2',type:'service',name:'Paquete celebración · hasta 50 personas',price:1450,description:'Catering para cumpleaños, actividades y celebraciones medianas.',image:pexels(29450678),appointment:true,duration:300,deposit:300,employees:['Ana','Luis'],badge:'Popular'},
       {id:'cat-3',type:'service',name:'Paquete evento grande · hasta 100 personas',price:2850,description:'Servicio de catering ampliado para eventos grandes.',image:pexels(587741),appointment:true,duration:420,deposit:600,employees:['Ana','Luis']},
       {id:'cat-4',type:'service',name:'Degustación / consulta',price:75,description:'Sesión para revisar menú, cantidades y necesidades del evento.',image:pexels(262978),appointment:true,duration:60,employees:['Ana']}
     ],
@@ -410,15 +410,15 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'pulse-dj-services', category: 'DJ Services', name: 'Pulse DJ Services', shortName: 'PULSE DJ',
     kicker: 'MUSIC · EVENTS · ENERGY', headline: 'Your event. Your crowd. Your soundtrack.',
     description: 'DJ profesional para bodas, cumpleaños y eventos corporativos con paquetes, consulta previa y depósitos.',
-    heroImage: pexels(1540406), gallery: [pexels(2608517), pexels(1190297), pexels(167636)],
+    heroImage: pexels(41533765), gallery: [pexels(35243129), pexels(38661371), pexels(2608517)],
     location: 'Puerto Rico', phone: '(787) 555-0210', hours: 'Events · By reservation',
     accent: '#7C3AED', accent2: '#C4B5FD', dark: '#120B24', cream: '#FAF8FF',
     features: ['Event booking', 'DJ packages', 'Deposits', 'Consultation'],
     items: [
-      {id:'dj-1',type:'service',name:'DJ Essential',price:450,description:'Servicio de DJ para eventos pequeños con setup básico de audio.',image:pexels(1540406),appointment:true,duration:240,deposit:100,employees:['Marco'],badge:'Popular'},
-      {id:'dj-2',type:'service',name:'DJ + Lighting',price:850,description:'Paquete con DJ, audio y luces para eventos medianos.',image:pexels(2608517),appointment:true,duration:300,deposit:200,employees:['Marco','Javi'],badge:'Featured'},
-      {id:'dj-3',type:'service',name:'Wedding Experience',price:1500,description:'Cobertura extendida para bodas con coordinación musical previa.',image:pexels(1190297),appointment:true,duration:420,deposit:350,employees:['Marco','Javi']},
-      {id:'dj-4',type:'service',name:'Consulta musical',price:0,displayPrice:'Consulta gratis',description:'Reunión para definir estilo musical, tiempos y detalles del evento.',image:pexels(167636),appointment:true,duration:30,employees:['Marco'],purchasable:false}
+      {id:'dj-1',type:'service',name:'DJ Essential',price:450,description:'Servicio de DJ para eventos pequeños con setup básico de audio.',image:pexels(35243129),appointment:true,duration:240,deposit:100,employees:['Marco'],badge:'Popular'},
+      {id:'dj-2',type:'service',name:'DJ + Lighting',price:850,description:'Paquete con DJ, audio y luces para eventos medianos.',image:pexels(167636),appointment:true,duration:300,deposit:200,employees:['Marco','Javi'],badge:'Featured'},
+      {id:'dj-3',type:'service',name:'Wedding Experience',price:1500,description:'Cobertura extendida para bodas con coordinación musical previa.',image:pexels(38661371),appointment:true,duration:420,deposit:350,employees:['Marco','Javi']},
+      {id:'dj-4',type:'service',name:'Consulta musical',price:0,displayPrice:'Consulta gratis',description:'Reunión para definir estilo musical, tiempos y detalles del evento.',image:pexels(1540319),appointment:true,duration:30,employees:['Marco'],purchasable:false}
     ],
     employees: [
       {id:'dj-marco',name:'Marco Rivera',photoUrl:'/images/team-demo/m5.webp',role:'Lead DJ',initials:'MR',services:['DJ Essential','DJ + Lighting','Wedding Experience','Consulta musical']},
@@ -433,15 +433,15 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'solid-build-construction', category: 'Construction', name: 'Solid Build Construction', shortName: 'SOLID BUILD',
     kicker: 'BUILD · REMODEL · IMPROVE', headline: 'Built right from the first estimate.',
     description: 'Servicios de construcción y remodelación con consultas, visitas técnicas, estimados y planificación de proyectos.',
-    heroImage: pexels(2219024), gallery: [pexels(1216589), pexels(209266), pexels(2219024)],
+    heroImage: pexels(2219024), gallery: [pexels(1216589), pexels(209266), pexels(15124970)],
     location: 'Puerto Rico', phone: '(787) 555-0211', hours: 'Lun–Sáb · 7 AM–5 PM',
     accent: '#E67E22', accent2: '#F7C98B', dark: '#2A2118', cream: '#FFF8F1',
     features: ['Estimate visits', 'Project consultation', 'Team assignment', 'Lead form'],
     items: [
       {id:'build-1',type:'service',name:'Visita para estimado',price:0,displayPrice:'Cotización',description:'Visita inicial para evaluar alcance, medidas y necesidades del proyecto.',image:pexels(1216589),appointment:true,duration:60,employees:['Rafael'],purchasable:false,badge:'Start here'},
-      {id:'build-2',type:'service',name:'Remodelación interior',price:3500,displayPrice:'Desde $3,500',description:'Servicio de remodelación de interiores sujeto a evaluación.',image:pexels(209266),appointment:true,duration:120,deposit:250,employees:['Rafael','Luis']},
+      {id:'build-2',type:'service',name:'Remodelación interior',price:3500,displayPrice:'Desde $3,500',description:'Servicio de remodelación de interiores sujeto a evaluación.',image:pexels(15124970),appointment:true,duration:120,deposit:250,employees:['Rafael','Luis']},
       {id:'build-3',type:'service',name:'Construcción liviana',price:2500,displayPrice:'Desde $2,500',description:'Trabajos de construcción liviana y mejoras estructurales menores.',image:pexels(2219024),appointment:true,duration:120,deposit:250,employees:['Luis']},
-      {id:'build-4',type:'service',name:'Consulta de proyecto',price:95,description:'Sesión para revisar ideas, prioridades y próximos pasos.',image:pexels(209266),appointment:true,duration:45,employees:['Rafael']}
+      {id:'build-4',type:'service',name:'Consulta de proyecto',price:95,description:'Sesión para revisar ideas, prioridades y próximos pasos.',image:pexels(6474501),appointment:true,duration:45,employees:['Rafael']}
     ],
     employees: [
       {id:'build-rafael',name:'Rafael Ortiz',photoUrl:'/images/team-demo/m7.webp',role:'Project Lead',initials:'RO',services:['Visita para estimado','Remodelación interior','Consulta de proyecto']},
@@ -479,15 +479,15 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'sealpro-roofing', category: 'Roof Sealing', name: 'SealPro Roofing', shortName: 'SEALPRO',
     kicker: 'ROOF SEALING · REPAIR · PROTECTION', headline: 'Protect your roof before the next storm.',
     description: 'Sellado de techos, inspecciones, mantenimiento y reparaciones con visitas para estimado y citas técnicas.',
-    heroImage: pexels(439391), gallery: [pexels(259588), pexels(280229), pexels(2219024)],
+    heroImage: pexels(39238328), gallery: [pexels(38510708), pexels(38781389), pexels(280229)],
     location: 'Puerto Rico', phone: '(787) 555-0213', hours: 'Lun–Sáb · 7 AM–5 PM',
     accent: '#0EA5E9', accent2: '#7DD3FC', dark: '#102A3A', cream: '#F4FBFF',
     features: ['Roof inspection', 'Estimate visit', 'Repair booking', 'Lead form'],
     items: [
-      {id:'roof-1',type:'service',name:'Inspección de techo',price:75,description:'Evaluación visual para identificar filtraciones, grietas y áreas críticas.',image:pexels(439391),appointment:true,duration:60,employees:['Joel'],badge:'Start here'},
-      {id:'roof-2',type:'service',name:'Sellado preventivo',price:850,displayPrice:'Desde $850',description:'Servicio de sellado preventivo sujeto a medida y condición del techo.',image:pexels(259588),appointment:true,duration:120,deposit:150,employees:['Joel','Eric']},
-      {id:'roof-3',type:'service',name:'Reparación de filtración',price:275,displayPrice:'Desde $275',description:'Reparación localizada de filtraciones y puntos vulnerables.',image:pexels(280229),appointment:true,duration:90,deposit:75,employees:['Eric']},
-      {id:'roof-4',type:'service',name:'Visita para cotización',price:0,displayPrice:'Cotización gratis',description:'Visita para medir área y preparar un estimado.',image:pexels(2219024),appointment:true,duration:45,employees:['Joel'],purchasable:false}
+      {id:'roof-1',type:'service',name:'Inspección de techo',price:75,description:'Evaluación visual para identificar filtraciones, grietas y áreas críticas.',image:pexels(39238311),appointment:true,duration:60,employees:['Joel'],badge:'Start here'},
+      {id:'roof-2',type:'service',name:'Sellado preventivo',price:850,displayPrice:'Desde $850',description:'Servicio de sellado preventivo sujeto a medida y condición del techo.',image:pexels(38510708),appointment:true,duration:120,deposit:150,employees:['Joel','Eric']},
+      {id:'roof-3',type:'service',name:'Reparación de filtración',price:275,displayPrice:'Desde $275',description:'Reparación localizada de filtraciones y puntos vulnerables.',image:pexels(38781389),appointment:true,duration:90,deposit:75,employees:['Eric']},
+      {id:'roof-4',type:'service',name:'Visita para cotización',price:0,displayPrice:'Cotización gratis',description:'Visita para medir área y preparar un estimado.',image:pexels(280229),appointment:true,duration:45,employees:['Joel'],purchasable:false}
     ],
     employees: [
       {id:'roof-joel',name:'Joel Santiago',photoUrl:'/images/team-demo/m1.webp',role:'Roofing Specialist',initials:'JS',services:['Inspección de techo','Sellado preventivo','Visita para cotización']},
@@ -502,15 +502,15 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'agua-clara-plumbing', category: 'Plumbing', name: 'Agua Clara Plumbing', shortName: 'AGUA CLARA',
     kicker: 'PLUMBING · REPAIRS · INSTALLATION', headline: 'Leaks fixed. Water flowing.',
     description: 'Servicios de plomería para reparaciones, instalaciones, destapes y diagnósticos con técnicos asignados.',
-    heroImage: pexels(8486972), gallery: [pexels(8005397), pexels(8486974), pexels(5691622)],
+    heroImage: pexels(6419128), gallery: [pexels(10961064), pexels(4048080), pexels(31213992)],
     location: 'Puerto Rico', phone: '(787) 555-0214', hours: 'Lun–Sáb · 7 AM–6 PM',
     accent: '#0284C7', accent2: '#93C5FD', dark: '#0C2C42', cream: '#F3FAFF',
     features: ['Service booking', 'Emergency requests', 'Technicians', 'Quote visits'],
     items: [
-      {id:'plumb-1',type:'service',name:'Diagnóstico de plomería',price:85,description:'Evaluación inicial para identificar la causa del problema.',image:pexels(8486972),appointment:true,duration:60,employees:['Miguel','Leo'],badge:'Start here'},
-      {id:'plumb-2',type:'service',name:'Reparación de fuga',price:140,displayPrice:'Desde $140',description:'Reparación de fugas visibles o accesibles.',image:pexels(8005397),appointment:true,duration:90,deposit:30,employees:['Miguel']},
-      {id:'plumb-3',type:'service',name:'Destape de tubería',price:125,description:'Servicio de destape para drenajes y tuberías residenciales.',image:pexels(5691622),appointment:true,duration:90,employees:['Leo']},
-      {id:'plumb-4',type:'service',name:'Instalación de fixture',price:165,displayPrice:'Desde $165',description:'Instalación de grifería, lavamanos u otros fixtures.',image:pexels(8486974),appointment:true,duration:120,deposit:35,employees:['Miguel','Leo']}
+      {id:'plumb-1',type:'service',name:'Diagnóstico de plomería',price:85,description:'Evaluación inicial para identificar la causa del problema.',image:pexels(10961064),appointment:true,duration:60,employees:['Miguel','Leo'],badge:'Start here'},
+      {id:'plumb-2',type:'service',name:'Reparación de fuga',price:140,displayPrice:'Desde $140',description:'Reparación de fugas visibles o accesibles.',image:pexels(18274115),appointment:true,duration:90,deposit:30,employees:['Miguel']},
+      {id:'plumb-3',type:'service',name:'Destape de tubería',price:125,description:'Servicio de destape para drenajes y tuberías residenciales.',image:pexels(3994846),appointment:true,duration:90,employees:['Leo']},
+      {id:'plumb-4',type:'service',name:'Instalación de fixture',price:165,displayPrice:'Desde $165',description:'Instalación de grifería, lavamanos u otros fixtures.',image:pexels(4048080),appointment:true,duration:120,deposit:35,employees:['Miguel','Leo']}
     ],
     employees: [
       {id:'plumb-miguel',name:'Miguel Cruz',photoUrl:'/images/team-demo/m3.webp',role:'Licensed Plumber',initials:'MC',services:['Diagnóstico de plomería','Reparación de fuga','Instalación de fixture']},
@@ -525,14 +525,14 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'volt-pro-electric', category: 'Electrician', name: 'Volt Pro Electric', shortName: 'VOLT PRO',
     kicker: 'ELECTRICAL · INSTALLATION · TROUBLESHOOTING', headline: 'Safe power. Clear scheduling.',
     description: 'Servicios eléctricos para diagnóstico, instalaciones, paneles y reparaciones con técnicos y citas.',
-    heroImage: pexels(257736), gallery: [pexels(442150), pexels(8005397), pexels(5691630)],
+    heroImage: pexels(257736), gallery: [pexels(4792521), pexels(8005397), pexels(29871587)],
     location: 'Puerto Rico', phone: '(787) 555-0215', hours: 'Lun–Sáb · 7 AM–6 PM',
     accent: '#FACC15', accent2: '#FDE68A', dark: '#1F2937', cream: '#FFFDF2',
     features: ['Electrical booking', 'Technicians', 'Estimate visits', 'Contact form'],
     items: [
       {id:'elec-1',type:'service',name:'Diagnóstico eléctrico',price:95,description:'Evaluación de fallas, breakers, tomas y circuitos.',image:pexels(257736),appointment:true,duration:60,employees:['Iván','Raúl'],badge:'Start here'},
-      {id:'elec-2',type:'service',name:'Instalación de lámpara o abanico',price:145,displayPrice:'Desde $145',description:'Instalación de fixture eléctrico residencial.',image:pexels(442150),appointment:true,duration:90,deposit:30,employees:['Iván']},
-      {id:'elec-3',type:'service',name:'Reparación de circuito',price:175,displayPrice:'Desde $175',description:'Diagnóstico y reparación de problemas en circuitos existentes.',image:pexels(5691630),appointment:true,duration:120,deposit:40,employees:['Raúl']},
+      {id:'elec-2',type:'service',name:'Instalación de lámpara o abanico',price:145,displayPrice:'Desde $145',description:'Instalación de fixture eléctrico residencial.',image:pexels(4792521),appointment:true,duration:90,deposit:30,employees:['Iván']},
+      {id:'elec-3',type:'service',name:'Reparación de circuito',price:175,displayPrice:'Desde $175',description:'Diagnóstico y reparación de problemas en circuitos existentes.',image:pexels(5691642),appointment:true,duration:120,deposit:40,employees:['Raúl']},
       {id:'elec-4',type:'service',name:'Visita para panel / proyecto',price:0,displayPrice:'Cotización',description:'Evaluación para trabajos mayores o paneles.',image:pexels(8005397),appointment:true,duration:45,employees:['Iván'],purchasable:false}
     ],
     employees: [
@@ -548,15 +548,15 @@ export const templateConfigs: TemplateConfig[] = [
     slug: 'precision-auto-body', category: 'Auto Body', name: 'Precision Auto Body', shortName: 'PRECISION',
     kicker: 'BODYWORK · PAINT · COLLISION', headline: 'From damage to clean lines again.',
     description: 'Hojalatería y pintura con inspecciones, estimados, reparación de paneles y citas para evaluación.',
-    heroImage: pexels(3806288), gallery: [pexels(6872172), pexels(4489732), pexels(8985454)],
+    heroImage: pexels(40649187), gallery: [pexels(14615263), pexels(6870310), pexels(35149470)],
     location: 'Puerto Rico', phone: '(787) 555-0216', hours: 'Lun–Sáb · 8 AM–5 PM',
     accent: '#EF4444', accent2: '#FCA5A5', dark: '#171717', cream: '#FFF5F5',
     features: ['Damage inspection', 'Estimate booking', 'Body repair', 'Paint services'],
     items: [
-      {id:'body-1',type:'service',name:'Inspección de daños',price:0,displayPrice:'Evaluación',description:'Evaluación inicial de golpes, paneles y pintura.',image:pexels(3806288),appointment:true,duration:45,employees:['Tony'],purchasable:false,badge:'Start here'},
-      {id:'body-2',type:'service',name:'Reparación de panel',price:350,displayPrice:'Desde $350',description:'Reparación de golpes y deformaciones en paneles.',image:pexels(6872172),appointment:true,duration:120,deposit:75,employees:['Tony','Luis']},
-      {id:'body-3',type:'service',name:'Pintura parcial',price:450,displayPrice:'Desde $450',description:'Preparación y pintura localizada de paneles.',image:pexels(4489732),appointment:true,duration:120,deposit:100,employees:['Luis']},
-      {id:'body-4',type:'service',name:'Cotización de colisión',price:0,displayPrice:'Cotización',description:'Evaluación para reparación de daños por choque.',image:pexels(8985454),appointment:true,duration:60,employees:['Tony'],purchasable:false}
+      {id:'body-1',type:'service',name:'Inspección de daños',price:0,displayPrice:'Evaluación',description:'Evaluación inicial de golpes, paneles y pintura.',image:pexels(33749906),appointment:true,duration:45,employees:['Tony'],purchasable:false,badge:'Start here'},
+      {id:'body-2',type:'service',name:'Reparación de panel',price:350,displayPrice:'Desde $350',description:'Reparación de golpes y deformaciones en paneles.',image:pexels(6870310),appointment:true,duration:120,deposit:75,employees:['Tony','Luis']},
+      {id:'body-3',type:'service',name:'Pintura parcial',price:450,displayPrice:'Desde $450',description:'Preparación y pintura localizada de paneles.',image:pexels(14615263),appointment:true,duration:120,deposit:100,employees:['Luis']},
+      {id:'body-4',type:'service',name:'Cotización de colisión',price:0,displayPrice:'Cotización',description:'Evaluación para reparación de daños por choque.',image:pexels(14615269),appointment:true,duration:60,employees:['Tony'],purchasable:false}
     ],
     employees: [
       {id:'body-tony',name:'Tony Rivera',photoUrl:'/images/team-demo/m7.webp',role:'Body Repair Specialist',initials:'TR',services:['Inspección de daños','Reparación de panel','Cotización de colisión']},
@@ -578,10 +578,10 @@ export const templateConfigs: TemplateConfig[] = [
     items: [
       {id:'cosmo-1',type:'service',name:'Blower & Styling',price:45,description:'Lavado, blower y estilizado profesional.',image:pexels(3993449),appointment:true,duration:60,deposit:10,employees:['Camila','Andrea'],badge:'Popular'},
       {id:'cosmo-2',type:'service',name:'Color completo',price:120,displayPrice:'Desde $120',description:'Servicio de color completo sujeto a largo y condición del cabello.',image:pexels(7755226),appointment:true,duration:150,deposit:35,employees:['Camila'],badge:'Color'},
-      {id:'cosmo-3',type:'service',name:'Keratina',price:175,displayPrice:'Desde $175',description:'Tratamiento de keratina para suavizar y manejar el cabello.',image:pexels(3992874),appointment:true,duration:180,deposit:50,employees:['Camila','Andrea']},
-      {id:'cosmo-4',type:'service',name:'Maquillaje profesional',price:85,description:'Maquillaje profesional para eventos y ocasiones especiales.',image:pexels(853427),appointment:true,duration:75,deposit:20,employees:['Valeria']},
+      {id:'cosmo-3',type:'service',name:'Keratina',price:175,displayPrice:'Desde $175',description:'Tratamiento de keratina para suavizar y manejar el cabello.',image:pexels(3738339),appointment:true,duration:180,deposit:50,employees:['Camila','Andrea']},
+      {id:'cosmo-4',type:'service',name:'Maquillaje profesional',price:85,description:'Maquillaje profesional para eventos y ocasiones especiales.',image:pexels(6546374),appointment:true,duration:75,deposit:20,employees:['Valeria']},
       {id:'cosmo-5',type:'service',name:'Manicure & Gel',price:55,description:'Manicure con acabado en gel y diseño básico.',image:pexels(7755653),appointment:true,duration:60,deposit:10,employees:['Valeria']},
-      {id:'cosmo-6',type:'service',name:'Consulta de transformación',price:0,displayPrice:'Consulta gratis',description:'Consulta para cambios de color, corte o transformación de imagen.',image:pexels(3764014),appointment:true,duration:30,employees:['Camila'],purchasable:false}
+      {id:'cosmo-6',type:'service',name:'Consulta de transformación',price:0,displayPrice:'Consulta gratis',description:'Consulta para cambios de color, corte o transformación de imagen.',image:pexels(8834124),appointment:true,duration:30,employees:['Camila'],purchasable:false}
     ],
     employees: [
       {id:'cosmo-camila',name:'Camila Rivera',photoUrl:'/images/team-demo/w7.webp',role:'Master Cosmetologist',initials:'CR',services:['Blower & Styling','Color completo','Keratina','Consulta de transformación']},

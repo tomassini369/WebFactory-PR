@@ -18,7 +18,8 @@ import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared
 
 export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
- allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
+ /** A cover that replaces the standard one. Only design samples use it. */
+ cover?:ReactNode; allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
@@ -27,7 +28,7 @@ type Props = {
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+export default function TemplateLayout({cover,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const layers=useRestaurantMotion()??config.motionUrls??(config.slug==='mesa-viva'?{}:null)
  const es=language==='es'
  const editable=(field:string,label:string)=>onPageEdit?{
@@ -62,8 +63,8 @@ export default function TemplateLayout({allowFullscreen=false,storefront,feature
         </PublicHeaderMenu>
       </PlatformHeaderFrame>
 
-      <main id="template-top" className={mainClass} data-restaurant={config.slug==='mesa-viva'?'mesa-viva':undefined}>
-        <section className={layers?"template-hero wf-food-cover":"template-hero"}>
+      <main id="template-top" className={cover?mainClass+' wf-new-cover':mainClass} data-restaurant={config.slug==='mesa-viva'?'mesa-viva':undefined}>
+        {cover||<section className={layers?"template-hero wf-food-cover":"template-hero"}>
           {config.heroImage&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
           {layers?<RestaurantMotion layers={layers}/>:<div className="template-hero-overlay" />}
           <div className="template-hero-content">
@@ -83,7 +84,7 @@ export default function TemplateLayout({allowFullscreen=false,storefront,feature
             {social}
             {manage('social',es?'Editar redes':'Edit social links')}
           </aside>
-        </section>
+        </section>}
 
         {catalogEnabled && <section className="template-section template-catalog" id="services" style={sectionStyle("catalog")}>
           <div className="template-section-heading">

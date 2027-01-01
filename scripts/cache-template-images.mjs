@@ -4,7 +4,9 @@ import path from "node:path";
 const root = process.cwd();
 const source = await fs.readFile(path.join(root, "src", "templateData.ts"), "utf8");
 const ids = [...source.matchAll(/pexels\((\d+)/g)].map((match) => match[1]);
-const uniqueIds = [...new Set(ids)];
+// No template shows these any more, but a business created earlier may have saved one in its catalog.
+const retired = '58929 259588 439391 442150 602750 958545 1084540 1190297 1267361 1458694 1540406 3764014 3806288 5691622 5691630 6872172 7551754 7551762 8486972 8486974'.split(' ');
+const uniqueIds = [...new Set([...ids, ...retired])];
 const outDir = path.join(root, "assets", "template-images");
 await fs.mkdir(outDir, { recursive: true });
 
