@@ -14,7 +14,6 @@ const site={siteId:'motion-qa',slug:'motion-qa',status:'published',revision:1,bu
 const user={id:'motion-qa',email:'motion@example.invalid',user_metadata:{full_name:'Motion QA'},app_metadata:{},mfa:{required:false}}
 const effects={
  'the photo entrance':'.g-bg__img{animation:none!important}',
- 'the blur of the photo entrance':'@keyframes g-bg-in{from{opacity:0;transform:scale(1.12)}}',
  'frosted glass':'*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}',
  'every animation':'*,*::before,*::after{animation:none!important;transition:none!important}',
 }

@@ -1431,11 +1431,12 @@ button.g-pill.is-active:hover {
   transition: background 0.4s ease;
 }
 
+/* No blur here: animating it over the whole photo, under the frosted glass,
+   makes Safari stop drawing the portal. */
 @keyframes g-bg-in {
   from {
     opacity: 0;
     transform: scale(1.12);
-    filter: blur(28px) saturate(0.7);
   }
 }
 
