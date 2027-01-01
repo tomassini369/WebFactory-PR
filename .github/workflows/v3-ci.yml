@@ -21,7 +21,7 @@ jobs:
     # Page-styles runs every style of a published page, split out of experience-templates,
     # which grows with each trade. Coverage is unchanged.
     # Commerce runs the full POS, display, kiosk, and receipt matrices sequentially.
-    timeout-minutes: ${{ (matrix.suite == 'core-access' || matrix.suite == 'experience' || matrix.suite == 'experience-portal') && 50 || matrix.suite == 'commerce' && 45 || 35 }}
+    timeout-minutes: ${{ (matrix.suite == 'core-access' || matrix.suite == 'experience' || matrix.suite == 'experience-portal' || matrix.suite == 'page-styles') && 50 || matrix.suite == 'commerce' && 45 || 35 }}
     strategy:
       fail-fast: false
       matrix:

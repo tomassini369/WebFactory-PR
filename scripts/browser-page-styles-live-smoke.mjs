@@ -8,7 +8,8 @@ import {isMusicStyle,pageStyles} from '../shared/page-styles.mjs'
 // A published business wearing each style, with its own data. Nothing leaves this computer: every function is answered here.
 const port=Number(process.env.QA_PORT||7018),origin='http://127.0.0.1:'+port,isWebkit=process.env.QA_ENGINE==='webkit'
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
-const browser=await (isWebkit?webkit:chromium).launch(isWebkit?undefined:{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']})
+const launch=()=>(isWebkit?webkit:chromium).launch(isWebkit?undefined:{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']})
+let browser=await launch()
 const start=new Date(Date.now()+26*3600000).toISOString(),day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Puerto_Rico'}).format(new Date(start))
 const service=(n,more={})=>({id:'s'+n,type:'service',active:true,name:'Show '+n,nameEs:'Presentación '+n,nameEn:'Show '+n,description:'Una hora de música.',price:300*n,inventory:null,requiresAppointment:true,duration:60,imageUrl:`/template-images/${[7971862,2364381,16214138][n-1]}.jpg`,...more})
 const full={siteId:'qa-artist',slug:'qa-artist',servicePlan:{billingModel:'complimentary'},business:{name:'Los Hermanos de la Costa',category:'Music Artist',headline:'Música para tu noche',description:'Tocamos en toda la isla.',address:'Calle de Muestra 12, Ponce',phone:'787-555-0100',email:'qa@example.invalid',socialLinks:[{id:'instagram',url:'https://www.instagram.com/'}],policies:{privacy:'Muestra',terms:'Muestra',refund:'Muestra'}},features:{services:true,bookings:true,cart:true,maps:true,calls:true,form:true,social:true},catalog:[service(1),service(2),service(3)],employees:[1,2].map(n=>({id:'e'+n,name:'Integrante '+n,role:'Voz',serviceIds:['s1','s2','s3'],locationIds:[]})),hours:{Lunes:{enabled:true,open:'09:00',close:'17:00'}},paymentRules:{bookingPayment:'full',methods:{stripe:true},stripeAvailable:true},settings:{locale:'es',timezone:'America/Puerto_Rico'},music:{autoplay:false,welcomeId:'a',tracks:[{id:'a',title:'Primera',audioUrl:'/qa-track.mp3',coverUrl:''},{id:'b',title:'Segunda',audioUrl:'/qa-track.mp3',coverUrl:''}]}}
@@ -54,7 +55,7 @@ const check=async(look,width)=>{
  assert.deepEqual(weak,[],where+' every word is easy to read');assert.deepEqual(errors,[],where);await close()
 }
 try{
- const widths=(process.env.QA_WIDTHS||'390,1440').split(',').map(Number),jobs=widths.flatMap(width=>pageStyles.map(style=>()=>check(style.id,width)))
+ const widths=(process.env.QA_WIDTHS||'390,1440').split(',').map(Number),jobs=widths.flatMap(width=>pageStyles.map(style=>()=>check(style.id,width).catch(error=>{error.stack=style.id+' '+width+': '+error.stack;throw error})))
  jobs.push(async()=>{for(const look of ['electronica','covers','trap','poste','fonda','costa','autor','agua','hogar','platino','perla','marmol','gala','neo','linea','fresco','flujo','rocio','esmalte','mirada','oro','lumen','blower','tinte','rizos','seda','geometra','loto','piedras','brisa','onsen','pulso','bloque','plano','grua','travertino','modulo','aguacero','sellado','teja','cobre','dron','bombilla','breaker','chispa','candelabro','domo','espuma','esponja','mudanza','lino','nitido','cesped','poda','hojas','cipres','sendero','rodillos','brillo','canon','charol','tunel','tuerca','freno','tablero','faro','bateria','golpe','spray','piezas','laca','escaner','cubos','album','familia','serenata','rutina','percha','caja','toldo','joya','giro','grafica','sello','paraguas','balanza','puntos','llave','rotulo','maleta','porton','torre']){
   const {page,errors,close}=await open(wear(bare,look),390);await page.locator('.ag-cover h1').waitFor();await fits(page,'bare '+look)
   assert.equal(await page.locator('.ag-player,.ag-cover audio,.ag-facts>div,[data-do=book]').count(),0,'no empty player, hours or booking');assert.deepEqual(await page.evaluate(weakText,''),[]);assert.deepEqual(errors,[]);await close()
@@ -88,6 +89,11 @@ try{
   assert.equal(await site.locator('.ag-pop').evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(255, 174, 214)','the preview has the colours of the style')
   if(process.env.QA_SHOTS)await page.screenshot({path:process.env.QA_SHOTS+'/builder-look.png'});await context.close()
  })
- await Promise.all(Array.from({length:isWebkit?2:4},async()=>{for(let job;(job=jobs.shift());)await job()}))
+ // A fresh browser every 30 pages: one WebKit process does not last through the whole list on the CI machine.
+ while(jobs.length){
+  const batch=jobs.splice(0,30)
+  await Promise.all(Array.from({length:isWebkit?2:4},async()=>{for(let job;(job=batch.shift());)await job()}))
+  if(jobs.length){await browser.close();browser=await launch()}
+ }
  console.log('Published page styles smoke passed')
 }finally{await browser.close();await server.close()}

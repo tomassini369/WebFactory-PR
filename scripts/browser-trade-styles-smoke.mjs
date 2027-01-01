@@ -9,7 +9,8 @@ import {isMusicStyle,pageStyles} from '../shared/page-styles.mjs'
 const port=Number(process.env.QA_PORT||7022),base='http://127.0.0.1:'+port+'/templates/'
 const server=await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const isWebkit=process.env.QA_ENGINE==='webkit'
-const browser=await (isWebkit?webkit:chromium).launch(isWebkit?undefined:{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox']})
+const launch=()=>(isWebkit?webkit:chromium).launch(isWebkit?undefined:{...(process.env.QA_CHROMIUM_PATH?{executablePath:process.env.QA_CHROMIUM_PATH}:{}),args:['--no-sandbox']})
+let browser=await launch()
 const open=async(width,address,options={})=>{
  const context=await browser.newContext({viewport:{width,height:width<600?844:900},...options}),page=await context.newPage(),errors=[];page.setDefaultTimeout(15000)
  await context.addInitScript(()=>localStorage.setItem('webfactory-language','es'))
@@ -27,6 +28,7 @@ const check=async(style,slug,width)=>{
  const view=await page.evaluate(()=>({wide:document.documentElement.scrollWidth-innerWidth,cut:[...document.querySelectorAll('.ag-copy h1 span')].some(n=>{const r=n.getBoundingClientRect();return r.left<-2||r.right>innerWidth}),
   small:[...document.querySelectorAll('.ag-cover :is(button,summary,a),.hl-nav button')].filter(n=>!n.closest('.ag-facts p')&&n.checkVisibility()&&!n.closest('details:not([open]) ul')&&n.getBoundingClientRect().height<44).map(n=>n.className+n.textContent.slice(0,30)+Math.round(n.getBoundingClientRect().height)),facts:document.querySelectorAll('.ag-facts>div').length,broken:[...document.images].filter(n=>n.complete&&!n.naturalWidth).length}))
  assert.ok(view.wide<=1&&!view.cut&&!view.small.length&&view.facts===3&&!view.broken,where+' '+JSON.stringify(view))
+ assert.equal(await page.locator('.ag-picker select').evaluate(node=>getComputedStyle(node).colorScheme),'light',where+' keeps the style picker light on its white bar')
  await readable('','page');assert.deepEqual(await page.evaluate(loudNotTappable),[],where+' keeps the loud colour for what can be tapped')
  if(process.env.QA_SHOTS)await page.screenshot({path:`${process.env.QA_SHOTS}/${style.id}-${slug}-${width}.png`})
  const switcher=page.locator('.ag-object[aria-pressed]')
@@ -64,12 +66,17 @@ const check=async(style,slug,width)=>{
 }
 try{
  const only=process.env.QA_ONLY?.split(','),styles=pageStyles.filter(style=>!isMusicStyle(style.id)&&(!only||only.includes(style.id)))
- const jobs=(process.env.QA_WIDTHS||'320,390,1440').split(',').flatMap(width=>styles.flatMap(style=>(Number(width)===390?style.templates:style.templates.slice(0,1)).map(slug=>()=>check(style,slug,Number(width)))))
+ const jobs=(process.env.QA_WIDTHS||'320,390,1440').split(',').flatMap(width=>styles.flatMap(style=>(Number(width)===390?style.templates:style.templates.slice(0,1)).map(slug=>()=>check(style,slug,Number(width)).catch(error=>{error.stack=style.id+' on '+slug+' '+width+': '+error.stack;throw error}))))
  jobs.push(async()=>{for(const slug of new Set(styles.flatMap(style=>style.templates))){
   const {page,close}=await open(390,slug+'?estilo=clasico');await page.locator('.template-hero h1').waitFor();assert.equal(await page.locator('.ag,.hl-clean').count(),0,slug+' keeps its classic look');await close()
  }})
  jobs.push(async()=>{const {page,close}=await open(390,'brisa-cocina?mesa=5');await page.locator('.cs-table-banner').waitFor();assert.equal(await page.locator('.ag-main').innerText(),'Pedir a la Mesa 5');assert.deepEqual(await page.evaluate(weakText,''),[]);await close()})
  jobs.push(async()=>{const {page,close}=await open(390,'northline-barber?estilo=maquina',{reducedMotion:'reduce'});await page.locator('.ts-maquina[data-on]').waitFor();assert.equal(await page.locator('.ts-hair').evaluate(node=>getComputedStyle(node).animationName),'none');assert.match(await page.locator('.ts-hair').evaluate(node=>getComputedStyle(node).clipPath),/100%/);await close()})
- await Promise.all(Array.from({length:isWebkit?2:4},async()=>{for(let job;(job=jobs.shift());)await job()}))
+ // A fresh browser every 30 pages: one WebKit process does not last through the whole list on the CI machine.
+ while(jobs.length){
+  const batch=jobs.splice(0,30)
+  await Promise.all(Array.from({length:isWebkit?2:4},async()=>{for(let job;(job=batch.shift());)await job()}))
+  if(jobs.length){await browser.close();browser=await launch()}
+ }
  console.log('Trade page styles smoke passed')
 }finally{await browser.close();await server.close()}
