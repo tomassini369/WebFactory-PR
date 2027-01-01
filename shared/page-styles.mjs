@@ -6,6 +6,7 @@ const barber=['northline-barber'],food=['brisa-cocina','mesa-viva'],plumbing=['a
 const beauty=['aura-beauty'],salon=['bella-vita-salon'],wellness=['balance-wellness'];
 const building=['solid-build-construction'],roofing=['sealpro-roofing'],electric=['volt-pro-electric'];
 const cleaning=['fresh-home-cleaning'],yards=['verde-vivo-landscaping'],carwash=['aqua-shine-carwash'];
+const garage=['motorlab-garage'],bodyshop=['precision-auto-body'],family=['manos-de-confianza-care'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -78,8 +79,23 @@ export const pageStyles=Object.freeze([
   style('canon',carwash,'Lavado con espuma','Foam wash',6872161,'#3a1696','#ffe04a','#461cae'),
   style('charol',carwash,'Detailing de lujo','Luxury detailing',18320398,'#101216','#d9b987','#1b1e24'),
   style('tunel',carwash,'Lavado moderno','Modern wash',10029773,'#0b1a24','#0049e6','#ffffff'),
+  style('tuerca',garage,'Taller de siempre','Everyday garage',6870313,'#14366f','#ffce2e','#174082'),
+  style('freno',garage,'Gomas y frenos','Tires and brakes',8986177,'#1d0d03','#0f2f6b','#ffe3cf'),
+  style('tablero',garage,'Diagnóstico','Diagnostics',6870309,'#14181a','#7dff8a','#1e2527'),
+  style('faro',garage,'Autos clásicos','Classic cars',13990560,'#3a0c16','#e2bd84','#5b1a28'),
+  style('bateria',garage,'Eléctricos e híbridos','Electric and hybrid',37576219,'#08201c','#00694b','#ffffff'),
+  style('golpe',bodyshop,'Golpes y paneles','Dents and panels',2466274,'#15202a','#b3182a','#e6ebee'),
+  style('spray',bodyshop,'Pintura de auto','Car painting',17992463,'#2b0315','#2a1bb0','#ffe0e9'),
+  style('piezas',bodyshop,'Choques','Collision repair',33829851,'#09545a','#ffb23e','#09545a'),
+  style('laca',bodyshop,'Restauración de lujo','Luxury restoration',4226151,'#231a33','#e8a98f','#31254a'),
+  style('escaner',bodyshop,'Hojalatería moderna','Modern body shop',37519992,'#121212','#c81e1e','#ffffff'),
+  style('cubos',family,'Cuido de niños','Child care',8504276,'#3a120a','#0b4aa8','#ffe6db'),
+  style('album',family,'Compañía para mayores','Senior company',3768131,'#22301a','#8b2f1a','#eff5e6'),
+  style('familia',family,'Apoyo a la familia','Family support',8307532,'#26154d','#a3154f','#f1ebff'),
+  style('serenata',family,'Cuido privado de lujo','Luxury private care',39536569,'#1d2a4a','#e6c88f','#283759'),
+  style('rutina',family,'Cuido moderno','Modern care',7551661,'#1b1a3a','#c02f0c','#ffffff'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));

@@ -18,12 +18,14 @@ jobs:
     # exceeded 50 minutes on slower runners. Coverage is unchanged.
     # Core-access runs login, workforce, training and map pins, split out after core
     # exceeded 35 minutes during training. Coverage is unchanged.
+    # Page-styles runs every style of a published page, split out of experience-templates,
+    # which grows with each trade. Coverage is unchanged.
     # Commerce runs the full POS, display, kiosk, and receipt matrices sequentially.
     timeout-minutes: ${{ (matrix.suite == 'core-access' || matrix.suite == 'experience' || matrix.suite == 'experience-portal') && 50 || matrix.suite == 'commerce' && 45 || 35 }}
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, core-access, commerce, experience, experience-portal, experience-navigation, experience-templates]
+        suite: [core, core-access, commerce, experience, experience-portal, experience-navigation, experience-templates, page-styles]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -657,7 +659,7 @@ jobs:
         if: matrix.suite == 'experience-templates'
         run: node scripts/browser-template-glass-smoke.mjs
       - name: Check the page styles of artists and trades
-        if: matrix.suite == 'experience-templates'
+        if: matrix.suite == 'page-styles'
         run: |
           node scripts/browser-artist-genres-smoke.mjs
           QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-artist-genres-smoke.mjs

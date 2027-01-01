@@ -329,8 +329,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'motor-4',type:'service',name:'Evaluación de reparación mayor',price:95,description:'Evaluación para trabajos de motor, suspensión o transmisión.',image:pexels(8985454),appointment:true,duration:90,employees:['Carlos'],badge:'Advanced'}
     ],
     employees: [
-      {id:'motor-carlos',name:'Carlos Méndez',photoUrl:'/images/team-demo/m1.webp',role:'Master Technician',initials:'CM',services:['Diagnóstico general','Frenos','Evaluación de reparación mayor']},
-      {id:'motor-edwin',name:'Edwin López',photoUrl:'/images/team-demo/m2.webp',role:'Service Technician',initials:'EL',services:['Diagnóstico general','Cambio de aceite']}
+      {id:'motor-carlos',name:'Carlos Méndez',photoUrl:'/images/team-demo/m1.webp',role:'Maestro mecánico',initials:'CM',services:['Diagnóstico general','Frenos','Evaluación de reparación mayor']},
+      {id:'motor-edwin',name:'Edwin López',photoUrl:'/images/team-demo/m2.webp',role:'Técnico de servicio',initials:'EL',services:['Diagnóstico general','Cambio de aceite']}
     ],
     bookingLabel: 'Reservar diagnóstico', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Un taller con agenda clara desde el primer contacto.',
@@ -342,7 +342,7 @@ export const templateConfigs: TemplateConfig[] = [
     kicker: 'CHILDCARE · SENIOR CARE · FAMILY SUPPORT', headline: 'Care built around the people you love.',
     description: 'Servicios de cuido para niños y envejecientes con consultas, visitas, cuidadores y horarios coordinados.',
     heroImage: pexels(3768131), gallery: [pexels(8612923), pexels(7551667), pexels(4473870)],
-    location: 'San Juan, Puerto Rico', phone: '(787) 555-0205', hours: 'Lun–Dom · By schedule',
+    location: 'San Juan, Puerto Rico', phone: '(787) 555-0205', hours: 'Lun–Dom · Por horario',
     accent: '#4F8A8B', accent2: '#A8D8D8', dark: '#17393A', cream: '#F4FBFB',
     features: ['Care consultation', 'Caregiver booking', 'Family contact', 'Scheduling'],
     items: [
@@ -352,8 +352,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'care-4',type:'service',name:'Consulta familiar',price:0,displayPrice:'Consulta gratis',description:'Coordinación inicial de horarios y tipo de apoyo requerido.',image:pexels(4473870),appointment:true,duration:30,employees:['María','Elena'],purchasable:false}
     ],
     employees: [
-      {id:'care-maria',name:'María Torres',photoUrl:'/images/team-demo/w1.webp',role:'Childcare Provider',initials:'MT',services:['Consulta de cuido infantil','Cuido infantil por hora','Consulta familiar']},
-      {id:'care-elena',name:'Elena Ramos',photoUrl:'/images/team-demo/w2.webp',role:'Family Care Provider',initials:'ER',services:['Cuido infantil por hora','Acompañamiento para envejecientes','Consulta familiar']}
+      {id:'care-maria',name:'María Torres',photoUrl:'/images/team-demo/w1.webp',role:'Cuido de niños',initials:'MT',services:['Consulta de cuido infantil','Cuido infantil por hora','Consulta familiar']},
+      {id:'care-elena',name:'Elena Ramos',photoUrl:'/images/team-demo/w2.webp',role:'Apoyo a la familia',initials:'ER',services:['Cuido infantil por hora','Acompañamiento para envejecientes','Consulta familiar']}
     ],
     bookingLabel: 'Coordinar consulta', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Coordinación clara para servicios sensibles.',
@@ -559,8 +559,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'body-4',type:'service',name:'Cotización de colisión',price:0,displayPrice:'Cotización',description:'Evaluación para reparación de daños por choque.',image:pexels(14615269),appointment:true,duration:60,employees:['Tony'],purchasable:false}
     ],
     employees: [
-      {id:'body-tony',name:'Tony Rivera',photoUrl:'/images/team-demo/m7.webp',role:'Body Repair Specialist',initials:'TR',services:['Inspección de daños','Reparación de panel','Cotización de colisión']},
-      {id:'body-luis',name:'Luis Cruz',photoUrl:'/images/team-demo/m8.webp',role:'Paint Specialist',initials:'LC',services:['Reparación de panel','Pintura parcial']}
+      {id:'body-tony',name:'Tony Rivera',photoUrl:'/images/team-demo/m7.webp',role:'Especialista en hojalatería',initials:'TR',services:['Inspección de daños','Reparación de panel','Cotización de colisión']},
+      {id:'body-luis',name:'Luis Cruz',photoUrl:'/images/team-demo/m8.webp',role:'Especialista en pintura',initials:'LC',services:['Reparación de panel','Pintura parcial']}
     ],
     bookingLabel: 'Solicitar evaluación', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Evaluación visual antes de comenzar la reparación.',
