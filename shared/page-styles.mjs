@@ -4,6 +4,7 @@
 const music=Object.freeze(['sonido-vivo-artist','pulse-dj-services']);
 const barber=['northline-barber'],food=['brisa-cocina','mesa-viva'],plumbing=['agua-clara-plumbing'];
 const beauty=['aura-beauty'],salon=['bella-vita-salon'],wellness=['balance-wellness'];
+const building=['solid-build-construction'],roofing=['sealpro-roofing'],electric=['volt-pro-electric'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -46,8 +47,23 @@ export const pageStyles=Object.freeze([
   style('brisa',wellness,'Respiración y naturaleza','Breath and nature',8964902,'#21401a','#a83a0c','#f0f6d9'),
   style('onsen',wellness,'Santuario de agua','Water sanctuary',6667430,'#191c1b','#8fdcdf','#272b2a'),
   style('pulso',wellness,'Estudio moderno','Modern studio',6454139,'#06203a','#ffe14d','#dff2ff'),
+  style('bloque',building,'Obra en bloque','Block building',32751450,'#23201c','#0a46c4','#eef0ee'),
+  style('plano',building,'Remodelación','Remodeling',39775790,'#123780','#ffd23f','#123780'),
+  style('grua',building,'Obra mayor','Large projects',5505125,'#1d1d1b','#b8260a','#fff3c4'),
+  style('travertino',building,'Casas de autor','Signature homes',26859066,'#2b221a','#6b3f17','#f6f0e6'),
+  style('modulo',building,'Arquitectura moderna','Modern architecture',13203194,'#10231f','#d23a08','#ffffff'),
+  style('aguacero',roofing,'Filtraciones y lluvia','Leaks and rain',7851906,'#123f52','#ffc52e','#185268'),
+  style('sellado',roofing,'Sellado de techo','Roof sealing',12558961,'#2b0d02','#0d2f7a','#ffe6d6'),
+  style('teja',roofing,'Techos de teja','Tile roofs',12558900,'#47190b','#0b5a6e','#fff6e6'),
+  style('cobre',roofing,'Techos de cobre','Copper roofs',12938114,'#3a1913','#f2a06b','#4b241c'),
+  style('dron',roofing,'Inspección moderna','Modern inspection',5724030,'#15183d','#cf1650','#eaeffd'),
+  style('bombilla',electric,'Electricista de casa','Home electrician',39805580,'#26215a','#ffd447','#332d70'),
+  style('breaker',electric,'Paneles y breakers','Panels and breakers',27928762,'#2a363e','#ff8a47','#2f3d46'),
+  style('chispa',electric,'Averías eléctricas','Electrical faults',9679179,'#2b060c','#ffe14a','#9a0f24'),
+  style('candelabro',electric,'Iluminación de lujo','Luxury lighting',14613922,'#2b2130','#efcf94','#3a2e40'),
+  style('domo',electric,'Casa inteligente','Smart home',34675222,'#2c0d30','#2637f0','#ffe9f0'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));

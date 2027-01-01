@@ -444,8 +444,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'build-4',type:'service',name:'Consulta de proyecto',price:95,description:'Sesión para revisar ideas, prioridades y próximos pasos.',image:pexels(6474501),appointment:true,duration:45,employees:['Rafael']}
     ],
     employees: [
-      {id:'build-rafael',name:'Rafael Ortiz',photoUrl:'/images/team-demo/m7.webp',role:'Project Lead',initials:'RO',services:['Visita para estimado','Remodelación interior','Consulta de proyecto']},
-      {id:'build-luis',name:'Luis Vega',photoUrl:'/images/team-demo/m8.webp',role:'Construction Specialist',initials:'LV',services:['Remodelación interior','Construcción liviana']}
+      {id:'build-rafael',name:'Rafael Ortiz',photoUrl:'/images/team-demo/m7.webp',role:'Dirección de proyecto',initials:'RO',services:['Visita para estimado','Remodelación interior','Consulta de proyecto']},
+      {id:'build-luis',name:'Luis Vega',photoUrl:'/images/team-demo/m8.webp',role:'Especialista en construcción',initials:'LV',services:['Remodelación interior','Construcción liviana']}
     ],
     bookingLabel: 'Solicitar estimado', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Del primer contacto al proyecto organizado.',
@@ -490,8 +490,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'roof-4',type:'service',name:'Visita para cotización',price:0,displayPrice:'Cotización gratis',description:'Visita para medir área y preparar un estimado.',image:pexels(280229),appointment:true,duration:45,employees:['Joel'],purchasable:false}
     ],
     employees: [
-      {id:'roof-joel',name:'Joel Santiago',photoUrl:'/images/team-demo/m1.webp',role:'Roofing Specialist',initials:'JS',services:['Inspección de techo','Sellado preventivo','Visita para cotización']},
-      {id:'roof-eric',name:'Eric Ramos',photoUrl:'/images/team-demo/m2.webp',role:'Repair Technician',initials:'ER',services:['Sellado preventivo','Reparación de filtración']}
+      {id:'roof-joel',name:'Joel Santiago',photoUrl:'/images/team-demo/m1.webp',role:'Especialista en techos',initials:'JS',services:['Inspección de techo','Sellado preventivo','Visita para cotización']},
+      {id:'roof-eric',name:'Eric Ramos',photoUrl:'/images/team-demo/m2.webp',role:'Reparaciones de techo',initials:'ER',services:['Sellado preventivo','Reparación de filtración']}
     ],
     bookingLabel: 'Solicitar inspección', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Inspecciones y estimados sin complicaciones.',
@@ -536,8 +536,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'elec-4',type:'service',name:'Visita para panel / proyecto',price:0,displayPrice:'Cotización',description:'Evaluación para trabajos mayores o paneles.',image:pexels(8005397),appointment:true,duration:45,employees:['Iván'],purchasable:false}
     ],
     employees: [
-      {id:'elec-ivan',name:'Iván Morales',photoUrl:'/images/team-demo/m5.webp',role:'Electrician',initials:'IM',services:['Diagnóstico eléctrico','Instalación de lámpara o abanico','Visita para panel / proyecto']},
-      {id:'elec-raul',name:'Raúl Pérez',photoUrl:'/images/team-demo/m6.webp',role:'Electrical Technician',initials:'RP',services:['Diagnóstico eléctrico','Reparación de circuito']}
+      {id:'elec-ivan',name:'Iván Morales',photoUrl:'/images/team-demo/m5.webp',role:'Electricista',initials:'IM',services:['Diagnóstico eléctrico','Instalación de lámpara o abanico','Visita para panel / proyecto']},
+      {id:'elec-raul',name:'Raúl Pérez',photoUrl:'/images/team-demo/m6.webp',role:'Circuitos y averías',initials:'RP',services:['Diagnóstico eléctrico','Reparación de circuito']}
     ],
     bookingLabel: 'Reservar electricista', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Servicios eléctricos con visitas programadas.',
