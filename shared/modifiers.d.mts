@@ -1,4 +1,4 @@
-export type ModifierOption={id:string;nameEn?:string;nameEs?:string;price:number;active?:boolean}
+export type ModifierOption={id:string;nameEn?:string;nameEs?:string;price:number;active?:boolean;/** Proposed by Factory AI; the owner has not confirmed its price. */unpriced?:true}
 /** `min` 0 is optional; `max` 0 has no limit. */
 export type ModifierGroup={id:string;nameEn?:string;nameEs?:string;min:number;max:number;options:ModifierOption[]}
 type Item={price?:number|null;requiresAppointment?:boolean;modifiers?:ModifierGroup[]}

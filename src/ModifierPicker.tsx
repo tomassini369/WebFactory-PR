@@ -16,7 +16,7 @@ export function ModifierPicker({item,lang,picked,onPick,price}:{item:{modifiers?
     <span><strong>{name}</strong><small data-needed={own.length<group.min||undefined}>{chosen||rule+(group.min>0?es?' · obligatorio':' · required':'')}</small></span>{extra>0&&<b>+{price(extra)}</b>}{shown?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}</button>
    {shown&&<div id={id+group.id} role={single&&group.min?'radiogroup':'group'} aria-label={`${name} · ${rule}`}>
     {group.options.map(option=>{const on=picked.includes(option.id),full=!on&&!single&&(own.length>=group.max||picked.length>=PICKED_LIMIT);return <button key={option.id} type="button" role={single&&group.min?'radio':'checkbox'} aria-checked={on} disabled={full} onClick={event=>{toggle(option.id);if(single&&(!on||group.min)){event.currentTarget.closest('.wf-modifier-group')?.querySelector('button')?.focus();setOpen('')}}}>
-     <i aria-hidden="true"/><span>{modifierName(option,lang)}</span>{option.price>0&&<b>+{price(Math.round(option.price*100))}</b>}</button>})}
+     <i aria-hidden="true"/><span>{modifierName(option,lang)}</span>{option.unpriced?<b>{es?'Por confirmar':'To confirm'}</b>:option.price>0&&<b>+{price(Math.round(option.price*100))}</b>}</button>})}
    </div>}
   </div>})}</div>
 }

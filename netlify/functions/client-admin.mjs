@@ -337,7 +337,7 @@ export async function normalizeBuilderUpdate(site, input, user, membership, asse
   patch.features=normalizeClientSection(site,'features',input.features,user,membership);
   if(!Array.isArray(input.catalog)||!Array.isArray(input.team))fail('Catalog and team must be lists.');
   // Keep existing stock, tax metadata and historical rows. Removal means deactivation.
-  const catalogFields=['id','type','name','nameEn','nameEs','description','descriptionEn','descriptionEs','price','requiresAppointment','duration','imageAssetKey','variant'];
+  const catalogFields=['id','type','name','nameEn','nameEs','description','descriptionEn','descriptionEs','price','requiresAppointment','duration','imageAssetKey','variant','modifiers'];
   const catalog=input.catalog.map(item=>{
     if(typeof item.price!=='number'||!Number.isFinite(item.price)||item.price<0)fail('Every catalog price must be a valid nonnegative number.');
     const previous=(site.catalog||[]).find(row=>row.id===item.id);
@@ -349,7 +349,7 @@ export async function normalizeBuilderUpdate(site, input, user, membership, asse
     const shown=item.variant&&catalog.find(row=>row.variant?.of===item.variant.of);
     return withVariantName({...item,active:false,...(shown?{variant:{...item.variant,name:shown.variant.name,nameEn:shown.variant.nameEn,nameEs:shown.variant.nameEs}}:{})});
   });
-  patch.catalog=[...normalizeClientSection(site,'catalog',catalog,user,membership).map(item=>({...((site.catalog||[]).find(row=>row.id===item.id)||{}),...item})),...archived];
+  patch.catalog=[...normalizeClientSection(site,'catalog',catalog,user,membership).map(item=>({...((site.catalog||[]).find(row=>row.id===item.id)||{}),modifiers:undefined,...item})),...archived];
   checkCatalogSize(patch.catalog);
   const employeeFields=['id','name','role','roleEn','roleEs','serviceIds'];
   const team=input.team.map(member=>({...((site.employees||[]).find(row=>row.id===member.id)||{}),...Object.fromEntries(employeeFields.filter(key=>member[key]!==undefined).map(key=>[key,member[key]])),active:true}));

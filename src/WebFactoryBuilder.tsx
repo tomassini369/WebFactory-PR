@@ -1,3 +1,4 @@
+import {FoodExtras,extrasReady} from './FoodExtras'
 import {catalogProducts,patchProduct,priceRange,productKey} from '../shared/variants.mjs'
 import {NameField,NumberField} from './DefaultFields'
 import type {MapPoint} from '../shared/navigation-destinations.mjs'
@@ -53,6 +54,7 @@ type CatalogItem = {
   imageType?: string
   requiresAppointment: boolean
   duration: number
+  modifiers?: import('../shared/modifiers.mjs').ModifierGroup[]
 }
 
 type TeamMember = {
@@ -1078,7 +1080,7 @@ function PaymentsStep({state,setState,lang}:{state:BuilderState;setState:Dispatc
   )
 }
 
-function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken,onPoliciesChange,invitationBlocked=false,temporary}:{state:BuilderState;setStep:(step:number)=>void;lang:Language;complimentaryInviteToken:string;trialInviteToken:string;onPoliciesChange:(value:{privacy:string;terms:string;refund:string})=>void;invitationBlocked?:boolean;temporary?:{draftId:string;prepareAssets:()=>Promise<BuilderState>;onCreated:()=>void;onFinalizing:(value:boolean)=>void}}) {
+function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken,onPoliciesChange,onCatalogChange,invitationBlocked=false,temporary}:{state:BuilderState;setStep:(step:number)=>void;lang:Language;complimentaryInviteToken:string;trialInviteToken:string;onPoliciesChange:(value:{privacy:string;terms:string;refund:string})=>void;onCatalogChange:(catalog:CatalogItem[])=>void;invitationBlocked?:boolean;temporary?:{draftId:string;prepareAssets:()=>Promise<BuilderState>;onCreated:()=>void;onFinalizing:(value:boolean)=>void}}) {
   const practice=usePractice(),fetch=useWorkspaceFetch()
   const policies=state.business.policies||{privacy:'',terms:'',refund:''}
   const setPolicies=onPoliciesChange
@@ -1101,7 +1103,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const paymentReady = Object.values(state.payments.methods).some(Boolean)
   const selectedTemplate = templateConfigs.find((template)=>template.slug===state.design.templateSlug)
   const coverageReady=!missingServiceArea(state.business)
-  const canCheckout = Boolean(coverageReady && !practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady)
+  const canCheckout = Boolean(coverageReady && !practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady && extrasReady(state.catalog))
 
   const startCheckout = async () => {
     if (practice || !canCheckout) return
@@ -1166,6 +1168,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
         <article><span>{lang==='es'?'Horarios':'Hours'}</span><strong>{Object.values(state.hours).filter((day)=>day.enabled).length} {lang==='es'?'días abiertos':'open days'}</strong><small>{lang==='es'?'Disponibilidad general':'General availability'}</small><button onClick={()=>setStep(5)}>{lang==='es'?'Editar':'Edit'}</button></article>
         <article><span>{lang==='es'?'Pagos del website':'Website payments'}</span><strong>{Object.values(state.payments.methods).filter(Boolean).length} {lang==='es'?'métodos':'methods'}</strong><small>{state.payments.bookingPayment==='deposit'?`${state.payments.bookingDepositPercent}% ${lang==='es'?'depósito para citas':'booking deposit'}`:state.payments.bookingPayment}</small><button onClick={()=>setStep(6)}>{lang==='es'?'Editar':'Edit'}</button></article>
       </div>
+      <FoodExtras state={state} lang={lang} start={!extrasReady(state.catalog)} busy={checkingOut} onChange={onCatalogChange}/>
       <section className="wf-publication-review">
         <h4>{lang==='es'?'Revisión antes de publicar':'Review before publication'}</h4>
         <p>{lang==='es'?'Añade las políticas de tu negocio. Se mostrarán a tus clientes en tu página y junto a los formularios y pagos. Define tus reglas reales de cancelación, devolución y tratamiento de datos.':'Add your business policies. Customers will see them on your website and beside forms and payments. Describe your actual cancellation, return, and data handling rules.'}</p>
@@ -1181,6 +1184,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
       {!coverageReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Selecciona al menos un municipio en la cobertura del negocio.':'Select at least one municipality in the business service area.'}</div>}
       {!bookingSetupReady && <div className="wf-checkout-warning" role="alert">{lang==='es'?'Asigna un profesional a cada servicio con cita en Equipo antes de activar las reservaciones.':'Assign a professional to each appointment service in Team before activating bookings.'}</div>}
       {!hoursReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Revisa los horarios: el cierre debe ser posterior a la apertura y cada empleado debe trabajar dentro del horario del negocio.':'Review the schedules: closing must follow opening, and employee hours must fit within business hours.'}</div>}
+      {!extrasReady(state.catalog)&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Confirma el precio de cada extra en «Ingredientes y extras», o quítalo.':'Confirm the price of each extra under “Ingredients and extras”, or remove it.'}</div>}
       {missingUpload && <div className="wf-checkout-warning">{lang==='es'?'Hay imágenes todavía sin guardar. Vuelve a cargarlas antes de crear tu acceso.':'Some images are not saved yet. Upload them again before creating your access.'}</div>}
       <section className="wf-after-payment" aria-labelledby="wf-after-payment-title">
         <header>
@@ -1308,7 +1312,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     notice={<>{complimentaryInviteError&&<p role="alert">{complimentaryInviteError}</p>}{onboardingResume&&<a href="/client-admin?onboarding=1">{lang==='es'?'Continuar registro existente':'Continue existing registration'}</a>}{(complimentaryInviteToken||trialInviteToken)&&<p className="wf-invite-banner">{lang==='es'?'Invitación activa.':'Invitation active.'}</p>}</>}
     preview={<Preview state={chosenTemplate&&!state.business.name?{...state,business:{...state.business,name:lang==='es'?'Tu negocio':'Your business',nameEs:'Tu negocio',nameEn:'Your business'}}:state} device={device} lang={lang}/>}
     previewControls={<FactoryDeviceControls lang={lang} device={device} onDevice={setDevice}/>}
-    renderReview={({language,prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={language} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/>
+    renderReview={({language,prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={language} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} onCatalogChange={catalog=>setState(current=>({...current,catalog}))} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/>
   const stepContents = [
     <BusinessStep key="business" state={state} setState={setState} lang={lang} lockedEmail={complimentaryInviteToken||trialInviteToken?state.business.email:undefined}/>,
     <DesignStep key="design" state={state} setState={setState} lang={lang}/>,
@@ -1324,10 +1328,11 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       <label className="wf-field"><span>{lang==='es'?'Política de privacidad':'Privacy policy'}</span><textarea value={state.business.policies?.privacy||''} onChange={e=>setState(current=>({...current,business:{...current.business,policies:{privacy:e.target.value,terms:current.business.policies?.terms||'',refund:current.business.policies?.refund||''}}}))}/></label>
       <label className="wf-field"><span>{lang==='es'?'Términos y condiciones':'Terms and conditions'}</span><textarea value={state.business.policies?.terms||''} onChange={e=>setState(current=>({...current,business:{...current.business,policies:{privacy:current.business.policies?.privacy||'',terms:e.target.value,refund:current.business.policies?.refund||''}}}))}/></label>
       <label className="wf-field"><span>{lang==='es'?'Política de reembolso':'Refund policy'}</span><textarea value={state.business.policies?.refund||''} onChange={e=>setState(current=>({...current,business:{...current.business,policies:{privacy:current.business.policies?.privacy||'',terms:current.business.policies?.terms||'',refund:e.target.value}}}))}/></label>
-      <button className="btn primary wf-builder-publish" disabled={Boolean(practice)||pendingUploads>0||editing.saving||!dirty} onClick={()=>void publish()}>{editing.saving?(lang==='es'?'Publicando…':'Publishing…'):pendingUploads?(lang==='es'?'Subiendo imágenes…':'Uploading images…'):(lang==='es'?'Guardar y publicar':'Save and publish')}</button>
+      <FoodExtras state={state} lang={lang} start={!extrasReady(state.catalog)} busy={editing.saving} onChange={catalog=>setState(current=>({...current,catalog}))}/>
+      <button className="btn primary wf-builder-publish" disabled={!extrasReady(state.catalog)||Boolean(practice)||pendingUploads>0||editing.saving||!dirty} onClick={()=>void publish()}>{editing.saving?(lang==='es'?'Publicando…':'Publishing…'):pendingUploads?(lang==='es'?'Subiendo imágenes…':'Uploading images…'):(lang==='es'?'Guardar y publicar':'Save and publish')}</button>
       {publishError&&<p role="alert">{publishError}</p>}{published&&<p role="status">{lang==='es'?'Cambios publicados.':'Changes published.'}</p>}
       <a href={editing.publicUrl} target="_blank" rel="noreferrer">{lang==='es'?'Ver website publicado':'View published website'}</a>
-    </div>:<FinalStep key="preview" state={state} setStep={openSection} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
+    </div>:<FinalStep key="preview" state={state} setStep={openSection} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onCatalogChange={catalog=>setState(current=>({...current,catalog}))} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
   ]
   const stepContent=simplified?(step===0?<BusinessBasics state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)}/>:<div className="wf-simplified-review">
     <h3>{lang==='es'?'Revisa y crea tu página':'Review and create your website'}</h3>

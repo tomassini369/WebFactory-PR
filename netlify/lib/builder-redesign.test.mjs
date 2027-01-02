@@ -164,3 +164,11 @@ test('renaming a product in the Builder also renames its hidden size and keeps i
  const {catalog}=await normalizeBuilderUpdate(f.a,value,{},{role:'owner'});
  assert.deepEqual(catalog.map(item=>[item.id,item.nameEn,item.price,item.inventory,item.active]),[['shirt','Tee · S',12,8,true],['large','Tee · L',15,3,false]]);
 });
+test('Builder saves the extras of a dish, refuses an unconfirmed price and can clear them',async t=>{
+ const f=fixture(t);await f.prepare();const group=row=>[{id:'grp_a',nameEn:'Add extras',nameEs:'Añadir extras',min:0,max:0,options:[{id:'opt_a',nameEn:'Cheese',nameEs:'Queso',...row}]}];
+ const value=draft(f.a);value.catalog[0].modifiers=group({price:0,unpriced:true});assert.equal((await handler(request(f.a,value))).status,400);assert.equal(f.writes(),0);
+ value.catalog[0].modifiers=group({price:1.5});const saved=await handler(request(f.a,value));assert.equal(saved.status,200,await saved.clone().text());const {site}=await saved.json();
+ assert.equal(site.catalog[0].modifiers[0].options[0].price,1.5);assert.equal(site.catalog[0].inventory,8);
+ const same=await normalizeBuilderUpdate(site,{...draft(f.a),catalog:[{...site.catalog[0],modifiers:undefined}]},{},{});assert.equal(same.catalog[0].modifiers.length,1,'a draft that does not mention them keeps them');
+ const clear=await normalizeBuilderUpdate(site,{...draft(f.a),catalog:[{...site.catalog[0],modifiers:[]}]},{},{});assert.equal(clear.catalog[0].modifiers,undefined);
+});

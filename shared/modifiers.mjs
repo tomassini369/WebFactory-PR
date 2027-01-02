@@ -59,6 +59,8 @@ export function cleanModifiers(item){
     const groupNames=names(group,'Name every group of extras. / Ponle nombre a cada grupo de extras.')
     if(!Array.isArray(group.options)||!group.options.length||group.options.length>CHOICE_LIMIT)fail(`"${word(groupNames,'en')}" needs 1 to ${CHOICE_LIMIT} options. / «${word(groupNames,'es')}» necesita de 1 a ${CHOICE_LIMIT} opciones.`)
     const options=group.options.map(option=>{
+      // A price Factory AI left for the owner is not zero: it has to be confirmed or removed first.
+      if(option?.unpriced)fail('Confirm the price of every extra, or remove it. / Confirma el precio de cada extra o quítalo.')
       const price=Number(option?.price??0)
       if(!Number.isFinite(price)||price<0||price>10000)fail('Check the price of each extra. / Revisa el precio de cada extra.')
       return {id:id(option.id),...names(option,'Name every option. / Ponle nombre a cada opción.'),price:cents(price)/100,...(option.active===false?{active:false}:{})}

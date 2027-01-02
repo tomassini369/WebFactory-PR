@@ -1,4 +1,5 @@
 import {describePageStyles,normalizePageStyle} from "../../shared/page-styles.mjs";
+import {compactExtras,readProposedExtras} from '../../shared/proposed-extras.mjs'
 import {meter} from '../lib/factory-meter.mjs'
 import {serviceFields} from '../../shared/service-mode.mjs'
 import {factoryPhotosEnabled,inferenceEstimate} from '../lib/factory-usage.mjs'
@@ -103,7 +104,7 @@ export function reconcileFactoryProposal(result,current={}){
     removeTeam:Array.isArray(result.removeTeam)?result.removeTeam.filter(id=>teamIds.has(id)):[],
   };
 }
-export function sanitizeFactoryProposal(result = {}, {partial=false,currentTemplate=''} = {}) {
+export function sanitizeFactoryProposal(result = {}, {partial=false,currentTemplate='',currentIds=[],stated=''} = {}) {
   if(!result||typeof result!=="object"||Array.isArray(result))throw Error("Invalid AI proposal.");
   const business = result.business && typeof result.business === "object" ? result.business : {};
   const design = result.design && typeof result.design === "object" ? result.design : {};
@@ -198,6 +199,7 @@ export function sanitizeFactoryProposal(result = {}, {partial=false,currentTempl
     catalog,
     team,
     hours, payments, policies, questions,
+    ...readProposedExtras(result,{indexOf:index=>sourceIndexes.indexOf(index),ids:new Set(partial?currentIds:[]),stated}),
     ...(partial?{
       language:result.language==="es"?"es":"en",
       reply:text(result.reply,3000),
@@ -239,9 +241,9 @@ export function keepChosenDesign(decoded){
   delete decoded.designRequested;
   return decoded;
 }
-export async function finishFactoryProposal(decoded,current,{conversation=false,offered=[],resolve}={}){
+export async function finishFactoryProposal(decoded,current,{conversation=false,offered=[],resolve,stated=''}={}){
   const selected=await selectOfferedTemplateRecipe(decoded,offered,{resolve});
-  if(!selected)return sanitizeFactoryProposal(conversation?reconcileFactoryProposal(decoded,current):decoded,{partial:conversation,currentTemplate:current?.design?.templateSlug});
+  if(!selected)return sanitizeFactoryProposal(conversation?reconcileFactoryProposal(decoded,current):decoded,{partial:conversation,currentTemplate:current?.design?.templateSlug,currentIds:(current?.catalog||[]).map(item=>item.id).filter(Boolean),stated});
   // Selecting a recipe is a design-only turn. Do not let a provider merge
   // incidental commercial defaults or unrelated mutations into that choice.
   // The user can supply business content through subsequent normal turns.
@@ -299,6 +301,7 @@ CRITICAL ARCHITECTURE RULES:
 - Page styles (design.pageStyle): ${describePageStyles()}. Choose the one that matches how the owner describes the business and name it in the reply. For an artist, band or DJ page that is the music they play; if the genre is unknown, ask for it in one short question. For a barbershop, restaurant, plumber, beauty studio, hair salon, wellness studio, builder, roofer, electrician, home cleaner, gardener, car wash, garage, body shop, care at home, shop, professional office, real estate agency, maker studio, bar, caterer, food truck, tattoo studio, gym, pet care, photographer, event planner, bakery or tutor it is the kind of place, food or service: when they do not say, omit pageStyle and the page opens with the first style of its template. Luxurious and modern are two different styles: for luxurious or premium pick gala, platino, perla, marmol, oro, seda, onsen, travertino, cobre, candelabro, lino, cipres, charol, faro, laca, serenata, joya, balanza, porton, marco, salon, campana, marquesina, relicario, sauna, corona, paspartu, velo, estuche or ateneo; for modern, clean or minimal pick neo, linea, fresco, flujo, lumen, geometra, pulso, modulo, dron, domo, nitido, sendero, tunel, bateria, escaner, rutina, giro, puntos, torre, riso, hielo, puestos, ruta, calco, carril, huella, diafragma, pista, tostada or repaso, whichever belongs to the template. A restaurant keeps its menu with sizes and extras, its table numbers and its orders in every style. A page style brings its own colors, 60% main, 30% second and 10% loud, where the loud one is only for what can be tapped: omit primary and secondary unless the owner asks for a button color, and then return it only in secondary. Use "classic" only if the owner asks for the original look. Omit pageStyle for every other template.
 - Exception for a pre-approved native recipe listed in approvedNativeRecipes: when the user asks for such a design, you may return the exact reference in top-level recipeRef. Never generate a recipe reference, arbitrary composition, imported behavior, HTML or code. The server resolves and applies only the recipe's validated base, style and section variants. A listed section motionPreset is a fixed native progressive enhancement, not imported source animation; do not claim custom animation or behavior. The recipe does not add business content, commercial features, employee data or payment settings. Do not infer or change them from the recipe; ask if they are needed. If none are offered or the requested design is unavailable, select an existing native base or explain the limitation. If a recipe is selected, make that turn design-only: omit all other configuration changes, including business and commerce; the next conversation turn can process the already supplied facts. The server ignores the other proposed changes for that turn. Omit recipeRef unless deliberately selecting a different approved recipe.
 - Catalog may contain at most 20 proposed starter items in one response (existing business catalog limit is 100). Team may contain at most 12 proposed members per response. Ask to continue for larger catalogs.
+- Food businesses (restaurant, food truck, bakery, cafe, catering): guests must be able to change their order. Every time you return new dishes or drinks, also propose what can be changed in the top-level "extras", without being asked, and say so in one short sentence of the reply. Each row is {"for":[zero-based indexes of the catalog you return${conversation?', or existing catalog ids':''}],"kind":"remove|add|choose","options":[["English","Español",price]]}. "remove" are ingredients to leave out, written "No onion"/"Sin cebolla", without a price. "add" are paid extras that suit the dish. "choose" is one required choice and also needs "nameEn" and "nameEs", e.g. "How it is cooked"/"Término de la carne"; use it only for what the owner said or what that dish always asks for. Share one row between dishes that take the same options. 2 to 4 short options per row, names up to 40 characters. Use ingredients named by the owner or usual in that dish. Never propose allergen, gluten-free, vegan, halal, kosher or health options unless the owner said them. Extra prices: only amounts the owner wrote; otherwise null, and the owner confirms them on the screen, so do not list them as questions. Returning a row replaces that group on those dishes; an empty options list removes it. When the owner gives the price of an extra that already exists, return only "extraPrices":[{"name":"Queso extra","price":1}]. With more than 10 dishes in one response, propose extras for the first 10 and offer to continue with the rest. Omit both fields for other businesses and when the request is not about dishes, drinks or extras.
 - For team.serviceIndexes use zero-based indexes into the catalog array you return. Only return employee schedules if the owner specified working days and times; omit schedule for employees who inherit business hours.
 - Apply explicitly provided business contact details only; never invent them. Copy employee names, services, prices and hours only when supplied or clearly present in the current draft; do not fabricate staff, prices or availability. Ask succinct questions about missing operational facts.
 - Return only payment preferences explicitly stated by the owner (never account status, credentials, bank details, connections or integrations). When the owner requests payment in person, include payments.methods.inPerson=true, not just productPayment or bookingPayment. If the owner explicitly asks for in-person ONLY, also set payments.methods.stripe=false and payments.methods.ath=false and use in_person for both productPayment and bookingPayment. For changes limited to one flow, keep unrelated payment preferences unchanged.
@@ -314,6 +317,7 @@ Return ONLY valid JSON with this exact top-level shape:
  "design":{"templateSlug":"","customLayout":"split|centered|editorial|showcase","style":"Modern|Luxury|Minimal|Bold","pageStyle":"","primary":"#RRGGBB","secondary":"#RRGGBB","sectionOrder":["catalog","team","about","gallery","contact"]},
  "features":{"products":true,"services":true,"cart":true,"whatsapp":true,"calls":true,"social":true,"form":true,"maps":true,"bookings":true,"calendar":true},
  "catalog":[{"type":"product|service","nameEn":"","nameEs":"","descriptionEn":"","descriptionEs":"","price":null,"requiresAppointment":false,"duration":null}],
+ "extras":[{"for":[0],"kind":"remove","options":[["No onion","Sin cebolla"]]}],
  "team":[{"name":"","roleEn":"","roleEs":"","serviceIndexes":[0],"schedule":{"Lunes":{"enabled":true,"open":"09:00","close":"17:00"}}}],
  "hours":{"Lunes":{"enabled":true,"open":"09:00","close":"17:00"}},
  "payments":{"methods":{},"productPayment":"online|in_person","bookingPayment":"full|deposit|in_person","bookingDepositPercent":25,"sendCustomerReceipt":true,"allowTips":false,"inPerson":{"instructions":""},"ath":{"publicPath":""}},
@@ -379,6 +383,7 @@ ${factoryPhotosEnabled()?'For visual customization, ask only for missing assets 
           price:number(item?.price,0,100000,0),
           requiresAppointment:Boolean(item?.requiresAppointment),
           duration:number(item?.duration,0,480,0),
+          ...(Array.isArray(item?.modifiers)&&item.modifiers.length?{extras:compactExtras(item.modifiers)}:{}),
         })) : [],
         ...(conversation?{music:Array.isArray(current.music)?current.music.slice(0,20).map(row=>({id:text(row?.id,80),title:text(row?.title,120)})):[]}:{}),
         team: Array.isArray(current?.team) ? current.team.slice(0,conversation?100:12).map((member)=>({
@@ -388,6 +393,8 @@ ${factoryPhotosEnabled()?'For visual customization, ask only for missing assets 
       }
     };
 
+    // A price of an extra counts only if the owner wrote that amount.
+    const ownerWords=[prompt,...(userPayload.conversation||[]).filter(row=>row.role==="user").map(row=>row.text),...(userPayload.attachments||[]).map(row=>row.document)].join("\n");
     if(conversation)userPayload.publicationReadiness=factoryDraftReadiness(userPayload.current);
     const imageParts=conversation&&Array.isArray(body.attachments)?body.attachments.slice(0,10).flatMap((row,index)=>{
       const data=['image/png','image/jpeg','image/webp'].includes(row?.type)&&typeof row?.preview==="string"?row.preview:"";
@@ -418,7 +425,7 @@ ${factoryPhotosEnabled()?'For visual customization, ask only for missing assets 
         decoded.questions=[];
       }
       if(templateChosen)keepChosenDesign(decoded);
-      return finishFactoryProposal(decoded,userPayload.current,{conversation,offered});
+      return finishFactoryProposal(decoded,userPayload.current,{conversation,offered,stated:ownerWords});
     };
     if(wantsStream){
       const events=await anthropic.messages.create({...params,stream:true},{signal});

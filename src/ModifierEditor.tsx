@@ -32,7 +32,7 @@ export function ModifierEditor({groups=[],others,lang,busy,onChange}:{groups?:Mo
     <label className="check"><input type="checkbox" checked={group.min>0} onChange={event=>change(group.id,{min:event.target.checked?1:0})}/> {t('Obligatorio','Required')}</label></div>
    <ul className="wf-modifier-rows">{group.options.map(row=>{const name=modifierName(row,lang)||t('opción nueva','new option');return <li key={row.id}>
     <label>{t('Opción','Option')}<input maxLength={40} value={row[field]||''} placeholder={other(row)||t('Queso extra','Extra cheese')} onChange={event=>option(group,row.id,{[field]:event.target.value})}/></label>
-    <label>{t('Costo extra USD','Extra cost USD')}<NumberField aria-label={`${t('Costo extra','Extra cost')} · ${name}`} min="0" step="0.01" placeholder="0.00" value={row.price} onChange={price=>option(group,row.id,{price})}/></label>
+    <label>{t('Costo extra USD','Extra cost USD')}<NumberField aria-label={`${t('Costo extra','Extra cost')} · ${name}`} min="0" step="0.01" placeholder={row.unpriced?t('Por confirmar','To confirm'):'0.00'} value={row.price} onChange={price=>option(group,row.id,{price,unpriced:undefined})}/></label>
     <label className="check"><input type="checkbox" aria-label={`${t('Disponible','Available')} · ${name}`} checked={row.active!==false} onChange={event=>option(group,row.id,{active:event.target.checked})}/> {t('Disponible','Available')}</label>
     {group.options.length>1&&<button type="button" aria-label={t(`Quitar ${name}`,`Remove ${name}`)} onClick={()=>change(group.id,{options:group.options.filter(entry=>entry.id!==row.id)})}>×</button>}
    </li>})}</ul>

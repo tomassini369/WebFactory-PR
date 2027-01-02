@@ -1,3 +1,4 @@
+import {applyProposedExtras,type ProposedExtras} from '../shared/proposed-extras.mjs'
 import {proposedPageStyle} from '../shared/page-styles.mjs'
 import {useWorkspaceFetch} from './training/workspace-services'
 import { useState, type Dispatch, type SetStateAction } from 'react'
@@ -8,7 +9,7 @@ import {validateTemplateComposition} from '../shared/template-composition.mjs'
 
 type Language='es'|'en'
 type ItemType='product'|'service'
-export type Proposal={
+export type Proposal=ProposedExtras&{
   summaryEn:string
   summaryEs:string
   business:import('../shared/service-mode.mjs').ServiceFields & {slug?:string;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
@@ -59,6 +60,8 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
     }))
     const template=templateConfigs.find((entry)=>entry.slug===proposal.design.templateSlug)
     const current=state
+    // A store that also offers a service, or a barber who sells a product: what was just added is never left hidden.
+    const shown={...(generatedCatalog.some(item=>item.type==='product')?{products:true}:{}),...(generatedCatalog.some(item=>item.type==='service')?{services:true}:{})}
     const oldTemplate=templateConfigs.find(entry=>entry.slug===current.design.templateSlug)
     const templateFeatureDefaults=template&&template.slug!==current.design.templateSlug&&!current.catalog.length&&!current.team.length&&(!oldTemplate||usesTemplateCapabilities(current.features,templateCapabilities(oldTemplate)))?templateCapabilities(template):{}
     {
@@ -96,10 +99,10 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
         pageStyle:proposedPageStyle(current.design,proposal.design),
         ...(conversation?{templateOverrides:[...new Set([...(template&&template.slug!==current.design.templateSlug?[]:current.design.templateOverrides||[]),...(['primary','secondary','style'] as const).filter(key=>proposal.design[key]!==undefined)])]}:{}) ,
       },
-      features:{...current.features,...(conversation?templateFeatureDefaults:{}),...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},
+      features:{...current.features,...(conversation?templateFeatureDefaults:{}),...shown,...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},
       hours:{...current.hours,...proposal.hours},
       payments:{...current.payments,...paymentPatch,ath:{...current.payments.ath,...paymentPatch.ath},inPerson:{...current.payments.inPerson,...paymentPatch.inPerson}},
-      catalog:[...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))].filter(item=>!proposal.removeCatalog?.includes(item.id)).slice(0,100),
+      catalog:applyProposedExtras([...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))].filter(item=>!proposal.removeCatalog?.includes(item.id)).slice(0,100),proposal,index=>generatedCatalog[index]?.id,kind=>kind+'_'+crypto.randomUUID().replace(/-/g,'').slice(0,12)),
       team:[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:conversation&&proposal.team.find(row=>row.id===member.id)?.replaceServiceAssignments?proposed.serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))].filter(member=>!proposal.removeTeam?.includes(member.id)).map(member=>({...member,serviceIds:member.serviceIds.filter((id:string)=>!proposal.removeCatalog?.includes(id))})).slice(0,100),
     })}
 
@@ -137,7 +140,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
             catalog:state.catalog.map((item:any)=>({
               type:item.type,name:item.name,nameEn:item.nameEn,nameEs:item.nameEs,
               description:item.description,descriptionEn:item.descriptionEn,descriptionEs:item.descriptionEs,
-              price:item.price,requiresAppointment:item.requiresAppointment,duration:item.duration,
+              price:item.price,requiresAppointment:item.requiresAppointment,duration:item.duration,modifiers:item.modifiers,
             })),
             team:state.team.map((member:any)=>({
               name:member.name,role:member.role,roleEn:member.roleEn,roleEs:member.roleEs,schedule:member.schedule,

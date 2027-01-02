@@ -1,5 +1,6 @@
 import {withPageStyle} from '../../shared/page-styles.mjs';
 import { placedPoint } from '../../shared/public-business-point.mjs';
+import {cleanModifiers} from '../../shared/modifiers.mjs';
 import {serviceFields} from '../../shared/service-mode.mjs'
 import {motionKeys} from '../lib/restaurant-motion.mjs'
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
@@ -44,7 +45,9 @@ export function sanitizeBuilderRequest(payload) {
   if (!customerName) throw new Error("Customer name is required.");
   if (!validEmail(customerEmail)) throw new Error("A valid customer email is required.");
 
-  const sanitizedCatalog = catalog.map((item, index) => ({
+  const sanitizedCatalog = catalog.map((item, index) => {
+    const modifiers = cleanModifiers(item);
+    return {
     id: cleanText(item.id || `item-${index + 1}`, 120),
     type: item.type === "service" ? "service" : "product",
     name: cleanText(item.nameEn || item.name || item.nameEs, 220),
@@ -59,7 +62,8 @@ export function sanitizeBuilderRequest(payload) {
     imageAssetKey: assetRef(item.imageAssetKey, draftId),
     imageName: cleanText(item.imageName, 200),
     imageType: cleanText(item.imageType, 120),
-  }));
+    ...(modifiers ? { modifiers } : {}),
+  };});
 
   const sanitizedTeam = team.map((member, index) => ({
     id: cleanText(member.id || `employee-${index + 1}`, 120),

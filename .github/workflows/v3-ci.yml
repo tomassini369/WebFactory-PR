@@ -854,6 +854,12 @@ jobs:
           python scripts/browser-builder-redesign.py --base http://127.0.0.1:5444 --widths 390 1440 --faults --out /tmp/builder-audit-regressions
           for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-conversation-smoke.mjs; done
           for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-template-start-smoke.mjs; done
+          for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-extras-smoke.mjs; done
+          # Every page style through Factory AI, and a sample of them in Safari's engine.
+          QA_PART=1/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs & styles_pid=$!
+          QA_PART=2/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
+          wait "$styles_pid"
+          QA_ENGINE=webkit QA_PART=1/10 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
       - name: Keep preview-only notices in review deployments
         env:
           CONTEXT: deploy-preview

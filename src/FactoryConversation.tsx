@@ -12,6 +12,7 @@ import {BUSINESS_WEEK} from '../shared/business-hours.mjs'
 import {readFactoryReply} from '../shared/factory-stream.mjs'
 import factoryBrand from './factory-ai-welcome.jpeg'
 import './factory-ai.css'
+import {FoodExtras} from './FoodExtras'
 import FactoryTemplate from './FactoryTemplate'
 import {MotionContext,MotionControls,slots,type Layers} from './RestaurantMotion'
 import FactoryPhoto,{canEdit} from './FactoryPhoto'
@@ -347,6 +348,7 @@ export default function FactoryConversation({draftId,state,setState,lang,lockedE
        return true
       }}/>
      )}</div>}
+     {!review&&<FoodExtras state={state} lang={language} busy={busy||blocked||!loaded} onChange={catalog=>{stateRef.current={...stateRef.current,catalog};setState(stateRef.current)}} onAsk={request=>void submit(request,[])}/>}
      {state.business.name&&!review&&<details ref={coverageEditor} className="factory-coverage"><summary>{t('Modalidad y cobertura','Service mode and coverage')}</summary>
       <fieldset disabled={busy}><ServiceCoverage lang={lang} value={state.business} onChange={fields=>apply({...state,business:{...state.business,...fields}})}/></fieldset>
      </details>}

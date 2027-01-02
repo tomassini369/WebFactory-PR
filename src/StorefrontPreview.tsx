@@ -45,7 +45,9 @@ export default function StorefrontPreview({previewSite,lang,device='desktop'}:{p
         const href=anchor?.getAttribute('href')
         if(href?.startsWith('#')){event.preventDefault();doc.getElementById(href.slice(1))?.scrollIntoView({behavior:doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
       })
-      setBody(doc.body)
+      // The live page sits in #root, and the styles of sizes and extras count on it.
+      const root=doc.createElement('div');root.id='root';doc.body.replaceChildren(root)
+      setBody(root)
     }}/>
     {body&&createPortal(<ClientStorefront slug="preview" previewSite={previewSite} previewLanguage={lang}/>,body)}
   </div>
