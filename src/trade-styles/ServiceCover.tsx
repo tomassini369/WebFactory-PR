@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type CSSProperties,type MouseEvent,type ReactN
 import {ArrowRight,Clock,MapPin,Phone} from 'lucide-react'
 import type {TemplateConfig,TemplateItem} from '../templateData'
 import type {TradeStyleId} from '../../shared/page-styles.mjs'
+import {isFoodStyle} from '../../shared/page-styles.mjs'
 import {nameLines} from '../artist-genres/name-lines'
 import CoverObject from './CoverObject'
 import '../artist-genres/genres.css'
@@ -12,6 +13,7 @@ import './shine.css'
 import './hands.css'
 import './front.css'
 import './feast.css'
+import './truck.css'
 
 const dollars=(value:number,es:boolean)=>new Intl.NumberFormat(es?'es-US':'en-US',{style:'currency',currency:'USD',minimumFractionDigits:value%1?2:0}).format(value)
 
@@ -29,7 +31,7 @@ export default function ServiceCover({look,config,es,social,book,catalog,locatio
  const field=(name:string)=>edit?{'data-page-edit':name,onClick:(event:MouseEvent)=>{event.preventDefault();event.stopPropagation();edit(name)}}:{}
  const price=(item:TemplateItem)=>item.displayPrice??(item.price?dollars(item.price,es):t('Gratis','Free'))
  const choose=(item:TemplateItem)=>edit?edit('catalog',item.id):item.appointment&&config.bookingEnabled?book(item):view?view(item):catalog?.()
- const food=look==='fonda'||look==='costa'||look==='autor'||look==='perla'||look==='fresco'
+ const food=isFoodStyle(look)
  // A shop sells from its catalogue and an agency shows homes: the cover says so.
  const sells=!food&&config.cartEnabled,shop=sells&&!config.bookingEnabled,homes=config.items.some(item=>item.type==='listing')
  const order=food&&config.cartEnabled&&Boolean(catalog)

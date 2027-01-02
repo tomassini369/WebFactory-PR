@@ -14,7 +14,7 @@ import StyleCover from './trade-styles/StyleCover'
 import {tradeConfig,trades} from './trade-styles/trades'
 import GenrePicker from './artist-genres/GenrePicker'
 import {genreConfig,genreMusic,genres} from './artist-genres/genres'
-import {defaultPageStyle,isMusicStyle,normalizePageStyle,pageStylesFor} from '../shared/page-styles.mjs'
+import {defaultPageStyle,isFoodStyle,isMusicStyle,normalizePageStyle,pageStylesFor} from '../shared/page-styles.mjs'
 import {tableName} from '../shared/tables.mjs'
 import {TemplateMusic,TemplateSocialLinks,type SocialLink} from './TemplateMedia'
 import {siteCanPublishMusic} from '../shared/site-music.mjs'
@@ -66,8 +66,9 @@ function TemplateSite({ slug }: { slug: string }) {
     return isMusicStyle(genre) ? genreConfig(localized, genre, language === 'es') : tradeConfig(localized, genre, language === 'es')
   }, [baseConfig, language, genre])
   // ?mesa=5 shows what a guest sees after scanning the QR of a table.
-  const seat = Number(new URLSearchParams(location.search).get('mesa'))
-  const visit = config?.cartEnabled && ['brisa-cocina','mesa-viva'].includes(slug) && Number.isSafeInteger(seat) && seat > 0 && seat <= 200 ? tableName(seat, language) : ''
+  const [seat, setSeat] = useState(() => Number(new URLSearchParams(location.search).get('mesa')))
+  const servesTables = Boolean(config?.cartEnabled) && isFoodStyle(defaultPageStyle(slug))
+  const visit = servesTables && Number.isSafeInteger(seat) && seat > 0 && seat <= 200 ? tableName(seat, language) : ''
   const words = genre && (isMusicStyle(genre) ? genres[genre] : trades[genre])[language]
   const ui = words ? {...templateUi[language], servicesHeading:words.packages, commerceHeading:words.packages, catalogIntro:words.packagesText, teamHeading:words.team, teamIntro:words.teamText} as unknown as TemplateUi : templateUi[language]
   const [selectedItem, setSelectedItem] = useState<TemplateItem | null>(null)
@@ -228,7 +229,7 @@ function TemplateSite({ slug }: { slug: string }) {
       <TemplateNotice ui={ui} slug={slug} look={genre} language={language} />
       {buyerReceipt && <BuyerReceipt receipt={buyerReceipt} lang={language} colors={{primary:config.dark,secondary:config.accent}} onClose={()=>setBuyerReceipt(null)}/>}
 
-      {pageStylesFor(slug).length>0&&<GenrePicker slug={slug} value={genre} es={language==='es'} change={setGenre}/>}
+      {pageStylesFor(slug).length>0&&<GenrePicker slug={slug} value={genre} es={language==='es'} change={setGenre} table={visit?seat:0} setTable={servesTables?setSeat:undefined}/>}
       {visit&&<div className="cs-tracking-banner cs-table-banner" role="status"><Utensils size={18} aria-hidden="true"/><span>{visit} · {language==='es'?'Pide aquí y te lo llevamos.':'Order here and we bring it to you.'}</span></div>}
       <TemplateLayout viewItem={setSelectedItem} startHref={startHref(slug,genre)} cleanHighlights={Boolean(genre)} aboutUrls={genre?[config.items[1].image,config.items[2].image]:undefined} cover={genre?<StyleCover key={genre} look={genre} config={config} es={language==='es'} music={isMusicStyle(genre)?genreMusic(genre):undefined} social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>} book={startBooking} view={setSelectedItem} phoneHref={genre==='urgencia'?'#contact':undefined} table={visit} catalog={()=>setCatalogOpen(true)}/>:undefined} allowFullscreen config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}
         social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>}

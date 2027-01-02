@@ -4,7 +4,7 @@ export type TemplateVisualStyle = 'modern' | 'luxury' | 'minimal' | 'bold'
 export const templateVisualStyle = (category: string): TemplateVisualStyle => {
   if (['Beauty','Real Estate'].includes(category)) return 'luxury'
   if (['Wellness','Professional Services'].includes(category)) return 'minimal'
-  if (['Restaurant','Retail','Other'].includes(category)) return 'bold'
+  if (['Restaurant','Food Truck','Retail','Other'].includes(category)) return 'bold'
   return 'modern'
 }
 
@@ -610,6 +610,27 @@ export const templateConfigs: TemplateConfig[] = [
     employees:[],bookingLabel:'Reservar mesa',cartEnabled:true,bookingEnabled:true,groupBooking:true,
     aboutTitle:'Para compartir en la mesa',aboutText:'En nuestra cocina conviven el horno de pizza, la parrilla y la barra de sushi.',
     trust:['Recogido','Servicio en mesa']
+  },
+  {
+    slug: 'sazon-en-ruedas', category: 'Food Truck', name: 'Sazón en Ruedas', shortName: 'SAZÓN',
+    kicker: 'FOOD TRUCK · CAGUAS', headline: 'Sigue el olor. Ya llegamos.',
+    description: 'Pide desde tu mesa o recoge en la ventanilla, sin hacer fila.',
+    heroImage: pexels(7564746), gallery: [pexels(10241590), pexels(12331458), pexels(17429243)],
+    location: 'Caguas, Puerto Rico', phone: '(787) 555-0149', hours: 'Mié–Dom · 11 AM–9 PM',
+    accent: '#C8401C', accent2: '#FFC93C', dark: '#2A1408', cream: '#FFF7EA',
+    features: ['Menú', 'Pedidos en línea', 'Pedidos desde la mesa', 'Eventos'],
+    items: [
+      {id:'truck-1',type:'product',name:'Hamburguesa a la plancha',price:11,description:'Carne a la plancha, queso, lechuga y pan tostado.',image:pexels(1552641)},
+      {id:'truck-2',type:'product',name:'Cuatro tacos surtidos',price:13,description:'Tortillas de maíz con cuatro rellenos distintos.',image:pexels(14179984)},
+      {id:'truck-3',type:'product',name:'Papas con queso y tocineta',price:8,description:'Cono de papas fritas con queso derretido y tocineta.',image:pexels(17429243)},
+      {id:'truck-4',type:'product',name:'Limonada con china',price:4,description:'Fría, con limón y una lasca de china.',image:pexels(34164471)},
+      {id:'truck-5',type:'service',name:'Mesa para tu grupo',price:0,displayPrice:'Reserva gratis',description:'Te guardamos una mesa al lado del truck.',image:pexels(12331458),appointment:true,duration:60,purchasable:false},
+      {id:'truck-6',type:'service',name:'El truck en tu evento',price:450,displayPrice:'Desde $450',description:'Cuatro horas de servicio en tu patio, oficina o actividad.',image:pexels(10241590),appointment:true,duration:240,deposit:100,purchasable:false}
+    ],
+    employees: [], bookingLabel: 'Reservar', cartEnabled: true, bookingEnabled: true, groupBooking: true,
+    aboutTitle: 'Una cocina completa sobre ruedas.',
+    aboutText: 'Cocinamos al momento en una ventanilla abierta. Te avisamos cuando tu orden está lista o te la llevamos a la mesa.',
+    trust: ['Recogido en ventanilla', 'Servicio a la mesa']
   }
 ]
 
@@ -622,7 +643,7 @@ export type TemplateGroup = {
 }
 
 export const templateGroups: TemplateGroup[] = [
-  {id:'food-hospitality',nameEs:'Comida y Hospitalidad',nameEn:'Food & Hospitality',categories:['Restaurant','Catering','Bartending']},
+  {id:'food-hospitality',nameEs:'Comida y Hospitalidad',nameEn:'Food & Hospitality',categories:['Restaurant','Food Truck','Catering','Bartending']},
   {id:'beauty-wellness',nameEs:'Belleza y Bienestar',nameEn:'Beauty & Wellness',categories:['Barber','Beauty','Cosmetology','Wellness']},
   {id:'automotive',nameEs:'Automotriz',nameEn:'Automotive',categories:['Car Wash','Auto Repair','Auto Body']},
   {id:'home-property',nameEs:'Hogar y Propiedad',nameEn:'Home & Property Services',categories:['Landscaping','Construction','House Cleaning','Roof Sealing','Plumbing','Electrician']},

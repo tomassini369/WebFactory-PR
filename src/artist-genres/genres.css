@@ -101,6 +101,7 @@
 
 /* sample switcher */
 .ag-picker{position:sticky;top:0;z-index:60;display:flex;justify-content:center;align-items:center;gap:10px;min-height:52px;padding-inline:12px;background:#fff;color:#14181d;font:600 .95rem/1 system-ui,sans-serif}
+.ag-picker label{display:flex;align-items:center;gap:10px;min-width:0}.ag-picker button{display:inline-flex;align-items:center;gap:7px;flex:none;min-height:44px;padding:0 12px;border:1px solid #9aa4ae;border-radius:10px;background:#fff;color:inherit;font:600 15px/1 system-ui,sans-serif;cursor:pointer}.ag-picker button[aria-pressed=true]{background:#14181d;border-color:#14181d;color:#fff}.ag-picker button:focus-visible{outline:3px solid #2b6fff;outline-offset:2px}@media(max-width:480px){.ag-picker label>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .ag-picker select{min-width:0;min-height:44px;text-overflow:ellipsis;border:1px solid #9aa4ae;border-radius:10px;padding:0 10px;background:#fff;color:inherit;font:600 16px/1 system-ui,sans-serif;cursor:pointer}
 /* The picker sits on white in every style: Safari would paint it dark with the form fields of the dark ones. */
 .ag.ag.ag.ag .ag-picker select{color-scheme:light}

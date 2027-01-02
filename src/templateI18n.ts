@@ -35,6 +35,20 @@ const localizedTemplates: Record<string, Partial<Record<TemplateLanguage, Locali
       {name:'Table reservation',displayPrice:'Free booking',description:'Choose a time for your visit.'}
     ]
   }},
+  'sazon-en-ruedas': {en:{
+    category:'Food Truck',kicker:'FOOD TRUCK · CAGUAS',headline:'Follow the smell. We are here.',
+    description:'Order from your table or pick up at the window, without standing in line.',hours:'Wed–Sun · 11 AM–9 PM',
+    features:['Menu','Online orders','Orders from the table','Events'],bookingLabel:'Book',
+    aboutTitle:'A full kitchen on wheels.',aboutText:'We cook to order behind an open window. We tell you when your order is ready or bring it to your table.',
+    trust:['Window pickup','Table service'],employeeRoles:[],items:[
+      {name:'Griddled burger',description:'Griddled beef, cheese, lettuce and a toasted bun.'},
+      {name:'Four assorted tacos',description:'Corn tortillas with four different fillings.'},
+      {name:'Cheese and bacon fries',description:'A cone of fries with melted cheese and bacon.'},
+      {name:'Lemonade with orange',description:'Cold, with lemon and a slice of orange.'},
+      {name:'Table for your group',displayPrice:'Free booking',description:'We hold a table next to the truck.'},
+      {name:'The truck at your event',displayPrice:'From $450',description:'Four hours of service at your yard, office or activity.'}
+    ]
+  }},
   'brisa-cocina': {
     es: {
       category: 'Restaurante', kicker: 'COCINA COSTERA · SAN JUAN', headline: 'Sabores del Caribe, servidos con calma.',

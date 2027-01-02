@@ -1,0 +1,24 @@
+import type {CSSProperties} from 'react'
+import type {TruckStyleId} from '../../shared/page-styles.mjs'
+
+const labels:Record<TruckStyleId,[string,string,string,string]>={
+ papel:['Abrir el papel','Envolver otra vez','Open the wrapper','Wrap it again'],taco:['Abrir el taco','Doblar el taco','Open the taco','Fold the taco'],
+ pincho:['Armar el pincho','Sacar los pedazos','Build the skewer','Take the pieces off'],marquesina:['Encender la marquesina','Apagar la marquesina','Light the marquee','Turn the marquee off'],
+ ruta:['Llegar a la parada','Volver a salir','Drive to the stop','Start over'],
+}
+export const isTruck=(id:string):id is TruckStyleId=>id in labels
+const vars=(values:Record<string,number|string>)=>values as CSSProperties
+// Bulbs around the sign, in the order they light up.
+const bulbs=[...Array.from({length:9},(_,i)=>[28+i*55.5,26]),...Array.from({length:9},(_,i)=>[472,86+i*58.5]),...Array.from({length:9},(_,i)=>[472-i*55.5,614]),...Array.from({length:9},(_,i)=>[28,554-i*58.5])]
+
+/** Food trucks: each object is unwrapped, folded, skewered, lit or driven the way the truck does. */
+export default function TruckObject({kind,photo,es,on,toggle}:{kind:TruckStyleId;photo:string;es:boolean;on:boolean;toggle:()=>void}){
+ const img=<img src={photo} alt=""/>
+ return <button type="button" className={'ag-object ts-'+kind+'-object'} aria-pressed={on} aria-label={labels[kind][(es?0:2)+(on?1:0)]} onClick={toggle}>
+  {kind==='papel'&&<><i className="tk-tray"/><span className="tk-meal">{img}</span>{['left','right','bottom','top'].map((side,i)=><i key={side} className={'tk-flap tk-'+side} style={vars({'--i':i})}/>)}<svg className="tk-seal" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="76" fill="#ffd43a"/><path d="M36 74q4-34 44-34t44 34zM36 100h88q-2 20-20 20H56q-18 0-20-20z" fill="#2a0a00"/><path d="M32 87h96" stroke="#2a0a00" strokeWidth="9" strokeLinecap="round"/></svg></>}
+  {kind==='taco'&&<><span className="tk-tortilla"><span className="tk-fill">{img}</span></span><span className="tk-fold"><span className="tk-inside"><span className="tk-fill">{img}</span></span><span className="tk-back"/></span><svg className="tk-lime" viewBox="0 0 200 130" aria-hidden="true"><path d="M8 14h184q-4 104-92 108Q12 118 8 14z" fill="#2f7d1f"/><path d="M22 14h156q-6 86-78 92Q28 100 22 14z" fill="#eefbb8"/><path d="M96 20 34 26q6 34 26 56zM104 20l62 6q-6 34-26 56zM100 26 70 90q30 14 60 0z" fill="#9fd63a"/></svg>{[0,1,2].map(i=><i key={i} className="tk-drop" style={vars({'--i':i})}/>)}</>}
+  {kind==='pincho'&&<><svg className="tk-stick" viewBox="0 0 60 800" preserveAspectRatio="none" aria-hidden="true"><path d="M30 4 40 60v700q0 34-10 34t-10-34V60z" fill="#e0b070"/><path d="M34 60v700" stroke="#a8743a" strokeWidth="5"/></svg>{[0,1,2,3].map(i=><span key={i} className="tk-chunk" style={vars({'--i':i})}>{img}</span>)}{['#d33a1e','#f6efe0','#3f8f34'].map((color,i)=><i key={color} className="tk-slice" style={vars({'--i':i,'--tone':color})}/>)}</>}
+  {kind==='marquesina'&&<><span className="tk-sign"><span>{img}<i/></span></span><svg className="tk-bulbs" viewBox="0 0 500 640" aria-hidden="true">{bulbs.map(([x,y],i)=><g key={i} transform={`translate(${x} ${y})`}><circle r="10" fill="#5b532f"/><g className="tk-lit" style={vars({'--i':i})}><circle r="19" fill="#ffe7a3" opacity=".3"/><circle r="10" fill="#fff4cf"/></g></g>)}</svg><svg className="tk-crest" viewBox="0 0 240 90" aria-hidden="true"><path d="M8 84Q60 78 70 44q12 18 26 20Q100 30 120 6q20 24 24 58 14-2 26-20 10 34 62 40z" fill="#e8c87a"/><path d="M120 30v40M96 74h48" stroke="#22240f" strokeWidth="6" strokeLinecap="round"/></svg></>}
+  {kind==='ruta'&&<><svg className="tk-map" viewBox="0 0 600 600" aria-hidden="true"><rect width="600" height="600" rx="40" fill="#31101f"/><g fill="#5a2a3f">{[[24,24,150,130],[214,24,362,130],[24,194,150,170],[214,194,150,170],[404,194,172,170],[24,404,340,172],[404,404,172,172]].map(([x,y,w,h])=><rect key={x+'-'+y} x={x} y={y} width={w} height={h} rx="18"/>)}</g><path d="M70 174H194V384H446" fill="none" stroke="#ffcdb2" strokeWidth="12" strokeDasharray="2 24" strokeLinecap="round"/><path className="tk-road" d="M70 174H194V384H446" fill="none" stroke="#ffe14d" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" pathLength="1"/></svg><span className="tk-pin"><span>{img}</span></span><svg className="tk-van" viewBox="0 0 150 100" aria-hidden="true"><path d="M6 14q0-8 8-8h84q8 0 8 8v12h16q8 0 12 8l10 20v24q0 6-6 6H12q-6 0-6-6z" fill="#fff"/><path d="M18 22h62v24H18z" fill="#31101f"/><path d="M12 14h74l6 12H6z" fill="#ff5a3c"/><path d="M108 36h12l9 18h-21z" fill="#9fd0ff"/><circle cx="36" cy="84" r="13" fill="#14060d"/><circle cx="116" cy="84" r="13" fill="#14060d"/><circle cx="36" cy="84" r="5" fill="#fff"/><circle cx="116" cy="84" r="5" fill="#fff"/></svg></>}
+ </button>
+}

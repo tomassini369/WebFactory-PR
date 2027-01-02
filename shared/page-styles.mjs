@@ -8,7 +8,7 @@ const building=['solid-build-construction'],roofing=['sealpro-roofing'],electric
 const cleaning=['fresh-home-cleaning'],yards=['verde-vivo-landscaping'],carwash=['aqua-shine-carwash'];
 const garage=['motorlab-garage'],bodyshop=['precision-auto-body'],family=['manos-de-confianza-care'];
 const shops=['luna-market'],advice=['summit-advisory'],realty=['isla-living'];
-const makers=['atelier-nueve'],bars=['pour-house-bartending'],catering=['mesa-boricua-catering'];
+const makers=['atelier-nueve'],bars=['pour-house-bartending'],catering=['mesa-boricua-catering'],trucks=['sazon-en-ruedas'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -126,10 +126,17 @@ export const pageStyles=Object.freeze([
   style('brasa',catering,'Asado a la leña','Wood-fired',37924340,'#3a1a10','#ff9a3d','#4c2517'),
   style('campana',catering,'Cenas de lujo','Luxury dinners',38431749,'#10343a','#e0c48a','#1a444b'),
   style('puestos',catering,'Catering moderno','Modern catering',5638471,'#0d1b4c','#b81d4f','#e6ecff'),
+  style('papel',trucks,'Hamburguesas','Burgers',19247573,'#c92a17','#ffd43a','#a81f0f'),
+  style('taco',trucks,'Tacos','Tacos',8404792,'#1f3a14','#a8123c','#e4f5b4'),
+  style('pincho',trucks,'Pinchos y frituras','Skewers and fritters',41504348,'#04202f','#8f1d0c','#d8f2ff'),
+  style('marquesina',trucks,'Truck de lujo','Luxury truck',10296239,'#22240f','#e8c87a','#31341a'),
+  style('ruta',trucks,'Truck moderno','Modern truck',6546181,'#31101f','#0a3f9e','#ffe9dd'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave','atelier-nueve':'mecha','pour-house-bartending':'coctelera','mesa-boricua-catering':'caldero'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave','atelier-nueve':'mecha','pour-house-bartending':'coctelera','mesa-boricua-catering':'caldero','sazon-en-ruedas':'papel'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
+/** Styles of places that serve food: the cover takes orders, also from the table whose QR was scanned. */
+export const isFoodStyle=id=>pageStyles.some(entry=>entry.id===id&&(entry.templates===food||entry.templates===trucks));
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));
 /** The style shown first in the gallery. Pages already made keep the classic look until their owner picks one. */
 export const defaultPageStyle=templateSlug=>firstStyle[templateSlug]||'';

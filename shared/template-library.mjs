@@ -26,6 +26,7 @@ const nativeRows = [
   ["precision-auto-body","Auto Body","Precision Auto Body","Modern",false,true,false,true],
   ["bella-vita-salon","Cosmetology","Bella Vita Salon","Modern",false,true,false,true],
   ["mesa-viva","Restaurant","Mesa Viva","Bold",true,true,true,true],
+  ["sazon-en-ruedas","Food Truck","Sazón en Ruedas","Bold",true,true,true,true],
 ];
 
 export const TEMPLATE_LIBRARY_REVISION = "native-v1";

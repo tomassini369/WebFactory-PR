@@ -17,7 +17,7 @@ const open=async(width,address,options={})=>{
  page.on('pageerror',error=>errors.push(error.message))
  await page.goto(base+address);return {page,errors,close:()=>context.close()}
 }
-const food=['brisa-cocina','mesa-viva'],shops=['luna-market'],studios=['atelier-nueve']
+const food=['brisa-cocina','mesa-viva','sazon-en-ruedas'],shops=['luna-market'],studios=['atelier-nueve']
 const check=async(style,slug,width)=>{
  const where=style.id+' on '+slug+' '+width,{page,errors,close}=await open(width,slug+'?estilo='+style.id)
  const readable=async(root,what)=>assert.deepEqual(await page.evaluate(weakText,root),[],where+' '+what+' is easy to read')
@@ -72,6 +72,7 @@ try{
   const {page,close}=await open(390,slug+'?estilo=clasico');await page.locator('.template-hero h1').waitFor();assert.equal(await page.locator('.ag,.hl-clean').count(),0,slug+' keeps its classic look');await close()
  }})
  jobs.push(async()=>{const {page,close}=await open(390,'brisa-cocina?mesa=5');await page.locator('.cs-table-banner').waitFor();assert.equal(await page.locator('.ag-main').innerText(),'Pedir a la Mesa 5');assert.deepEqual(await page.evaluate(weakText,''),[]);await close()})
+ jobs.push(async()=>{const {page,close}=await open(390,'sazon-en-ruedas?estilo=taco');const table=page.locator('.ag-picker button');assert.equal(await page.locator('.cs-table-banner').count(),0);await table.click();await page.locator('.cs-table-banner').waitFor();assert.equal(await page.locator('.ag-main').innerText(),'Pedir a la Mesa 5','the truck also serves its tables');assert.match(page.url(),/estilo=taco.*mesa=5/);assert.deepEqual(await page.evaluate(weakText,''),[]);await table.click();await page.locator('.cs-table-banner').waitFor({state:'detached'});assert.equal(await page.locator('.ag-main').innerText(),'Ordenar');await close()})
  jobs.push(async()=>{const {page,close}=await open(390,'northline-barber?estilo=maquina',{reducedMotion:'reduce'});await page.locator('.ts-maquina[data-on]').waitFor();assert.equal(await page.locator('.ts-hair').evaluate(node=>getComputedStyle(node).animationName),'none');assert.match(await page.locator('.ts-hair').evaluate(node=>getComputedStyle(node).clipPath),/100%/);await close()})
  // A fresh browser every 30 pages: one WebKit process does not last through the whole list on the CI machine.
  while(jobs.length){
