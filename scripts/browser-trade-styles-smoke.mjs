@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium,webkit} from 'playwright'
 import {coveredName,loudNotTappable,weakText} from './qa-readable-text.mjs'
-import {isMusicStyle,pageStyles} from '../shared/page-styles.mjs'
+import {isMusicStyle,pageStyles,tradeBody} from '../shared/page-styles.mjs'
 
 // The sample page of each trade in each of its styles.
 const port=Number(process.env.QA_PORT||7022),base='http://127.0.0.1:'+port+'/templates/'
@@ -18,6 +18,31 @@ const open=async(width,address,options={})=>{
  await page.goto(base+address);return {page,errors,close:()=>context.close()}
 }
 const food=['brisa-cocina','mesa-viva','sazon-en-ruedas','masa-y-miga'],shops=['luna-market'],studios=['atelier-nueve','fuerza-local']
+// Barber, bakery and plumbing set out their own page under the cover.
+const ownBody=async(page,kind,where,readable)=>{
+ await page.locator('.tb-sign').waitFor();await page.waitForTimeout(500);await readable('.tb','own page');await readable('.tb-sign','last sign')
+ const small=await page.evaluate(()=>[...document.querySelectorAll('.tb button,.tb-visit :is(button,a)')].filter(n=>n.checkVisibility()).filter(n=>{const r=n.getBoundingClientRect();return r.width<44||r.height<44}).filter(n=>!n.closest('.team-carousel')).map(n=>n.className+' '+n.textContent.slice(0,20)))
+ assert.deepEqual(small,[],where+' has controls big enough for a finger')
+ const booking=page.locator('.template-booking-modal'),leave=async()=>{await booking.locator('.template-modal-close').click();await booking.waitFor({state:'detached'})}
+ if(kind==='barber'){
+  const row=page.locator('.tb-row').first();assert.equal(await page.locator('.tb-open:visible').count(),0,where+' starts with the board closed')
+  await row.click();assert.equal(await row.getAttribute('aria-expanded'),'true');const go=page.locator('.tb-open:visible .tb-go');const before=await go.innerText()
+  await page.locator('.team-card-dots button').nth(1).click();await page.waitForFunction(text=>document.querySelector('.tb-open:not([hidden]) .tb-go').innerText!==text,before)
+  await readable('.tb-open:not([hidden])','open service');const name=(await go.innerText()).split(' ').at(-1);await go.click();await booking.waitFor()
+  assert.ok((await booking.innerText()).includes(name),where+' books with the barber by the chair');await leave();await row.click()
+ }
+ if(kind==='bakery'){
+  await page.locator('.tb-shelf button').nth(1).click();await page.locator('.template-detail-modal').waitFor();await page.locator('.template-detail-modal .template-modal-close').click();await page.locator('.template-detail-modal').waitFor({state:'detached'})
+  await page.locator('.tb-dates button').first().click();await booking.waitFor();await leave()
+  const stuck=await page.evaluate(async()=>{const rise=document.querySelector('.tb-rise'),top=rise.getBoundingClientRect().top+scrollY;scrollTo({top:top+(rise.offsetHeight-innerHeight)/2,behavior:'instant'});await new Promise(done=>setTimeout(done,500));return [Math.round(document.querySelector('.tb-oven').getBoundingClientRect().top),...[...document.querySelectorAll('.tb-dough img')].map(n=>getComputedStyle(n).clipPath)]})
+  assert.equal(stuck[0],0,where+' keeps the oven in view while it rises');assert.match(stuck[2],/^ellipse\((?!0%)/,where+' raises the next photo '+stuck)
+ }
+ if(kind==='plumbing'){
+  const valve=page.locator('.tb-valve').nth(1);await valve.click();assert.equal(await page.locator('.tb-case-file:visible').count(),1);assert.equal(await valve.getAttribute('aria-expanded'),'true')
+  await page.locator('.tb-case-file:visible .tb-go').click();await booking.waitFor();await leave()
+ }
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,where+' fits its own page');await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
+}
 const check=async(style,slug,width)=>{
  const where=style.id+' on '+slug+' '+width,{page,errors,close}=await open(width,slug+'?estilo='+style.id)
  const readable=async(root,what)=>assert.deepEqual(await page.evaluate(weakText,root),[],where+' '+what+' is easy to read')
@@ -31,6 +56,7 @@ const check=async(style,slug,width)=>{
  assert.equal(await page.locator('.ag-picker select').evaluate(node=>getComputedStyle(node).colorScheme),'light',where+' keeps the style picker light on its white bar')
  await readable('','page');assert.deepEqual(await page.evaluate(loudNotTappable),[],where+' keeps the loud colour for what can be tapped')
  if(process.env.QA_SHOTS)await page.screenshot({path:`${process.env.QA_SHOTS}/${style.id}-${slug}-${width}.png`})
+ if(tradeBody(style.id))await ownBody(page,tradeBody(style.id),where,readable)
  const switcher=page.locator('.ag-object[aria-pressed]')
  if(await switcher.count()){await switcher.click();assert.equal(await switcher.getAttribute('aria-pressed'),'false',where+' obeys the tap')}
  if(style.id==='hogar'){const range=page.locator('.ts-split input');await range.fill('20');assert.equal(await page.locator('.ts-split').evaluate(node=>node.style.getPropertyValue('--cut')),'20%')}

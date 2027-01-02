@@ -172,6 +172,8 @@ const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 /** Styles of places that serve food: the cover takes orders, also from the table whose QR was scanned. */
 export const isFoodStyle=id=>pageStyles.some(entry=>entry.id===id&&(entry.templates===food||entry.templates===trucks||entry.templates===bakeries));
+/** Trades whose page is also set out their own way under the cover. */
+export const tradeBody=id=>{const templates=pageStyles.find(entry=>entry.id===id)?.templates;return templates===barber?'barber':templates===bakeries?'bakery':templates===plumbing?'plumbing':undefined};
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));
 /** The style shown first in the gallery. Pages already made keep the classic look until their owner picks one. */
 export const defaultPageStyle=templateSlug=>firstStyle[templateSlug]||'';

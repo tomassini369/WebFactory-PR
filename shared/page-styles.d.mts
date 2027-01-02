@@ -24,3 +24,5 @@ type DesignLook={templateSlug?:string;pageStyle?:string}
 export function proposedPageStyle(current:DesignLook,design:DesignLook):PageStyleId|''
 export function isMusicStyle(id:unknown):id is MusicStyleId
 export const isFoodStyle:(id:string)=>boolean
+export type TradeBodyKind='barber'|'bakery'|'plumbing'
+export const tradeBody:(id:string)=>TradeBodyKind|undefined

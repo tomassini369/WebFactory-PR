@@ -14,7 +14,7 @@ import StyleCover from './trade-styles/StyleCover'
 import {tradeConfig,trades} from './trade-styles/trades'
 import GenrePicker from './artist-genres/GenrePicker'
 import {genreConfig,genreMusic,genres} from './artist-genres/genres'
-import {defaultPageStyle,isFoodStyle,isMusicStyle,normalizePageStyle,pageStylesFor} from '../shared/page-styles.mjs'
+import {defaultPageStyle,isFoodStyle,isMusicStyle,normalizePageStyle,pageStylesFor,tradeBody} from '../shared/page-styles.mjs'
 import {tableName} from '../shared/tables.mjs'
 import {TemplateMusic,TemplateSocialLinks,type SocialLink} from './TemplateMedia'
 import {siteCanPublishMusic} from '../shared/site-music.mjs'
@@ -231,7 +231,7 @@ function TemplateSite({ slug }: { slug: string }) {
 
       {pageStylesFor(slug).length>0&&<GenrePicker slug={slug} value={genre} es={language==='es'} change={setGenre} table={visit?seat:0} setTable={servesTables?setSeat:undefined}/>}
       {visit&&<div className="cs-tracking-banner cs-table-banner" role="status"><Utensils size={18} aria-hidden="true"/><span>{visit} · {language==='es'?'Pide aquí y te lo llevamos.':'Order here and we bring it to you.'}</span></div>}
-      <TemplateLayout viewItem={setSelectedItem} startHref={startHref(slug,genre)} cleanHighlights={Boolean(genre)} aboutUrls={genre?[config.items[1].image,config.items[2].image]:undefined} cover={genre?<StyleCover key={genre} look={genre} config={config} es={language==='es'} music={isMusicStyle(genre)?genreMusic(genre):undefined} social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>} book={startBooking} view={setSelectedItem} phoneHref={genre==='urgencia'?'#contact':undefined} table={visit} catalog={()=>setCatalogOpen(true)}/>:undefined} allowFullscreen config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}
+      <TemplateLayout trade={genre?tradeBody(genre):undefined} viewItem={setSelectedItem} startHref={startHref(slug,genre)} cleanHighlights={Boolean(genre)} aboutUrls={genre?[config.items[1].image,config.items[2].image]:undefined} cover={genre?<StyleCover key={genre} look={genre} config={config} es={language==='es'} music={isMusicStyle(genre)?genreMusic(genre):undefined} social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>} book={startBooking} view={setSelectedItem} phoneHref={genre==='urgencia'?'#contact':undefined} table={visit} catalog={()=>setCatalogOpen(true)}/>:undefined} allowFullscreen config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}
         social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>}
         music={!genre&&musicDemo&&<TemplateMusic music={musicDemo} artist={language==='es'?'Fupi · Pista de demostración':'Fupi · Demo track'} lang={language} allowAutoplay={false}/>} />
 

@@ -1,6 +1,6 @@
 import {RestaurantMotion,useRestaurantMotion} from './RestaurantMotion'
 import { motion } from 'framer-motion'
-import { useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import type { TemplateConfig, TemplateItem } from './templateData'
 import type { TemplateLanguage, TemplateUi } from './templateI18n'
 import './template-preview.css'
@@ -14,12 +14,18 @@ import TemplateHighlights from './TemplateHighlights'
 import {PlatformHeaderFrame} from './PlatformHeader'
 import PublicHeaderMenu from './PublicHeaderMenu'
 import './storefront-header.css'
+import type {TradeBodyKind} from '../shared/page-styles.mjs'
 import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared/template-composition.mjs'
+
+const TradeBody=lazy(()=>import('./trade-styles/TradeBody'))
+const TradeVisit=lazy(()=>import('./trade-styles/TradeBody').then(body=>({default:body.TradeVisit})))
 
 export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
  /** A cover that replaces the standard one. Only design samples use it. */
  cover?:ReactNode;
+ /** A trade that sets out its page its own way under the cover. */
+ trade?:TradeBodyKind;
  /** Clean highlight cards: their actions appear when a card is opened. */
  cleanHighlights?:boolean;
  /** Opens one product with its sizes and extras. Without it, the whole catalog opens. */
@@ -32,7 +38,7 @@ type Props = {
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({cover,cleanHighlights,viewItem,startHref,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+export default function TemplateLayout({cover,trade,cleanHighlights,viewItem,startHref,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const layers=useRestaurantMotion()??config.motionUrls??(config.slug==='mesa-viva'?{}:null)
  const es=language==='es'
  const editable=(field:string,label:string)=>onPageEdit?{
@@ -47,6 +53,8 @@ export default function TemplateLayout({cover,cleanHighlights,viewItem,startHref
  // Invalid, stale and legacy manifests render the unchanged template base.
  let composition:ReturnType<typeof resolveTemplateComposition>=null
  try { composition=resolveTemplateComposition(compositionManifest,config.slug) } catch { /* keep native base */ }
+ // A composition approved for this page keeps the sections it was made for.
+ const body=composition?undefined:trade
  const resourceAttributes=(slot:TemplateCompositionSlot)=>{
    const resource=composition?.sections[slot]
    return resource?{'data-template-composition-style':resource.visualStyle,'data-template-composition-resource':resource.id,
@@ -90,6 +98,9 @@ export default function TemplateLayout({cover,cleanHighlights,viewItem,startHref
           </aside>
         </section>}
 
+        {body?<><Suspense fallback={<div style={{minHeight:'100vh'}}/>}><TradeBody kind={body} config={config} es={es} words={{services:config.cartEnabled?ui.commerceHeading:ui.servicesHeading,intro:ui.catalogIntro,team:ui.teamHeading,teamIntro:ui.teamIntro}} featured={featured} storefront={storefront} aboutUrls={aboutUrls} hideAbout={hideAbout} catalogEnabled={catalogEnabled} teamBooking={teamBooking}
+          team={onFront=><TeamCards onPageEdit={onPageEdit} key={config.slug} config={config} language={language} label={ui.viewAvailability} teamBooking={teamBooking} startBooking={startBooking} onFront={onFront}/>}
+          book={startBooking} view={item=>viewItem?viewItem(item):setCatalogOpen(true)} openCatalog={()=>setCatalogOpen(true)} editing={Boolean(onPageEdit)} editItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} editable={editable} manage={manage} order={sectionStyle}/></Suspense>{music}{musicAvailable&&manage('music',es?'Editar música':'Edit music')}</>:<>
         {catalogEnabled && <section className="template-section template-catalog" id="services" style={sectionStyle("catalog")}>
           <div className="template-section-heading">
             <div>
@@ -149,8 +160,9 @@ export default function TemplateLayout({cover,cleanHighlights,viewItem,startHref
           ))}
         </section>}
 
+        </>}
         {extraSections}
-        <section className="template-contact" id="contact" style={sectionStyle("contact")}>
+        {body?<section className="template-contact tb-visit" id="contact" style={sectionStyle("contact")}><Suspense fallback={null}><TradeVisit kind={body} config={config} es={es} phoneHref={phoneHref} editable={editable}>{map}</TradeVisit></Suspense>{contact}</section>:<section className="template-contact" id="contact" style={sectionStyle("contact")}>
           <div>
             <small>{ui.visitContact}</small>
             <h2>{config.name}</h2>
@@ -168,7 +180,7 @@ export default function TemplateLayout({cover,cleanHighlights,viewItem,startHref
           </div>
 </>}
           {map}
-        </section>
+        </section>}
       </main>
 
       {footer || <footer className="template-footer">
@@ -179,7 +191,7 @@ export default function TemplateLayout({cover,cleanHighlights,viewItem,startHref
 </>
 }
 
-function TeamCards({onPageEdit,config,language,label,teamBooking,startBooking}: Pick<Props,'onPageEdit'|'config'|'language'|'teamBooking'|'startBooking'> & {label:string}){
+function TeamCards({onPageEdit,config,language,label,teamBooking,startBooking,onFront}: Pick<Props,'onPageEdit'|'config'|'language'|'teamBooking'|'startBooking'> & {label:string;onFront?:(id:string)=>void}){
  const people=config.employees
  const count=people.length
  const [index,setIndex]=useState(config.slug==='sonido-vivo-artist'&&count===3?1:0)
@@ -196,6 +208,7 @@ function TeamCards({onPageEdit,config,language,label,teamBooking,startBooking}: 
   engine.current=runtime
   return ()=>{runtime.destroy();engine.current=null}
  },[count,membership])
+ useEffect(()=>{onFront?.(people[current]?.id||'')},[current,membership])
  const advance=(direction:number)=>engine.current?.advance(direction)
  return <div className="team-carousel" role="group" aria-label={es?'Integrantes del equipo':'Team members'} onKeyDown={event=>{
   if(count<2)return
