@@ -114,7 +114,7 @@
 .ts-porton-object.ts-porton-object{justify-self:end;width:min(100%,610px,64svh);aspect-ratio:1.02;perspective:1700px}
 .fr-estate{position:absolute;inset:0 10% 0;overflow:hidden;border-radius:999px 999px 0 0}.ts-cover .fr-estate img{filter:brightness(.5);transform:scale(1.14);transition:filter 1.4s,transform 2.2s cubic-bezier(.3,0,.2,1)}.ts-cover [data-on] .fr-estate img,[data-on] .ts-porton-object .fr-estate img{filter:none;transform:none}
 .fr-gate{position:absolute;left:11%;width:39%;bottom:0;height:78%;transform-origin:0 50%;transition:transform 1.9s cubic-bezier(.45,0,.2,1)}.fr-gate+.fr-gate{left:50%;transform-origin:100% 50%}.fr-gate svg{width:100%;height:100%;stroke:#d2b679;fill:#d2b679}.fr-gate+.fr-gate svg{transform:scaleX(-1)}[data-on] .fr-gate{transform:rotateY(68deg)}[data-on] .fr-gate+.fr-gate{transform:rotateY(-68deg)}
-.fr-pillar{position:absolute;left:0;bottom:0;height:96%;width:auto}.fr-pillar+.fr-pillar{left:auto;right:0}.fr-lamp{fill:#6f6b58;transition:fill .5s,filter .5s}[data-on] .fr-lamp{fill:#fff0bd;filter:drop-shadow(0 0 16px #ffe08a)}
+.fr-pillar{position:absolute;left:0;bottom:0;height:96%;width:auto}.fr-pillar+.fr-pillar{left:auto;right:0}.fr-pillar{overflow:visible}.fr-lamp{fill:#6f6b58;transition:fill .5s}[data-on] .fr-lamp{fill:#fff0bd}.fr-glow{opacity:0;transition:opacity .5s}[data-on] .fr-glow{opacity:1}
 
 /* modern homes: floor upon floor */
 .ts-torre-object.ts-torre-object{justify-self:center;width:min(84%,480px,55svh);aspect-ratio:.8}
