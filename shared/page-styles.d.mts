@@ -1,6 +1,7 @@
 export type MusicStyleId='electronica'|'pop'|'orquesta'|'covers'|'urbano'|'trap'|'rock'|'tropical'|'gala'|'neo'
-export type TradeStyleId='poste'|'maquina'|'navaja'|'platino'|'linea'|'fonda'|'costa'|'autor'|'perla'|'fresco'|'agua'|'urgencia'|'hogar'|'marmol'|'flujo'|CareStyleId|BuildStyleId|ShineStyleId|HandStyleId|FrontStyleId|FeastStyleId|TruckStyleId|CityStyleId|MomentStyleId
+export type TradeStyleId='poste'|'maquina'|'navaja'|'platino'|'linea'|'fonda'|'costa'|'autor'|'perla'|'fresco'|'agua'|'urgencia'|'hogar'|'marmol'|'flujo'|CareStyleId|BuildStyleId|ShineStyleId|HandStyleId|FrontStyleId|FeastStyleId|TruckStyleId|CityStyleId|MomentStyleId|LessonStyleId
 /** Beauty, hair salons and wellness. */
+export type LessonStyleId='abaco'|'compas'|'bocadillo'|'ateneo'|'repaso'
 export type MomentStyleId='instante'|'carrete'|'ciclorama'|'paspartu'|'diafragma'|'sobre'|'vals'|'globos'|'velo'|'pista'|'hogaza'|'bizcocho'|'dona'|'estuche'|'tostada'
 export type CityStyleId='flash'|'trazo'|'ola'|'relicario'|'calco'|'discos'|'asalto'|'cinta'|'sauna'|'carril'|'lazo'|'correa'|'gatera'|'corona'|'huella'
 export type TruckStyleId='papel'|'taco'|'pincho'|'marquesina'|'ruta'

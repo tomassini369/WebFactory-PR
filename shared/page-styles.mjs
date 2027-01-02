@@ -8,7 +8,7 @@ const building=['solid-build-construction'],roofing=['sealpro-roofing'],electric
 const cleaning=['fresh-home-cleaning'],yards=['verde-vivo-landscaping'],carwash=['aqua-shine-carwash'];
 const garage=['motorlab-garage'],bodyshop=['precision-auto-body'],family=['manos-de-confianza-care'];
 const shops=['luna-market'],advice=['summit-advisory'],realty=['isla-living'];
-const makers=['atelier-nueve'],bars=['pour-house-bartending'],catering=['mesa-boricua-catering'],trucks=['sazon-en-ruedas'],tattoos=['tinta-norte'],gyms=['fuerza-local'],pets=['patitas-club'],photos=['luz-propia'],weddings=['dia-grande'],bakeries=['masa-y-miga'];
+const makers=['atelier-nueve'],bars=['pour-house-bartending'],catering=['mesa-boricua-catering'],trucks=['sazon-en-ruedas'],tattoos=['tinta-norte'],gyms=['fuerza-local'],pets=['patitas-club'],photos=['luz-propia'],weddings=['dia-grande'],bakeries=['masa-y-miga'],tutors=['aula-clara'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -161,8 +161,13 @@ export const pageStyles=Object.freeze([
   style('dona',bakeries,'Donas','Donuts',4686960,'#5b2b17','#ff9ac2','#6f3a22'),
   style('estuche',bakeries,'Repostería de lujo','Luxury pastry',32706245,'#43203f','#e9c27c','#552c50'),
   style('tostada',bakeries,'Panadería moderna','Modern bakery',30471825,'#2f3a12','#1b3fb0','#ecf1c4'),
+  style('abaco',tutors,'Escuela elemental','Elementary school',35745334,'#33200a','#b81f58','#ffe08a'),
+  style('compas',tutors,'Matemáticas y ciencias','Math and science',6325985,'#122a66','#ffd23f','#1c42a3'),
+  style('bocadillo',tutors,'Idiomas','Languages',5225313,'#3a1408','#5b1fa6','#ffb684'),
+  style('ateneo',tutors,'Tutoría de lujo','Luxury tutoring',9572726,'#4a1620','#e3bf7d','#5c1f2b'),
+  style('repaso',tutors,'Tutoría moderna','Modern tutoring',6238114,'#0d3b33','#c92c0c','#d2f7e2'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave','atelier-nueve':'mecha','pour-house-bartending':'coctelera','mesa-boricua-catering':'caldero','sazon-en-ruedas':'papel','tinta-norte':'flash','fuerza-local':'discos','patitas-club':'lazo','luz-propia':'instante','dia-grande':'sobre','masa-y-miga':'hogaza'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave','atelier-nueve':'mecha','pour-house-bartending':'coctelera','mesa-boricua-catering':'caldero','sazon-en-ruedas':'papel','tinta-norte':'flash','fuerza-local':'discos','patitas-club':'lazo','luz-propia':'instante','dia-grande':'sobre','masa-y-miga':'hogaza','aula-clara':'abaco'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 /** Styles of places that serve food: the cover takes orders, also from the table whose QR was scanned. */

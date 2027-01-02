@@ -769,6 +769,29 @@ export const templateConfigs: TemplateConfig[] = [
     aboutTitle: 'Se amasa de noche y se vende de mañana.',
     aboutText: 'Hacemos pan, bizcochos y dulces en el mismo local. Puedes pedir en línea, sentarte a desayunar o hablar con nosotros para una fecha especial.',
     trust: ['Recogido sin fila', 'Servicio a la mesa']
+  },
+  {
+    slug: 'aula-clara', category: 'Tutoring', name: 'Aula Clara', shortName: 'AULA',
+    kicker: 'TUTORÍAS · CAGUAS', headline: 'Pregunta otra vez. Para eso estamos.',
+    description: 'Tutorías individuales con fecha, precio y tutor a la vista.',
+    heroImage: pexels(8923077), gallery: [pexels(35745334), pexels(8923035), pexels(7692546)],
+    location: 'Caguas, Puerto Rico', phone: '(787) 555-0157', hours: 'Lun–Sáb · 2 PM–8 PM',
+    accent: '#B81F58', accent2: '#FFD45C', dark: '#17594C', cream: '#FFFBEF',
+    features: ['Evaluación', 'Reservas por tutor', 'Depósitos', 'Materiales'],
+    items: [
+      {id:'tutor-1',type:'service',name:'Evaluación inicial',price:0,displayPrice:'Gratis',description:'Media hora para conocer al estudiante y sus metas.',image:pexels(7979772),appointment:true,duration:30,employees:['Nadia','Óscar']},
+      {id:'tutor-2',type:'service',name:'Tutoría individual',price:35,description:'Una hora con una sola persona y un solo tema.',image:pexels(4308095),appointment:true,duration:60,employees:['Nadia','Óscar']},
+      {id:'tutor-3',type:'service',name:'Repaso para examen',price:60,description:'Hora y media de práctica con correcciones.',image:pexels(6684209),appointment:true,duration:90,deposit:20,employees:['Óscar']},
+      {id:'tutor-4',type:'product',name:'Cuaderno de práctica',price:18,description:'Ejercicios por tema con sus respuestas.',image:pexels(37121878)}
+    ],
+    employees: [
+      {id:'nadia',name:'Nadia Collazo',photoUrl:'/images/team-demo/w2.webp',role:'Lectura e idiomas',initials:'NC',services:['Evaluación inicial','Tutoría individual']},
+      {id:'oscar',name:'Óscar Medina',photoUrl:'/images/team-demo/m4.webp',role:'Matemáticas y ciencias',initials:'ÓM',services:['Evaluación inicial','Tutoría individual','Repaso para examen']}
+    ],
+    bookingLabel: 'Reservar clase', cartEnabled: true, bookingEnabled: true,
+    aboutTitle: 'Entender cambia el día.',
+    aboutText: 'Empezamos por lo que el estudiante ya sabe. Después de cada clase la familia recibe una nota corta con lo que se trabajó y lo que toca repasar.',
+    trust: ['Nota para la familia', 'En persona o en línea']
   }
 ]
 
@@ -786,7 +809,7 @@ export const templateGroups: TemplateGroup[] = [
   {id:'automotive',nameEs:'Automotriz',nameEn:'Automotive',categories:['Car Wash','Auto Repair','Auto Body']},
   {id:'home-property',nameEs:'Hogar y Propiedad',nameEn:'Home & Property Services',categories:['Landscaping','Construction','House Cleaning','Roof Sealing','Plumbing','Electrician']},
   {id:'events-entertainment',nameEs:'Eventos y Entretenimiento',nameEn:'Events & Entertainment',categories:['Music Artist','DJ Services','Weddings & Events','Photography']},
-  {id:'professional',nameEs:'Servicios Profesionales',nameEn:'Professional Services',categories:['Professional Services','Real Estate']},
+  {id:'professional',nameEs:'Servicios Profesionales',nameEn:'Professional Services',categories:['Professional Services','Real Estate','Tutoring']},
   {id:'retail-creative',nameEs:'Retail y Creativo',nameEn:'Retail & Creative',categories:['Retail','Other']},
   {id:'care',nameEs:'Servicios de Cuido',nameEn:'Care Services',categories:['Care Services','Pet Care']},
 ]

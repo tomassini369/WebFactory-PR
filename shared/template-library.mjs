@@ -33,6 +33,7 @@ const nativeRows = [
   ["luz-propia","Photography","Luz Propia","Modern",true,true,true,true],
   ["dia-grande","Weddings & Events","Día Grande","Modern",true,true,true,true],
   ["masa-y-miga","Bakery","Masa y Miga","Modern",true,true,true,true],
+  ["aula-clara","Tutoring","Aula Clara","Modern",true,true,true,true],
 ];
 
 export const TEMPLATE_LIBRARY_REVISION = "native-v1";

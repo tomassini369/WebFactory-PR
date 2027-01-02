@@ -110,6 +110,18 @@ const localizedTemplates: Record<string, Partial<Record<TemplateLanguage, Locali
       {name:'Cake to order',displayPrice:'Free consultation',description:'Half an hour to choose size, filling and design.'}
     ]
   }},
+  'aula-clara': {en:{
+    category:'Tutoring',kicker:'TUTORING · CAGUAS',headline:'Ask again. That is why we are here.',
+    description:'One-on-one tutoring, with the date, price and tutor in plain sight.',hours:'Mon–Sat · 2 PM–8 PM',
+    features:['Assessment','Booking by tutor','Deposits','Materials'],bookingLabel:'Book a class',
+    aboutTitle:'Understanding changes the day.',aboutText:'We start from what the student already knows. After each class the family gets a short note with what was covered and what to review.',
+    trust:['A note for the family','In person or online'],employeeRoles:['Reading and languages','Math and science'],items:[
+      {name:'First assessment',displayPrice:'Free',description:'Half an hour to get to know the student and their goals.'},
+      {name:'One-on-one tutoring',description:'One hour with one person and one topic.'},
+      {name:'Exam review',description:'An hour and a half of practice with corrections.'},
+      {name:'Practice notebook',description:'Exercises by topic with their answers.'}
+    ]
+  }},
   'sazon-en-ruedas': {en:{
     category:'Food Truck',kicker:'FOOD TRUCK · CAGUAS',headline:'Follow the smell. We are here.',
     description:'Order from your table or pick up at the window, without standing in line.',hours:'Wed–Sun · 11 AM–9 PM',
