@@ -701,6 +701,74 @@ export const templateConfigs: TemplateConfig[] = [
     aboutTitle: 'Lo tratamos por su nombre.',
     aboutText: 'Antes de la primera visita te preguntamos qué come, qué le asusta y cómo le gusta jugar. Así llega a un lugar que ya lo conoce.',
     trust: ['Vacunas al día para entrar', 'Visita de prueba']
+  },
+  {
+    slug: 'luz-propia', category: 'Photography', name: 'Luz Propia', shortName: 'LUZ',
+    kicker: 'FOTOGRAFÍA · PONCE', headline: 'Ponte cómodo. De la luz me encargo yo.',
+    description: 'Retratos, familias y eventos, con fecha, precio y fotógrafo a la vista.',
+    heroImage: pexels(16459043), gallery: [pexels(33769365), pexels(36623220), pexels(16459051)],
+    location: 'Ponce, Puerto Rico', phone: '(787) 555-0154', hours: 'Mar–Sáb · 9 AM–6 PM',
+    accent: '#C2340F', accent2: '#8FD0E8', dark: '#1C3A48', cream: '#FFF9EE',
+    features: ['Sesiones', 'Reservas por fotógrafo', 'Depósitos', 'Impresiones'],
+    items: [
+      {id:'photo-1',type:'service',name:'Sesión de retratos',price:120,description:'Una hora en el estudio con dos cambios de ropa.',image:pexels(30220174),appointment:true,duration:60,deposit:30,employees:['Irene','Teo']},
+      {id:'photo-2',type:'service',name:'Sesión en exteriores',price:180,description:'Hora y media en la playa, el campo o tu lugar favorito.',image:pexels(33769365),appointment:true,duration:90,deposit:40,employees:['Irene']},
+      {id:'photo-3',type:'service',name:'Cobertura de evento',price:450,displayPrice:'Desde $450',description:'Cuatro horas con una persona dedicada a tu actividad.',image:pexels(2463421),appointment:true,duration:240,deposit:100,employees:['Teo']},
+      {id:'photo-4',type:'product',name:'Impresión enmarcada',price:35,description:'Una foto impresa con marco, lista para colgar.',image:pexels(2233930)}
+    ],
+    employees: [
+      {id:'irene',name:'Irene Maldonado',photoUrl:'/images/team-demo/w3.webp',role:'Retratos y familias',initials:'IM',services:['Sesión de retratos','Sesión en exteriores']},
+      {id:'teo',name:'Teo Vargas',photoUrl:'/images/team-demo/m6.webp',role:'Eventos y estudio',initials:'TV',services:['Sesión de retratos','Cobertura de evento']}
+    ],
+    bookingLabel: 'Reservar sesión', cartEnabled: true, bookingEnabled: true,
+    aboutTitle: 'Una foto tuya en la que te reconozcas.',
+    aboutText: 'Antes de la sesión hablamos de la ropa, el lugar y lo que te gusta. Ese día te guiamos con las poses y te enseñamos las fotos mientras trabajamos.',
+    trust: ['Depósito para separar la fecha', 'Entrega en galería privada']
+  },
+  {
+    slug: 'dia-grande', category: 'Weddings & Events', name: 'Día Grande', shortName: 'DÍA GRANDE',
+    kicker: 'BODAS Y EVENTOS · DORADO', headline: 'Tú celebra. Nosotros corremos.',
+    description: 'Bodas, quinceañeros y cumpleaños con una persona a cargo de todo.',
+    heroImage: pexels(37710451), gallery: [pexels(29040917), pexels(11433914), pexels(12689019)],
+    location: 'Dorado, Puerto Rico', phone: '(787) 555-0155', hours: 'Lun–Sáb · 9 AM–7 PM',
+    accent: '#8A2F4F', accent2: '#C9D8B6', dark: '#25341C', cream: '#FDF8F3',
+    features: ['Consultas', 'Coordinación', 'Depósitos', 'Papelería'],
+    items: [
+      {id:'event-1',type:'service',name:'Consulta inicial',price:0,displayPrice:'Gratis',description:'Media hora para hablar de la fecha, el lugar y el presupuesto.',image:pexels(11650091),appointment:true,duration:30,employees:['Marisol','Julián']},
+      {id:'event-2',type:'service',name:'Coordinación del día',price:650,displayPrice:'Desde $650',description:'Una persona a cargo del horario y los suplidores.',image:pexels(10888608),appointment:true,duration:480,deposit:150,employees:['Marisol']},
+      {id:'event-3',type:'service',name:'Decoración completa',price:900,displayPrice:'Desde $900',description:'Flores, mesas, telas y luces, con montaje y recogido.',image:pexels(29624008),appointment:true,duration:240,deposit:200,employees:['Julián']},
+      {id:'event-4',type:'product',name:'Set de 25 invitaciones',price:60,description:'Tarjetas impresas con su sobre, listas para entregar.',image:pexels(11503480)}
+    ],
+    employees: [
+      {id:'marisol',name:'Marisol Pagán',photoUrl:'/images/team-demo/w6.webp',role:'Coordinación',initials:'MP',services:['Consulta inicial','Coordinación del día']},
+      {id:'julian',name:'Julián Rosario',photoUrl:'/images/team-demo/m2.webp',role:'Diseño y montaje',initials:'JR',services:['Consulta inicial','Decoración completa']}
+    ],
+    bookingLabel: 'Separar fecha', cartEnabled: true, bookingEnabled: true,
+    aboutTitle: 'Los invitados no deben ver la lista de pendientes.',
+    aboutText: 'Hacemos el plan contigo, llamamos a los suplidores y llegamos antes que nadie. Tú solo decides y disfrutas.',
+    trust: ['Una sola persona de contacto', 'Plan de lluvia incluido']
+  },
+  {
+    slug: 'masa-y-miga', category: 'Bakery', name: 'Masa y Miga', shortName: 'MASA Y MIGA',
+    kicker: 'PANADERÍA · MAYAGÜEZ', headline: 'Huele a pan. Pasa.',
+    description: 'Pide para recoger, come en la mesa o encarga tu bizcocho.',
+    heroImage: pexels(37421221), gallery: [pexels(5403020), pexels(29380150), pexels(15169676)],
+    location: 'Mayagüez, Puerto Rico', phone: '(787) 555-0156', hours: 'Mar–Dom · 6 AM–5 PM',
+    accent: '#A82412', accent2: '#F6C667', dark: '#3B1D05', cream: '#FFF8EA',
+    features: ['Menú', 'Pedidos en línea', 'Pedidos desde la mesa', 'Encargos'],
+    items: [
+      {id:'bake-1',type:'product',name:'Pan de masa madre',price:8,description:'Hogaza entera con corteza dorada.',image:pexels(31546233)},
+      {id:'bake-2',type:'product',name:'Bizcocho entero',price:38,description:'Bizcocho con crema para unas diez personas.',image:pexels(14578688)},
+      {id:'bake-3',type:'product',name:'Seis donas surtidas',price:14,description:'Media docena con glaseados distintos.',image:pexels(13905486)},
+      {id:'bake-4',type:'product',name:'Café con croissant',price:9,description:'Café con leche y un croissant de mantequilla.',image:pexels(2668512)},
+      {id:'bake-5',type:'service',name:'Mesa para desayunar',price:0,displayPrice:'Reserva gratis',description:'Te guardamos una mesa para la hora que escojas.',image:pexels(38271711),appointment:true,duration:60,purchasable:false},
+      {id:'bake-6',type:'service',name:'Bizcocho por encargo',price:0,displayPrice:'Consulta gratis',description:'Media hora para escoger tamaño, relleno y diseño.',image:pexels(20849551),appointment:true,duration:30,purchasable:false}
+    ],
+    employees: [],
+    bookingLabel: 'Reservar', cartEnabled: true, bookingEnabled: true, groupBooking: true,
+    aboutTitle: 'Se amasa de noche y se vende de mañana.',
+    aboutText: 'Hacemos pan, bizcochos y dulces en el mismo local. Puedes pedir en línea, sentarte a desayunar o hablar con nosotros para una fecha especial.',
+    trust: ['Recogido sin fila', 'Servicio a la mesa']
   }
 ]
 
@@ -713,11 +781,11 @@ export type TemplateGroup = {
 }
 
 export const templateGroups: TemplateGroup[] = [
-  {id:'food-hospitality',nameEs:'Comida y Hospitalidad',nameEn:'Food & Hospitality',categories:['Restaurant','Food Truck','Catering','Bartending']},
+  {id:'food-hospitality',nameEs:'Comida y Hospitalidad',nameEn:'Food & Hospitality',categories:['Restaurant','Food Truck','Bakery','Catering','Bartending']},
   {id:'beauty-wellness',nameEs:'Belleza y Bienestar',nameEn:'Beauty & Wellness',categories:['Barber','Beauty','Cosmetology','Wellness','Tattoo','Gym']},
   {id:'automotive',nameEs:'Automotriz',nameEn:'Automotive',categories:['Car Wash','Auto Repair','Auto Body']},
   {id:'home-property',nameEs:'Hogar y Propiedad',nameEn:'Home & Property Services',categories:['Landscaping','Construction','House Cleaning','Roof Sealing','Plumbing','Electrician']},
-  {id:'events-entertainment',nameEs:'Eventos y Entretenimiento',nameEn:'Events & Entertainment',categories:['Music Artist','DJ Services']},
+  {id:'events-entertainment',nameEs:'Eventos y Entretenimiento',nameEn:'Events & Entertainment',categories:['Music Artist','DJ Services','Weddings & Events','Photography']},
   {id:'professional',nameEs:'Servicios Profesionales',nameEn:'Professional Services',categories:['Professional Services','Real Estate']},
   {id:'retail-creative',nameEs:'Retail y Creativo',nameEn:'Retail & Creative',categories:['Retail','Other']},
   {id:'care',nameEs:'Servicios de Cuido',nameEn:'Care Services',categories:['Care Services','Pet Care']},

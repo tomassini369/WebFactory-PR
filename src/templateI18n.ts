@@ -72,6 +72,44 @@ const localizedTemplates: Record<string, Partial<Record<TemplateLanguage, Locali
       {name:'Dry food',description:'A bag of dry food for adult dogs.'}
     ]
   }},
+  'luz-propia': {en:{
+    category:'Photography',kicker:'PHOTOGRAPHY · PONCE',headline:'Get comfortable. I will handle the light.',
+    description:'Portraits, families and events, with the date, price and photographer in plain sight.',hours:'Tue–Sat · 9 AM–6 PM',
+    features:['Sessions','Booking by photographer','Deposits','Prints'],bookingLabel:'Book a session',
+    aboutTitle:'A photo where you recognize yourself.',aboutText:'Before the session we talk about clothes, the place and what you like. That day we guide you with poses and show you the photos as we work.',
+    trust:['Deposit to hold the date','Delivered in a private gallery'],employeeRoles:['Portraits and families','Events and studio'],items:[
+      {name:'Portrait session',description:'One hour in the studio with two outfits.'},
+      {name:'Outdoor session',description:'An hour and a half at the beach, the countryside or your favorite place.'},
+      {name:'Event coverage',displayPrice:'From $450',description:'Four hours with one person dedicated to your event.'},
+      {name:'Framed print',description:'A printed photo with its frame, ready to hang.'}
+    ]
+  }},
+  'dia-grande': {en:{
+    category:'Weddings & Events',kicker:'WEDDINGS AND EVENTS · DORADO',headline:'You celebrate. We do the running.',
+    description:'Weddings, quinceañeras and birthdays with one person in charge of everything.',hours:'Mon–Sat · 9 AM–7 PM',
+    features:['Consultations','Coordination','Deposits','Stationery'],bookingLabel:'Hold a date',
+    aboutTitle:'Guests should never see the to-do list.',aboutText:'We make the plan with you, call the vendors and arrive before anyone else. You only decide and enjoy.',
+    trust:['One contact person','Rain plan included'],employeeRoles:['Coordination','Design and setup'],items:[
+      {name:'First consultation',displayPrice:'Free',description:'Half an hour to talk about the date, the place and the budget.'},
+      {name:'Day coordination',displayPrice:'From $650',description:'One person in charge of the schedule and the vendors.'},
+      {name:'Full decoration',displayPrice:'From $900',description:'Flowers, tables, drapes and lights, with setup and cleanup.'},
+      {name:'Set of 25 invitations',description:'Printed cards with their envelope, ready to hand out.'}
+    ]
+  }},
+  'masa-y-miga': {en:{
+    category:'Bakery',kicker:'BAKERY · MAYAGÜEZ',headline:'Smells like bread. Come in.',
+    description:'Order for pickup, eat at the table or have your cake made.',hours:'Tue–Sun · 6 AM–5 PM',
+    features:['Menu','Online orders','Orders from the table','Custom orders'],bookingLabel:'Book',
+    aboutTitle:'Kneaded at night, sold in the morning.',aboutText:'We make bread, cakes and sweets in the same place. You can order online, sit down for breakfast or talk to us about a special date.',
+    trust:['Pickup without a line','Table service'],employeeRoles:[],items:[
+      {name:'Sourdough loaf',description:'A whole loaf with a golden crust.'},
+      {name:'Whole cake',description:'Cake with cream for about ten people.'},
+      {name:'Six assorted donuts',description:'Half a dozen with different glazes.'},
+      {name:'Coffee with a croissant',description:'Coffee with milk and a butter croissant.'},
+      {name:'Table for breakfast',displayPrice:'Free booking',description:'We hold a table for the time you choose.'},
+      {name:'Cake to order',displayPrice:'Free consultation',description:'Half an hour to choose size, filling and design.'}
+    ]
+  }},
   'sazon-en-ruedas': {en:{
     category:'Food Truck',kicker:'FOOD TRUCK · CAGUAS',headline:'Follow the smell. We are here.',
     description:'Order from your table or pick up at the window, without standing in line.',hours:'Wed–Sun · 11 AM–9 PM',
