@@ -35,6 +35,43 @@ const localizedTemplates: Record<string, Partial<Record<TemplateLanguage, Locali
       {name:'Table reservation',displayPrice:'Free booking',description:'Choose a time for your visit.'}
     ]
   }},
+  'tinta-norte': {en:{
+    category:'Tattoo',kicker:'TATTOO STUDIO · SANTURCE',headline:'Wear the drawing home.',
+    description:'Talk about your idea, hold the date and care for the piece with help from the studio.',hours:'Tue–Sat · 12 PM–8 PM',
+    features:['Consultations','Booking by artist','Deposits','Aftercare'],bookingLabel:'Hold a date',
+    aboutTitle:'The drawing first, the needle later.',aboutText:'Each artist works at their own station. You choose who to talk to, see the open times and hold the date.',
+    trust:['Ages 18 and over only','Single-use supplies'],employeeRoles:['Traditional and color','Fine line'],items:[
+      {name:'Consultation and sketch',displayPrice:'Free',description:'Thirty minutes to talk about the idea, the size and the spot.'},
+      {name:'Small piece',displayPrice:'From $90',description:'A simple design finished in one visit.'},
+      {name:'Long session',displayPrice:'From $450',description:'Four hours for sleeves, backs or pieces with a lot of detail.'},
+      {name:'Aftercare balm',description:'A small tin to moisturize tattooed skin.'}
+    ]
+  }},
+  'fuerza-local': {en:{
+    category:'Gym',kicker:'GYM · BAYAMÓN',headline:'Come as you are.',
+    description:'Come for a day, stay for a month or train with someone who guides you.',hours:'Mon–Sat · 5 AM–9 PM',
+    features:['Passes','Classes','Personal training','Shop'],bookingLabel:'Book a class',
+    aboutTitle:'Starting is the hardest part. We help.',aboutText:'We show you the place, the machines and a simple routine. Then you decide whether to come on your own, to classes or with a trainer.',
+    trust:['No contract','Showers and lockers'],employeeRoles:['Strength trainer','Classes and mobility'],items:[
+      {name:'Day pass',description:'Access to weights, machines and showers for one day.'},
+      {name:'One month of access',description:'Entry for 30 days. It does not renew by itself.'},
+      {name:'Group class',description:'Fifty minutes of guided work in a group.'},
+      {name:'Personal training',description:'One hour with a plan made for your goal.'},
+      {name:'Reusable bottle',description:'A bottle with a lid to take to every workout.'}
+    ]
+  }},
+  'patitas-club': {en:{
+    category:'Pet Care',kicker:'PET CARE · CAGUAS',headline:'Their favorite place after home.',
+    description:'Baths, walks, day care and food for your pet.',hours:'Mon–Sat · 8 AM–6 PM',
+    features:['Grooming','Walks','Day care','Food'],bookingLabel:'Book a visit',
+    aboutTitle:'We call them by their name.',aboutText:'Before the first visit we ask what they eat, what scares them and how they like to play. That way they arrive at a place that already knows them.',
+    trust:['Vaccines up to date to enter','Trial visit'],employeeRoles:['Groomer','Walks and care'],items:[
+      {name:'Bath and trim',displayPrice:'From $45',description:'Warm bath, drying, trim and ear cleaning.'},
+      {name:'One hour walk',description:'Pickup at your home, a walk and fresh water.'},
+      {name:'One day of care',description:'Yard, games and rest while you work.'},
+      {name:'Dry food',description:'A bag of dry food for adult dogs.'}
+    ]
+  }},
   'sazon-en-ruedas': {en:{
     category:'Food Truck',kicker:'FOOD TRUCK · CAGUAS',headline:'Follow the smell. We are here.',
     description:'Order from your table or pick up at the window, without standing in line.',hours:'Wed–Sun · 11 AM–9 PM',

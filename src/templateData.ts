@@ -4,7 +4,7 @@ export type TemplateVisualStyle = 'modern' | 'luxury' | 'minimal' | 'bold'
 export const templateVisualStyle = (category: string): TemplateVisualStyle => {
   if (['Beauty','Real Estate'].includes(category)) return 'luxury'
   if (['Wellness','Professional Services'].includes(category)) return 'minimal'
-  if (['Restaurant','Food Truck','Retail','Other'].includes(category)) return 'bold'
+  if (['Restaurant','Food Truck','Tattoo','Gym','Retail','Other'].includes(category)) return 'bold'
   return 'modern'
 }
 
@@ -631,6 +631,76 @@ export const templateConfigs: TemplateConfig[] = [
     aboutTitle: 'Una cocina completa sobre ruedas.',
     aboutText: 'Cocinamos al momento en una ventanilla abierta. Te avisamos cuando tu orden está lista o te la llevamos a la mesa.',
     trust: ['Recogido en ventanilla', 'Servicio a la mesa']
+  },
+  {
+    slug: 'tinta-norte', category: 'Tattoo', name: 'Tinta Norte', shortName: 'TINTA',
+    kicker: 'TATTOO STUDIO · SANTURCE', headline: 'Llévate el dibujo puesto.',
+    description: 'Conversa tu idea, aparta la fecha y cuida la pieza con ayuda del estudio.',
+    heroImage: pexels(6593479), gallery: [pexels(15130381), pexels(2183131), pexels(7005656)],
+    location: 'Santurce, Puerto Rico', phone: '(787) 555-0151', hours: 'Mar–Sáb · 12 PM–8 PM',
+    accent: '#A3121C', accent2: '#E6AB33', dark: '#1F3B2D', cream: '#FFF6E2',
+    features: ['Consultas', 'Citas por artista', 'Depósitos', 'Cuidado posterior'],
+    items: [
+      {id:'tattoo-1',type:'service',name:'Consulta y boceto',price:0,displayPrice:'Gratis',description:'Treinta minutos para hablar de la idea, el tamaño y el lugar.',image:pexels(4123733),appointment:true,duration:30,employees:['Ariel','Noa']},
+      {id:'tattoo-2',type:'service',name:'Pieza pequeña',price:90,displayPrice:'Desde $90',description:'Un diseño sencillo que se termina en una visita.',image:pexels(2255663),appointment:true,duration:60,deposit:30,employees:['Noa','Ariel']},
+      {id:'tattoo-3',type:'service',name:'Sesión larga',price:450,displayPrice:'Desde $450',description:'Cuatro horas para mangas, espalda o piezas con mucho detalle.',image:pexels(1461816),appointment:true,duration:240,deposit:100,employees:['Ariel']},
+      {id:'tattoo-4',type:'product',name:'Bálsamo de cuidado',price:18,description:'Lata pequeña para hidratar la piel tatuada.',image:pexels(6187571)}
+    ],
+    employees: [
+      {id:'ariel',name:'Ariel Quiles',photoUrl:'/images/team-demo/m3.webp',role:'Tradicional y color',initials:'AQ',services:['Consulta y boceto','Pieza pequeña','Sesión larga']},
+      {id:'noa',name:'Noa Serrano',photoUrl:'/images/team-demo/w4.webp',role:'Línea fina',initials:'NS',services:['Consulta y boceto','Pieza pequeña']}
+    ],
+    bookingLabel: 'Apartar fecha', cartEnabled: true, bookingEnabled: true,
+    aboutTitle: 'Primero el dibujo, después la aguja.',
+    aboutText: 'Cada artista atiende en su propia estación. Escoges con quién quieres hablar, ves las horas libres y dejas la fecha apartada.',
+    trust: ['Solo mayores de 18 años', 'Material de un solo uso']
+  },
+  {
+    slug: 'fuerza-local', category: 'Gym', name: 'Fuerza Local', shortName: 'FUERZA',
+    kicker: 'GIMNASIO · BAYAMÓN', headline: 'Ven como estés.',
+    description: 'Entra por un día, quédate un mes o entrena con alguien que te guíe.',
+    heroImage: pexels(7697768), gallery: [pexels(6922170), pexels(35306856), pexels(3757943)],
+    location: 'Bayamón, Puerto Rico', phone: '(787) 555-0152', hours: 'Lun–Sáb · 5 AM–9 PM',
+    accent: '#B8290B', accent2: '#A3B15A', dark: '#1C2113', cream: '#F5F7E9',
+    features: ['Pases', 'Clases', 'Entrenamiento personal', 'Tienda'],
+    items: [
+      {id:'gym-1',type:'product',name:'Pase de un día',price:12,description:'Acceso a pesas, máquinas y duchas por un día.',image:pexels(4464720)},
+      {id:'gym-2',type:'product',name:'Un mes de acceso',price:45,description:'Entrada durante 30 días. No se renueva sola.',image:pexels(32610334)},
+      {id:'gym-3',type:'service',name:'Clase en grupo',price:15,description:'Cincuenta minutos de trabajo guiado en grupo.',image:pexels(3775566),appointment:true,duration:50,employees:['Yadira']},
+      {id:'gym-4',type:'service',name:'Entrenamiento personal',price:40,description:'Una hora con un plan hecho para tu meta.',image:pexels(4853661),appointment:true,duration:60,deposit:10,employees:['Damián','Yadira']},
+      {id:'gym-5',type:'product',name:'Botella reusable',price:16,description:'Botella con tapa para llevar a cada entrenamiento.',image:pexels(8032758)}
+    ],
+    employees: [
+      {id:'damian',name:'Damián Cordero',photoUrl:'/images/team-demo/m5.webp',role:'Entrenador de fuerza',initials:'DC',services:['Entrenamiento personal']},
+      {id:'yadira',name:'Yadira Colón',photoUrl:'/images/team-demo/w5.webp',role:'Clases y movilidad',initials:'YC',services:['Clase en grupo','Entrenamiento personal']}
+    ],
+    bookingLabel: 'Reservar clase', cartEnabled: true, bookingEnabled: true,
+    aboutTitle: 'Empezar es lo más difícil. Te ayudamos.',
+    aboutText: 'Te enseñamos el lugar, las máquinas y una rutina sencilla. Después decides si vienes por tu cuenta, a las clases o con entrenador.',
+    trust: ['Sin contrato', 'Duchas y lockers']
+  },
+  {
+    slug: 'patitas-club', category: 'Pet Care', name: 'Patitas Club', shortName: 'PATITAS',
+    kicker: 'CUIDO DE MASCOTAS · CAGUAS', headline: 'Su lugar favorito después de tu casa.',
+    description: 'Baño, paseos, cuido de día y comida para tu mascota.',
+    heroImage: pexels(6131155), gallery: [pexels(485294), pexels(7210716), pexels(16024344)],
+    location: 'Caguas, Puerto Rico', phone: '(787) 555-0153', hours: 'Lun–Sáb · 8 AM–6 PM',
+    accent: '#0B6480', accent2: '#FFC4DA', dark: '#4A1434', cream: '#FFF4F8',
+    features: ['Grooming', 'Paseos', 'Cuido de día', 'Comida'],
+    items: [
+      {id:'pet-1',type:'service',name:'Baño y recorte',price:45,displayPrice:'Desde $45',description:'Baño tibio, secado, recorte y limpieza de oídos.',image:pexels(6131158),appointment:true,duration:90,deposit:10,employees:['Lía','Gael']},
+      {id:'pet-2',type:'service',name:'Paseo de una hora',price:20,description:'Recogido en tu casa, paseo y agua fresca.',image:pexels(19175821),appointment:true,duration:60,employees:['Gael']},
+      {id:'pet-3',type:'service',name:'Cuido de un día',price:30,description:'Patio, juegos y descanso mientras trabajas.',image:pexels(11512309),appointment:true,duration:480,deposit:10,employees:['Lía','Gael']},
+      {id:'pet-4',type:'product',name:'Comida seca',price:28,description:'Bolsa de alimento seco para perros adultos.',image:pexels(4432260)}
+    ],
+    employees: [
+      {id:'lia',name:'Lía Montes',photoUrl:'/images/team-demo/w7.webp',role:'Groomer',initials:'LM',services:['Baño y recorte','Cuido de un día']},
+      {id:'gael',name:'Gael Ortiz',photoUrl:'/images/team-demo/m7.webp',role:'Paseos y cuido',initials:'GO',services:['Baño y recorte','Paseo de una hora','Cuido de un día']}
+    ],
+    bookingLabel: 'Reservar visita', cartEnabled: true, bookingEnabled: true,
+    aboutTitle: 'Lo tratamos por su nombre.',
+    aboutText: 'Antes de la primera visita te preguntamos qué come, qué le asusta y cómo le gusta jugar. Así llega a un lugar que ya lo conoce.',
+    trust: ['Vacunas al día para entrar', 'Visita de prueba']
   }
 ]
 
@@ -644,13 +714,13 @@ export type TemplateGroup = {
 
 export const templateGroups: TemplateGroup[] = [
   {id:'food-hospitality',nameEs:'Comida y Hospitalidad',nameEn:'Food & Hospitality',categories:['Restaurant','Food Truck','Catering','Bartending']},
-  {id:'beauty-wellness',nameEs:'Belleza y Bienestar',nameEn:'Beauty & Wellness',categories:['Barber','Beauty','Cosmetology','Wellness']},
+  {id:'beauty-wellness',nameEs:'Belleza y Bienestar',nameEn:'Beauty & Wellness',categories:['Barber','Beauty','Cosmetology','Wellness','Tattoo','Gym']},
   {id:'automotive',nameEs:'Automotriz',nameEn:'Automotive',categories:['Car Wash','Auto Repair','Auto Body']},
   {id:'home-property',nameEs:'Hogar y Propiedad',nameEn:'Home & Property Services',categories:['Landscaping','Construction','House Cleaning','Roof Sealing','Plumbing','Electrician']},
   {id:'events-entertainment',nameEs:'Eventos y Entretenimiento',nameEn:'Events & Entertainment',categories:['Music Artist','DJ Services']},
   {id:'professional',nameEs:'Servicios Profesionales',nameEn:'Professional Services',categories:['Professional Services','Real Estate']},
   {id:'retail-creative',nameEs:'Retail y Creativo',nameEn:'Retail & Creative',categories:['Retail','Other']},
-  {id:'care',nameEs:'Servicios de Cuido',nameEn:'Care Services',categories:['Care Services']},
+  {id:'care',nameEs:'Servicios de Cuido',nameEn:'Care Services',categories:['Care Services','Pet Care']},
 ]
 
 export const templateGroupForCategory = (category: string) =>

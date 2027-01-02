@@ -19,7 +19,7 @@ export function discoverableSite(site){
 }
 function categoryFor(site){
  const value=fold(site.business?.category);
- for(const [id,pattern] of [['barberias',/barber/],['belleza',/beauty|salon|belleza|cosmet/],['comida',/restaurant|food|comida|cafe|cater|bartend/],['tiendas',/retail|shop|store|tienda/],['bienestar',/health|wellness|salud|bienestar|fitness/],['talleres',/auto|carwash|mecan|taller/],['mascotas',/pet|mascot/]])if(pattern.test(value))return id;
+ for(const [id,pattern] of [['barberias',/barber/],['belleza',/beauty|salon|belleza|cosmet|tattoo|tatuaj/],['comida',/restaurant|food|comida|cafe|cater|bartend/],['tiendas',/retail|shop|store|tienda/],['bienestar',/health|wellness|salud|bienestar|fitness|gym|gimnas/],['talleres',/auto|carwash|mecan|taller/],['mascotas',/pet|mascot/]])if(pattern.test(value))return id;
  return 'servicios';
 }
 function addressTowns(address){

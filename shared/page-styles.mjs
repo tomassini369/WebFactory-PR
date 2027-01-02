@@ -8,7 +8,7 @@ const building=['solid-build-construction'],roofing=['sealpro-roofing'],electric
 const cleaning=['fresh-home-cleaning'],yards=['verde-vivo-landscaping'],carwash=['aqua-shine-carwash'];
 const garage=['motorlab-garage'],bodyshop=['precision-auto-body'],family=['manos-de-confianza-care'];
 const shops=['luna-market'],advice=['summit-advisory'],realty=['isla-living'];
-const makers=['atelier-nueve'],bars=['pour-house-bartending'],catering=['mesa-boricua-catering'],trucks=['sazon-en-ruedas'];
+const makers=['atelier-nueve'],bars=['pour-house-bartending'],catering=['mesa-boricua-catering'],trucks=['sazon-en-ruedas'],tattoos=['tinta-norte'],gyms=['fuerza-local'],pets=['patitas-club'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -131,8 +131,23 @@ export const pageStyles=Object.freeze([
   style('pincho',trucks,'Pinchos y frituras','Skewers and fritters',41504348,'#04202f','#8f1d0c','#d8f2ff'),
   style('marquesina',trucks,'Truck de lujo','Luxury truck',10296239,'#22240f','#e8c87a','#31341a'),
   style('ruta',trucks,'Truck moderno','Modern truck',6546181,'#31101f','#0a3f9e','#ffe9dd'),
+  style('flash',tattoos,'Tatuaje tradicional','Traditional tattoo',2183132,'#1f3b2d','#a3121c','#f2c463'),
+  style('trazo',tattoos,'Línea fina','Fine line',19596896,'#2a1c4a','#b01650','#e7dff7'),
+  style('ola',tattoos,'Tatuaje japonés','Japanese tattoo',2134085,'#14496b','#ffb84a','#0f3b58'),
+  style('relicario',tattoos,'Tatuaje de lujo','Luxury tattoo',7005799,'#3a0f1c','#eeb9a4','#4b1827'),
+  style('calco',tattoos,'Tatuaje moderno','Modern tattoo',40444249,'#22243a','#c4002f','#d3d8e9'),
+  style('discos',gyms,'Pesas','Weight training',13197535,'#1c2113','#b8290b','#c3cf82'),
+  style('asalto',gyms,'Boxeo','Boxing',17279413,'#7c1526','#ffcb2e','#66101e'),
+  style('cinta',gyms,'Clases y baile','Classes and dance',7927943,'#3a0c4e','#4a17b8','#ffb5a4'),
+  style('sauna',gyms,'Club de lujo','Luxury club',36833355,'#5a3520','#1d5138','#eaefe5'),
+  style('carril',gyms,'Gimnasio moderno','Modern gym',8820689,'#16335c','#cf350d','#ffffff'),
+  style('lazo',pets,'Grooming','Grooming',3299900,'#6a1440','#0b6480','#ffe0ec'),
+  style('correa',pets,'Paseos','Dog walking',40522715,'#0f3319','#b3230f','#93d79e'),
+  style('gatera',pets,'Solo gatos','Cats only',3389528,'#1f58c4','#ffd046','#1a4cac'),
+  style('corona',pets,'Mascotas de lujo','Luxury pet care',14653221,'#2d3352','#f4c4d6','#3a4167'),
+  style('huella',pets,'Cuido moderno','Modern pet care',14730846,'#0c3f2c','#c81e5f','#defae7'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave','atelier-nueve':'mecha','pour-house-bartending':'coctelera','mesa-boricua-catering':'caldero','sazon-en-ruedas':'papel'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave','atelier-nueve':'mecha','pour-house-bartending':'coctelera','mesa-boricua-catering':'caldero','sazon-en-ruedas':'papel','tinta-norte':'flash','fuerza-local':'discos','patitas-club':'lazo'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 /** Styles of places that serve food: the cover takes orders, also from the table whose QR was scanned. */

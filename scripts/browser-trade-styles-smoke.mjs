@@ -17,7 +17,7 @@ const open=async(width,address,options={})=>{
  page.on('pageerror',error=>errors.push(error.message))
  await page.goto(base+address);return {page,errors,close:()=>context.close()}
 }
-const food=['brisa-cocina','mesa-viva','sazon-en-ruedas'],shops=['luna-market'],studios=['atelier-nueve']
+const food=['brisa-cocina','mesa-viva','sazon-en-ruedas'],shops=['luna-market'],studios=['atelier-nueve','fuerza-local']
 const check=async(style,slug,width)=>{
  const where=style.id+' on '+slug+' '+width,{page,errors,close}=await open(width,slug+'?estilo='+style.id)
  const readable=async(root,what)=>assert.deepEqual(await page.evaluate(weakText,root),[],where+' '+what+' is easy to read')
