@@ -244,3 +244,47 @@ test('directory exposes map points only for explicit public business locations',
  const viewport=directoryEntry(site({business:{name:'Test',locations:[{address:'San Juan',mapsUrl:'https://www.google.com/maps/@18.45,-66.1,15z'}]}}));
  assert.equal(viewport.locations[0].point,undefined);
 });
+
+import {normalizeClientSection} from '../functions/client-admin.mjs'
+import {publicClientSite} from './client-store.mjs'
+import {sanitizeBuilderRequest} from './builder-request.mjs'
+import {sanitizeFactoryProposal} from '../functions/builder-ai.mjs'
+test('mobile coverage protects stored storefronts through unrelated edits and restores them for hybrid service',()=>{
+ const s=site()
+ s.business.address='PRIVATE STREET'
+ s.business.locations[0].address='PRIVATE STREET'
+ s.business=normalizeClientSection(s,'business',{serviceMode:'mobile',serviceMunicipalities:['Ponce','Ponce']})
+ s.business=normalizeClientSection(s,'business',{phone:'7875550100'})
+ assert.deepEqual(directoryEntry(s).serviceMunicipalities,['Ponce'])
+ assert.deepEqual(directoryEntry(s).locations,[])
+ assert.doesNotMatch(JSON.stringify(publicClientSite(s)),/PRIVATE STREET|maps\.google/)
+ s.business=normalizeClientSection(s,'business',{serviceMode:'hybrid'})
+ assert.equal(directoryEntry(s).locations[0].address,'PRIVATE STREET')
+})
+test('online coverage, explicit clearing and invalid selections',()=>{
+ const update=value=>normalizeClientSection(site(),'business',value)
+ assert.equal(update({serviceMode:'online',internationalService:true}).serviceMunicipalities.length,78)
+ assert.deepEqual(update({serviceMode:'local',serviceMunicipalities:['Ponce']}).serviceMunicipalities,[])
+ for(const mode of ['mobile','online','hybrid','other'])assert.throws(()=>update({serviceMode:mode,serviceMunicipalities:[]}),{status:400})
+ assert.throws(()=>update({serviceMode:'mobile',serviceMunicipalities:['Other']}),{status:400})
+})
+test('builder and partial Factory proposals retain mobile coverage',()=>{
+ const business={name:'Test',contactName:'Owner',email:'qa@example.invalid',serviceMode:'mobile',serviceMunicipalities:['Ponce']}
+ const result=sanitizeBuilderRequest({draftId:'a'.repeat(22),orderData:{business,payments:{methods:{inPerson:true}}}})
+ assert.equal(result.business.serviceMode,'mobile')
+ assert.deepEqual(sanitizeFactoryProposal({business},{partial:true}).business.serviceMunicipalities,['Ponce'])
+})
+
+test('a business pin reaches the public page and the directory, never a hidden address',()=>{
+ const pin={lat:18.47,lng:-66.72},base={...site(),features:{maps:true}};
+ const save=(value,current=base)=>({...current,business:normalizeClientSection(current,'business',value)});
+ let shop=save({address:'Arecibo, PR',mapsUrl:'https://maps.google.com/?q=18.2,-65.4',point:pin,locations:[{id:'a',name:'Main',address:'Arecibo, PR',mapsUrl:'',point:pin},{id:'b',name:'Other',address:'Arecibo, PR',mapsUrl:'',point:{lat:40,lng:-74}}]});
+ assert.deepEqual(publicClientSite(shop).business.point,pin);
+ assert.deepEqual(directoryEntry(shop).locations.map(l=>l.point),[pin,undefined]);
+ // A partial edit leaves the pin; null removes it.
+ assert.deepEqual(save({phone:'787-555-0100'},shop).business.point,pin);
+ assert.equal(publicClientSite(save({point:null},shop)).business.point,undefined);
+ assert.deepEqual(directoryEntry(save({locations:[],address:'',mapsUrl:''},shop)).locations[0].point,pin);
+ shop=save({serviceMode:'mobile',serviceMunicipalities:['Ponce']},shop);
+ assert.doesNotMatch(JSON.stringify(publicClientSite(shop)),/18\.47/);
+});

@@ -7,7 +7,7 @@ const engine = process.env.QA_ENGINE === 'webkit' ? webkit : chromium
 const browser = await engine.launch()
 const origin = process.env.QA_ORIGIN || 'http://localhost:4173'
 try {
-  for (const path of ['/templates/northline-barber', '/builder?template=northline-barber']) {
+  for (const path of ['/templates/northline-barber?estilo=clasico', '/builder?template=northline-barber&estilo=clasico']) {
     const page = await browser.newPage({viewport:{width:390,height:844}, reducedMotion:'no-preference'})
     if(path.startsWith('/builder'))await installFactoryFixture(page,()=>({reply:'Barber fixture ready.',business:fixtureBusiness('Barber fixture','Barber'),features:{bookings:true},catalog:[{type:'service',nameEn:'Haircut',nameEs:'Corte',descriptionEn:'Fixture service',descriptionEs:'Servicio de prueba',price:20,requiresAppointment:true,duration:30}]}))
     await page.goto(origin+path, {waitUntil:'domcontentloaded'})

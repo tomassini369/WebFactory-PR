@@ -8,7 +8,9 @@ export function navigatePortal(href:string) {
   else window.location.assign(href)
 }
 
-const supportedPath=(path:string)=>/^\/(?:crear\/?|cuenta\/?|client-admin\/?|webfactory-admin\/?|templates(?:\/[a-z0-9-]+)?\/?)?$/.test(path)
+// Commercial landing uses a dedicated document for its supplied film, shaders and
+// scroll engine. Native navigation tears down those assets before entering the SPA.
+const supportedPath=(path:string)=>/^\/(?:cuenta\/?|client-admin\/?|webfactory-admin\/?|templates(?:\/[a-z0-9-]+)?\/?)?$/.test(path)
 export function usePortalNavigation() {
   const [pathname,setPathname]=useState(window.location.pathname)
   const [pending,startTransition]=useTransition()

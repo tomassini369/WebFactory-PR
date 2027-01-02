@@ -1,6 +1,7 @@
 import {experienceReviews} from '../lib/experience-reviews.mjs';
 import crypto from 'node:crypto';
-import {assertSameOrigin,requireMarketplaceUser,requirePlatformAdmin,requireSiteAccess,errorResponse} from '../lib/client-auth.mjs';
+import {assertSameOrigin,requireMarketplaceUser,requirePlatformStaff,requireSiteAccess,errorResponse} from '../lib/client-auth.mjs';
+import {recordPlatformAction} from '../lib/platform-staff.mjs';
 import {readAuthPayload,authJson} from '../lib/auth-gateway.mjs';
 import {clientCommerceStore,clientSiteStore,getClientSite,getClientSiteBySlug} from '../lib/client-store.mjs';
 import {consumerKey,publicConsumer,discoverableSite} from '../lib/marketplace.mjs';
@@ -10,7 +11,7 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const reviewKey=(slug,id)=>`marketplace-reviews/${slug}/${hash(slug+':'+id)}.json`;
 const projection=r=>({id:r.id,kind:r.kind,reply:r.reply,alias:r.alias,rating:r.rating,text:r.text,updatedAt:r.updatedAt,revision:r.revision,helpfulCount:Array.isArray(r.helpful)?r.helpful.length:0});
 const reasons=['privacy','spam','conflict','threat','irrelevant','experience_unsubstantiated'];
-export function createReviewsHandler({store=clientCommerceStore,profiles=clientSiteStore,user=requireMarketplaceUser,admin=requirePlatformAdmin,site=getClientSiteBySlug,clock=Date.now}={}){return async req=>{try{
+export function createReviewsHandler({store=clientCommerceStore,profiles=clientSiteStore,user=requireMarketplaceUser,admin=()=>requirePlatformStaff('moderation'),site=getClientSiteBySlug,clock=Date.now}={}){return async req=>{try{
  if(!['GET','POST'].includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});
  assertSameOrigin(req);const url=new URL(req.url),input=req.method==='POST'?await readAuthPayload(req):Object.fromEntries(url.searchParams);
  if(['experiences','owner'].includes(input.scope))return authJson({ok:true,...await experienceReviews({input,method:req.method,db:store(),profiles:profiles(),user,getSite:getClientSite,owner:requireSiteAccess})});
@@ -42,7 +43,9 @@ export function createReviewsHandler({store=clientCommerceStore,profiles=clientS
   const actor=await admin();if(input.reviewed!==true||!['publish','reject'].includes(input.decision)||input.decision==='reject'&&!reasons.includes(input.reason))throw fail('A neutral moderation decision is required.');
   if(typeof input.id!=='string'||!/^[a-f0-9]{64}$/.test(input.id))throw fail('Invalid reference.');
   const key=`marketplace-reviews/${input.slug}/${input.id}.json`,saved=await db.getWithMetadata(key,{type:'json'});if(!saved?.data||saved.data.slug!==input.slug)throw fail('Review unavailable.',404);if(saved.data.status==='withdrawn')throw fail('Withdrawn review.',409);if(input.decision==='publish'&&saved.data.status!=='published'&&!['booking','order'].includes(saved.data.kind))throw fail('A verified transaction is required to publish.',409);
-  return await save(key,saved,{...saved.data,status:input.decision==='publish'?'published':'rejected',reason:input.decision==='publish'?'compliant':input.reason,history:[...(saved.data.history||[]),{at:clock(),actor:actor.id,decision:input.decision,reason:input.decision==='publish'?'compliant':input.reason}]},input.revision);
+  const response=await save(key,saved,{...saved.data,status:input.decision==='publish'?'published':'rejected',reason:input.decision==='publish'?'compliant':input.reason,history:[...(saved.data.history||[]),{at:clock(),actor:actor.id,decision:input.decision,reason:input.decision==='publish'?'compliant':input.reason}]},input.revision);
+  await recordPlatformAction(actor,input.decision==='publish'?'review.publish':'review.reject',business.business?.name||input.slug);
+  return response;
  }
  const actor=await user();if(!actor.confirmedAt)throw fail('Confirm your email.',403);const profile=await profileStore.get(consumerKey(actor.id),{type:'json'}),eligible=publicConsumer(profile,actor);if(eligible.needsAcceptance||eligible.restricted)throw fail('Consumer eligibility and policy acceptance required.',403);
  if(input.action==='helpful'){

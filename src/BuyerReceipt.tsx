@@ -9,12 +9,13 @@ export function demoReceipt(businessName: string, items: NonNullable<ReceiptReco
   return { receiptId: id, transactionId: id, createdAt: new Date().toISOString(), paymentStatus: 'demo', total, subtotal: total, tax: 0, discounts: 0, tip: 0, paymentMethod, customer, items, businessName, logoUrl, demo: true }
 }
 
-export default function BuyerReceipt({ receipt, lang, timeZone, colors, onClose }: { receipt: ReceiptRecord; lang: 'es' | 'en'; timeZone?: string; colors?: ReceiptColors; onClose: () => void }) {
+export default function BuyerReceipt({ receipt, lang, timeZone, colors, trackingUrl, onClose }: { receipt: ReceiptRecord; lang: 'es' | 'en'; timeZone?: string; colors?: ReceiptColors; trackingUrl?: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const es = lang === 'es'
   useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close() }, [])
   return <dialog ref={dialog} className="wf-buyer-receipt" aria-label={es ? 'Recibo de compra' : 'Purchase receipt'} onClose={()=>{if(!dialog.current?.open)onClose()}}>
     <header><div><small>{receipt.demo ? (es ? 'DEMOSTRACIÓN · SIN COBROS NI EMAILS' : 'DEMO · NO CHARGES OR EMAILS') : (['paid','paid_in_person'].includes(receipt.paymentStatus) ? (es ? 'PAGO CONFIRMADO' : 'PAYMENT CONFIRMED') : (es ? 'RECIBO DE COMPRA' : 'PURCHASE RECEIPT'))}</small><h2>{receipt.businessName || (es ? 'Tu recibo' : 'Your receipt')}</h2></div><button autoFocus type="button" onClick={() => dialog.current?.close()} aria-label={es ? 'Cerrar recibo' : 'Close receipt'}>×</button></header>
+    {trackingUrl && <a className="wf-buyer-receipt-track" href={trackingUrl}>{es ? 'Ver mi pedido' : 'See my order'}</a>}
     <div className="wf-buyer-receipt-animation"><ReceiptPaper receipt={receipt} lang={lang} timeZone={timeZone} colors={colors}/></div>
   </dialog>
 }

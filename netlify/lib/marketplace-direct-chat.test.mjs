@@ -4,7 +4,7 @@ import {createMessagesHandler} from '../functions/marketplace-messages.mjs'
 import {CONSUMER_POLICY_VERSION} from './consumer-policy.mjs'
 import {consumerKey} from './marketplace.mjs'
 function setup(){
- const site={siteId:'shop',slug:'demo',status:'active',servicePlan:{subscriptionStatus:'active'}}
+ const site={siteId:'shop',slug:'demo',business:{name:'Demo Barber'},status:'active',servicePlan:{subscriptionStatus:'active'}}
  const customer={siteId:'shop',customerId:'cust-1',email:'customer@example.invalid'}
  const user={id:'abc',email:customer.email,confirmedAt:'2026-01-01'}
  const profile={name:'QA',status:'active',consent:{version:CONSUMER_POLICY_VERSION}}
@@ -29,6 +29,9 @@ test('owner can initiate a single chat without customer action',async()=>{
  assert.equal(alerts.length,1)
  const inbox=await handler(new Request('https://example.invalid/messages?slug=demo')).then(r=>r.json())
  assert.equal(inbox.messages[0].text,'Hola')
+ assert.equal(inbox.contact,'Demo Barber')
+ const own=await handler(new Request('https://example.invalid/messages?scope=owner&siteId=shop&id='+id)).then(r=>r.json())
+ assert.equal(own.contact,'QA')
 })
 test('no direct thread for other businesses, unverified users or inactive profiles',async()=>{
  const {post,customer,user,profile,records}=setup()
@@ -39,4 +42,22 @@ test('no direct thread for other businesses, unverified users or inactive profil
  user.confirmedAt='2026-01-01';profile.status='deleted'
  assert.equal((await post()).available,false)
  assert.equal(records.size,0)
+})
+
+test('each side sees how far the other one has read',async()=>{
+ const {post,handler}=setup()
+ const {id}=await post()
+ const consumer=body=>handler(body?new Request('https://example.invalid/messages',{method:'POST',headers:{'content-type':'application/json',origin:'https://example.invalid'},body:JSON.stringify({slug:'demo',...body})}):new Request('https://example.invalid/messages?slug=demo')).then(r=>r.json())
+ const owner=()=>handler(new Request('https://example.invalid/messages?scope=owner&siteId=shop&id='+id)).then(r=>r.json())
+ await post({id,action:'send',text:'Hola',messageId:'abcd1234-1234-4123-8123-000000000000'})
+ const first=(await owner()).messages[0].sent
+ assert.equal((await owner()).readThrough,0,'Sending does not mark a message as read')
+ assert.equal((await consumer({action:'read',through:first})).ok,true)
+ assert.equal((await owner()).readThrough,first)
+ assert.equal((await consumer()).readThrough,0,'Your own reading is not shown to you as theirs')
+ await consumer({action:'send',text:'Gracias',messageId:'abcd1234-1234-4123-8123-000000000001'})
+ const second=(await consumer()).messages[1].sent
+ await post({id,action:'read',through:second})
+ assert.equal((await consumer()).readThrough,second)
+ assert.equal((await owner()).readThrough,first)
 })

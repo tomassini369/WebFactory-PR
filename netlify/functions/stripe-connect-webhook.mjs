@@ -1,3 +1,6 @@
+import {noteFailure} from '../lib/error-alerts.mjs';
+import {goesToKitchen} from '../../shared/tables.mjs';
+import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {applyBookingBalance} from '../lib/kiosk-bookings.mjs';
 import { releaseInventory } from '../lib/inventory-reservations.mjs';
 import { findStockReservation } from '../lib/inventory-archive.mjs';
@@ -80,7 +83,8 @@ export async function finalizeStripeCheckout({session = {}, account, created, co
     const paidAt = new Date(Number(created || Date.now() / 1000) * 1000).toISOString();
     const foodBusiness = /restaurant|food|catering|bakery|cafe|coffee|comida|alimento|panader|cafeter|restaurante/i.test(`${site.business?.category || ""} ${site.business?.name || ""}`);
     record = { ...record, inventoryProtocol:1, paymentStatus: "paid", status: "confirmed", stripePaymentIntentId: session.payment_intent || "", paidAt, updatedAt: paidAt,
-      ...(record.kind === "order" && record.source !== "booking_balance" && foodBusiness ? { kitchenStatus: "received", queueNumber: `Q${Date.parse(paidAt)}` } : {}) };
+      ...(record.kind === "order" && record.source !== "booking_balance" && goesToKitchen(foodBusiness, record) ? { kitchenStatus: "received", queueNumber: `Q${Date.parse(paidAt)}` } : {}) };
+      record=routeKitchenTicket(site,record);
     await clientCommerceStore().setJSON(key, record);
   }
 
@@ -187,11 +191,13 @@ export default async (req) => {
       const transactionKey=commerceKey(siteId,'transactions',transactionId);
       const record=await clientCommerceStore().get(transactionKey,{type:'json'});
       if(!record||record.stripeAccountId!==event.account||(record.stripeSessionId&&record.stripeSessionId!==object.id)||typeof object.id!=='string'||Number(object.amount_total)!==Number(record.stripeCents ?? record.amountTotal)||object.status!=='expired'||object.payment_status!=='unpaid')throw new Error('Expiration does not match the checkout.');
-      if(record.inventoryReservationRequired&&record.paymentStatus==='pending'){
-        await releaseInventory(siteId,transactionId);
+      // A coupon or points wait for this answer even when no stock was held.
+      if(record.paymentStatus==='pending'&&(record.inventoryReservationRequired||record.couponCode||record.pointsUsed)){
+        if(record.inventoryReservationRequired)await releaseInventory(siteId,transactionId);
         const expired={...record,stripeSessionId:object.id,paymentStatus:'expired',status:'expired',updatedAt:new Date().toISOString()};
         await clientCommerceStore().setJSON(transactionKey,expired);
-        await clientCommerceStore().setJSON(commerceKey(siteId,'orders',transactionId),expired);
+        if(record.kind==='order')await clientCommerceStore().setJSON(commerceKey(siteId,'orders',transactionId),expired);
+        else if(record.holdId)await clientCommerceStore().delete(commerceKey(siteId,'holds',record.holdId));
       }
       await clientEventStore().setJSON(key,{completed:true,type:event.type,updatedAt:new Date().toISOString()});
       return Response.json({received:true});
@@ -219,7 +225,7 @@ export default async (req) => {
     return Response.json({ received: true, transactionId: result.record.transactionId, pending: result.pending });
     });
   } catch (error) {
-    if (error?.status !== 409) console.error("stripe-connect-webhook", {status:Number(error?.status)||500});
+    if (error?.status !== 409) { console.error("stripe-connect-webhook", {status:Number(error?.status)||500}); noteFailure(500); }
     return Response.json({ received: false, message: "Webhook processing failed. Retry this event." }, { status: error?.status === 409 ? 409 : 500 });
   }
 };

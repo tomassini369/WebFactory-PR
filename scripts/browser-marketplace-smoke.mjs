@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import assert from 'node:assert/strict'
 import {membershipIds,membershipPlans} from '../shared/membership-plans.mjs'
@@ -11,6 +12,11 @@ const browser=await(engine==='webkit'?webkit:chromium).launch(engine==='webkit'?
 const widths=(process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').map(Number)
 const artifact='/tmp/webfactory-marketplace-qa';await mkdir(artifact,{recursive:true})
 const noOverflow=async page=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Marketplace has horizontal page overflow')
+// Phones go home from the bottom bar; wide screens keep the arrow of the header.
+// Explore keeps every selector behind the Filters button.
+const inFilters=async(page,choose)=>{const box=page.locator('.mk-more-filters');if(await box.getAttribute('open')===null)await box.locator('summary').click();await choose(page.locator('.mk-filter-panel'));await page.keyboard.press('Escape');await page.locator('.mk-filter-panel').waitFor({state:'hidden'})}
+const chooseTown=(page,value)=>inFilters(page,panel=>panel.locator('select[name=municipio]').selectOption(value))
+const goBackHome=(page,width)=>page.locator(width<768?'.mk-bottom-nav a[href="#marketplace-content"]':'.mk-explore-back').click()
 async function checkDiscoveryFocus(page){
  const query=page.locator('.mk-discovery-form input[type=search]')
  await query.evaluate(el=>el.blur())
@@ -100,6 +106,7 @@ try{
    const listCard=page.locator('.wf-explore-card').filter({hasText:'QA point'})
    await listCard.getByRole('button').click()
    const branch=page.locator('.wf-directions-sheet:modal .wf-sheet-branch select')
+   const [sheetColor,pageColor]=await page.evaluate(selector=>{const sheet=document.querySelector(selector),probe=document.createElement('i');probe.style.backgroundColor='var(--mk-surface)';sheet.closest('.mk-root').append(probe);const expected=getComputedStyle(probe).backgroundColor;probe.remove();return [getComputedStyle(sheet).backgroundColor,expected]},'.wf-directions-sheet:modal');assert.equal(sheetColor,pageColor,'The sheet follows the '+theme+' colors of the page')
    const branchProviders=page.locator('.wf-directions-sheet:modal .wf-sheet-providers a')
    assert.equal(await branchProviders.count(),0,'Multiple branches require explicit selection')
    const iconTiles=page.locator('.wf-directions-sheet:modal .wf-provider-icon')
@@ -169,8 +176,17 @@ try{
      assert(attrib&&attrib.x>=bounds.x-1&&attrib.x+attrib.width<=bounds.x+bounds.width+1&&attrib.y+attrib.height<=bounds.y+bounds.height+1,'Attribution stays inside the canvas')
     }
     await checkMapEdges()
+    assert.equal(await map.locator('.wf-map-selected').count(),0,'The map keeps the whole space until a place is touched')
+    for(const control of await map.locator('.wf-map-tools button,.maplibregl-ctrl-group button').all()){const b=await control.boundingBox();assert(b.width>=44&&b.width<=48&&b.height>=44&&b.height<=48,'Small map controls that are still easy to touch')}
+    {const area=await box.boundingBox();assert(area.height>=844-160,'The map fills the space between the search and the bar '+area.height)}
+    await pin.click();await map.locator('.wf-map-selected').waitFor()
     const inlineCard=await map.locator('.wf-map-selected').boundingBox(),viewport=await page.evaluate(()=>innerHeight)
     assert(inlineCard.y+inlineCard.height<=viewport+1,'The selected card is fully visible without document scrolling')
+    await page.waitForFunction(()=>{const c=document.querySelector('.wf-map-floating')?.getBoundingClientRect(),p=document.querySelector('.wf-directory-pin[aria-label*="QA fullscreen selection"]')?.getBoundingClientRect(),m=document.querySelector('.wf-directory-map-box')?.getBoundingClientRect();return c&&p&&m&&c.bottom<=p.top+1&&p.top-c.bottom<20&&Math.abs(c.x+c.width/2-p.x-p.width/2)<3&&c.top>=m.top&&c.left>=m.left&&c.right<=m.right&&p.bottom<=m.bottom},null,{timeout:10000})
+    {const c=await map.locator('.wf-map-floating').boundingBox();for(const control of await map.locator('.wf-map-tools button,.maplibregl-ctrl-group button').all()){const b=await control.boundingBox();assert(b.x>=c.x+c.width||b.y>=c.y+c.height||b.y+b.height<=c.y,'The floating card never covers a map control')}}
+    await map.locator('.wf-map-card-close').click();await map.locator('.wf-map-selected').waitFor({state:'detached'});assert(await pin.evaluate(el=>el===document.activeElement),'Closing the card returns to its pin')
+    await pin.press('Enter');await map.locator('.wf-map-selected').waitFor();await map.locator('.wf-map-selected').press('Escape');await map.locator('.wf-map-selected').waitFor({state:'detached'})
+    await pin.click();await map.locator('.wf-map-selected').waitFor()
     assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'Map and card occupy one viewport')
     assert.equal(await box.locator('.maplibregl-ctrl-attrib').count(),1,'A single native attribution control')
     const canvas=await box.locator('canvas.maplibregl-canvas').elementHandle()
@@ -206,7 +222,7 @@ try{
    const gpsRequests=[];page.on('request',request=>gpsRequests.push(request.url()))
    await page.goto(origin+'/#explorar');await switcher.waitFor()
    assert.equal(await page.evaluate(()=>window.qaGPSCalls),0,'No location request on load')
-   await page.locator('select[name=municipio]').selectOption('__nearby')
+   await chooseTown(page,'__nearby')
    const radius=page.locator('.mk-nearby-controls input[type=range]');await radius.waitFor();assert.equal(await radius.getAttribute('aria-valuetext'),'5 mi');await page.locator('.mk-header[aria-busy=false]').waitFor();assert.equal(await radius.getAttribute('aria-valuetext'),'5 mi','Anonymous session resolution retains GPS')
    await page.locator('.wf-explore-card').filter({hasText:'QA point'}).waitFor()
    assert.equal(await page.locator('.wf-explore-card').count(),1,'5 miles excludes distant and address-only listings')
@@ -215,11 +231,11 @@ try{
    assert.deepEqual(await page.evaluate(()=>window.qaGPSOptions),{enableHighAccuracy:true,maximumAge:0,timeout:15000},'Request a fresh high-accuracy fix with a bounded timeout')
    assert(!page.url().includes('18.4500123')&&!gpsRequests.some(url=>url.includes('18.4500123')||url.includes('-66.1000123')),'Visitor coordinates never appear in requests or URL')
    await mapLabel.click();await map.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor({state:'attached'});assert.equal(await radius.getAttribute('aria-valuetext'),'25 mi','GPS radius persists in map view');await listLabel.click();assert.equal(await radius.getAttribute('aria-valuetext'),'25 mi','GPS radius persists after returning to list')
-   await page.locator('select[name=municipio]').selectOption('Ponce');assert.equal(await radius.count(),0,'Manual municipality disables nearby filtering')
-   await page.evaluate(()=>{window.qaGPSDenied=true});await page.locator('select[name=municipio]').selectOption('__nearby');await page.locator('.mk-nearby-controls [role=status]').filter({hasText:/GPS no autorizado|GPS denied/}).waitFor();assert.equal(await radius.count(),0,'Denied GPS leaves ordinary search usable')
+   await chooseTown(page,'Ponce');assert.equal(await radius.count(),0,'Manual municipality disables nearby filtering')
+   await page.evaluate(()=>{window.qaGPSDenied=true});await chooseTown(page,'__nearby');await page.locator('.mk-nearby-controls [role=status]').filter({hasText:/GPS no autorizado|GPS denied/}).waitFor();assert.equal(await radius.count(),0,'Denied GPS leaves ordinary search usable')
    assert.equal(await page.evaluate(()=>window.qaGPSCalls),2);await noOverflow(page)
    // Map button uses the same GPS filter and replaces a manually selected town, without a second watcher.
-   await page.locator('select[name=municipio]').selectOption('Ponce');await page.evaluate(()=>{window.qaGPSDenied=false})
+   await chooseTown(page,'Ponce');await page.evaluate(()=>{window.qaGPSDenied=false})
    await mapLabel.click();await page.waitForFunction(()=>['ready','gpu','error'].includes(document.querySelector('.wf-directory-map-box')?.dataset.mapStatus))
    if(await map.locator('.wf-directory-map-box').getAttribute('data-map-status')==='ready'){
     const gps=map.locator('.wf-map-gps'),canvas=await map.locator('canvas.maplibregl-canvas').elementHandle();await gps.click();await radius.waitFor();assert.equal(await radius.getAttribute('aria-valuetext'),'5 mi');assert.equal(await page.locator('select[name=municipio]').inputValue(),'__nearby')
@@ -277,7 +293,14 @@ try{
     assert(await expanded.evaluate(el=>el.open),'GPS selection retains fullscreen route view')
     await expanded.locator('.wf-route-status').filter({hasText:/Conexión marítima ilustrativa|Illustrative ferry connection/}).waitFor()
     assert.equal(routeCalls.length,0,'Pin selection never requests road routing')
-    assert.equal(await expanded.locator('.wf-ferry-pin').count(),3)
+    const ferries=expanded.locator('.wf-ferry-pin')
+    assert.equal(await ferries.locator('.wf-pin-face > svg').count(),3)
+    const pinDesign=button=>{
+     const face=button.querySelector('.wf-pin-face'),style=getComputedStyle(face)
+     return [button.offsetWidth,button.offsetHeight,face.offsetWidth,style.border,style.borderRadius,style.backgroundColor,style.boxShadow,getComputedStyle(face,'::after').border]
+    }
+    const businessPin=await islandPin.evaluate(pinDesign)
+    for(const ferry of await ferries.all())assert.deepEqual(await ferry.evaluate(pinDesign),businessPin)
     assert.equal(await expanded.locator('.wf-map-full-card .wf-route-start').count(),1)
     assert(await expanded.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Fullscreen with business card never scrolls')
     await expanded.locator('.wf-route-start').click()
@@ -289,7 +312,7 @@ try{
     assert(await expanded.locator('.maplibregl-ctrl-attrib a').filter({hasText:'OpenStreetMap'}).isVisible(),'Attribution remains visible with navigation sheet')
     assert(await expanded.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Fullscreen with navigation sheet never scrolls')
     assert(await sheet.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Route panel content fits without scrolling')
-    await page.waitForFunction(()=>{const pin=document.querySelector('.wf-map-fullscreen[open] .wf-directory-pin')?.getBoundingClientRect(),zoom=document.querySelector('.wf-map-fullscreen[open] .maplibregl-ctrl-top-right')?.getBoundingClientRect(),tools=document.querySelector('.wf-map-fullscreen[open] .wf-map-tools')?.getBoundingClientRect();return pin&&zoom&&tools&&(pin.right<=zoom.left||pin.bottom<=zoom.top||pin.top>=zoom.bottom)&&pin.top>=tools.bottom},null,{timeout:10000})
+    await page.waitForFunction(()=>{const pin=document.querySelector('.wf-map-fullscreen[open] .wf-directory-pin')?.getBoundingClientRect(),zoom=document.querySelector('.wf-map-fullscreen[open] .maplibregl-ctrl-group')?.getBoundingClientRect(),tools=document.querySelector('.wf-map-fullscreen[open] .wf-map-tools')?.getBoundingClientRect();return pin&&zoom&&tools&&(pin.right<=zoom.left||pin.bottom<=zoom.top||pin.top>=zoom.bottom)&&pin.top>=tools.bottom},null,{timeout:10000})
     await page.screenshot({path:artifact+'/maritime-route-'+theme+'-'+engine+'.png'})
     await sheet.locator('.wf-route-next').click()
     assert.equal(await sheet.locator('.wf-route-ferry-action').count(),1)
@@ -318,6 +341,35 @@ try{
     assert.equal(routeCalls.length,0,'No route calculation service used throughout the itinerary')
     page.off('request',observeRouteRequests)
     console.log('PASS island-wide slider, local ferry itinerary, external navigation and sheet fit',theme,engine)
+    {
+     entries.length=0
+     const area=['Ponce','Arecibo','San Juan','Caguas','Bayamón']
+     const branch={id:'qa',name:'Shop',address:'San Juan',municipalities:['San Juan'],point:{lat:18.45,lng:-66.1},mapsUrl:''}
+     for(const serviceMode of ['local','hybrid','mobile','online'])entries.push({name:'Test '+serviceMode,slug:'test-'+serviceMode,serviceMode,category:'servicios',locations:['hybrid','local'].includes(serviceMode)?[branch]:[],services:[],galleryUrls:[],municipalities:[],serviceMunicipalities:serviceMode==='online'?(await import('../shared/pr-municipalities.mjs')).municipalities:serviceMode==='local'?[]:area})
+     await page.goto("about:blank");await page.goto(origin+"/#explorar");await switcher.waitFor()
+     const chooseMode=index=>inFilters(page,panel=>panel.locator('.wf-service-modes button').nth(index).click())
+     await chooseMode(2);assert.equal(await page.locator('.wf-explore-card').count(),2)
+     await mapLabel.click();await page.locator('.wf-coverage-badge').waitFor()
+     const picker=page.locator('.wf-service-picker')
+     await picker.selectOption('test-mobile')
+     await page.waitForTimeout(850)
+     assert.equal(await page.locator('.wf-directory-pin').count(),0)
+     assert.match(await page.locator('.wf-coverage-badge').innerText(),/5 /)
+     assert.equal(await page.locator('.wf-coverage-card button').count(),0)
+     assert(await page.locator('.wf-coverage-card').evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1))
+     await noOverflow(page)
+     await page.locator('.wf-map-expand').click();await expanded.waitFor()
+     await expanded.locator('.wf-coverage-card').waitFor();await page.keyboard.press('Escape')
+     await chooseMode(3);await page.locator('.wf-coverage-card').getByText('Test online').waitFor()
+     await page.waitForTimeout(400)
+     assert.match(await page.locator('.wf-coverage-badge').innerText(),/Puerto Rico/)
+     await chooseMode(1)
+     await page.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor()
+     assert.equal(await page.locator('.wf-coverage-badge').count(),0)
+     await chooseMode(0)
+     await picker.selectOption('test-hybrid');await page.locator('.wf-coverage-card').waitFor()
+     await picker.selectOption('');await page.locator('.wf-directory-map-box[data-pin-count="2"]').waitFor()
+    }
    }
 
    console.log('PASS explicit GPS, local radius, map pin parity, denial, municipality fallback',theme,engine)
@@ -351,13 +403,13 @@ try{
    return route.fulfill({status:allowed?(data?200:401):500,json:allowed&&data?{ok:true,...data}:{ok:false}})
   })
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root.mk-street-page').waitFor()
-  const backdrop=page.locator('.mk-root .cb-scene')
+  const backdrop=page.locator('.mk-root .cv-fondo')
   await backdrop.waitFor()
-  assert.equal(await backdrop.count(),1,'Only one Calle Boricua backdrop is mounted')
+  assert.equal(await backdrop.count(),1,'Only one street scene is mounted')
   assert.equal(await backdrop.getAttribute('aria-hidden'),'true','The scene is decorative')
   assert.equal(await page.locator('html').getAttribute('lang'),lang)
   assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme)
-  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
+  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();await themeControl(page).first().waitFor();assert.equal(await themeControl(page).count(),1,'One accessible theme control on the Marketplace');await page.keyboard.press('Escape')
   await page.locator('.mk-hero h1').waitFor();await page.evaluate(async()=>{await document.fonts.load('800 32px Manrope');await document.fonts.ready})
   const visual=await page.locator('.mk-hero').evaluate(root=>{
    const title=root.querySelector('h1'),accent=root.querySelector('.mk-hero-accent'),copy=root.querySelector('.mk-hero-copy'),search=root.querySelector('.mk-search-integrated'),query=search.querySelector('.mk-query-field'),button=search.querySelector('.mk-search-button'),category=search.querySelector('.mk-search-category'),municipality=search.querySelector('.mk-municipality')
@@ -373,7 +425,14 @@ try{
   assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option').count(),80,'All 78 municipalities plus All and explicit GPS');assert.equal(await page.locator('.mk-discovery-form select[name=municipio] option[value=__nearby]').count(),1,'One GPS entry')
   assert.equal(await page.locator('.mk-search select[name=categoria] option').count(),9)
   // Deploy Preview tooling may add its own iframe outside the application.
-  assert.equal(await page.locator('.mk-root').locator('.wf-premium-home,video,iframe,.template-highlights').count(),0)
+  assert.equal(await page.locator('.mk-root').locator('.wf-premium-home,iframe,.template-highlights').count(),0)
+  // The street loop is decorative: reduced motion keeps the still image and never requests video.
+  assert.equal(await page.locator('.mk-root video:not(.cv-fondo video)').count(),0);assert.equal(await page.locator('.mk-root video[src]').count(),0,'Reduced motion never attaches the street video')
+  for(const [screen,href] of [['.cv-valla','/crear'],['.cv-parada','/cuenta?modo=crear#publicidad']]){
+   const link=page.locator(`${screen} a`);assert.equal(await link.getAttribute('href'),href);await link.scrollIntoViewIfNeeded()
+   const fits=await link.evaluate(a=>{const root=a.closest('.cv-pantalla');return a.offsetTop+a.offsetHeight<=root.clientHeight&&a.offsetHeight>=44});assert(fits,`${screen} keeps its whole action inside the screen`)
+  }
+  await page.evaluate(()=>window.scrollTo(0,0))
   assert.deepEqual(media,[],'Marketplace must not load the commercial landing/video')
   const rejected=functions.filter(request=>!expectedRequest(request)).map(request=>request.method()+' '+readKey(request))
   assert.deepEqual(rejected,[],'Initial Marketplace uses only public feeds and the anonymous session exchange')
@@ -396,7 +455,7 @@ try{
   const query=page.getByRole('searchbox'),municipality=page.locator('select[name="municipio"]')
   await query.fill('café & servicio');await municipality.selectOption('Rincón');await page.locator('select[name=categoria]').selectOption('barberias');assert.equal(await page.locator('.mk-explore-header').count(),0,'Selecting location and category must stay on the landing');assert.equal(new URL(page.url()).search,'');assert.equal(await query.inputValue(),'café & servicio');await page.locator('.mk-search-button').click()
   await page.waitForURL('**/?q=**#explorar');await page.locator('.mk-applied').waitFor({state:width<768?'attached':'visible'})
-  assert.equal(await page.locator('.mk-bottom-nav').count(),0,'No redundant bottom navigation in exploration');assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null);assert.equal(await page.locator('.mk-explore-filter-row select[name=categoria]').isVisible(),true);assert.equal(await page.locator('.mk-hero').count(),0,'Exploration replaces the landing');assert.equal(await page.locator('form[role=search]').count(),1,'One active shared search');assert.equal(await page.locator('.mk-explore-header').evaluate(el=>getComputedStyle(el).position),'sticky');assert.equal(await page.locator('.mk-explore-tabs a[aria-current=page]').getAttribute('href'),'#explorar')
+  assert.equal(await page.locator('.mk-bottom-nav').isVisible(),width<768,'The bar stays on phones in exploration');assert.equal(await page.locator('.mk-explore-tabs').isVisible(),width>=768,'Tabs replace the bar on wide screens');assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null);assert.equal(await page.locator('.mk-filter-panel').isVisible(),false,'Only the search shows until Filters opens');assert.equal(await page.locator('.mk-more-filters').getAttribute('data-active-filter'),'true');assert.equal(await page.locator('.mk-vitrinas').count(),1,'One category picker');assert.equal(await page.locator('.mk-hero').count(),0,'Exploration replaces the landing');assert.equal(await page.locator('form[role=search]').count(),1,'One active shared search');assert.equal(await page.locator('.mk-explore-header').evaluate(el=>getComputedStyle(el).position),'sticky');assert.equal(await page.locator('.mk-explore-tabs a[aria-current=page]').getAttribute('href'),'#explorar')
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Rincón');assert.equal(new URL(page.url()).searchParams.get('categoria'),'barberias');assert.match(await page.locator('.mk-applied').innerText(),/café & servicio/)
   if(width<768){
    assert.equal(await page.locator('.mk-applied').isVisible(),false,'Mobile avoids redundant filter chips')
@@ -409,11 +468,11 @@ try{
    assert(panel.y>=0&&panel.y+panel.height<=(await page.evaluate(()=>innerHeight))+1,'Filter stays in the viewport')
    await page.keyboard.press('Escape')
    await filterPanel.waitFor({state:'hidden'})
-   assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'Exploration does not scroll the document')
+   await page.evaluate(()=>window.scrollTo(0,400));await page.waitForFunction(()=>{const b=document.querySelector('.mk-explore-header .mk-discovery-form').getBoundingClientRect();return scrollY<150||(b.y>=0&&b.y<60)});await page.evaluate(()=>window.scrollTo(0,0))
   }else await page.getByLabel(lang==='es'?'Selección actual':'Current selection').getByText('Rincón',{exact:true}).waitFor()
   await page.locator('.mk-business-empty').waitFor();await checkDiscoveryFocus(page)
-  await page.locator('.mk-explore-filter-row select[name=categoria]').selectOption('tiendas');assert.equal(new URL(page.url()).searchParams.get('categoria'),'tiendas')
-  assert.equal(await page.locator('.mk-explore-filter-row select[name=categoria]').inputValue(),'tiendas')
+  await page.locator('.mk-more-filters summary').click();await page.locator('.mk-vitrinas [data-category=tiendas]').click();assert.equal(new URL(page.url()).searchParams.get('categoria'),'tiendas')
+  assert.equal(await page.locator('.mk-vitrinas [data-category=tiendas]').getAttribute('aria-pressed'),'true');await page.keyboard.press('Escape');await page.locator('.mk-filter-panel').waitFor({state:'hidden'})
   await noOverflow(page);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.mk-applied').waitFor({state:width<768?'attached':'visible'});assert.equal(await query.inputValue(),'café & servicio');assert.equal(await municipality.inputValue(),'Rincón')
   if(width<768){await page.locator('.mk-more-filters summary').click();await page.locator('.mk-filter-clear').click();await page.locator('.mk-filter-panel').waitFor({state:'hidden'});assert(await page.locator('.mk-more-filters summary').evaluate(el=>el===document.activeElement))}
   else {await page.locator('.mk-applied button').click();await page.waitForFunction(()=>document.querySelector('input[name="q"]')===document.activeElement)}
@@ -427,7 +486,7 @@ try{
   await themeControl(page).click();assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme==='light'?'dark':'light');await themeControl(page).click()
   await page.keyboard.press('Escape');await page.keyboard.press('Control+Home');await page.keyboard.press('Tab');await noOverflow(page)
   if([390,1440].includes(width))await page.screenshot({path:`${artifact}/exploration-${width}-${theme}-${lang}-${engine}.png`,fullPage:true})
-  await page.locator('.mk-explore-back').click();await page.locator('.mk-hero').waitFor();await page.locator('#mk-title:focus').waitFor({state:'attached'});assert.equal(await page.locator('#mk-title').evaluate(el=>getComputedStyle(el).outlineStyle),'none','Returning to the landing announces the heading without a visual rectangle');assert.equal(await page.locator('.mk-promotions,.mk-featured').count(),0);await page.goBack();await page.locator('.mk-explore-header').waitFor();assert.equal(new URL(page.url()).hash,'#explorar');await page.locator('.mk-explore-back').click();await page.locator('.mk-hero').waitFor();await page.locator('.mk-search-button').click();await page.locator('.mk-business-empty').waitFor()
+  await goBackHome(page,width);await page.locator('.mk-hero').waitFor();await page.locator('#mk-title:focus').waitFor({state:'attached'});assert.equal(await page.locator('#mk-title').evaluate(el=>getComputedStyle(el).outlineStyle),'none','Returning to the landing announces the heading without a visual rectangle');assert.equal(await page.locator('.mk-promotions,.mk-featured').count(),0);await page.goBack();await page.locator('.mk-explore-header').waitFor();assert.equal(new URL(page.url()).hash,'#explorar');await goBackHome(page,width);await page.locator('.mk-hero').waitFor();await page.locator('.mk-search-button').click();await page.locator('.mk-business-empty').waitFor()
   await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur()})
   if([390,1440].includes(width))await page.screenshot({path:`${artifact}/marketplace-${width}-${theme}-${lang}-${engine}.png`,fullPage:true})
   assert.equal(await page.locator('.mk-create-link').getAttribute('href'),'/crear')
@@ -450,24 +509,24 @@ try{
   assert.equal(await tiles.count(),2)
   const name=await tiles.nth(1).locator('.wf-explore-info > strong').innerText()
   await tiles.nth(1).locator('.wf-explore-primary').click()
-  const cards=page.locator('.mk-directory-feed .cs-card')
+  const cards=page.locator('.mk-directory-feed .mk-reel')
   await cards.first().waitFor()
   assert.equal(await cards.first().locator('header strong').innerText(),name)
   assert.equal(await cards.count(),2)
-  await page.locator('.mk-explore-tabs a[href="#feed-ofertas"]').click()
+  await page.locator('.mk-bottom-nav a[href="#feed-ofertas"]').click()
   const posts=page.locator('.mp-post:visible')
   await posts.first().waitFor()
   assert.equal(await posts.count(),2)
-  await page.locator('.mk-explore-tabs a[href="#explorar"]').click()
+  await page.locator('.mk-bottom-nav a[href="#explorar"]').click()
   const sponsor=page.locator('.wf-explore-card[data-sponsored]').nth(1)
   const title=await sponsor.locator('.wf-explore-offer-title').innerText()
   await sponsor.locator('.wf-explore-primary').click()
   await posts.first().waitFor()
   assert((await posts.first().innerText()).includes(title))
-  await page.locator('.mk-explore-tabs a[href="#feed-negocios"]').click()
+  await page.locator('.mk-bottom-nav a[href="#feed-negocios"]').click()
   await cards.first().waitFor()
   assert.equal(new URL(page.url()).searchParams.get('municipio'),'Arecibo')
-  await page.locator('.wf-public-menu > button').click()
+  await page.locator('.mk-bottom-nav a[href="#explorar"]').click();await page.locator('.wf-public-menu > button').click()
   assert.equal(await page.locator('.wf-public-dropdown a[href="/client-admin"]').count(),1)
   await page.close()
   console.log('PASS selected cards, both direct feeds, municipality and merchant menu',engine)
@@ -508,18 +567,18 @@ try{
   assert.equal(new URL(page.url()).searchParams.get('max'),'25')
   assert(requests.some(params=>params.get('min')==='10'&&params.get('max')==='25'),'Price range reaches public directory API')
   assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null)
-  await page.locator('.mk-more-filters summary').click();await page.locator('select[name=categoria]').selectOption('barberias')
+  await page.locator('.mk-more-filters summary').click();await page.locator('.mk-vitrinas [data-category=barberias]').click()
   assert.equal(new URL(page.url()).searchParams.get('min'),'10')
-  const filterRect=await page.locator('.mk-filter-panel').boundingBox(),tabsRect=await page.locator('.mk-explore-tabs-slot').boundingBox()
-  assert(filterRect&&tabsRect&&filterRect.y>=tabsRect.y+tabsRect.height-1,'Filter overlay never intercepts discovery tabs')
-  await page.locator('.mk-explore-tabs a[href="#feed-negocios"]').click()
+  const filterRect=await page.locator('.mk-filter-panel').boundingBox(),tabsRect=await page.locator('.mk-bottom-nav').boundingBox()
+  assert(filterRect&&tabsRect&&filterRect.y+filterRect.height<=tabsRect.y+1,'Filter overlay never covers the bottom bar')
+  await page.locator('.mk-bottom-nav a[href="#feed-negocios"]').click()
   assert.equal(await page.locator('.mk-more-filters').getAttribute('open'),null,'Navigation dismisses open filters')
-  await page.locator('.mk-directory-feed .cs-feature').waitFor()
-  assert.match(await page.locator('.mk-directory-feed .cs-feature').innerText(),/Haircut/)
+  await page.locator('.mk-directory-feed .mk-reel h3').waitFor()
+  assert.match(await page.locator('.mk-directory-feed .mk-reel h3').innerText(),/Haircut/)
   assert(!((await page.locator('.mk-directory-feed').innerText()).includes('Premium haircut')))
   await page.close()
  }
- // Same-document cross navigation and original commercial landing integrity.
+ // Cross-route history and the isolated commercial film document.
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'})
  await context.addInitScript(()=>{if(window.top!==window)return;localStorage.setItem('webfactory-language','es')})
  const page=await context.newPage(),errors=[];let documents=0
@@ -531,11 +590,19 @@ try{
  const settled=request=>pendingSessions.delete(request)
  page.on('requestfinished',settled)
  page.on('requestfailed',settled)
+ // Every function answers 200 here, so a session read only fails when leaving the page cancels it. WebKit also
+ // reports that as a page error, in these exact words; one report per cancelled read is expected, nothing else.
+ // A discarded document may never emit requestfailed, so reads still open when a new document loads count too.
+ const cancelledReads=new Set();page.on('requestfailed',request=>{if(/\/portal-session(?:\?|$)/.test(request.url()))cancelledReads.add(request)})
+ page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())pendingSessions.forEach(read=>cancelledReads.add(read))})
+ const unexpectedErrors=()=>{let left=engine==='webkit'?cancelledReads.size:0;return errors.filter(message=>!(message===`/${new URL(origin).host}/.netlify/functions/portal-session due to access control checks.`&&left-->0))}
  const waitForSessions=async()=>{
   // getUser holds this lock across both refresh POST and session GET.
   // A snapshot of pending requests can be empty between the two.
   await page.evaluate(async()=>{if(navigator.locks)await navigator.locks.request('webfactory-auth-refresh',()=>{})})
-  await Promise.all([...pendingSessions].map(async request=>(await request.response())?.finished()))
+  // A read owned by a document the browser already discarded never settles, so the wait is bounded.
+  const open=Promise.all([...pendingSessions].map(async request=>(await request.response())?.finished()))
+  let timer;await Promise.race([open,new Promise(resolve=>{timer=setTimeout(resolve,5000)})]);clearTimeout(timer)
  }
  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())documents++})
  await page.route('**/.netlify/functions/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,user:null,entries:[],truncated:false})}))
@@ -550,30 +617,33 @@ try{
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
- await page.locator('.mk-business-cta a[href="/crear"]').click();await page.locator('.wf-premium-home').waitFor();assert.equal(new URL(page.url()).pathname,'/crear');assert.equal(documents,baseline)
- assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
- assert.equal(await page.locator('.wf-hero-media img').getAttribute('src'),'/media/webfactory-hero-poster.webp')
- assert.equal(await page.locator('.wf-tour-step').count(),5);assert.equal(await page.locator('#plataforma .wf-platform article').count(),5)
- for(const section of ['recorrido','plataforma','explorar','como-funciona','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
- assert.equal(await page.locator('.wf-mcp').count(),1);assert.equal(await page.getByRole('tab').count(),4)
- await page.locator('.wf-membership-toggle').click()
- assert.equal(await page.locator('.wf-membership-toggle').getAttribute('aria-expanded'),'true')
+ await waitForSessions();await page.locator('.cv-valla a[href="/crear"]').click();await page.locator('.wf-h-header').waitFor();assert.equal(new URL(page.url()).pathname.replace(/\/$/,''),'/crear');assert(documents>baseline,'Commercial film enters its isolated document');const landingDocuments=documents
+ await page.locator('html.ready[data-wf-landing]').waitFor()
+ assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();await themeControl(page).first().waitFor();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
+ assert.equal(await page.locator('[data-chap]').count(),5)
+ for(const section of ['inicio','herramientas','operacion','soluciones','plantillas','empieza','planes','faq'])assert.equal(await page.locator('#'+section).count(),1,section)
+ assert.equal(await page.locator('#soluciones [data-tour]').count(),4)
+ await page.locator('.foot [data-open="planes"]').click();await page.locator('#planes[open]').waitFor()
  assert.deepEqual(await page.locator('#planes .card-plan-name').allTextContents(),membershipIds.map(id=>membershipPlans[id].name))
  for(const [index,interval] of ['monthly','annual'].entries()){
   await page.locator('#planes .membership-interval button').nth(index).click()
   assert.equal(await page.locator('#planes .membership-interval button').nth(index).getAttribute('aria-pressed'),'true')
   await page.waitForFunction(prices=>JSON.stringify([...document.querySelectorAll('#planes .card-price')].map(el=>el.textContent))===JSON.stringify(prices),membershipIds.map(id=>`$${membershipPlans[id][interval]}`))
  }
- await page.locator('.wf-membership-toggle').click();assert.equal(await page.locator('.wf-membership-toggle').getAttribute('aria-expanded'),'false')
+ await page.keyboard.press('Escape');await page.locator('#planes[open]').waitFor({state:'hidden'})
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/crear')
- await page.getByRole('tab').first().click();await page.locator('.wf-demo-product button').click();assert.match(await page.locator('.wf-demo-total').innerText(),/29/)
- await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root.mk-street-page').waitFor();assert.equal(documents,baseline)
+ await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown [data-tour="1"]').click();await page.locator('#tour[open]').waitFor();assert.equal(await page.locator('#t1').getAttribute('aria-selected'),'true');await page.keyboard.press('Escape');await page.locator('#tour[open]').waitFor({state:'hidden'})
+ await waitForSessions();await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();assert(documents>landingDocuments,'Leaving the film creates a fresh portal document');const portalDocuments=documents;await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root.mk-street-page').waitFor();assert.equal(documents,portalDocuments,'Portal to Marketplace keeps same-document routing')
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
- await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();await page.goBack();await page.locator('.wf-premium-home').waitFor();await page.goBack();await page.locator('.mk-root.mk-street-page').waitFor()
- await waitForSessions();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-premium-home').waitFor();await noOverflow(page)
+ await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions()
+ // /crear reads the session after its header mounts. Leaving mid-read makes Safari report the cancelled fetch.
+ const sessionRead=()=>page.waitForResponse(r=>r.request().method()==='GET'&&/\/portal-session(?:\?|$)/.test(r.url()),{timeout:5000}).catch(()=>{})
+ let landingSession=sessionRead()
+ await page.goBack();await page.locator('.wf-h-header').waitFor();await landingSession;await waitForSessions();await page.goBack();await page.locator('.mk-root.mk-street-page').waitFor()
+ await waitForSessions();landingSession=sessionRead();await page.goto(origin+'/crear/',{waitUntil:'domcontentloaded'});await page.locator('.wf-h-header').waitFor();await noOverflow(page);await landingSession
  // Reduced motion never attaches video sources. Ordinary motion retains the approved file.
- assert.equal(await page.locator('.wf-hero-media video').count(),0)
- await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('.wf-hero-media video').waitFor();assert.equal(await page.locator('.wf-hero-media video source').first().getAttribute('src'),'/media/webfactory-hero-original.mp4')
- await page.route('**/assets/webfactory-logo-*.webp',route=>route.abort());await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cb-scene').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
- assert.deepEqual(errors,[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
+ assert.equal(await page.locator('video[src]').count(),0)
+ await page.emulateMedia({reducedMotion:'no-preference'});await waitForSessions();landingSession=sessionRead();await page.goto(origin+'/crear',{waitUntil:'load'});await page.locator('html.ready.scrolly').waitFor();await page.locator('[data-rail="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-story]').dataset.s==='1');assert.equal(await page.locator('.shot.s1 video').getAttribute('data-src'),'/landing/video/abre.mp4')
+ await page.route('**/*.webp',route=>route.abort());await landingSession;await waitForSessions();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.mk-root .cv').waitFor();assert(await page.getByRole('searchbox').isVisible(),'Decorative artwork must not block search');await noOverflow(page)
+ assert.deepEqual(unexpectedErrors(),[]);await context.close();console.log('PASS Marketplace /crear /portal history, complete landing, video, reduced motion and image recovery',engine)
 }catch(error){console.error('::error title=Marketplace phase 1::'+String(error?.stack||error).replace(/%/g,'%25').replace(/\n/g,'%0A'));throw error}finally{await browser.close();if(server)await new Promise(resolve=>server.httpServer.close(resolve))}

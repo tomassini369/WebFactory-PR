@@ -1,7 +1,15 @@
+import {FoodExtras,extrasReady} from './FoodExtras'
+import {catalogProducts,patchProduct,priceRange,productKey} from '../shared/variants.mjs'
+import {NameField,NumberField} from './DefaultFields'
+import type {MapPoint} from '../shared/navigation-destinations.mjs'
+import {PlacePin} from './LocationConfirmation'
+import {ServiceCoverage} from './ServiceCoverage'
+import {missingServiceArea,withoutStorefront} from '../shared/service-mode.mjs'
+import {slots,names,type Layers} from './RestaurantMotion'
 import {uploadProgressFetch,type UploadProgress} from './upload-progress'
 import LiquidFileInput from './LiquidFileInput'
 import type {NativeTemplateComposition} from '../shared/template-composition.mjs'
-import { BUSINESS_WEEK } from '../shared/business-hours.mjs'
+import { GroupedHours } from './GroupedHours'
 import {requestJson} from '../shared/http-client.mjs'
 import {membershipTrialDays} from '../shared/membership-plans.mjs'
 import {SocialLinksEditor} from './SiteMediaEditor'
@@ -11,6 +19,8 @@ import {usePractice} from './training/practice-context'
 import {useWorkspaceFetch} from './training/workspace-services'
 import {templateCapabilities,usesTemplateCapabilities} from './templateCapabilities'
 import './business-policies.css'
+import {keepWordsOnly,pageFonts,withPageCustom,type PageCustom} from '../shared/page-custom.mjs'
+import {defaultPageStyle,normalizePageStyle,pageStyle,pageStylesFor,type PageStyleId} from '../shared/page-styles.mjs'
 import type {StorefrontSite} from './ClientStorefront'
 import StorefrontPreview from './StorefrontPreview'
 import { useUnsavedChanges } from './interaction-state'
@@ -18,6 +28,9 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { templateConfigs, templateGroups, templateGroupForCategory, templateVisualStyle } from './templateData'
 import BuilderAiAssistant from './BuilderAiAssistant'
 import FactoryConversation from './FactoryConversation'
+import PageColors from './PageColors'
+import {PreviewMode} from './page-mode'
+import type {PageMode} from '../shared/page-theme.mjs'
 import {FactoryDeviceControls} from './FactoryViewControls'
 import { feedback } from './feedback/feedback'
 import './builder.css'
@@ -30,6 +43,7 @@ type ItemType = 'product' | 'service'
 
 type CatalogItem = {
   id: string
+  variant?: import('../shared/variants.mjs').Variant
   type: ItemType
   name: string
   nameEn?: string
@@ -44,6 +58,7 @@ type CatalogItem = {
   imageType?: string
   requiresAppointment: boolean
   duration: number
+  modifiers?: import('../shared/modifiers.mjs').ModifierGroup[]
 }
 
 type TeamMember = {
@@ -109,17 +124,24 @@ export type BuilderState = {
     socialLinks?: SocialLink[]
     whatsapp: string
     email: string
+    serviceMode?:import("../shared/service-mode.mjs").ServiceMode
+    serviceMunicipalities?:string[]
+    internationalService?:boolean
     address?: string
     mapsUrl: string
+    point?: MapPoint|null
     instagram: string
     facebook: string
     x: string
     hero?: string
+    motionAssetKeys?: Layers|null
+    motionUrls?: Layers|null
     heroAssetKey?: string
     heroAssetName?: string
     heroAssetType?: string
     gallery?: string[]
     galleryAssets?: Array<{assetKey:string;fileName:string;contentType:string}>
+    hiddenSections?: string[]
     logo?: string
     logoAssetKey?: string
     logoAssetName?: string
@@ -131,6 +153,8 @@ export type BuilderState = {
     customLayout: 'split' | 'centered' | 'editorial' | 'showcase'
     sectionOrder: string[]
     templateOverrides?: Array<'style'|'primary'|'secondary'>
+    pageStyle?: PageStyleId|''
+    custom?: PageCustom
     style: BuilderStyle
     primary: string
     secondary: string
@@ -193,6 +217,8 @@ export const initialState: BuilderState = {
     galleryAssets: [],
   },
   design: {
+    // New pages come in light and dark. Pages made before this have no mode and keep their look.
+    custom: {mode:'auto'},
     templateSlug: '',
     customLayout: 'split',
     sectionOrder: ['catalog','team','about','gallery','contact'],
@@ -395,7 +421,7 @@ function Field({label,value,onChange,placeholder,type='text',disabled=false}:{
   return (
     <label className="wf-field">
       <span>{label}</span>
-      <input type={type} value={value} placeholder={placeholder} disabled={disabled} onChange={(event)=>onChange(event.target.value)} />
+      <NameField starter={['New service','New product','New team member']} type={type} value={value} placeholder={placeholder} disabled={disabled} onChange={onChange} />
     </label>
   )
 }
@@ -404,7 +430,7 @@ function Preview({state,device,lang}:{state:BuilderState;device:Device;lang:Lang
   const editing=useContext(EditingContext)
   const previewSite: StorefrontSite = {
     siteId:'builder-preview',slug:state.business.slug || 'preview',
-    business:{...state.business,logoUrl:state.business.logo,heroUrl:state.business.hero,galleryUrls:state.business.gallery},
+    business:{...state.business,...(withoutStorefront(state.business.serviceMode)?{address:'',mapsUrl:'',point:null}:{}),logoUrl:state.business.logo,heroUrl:state.business.hero,galleryUrls:state.business.gallery},
     design:state.design,features:state.features,music:state.music,
     catalog:state.catalog.map(item=>({...item,imageUrl:item.image||'',inventory:null})),employees:state.team,
     hours:state.hours,paymentRules:state.payments,settings:{locale:lang,timezone:editing?.timezone||'America/Puerto_Rico',teamBookingEnabled:editing?.teamBookingEnabled},
@@ -419,6 +445,7 @@ function BusinessBasics({state,setState,lang,lockedEmail}:{state:BuilderState;se
     <Field label={es?'Nombre de tu negocio':'Business name'} value={state.business.name} onChange={value=>setState(current=>({...current,business:{...current.business,name:value,nameEn:value,slug:!current.business.slug||current.business.slug===slugify(current.business.name)?slugify(value):current.business.slug}}))}/>
     <Field label={es?'Nombre completo del dueño':'Owner’s full name'} value={state.business.contactName} onChange={contactName=>update({contactName})}/>
     <Field label={es?'Correo de acceso':'Portal email'} value={state.business.email} type="email" disabled={lockedEmail} onChange={email=>update({email})}/>
+    <ServiceCoverage lang={lang} value={state.business} onChange={update}/>
     <small>{es?'Puedes continuar manualmente y configurar todos los detalles en la revisión.':'You can continue manually and configure every detail during review.'}</small>
   </div>
 }
@@ -430,7 +457,7 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
   const uploadBusy=Boolean(useContext(PendingUploadsContext)?.busy)
   const uploadingLogo=uploadingLocal||uploadBusy
   const [uploadError,setUploadError] = useState('')
-  const [optionalOpen,setOptionalOpen] = useState(()=>Boolean(state.business.socialLinks?.length||state.business.instagram||state.business.facebook||state.business.x||state.business.mapsUrl||state.business.logoAssetKey||state.business.heroAssetKey||state.business.galleryAssets?.length))
+  const [optionalOpen,setOptionalOpen] = useState(()=>Boolean(state.business.socialLinks?.length||state.business.instagram||state.business.facebook||state.business.x||state.business.mapsUrl||state.business.point||state.business.logoAssetKey||state.business.heroAssetKey||state.business.galleryAssets?.length))
   const setBusiness = <K extends keyof BuilderState['business']>(key:K, value:BuilderState['business'][K]) =>
     setState((current)=>({...current,business:{...current.business,[key]:value}}))
 
@@ -459,6 +486,13 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
     }
   }
 
+  const motionActive=state.design.templateSlug==='mesa-viva'||!!state.business.motionAssetKeys
+  const updateLayer=(slot:typeof slots[number],url?:string,key?:string)=>setState(current=>{
+    const motionUrls={...current.business.motionUrls},motionAssetKeys={...current.business.motionAssetKeys}
+    if(url&&key){motionUrls[slot]=url;motionAssetKeys[slot]=key}
+    else{delete motionUrls[slot];delete motionAssetKeys[slot]}
+    return {...current,business:{...current.business,motionUrls,motionAssetKeys}}
+  })
   const uploadHero = async (file:File,progress:UploadProgress) => {
     if (!file) return false
     setUploadingLogo(true)
@@ -522,9 +556,11 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
         <Field label={lang==='es'?'Teléfono':'Phone'} value={state.business.phone} onChange={(v)=>setBusiness('phone',v)} />
         <Field label={lang==='es'?'Email del cliente':'Customer email'} type="email" value={state.business.email} disabled={Boolean(lockedEmail)} onChange={(v)=>setBusiness('email',v)} />
       </div>
+      <ServiceCoverage lang={lang} value={state.business} onChange={fields=>setState(current=>({...current,business:{...current.business,...fields}}))}/>
       <details className="wf-builder-disclosure" open={optionalOpen} onToggle={event=>setOptionalOpen(event.currentTarget.open)}>
         <summary>{lang==='es'?'Ubicación, redes y fotos':'Location, social links and photos'}<span>{lang==='es'?'Opcional':'Optional'}</span></summary>
       <SocialLinksEditor links={businessSocialLinks(state.business,state.features)} lang={lang} onChange={socialLinks=>setBusiness('socialLinks',socialLinks)}/>
+      {!withoutStorefront(state.business.serviceMode)&&<>
       <Field label={lang==='es'?'Dirección pública':'Public address'} value={state.business.address||''} onChange={value=>setBusiness('address',value)} />
       <label className="wf-field wf-maps-field">
         <span>{lang==='es'?'Enlace de Google Maps':'Google Maps link'}</span>
@@ -542,6 +578,8 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
             : (lang==='es'?'Abre Google Maps → Compartir → Copiar enlace y pégalo aquí':'Open Google Maps → Share → Copy link and paste it here')}
         </small>
       </label>
+      <PlacePin lang={lang} address={state.business.address} mapsUrl={state.business.mapsUrl} point={state.business.point} onChange={point=>setState(current=>({...current,business:{...current.business,point}}))}/>
+      </>}
       <label className="wf-upload">
         <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir logo del cliente':'Upload customer logo'} onUpload={uploadLogo} />
         <span>{uploadingLogo?(lang==='es'?'Guardando logo…':'Saving logo…'):state.business.logoAssetKey?(lang==='es'?'✓ Logo guardado':'✓ Logo saved'):(lang==='es'?'Subir logo del cliente':'Upload customer logo')}</span>
@@ -549,6 +587,24 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
       </label>
       {state.business.logoAssetKey&&<button type="button" disabled={uploadingLogo} onClick={()=>setState(current=>({...current,business:{...current.business,logo:'',logoAssetKey:'',logoAssetName:'',logoAssetType:''}}))}>{lang==='es'?'Quitar logo personalizado':'Remove custom logo image'}</button>}
       <div className="wf-step-intro compact"><small>{lang==='es'?'FOTOS DE LA PLANTILLA':'TEMPLATE PHOTOS'}</small><h3>{lang==='es'?'Usa las fotos reales de tu negocio.':'Use your real business photos.'}</h3><p>{lang==='es'?'La composición del Template se conserva; solo reemplazamos las imágenes de muestra.':'The Template composition is preserved; only the sample photography is replaced.'}</p></div>
+      {editing&&(motionActive||state.design.templateSlug==='brisa-cocina'||state.business.category==='Restaurant')&&<fieldset className="wf-step-content">
+        <legend>{lang==='es'?'Portada animada':'Animated cover'}</legend>
+        <button type="button" disabled={uploadingLogo} onClick={()=>setState(current=>({...current,
+          business:{...current.business,motionAssetKeys:motionActive?null:{},motionUrls:motionActive?null:{}},
+          design:motionActive&&current.design.templateSlug==='mesa-viva'?{...current.design,templateSlug:'brisa-cocina',composition:null}:current.design
+        }))}>{motionActive?(lang==='es'?'Usar portada estática':'Use static cover'):(lang==='es'?'Activar animación':'Enable animation')}</button>
+        {motionActive&&slots.map(slot=><div key={slot} className="wf-upload">
+          <span>{names[slot][lang==='es'?0:1]}</span>
+          {state.business.motionUrls?.[slot]&&<img src={state.business.motionUrls[slot]} width="84" alt=""/>}
+          <LiquidFileInput lang={lang} compact accept="image/png,image/jpeg,image/webp" disabled={uploadingLogo}
+            aria-label={names[slot][lang==='es'?0:1]} onUpload={async(file,progress)=>{
+             setUploadingLogo(true);setUploadError('')
+             try{const {preview,asset}=await uploadAsset(file,'motion-'+slot,progress);updateLayer(slot,preview,asset.assetKey);return true}
+             catch(e){setUploadError(String(e));return false}finally{setUploadingLogo(false)}
+            }}/>
+          {state.business.motionAssetKeys?.[slot]&&<button type="button" disabled={uploadingLogo} onClick={()=>updateLayer(slot)}>{lang==='es'?'Restaurar muestra':'Restore sample'}</button>}
+        </div>)}
+      </fieldset>}
       <label className="wf-upload">
         <LiquidFileInput lang={lang} compact accept={editing?"image/png,image/jpeg,image/webp,image/gif":"image/png,image/jpeg,image/webp,image/heic,image/heif"} disabled={uploadingLogo} aria-label={lang==='es'?'Subir imagen principal / Hero':'Upload main / Hero image'} onUpload={uploadHero} />
         <small>{lang==='es'?'Elige una foto horizontal, nítida y con espacio libre para el texto. El preview muestra cómo se recorta en móvil.':'Choose a clear landscape photo with space for text. Preview shows how it crops on mobile.'}</small>
@@ -566,6 +622,18 @@ function BusinessStep({state,setState,lang,lockedEmail}:{state:BuilderState;setS
       </details>
     </div>
   )
+}
+
+/** The design, category and functions a new site takes from a template. Content is never copied. */
+function startFromTemplate(current:BuilderState,slug:string,look:string=defaultPageStyle(slug)):BuilderState{
+ const template=templateConfigs.find(entry=>entry.slug===slug)
+ if(!template)return current
+ const changed=slug!==current.design.templateSlug
+ return {
+  ...current,...templateDefaults(current,template),
+  ...(changed&&current.business.motionUrls?{business:{...templateDefaults(current,template).business,motionUrls:undefined,motionAssetKeys:undefined}}:{}),
+  design:{...keepWordsOnly(current.design),templateSlug:slug,pageStyle:normalizePageStyle(look,slug),...(changed&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
+ }
 }
 
 /** Apply functional defaults only while the draft still uses an uncustomized preset. */
@@ -595,9 +663,12 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
     setState((current)=>({
       ...current,
       ...(template&&!editing?templateDefaults(current,template):{}),
+      ...(editing&&slug!==current.design.templateSlug&&slug!=='mesa-viva'?{business:{...current.business,motionAssetKeys:null,motionUrls:null}}:{}),
       design:{
-        ...current.design,
+        ...keepWordsOnly(current.design),
         templateSlug:slug,
+        // A page that already exists keeps its look until the owner picks another one.
+        pageStyle:slug===current.design.templateSlug?current.design.pageStyle:defaultPageStyle(slug),
         ...(slug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),
         templateOverrides:[],
         ...(template ? {primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]} : {}),
@@ -605,13 +676,11 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
     }))
   }
 
-  const restoreTemplateColors = () => {
-    if (!selectedTemplate) return
-    setState((current)=>({
-      ...current,
-      design:{...current.design,primary:selectedTemplate.dark,secondary:selectedTemplate.accent,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')},
-    }))
-  }
+  const pageLooks = pageStylesFor(state.design.templateSlug)
+  const activeLook = pageStyle(state.design.pageStyle,state.design.templateSlug)
+  const [colorSteps,setColorSteps] = useState<BuilderState['design'][]>([])
+  const setCustom = (key:'font'|'corners'|'title'|'cover'|'side'|'motion',value:string) =>
+    setState(current=>({...current,design:withPageCustom(current.design,{...current.design.custom,[key]:value||undefined})}))
 
   return (
     <div className="wf-step-content">
@@ -667,28 +736,34 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
               : 'Start with your own brand and content. The default layout stays the same; sections and actions follow the features you enable.')}</span>
       </div>
       <div className="wf-step-intro compact"><small>{lang==='es'?'PERSONALIZACIÓN':'CUSTOMIZATION'}</small><h3>{lang==='es'?'Ajusta estilo y colores.':'Adjust style and colors.'}</h3><p>{lang==='es'?'Estos cambios aplican tu identidad sobre el diseño base seleccionado. Todos los colores permanecen editables.':'These changes apply your identity to the selected base design. Every color remains editable.'}</p></div>
-      <div className="wf-style-grid">
+      {pageLooks.length>0&&<fieldset className="wf-page-looks"><legend>{lang==='es'?'Estilo de la página':'Page style'}</legend>
+        {[...pageLooks,{id:'' as const,es:'Clásico',en:'Classic',cover:selectedTemplate!.heroImage,colors:{accent:selectedTemplate!.accent,primary:'',cream:''}}].map(look=>{
+          const on=(state.design.pageStyle||'')===look.id
+          return <button type="button" key={look.id||'classic'} aria-pressed={on} onClick={()=>setState(current=>({...current,design:{...keepWordsOnly(current.design),pageStyle:look.id,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')}}))}>
+            <img src={look.cover} alt="" loading="lazy" width={160} height={104}/><i style={{background:look.colors.accent}} aria-hidden="true"/><strong>{look[lang==='es'?'es':'en']}</strong></button>
+        })}
+      </fieldset>}
+      {!state.design.pageStyle&&<div className="wf-style-grid">
         {styles.map((style)=>(
           <button key={style} className={state.design.style===style?'selected':''} onClick={()=>setDesign('style',style)}>
             <span className={`wf-style-thumb ${style.toLowerCase()}`}><i/><i/><i/></span>
             <strong>{style}</strong>
           </button>
         ))}
-      </div>
-      <div className="wf-color-preferences">
+      </div>}
+      <PageColors design={state.design} logo={state.business.logo} lang={lang} onUndo={colorSteps.length?()=>{const before=colorSteps[colorSteps.length-1];setColorSteps(steps=>steps.slice(0,-1));setState(current=>({...current,design:before}))}:undefined}
+        onChange={(design,first)=>{if(first)setColorSteps(steps=>[...steps.slice(-9),state.design]);setState(current=>({...current,design}))}}/>
+      <details className="wf-page-custom"><summary>{lang==='es'?'Letra, esquinas y portada':'Letters, corners and cover'}</summary>
         <div>
-          <strong>{lang==='es'?'Preferencias de colores':'Color preferences'}</strong>
-          <span>{selectedTemplate
-            ? (lang==='es'?`Colores originales de ${selectedTemplate.category} cargados. Puedes alterarlos libremente.`:`Original ${selectedTemplate.category} colors loaded. You can change them freely.`)
-            : (lang==='es'?'Selecciona cualquier combinación para tu diseño personalizado.':'Choose any color combination for your custom design.')}</span>
+          {([['font',lang==='es'?'Letra de los títulos':'Title letters',pageFonts.map(font=>[font.id,font.file.split('-').map(word=>word[0].toUpperCase()+word.slice(1)).join(' ')])],
+            ['corners',lang==='es'?'Esquinas':'Corners',[['square',lang==='es'?'Rectas':'Square'],['soft',lang==='es'?'Suaves':'Soft'],['round',lang==='es'?'Redondas':'Round']]],
+            ['title',lang==='es'?'Tamaño del nombre':'Name size',[['small',lang==='es'?'Pequeño':'Small'],['large',lang==='es'?'Grande':'Large']]],
+            ...(activeLook?[['cover',lang==='es'?'Portada':'Cover',[['photo',lang==='es'?'Solo la foto':'Photo only']]],['side',lang==='es'?'Lados de la portada':'Cover sides',[['swap',lang==='es'?'Invertidos':'Swapped']]]]:[]),
+            ['motion',lang==='es'?'Animaciones':'Animations',[['off',lang==='es'?'Sin animaciones':'No animations']]],
+          ] as Array<[Parameters<typeof setCustom>[0],string,string[][]]>).map(([key,label,options])=><label key={key}>{label}<select aria-label={label} value={state.design.custom?.[key]||''} onChange={event=>setCustom(key,event.target.value)}><option value="">{lang==='es'?'Como el estilo':'As the style'}</option>{options.map(([value,name])=><option key={value} value={value}>{name}</option>)}</select></label>)}
         </div>
-        {selectedTemplate && <button type="button" onClick={restoreTemplateColors}>{lang==='es'?'Restaurar colores del Template':'Restore Template colors'}</button>}
-      </div>
-      <div className="wf-color-grid">
-        <label><span>{lang==='es'?'Color principal · editable':'Primary color · editable'}</span><div><input type="color" value={state.design.primary} onChange={(e)=>setDesign('primary',e.target.value)} /><input value={state.design.primary} onChange={(e)=>setDesign('primary',e.target.value)} /></div></label>
-        <label><span>{lang==='es'?'Color secundario · editable':'Secondary color · editable'}</span><div><input type="color" value={state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /><input value={state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /></div></label>
-      </div>
-      <div className="wf-palette-row">
+      </details>
+      {!activeLook&&<div className="wf-palette-row">
         {[
           ['#0B1529','#3C86F6'],
           ['#201A17','#C69C6D'],
@@ -700,7 +775,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
             <i style={{background:primary}}/><i style={{background:secondary}}/>
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
@@ -737,12 +812,15 @@ function BuilderCatalogDialog({children,onClose}:{children:ReactNode;onClose:()=
 function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
   const uploadAsset=useBuilderUpload()
   const editing=useContext(EditingContext)
-  const itemName = (item:CatalogItem) => lang==='es' ? (item.nameEs || item.nameEn || item.name) : (item.nameEn || item.name || item.nameEs || '')
+  const products = catalogProducts(state.catalog), count = products.length
+  const itemName = (row:CatalogItem) => {const item=row.variant||row;return lang==='es' ? (item.nameEs || item.nameEn || item.name) : (item.nameEn || item.name || item.nameEs || '')}
   const [editingId,setEditingId] = useState<string | null>(null)
-  const editingItem = state.catalog.find((item)=>item.id===editingId) ?? null
+  const editingProduct = products.find(({rows})=>rows.some((item)=>item.id===editingId))
+  const editingItem = editingProduct?.item ?? null
+  const editingNames = editingItem?.variant || editingItem
 
   const addItem = (type:ItemType) => {
-    if (state.catalog.length>=CATALOG_LIMIT) return
+    if (count>=CATALOG_LIMIT) return
     const item:CatalogItem = {
       id:createId(type),
       type,
@@ -761,13 +839,13 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
   }
 
   const update = (id:string, patch:Partial<CatalogItem>) =>
-    setState((current)=>({...current,catalog:current.catalog.map((item)=>item.id===id?{...item,...patch}:item)}))
+    setState((current)=>{const row=current.catalog.find((item)=>item.id===id);return row?{...current,catalog:patchProduct(current.catalog,productKey(row),patch)}:current})
 
   const remove = (id:string) => {
     if(!window.confirm(lang==='es'?'¿Eliminar este artículo del borrador y quitar sus asignaciones de empleados?':'Remove this item from the draft and its employee assignments?'))return
     setState((current)=>({
       ...current,
-      catalog:current.catalog.filter((item)=>item.id!==id),
+      catalog:current.catalog.filter((item)=>productKey(item)!==productKey(current.catalog.find((row)=>row.id===id)||{id})),
       team:current.team.map((member)=>({...member,serviceIds:member.serviceIds.filter((serviceId)=>serviceId!==id)})),
     }))
     if (editingId===id) setEditingId(null)
@@ -802,19 +880,19 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
     <div className="wf-step-content">
       <div className="wf-step-intro"><small>{lang==='es'?'PASO 4':'STEP 4'}</small><h3>{lang==='es'?'Construye tu catálogo.':'Build your catalog.'}</h3><p>{lang==='es'?`Productos y servicios viven en un mismo sistema. Puedes configurar hasta ${CATALOG_LIMIT} en total.`:`Products and services live in one system. You can configure up to ${CATALOG_LIMIT} total.`}</p></div>
       <div className="wf-catalog-actions">
-        <button onClick={()=>addItem('product')} disabled={state.catalog.length>=CATALOG_LIMIT}>+ {lang==='es'?'Producto':'Product'}</button>
-        <button onClick={()=>addItem('service')} disabled={state.catalog.length>=CATALOG_LIMIT}>+ {lang==='es'?'Servicio':'Service'}</button>
-        <span>{state.catalog.length}/{CATALOG_LIMIT} {lang==='es'?'configurados':'configured'}</span>
+        <button onClick={()=>addItem('product')} disabled={count>=CATALOG_LIMIT}>+ {lang==='es'?'Producto':'Product'}</button>
+        <button onClick={()=>addItem('service')} disabled={count>=CATALOG_LIMIT}>+ {lang==='es'?'Servicio':'Service'}</button>
+        <span>{count}/{CATALOG_LIMIT} {lang==='es'?'configurados':'configured'}</span>
       </div>
 
       <div className="wf-catalog-library">
-        {state.catalog.map((item,index)=>(
-          <button key={item.id} className="wf-catalog-tile" onClick={()=>setEditingId(item.id)}>
+        {products.map(({key,item,rows,hasVariants},index)=>(
+          <button key={key} className="wf-catalog-tile" onClick={()=>setEditingId(item.id)}>
             {item.image ? <img src={item.image} alt="" /> : <span className="wf-catalog-tile-placeholder">{item.type==='service'?'S':'P'}</span>}
             <div>
               <small>{String(index+1).padStart(2,'0')} · {item.type==='service'?(lang==='es'?'SERVICIO':'SERVICE'):(lang==='es'?'PRODUCTO':'PRODUCT')}</small>
               <strong>{itemName(item) || (lang==='es'?'Sin nombre':'Untitled')}</strong>
-              <span>{item.price!==null&&Number.isFinite(Number(item.price))?`$${Number(item.price).toFixed(2)}`:(lang==='es'?'Revisa el precio':'Review price')}</span>
+              <span>{item.price!==null&&Number.isFinite(Number(item.price))?`${hasVariants&&priceRange(rows).min!==priceRange(rows).max?(lang==='es'?'Desde ':'From '):''}$${(hasVariants?priceRange(rows).min:Number(item.price)).toFixed(2)}${hasVariants?` · ${rows.length} ${lang==='es'?'variantes':'variants'}`:''}`:(lang==='es'?'Revisa el precio':'Review price')}</span>
             </div>
             <em>{lang==='es'?'Editar':'Edit'} →</em>
           </button>
@@ -839,11 +917,11 @@ function CatalogStep({state,setState,lang}:{state:BuilderState;setState:Dispatch
               <div>
                 {editingItem.imageAssetKey&&<button type="button" disabled={anyUpload||uploadingId===editingItem.id} onClick={()=>update(editingItem.id,{image:'',imageAssetKey:'',imageName:'',imageType:''})}>{lang==='es'?'Quitar imagen personalizada':'Remove custom image'}</button>}
                 <div className="wf-bilingual-grid">
-                  <Field label="Name · English" value={editingItem.nameEn ?? editingItem.name} onChange={(v)=>update(editingItem.id,{name:v,nameEn:v})} />
-                  <Field label="Nombre · Español" value={editingItem.nameEs ?? ''} onChange={(v)=>update(editingItem.id,{nameEs:v})} />
+                  <Field label="Name · English" value={editingNames?.nameEn ?? editingNames?.name ?? ''} onChange={(v)=>update(editingItem.id,{name:v,nameEn:v})} />
+                  <Field label="Nombre · Español" value={editingNames?.nameEs ?? ''} onChange={(v)=>update(editingItem.id,{nameEs:v})} />
                 </div>
                 <div className="wf-mini-grid">
-                  <label className="wf-field"><span>{lang==='es'?'Precio':'Price'}</span><input type="number" min="0" step=".01" value={editingItem.price} onChange={(e)=>update(editingItem.id,{price:Number(e.target.value)})}/></label>
+                  {editingProduct?.hasVariants?<p>{lang==='es'?'Los precios, el inventario y las fotos de cada variante se cambian en Productos y servicios.':'Prices, stock and photos of each variant are changed in Products and services.'}</p>:<label className="wf-field"><span>{lang==='es'?'Precio':'Price'}</span><NumberField min="0" step=".01" placeholder="0.00" value={editingItem.price} onChange={price=>update(editingItem.id,{price})}/></label>}
                   {editingItem.type==='service' && <label className="wf-field"><span>{lang==='es'?'Duración':'Duration'}</span><select value={editingItem.duration} onChange={(e)=>update(editingItem.id,{duration:Number(e.target.value)})}>{[15,30,45,60,75,90,120,180,240].map((min)=><option key={min} value={min}>{min} min</option>)}</select></label>}
                 </div>
                 <div className="wf-bilingual-grid">
@@ -911,26 +989,6 @@ function TeamStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<Se
   )
 }
 
-const WEEK_DAYS = BUSINESS_WEEK.map(day=>day.es)
-const dayLabel=(day:string,lang:Language)=>lang==='es'?day:BUSINESS_WEEK.find(row=>row.es===day)?.en||day
-function GroupedHours({hours,onChange,lang}:{hours:Record<string,DayHours>;onChange:(value:Record<string,DayHours>)=>void;lang:Language}){
-  const es=lang==='es'
-  const [selected,setSelected]=useState<string[]>(WEEK_DAYS.slice(0,5))
-  const [opening,setOpening]=useState('09:00'),[closing,setClosing]=useState('17:00')
-  const apply=(enabled:boolean)=>onChange({...hours,...Object.fromEntries(selected.map(day=>[day,{enabled,open:opening,close:closing}]))})
-  const invalid=opening>=closing||!opening||!closing
-  return <div className="wf-group-hours">
-    <fieldset className="wf-hours-selection"><legend>{es?'Selecciona los días que comparten horario':'Select days sharing the same hours'}</legend>
-      <div className="wf-hours-presets">{[[es?'Lun–Vie':'Mon–Fri',WEEK_DAYS.slice(0,5)],[es?'Lun–Sáb':'Mon–Sat',WEEK_DAYS.slice(0,6)],[es?'Todos':'Every day',WEEK_DAYS]].map(([label,days])=><button type="button" key={String(label)} onClick={()=>setSelected([...days])}>{label}</button>)}</div>
-      <div className="wf-hours-presets">{WEEK_DAYS.map(day=><label key={day}><input type="checkbox" checked={selected.includes(day)} onChange={event=>setSelected(current=>event.target.checked?[...current,day]:current.filter(value=>value!==day))}/>{dayLabel(day,lang)}</label>)}</div>
-    </fieldset>
-    <div className="wf-field-grid"><label className="wf-field"><span>{es?'Abre':'Opens'}</span><input type="time" value={opening} onChange={e=>setOpening(e.target.value)}/></label><label className="wf-field"><span>{es?'Cierra':'Closes'}</span><input type="time" value={closing} onChange={e=>setClosing(e.target.value)}/></label></div>
-    {invalid&&<p role="alert">{es?'El cierre debe ser posterior a la apertura.':'Closing must be after opening.'}</p>}
-    <div className="wf-hours-presets"><button type="button" disabled={invalid||!selected.length} onClick={()=>apply(true)}>{es?'Aplicar horario':'Apply hours'}</button><button type="button" disabled={!selected.length} onClick={()=>apply(false)}>{es?'Cerrar días seleccionados':'Close selected days'}</button></div>
-    <div className="wf-hours-summary">{WEEK_DAYS.map(day=>{const item=hours[day]||{enabled:false,open:'09:00',close:'17:00'};return <div key={day}><strong>{dayLabel(day,lang)}</strong><span>{item.enabled?item.open+' – '+item.close:(es?'Cerrado':'Closed')}</span></div>})}</div>
-    <details className="wf-builder-disclosure"><summary>{es?'Ajustar días individualmente':'Adjust individual days'}</summary><div className="wf-hours-editor">{WEEK_DAYS.map(day=>{const item=hours[day]||{enabled:false,open:'09:00',close:'17:00'};const update=(patch:Partial<DayHours>)=>onChange({...hours,[day]:{...item,...patch}});return <article key={day}><label><input type="checkbox" checked={item.enabled} onChange={e=>update({enabled:e.target.checked})}/><strong>{dayLabel(day,lang)}</strong></label>{item.enabled?<div><input aria-label={dayLabel(day,lang)+' '+(es?'apertura':'opening')} type="time" value={item.open} onChange={e=>update({open:e.target.value})}/><span>–</span><input aria-label={dayLabel(day,lang)+' '+(es?'cierre':'closing')} type="time" value={item.close} onChange={e=>update({close:e.target.value})}/></div>:<em>{es?'Cerrado':'Closed'}</em>}</article>})}</div></details>
-  </div>
-}
 function HoursStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<SetStateAction<BuilderState>>;lang:Language}) {
   const editing=useContext(EditingContext),practice=usePractice()
   if(editing||practice)return <LegacyHoursStep state={state} setState={setState} lang={lang}/>
@@ -1024,7 +1082,7 @@ function PaymentsStep({state,setState,lang}:{state:BuilderState;setState:Dispatc
   )
 }
 
-function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken,onPoliciesChange,invitationBlocked=false,temporary}:{state:BuilderState;setStep:(step:number)=>void;lang:Language;complimentaryInviteToken:string;trialInviteToken:string;onPoliciesChange:(value:{privacy:string;terms:string;refund:string})=>void;invitationBlocked?:boolean;temporary?:{draftId:string;prepareAssets:()=>Promise<BuilderState>;onCreated:()=>void;onFinalizing:(value:boolean)=>void}}) {
+function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken,onPoliciesChange,onCatalogChange,invitationBlocked=false,temporary}:{state:BuilderState;setStep:(step:number)=>void;lang:Language;complimentaryInviteToken:string;trialInviteToken:string;onPoliciesChange:(value:{privacy:string;terms:string;refund:string})=>void;onCatalogChange:(catalog:CatalogItem[])=>void;invitationBlocked?:boolean;temporary?:{draftId:string;prepareAssets:()=>Promise<BuilderState>;onCreated:()=>void;onFinalizing:(value:boolean)=>void}}) {
   const practice=usePractice(),fetch=useWorkspaceFetch()
   const policies=state.business.policies||{privacy:'',terms:'',refund:''}
   const setPolicies=onPoliciesChange
@@ -1046,7 +1104,8 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
   const customerReady = Boolean(state.business.name.trim() && state.business.contactName.trim() && emailValid)
   const paymentReady = Object.values(state.payments.methods).some(Boolean)
   const selectedTemplate = templateConfigs.find((template)=>template.slug===state.design.templateSlug)
-  const canCheckout = Boolean(!practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady)
+  const coverageReady=!missingServiceArea(state.business)
+  const canCheckout = Boolean(coverageReady && !practice && !invitationBlocked && customerReady && paymentReady && state.business.slug.trim() && !missingUpload && !checkingOut && reviewReady && bookingSetupReady && hoursReady && extrasReady(state.catalog))
 
   const startCheckout = async () => {
     if (practice || !canCheckout) return
@@ -1085,8 +1144,9 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
           },
         }),
       },{fetcher:fetch,requireOk:true})
+      if(!result.siteId||!result.portalUrl)throw Error(lang==='es'?'Falta confirmar la creación. Intenta de nuevo.':'Creation could not be confirmed. Try again.')
       setCreated({portalUrl:result.portalUrl,publicUrl:result.publicUrl})
-      temporary?.onCreated()
+      await temporary?.onCreated()
       feedback.success()
       try{const context=JSON.stringify({siteId:result.siteId,draftId,name:state.business.contactName,email:state.business.email,registrationRequired:result.registrationRequired!==false,expiresAt:Date.now()+86400000});sessionStorage.setItem('wf-business-onboarding',context);localStorage.setItem('wf-business-onboarding',context)}catch{}
       window.location.assign(result.portalUrl)
@@ -1110,6 +1170,7 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
         <article><span>{lang==='es'?'Horarios':'Hours'}</span><strong>{Object.values(state.hours).filter((day)=>day.enabled).length} {lang==='es'?'días abiertos':'open days'}</strong><small>{lang==='es'?'Disponibilidad general':'General availability'}</small><button onClick={()=>setStep(5)}>{lang==='es'?'Editar':'Edit'}</button></article>
         <article><span>{lang==='es'?'Pagos del website':'Website payments'}</span><strong>{Object.values(state.payments.methods).filter(Boolean).length} {lang==='es'?'métodos':'methods'}</strong><small>{state.payments.bookingPayment==='deposit'?`${state.payments.bookingDepositPercent}% ${lang==='es'?'depósito para citas':'booking deposit'}`:state.payments.bookingPayment}</small><button onClick={()=>setStep(6)}>{lang==='es'?'Editar':'Edit'}</button></article>
       </div>
+      <FoodExtras state={state} lang={lang} start={!extrasReady(state.catalog)} busy={checkingOut} onChange={onCatalogChange}/>
       <section className="wf-publication-review">
         <h4>{lang==='es'?'Revisión antes de publicar':'Review before publication'}</h4>
         <p>{lang==='es'?'Añade las políticas de tu negocio. Se mostrarán a tus clientes en tu página y junto a los formularios y pagos. Define tus reglas reales de cancelación, devolución y tratamiento de datos.':'Add your business policies. Customers will see them on your website and beside forms and payments. Describe your actual cancellation, return, and data handling rules.'}</p>
@@ -1122,8 +1183,10 @@ function FinalStep({state,setStep,lang,complimentaryInviteToken,trialInviteToken
       {!customerReady && <div className="wf-checkout-warning">{lang==='es'?'Completa el nombre del cliente, nombre del negocio y un email válido.':'Enter the customer name, business name, and a valid email.'}</div>}
       {!state.business.slug.trim() && <div className="wf-checkout-warning">{lang==='es'?'Escoge el enlace preferido de tu website.':'Choose your preferred website link.'}</div>}
       {!paymentReady && <div className="wf-checkout-warning">{lang==='es'?'Selecciona al menos un método de pago para la página del negocio.':'Select at least one payment method for the business page.'}</div>}
+      {!coverageReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Selecciona al menos un municipio en la cobertura del negocio.':'Select at least one municipality in the business service area.'}</div>}
       {!bookingSetupReady && <div className="wf-checkout-warning" role="alert">{lang==='es'?'Asigna un profesional a cada servicio con cita en Equipo antes de activar las reservaciones.':'Assign a professional to each appointment service in Team before activating bookings.'}</div>}
       {!hoursReady&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Revisa los horarios: el cierre debe ser posterior a la apertura y cada empleado debe trabajar dentro del horario del negocio.':'Review the schedules: closing must follow opening, and employee hours must fit within business hours.'}</div>}
+      {!extrasReady(state.catalog)&&<div className="wf-checkout-warning" role="alert">{lang==='es'?'Confirma el precio de cada extra en «Ingredientes y extras», o quítalo.':'Confirm the price of each extra under “Ingredients and extras”, or remove it.'}</div>}
       {missingUpload && <div className="wf-checkout-warning">{lang==='es'?'Hay imágenes todavía sin guardar. Vuelve a cargarlas antes de crear tu acceso.':'Some images are not saved yet. Upload them again before creating your access.'}</div>}
       <section className="wf-after-payment" aria-labelledby="wf-after-payment-title">
         <header>
@@ -1181,6 +1244,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   const [device,setDevice] = useState<Device>(() => ['desktop','tablet','mobile'].includes(practice?.ui['builder-device']?.device)?practice!.ui['builder-device'].device:window.matchMedia('(max-width: 767px)').matches ? 'mobile' : window.matchMedia('(max-width: 1023px)').matches ? 'tablet' : 'desktop')
   const [deviceSelection,setDeviceSelection]=useState(0)
   useEffect(()=>{if(deviceSelection>0)practice?.setUi('builder-device',{device})},[practice,device,deviceSelection])
+  const previewMode=useState<PageMode>()
   const [onboardingResume]=useState(()=>{if(editing||practice)return false;try{const pending=JSON.parse(localStorage.getItem('wf-business-onboarding')||'null');return Boolean(pending?.expiresAt>Date.now()&&pending.siteId)}catch{return false}})
   const [saved,setSaved] = useState(false)
   const draftError=false
@@ -1195,11 +1259,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     const templateSlug = params.get('template') || ''
     const template = templateConfigs.find((entry)=>entry.slug===templateSlug)
     if (template) {
-      setState((current)=>({
-        ...current,
-        ...(editing?{}:templateDefaults(current,template)),
-        design:{...current.design,templateSlug:template.slug,...(template.slug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
-      }))
+      setState(current=>startFromTemplate(current,template.slug,params.get('estilo')||undefined))
       setStep(0)
     }
     const inviteToken = params.get('complimentary_invite') || ''
@@ -1250,11 +1310,12 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
     setStep(0)
   }
 
-  if(simplified)return <FactoryConversation state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
+  const chosenTemplate=simplified&&templateConfigs.some(entry=>entry.slug===new URLSearchParams(location.search).get('template'))
+  if(simplified)return <PreviewMode.Provider value={previewMode}><FactoryConversation chosenTemplate={chosenTemplate?{change:startFromTemplate}:undefined} draftId={temporaryDraftId} state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
     notice={<>{complimentaryInviteError&&<p role="alert">{complimentaryInviteError}</p>}{onboardingResume&&<a href="/client-admin?onboarding=1">{lang==='es'?'Continuar registro existente':'Continue existing registration'}</a>}{(complimentaryInviteToken||trialInviteToken)&&<p className="wf-invite-banner">{lang==='es'?'Invitación activa.':'Invitation active.'}</p>}</>}
-    preview={<Preview state={state} device={device} lang={lang}/>}
+    preview={<Preview state={chosenTemplate&&!state.business.name?{...state,business:{...state.business,name:lang==='es'?'Tu negocio':'Your business',nameEs:'Tu negocio',nameEn:'Your business'}}:state} device={device} lang={lang}/>}
     previewControls={<FactoryDeviceControls lang={lang} device={device} onDevice={setDevice}/>}
-    renderReview={({language,prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={language} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/>
+    renderReview={({language,prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={language} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} onCatalogChange={catalog=>setState(current=>({...current,catalog}))} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/></PreviewMode.Provider>
   const stepContents = [
     <BusinessStep key="business" state={state} setState={setState} lang={lang} lockedEmail={complimentaryInviteToken||trialInviteToken?state.business.email:undefined}/>,
     <DesignStep key="design" state={state} setState={setState} lang={lang}/>,
@@ -1270,10 +1331,11 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
       <label className="wf-field"><span>{lang==='es'?'Política de privacidad':'Privacy policy'}</span><textarea value={state.business.policies?.privacy||''} onChange={e=>setState(current=>({...current,business:{...current.business,policies:{privacy:e.target.value,terms:current.business.policies?.terms||'',refund:current.business.policies?.refund||''}}}))}/></label>
       <label className="wf-field"><span>{lang==='es'?'Términos y condiciones':'Terms and conditions'}</span><textarea value={state.business.policies?.terms||''} onChange={e=>setState(current=>({...current,business:{...current.business,policies:{privacy:current.business.policies?.privacy||'',terms:e.target.value,refund:current.business.policies?.refund||''}}}))}/></label>
       <label className="wf-field"><span>{lang==='es'?'Política de reembolso':'Refund policy'}</span><textarea value={state.business.policies?.refund||''} onChange={e=>setState(current=>({...current,business:{...current.business,policies:{privacy:current.business.policies?.privacy||'',terms:current.business.policies?.terms||'',refund:e.target.value}}}))}/></label>
-      <button className="btn primary wf-builder-publish" disabled={Boolean(practice)||pendingUploads>0||editing.saving||!dirty} onClick={()=>void publish()}>{editing.saving?(lang==='es'?'Publicando…':'Publishing…'):pendingUploads?(lang==='es'?'Subiendo imágenes…':'Uploading images…'):(lang==='es'?'Guardar y publicar':'Save and publish')}</button>
+      <FoodExtras state={state} lang={lang} start={!extrasReady(state.catalog)} busy={editing.saving} onChange={catalog=>setState(current=>({...current,catalog}))}/>
+      <button className="btn primary wf-builder-publish" disabled={!extrasReady(state.catalog)||Boolean(practice)||pendingUploads>0||editing.saving||!dirty} onClick={()=>void publish()}>{editing.saving?(lang==='es'?'Publicando…':'Publishing…'):pendingUploads?(lang==='es'?'Subiendo imágenes…':'Uploading images…'):(lang==='es'?'Guardar y publicar':'Save and publish')}</button>
       {publishError&&<p role="alert">{publishError}</p>}{published&&<p role="status">{lang==='es'?'Cambios publicados.':'Changes published.'}</p>}
       <a href={editing.publicUrl} target="_blank" rel="noreferrer">{lang==='es'?'Ver website publicado':'View published website'}</a>
-    </div>:<FinalStep key="preview" state={state} setStep={openSection} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
+    </div>:<FinalStep key="preview" state={state} setStep={openSection} lang={lang} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onCatalogChange={catalog=>setState(current=>({...current,catalog}))} onPoliciesChange={policies=>setState(current=>({...current,business:{...current.business,policies}}))}/>,
   ]
   const stepContent=simplified?(step===0?<BusinessBasics state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)}/>:<div className="wf-simplified-review">
     <h3>{lang==='es'?'Revisa y crea tu página':'Review and create your website'}</h3>
@@ -1283,7 +1345,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   </div>):stepContents[step]
 
   return (
-    <EditingContext.Provider value={editing}><PendingUploadsContext.Provider value={uploadScope}><div className={"wf-builder-app wf-experience"+(simplified?" wf-simplified-builder":"")} data-mobile-view={mobileView}>
+    <PreviewMode.Provider value={previewMode}><EditingContext.Provider value={editing}><PendingUploadsContext.Provider value={uploadScope}><div className={"wf-builder-app wf-experience"+(simplified?" wf-simplified-builder":"")} data-mobile-view={mobileView}>
       <div className="wf-builder-topbar">
         <div>
           <span>WEBFACTORY BUILDER</span>
@@ -1341,7 +1403,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
           </div>
         </section>
       </div>
-    </div></PendingUploadsContext.Provider></EditingContext.Provider>
+    </div></PendingUploadsContext.Provider></EditingContext.Provider></PreviewMode.Provider>
   )
 }
 

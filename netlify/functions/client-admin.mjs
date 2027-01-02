@@ -1,3 +1,10 @@
+import {withPageStyle} from '../../shared/page-styles.mjs';
+import {cleanHiddenSections,withPageCustom} from '../../shared/page-custom.mjs';
+import {normalizeTables} from '../../shared/tables.mjs';
+import {cleanModifiers} from '../../shared/modifiers.mjs';
+import {ROW_LIMIT,checkCatalogSize,cleanVariant,withVariantName} from '../../shared/variants.mjs';
+import {normalizeKitchenRouting} from '../../shared/kitchen-stations.mjs'
+import {motionKeys} from '../lib/restaurant-motion.mjs'
 import {normalizeFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {assertBusinessEnrollment} from '../lib/mfa-security.mjs';
 import {updateCarousels} from '../../shared/page-carousels.mjs';
@@ -22,16 +29,16 @@ import { clientAssetStore, clientCommerceStore, clientSiteStore, patchClientSite
 import { cleanText, validEmail } from "../lib/platform-utils.mjs";
 import { normalizeTaxConfig } from "../lib/webfactory-v3-domain.mjs";
 
-const allowedSections = new Set(["slug", "business", "design", "features", "catalog", "employees", "hours", "paymentRules", "settings", "taxConfig", "members", "reviewSettings", "music", "teamBooking"]);
+const allowedSections = new Set(["slug", "business", "design", "features", "catalog", "employees", "hours", "paymentRules", "settings", "taxConfig", "members", "reviewSettings", "music", "teamBooking", "kitchenRouting"]);
 
 function color(value, fallback) {
   const result = cleanText(value, 20);
   return /^#[0-9a-fA-F]{6}$/.test(result) ? result : fallback;
 }
 
-import {municipalities} from "../../src/marketplace-model.ts";
+import {placedPoint} from "../../shared/public-business-point.mjs";
+import {serviceFields} from "../../shared/service-mode.mjs";
 function sanitizeBusiness(value = {}, current = {}) {
-  if(value.serviceMunicipalities!==undefined && (!Array.isArray(value.serviceMunicipalities)||value.serviceMunicipalities.length>78||value.serviceMunicipalities.some(town=>!municipalities.includes(town))))throw Object.assign(Error("Invalid service municipalities."),{status:400});
   const locations = Array.isArray(value.locations ?? current.locations)
     ? (value.locations ?? current.locations).slice(0, 30).map((location, index) => ({
       id: cleanText(location.id || `location-${index + 1}`, 120),
@@ -39,13 +46,14 @@ function sanitizeBusiness(value = {}, current = {}) {
       address: cleanText(location.address, 500),
       phone: cleanText(location.phone, 80),
       mapsUrl: cleanText(location.mapsUrl, 1500),
+      ...(placedPoint(location.point) ? { point: placedPoint(location.point) } : {}),
       hours: sanitizeHours(location.hours || {}),
       active: location.active !== false,
     })).filter((location) => location.name)
     : [];
   return {
     ...current,
-    ...(value.serviceMunicipalities===undefined?{}:{serviceMunicipalities:[...new Set(value.serviceMunicipalities)]}),
+    ...serviceFields(value,current),
     policies: sanitizePolicies(value.policies ?? current.policies),
     name: cleanText(value.nameEn ?? value.name ?? current.nameEn ?? current.name, 180),
     nameEn: cleanText(value.nameEn ?? value.name ?? current.nameEn ?? current.name, 180),
@@ -60,6 +68,8 @@ function sanitizeBusiness(value = {}, current = {}) {
     email: cleanText(value.email ?? current.email, 320),
     address: cleanText(value.address ?? current.address, 500),
     mapsUrl: cleanText(value.mapsUrl ?? current.mapsUrl, 1500),
+    // Absent means unchanged; null takes the pin away.
+    ...(value.point === undefined ? {} : { point: placedPoint(value.point) }),
     locations,
     ...(value.socialLinks === undefined ? {} : {socialLinks:normalizeSocialLinks(value.socialLinks)}),
     instagram: cleanText(value.instagram ?? current.instagram, 300),
@@ -91,16 +101,19 @@ function settingsTimezone(value) {
 
 function sanitizeCatalog(value) {
   if (!Array.isArray(value)) throw Object.assign(new Error("Catalog must be a list."), { status: 400 });
-  if (value.length > 100) throw Object.assign(new Error("The catalog limit is 100 products and services."), { status: 400 });
+  if (value.length > ROW_LIMIT) checkCatalogSize(value);
   const ids = new Set();
-  return value.map((item, index) => {
+  const rows = value.map((item, index) => {
     const id = cleanText(item.id || `item-${index + 1}`, 120);
     if (ids.has(id)) throw Object.assign(new Error("Catalog item IDs must be unique."), { status: 400 });
     ids.add(id);
     const price = Math.round(Math.max(0, catalogNumber(item.price)) * 100);
     if (!Number.isSafeInteger(price)) throw Object.assign(new Error("Catalog price exceeds the supported range."), { status: 400 });
-    return {
+    const variant = cleanVariant(item), modifiers = cleanModifiers(item);
+    return withVariantName({
       id,
+      ...(variant ? { variant } : {}),
+      ...(modifiers ? { modifiers } : {}),
       type: item.type === "service" ? "service" : "product",
       name: cleanText(item.nameEn || item.name || item.nameEs, 220),
       nameEn: cleanText(item.nameEn || item.name, 220),
@@ -123,8 +136,10 @@ function sanitizeCatalog(value) {
       trackInventory: item.type === "product" && Boolean(item.trackInventory),
       lowStockThreshold: item.type === "product" ? Math.max(0, Math.floor(catalogNumber(item.lowStockThreshold))) : 0,
       allowBackorder: item.type === "product" && Boolean(item.allowBackorder),
-    };
+    });
   });
+  checkCatalogSize(rows);
+  return rows;
 }
 
 function sanitizeEmployees(value, catalog, locations = []) {
@@ -198,6 +213,10 @@ export function normalizeClientSection(site, section, incoming, user, membership
       throw Object.assign(new Error("An active WebFactory subscription is required to redesign this website."), { status: 403 });
     }
 
+    if(section==='kitchenRouting'){
+      if(membership?.role!=='owner')throw Object.assign(new Error('Owner required.'),{status:403})
+      return normalizeKitchenRouting(site,incoming)
+    }
     let value;
     if (section === "business") {
       value = sanitizeBusiness(payload.value, site.business);
@@ -226,7 +245,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
       if(Object.hasOwn(incoming||{},'composition') &&
         (!(membership?.role==='owner'||(membership?.role==='admin'&&membership.platform===true))||
         !membershipAllowsCapability(site,'website')))throw Object.assign(Error('Active owner website access required.'),{status:403});
-      value=updateSiteComposition(value,incoming,site.design);
+      value=updateSiteComposition(withPageCustom(withPageStyle(value,Object.hasOwn(incoming||{},'pageStyle')?incoming.pageStyle:site.design?.pageStyle),Object.hasOwn(incoming||{},'custom')?incoming.custom:site.design?.custom),incoming,site.design);
     }
     if (section === "features") {
       const allowedFeatures = ["products", "services", "bookings", "cart", "maps", "calls", "whatsapp", "social", "form", "calendar"];
@@ -266,6 +285,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
     if (section === "settings") value = {
       ...site.settings,
       ...(payload.value?.fulfillment!==undefined?{fulfillment:normalizeFulfillmentSettings(site,payload.value.fulfillment)}:{}),
+      ...(payload.value?.tables!==undefined?{tables:normalizeTables(payload.value.tables)}:{}),
       bookingPolicy: normalizeBookingPolicy(payload.value?.bookingPolicy || {}, site.settings?.bookingPolicy),
       waitlistEnabled: typeof payload.value?.waitlistEnabled==='boolean'?payload.value.waitlistEnabled:site.settings?.waitlistEnabled===true,
       bookingApproval: payload.value?.bookingApproval ?? site.settings?.bookingApproval ?? 'automatic',
@@ -306,10 +326,12 @@ export async function normalizeBuilderUpdate(site, input, user, membership, asse
   patch.business=normalizeClientSection(site,'business',input.business,user,membership);
   // Branches, portal identities and administrative settings are not Builder fields.
   patch.business.locations=site.business?.locations||[];
+  if(Object.hasOwn(input.business,'motionAssetKeys'))patch.business.motionAssetKeys=motionKeys(input.business.motionAssetKeys);
+  if(Object.hasOwn(input.business,'hiddenSections'))patch.business.hiddenSections=cleanHiddenSections(input.business.hiddenSections);
   patch.business.heroAssetKey=cleanText(input.business.heroAssetKey,700);
   if(!Array.isArray(input.business.galleryAssets)||input.business.galleryAssets.length>100)fail('The gallery limit is 100 images.');
   patch.business.galleryAssetKeys=input.business.galleryAssets.map(asset=>{if(!asset||typeof asset.assetKey!=='string'||!asset.assetKey)fail('Invalid gallery image.');return cleanText(asset.assetKey,700);});
-  patch.design=normalizeClientSection(site,'design',input.design,user,membership);
+  patch.design=normalizeClientSection(site,'design',{...input.design,custom:input.design.custom},user,membership);
   if(!['split','centered','editorial','showcase'].includes(input.design.customLayout))fail('Invalid custom layout.');
   const sections=['catalog','team','about','gallery','contact'];
   if(!Array.isArray(input.design.sectionOrder)||input.design.sectionOrder.length>5||new Set(input.design.sectionOrder).size!==input.design.sectionOrder.length||input.design.sectionOrder.some(key=>!sections.includes(key)))fail('Invalid section order.');
@@ -317,16 +339,20 @@ export async function normalizeBuilderUpdate(site, input, user, membership, asse
   patch.features=normalizeClientSection(site,'features',input.features,user,membership);
   if(!Array.isArray(input.catalog)||!Array.isArray(input.team))fail('Catalog and team must be lists.');
   // Keep existing stock, tax metadata and historical rows. Removal means deactivation.
-  const catalogFields=['id','type','name','nameEn','nameEs','description','descriptionEn','descriptionEs','price','requiresAppointment','duration','imageAssetKey'];
+  const catalogFields=['id','type','name','nameEn','nameEs','description','descriptionEn','descriptionEs','price','requiresAppointment','duration','imageAssetKey','variant','modifiers'];
   const catalog=input.catalog.map(item=>{
     if(typeof item.price!=='number'||!Number.isFinite(item.price)||item.price<0)fail('Every catalog price must be a valid nonnegative number.');
     const previous=(site.catalog||[]).find(row=>row.id===item.id);
     return {...previous,...Object.fromEntries(catalogFields.filter(key=>item[key]!==undefined).map(key=>[key,item[key]])),active:true};
   });
   const catalogIds=new Set(catalog.map(item=>item.id));
-  const archived=(site.catalog||[]).filter(item=>!catalogIds.has(item.id)).map(item=>({...item,active:false}));
-  if(catalog.length+archived.length>100)fail('The catalog limit is 100 products and services, including inactive records.');
-  patch.catalog=[...normalizeClientSection(site,'catalog',catalog,user,membership).map(item=>({...((site.catalog||[]).find(row=>row.id===item.id)||{}),...item})),...archived];
+  const archived=(site.catalog||[]).filter(item=>!catalogIds.has(item.id)).map(item=>{
+    // A hidden size follows the name of its product.
+    const shown=item.variant&&catalog.find(row=>row.variant?.of===item.variant.of);
+    return withVariantName({...item,active:false,...(shown?{variant:{...item.variant,name:shown.variant.name,nameEn:shown.variant.nameEn,nameEs:shown.variant.nameEs}}:{})});
+  });
+  patch.catalog=[...normalizeClientSection(site,'catalog',catalog,user,membership).map(item=>({...((site.catalog||[]).find(row=>row.id===item.id)||{}),modifiers:undefined,...item})),...archived];
+  checkCatalogSize(patch.catalog);
   const employeeFields=['id','name','role','roleEn','roleEs','serviceIds'];
   const team=input.team.map(member=>({...((site.employees||[]).find(row=>row.id===member.id)||{}),...Object.fromEntries(employeeFields.filter(key=>member[key]!==undefined).map(key=>[key,member[key]])),active:true}));
   const teamIds=new Set(team.map(member=>member.id));
@@ -447,7 +473,7 @@ async function validateMusic(input,siteId) {
 
 async function validatePageImages(site,patch,assetMetadata=key=>clientAssetStore().getMetadata(key)){
   const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})};
-  const keys=value=>[value.business?.logoAssetKey,value.business?.heroAssetKey,...(value.business?.aboutAssetKeys||[]),...(value.business?.galleryAssetKeys||[]),...(value.catalog||[]).map(item=>item.imageAssetKey)].filter(Boolean);
+  const keys=value=>[...Object.values(value.business?.motionAssetKeys||{}),value.business?.logoAssetKey,value.business?.heroAssetKey,...(value.business?.aboutAssetKeys||[]),...(value.business?.galleryAssetKeys||[]),...(value.catalog||[]).map(item=>item.imageAssetKey)].filter(Boolean);
   const oldKeys=new Set(keys(site));
   for(const key of new Set(keys(patch))){
     // Existing legacy Builder assets can be retained, never attached from another draft.

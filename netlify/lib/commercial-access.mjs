@@ -1,3 +1,5 @@
+import {tableCount} from '../../shared/tables.mjs';
+import {saleTeam} from './pos-permissions.mjs';
 // Commercial roles are deliberately separate from internal platform authority.
 export const COMMERCIAL_ROLES = ['owner', 'employee'];
 export const EMPLOYEE_GRANTS = ['pos', 'collect', 'orders', 'kitchen', 'individualStats', 'availabilityRequests'];
@@ -33,12 +35,13 @@ export function assertCommerceAction(site, member, record, action) {
 // salary data must never reach an employee browser, even in a hidden panel.
 export function employeeCommerceRecord(record, member) {
   if (isBusinessOwner(member)) return record;
-  const keys = ['transactionId','siteId','kind','employeeId','serviceId','locationId','locationName','start','end','status','paymentStatus','createdAt','updatedAt','completedAt','queueNumber','kitchenStatus','cashReceiptPending'];
+  const keys = ['transactionId','siteId','kind','employeeId','serviceId','locationId','locationName','tableNumber','start','end','status','paymentStatus','createdAt','updatedAt','completedAt','queueNumber','kitchenStatus','cashReceiptPending'];
+  if (member.permissions?.kitchen === true) keys.push('kitchenWork');
   if (member.permissions?.collect === true) keys.push('cashCents','athCents','manualCents','stripeCents','splitMethod');
   const result = Object.fromEntries(keys.filter(key => record[key] !== undefined).map(key => [key,record[key]]));
   result.customer = {name: record.customer?.name || '', ...(record.kind === 'booking' ? {email:record.customer?.email || '',phone:record.customer?.phone || ''} : {})};
   result.items = (record.items || []).map(item => ({id:item.id,name:item.name,quantity:item.quantity, ...(member.permissions?.collect === true ? {unitAmount:item.unitAmount} : {})}));
-  if (member.permissions?.collect === true) for (const key of ['amountTotal','subtotal','tax','discounts','tip','bookingTotalCents']) if (record[key] !== undefined) result[key] = record[key];
+  if (member.permissions?.collect === true) for (const key of ['amountTotal','subtotal','tax','discounts','tip','bookingTotalCents','bookingDiscountCents','couponCode']) if (record[key] !== undefined) result[key] = record[key];
   return result;
 }
 export function employeeSiteView(site, member) {
@@ -46,11 +49,13 @@ export function employeeSiteView(site, member) {
   const professional = member.employeeId ? (site.employees || []).find(employee => employee.id === member.employeeId) : null;
   const pos = member.permissions?.pos === true;
   return {siteId:site.siteId,slug:site.slug,status:site.status,revision:site.revision,
+    ...(member.permissions?.kitchen&&site.kitchenRouting?{kitchenRouting:{labels:site.kitchenRouting.labels,minutes:site.kitchenRouting.minutes}}:{}),
     business:{name:site.business?.name,nameEn:site.business?.nameEn,nameEs:site.business?.nameEs,category:site.business?.category,logoAssetKey:site.business?.logoAssetKey,locations:(site.business?.locations || []).filter(location => member.locationIds?.includes(location.id)).map(({id,name,hours})=>({id,name,hours}))},
     design:{primary:site.design?.primary,secondary:site.design?.secondary},
-    catalog:(site.catalog || []).filter(item => item.active !== false && (pos || professional?.serviceIds?.includes(item.id))).map(item=>Object.fromEntries(['id','type','name','nameEn','nameEs','description','descriptionEn','descriptionEs','price','active','inventory','trackInventory','allowBackorder','taxable','taxRateOverride','sku','imageAssetKey','requiresAppointment','duration','bufferMinutes'].filter(key=>item[key]!==undefined).map(key=>[key,item[key]]))),
+    catalog:(site.catalog || []).filter(item => item.active !== false && (pos || professional?.serviceIds?.includes(item.id))).map(item=>Object.fromEntries(['id','type','variant','modifiers','name','nameEn','nameEs','description','descriptionEn','descriptionEs','price','active','inventory','trackInventory','allowBackorder','taxable','taxRateOverride','sku','imageAssetKey','requiresAppointment','duration','bufferMinutes'].filter(key=>item[key]!==undefined).map(key=>[key,item[key]]))),
     employees:professional?[{id:professional.id,name:professional.name,role:professional.role,active:professional.active,serviceIds:professional.serviceIds,locationIds:professional.locationIds,schedule:professional.schedule,timeOff:(professional.timeOff || []).map(({start,end})=>({start,end})),dailyLimit:professional.dailyLimit}]:[],
-    hours:site.hours || {}, settings:{locale:site.settings?.locale,timezone:site.settings?.timezone,currency:site.settings?.currency},
+    ...(pos && member.permissions?.collect === true ? {posTeam:saleTeam(site,member).map(({id,name,nameEs,nameEn})=>({id,name:name || nameEs || nameEn || ''}))} : {}),
+    hours:site.hours || {}, settings:{locale:site.settings?.locale,timezone:site.settings?.timezone,currency:site.settings?.currency,...(pos&&tableCount(site)?{tables:{enabled:true,count:tableCount(site)}}:{})},
     taxConfig:pos?site.taxConfig:undefined,features:pos?site.features:{},
     paymentRules:pos?{methods:site.paymentRules?.methods,stripeReady:Boolean(site.paymentRules?.stripeConnectedAccountId),allowTips:site.paymentRules?.allowTips}:{}
   };

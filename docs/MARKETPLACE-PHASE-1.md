@@ -73,7 +73,9 @@ profile. Confirmed email and the existing second-factor rules are required.
 Profile responses are no-store. POSTs require exact same origin, JSON and a bounded
 body. Revision/ETag CAS rejects stale/concurrent saves without automatic replay.
 Favorites are bounded to 100 slugs and additions recheck public entitlement.
-Preview data uses the existing deploy-scoped isolation, never production stores.
+Each pull request preview keeps its accounts, businesses and orders between updates in
+stores named `webfactory-preview-<number>-*`, never production stores. Identity logins
+are shared by the site. See `netlify/lib/preview-store.mjs`.
 
 ## Routes and real behavior
 

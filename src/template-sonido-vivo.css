@@ -4,27 +4,8 @@
   --sonido-panel: #1d1626;
   --sonido-line: #44364e;
 }
-.template-site.template-sonido-vivo-artist .template-header {
-  background: #100c16;
-  border-color: var(--sonido-line);
-  box-shadow: none;
+.template-site.template-sonido-vivo-artist .template-brand {
   color: var(--sonido-ink);
-}
-.template-site.template-sonido-vivo-artist :is(.template-brand, .template-header nav a) {
-  color: var(--sonido-ink);
-}
-.template-site.template-sonido-vivo-artist :is(.template-languages, .template-menu-button, .template-header nav.open) {
-  background: var(--sonido-panel);
-  border-color: var(--sonido-line);
-  color: var(--sonido-ink);
-}
-.template-site.template-sonido-vivo-artist .template-languages button {
-  color: var(--sonido-muted);
-}
-.template-site.template-sonido-vivo-artist .template-languages button.active {
-  background: #100c16;
-  color: var(--sonido-ink);
-  box-shadow: inset 0 0 0 1px var(--template-accent);
 }
 .template-site.template-sonido-vivo-artist :is(.template-catalog, .template-team-section) {
   background: #100c16;

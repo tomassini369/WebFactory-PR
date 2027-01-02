@@ -1,11 +1,14 @@
+import './qa-report-error.mjs'
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import {factoryView,factoryLanguage,factoryTheme,factoryTurn,installFactoryFixture} from './qa-factory-conversation.mjs'
 import {png,mp3} from './fixtures/factory-media.mjs'
 const base=process.env.QA_BASE||'http://127.0.0.1:5444'
-const browser=await (process.env.QA_ENGINE==='webkit'?webkit:chromium).launch()
+const engine=process.env.QA_ENGINE==='webkit'?webkit:chromium
+const launchBrowser=()=>engine.launch(engine===chromium&&process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--single-process','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader']}: {})
+let browser=await launchBrowser()
 try{
- for(const width of [320,375,390,430,768,1024,1440])for(const lang of ['en','es'])for(const theme of ['light','dark']){
+ for(const width of (process.env.FACTORY_QA_WIDTHS?.split(',').map(Number)??[320,375,390,430,768,1024,1440]))for(const lang of ['en','es'])for(const theme of ['light','dark']){
   const page=await browser.newPage({viewport:{width,height:820},serviceWorkers:'block'})
   try{
    await page.addInitScript(({lang,theme})=>{if(window===window.top){localStorage.setItem('webfactory-language',lang);localStorage.setItem('webfactory-theme-v2',theme)}},{lang,theme})
@@ -14,9 +17,10 @@ try{
    // The shared parser's separate legacy JSON regression remains in the Node suite.
    await installFactoryFixture(page,(body,turn)=>{
     turns=turn
+    assert.equal(body.language,turn===1?lang:'en')
     assert.ok(turn===1||turn===2,'Only the two expected fixture turns are permitted')
     if(turn===2){assert.equal(body.current.business.name,'Factory Fixture');assert.equal(body.history.length,2);assert.equal(body.prompt,'Sí')}
-    return {language:turn===1?'en':'es',reply:turn===1?'What else?':'¿Algo más?',summaryEn:'Draft',summaryEs:'Borrador',business:turn===1?{nameEn:'Factory Fixture',nameEs:'Factory Fixture',contactName:'Fixture owner',email:'owner@example.invalid',category:'Restaurant'}:{},design:turn===1?{templateSlug:'brisa-cocina',primary:'#112233'}:{}}
+    return {estimate:{tokens:5813,credits:2.3},language:turn===1?'en':'es',reply:turn===1?'What else?':'¿Algo más?',summaryEn:'Draft',summaryEs:'Borrador',business:turn===1?{nameEn:'Factory Fixture',nameEs:'Factory Fixture',contactName:'Fixture owner',email:'owner@example.invalid',category:'Restaurant'}:{},design:turn===1?{templateSlug:'brisa-cocina',primary:'#112233'}:{}}
    })
    await page.route('**/.netlify/functions/upload-builder-asset',route=>{uploads++;return route.abort()})
    await page.route('**/.netlify/functions/request-saas-site',route=>{creates++;return route.abort()})
@@ -79,10 +83,11 @@ try{
    assert.equal(await menu.getAttribute('inert'),null)
    await page.waitForFunction(()=>{const lines=document.querySelectorAll('.wf-creation-header .wf-menu-burger > span');if(lines.length!==3)return false;const [a,b,c]=Array.from(lines,line=>new DOMMatrix(getComputedStyle(line).transform));return Math.abs(a.b-Math.SQRT1_2)<.01&&Math.abs(b.b+Math.SQRT1_2)<.01&&c.e<-44})
    assert.ok(await borderless(),'The close icon also has no decorative box')
-   const marketplace=menu.getByRole('link',{name:/Marketplace/})
+   const marketplace=menu.locator('a.wf-return-to-page')
    assert.ok(await marketplace.isVisible())
-   assert.equal(await marketplace.innerText(),'Marketplace')
-   assert.equal(await marketplace.locator('svg,img').count(),0)
+   assert.equal(await marketplace.getAttribute('href'),'/crear')
+   assert.equal(await marketplace.innerText(),lang==='es'?'Volver a la página':'Return to page')
+   assert.equal(await marketplace.locator('svg').count(),1)
    const menuRows=await menu.locator('[role=navigation] > a,.wf-public-menu-preference').all()
    assert.equal(menuRows.length,4)
    const rowLefts=await Promise.all(menuRows.map(row=>row.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft))))
@@ -188,6 +193,7 @@ try{
     }
     await factoryTurn(page,'Create a restaurant','What else?',width<768?'button':'keyboard')
     assert.equal(turns,1)
+    assert.doesNotMatch(await page.locator('.factory-messages').innerText(),/5813|estimated credits|créditos estimados/)
     assert.ok(await send.locator('.tb__icon').evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::after').animationName==='factory-radio-particles'),'Sending by button or keyboard uses shared motion')
     await factoryView(page,'preview')
     for(const [index,device,frameWidth] of [[0,'desktop',1280],[1,'tablet',768],[2,'mobile',390]]){
@@ -216,23 +222,33 @@ try{
     assert.equal(turns,2)
     assert.equal(await composer.getAttribute('lang'),'es')
     const undoAction=actions.getByRole('button',{name:'Deshacer',exact:true})
+    await page.evaluate(()=>new MutationObserver((_,observer)=>{
+     if(![...document.querySelectorAll('.factory-message')].some(el=>el.textContent.includes('Se deshicieron')))return
+     observer.disconnect();window.qaUndoStatus=[...document.querySelectorAll('[role=status]')].map(el=>el.textContent).join(' ')
+    }).observe(document.body,{subtree:true,childList:true,characterData:true}))
     await undoAction.click()
     await page.getByText('Se deshicieron los últimos cambios del borrador.',{exact:true}).waitFor()
+    assert.doesNotMatch(await page.evaluate(()=>window.qaUndoStatus),/Guardado en|Saved in/,'A new change never shows under the previous "Saved"')
     assert.ok(await undoAction.locator('.factory-action-name').evaluate(el=>getComputedStyle(el).animationName==='factory-radio-select'&&getComputedStyle(el,'::after').animationName==='factory-radio-particles'),'Undo triggers the same motion without becoming a selected view')
     assert.equal(uploads,0);assert.equal(creates,0)
     assert.equal(await page.evaluate(()=>localStorage.getItem('webfactory-v3-builder-draft')),null)
+    // While it still says "Saving…" the page warns before leaving; reload once it is saved.
+    await page.getByRole('status').filter({hasText:/^(Guardado en esta pestaña|Saved in this tab)/}).waitFor()
     if(width===390&&lang==='en'){
      acceptReset=true
      await Promise.all([page.waitForEvent('domcontentloaded'),reset.click()])
      assert.equal(resetDialogs,2,'Confirm reset discards the temporary conversation')
     }else await page.reload()
     await composer.locator('textarea').waitFor()
-    assert.equal(await page.getByText('¿Algo más?',{exact:true}).count(),0)
+    if(width===390&&lang==='en'){
+     assert.equal(await page.getByText('¿Algo más?',{exact:true}).count(),0)
+     await composer.locator('textarea:enabled').waitFor()
+    }else await page.getByText('Se deshicieron los últimos cambios del borrador.',{exact:true}).waitFor()
     assert.equal(await composer.locator('textarea').inputValue(),'')
    }
   }catch(error){
    throw new Error('Factory viewport matrix failed: '+width+'px '+lang+' '+theme,{cause:error})
-  }finally{await page.close()}
+  }finally{await page.close();if(process.env.CHROMIUM_EXECUTABLE_PATH&&engine===chromium){await browser.close();browser=await launchBrowser()}}
  }
  // The actual UI is exercised with deterministic provider and upload fixtures.
  const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'})

@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
@@ -52,6 +53,23 @@ try{
     assert.deepEqual(authWrites,[],'Reload never resubmits passwords, payments or other writes');assert.deepEqual(exceptions,[],'Route errors are caught and logged');assert.equal(page.url(),originalURL,'Keep existing route, query and fragment on recovery')
     checked++;console.log('PASS failed asset -> visible error -> explicit reload -> restored route',name,path,width,lang,theme)
    }catch(error){console.error('Asset recovery diagnostic',JSON.stringify({name,path,width,lang,failures,assetRequests,initialResources,diagnostics,url:page.url(),navigation:await page.evaluate(()=>performance.getEntriesByType('navigation').map(n=>({name:n.name,type:n.type}))),resources:await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('/assets/')).map(r=>({name:r.name,transfer:r.transferSize,status:r.responseStatus})))}));await page.screenshot({path:`${out}/failure-${name}-${chunk}.png`});throw error}finally{await context.close()}
+  }}finally{await browser.close()}
+ }
+ // A version published while a page is open: its files are gone, so the page opens the new one by itself, once.
+ for(const name of process.env.QA_ENGINE?[process.env.QA_ENGINE]:['chromium','webkit']){
+  const executablePath=name==='webkit'?process.env.QA_WEBKIT_PATH:process.env.QA_CHROMIUM_PATH,browser=await(name==='webkit'?webkit:chromium).launch({...(executablePath?{executablePath}:{}),...(name==='chromium'?{args:['--no-sandbox']}:{})})
+  try{for(const fixed of [true,false]){
+   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();let pages=0,published=false,gone=0
+   await context.addInitScript(()=>localStorage.setItem('webfactory-language','es'))
+   await context.route('**/.netlify/functions/**',route=>route.fulfill({json:{ok:true,user:null}}))
+   // The first document is the old version: same code, under another entry name.
+   const current=await(await fetch(`http://127.0.0.1:${port}/`)).text(),entry=current.match(/src="(\/assets\/[^"]+\.js)"/)[1]
+   await context.route(url=>url.pathname==='/client-admin',route=>{if(route.request().resourceType()==='document')pages++;return route.fulfill({contentType:'text/html',body:published?current:current.replace(entry,entry+'?old')})})
+   await context.route('**/assets/ClientAdminPage-*.css',route=>{if(published&&fixed&&pages>1)return route.continue();published=true;gone++;return route.fulfill({status:404,contentType:'text/html',body:'Gone'})})
+   await page.goto(`http://127.0.0.1:${port}/client-admin`)
+   if(fixed){await page.locator('input[type=password]').waitFor();assert.equal(pages,2)}
+   else{await page.waitForFunction(()=>sessionStorage.getItem('webfactory-opened-version'));await page.getByRole('button',{name:'Reintentar cargar'}).waitFor();await page.waitForTimeout(800);assert.equal(pages,2,'A new version that also fails is opened once, never in a loop');assert(gone>1)}
+   console.log('PASS newer version opens by itself',name,fixed);await context.close()
   }}finally{await browser.close()}
  }
  console.log(`PASS ${checked} isolated asset-failure recovery cases`)

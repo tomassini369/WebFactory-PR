@@ -1,3 +1,4 @@
+import {noteFailure} from '../lib/error-alerts.mjs';
 import {isAdEvent,settleAdEvent} from '../lib/marketplace-ads.mjs';
 import crypto from "node:crypto";
 import { platformStripeEventStore } from "../lib/platform-utils.mjs";
@@ -82,6 +83,7 @@ export default async (req) => {
     return Response.json({ received:true,ignored:true,unsupportedEvent:true });
   } catch (error) {
     console.error("stripe-webhook", {status:500});
+    noteFailure(500);
     return Response.json(
       { received:false,message:"Webhook processing failed." },
       { status:500 },

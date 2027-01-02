@@ -47,4 +47,4 @@ export default async req=>{
     return new Response(page(`<h1>No se pudo completar / Could not complete</h1><p>${escapeHtml(error.status?error.message:"Please try again later. / Inténtalo más tarde.")}</p><p>Regresa al enlace de tu correo y actualiza la página. / Return to your email link and reload the page.</p>`),{status,headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
   }
 };
-
+export const config={rateLimit:{windowLimit:40,windowSize:60,aggregateBy:['ip']}};

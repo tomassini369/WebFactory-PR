@@ -1,0 +1,12 @@
+/* Times to fill. Colors come from the portal panel that holds them. */
+.wf-openings ul { list-style: none; margin: 0; padding: 0; }
+.wf-openings > ul { display: grid; gap: 20px; }
+.wf-openings h3 { margin: 0; }
+.wf-openings h3::first-letter { text-transform: uppercase; }
+.wf-openings h3 + p { margin: 4px 0 0; }
+.wf-openings-people { margin-block: 8px 12px !important; }
+.wf-openings-people li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; border-block-start: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.wf-openings-people span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.wf-openings-people a { display: flex; align-items: center; min-height: max(45px, calc(45px / var(--ui-scale, 1))); color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.wf-openings-people b { flex: 0 1 auto; max-width: 42%; text-align: end; font-size: .875rem; }
+.wf-openings-note { margin: 16px 0 0; font-size: .8125rem; line-height: 1.5; }

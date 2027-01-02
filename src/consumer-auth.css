@@ -1,83 +1,60 @@
-/* Consumer access keeps its Marketplace layout and behavior, with the
-   approved portal login's palette, glass card and pill-shaped controls. */
-html .mk-root.mk-consumer-access {
-  --mk-canvas: #edf2f7;
-  --mk-surface: rgba(255,255,255,.91);
-  --mk-raised: #fff;
-  --mk-text: #18202c;
-  --mk-muted: #536072;
-  --mk-line: #c2c7d0;
-  --mk-control: #77869b;
-  --mk-accent: #2867b2;
-  --mk-button: #285fa6;
-  background: radial-gradient(ellipse at 8% 5%,#dce7f5 0,transparent 45%),
-    radial-gradient(ellipse at 95% 95%,#e0e8f0 0,transparent 50%),var(--mk-canvas);
-}
-html[data-wf-theme=dark] .mk-root.mk-consumer-access {
-  --mk-canvas: #0d1522;
-  --mk-surface: rgba(24,24,30,.9);
-  --mk-raised: #1c1c24;
-  --mk-text: #f7f7fa;
-  --mk-muted: #bfc0cd;
-  --mk-line: #555560;
-  --mk-control: #8392a7;
-  --mk-accent: #91bfff;
-  background: radial-gradient(ellipse at 8% 5%,#1b304a 0,transparent 45%),
-    radial-gradient(ellipse at 95% 95%,#19293e 0,transparent 50%),var(--mk-canvas);
-}
-.mk-consumer-access .mk-auth-card {
-  border-radius: 28px;
-  background: var(--mk-surface);
-  box-shadow: inset 0 1px 0 #ffffff45,0 28px 75px #08081030;
-  backdrop-filter: blur(28px) saturate(150%);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
-}
-.mk-consumer-access .mk-auth-form input:not([type=checkbox]) {
-  border-radius: 999px;
-  background: var(--mk-raised);
-  box-shadow: inset 0 2px 4px #0003;
-  color: var(--mk-text);
-  -webkit-text-fill-color: var(--mk-text);
-  caret-color: var(--mk-text);
-}
-.mk-consumer-access .mk-auth-form input::placeholder {
-  color: var(--mk-muted);
-  -webkit-text-fill-color: var(--mk-muted);
-  opacity: 1;
-}
-.mk-consumer-access :is(.mk-auth-form>button,.mk-account-button) {
-  border-radius: 999px;
-  background: var(--mk-button);
-  border-color: var(--mk-button);
-  box-shadow: 0 8px 22px #3c86f630;
-}
-.mk-consumer-access .mk-auth-form>button:disabled {
-  background: var(--mk-canvas);
-  color: var(--mk-muted);
-  border-color: var(--mk-control);
-  box-shadow: none;
-  opacity: 1;
-}
-.mk-consumer-access .mk-auth-links :is(a,button) {font-weight:600}
-.mk-consumer-access .mk-auth-links button:disabled {color:var(--mk-muted);opacity:1}
-@media (prefers-reduced-transparency:reduce) {
-  .mk-consumer-access .mk-auth-card {background:var(--mk-raised);backdrop-filter:none;-webkit-backdrop-filter:none}
-}
-@supports not (backdrop-filter:blur(1px)) {
-  .mk-consumer-access .mk-auth-card {background:var(--mk-raised)}
-}
-@media (forced-colors:active) {
-  .mk-root.mk-consumer-access,.mk-consumer-access .mk-auth-card {background:Canvas;color:CanvasText;box-shadow:none}
-  .mk-consumer-access :is(input,button,a) {forced-color-adjust:auto}
-  .mk-consumer-access .mk-auth-form input:not([type=checkbox]) {-webkit-text-fill-color:CanvasText;background:Canvas;box-shadow:none}
-  .mk-consumer-access .mk-auth-form>button {background:ButtonFace;color:ButtonText;border-color:ButtonText;box-shadow:none}
-  .mk-consumer-access .mk-auth-form>button:disabled {color:GrayText}
+/* Marketplace sign-in, registration, recovery and confirmation wear the account's own look
+   (consumer-account.css): same palette, card, street and buttons. Their size and rhythm still
+   come from the contract every login shares (login-interactions.css), hence the longer selectors. */
+html .mk-root.mk-consumer-access{--mk-canvas:#040a1c;--mk-surface:#0d1a37;--mk-raised:#182850;--mk-text:#f3f6fd;--mk-muted:#b3c0d8;--mk-line:#25365c;--mk-control:#6d83b4;--mk-accent:#8cbcff;--mk-focus:#ffb35c;--ca-blue:#0a3cc0;background:var(--mk-canvas);color:var(--mk-text);min-height:100dvh}
+html[data-wf-theme=light] .mk-root.mk-consumer-access{--mk-canvas:#f3f7fe;--mk-surface:#fff;--mk-raised:#fff;--mk-text:#0d1f38;--mk-muted:#52647c;--mk-line:#cfdbec;--mk-control:#6d819b;--mk-accent:#0a3cc0;--mk-focus:#0b4fc4}
+.mk-root.mk-consumer-access .mk-account-wrap{padding-block:16px 32px}
+.mk-consumer-access .mk-auth-card{overflow:hidden;border:1px solid var(--mk-line);border-radius:20px;background:var(--mk-surface);box-shadow:none}
+.mk-auth-card>.cf{height:96px;--b:66px;margin:calc(-1*var(--wf-auth-card-padding)) calc(-1*var(--wf-auth-card-padding)) 18px}
+@media(max-height:700px){.mk-auth-card>.cf{height:68px;--b:50px;--m:6px;margin-bottom:12px}}
+@media(min-width:850px) and (min-height:701px){.mk-auth-card>.cf{height:84px;--b:60px;--m:7.2px;margin-bottom:12px}.mk-consumer-access{--wf-auth-form-gap:10px}}
+.mk-consumer-access .mk-auth-card>p{text-wrap:pretty}
+
+/* fields */
+.mk-consumer-access .wf-auth-field-caption svg{display:none}
+.mk-consumer-access .mk-auth-form :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:48px;border:1px solid var(--mk-control);border-radius:12px;padding:8px 14px;background:var(--mk-raised);box-shadow:none;color:var(--mk-text);-webkit-text-fill-color:var(--mk-text);caret-color:var(--mk-text);font:inherit;font-size:1rem}
+.mk-consumer-access .mk-auth-form .wf-account-secret input{padding-inline-end:50px}
+.mk-consumer-access .mk-auth-form input::placeholder{color:var(--mk-muted);-webkit-text-fill-color:var(--mk-muted);opacity:1}
+.mk-consumer-access .mk-auth-form:not([inert]) input[readonly]{color:var(--mk-muted);-webkit-text-fill-color:var(--mk-muted)}
+.mk-consumer-access .mk-auth-form select:focus-visible{outline:3px solid var(--mk-focus);outline-offset:2px}
+html[data-wf-theme] body #root .mk-consumer-access .wf-login-form input:not([type=checkbox]):focus:not(:-webkit-autofill){box-shadow:none!important}
+.mk-consumer-access .mk-auth-form .mk-terms{align-items:center;min-height:44px;cursor:pointer}
+.mk-consumer-access .mk-auth-form .mk-terms input{flex:none;width:22px;min-width:22px;height:22px;min-height:0;margin:0;accent-color:#ff7a2f}
+.mk-consumer-access .mk-auth-form .mk-terms span{line-height:1.4}
+.mk-consumer-access .mk-auth-form .mk-terms a{display:inline;font-weight:650}
+.mk-auth-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 8px}
+.mk-auth-row a{display:flex;align-items:center;min-height:44px;color:var(--mk-accent);font-size:.8125rem;font-weight:650}
+html[data-wf-theme] body #root .mk-consumer-access .mk-auth-card .portal-remember input:checked+.wf-slider{background:var(--ca-blue);border-color:var(--mk-control)}
+html[data-wf-theme] body #root .mk-consumer-access .mk-auth-card .portal-remember input:checked+.wf-slider:before{background:#fff}
+
+/* The one main action is orange, busy or not. The solid colour is what shows without gradients. */
+html[data-wf-theme] body #root .mk-consumer-access .wf-login-form{--login-submit:#ff9a45;--login-submit-ink:#2a1200;--login-focus:var(--mk-focus)}
+html[data-wf-theme] body #root .mk-consumer-access .mk-auth-card .wf-login-form>button:is(:not(:disabled),[aria-busy=true]){background-image:linear-gradient(120deg,#ffb35c,#ff7a2f)!important;border:0;border-radius:14px;box-shadow:none!important;font-weight:700}
+html[data-wf-theme] body #root .mk-consumer-access .mk-auth-card .wf-login-form>button:disabled:not([aria-busy=true]){background:var(--mk-canvas)!important;color:var(--mk-muted)!important;border:1px solid var(--mk-control)!important;border-radius:14px;box-shadow:none;opacity:1}
+html[data-wf-theme] body #root .mk-consumer-access .mk-auth-card .wf-login-form>button:focus-visible,.mk-root.mk-consumer-access .mk-auth-card :is(a,.mac-blue,.mac-orange):focus-visible{outline:3px solid var(--mk-focus);outline-offset:2px}
+
+/* what else can be done here, in order of use */
+html body #root .mk-consumer-access .mk-auth-links{gap:0;margin-top:10px}
+html body #root .mk-consumer-access .mk-auth-card>p+.mk-auth-links{margin-top:20px}
+.mk-consumer-access .mk-auth-links>:is(a,button,span):not(.mac-blue,.mac-orange){display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--mk-muted);font-size:.875rem;font-weight:600;text-align:center}
+.mk-consumer-access .mk-auth-links>a:not(.mac-blue):hover{color:var(--mk-text)}
+.mk-root.mk-consumer-access .mk-auth-links>:is(.mac-blue,.mac-orange){justify-content:center;min-height:48px;margin-bottom:8px;padding:8px 14px;color:#fff;font-size:.9375rem;font-weight:700;text-align:center}
+.mk-root.mk-consumer-access .mk-auth-links>.mac-blue{background:var(--ca-blue)}
+.mk-root.mk-consumer-access .mk-auth-links>.mac-orange{background:linear-gradient(120deg,#ffb35c,#ff7a2f);color:#2a1200}
+.mk-consumer-access .mk-auth-links>button:disabled{opacity:.6}
+.mk-consumer-access .mk-auth-card .mk-account-message{margin:12px 0 0!important;border-radius:12px;background:var(--mk-canvas);color:var(--mk-text);line-height:1.45}
+.mk-consumer-access .mk-auth-card .mk-account-message[role=alert]{border-color:#d92d20}
+html[data-wf-theme=dark] .mk-consumer-access .mk-auth-card .mk-account-message[role=alert]{border-color:#ff8f86}
+@media(forced-colors:active){
+  .mk-root.mk-consumer-access,.mk-consumer-access .mk-auth-card{background:Canvas;color:CanvasText}
+  .mk-consumer-access .mk-auth-form input:not([type=checkbox]){-webkit-text-fill-color:CanvasText;background:Canvas}
+  html[data-wf-theme] body #root .mk-consumer-access .mk-auth-card .wf-login-form>button:is(:not(:disabled),[aria-busy=true]),.mk-root.mk-consumer-access .mk-auth-links>:is(.mac-blue,.mac-orange){background:ButtonFace!important;color:ButtonText!important;border:1px solid ButtonText}
+  html[data-wf-theme] body #root .mk-consumer-access .mk-auth-card .wf-login-form>button:disabled:not([aria-busy=true]){color:GrayText!important}
 }
 
 /* Cold route and session loading share the consumer form's actual geometry. */
 .consumer-loading-field{display:block;width:100%;min-height:48px}
-.consumer-loading-submit{display:flex;align-items:center;justify-content:center;min-height:48px;padding:11px 16px;background:var(--mk-canvas);color:var(--mk-muted);border:1px solid var(--mk-control);border-radius:999px;font:inherit;font-weight:650}
-.consumer-loading-links>span{display:flex;align-items:center;min-height:44px;font-size:.875rem;color:var(--mk-accent);font-weight:600}
+.consumer-loading-submit{display:flex;align-items:center;justify-content:center;min-height:48px;padding:11px 16px;background:var(--mk-canvas);color:var(--mk-muted);border:1px solid var(--mk-control);border-radius:14px;font:inherit;font-weight:700}
 @media(forced-colors:active){.consumer-loading-field,.consumer-loading-check,.consumer-loading-submit{background:Canvas;color:CanvasText;box-shadow:none;border-color:CanvasText}}
 
 .mk-account-names {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -89,21 +66,9 @@ html[data-wf-theme=dark] .mk-root.mk-consumer-access {
 .mk-security-row[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
 @media(max-width:360px){.mk-account-names{grid-template-columns:minmax(0,1fr)}}
 
-html .mk-root.mk-consumer-access{--mk-button:#171717}
-html[data-wf-theme=dark] .mk-root.mk-consumer-access{
- --mk-canvas:#111;--mk-surface:rgba(29,29,29,.94);--mk-raised:#252525;--mk-text:#fafafa;--mk-muted:#c7c7c7;--mk-line:#646464;--mk-control:#aaa;--mk-accent:#ededed;--mk-button:#fafafa;--mk-focus:#e4e4e4;
- background:radial-gradient(ellipse at 8% 5%,#292929 0,transparent 45%),radial-gradient(ellipse at 95% 95%,#202020 0,transparent 50%),var(--mk-canvas);
-}
-html[data-wf-theme=dark] .mk-consumer-access .mk-auth-card .mk-account-button:not(:disabled){color:#171717}
-
-/* Registration reuses the existing raised fields and responsive form width. */
-.mk-consumer-access .mk-auth-form select{width:100%;min-width:0;min-height:48px;border:1px solid var(--mk-control);border-radius:999px;padding:8px 14px;background:var(--mk-raised);color:var(--mk-text);font:inherit;font-size:1rem}
-.mk-consumer-access .mk-auth-form select:focus-visible{outline:2px solid var(--mk-focus);outline-offset:2px}
-.mk-consumer-access .mk-auth-form:not([inert]) input[readonly]{box-shadow:none;color:var(--mk-muted);-webkit-text-fill-color:var(--mk-muted)}
-
-/* Registration-only appearance: blue edge and compact fields from the approved concept. */
-.mk-consumer-access .mk-registration-card{border:1px solid #178bd1;box-shadow:0 8px 26px #0879b31c;border-radius:18px}
-.mk-consumer-access .mk-registration-card .mk-auth-form :is(input:not([type=checkbox]),select){border-radius:11px}
-.mk-consumer-access .mk-registration-card .mk-auth-form>button{border-radius:12px}
-html[data-wf-theme=dark] .mk-consumer-access .mk-registration-card{border-color:#4eb9f4;box-shadow:0 8px 26px #078dd21c}
-@media(forced-colors:active){.mk-consumer-access .mk-registration-card{border-color:CanvasText;box-shadow:none}}
+/* ask for the confirmation link again */
+.mk-resend-box{display:grid;gap:8px;margin-top:12px}
+.mk-root .mk-resend{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;border:1px solid var(--mk-line);border-radius:14px;padding:8px 14px;background:none;color:inherit;font:inherit;font-weight:700;line-height:1.3;cursor:pointer}
+.mk-resend svg{flex:none}
+.mk-resend:focus-visible{outline:3px solid var(--mk-focus);outline-offset:2px}
+.mk-root .mk-resend-note{margin:0;text-align:center;line-height:1.45}

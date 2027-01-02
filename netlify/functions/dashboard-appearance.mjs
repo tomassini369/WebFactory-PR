@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import {getStore} from '@netlify/blobs';
-import {assertSameOrigin,errorResponse,requireSiteAccess,requirePlatformAdmin} from '../lib/client-auth.mjs';
+import {assertSameOrigin,errorResponse,requireSiteAccess,requirePlatformStaff} from '../lib/client-auth.mjs';
 import {DEFAULT_APPEARANCE,normalizeAppearance,validateDashboardPresets} from '../../shared/dashboard-appearance.mjs';
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Vary':'Cookie'};
 const fail=(message,status)=>Object.assign(new Error(message),{status});
@@ -15,7 +15,7 @@ export function appearanceStore(requestUrl){
  const scope=context?.context==='production'?'production':`preview-${new URL(requestUrl).hostname}`;
  return getStore(`webfactory-dashboard-${crypto.createHash('sha256').update(scope).digest('hex').slice(0,24)}`,{consistency:'strong'});
 }
-export function createDashboardAppearanceHandler({siteAccess=requireSiteAccess,platformAccess=requirePlatformAdmin,store=appearanceStore,encodeImage=async bytes=>{
+export function createDashboardAppearanceHandler({siteAccess=requireSiteAccess,platformAccess=()=>requirePlatformStaff(),store=appearanceStore,encodeImage=async bytes=>{
  const image=sharp(bytes,{limitInputPixels:40000000,animated:false});const meta=await image.metadata();
  if(!['jpeg','png','webp'].includes(meta.format)||meta.pages>1)throw fail('Use a static JPEG, PNG or WebP image.',400);
  return image.rotate().resize({width:2560,height:1600,fit:'inside',withoutEnlargement:true}).webp({quality:86}).toBuffer();

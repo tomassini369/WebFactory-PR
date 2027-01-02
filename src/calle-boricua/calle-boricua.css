@@ -736,12 +736,3 @@ html[data-wf-theme="light"] .cb-scene .cb-scrim--night, .cb-scene--light .cb-scr
   .cb-scene *::before,.cb-scene *::after { animation:none !important; }
 }
 
-/* The profile's floating 62px navigation sits above the safe area. */
-.mk-profile-street-page { --mk-bottom-nav-height: calc(70px + env(safe-area-inset-bottom)); }
-@media (min-width: 850px) {
-  /* The existing sidebar retains its layout without a second animated world. */
-  .mk-profile-street-page .mc-body {
-    background: color-mix(in srgb, var(--mk-canvas) 92%, transparent);
-    border-radius: 22px;
-  }
-}

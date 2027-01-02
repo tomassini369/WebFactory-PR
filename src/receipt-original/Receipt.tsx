@@ -68,6 +68,7 @@ export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico
           <h2 className="receipt-store-title">{receipt.businessName || (es ? "Recibo" : "Receipt")}</h2>
           <div className="receipt-tagline">{receipt.customer?.name || receipt.customer?.email}</div>
           <div className="receipt-meta-info font-mono-sm">{receipt.customer?.name && receipt.customer.email}</div>
+          {receipt.tableNumber && <div className="receipt-tagline">{es ? 'Mesa' : 'Table'} {receipt.tableNumber}</div>}
         </div>
 
         <div className="receipt-divider-stars">* * * * * * * * * * * * * * * *</div>
@@ -88,6 +89,8 @@ export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico
               ? <>QR {money(receipt.stripeCents)}<br/>{receipt.splitMethod === 'cash' ? (es?'Efectivo':'Cash') : 'ATH Móvil'} {money(receipt.manualCents)}</>
               : receipt.paymentMethod === 'cash_ath' && typeof receipt.cashCents === 'number' && typeof receipt.athCents === 'number'
               ? <>{es ? 'Efectivo' : 'Cash'} {money(receipt.cashCents)}<br/>ATH Móvil {money(receipt.athCents)}</>
+              : ['card', 'paid'].includes(receipt.paymentMethod || '') // Older card receipts were saved as "paid".
+              ? es ? 'tarjeta' : 'card'
               : receipt.paymentMethod?.replaceAll("_", " ") || "—"}</span>
           </div>
           <div className="receipt-row-between">
@@ -123,7 +126,7 @@ export default function Receipt({ receipt, lang, timeZone = 'America/Puerto_Rico
 
         {/* Pricing calculations */}
         <div className="receipt-totals-table">
-          {[[es ? 'Subtotal' : 'Subtotal', receipt.subtotal], [es ? 'Descuentos' : 'Discounts', receipt.discounts === undefined ? undefined : -receipt.discounts], [es ? 'Impuestos' : 'Tax', receipt.tax], [es ? 'Propina' : 'Tip', receipt.tip]].map(([label, value]) => typeof value === 'number' && <div className="receipt-row-between" key={String(label)}><span>{label}:</span><span>{money(value)}</span></div>)}
+          {[[es ? 'Subtotal' : 'Subtotal', receipt.subtotal], [es ? 'Descuentos' : 'Discounts', receipt.discounts ? -receipt.discounts : receipt.discounts], [es ? 'Impuestos' : 'Tax', receipt.tax], [es ? 'Propina' : 'Tip', receipt.tip]].map(([label, value]) => typeof value === 'number' && <div className="receipt-row-between" key={String(label)}><span>{label}:</span><span>{money(value)}</span></div>)}
           <div className="receipt-divider-double">=================================</div>
           <div className="receipt-row-between receipt-grand-total wf-receipt-total">
             <span>{es ? "TOTAL USD:" : "TOTAL USD:"}</span>

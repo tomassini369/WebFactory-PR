@@ -15,3 +15,4 @@ export default async (req) => {
     return Response.json({ ok: false, message: error?.message || "Availability could not be loaded." }, { status: Number(error?.status || 500), headers: { "Cache-Control": "no-store" } });
   }
 };
+export const config={rateLimit:{windowLimit:120,windowSize:60,aggregateBy:['ip']}};

@@ -1,0 +1,6 @@
+.wf-return-to-page{display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;min-width:44px;color:inherit;font:inherit;text-decoration:none;box-sizing:border-box}
+.wf-return-to-page svg{flex:none}
+.wf-return-to-page:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:6px}
+.wf-return-to-page:not(.mk-explore-back):hover{text-decoration:underline}
+.mk-explore-back.wf-return-to-page{justify-content:center}
+.mk-explore-back.wf-return-to-page svg{width:23px;height:23px}

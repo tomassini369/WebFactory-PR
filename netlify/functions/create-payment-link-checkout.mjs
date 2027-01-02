@@ -1,3 +1,4 @@
+import {noteFailure} from '../lib/error-alerts.mjs';
 import {issueBuyerReceiptAccess} from '../lib/buyer-receipt-access.mjs';
 import {createCheckoutAttemptHandler} from '../lib/checkout-attempt.mjs';
 import {verifyMerchantCapability} from '../lib/stripe-merchant-capability.mjs';
@@ -6,7 +7,8 @@ import { clientCommerceStore, commerceKey, getClientSiteBySlug } from "../lib/cl
 import { cleanText, publicBaseUrl, validEmail } from "../lib/platform-utils.mjs";
 import { siteEntitlement } from "../lib/subscription-billing.mjs";
 import { assertStripeWriteAllowed } from "../lib/stripe-runtime.mjs";
-import { calculateTax } from "../lib/webfactory-v3-domain.mjs";
+import { paymentLinkTax } from "../lib/webfactory-v3-domain.mjs";
+import { checkoutQuote } from "../lib/quotes.mjs";
 import { findPaymentLink } from "../lib/webfactory-v3-store.mjs";
 import { createAthCheckout } from "../lib/ath-movil.mjs";
 import { assertSameOrigin } from "../lib/client-auth.mjs";
@@ -34,6 +36,12 @@ export async function performPaymentLinkCheckout(req) {
     if (!link || link.active === false) throw Object.assign(new Error("Payment link is unavailable."), { status: 404 });
     if (link.expiresAt && Date.parse(link.expiresAt) <= Date.now()) throw Object.assign(new Error("Payment link has expired."), { status: 410 });
 
+    if (link.quote) {
+      const attempt = req.headers.get("Idempotency-Key") || "";
+      if (!/^[a-f0-9]{64}$/.test(attempt) || payload.checkoutAttemptId !== attempt) throw Object.assign(new Error("A valid checkout attempt ID is required."), { status: 400 });
+      return Response.json(await checkoutQuote(site, link.paymentLinkId, payload, { attempt, requestUrl: req.url }), { headers: { "Cache-Control": "no-store" } });
+    }
+
     const customer = {
       name: cleanText(payload.customer?.name, 180),
       email: cleanText(payload.customer?.email, 320).toLowerCase(),
@@ -46,19 +54,12 @@ export async function performPaymentLinkCheckout(req) {
     const checkoutAttemptId = cleanText(payload.checkoutAttemptId, 120).replace(/[^a-zA-Z0-9_-]/g, "");
     if(req.headers.has('Idempotency-Key')&&req.headers.get('Idempotency-Key')!==checkoutAttemptId)throw Object.assign(new Error('Checkout attempt does not match its key.'),{status:400});
     if (checkoutAttemptId.length < 8) throw Object.assign(new Error("A valid checkout attempt ID is required."), { status: 400 });
-    const baseAmount = Math.max(1, Number(link.amount || 0)) * quantity;
     const catalogItem = link.catalogItemId ? (site.catalog || []).find((item) => item.id === link.catalogItemId) : null;
     if (link.catalogItemId && !catalogItem) throw Object.assign(new Error("This payment link item is no longer available."), { status: 409 });
     if (catalogItem?.type === "product" && catalogItem.trackInventory && catalogItem.inventory !== null && catalogItem.inventory !== undefined && !catalogItem.allowBackorder && quantity > Number(catalogItem.inventory || 0)) {
       throw Object.assign(new Error(`${catalogItem.name || "Item"} does not have enough inventory.`), { status: 409 });
     }
-    const taxable = catalogItem ? catalogItem.taxable !== false : site.taxConfig?.defaultTaxable !== false;
-    const tax = calculateTax({
-      amountCents: baseAmount,
-      taxable,
-      taxRateOverride: catalogItem?.taxRateOverride ?? null,
-      config: site.taxConfig || {},
-    });
+    const tax = paymentLinkTax(site, link, quantity);
 
     if(payload.paymentProvider && !["stripe","ath_movil"].includes(payload.paymentProvider)) throw Object.assign(new Error("Unsupported payment provider."),{status:400});
     const provider=payload.paymentProvider || "stripe";
@@ -136,6 +137,7 @@ export async function performPaymentLinkCheckout(req) {
 
     return Response.json({ ok: true, checkoutUrl: session.url, transactionId }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (Number(error?.status || 500) >= 500) noteFailure(error?.status);
     return Response.json({ ok: false, message: error?.message || "Payment link checkout could not be prepared." }, { status: Number(error?.status || 500), headers: { "Cache-Control": "no-store" } });
   }
 };

@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {selectPortalSection,setPortalLanguage,withWorkspaceMenu} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {preview} from 'vite'

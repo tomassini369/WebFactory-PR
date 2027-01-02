@@ -1,0 +1,21 @@
+/* Quotes in the portal. Surfaces and fields come from the panel; this only places the lines. */
+.wf-quotes .wf-quote-lines { grid-column: 1 / -1; display: grid; gap: 12px; margin: 0; }
+.wf-quotes .wf-quote-lines fieldset { display: grid; grid-template-columns: minmax(0, 1fr) 110px 140px auto; align-items: end; gap: 10px 12px; min-width: 0; margin: 0; padding: 0 0 14px; border: 0; border-block-end: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.wf-quotes .wf-quote-lines fieldset > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 45px; }
+.wf-quotes .wf-quote-lines .wf-coupon-once { white-space: nowrap; }
+.wf-quote-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.wf-quotes .wf-quote-add { display: flex; flex-wrap: wrap; gap: 10px; }
+.wf-quotes .wf-quote-add select { flex: 1 1 200px; width: auto; max-width: 340px; min-width: 0; }
+.wf-quotes .wf-quote-totals { grid-column: 1 / -1; display: grid; gap: 6px; max-width: 340px; margin: 0; }
+.wf-quote-totals > div { display: flex; justify-content: space-between; gap: 16px; }
+.wf-quote-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
+.wf-quote-totals > div[data-total] { font-size: 1.125rem; font-weight: 700; }
+.wf-quotes .wf-quote-wide { grid-column: 1 / -1; margin: 0; }
+.wf-quotes .wf-quote-new { margin-block: 4px 16px; }
+.wf-quote-note { white-space: pre-line; }
+.wf-quote-share > span { display: grid; }
+.wf-quote-share > span > button { width: 100%; }
+@media (max-width: 760px) {
+  .wf-quotes .wf-quote-lines fieldset { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .wf-quotes .wf-quote-lines :is(.wf-quote-name, fieldset > div) { grid-column: 1 / -1; }
+}

@@ -1,3 +1,5 @@
+import {posPart} from './qa-workspace-navigation.mjs'
+import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {preview} from 'vite'
@@ -21,6 +23,8 @@ async function intercept(context){let cookie='';await context.route('**/.netlify
   return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()})
  }
  let data={ok:true}
+ // The register looks up a balance without writing; the contact stays out of the address.
+ if(name==='client-points'){assert.equal(req.postDataJSON()?.action,'check');return route.fulfill({json:{ok:true,rules:null,balance:0}})}
  if(req.method()==='POST'&&name!=='portal-session'&&name!=='client-pos-sale-idempotent')throw Error('Unexpected real-flow write '+name)
  if(name==='portal-session')data={ok:true,user}
  else if(name==='client-admin')data=url.searchParams.has('siteId')?{ok:true,site,membership:{role:'owner',capabilities:['overview','orders','payments','catalog','pos']}}:{ok:true,sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]}
@@ -36,6 +40,7 @@ async function openCashierDisplayPanel(pos){
  // The cashier and external display are separate tabs, both still live.
  // Activate the one receiving the user input so WebKit can settle its layout.
  await pos.bringToFront()
+ await posPart(pos,'tools')
  const panel=pos.locator('.pos-customer-display')
  const summary=panel.locator(':scope > summary')
  await summary.evaluate(el=>el.scrollIntoView({block:'center'}))
@@ -53,12 +58,12 @@ try{
  await pos.waitForFunction(()=>Boolean(localStorage.getItem('wf-pos-display:display-qa:display-qa-user')));const savedBinding=await pos.evaluate(()=>JSON.parse(localStorage.getItem('wf-pos-display:display-qa:display-qa-user')));assert.deepEqual(Object.keys(savedBinding),['id']);
  await pos.bringToFront();await pos.reload();await pos.locator('.gd-client-dashboard').waitFor();if(!await pos.locator('.pos-workspace').count()){await pos.locator('.ca-mobile-menu-toggle').click();await pos.locator('.gd-navigation').getByRole('button',{name:'POS',exact:true}).click()}
  await openCashierDisplayPanel(pos);await panel.getByText(/Screen paired|Pantalla vinculada/).waitFor();assert.equal(await panel.getByRole('button',{name:/Pair screen|Vincular pantalla/,exact:true}).count(),0);assert.equal([...rows.keys()].filter(k=>k.startsWith('pos-displays/')).length,((process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').split(',').length*4)+1);
- await pos.locator('.pos-product').first().click();await display.waitForFunction(()=>document.querySelector('.display-total')?.textContent.includes('11.15'));assert.equal(await display.locator('.display-sale li').count(),1);
+ await posPart(pos,'catalog');await pos.locator('.pos-product').first().click();await posPart(pos,'details');await display.waitForFunction(()=>document.querySelector('.display-total')?.textContent.includes('11.15'));assert.equal(await display.locator('.display-sale li').count(),1);
  const info=pos.locator('.pos-customer-info input');await info.nth(0).fill('Cliente de prueba');await info.nth(1).fill('buyer@example.invalid');await info.nth(2).fill('7870000000');
  await display.getByText('buyer@example.invalid',{exact:true}).waitFor();assert.match(await display.locator('.display-client-info').innerText(),/Cliente de prueba/);assert.match(await display.locator('.display-client-info').innerText(),/787-000-0000/);assert.match((await display.locator('.display-client-info').innerText()).replace(/[^\d]/g,''),/7870000000/);assert.equal(await display.locator('.display-client-info input').count(),0);
  await info.nth(0).fill('Cliente corregido');await display.getByText('Cliente corregido',{exact:true}).waitFor();assert(await display.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await pos.getByLabel(/Payment method|Método de pago/,{exact:true}).selectOption('cash');
- pos.on('dialog',d=>d.accept());await pos.getByRole('button',{name:/Record received payment|Registrar pago recibido/,exact:true}).click();await display.waitForFunction(()=>document.querySelector('.display-total')?.textContent.includes('0.00'));assert.equal(await display.locator('.display-receipt').count(),0);assert.equal(await display.locator('.display-client-info').count(),0);assert.equal(await pos.locator('.pos-order .pos-line').count(),0);
+ await posPart(pos,'sale');await pos.getByLabel(/Payment method|Método de pago/,{exact:true}).selectOption('cash');
+ pos.on('dialog',d=>d.accept());await posPart(pos,'sale');await pos.getByRole('button',{name:/Record received payment|Registrar pago recibido/,exact:true}).click();await display.waitForFunction(()=>document.querySelector('.display-total')?.textContent.includes('0.00'));assert.equal(await display.locator('.display-receipt').count(),0);assert.equal(await display.locator('.display-client-info').count(),0);assert.equal(await pos.locator('.pos-order .pos-line').count(),0);
  const displayState=[...rows.entries()].filter(([key])=>key.startsWith('pos-displays/')).at(-1)[1].data;
  rows.set(`${site.siteId}/pos-attempts/display-qr-attempt.json`,{data:{siteId:site.siteId,transactionId:'txn-display-qa'},etag:'marker-qr'});
  blocked=true;await post({action:'sync',siteId:site.siteId,id:displayState.id,sequence:1000,attemptId:'display-qr-attempt',items:[{id:'product',quantity:1}],discountCents:0,tipCents:0});
@@ -66,6 +71,7 @@ try{
  await display.locator('.kiosk-checkout-qr img').waitFor();
  await pos.bringToFront();await pos.reload();await pos.locator('.gd-client-dashboard').waitFor();if(!await pos.locator('.pos-workspace').count()){await pos.locator('.ca-mobile-menu-toggle').click();await pos.locator('.gd-navigation').getByRole('button',{name:'POS',exact:true}).click()}
  await pos.locator('.pos-remote').waitFor();assert.equal(await pos.evaluate(()=>JSON.parse(sessionStorage.getItem('wf-pos-active:display-qa:display-qa-user')).id),'display-qr-attempt');assert(await pos.locator('.pos-primary').isDisabled());
+ assert.equal(await pos.locator('.pos-remote').getAttribute('data-open'),'false','The code is on the customer display; the cashier keeps the sale');assert.equal(await pos.locator('.pos-remote img').count(),0);await pos.locator('.pos-remote').getByRole('button',{name:/Show QR|Mostrar QR/}).click();await pos.getByRole('dialog',{name:/QR payment|Pago con QR/}).locator('img').waitFor();await pos.getByRole('button',{name:/Hide QR|Ocultar QR/}).click();
  await openCashierDisplayPanel(pos);
  assert.match(await display.locator('.kiosk-checkout-qr img').getAttribute('src'),/^data:image\/png;base64,/);assert.equal(await display.locator('.display-receipt').count(),0);
  blocked=true;now+=21000;await display.getByText(/cashier tab is inactive|pestaña del cajero está inactiva/).waitFor();assert(await display.locator('.kiosk-checkout-qr img').isVisible());

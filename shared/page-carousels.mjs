@@ -1,3 +1,4 @@
+import {catalogProducts,productKey} from './variants.mjs'
 import {basicProfessional,isBasicMembership} from './membership-plans.mjs'
 
 export function eligibleMembers(site){
@@ -7,7 +8,13 @@ export function eligibleMembers(site){
 }
 
 export function eligibleProducts(site){
-  return (site.catalog||[]).filter(item=>item.active!==false&&site.features?.[item.type==='product'?'products':'services']!==false)
+  const rows=(site.catalog||[]).filter(item=>item.active!==false&&site.features?.[item.type==='product'?'products':'services']!==false)
+  return catalogProducts(rows).map(({item})=>item)
+}
+// A product keeps its place when the size that represented it is hidden.
+function shownProduct(site,id){
+  const row=(site.catalog||[]).find(item=>item.id===id),key=row&&productKey(row)
+  return key?eligibleProducts(site).find(item=>productKey(item)===key)?.id||id:id
 }
 
 export function orderedRows(rows,selection,automatic){
@@ -22,7 +29,7 @@ export function publicCarousels(site){
   for(const key of ['featured','team']){
     if(!Array.isArray(saved?.[key]))continue
     const rows=key==='featured'?eligibleProducts(site):eligibleMembers(site)
-    result[key]=orderedRows(rows,saved[key]).slice(0,key==='featured'?10:100).map(row=>row.id)
+    result[key]=orderedRows(rows,key==='featured'?saved[key].map(id=>shownProduct(site,id)):saved[key]).slice(0,key==='featured'?10:100).map(row=>row.id)
   }
   return result
 }

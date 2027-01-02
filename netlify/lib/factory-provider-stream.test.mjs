@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import handler from '../functions/builder-ai.mjs';
+import handler,{factoryReplyLocale} from '../functions/builder-ai.mjs';
 import {readFactoryReply,provisionalFactoryReply,readFactoryEvents} from '../../shared/factory-stream.mjs';
 import {streamFactoryProposal} from './factory-provider-stream.mjs';
 
@@ -82,6 +82,8 @@ test('handler uses official SDK with injected Gateway credentials, bounded media
       assert.equal(parts.filter(p=>p.type==='image').length,1)
       const ctx=JSON.parse(parts[0].text)
       assert.equal(ctx.conversation[0].text,'Hola')
+      assert.equal(ctx.language,'es')
+      assert.match(payload.system,/Use Spanish \(es\) for this response/)
       assert.equal(ctx.attachments[0].document,'Fixture CSV')
       assert.equal(ctx.current.business.email,'owner@example.invalid')
       assert.equal(ctx.current.business.password,undefined)
@@ -152,3 +154,28 @@ test('stream awaits asynchronous recipe authorization before emitting the final 
  const denied=streamFactoryProposal(upstream([started,delta(raw),...end]),{abort:new AbortController(),finish:async()=>{throw Error('Release withdrawn')}});
  await assert.rejects(readFactoryReply(denied));
 });
+
+test('latest clear input or explicit language wins, neutral replies use active language',()=>{
+ for(const text of ['Sí','¡Hola!','Quiero crear una página','Responde en español'])assert.equal(factoryReplyLocale(text,'en'),'es')
+ for(const text of ['I want a shop','Hello','Yes','Respóndeme en inglés'])assert.equal(factoryReplyLocale(text,'es'),'en')
+ for(const text of ['OK','No','787-555-0000','https://example.invalid','foo@example.invalid']){
+  for(const lang of ['es','en'])assert.equal(factoryReplyLocale(text,lang),lang)
+ }
+ assert.equal(factoryReplyLocale('OK','untrusted'),'en')
+})
+test('internal costs stay off the wire and wrong-language partial text is suppressed',async t=>{
+ const previous=globalThis.Netlify
+ globalThis.Netlify={context:{deploy:{context:'production'}}}
+ t.after(()=>{globalThis.Netlify=previous})
+ const reports=[]
+ const log=t.mock.method(console,'info',()=>{})
+ const first={type:'message_start',message:{model:'claude-sonnet-5',usage:{input_tokens:5000,output_tokens:813}}}
+ const stream=streamFactoryProposal(upstream([first,delta(JSON.stringify({...proposal,language:'en',reply:'Wrong language'})),...end]),{abort:new AbortController(),requiredLanguage:'es',finish:()=>proposal,report:(ok,estimate)=>reports.push({ok,estimate})})
+ const body=await stream.text()
+ assert.doesNotMatch(body,/Wrong language|estimate|tokens|credits/i)
+ assert.match(body,/Hola/)
+ assert.equal(log.mock.calls.length,0)
+ assert.equal(reports.length,1)
+ assert.equal(reports[0].ok,true)
+ assert.equal(reports[0].estimate.tokens,5813)
+})

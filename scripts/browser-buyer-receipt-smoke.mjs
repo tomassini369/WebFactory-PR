@@ -1,3 +1,5 @@
+import './qa-report-error.mjs'
+import {finishChoices} from './qa-food-extras.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'vite'
@@ -21,9 +23,10 @@ try{
    if(name==='public-buyer-receipt')payload={ok:true,status:'ready',receipt,timeZone:'America/Puerto_Rico'}
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)})
   })
-  await page.goto(origin+'/templates/brisa-cocina');console.log('Opened template:',width,theme,lang)
+  await page.goto(origin+'/templates/brisa-cocina?estilo=clasico');console.log('Opened template:',width,theme,lang)
   await page.locator('.template-hero-actions .template-glass').click()
   await page.locator('.template-catalog-card').filter({has:page.locator('.template-solid')}).first().locator('.template-solid').click()
+  await finishChoices(page)
   await page.locator('.wf-universal-checkout form>button[type=submit]').click()
   const dialog=page.locator('.wf-buyer-receipt[open]');await dialog.waitFor()
   await page.waitForFunction(()=>document.querySelector('.wf-original-receipt')?.dataset.printState==='completed')
@@ -38,7 +41,7 @@ try{
   await page.evaluate(()=>{window.print=()=>{window.__printed=true}})
   await inspector.locator('.inspector-action-btn.secondary').click();assert(await page.evaluate(()=>window.__printed))
   await page.emulateMedia({media:'print'});assert(await page.locator('body > .wf-receipt-print-root[data-active=true]').isVisible());assert.equal(await dialog.isVisible(),false)
-  assert.match(await page.locator('body > .wf-receipt-print-root[data-active=true]').innerText(),/22[.,]00/)
+  assert.match(await page.locator('body > .wf-receipt-print-root[data-active=true]').innerText(),/(?:Fries|Papas fritas)[\s\S]*22[.,]00/i)
   const pdf=await PDFDocument.load(await page.pdf());assert.equal(pdf.getPageCount(),1,'A short receipt must not print the storefront or blank pages')
   await page.emulateMedia({media:'screen'})
   await inspector.locator('.inspector-action-btn.primary').click()
@@ -49,8 +52,10 @@ try{
   await dialog.screenshot({path:`${shots}/template-${width}-${theme}-${lang}.png`})
   await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'})
   await page.locator('.template-catalog-card').filter({has:page.locator('.template-solid')}).first().locator('.template-solid').click()
+  await finishChoices(page);await page.locator('.wf-universal-checkout .cs-cart-line').first().waitFor()
   assert.equal(await page.locator('.wf-universal-checkout .cs-cart-line').count(),1)
-  assert.match(await page.locator('.wf-universal-checkout .cs-cart-line small').innerText(),/(?:Qty|Cant\.) 1/)
+  assert.match(await page.locator('.wf-universal-checkout .cs-cart-line small').first().innerText(),/^(?:Fries|Papas fritas)$/,'The chosen side stays in the order')
+  assert.match(await page.locator('.wf-universal-checkout .cs-cart-line small').last().innerText(),/(?:Qty|Cant\.) 1/)
   assert.match(await page.locator('.wf-universal-checkout .wf-checkout-summary:last-child strong:last-child').innerText(),/22[.,]00/)
   await page.keyboard.press('Escape')
   assert.equal(writes.length,0,'Template demo must never post payments, emails or orders')
@@ -62,7 +67,12 @@ try{
   assert.match(await page.locator('.wf-buyer-receipt .wf-receipt-total').first().innerText(),/45[.,]67/)
   assert.equal(new URL(page.url()).searchParams.has('receipt'),false)
   assert(writes.every(name=>name==='public-buyer-receipt'))
-  await page.keyboard.press('Escape')
+  // The way to the order is on the receipt and stays at the top of the page, not below everything.
+  const order=origin+'/track/'+'b'.repeat(32),track=page.locator('.wf-buyer-receipt-track');assert.equal(await track.getAttribute('href'),order);assert((await track.boundingBox()).height>=44)
+  await dialog.screenshot({path:`${shots}/pedido-${width}-${theme}-${lang}.png`})
+  await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'})
+  const follow=page.locator('.cs-tracking-banner a');assert.equal(await follow.getAttribute('href'),order);const top=await follow.boundingBox();assert(top.y>=0&&top.y<160,'The order link is visible without scrolling')
+  await page.screenshot({path:`${shots}/enlace-${width}-${theme}-${lang}.png`})
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   assert.deepEqual(errors,[])
   console.log('PASS original printer controls/native print/PDF and automatic confirmed receipt:',width,theme,lang)

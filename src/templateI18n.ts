@@ -23,6 +23,119 @@ type LocalizedTemplate = {
 }
 
 const localizedTemplates: Record<string, Partial<Record<TemplateLanguage, LocalizedTemplate>>> = {
+  'mesa-viva': {en:{
+    category:'Restaurant',kicker:'SAN JUAN · PUERTO RICO',headline:'A table for every taste.',
+    description:'Pick your favorites for takeout or reserve a table.',hours:'Tue–Sun · 12 PM–10 PM',
+    features:['Menu','Online orders','Reservations'],bookingLabel:'Reserve a table',
+    aboutTitle:'Made for sharing',aboutText:'Our pizza oven, grill and sushi bar share one kitchen.',
+    trust:['Pickup','Table service'],employeeRoles:[],items:[
+      {name:'Margherita Pizza',description:'Tomato, fresh mozzarella and basil.'},
+      {name:'Nigiri',description:'Seasoned rice with fresh salmon.'},
+      {name:'House Burger',description:'Grilled beef, cheese and vegetables.'},
+      {name:'Table reservation',displayPrice:'Free booking',description:'Choose a time for your visit.'}
+    ]
+  }},
+  'tinta-norte': {en:{
+    category:'Tattoo',kicker:'TATTOO STUDIO · SANTURCE',headline:'Wear the drawing home.',
+    description:'Talk about your idea, hold the date and care for the piece with help from the studio.',hours:'Tue–Sat · 12 PM–8 PM',
+    features:['Consultations','Booking by artist','Deposits','Aftercare'],bookingLabel:'Hold a date',
+    aboutTitle:'The drawing first, the needle later.',aboutText:'Each artist works at their own station. You choose who to talk to, see the open times and hold the date.',
+    trust:['Ages 18 and over only','Single-use supplies'],employeeRoles:['Traditional and color','Fine line'],items:[
+      {name:'Consultation and sketch',displayPrice:'Free',description:'Thirty minutes to talk about the idea, the size and the spot.'},
+      {name:'Small piece',displayPrice:'From $90',description:'A simple design finished in one visit.'},
+      {name:'Long session',displayPrice:'From $450',description:'Four hours for sleeves, backs or pieces with a lot of detail.'},
+      {name:'Aftercare balm',description:'A small tin to moisturize tattooed skin.'}
+    ]
+  }},
+  'fuerza-local': {en:{
+    category:'Gym',kicker:'GYM · BAYAMÓN',headline:'Come as you are.',
+    description:'Come for a day, stay for a month or train with someone who guides you.',hours:'Mon–Sat · 5 AM–9 PM',
+    features:['Passes','Classes','Personal training','Shop'],bookingLabel:'Book a class',
+    aboutTitle:'Starting is the hardest part. We help.',aboutText:'We show you the place, the machines and a simple routine. Then you decide whether to come on your own, to classes or with a trainer.',
+    trust:['No contract','Showers and lockers'],employeeRoles:['Strength trainer','Classes and mobility'],items:[
+      {name:'Day pass',description:'Access to weights, machines and showers for one day.'},
+      {name:'One month of access',description:'Entry for 30 days. It does not renew by itself.'},
+      {name:'Group class',description:'Fifty minutes of guided work in a group.'},
+      {name:'Personal training',description:'One hour with a plan made for your goal.'},
+      {name:'Reusable bottle',description:'A bottle with a lid to take to every workout.'}
+    ]
+  }},
+  'patitas-club': {en:{
+    category:'Pet Care',kicker:'PET CARE · CAGUAS',headline:'Their favorite place after home.',
+    description:'Baths, walks, day care and food for your pet.',hours:'Mon–Sat · 8 AM–6 PM',
+    features:['Grooming','Walks','Day care','Food'],bookingLabel:'Book a visit',
+    aboutTitle:'We call them by their name.',aboutText:'Before the first visit we ask what they eat, what scares them and how they like to play. That way they arrive at a place that already knows them.',
+    trust:['Vaccines up to date to enter','Trial visit'],employeeRoles:['Groomer','Walks and care'],items:[
+      {name:'Bath and trim',displayPrice:'From $45',description:'Warm bath, drying, trim and ear cleaning.'},
+      {name:'One hour walk',description:'Pickup at your home, a walk and fresh water.'},
+      {name:'One day of care',description:'Yard, games and rest while you work.'},
+      {name:'Dry food',description:'A bag of dry food for adult dogs.'}
+    ]
+  }},
+  'luz-propia': {en:{
+    category:'Photography',kicker:'PHOTOGRAPHY · PONCE',headline:'Get comfortable. I will handle the light.',
+    description:'Portraits, families and events, with the date, price and photographer in plain sight.',hours:'Tue–Sat · 9 AM–6 PM',
+    features:['Sessions','Booking by photographer','Deposits','Prints'],bookingLabel:'Book a session',
+    aboutTitle:'A photo where you recognize yourself.',aboutText:'Before the session we talk about clothes, the place and what you like. That day we guide you with poses and show you the photos as we work.',
+    trust:['Deposit to hold the date','Delivered in a private gallery'],employeeRoles:['Portraits and families','Events and studio'],items:[
+      {name:'Portrait session',description:'One hour in the studio with two outfits.'},
+      {name:'Outdoor session',description:'An hour and a half at the beach, the countryside or your favorite place.'},
+      {name:'Event coverage',displayPrice:'From $450',description:'Four hours with one person dedicated to your event.'},
+      {name:'Framed print',description:'A printed photo with its frame, ready to hang.'}
+    ]
+  }},
+  'dia-grande': {en:{
+    category:'Weddings & Events',kicker:'WEDDINGS AND EVENTS · DORADO',headline:'You celebrate. We do the running.',
+    description:'Weddings, quinceañeras and birthdays with one person in charge of everything.',hours:'Mon–Sat · 9 AM–7 PM',
+    features:['Consultations','Coordination','Deposits','Stationery'],bookingLabel:'Hold a date',
+    aboutTitle:'Guests should never see the to-do list.',aboutText:'We make the plan with you, call the vendors and arrive before anyone else. You only decide and enjoy.',
+    trust:['One contact person','Rain plan included'],employeeRoles:['Coordination','Design and setup'],items:[
+      {name:'First consultation',displayPrice:'Free',description:'Half an hour to talk about the date, the place and the budget.'},
+      {name:'Day coordination',displayPrice:'From $650',description:'One person in charge of the schedule and the vendors.'},
+      {name:'Full decoration',displayPrice:'From $900',description:'Flowers, tables, drapes and lights, with setup and cleanup.'},
+      {name:'Set of 25 invitations',description:'Printed cards with their envelope, ready to hand out.'}
+    ]
+  }},
+  'masa-y-miga': {en:{
+    category:'Bakery',kicker:'BAKERY · MAYAGÜEZ',headline:'Smells like bread. Come in.',
+    description:'Order for pickup, eat at the table or have your cake made.',hours:'Tue–Sun · 6 AM–5 PM',
+    features:['Menu','Online orders','Orders from the table','Custom orders'],bookingLabel:'Book',
+    aboutTitle:'Kneaded at night, sold in the morning.',aboutText:'We make bread, cakes and sweets in the same place. You can order online, sit down for breakfast or talk to us about a special date.',
+    trust:['Pickup without a line','Table service'],employeeRoles:[],items:[
+      {name:'Sourdough loaf',description:'A whole loaf with a golden crust.'},
+      {name:'Whole cake',description:'Cake with cream for about ten people.'},
+      {name:'Six assorted donuts',description:'Half a dozen with different glazes.'},
+      {name:'Coffee with a croissant',description:'Coffee with milk and a butter croissant.'},
+      {name:'Table for breakfast',displayPrice:'Free booking',description:'We hold a table for the time you choose.'},
+      {name:'Cake to order',displayPrice:'Free consultation',description:'Half an hour to choose size, filling and design.'}
+    ]
+  }},
+  'aula-clara': {en:{
+    category:'Tutoring',kicker:'TUTORING · CAGUAS',headline:'Ask again. That is why we are here.',
+    description:'One-on-one tutoring, with the date, price and tutor in plain sight.',hours:'Mon–Sat · 2 PM–8 PM',
+    features:['Assessment','Booking by tutor','Deposits','Materials'],bookingLabel:'Book a class',
+    aboutTitle:'Understanding changes the day.',aboutText:'We start from what the student already knows. After each class the family gets a short note with what was covered and what to review.',
+    trust:['A note for the family','In person or online'],employeeRoles:['Reading and languages','Math and science'],items:[
+      {name:'First assessment',displayPrice:'Free',description:'Half an hour to get to know the student and their goals.'},
+      {name:'One-on-one tutoring',description:'One hour with one person and one topic.'},
+      {name:'Exam review',description:'An hour and a half of practice with corrections.'},
+      {name:'Practice notebook',description:'Exercises by topic with their answers.'}
+    ]
+  }},
+  'sazon-en-ruedas': {en:{
+    category:'Food Truck',kicker:'FOOD TRUCK · CAGUAS',headline:'Follow the smell. We are here.',
+    description:'Order from your table or pick up at the window, without standing in line.',hours:'Wed–Sun · 11 AM–9 PM',
+    features:['Menu','Online orders','Orders from the table','Events'],bookingLabel:'Book',
+    aboutTitle:'A full kitchen on wheels.',aboutText:'We cook to order behind an open window. We tell you when your order is ready or bring it to your table.',
+    trust:['Window pickup','Table service'],employeeRoles:[],items:[
+      {name:'Griddled burger',description:'Griddled beef, cheese, lettuce and a toasted bun.'},
+      {name:'Four assorted tacos',description:'Corn tortillas with four different fillings.'},
+      {name:'Cheese and bacon fries',description:'A cone of fries with melted cheese and bacon.'},
+      {name:'Lemonade with orange',description:'Cold, with lemon and a slice of orange.'},
+      {name:'Table for your group',displayPrice:'Free booking',description:'We hold a table next to the truck.'},
+      {name:'The truck at your event',displayPrice:'From $450',description:'Four hours of service at your yard, office or activity.'}
+    ]
+  }},
   'brisa-cocina': {
     es: {
       category: 'Restaurante', kicker: 'COCINA COSTERA · SAN JUAN', headline: 'Sabores del Caribe, servidos con calma.',

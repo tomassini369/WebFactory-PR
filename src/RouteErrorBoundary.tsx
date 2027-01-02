@@ -1,5 +1,15 @@
 import {Component, type ReactNode} from 'react'
 
+/** The entry script of a newer version, when one was published after this page opened: the files
+ *  this page still asks for are gone, and only loading the page again brings the current ones. */
+async function newerVersion(signal?: AbortSignal) {
+  const entry = (page: Document) => page.querySelector<HTMLScriptElement>('script[type=module][src]')?.getAttribute('src') || ''
+  const response = await fetch(window.location.pathname, {cache: 'no-store', credentials: 'same-origin', signal})
+  if (!response.ok || !(response.headers.get('Content-Type') || '').includes('text/html')) return ''
+  const current = entry(new DOMParser().parseFromString(await response.text(), 'text/html'))
+  return current && current !== entry(document) ? current : ''
+}
+
 type Props = {children: ReactNode; lang: 'es' | 'en'}
 
 export default class RouteErrorBoundary extends Component<Props, {failed: boolean; retrying: boolean}> {
@@ -19,6 +29,17 @@ export default class RouteErrorBoundary extends Component<Props, {failed: boolea
       if (resource.responseStatus >= 400 || resource.encodedBodySize === 0 && resource.decodedBodySize === 0) assets.add(url.href)
     }
     this.failedAssets = [...assets].slice(-4)
+    void this.openNewerVersion()
+  }
+
+  /** Once per version, so a page that keeps failing never reloads in a loop. */
+  private openNewerVersion = async () => {
+    try {
+      const version = await newerVersion(AbortSignal.timeout(10000))
+      if (!version || sessionStorage.getItem('webfactory-opened-version') === version) return
+      sessionStorage.setItem('webfactory-opened-version', version)
+      window.location.reload()
+    } catch { /* The retry button stays. */ }
   }
 
   private retry = async () => {
@@ -27,6 +48,7 @@ export default class RouteErrorBoundary extends Component<Props, {failed: boolea
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort(), 10000)
     try {
+      if (await newerVersion(controller.signal).catch(() => '')) return window.location.reload()
       // Refresh only failed same-origin assets; WebKit can retain a failed module on reload.
       await Promise.all(this.failedAssets.map(async url => {
         const response = await fetch(url, {method: 'GET', cache: 'reload', credentials: 'same-origin', signal: controller.signal})

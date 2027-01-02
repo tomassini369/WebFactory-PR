@@ -27,3 +27,8 @@ test('pending, failed and missing receipt never expose a paid receipt',async()=>
 test('issued capabilities are random, hashed and bounded to seven days',async()=>{
  const rows=[];const result=await issueBuyerReceiptAccess('a','txn-a',{setJSON:async(key,value)=>rows.push({key,value})});assert.match(result.token,/^[A-Za-z0-9_-]{32}$/);assert.equal(result.hash,crypto.createHash('sha256').update(result.token).digest('hex'));assert.equal(JSON.stringify(rows).includes(result.token),false);assert.equal(rows[0].value.transactionId,'txn-a');assert(rows[0].value.expiresAt>Date.now()+6*86400000);
 });
+test('the page the buyer returns to learns only the public look of the business, also while pending',async()=>{
+ const f=fixture();f.record.paymentStatus='pending';f.site.members=[{email:'owner@example.invalid'}];const result=await readBuyerReceipt(token,{...f.options,withBusiness:true});
+ assert.equal(result.status,'pending');assert.equal(result.business.name,'Business A');assert.match(result.business.logo,/siteId=a/);assert.deepEqual(Object.keys(result.business).sort(),['design','logo','name']);assert.equal(JSON.stringify(result).includes('owner@'),false);
+ await assert.rejects(()=>readBuyerReceipt(token,{...f.options,slug:'b',withBusiness:true}),error=>error.status===404);
+});

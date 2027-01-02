@@ -48,3 +48,4 @@ export default async(req)=>{
     throw Object.assign(new Error("Unsupported deletion action."),{status:400});
   }catch(error){return errorResponse(error);}
 };
+export const config={rateLimit:{windowLimit:10,windowSize:60,aggregateBy:['ip']}};

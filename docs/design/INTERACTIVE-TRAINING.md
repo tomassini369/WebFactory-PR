@@ -72,23 +72,36 @@ restores authority, a real site ID, payment-provider accounts or live images.
 
 ## Interaction and accessibility
 
-The guide occupies its own bounded area above the actual workspace. Instructions
-can collapse to leave more room on an iPhone; the workspace retains its own
-scrolling. The sidebar measures its available space when the workspace resizes,
-so it does not cover the guide. Exit and Pause remain explicit controls.
+The lesson runs on the regular dashboard: the practice portal uses the same
+workspace, dock and full screen POS as the live one. The guide floats over it in
+the top layer and lets every touch through except on its small bubble.
 
-Driver.js **1.9.0** is pinned and loaded with the training session. Its MIT notice
-is in `docs/licenses/driver.js-MIT.txt`. Source: https://github.com/nilbuild/driver.js.
-The scoped adapter in `nonmodal-spotlight.ts` keeps the visual indication without
-Driver's modal CSS. Version 1.9 installs a Tab trap even when keyboard navigation
-is disabled; the adapter removes only that instance's keyboard listener,
-preserves original ARIA attributes and retains normal portal keyboard behavior.
-If the version-specific hook changes, it destroys the instance and keeps the
-scoped CSS indication. Partially visible targets use that ring directly because
-Driver otherwise scrolls them during highlighting. Only the explicit Show the
-control action scrolls the workspace, so a delayed target discovery cannot move
-a control under an active pointer. Verify keyboard and pointer behavior before
-upgrading the dependency.
+- `curriculum.ts` lists the controls of each step in order (`paths`). The guide
+  signals the first empty field and otherwise the deepest control on screen, so
+  it also leads through tabs, drawers, sheets and menus (`guide-target.ts`).
+- `TrainingGuide.tsx` draws a blinking signal, a hand with the gesture and a
+  bubble placed where it hides the least. It scrolls to a control only when that
+  control is out of view and the person is not typing. After nine idle seconds
+  the hand grows and the bubble nudges. Pausing shrinks the bubble to a pill.
+- A completed step shows a check before the next one. The last one opens
+  `TrainingFinish.tsx`: congratulations, trophy and confetti (own drawing, no
+  dependency). The library counts one trophy per completed activity.
+- Bubble and finish card use the portal's frosted glass. Text contrast is checked
+  against the lightest and the darkest possible backdrop.
+- A lesson starts as a demonstration (`demo.ts`): the guide explains, moves the
+  hand to the control, presses or types sample text (`samples`) and continues by
+  itself. Touching the screen pauses it. "Do it myself" and "Show me" switch
+  modes at any step, and the finish screen offers "Now you try it". The trophy and confetti are only
+  for lessons practiced from start to end; one demonstrated step is enough to
+  end on that screen instead, also after leaving and resuming. Confirm
+  questions are accepted and quoted in the bubble. If a control does not respond
+  after three tries the learner is asked to continue.
+- `voice.ts` reads each step, each next control, the praise and the trophy with
+  the device's own voice, in the portal language. It is on by default, can be
+  muted in the bubble and stops on pause, on exit and when the page is hidden.
+- With reduced motion everything stays still and confetti is not drawn.
+
+Tab is never trapped by the guide. Exit and Pause remain explicit controls.
 
 The guide follows the native type and blue/navy design system. Practice POS
 surfaces retain the business colors and existing contrast helpers. New controls
@@ -112,3 +125,12 @@ hierarchy; the activity list and progress use actual local state.
   continue to run.
 
 See `TRAINING-QA.md` for executed results, fixed defects and review limitations.
+
+## The walk to each section
+
+Every lesson starts at home and first walks to its section: open the menu, search for
+the section and open it. The Builder also goes through Personalization and its Website
+tab. The demonstration does this with the real controls: it scrolls at a visible pace,
+types letter by letter, opens option lists and rests on each control before pressing.
+Reaching the section another way (quick navigation, header) also counts. While the menu
+is open the guide stays above it: its buttons answer and any other touch pauses.

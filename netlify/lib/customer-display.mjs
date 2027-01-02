@@ -1,5 +1,7 @@
+import {hasRepeatedLine,LINE_NAME_LIMIT,pricedLine} from '../../shared/modifiers.mjs';
 import {isStorefrontStripeOrder} from './cancel-pending-checkout.mjs';
 import crypto from 'node:crypto';
+import {payLinkClosed} from './pay-link.mjs';
 import {calculateTax} from './webfactory-v3-domain.mjs';
 import {requirePosAdjustments} from './pos-permissions.mjs';
 import {commerceKey} from './client-store.mjs';
@@ -28,11 +30,13 @@ export function displayCustomer(value){
 export function displayDraft(site,membership,input){
  if(!Array.isArray(input.items)||input.items.length>50)throw displayFail('Invalid display items.');
  requirePosAdjustments(membership,input);
- const ids=new Set(),items=input.items.map(line=>{
-  if(!line||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>20||ids.has(line.id))throw displayFail('Invalid quantities.');
-  ids.add(line.id);const item=(site.catalog||[]).find(x=>x.id===line.id&&x.active!==false);
+ if(hasRepeatedLine(input.items))throw displayFail('Invalid quantities.');
+ const items=input.items.map(line=>{
+  if(!line||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>20)throw displayFail('Invalid quantities.');
+  const item=(site.catalog||[]).find(x=>x.id===line.id&&x.active!==false);
   if(!item||!Number.isFinite(item.price)||item.price<0)throw displayFail('Item unavailable.',409);
-  return {id:item.id,nameEn:String(item.nameEn||item.name||item.nameEs||item.id).slice(0,220),nameEs:String(item.nameEs||item.nameEn||item.name||item.id).slice(0,220),quantity:line.quantity,unitAmount:Math.round(item.price*100),taxable:item.taxable!==false,taxRateOverride:item.taxRateOverride??null};
+  const en=pricedLine(item,line);
+  return {id:item.id,nameEn:en.name||item.id,nameEs:pricedLine(item,line,'es').name||item.id,quantity:line.quantity,unitAmount:en.unitAmount,taxable:item.taxable!==false,taxRateOverride:item.taxRateOverride??null};
  });
  const subtotal=items.reduce((s,x)=>s+x.quantity*x.unitAmount,0),discount=Math.min(subtotal,Number(input.discountCents||0)),tip=Number(input.tipCents||0),base=subtotal-discount;
  const tax=items.reduce((s,x)=>s+calculateTax({amountCents:subtotal?Math.round(base*x.quantity*x.unitAmount/subtotal):0,taxable:x.taxable,taxRateOverride:x.taxRateOverride,config:site.taxConfig||{}}).taxCents,0);
@@ -41,6 +45,10 @@ export function displayDraft(site,membership,input){
  return {customer:displayCustomer(input.customer),items:items.map(({taxable,taxRateOverride,...item})=>item),subtotal,discount,tip,tax,total,taxIncluded:Boolean(site.taxConfig?.pricesIncludeTax)};
 }
 function displayCheckout(record, expiresAt, now) {
+ if(record.payLinkHash){
+  if(record.status!=='awaiting_buyer'||payLinkClosed(record,now))return null;
+  try{const url=new URL(record.checkoutUrl);return url.protocol==='https:'&&url.pathname==='/pagar'?{url:url.href}:null}catch{return null}
+ }
  if(record.paymentStatus!=='pending'||record.status!=='payment_pending'||!Number.isFinite(expiresAt)||expiresAt<=now)return null;
  try{const url=new URL(record.checkoutUrl);if(url.protocol==='https:'&&url.hostname==='checkout.stripe.com'&&!url.port&&!url.username&&!url.password&&/^\/(?:c\/)?pay\//.test(url.pathname))return {url:url.href};}catch{}
  return null;
@@ -61,11 +69,11 @@ export async function displaySale(store,state){
 
  const now=Date.now(),expiresAt=Date.parse(record.checkoutExpiresAt||'');
  const expiredStorefront=!state.attemptId&&Number.isFinite(expiresAt)&&expiresAt<=now;
- const failed=expiredStorefront||['expired','cancelled','payment_failed','failed'].includes(record.status);
+ const failed=expiredStorefront||payLinkClosed(record,now)||['expired','cancelled','payment_failed','failed'].includes(record.status);
  const checkout=record.source==='pos'?null:displayCheckout(record,expiresAt,now);
- const items=(record.items||[]).map(x=>({id:x.id,nameEn:String(x.name||x.id).slice(0,220),nameEs:String(x.name||x.id).slice(0,220),quantity:x.quantity,unitAmount:x.unitAmount}));
- const totals={customer:displayCustomer(paid||!state.attemptId?null:record.customer),items,subtotal:Number(record.subtotal||0),discount:Number(record.discounts||0),tip:Number(record.tip||0),tax:Number(record.tax||0),total:Number(record.amountTotal||0),taxIncluded:Boolean(record.pricesIncludeTax)};
- return {payment:paid?'paid':failed?'failed':'pending',source:record.source,transactionId:record.transactionId||id,totals,checkout,completedAt:record.v3ArtifactsCreatedAt||record.paidAt||record.createdAt,receipt:state.attemptId&&paid&&record.receiptId?{id:record.receiptId,createdAt:record.paidAt||record.createdAt}:null};
+ const items=(record.items||[]).map(x=>({id:x.id,nameEn:String(x.name||x.id).slice(0,LINE_NAME_LIMIT),nameEs:String(x.name||x.id).slice(0,LINE_NAME_LIMIT),quantity:x.quantity,unitAmount:x.unitAmount}));
+ const totals={customer:displayCustomer(paid||!state.attemptId||record.payLinkHash?null:record.customer),items,subtotal:Number(record.subtotal||0),discount:Number(record.discounts||0),tip:Number(record.tip||0),tax:Number(record.tax||0),total:Number(record.amountTotal||0),taxIncluded:Boolean(record.pricesIncludeTax)};
+ return {payment:paid?'paid':failed?'failed':'pending',source:record.source,buyerPaying:Boolean(record.payLinkHash&&record.status!=='awaiting_buyer'&&!paid&&!failed),transactionId:record.transactionId||id,totals,checkout,completedAt:record.v3ArtifactsCreatedAt||record.paidAt||record.createdAt,receipt:state.attemptId&&paid&&record.receiptId?{id:record.receiptId,createdAt:record.paidAt||record.createdAt}:null};
 }
 export async function publicDisplayView(store,state,site,now){
  let sale=await displaySale(store,state);
@@ -76,9 +84,9 @@ export async function publicDisplayView(store,state,site,now){
  // A saved payment stays verifiable while mobile browsers suspend the cashier.
  // Drafts still disappear after heartbeat loss; paid receipts have a short window.
  const receiptTime=Date.parse(sale?.receipt?.createdAt||'');
- const verifiedPayment=Boolean(sale?.checkout||sale?.payment==='paid'&&Number.isFinite(receiptTime)&&receiptTime<=now+5000&&now-receiptTime<5*60000);
+ const verifiedPayment=Boolean(sale?.checkout||sale?.buyerPaying||sale?.payment==='paid'&&Number.isFinite(receiptTime)&&receiptTime<=now+5000&&now-receiptTime<5*60000);
  const stale=!cashierConnected&&!verifiedPayment&&!completed;
  // Keep the payment QR usable without leaving customer contact data on an idle display.
  if(!cashierConnected&&sale?.totals)sale={...sale,totals:{...sale.totals,customer:displayCustomer(null)}};
- return {business:{nameEn:site.business?.nameEn||site.business?.name||site.slug,nameEs:site.business?.nameEs||site.business?.nameEn||site.business?.name||site.slug,logoAssetKey:site.business?.logoAssetKey||'',siteId:site.siteId,accent:site.design?.secondary||''},serverNow:now,cashierConnected,updatedAt:state.updatedAt,stale,payment:stale?'disconnected':sale?.payment||'draft',totals:stale?null:sale?.totals||state.draft,receipt:stale?null:sale?.receipt||null,checkout:stale?null:sale?.checkout||null};
+ return {business:{nameEn:site.business?.nameEn||site.business?.name||site.slug,nameEs:site.business?.nameEs||site.business?.nameEn||site.business?.name||site.slug,logoAssetKey:site.business?.logoAssetKey||'',siteId:site.siteId,accent:site.design?.secondary||''},serverNow:now,cashierConnected,updatedAt:state.updatedAt,stale,payment:stale?'disconnected':sale?.payment||'draft',totals:stale?null:sale?.totals||state.draft,receipt:stale?null:sale?.receipt||null,checkout:stale?null:sale?.checkout||null,buyerPaying:!stale&&Boolean(sale?.buyerPaying)};
 }

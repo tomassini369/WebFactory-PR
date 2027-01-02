@@ -1,0 +1,108 @@
+/* What an owner changes on top of a style. Values arrive as variables (template-appearance.ts); this file only gives them a place. */
+@font-face{font-family:'PF clean';font-weight:800;font-display:swap;src:url(./trade-styles/fonts/figtree.woff2) format('woff2')}
+@font-face{font-family:'PF geometric';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/outfit.woff2) format('woff2')}
+@font-face{font-family:'PF wide';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/krona-one.woff2) format('woff2')}
+@font-face{font-family:'PF condensed';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/anton.woff2) format('woff2')}
+@font-face{font-family:'PF heavy';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/bowlby-one.woff2) format('woff2')}
+@font-face{font-family:'PF block';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/bungee.woff2) format('woff2')}
+@font-face{font-family:'PF round';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/fredoka.woff2) format('woff2')}
+@font-face{font-family:'PF bubbly';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/dynapuff.woff2) format('woff2')}
+@font-face{font-family:'PF soft';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/comfortaa.woff2) format('woff2')}
+@font-face{font-family:'PF tech';font-weight:800;font-display:swap;src:url(./trade-styles/fonts/orbitron.woff2) format('woff2')}
+@font-face{font-family:'PF classic';font-weight:500;font-display:swap;src:url(./trade-styles/fonts/cinzel.woff2) format('woff2')}
+@font-face{font-family:'PF elegant';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/bellefair.woff2) format('woff2')}
+@font-face{font-family:'PF editorial';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/dm-serif-display.woff2) format('woff2')}
+@font-face{font-family:'PF fashion';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/tenor-sans.woff2) format('woff2')}
+@font-face{font-family:'PF oldstyle';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/im-fell-double-pica.woff2) format('woff2')}
+@font-face{font-family:'PF slab';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/zilla-slab.woff2) format('woff2')}
+@font-face{font-family:'PF western';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/rye.woff2) format('woff2')}
+@font-face{font-family:'PF deco';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/limelight.woff2) format('woff2')}
+@font-face{font-family:'PF retro';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/shrikhand.woff2) format('woff2')}
+@font-face{font-family:'PF diner';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/lobster.woff2) format('woff2')}
+@font-face{font-family:'PF script';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/great-vibes.woff2) format('woff2')}
+@font-face{font-family:'PF handwritten';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/caveat-brush.woff2) format('woff2')}
+@font-face{font-family:'PF marker';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/permanent-marker.woff2) format('woff2')}
+@font-face{font-family:'PF gothic';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/pirata-one.woff2) format('woff2')}
+
+.template-site[data-font][data-font][data-font][data-font] :is(h1,h2),.template-site.ag.ag.ag.ag.ag[data-font] :is(h1,h2){font-family:var(--font),system-ui,sans-serif;font-weight:var(--weight);letter-spacing:var(--track);text-transform:none;font-style:normal;font-stretch:normal}
+/* Without a page style, corners and letters still follow the owner. */
+.template-site:not(.ag)[data-corners] :is(.template-solid,.template-outline,.template-glass){border-radius:var(--r)}
+.template-site:not(.ag)[data-corners] :is(.template-spatial-card,.template-gallery figure,.template-gallery img,.template-story-images img){border-radius:var(--card-r)}
+/* Cards and bands some styles paint with a fixed colour follow the owner's second colour. */
+.template-site.ag.ag.ag.ag[data-colors]:is(.ag-lumen,.ag-linea,.ag-sellado,.ag-tinte,.ag-carril,.ag-brocha,.ag-marco,.ag-sello,.ag-album,.ag-instante,.ag-maquina,.ag-orquesta,.ag-covers,.ag-urbano,.ag-tropical) .hl-clean .glass-card-inner,
+.template-site.ag.ag.ag.ag[data-colors]:is(.ag-linea,.ag-carril,.ag-marco,.ag-sello,.ag-album,.ag-instante,.ag-maquina,.ag-urbano) .team-card,
+.template-site.ag.ag.ag.ag[data-colors]:is(.ag-pop,.ag-covers,.ag-urbano,.ag-rock,.ag-tropical) .template-story{background:var(--second);color:var(--on-second);--ink:var(--on-second);--soft:var(--on-second)}
+.template-site.ag.ag.ag.ag[data-colors]:is(.ag-linea,.ag-carril,.ag-marco,.ag-sello,.ag-album,.ag-instante,.ag-maquina,.ag-urbano) .team-card :is(h3,small),
+.template-site.ag.ag.ag.ag[data-colors].ag-urbano .hl-clean .meta-text,
+.template-site.ag.ag.ag.ag[data-colors].ag-pop :is(.hl-clean .meta-text,.template-story :is(h2,p)){color:var(--on-second)}
+/* The original design with the owner's colours: every word takes the ink of the ground it sits on. */
+.template-site[data-colors=classic][data-colors]{color:var(--template-cream-ink)}
+.template-site[data-colors=classic] .template-section-heading p{color:color-mix(in srgb,var(--template-cream-ink) 82%,var(--template-cream))}
+.template-site[data-colors=classic] .template-section-heading small{color:var(--words-light)}
+.template-site[data-colors=classic] .template-contact{color:var(--template-dark)}
+.template-site[data-colors=classic] .template-contact>div:first-child>small{color:var(--words-white)}
+/* The artist page is dark below the cover, so its panels come from the deep colour. */
+.template-site.template-sonido-vivo-artist[data-colors=classic]{--sonido-ink:#fff;--sonido-muted:#fff;--sonido-panel:color-mix(in srgb,var(--template-dark) 88%,#000);--sonido-line:color-mix(in srgb,var(--template-dark) 70%,#fff)}
+.template-site.template-sonido-vivo-artist[data-colors=classic] :is(.template-catalog,.template-team-section,.template-story,.template-gallery,.template-contact,.template-footer){background:var(--template-dark);color:#fff}
+.template-site.template-sonido-vivo-artist[data-colors=classic] .template-section-heading p{color:#fff}
+.template-site.template-sonido-vivo-artist[data-colors=classic] :is(.template-section-heading,.template-contact>div:first-child,.template-story-copy) small{color:var(--words-dark)}
+.template-site[data-colors=classic]:not(.template-sonido-vivo-artist) .team-card{background:#fff;color:var(--template-dark)}
+.template-site[data-colors=classic] .team-card-copy :is(small,h3,strong){color:inherit}
+.template-site[data-colors=classic] .template-footer :is(a,span,button){color:var(--words-dark)}
+.template-site[data-colors=classic] .template-footer nav a:first-child{color:var(--template-button-ink)}
+/* The owner's photo in place of the object of the style. */
+.pc-photo{cursor:default}
+.ag.ag.ag .pc-photo img{display:block;width:100%;height:auto;max-height:min(64svh,620px);aspect-ratio:1;object-fit:cover;border-radius:min(var(--card-r),40px)}
+@media(min-width:761px){
+ /* The whole cover is mirrored and each piece turned back, so photos and words read as always. */
+ .template-site[data-side=swap] :is(.ag-stage,.ag-stage>*){scale:-1 1}
+}
+.template-site[data-motion=off] :is(*,*::before,*::after){animation:none!important;transition:none!important}
+/* Light and dark. page-theme.mjs decides every value; nothing here is tied to one style. */
+.template-site[data-mode]{color-scheme:light}.template-site[data-mode=dark]{color-scheme:dark}
+.template-site[data-mode] ::selection{background:var(--page-selection);color:var(--page-text)}
+/* Two rings, one dark and one light, so the focus shows on the page, on a band and on a photo. */
+.template-site[data-mode][data-mode][data-mode] :is(a,button,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:3px solid var(--page-text);outline-offset:2px;box-shadow:0 0 0 2px var(--page-ground),0 0 0 7px var(--page-ground)}
+/* A soft accent keeps its colour and gets an outline that can be seen. */
+.template-site[data-edge][data-edge][data-edge] :is(.template-solid,.ag-main){box-shadow:inset 0 0 0 1.5px var(--page-accent-edge)}
+.template-site[data-mode=light][data-mode] .template-spatial-highlights{--carousel-ink:#17263b;--carousel-surface:rgba(255,255,255,.91)}
+.template-site[data-mode=dark][data-mode] .template-spatial-highlights{--carousel-ink:#f2f6fc;--carousel-surface:rgba(19,32,51,.94)}
+/* A breath of the accent behind the cover of the mode the style was not drawn in. */
+.template-site.ag[data-turned]{background-image:radial-gradient(min(900px,110vw) 620px at 78% 260px,var(--page-glow),transparent 72%);background-repeat:no-repeat}
+@media(prefers-contrast:more){
+ .template-site[data-mode]{--soft:var(--ink);--line:var(--page-control);--page-soft:var(--page-text);--page-border:var(--page-control)}
+ .template-site.ag[data-turned]{background-image:none}
+}
+/* The original design in its other mode: sections take the page tones, bands the second colour. */
+.template-site:not(.ag)[data-mode][data-turned]{color:var(--page-text);--template-polish-line:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-catalog,.template-team-section,.template-contact,.template-gallery,.template-booking-showcase,.cs-locations){background:var(--page-ground);color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-section-heading,.template-contact,.template-booking-showcase) :is(h2,p){color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned][data-mode] :is(.template-section-heading,.template-contact>div:first-child,.template-booking-showcase>div:first-child)>small{color:var(--page-link)}
+.template-site:not(.ag)[data-mode][data-turned][data-mode] .template-section-heading small{color:var(--page-link)}
+.template-site:not(.ag)[data-mode][data-turned] .template-contact>div:first-child>small{color:var(--page-link)}
+.template-site:not(.ag)[data-mode][data-turned] .wf-carousel-status{color:var(--page-soft)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-catalog-card,.template-catalog-preview article,.template-catalog-gateway,.template-team-grid article,.team-card,.template-contact-grid article,.template-showcase-card,.cs-location-grid article,.template-demo-contact :is(input,textarea),.cs-contact-form :is(input,textarea),.team-card-arrow,.template-carousel-controls button){background:var(--page-raised);color:var(--page-text);border-color:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] :is(input,textarea,select){border-color:var(--page-control)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-catalog-preview,.template-contact-grid,.template-map-consent,.cs-location-grid,.cs-contact-grid,.template-location-map) :is(h3,p,small,strong,a,span){color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .team-card :is(h3,small,strong,li){color:var(--page-text);border-color:var(--page-control)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.team-card-book,.cs-contact-links a){color:var(--page-link)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop :is(.template-catalog-modal,.template-detail-modal,.template-booking-modal,.template-cart-drawer){background:var(--page-raised);color:var(--page-text);border-color:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] .template-catalog-modal>header{background:var(--page-raised);border-color:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop :is(h2,h3,p,small,strong,b,span,label,legend,li,a,time,button):not(.template-solid,.template-solid *){color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop :is(.template-catalog-card,.wf-month-calendar,.template-booking-order,.template-booking-progress,.template-booking-date-controls){background:var(--page-ground);border-color:var(--page-border);color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop :is(select,input,textarea,.template-modal-close,.template-choice-grid button,.template-date-row button,.template-time-grid button,.wf-month-calendar button,.template-payment-options button){background:var(--page-ground);color:var(--page-text);border:1px solid var(--page-control)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop .template-booking-progress :is(span,span b){background:transparent;color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop button:is(.selected,[aria-pressed=true],[aria-selected=true]){box-shadow:inset 0 0 0 2px var(--page-accent-edge);border-color:var(--page-accent-edge)}
+.template-site:not(.ag)[data-mode][data-turned] .cs-modal>section{background:var(--page-raised);color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .cs-modal>section :is(h2,h3,p,small,strong,b,span,label,legend,time,header>button){color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .cs-modal>section :is(select,input,textarea,fieldset button,.wf-month-calendar,.wf-month-calendar button,.cs-booking-date-heading>div){background:var(--page-ground);color:var(--page-text);border-color:var(--page-control)}
+.template-site.ag-rock[data-turned] .ag-player{background:var(--panel)}
+.template-site:not(.ag)[data-mode][data-turned]{--sonido-ink:var(--page-text);--sonido-muted:var(--page-soft);--sonido-panel:var(--page-raised);--sonido-line:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-story.template-story,.template-footer){background:var(--template-dark);color:var(--template-dark-ink)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-story .template-story-copy,.template-footer) :is(h2,p,small,span,b,strong){color:var(--template-dark-ink)}
+.template-site:not(.ag)[data-mode=dark][data-turned] .template-hero.wf-food-cover{background:linear-gradient(115deg,var(--page-ground),var(--page-surface))}
+.template-site:not(.ag)[data-mode=dark][data-turned] .wf-food-cover.template-hero .template-hero-content :is(p,h1,span){color:var(--page-text)}
+/* The accent fills areas; labels and links use its readable version, which is the same colour when it already reads well. */
+.template-site:not(.ag)[data-mode][data-mode][data-mode] :is(.template-section-heading small,.team-card-copy small,.template-contact>div:first-child>small,.template-booking-showcase>div:first-child>small,.team-card-book,.cs-contact-links a){color:var(--page-link)}
+.template-site.ag[data-mode][data-mode][data-mode][data-mode] .cs-template-contact>div>small{color:var(--page-soft)}
+.template-site:not(.ag)[data-mode][data-turned][data-turned] .cs-contact-links a{background:var(--page-raised);color:var(--page-link);border-color:var(--page-control)}

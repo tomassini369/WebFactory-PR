@@ -23,7 +23,7 @@ function Cloud({ part }: {part:string}) {
 }
 
 // the sample file: a page with a folded corner and a type badge
-function Paper() {
+function Paper({imagesOnly}:{imagesOnly:boolean}) {
   const page = 'M6 0H57.5L78 20.5V96a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6Z'
   return (
     <svg className="lu-paper" viewBox="0 0 78 102" width="98" height="128" aria-hidden="true" focusable="false">
@@ -34,7 +34,7 @@ function Paper() {
       <rect x="13" y="41" width="31" height="5" rx="2.5" fill="#e2e1de" />
       <rect data-part="badge" x="15" y="73" width="36" height="19" rx="4.5" fill="#cc2c25" />
       <text data-part="badgeText" x="33" y="86.4" textAnchor="middle" className="lu-badge-text">
-        PDF
+        {imagesOnly?'JPG':'PDF'}
       </text>
       <path data-part="flash" d={page} fill="#fff" opacity="0" />
     </svg>
@@ -51,6 +51,7 @@ type Props=Omit<ComponentPropsWithRef<'input'>,'type'|'onChange'|'lang'|'ref'> &
 }
 export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfer,compact=false,disabled,...props}:Props) {
   const es=lang==='es'
+  const imagesOnly=Boolean(props.accept?.split(',').every(type=>type.trim().startsWith('image/')))
   const locale=useRef(es)
   locale.current=es
   const root=useRef<HTMLSpanElement>(null),outer=useRef<HTMLSpanElement>(null),engine=useRef<UploadEngine|null>(null)
@@ -112,7 +113,7 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
   }
   return (
     <span className="wf-liquid-upload-wrap" ref={outer} data-compact={compact} data-transfer={state.state} style={{'--lu-fit':scale,'--lu-hit-height':(44/scale)+'px'} as CSSProperties}>
-      <span className="wf-liquid-upload" lang={lang} ref={root} style={{ width: W, height: H }}>
+      <span className="wf-liquid-upload" data-images-only={imagesOnly} lang={lang} ref={root} style={{ width: W, height: H }}>
       <svg className="lu-layer lu-body" {...BOX}>
         <defs>
           <radialGradient id={`${id}-sh`}>
@@ -130,7 +131,7 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
       </svg>
 
       <span className="lu-card" data-part="card" role="button" tabIndex={disabled?-1:0} aria-label={es?'Seleccionar archivo con el documento':'Choose file with the document'} aria-disabled={Boolean(disabled)}>
-        <Paper />
+        <Paper imagesOnly={imagesOnly} />
       </span>
 
       <svg className="lu-layer lu-lid" {...BOX}>
@@ -141,7 +142,7 @@ export default function LiquidFileInput({lang,inputRef,onChange,onUpload,transfe
       </svg>
 
       <span className="lu-labels" aria-hidden="true">
-        <span className="lu-label lu-drop">{es?'Arrastra el archivo':'Drop file to upload'}</span>
+        <span className="lu-label lu-drop">{imagesOnly?(es?'Elegir foto':'Choose photo'):(es?'Arrastra el archivo':'Drop file to upload')}</span>
         <span className="lu-label lu-release">{es?'Suelta para subir':'Release to upload'}</span>
         <span className="lu-label lu-name">
           <span data-part="nameDim" className="lu-dim">

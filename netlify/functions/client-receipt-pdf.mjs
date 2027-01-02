@@ -51,13 +51,24 @@ export default async (req) => {
     page.drawText(`Customer: ${receipt.customer?.name || ""}`, { x: 48, y, size: 10, font: regular, color: muted });
     y -= 16;
     if (receipt.customer?.email) { page.drawText(`Email: ${receipt.customer.email}`, { x: 48, y, size: 10, font: regular, color: muted }); y -= 16; }
+    if (receipt.tableNumber) { page.drawText(`Table: ${receipt.tableNumber}`, { x: 48, y, size: 10, font: regular, color: muted }); y -= 16; }
     page.drawText(`Transaction: ${receipt.transactionId}`, { x: 48, y, size: 10, font: regular, color: muted });
     y -= 28;
 
     for (const item of receipt.items || []) {
-      const label = `${item.name} × ${item.quantity}`.slice(0, 70);
-      page.drawText(label, { x: 48, y, size: 10, font: regular, color: navy });
+      // A long list of extras continues on the next lines instead of being cut.
+      const label = [""];
+      for (const word of `${item.name} × ${item.quantity}`.split(" ")) {
+        if (label.at(-1) && `${label.at(-1)} ${word}`.length > 70) label.push("");
+        label.push(`${label.pop()} ${word}`.trim().slice(0, 70));
+      }
+      page.drawText(label[0], { x: 48, y, size: 10, font: regular, color: navy });
       page.drawText(money(item.amount), { x: 470, y, size: 10, font: regular, color: navy });
+      for (const more of label.slice(1)) {
+        if (y < 134) break;
+        y -= 13;
+        page.drawText(more, { x: 58, y, size: 10, font: regular, color: navy });
+      }
       y -= 18;
       if (y < 120) break;
     }

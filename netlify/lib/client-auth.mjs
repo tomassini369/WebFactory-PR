@@ -1,9 +1,11 @@
+import {noteFailure} from './error-alerts.mjs';
 import {membershipAllowsCapability} from "../../shared/membership-plans.mjs";
 import {activeMembership, commercialCapabilities, COMMERCIAL_ROLES} from "./commercial-access.mjs";
 import { admin as identityAdmin, getUser } from "@netlify/identity";
 import { getClientSite, normalizeEmail, sitesForEmail } from "./client-store.mjs";
 import { assertSecondFactor, assertBusinessEnrollment } from "./mfa-security.mjs";
 import { authorizedAction } from "./internal-action-auth.mjs";
+import { assertStaffFactor, staffMember } from "./platform-staff.mjs";
 
 export function assertSameOrigin(req) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
@@ -84,6 +86,21 @@ export async function requirePlatformAdmin() {
   return user;
 }
 
+/** The platform owner, or a member of the WebFactory team who was given this area.
+ *  Without an area, anyone on the team. It never opens a business: isPlatformAdmin does. */
+export async function requirePlatformStaff(area, {identify = requireClientUser, member = staffMember, factor = assertStaffFactor} = {}) {
+  // Connected assistants act only for the owner.
+  if (authorizedAction()) return requirePlatformAdmin();
+  const user = await identify();
+  if (isPlatformAdmin(user)) return user;
+  const staff = await member(user);
+  if (!staff || (area && !staff.areas.includes(area))) {
+    throw Object.assign(new Error("This account is not authorized for the WebFactory Control Center."), { status: 403 });
+  }
+  await factor(user);
+  return { ...user, staffAreas: staff.areas };
+}
+
 export async function authorizedSites() {
   const user = await requireClientUser();
   const sites = await sitesForEmail(user.email);
@@ -123,7 +140,7 @@ export async function requireSiteCapability(siteId, capability) {
 export function errorResponse(error) {
   const requested = Number(error?.status);
   const status = Number.isInteger(requested) && requested >= 400 && requested <= 599 ? requested : 500;
-  if (status >= 500) console.error("client-api", {status});
+  if (status >= 500) { console.error("client-api", {status}); noteFailure(status); }
   return Response.json(
     { ok: false, message: status >= 500 ? "The request could not be completed. Please try again later." : (error?.message || "Request rejected.") },
     { status, headers: { "Cache-Control": "no-store" } },

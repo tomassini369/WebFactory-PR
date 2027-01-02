@@ -11,6 +11,7 @@ export type ReceiptRecord = {
   receiptId: string; transactionId: string; total: number; paymentStatus: string; createdAt: string
   customer: { name: string; email: string }
   businessName?: string; logoUrl?: string; demo?: boolean
+  tableNumber?: number
   items?: Array<{ name: string; quantity: number; unitAmount: number; amount: number }>
   subtotal?: number; discounts?: number; tax?: number; tip?: number; manualCents?: number; stripeCents?: number; splitMethod?: string; cashCents?: number; athCents?: number; paymentMethod?: string
 }

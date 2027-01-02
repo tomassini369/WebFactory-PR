@@ -86,11 +86,11 @@ export function skeletonHandoff(node: HTMLElement | null) {
       if (parent.querySelector(':scope > [role="alert"], .mk-account-message[role="alert"]')) return
       running.get(parent)?.()
       const {layer,light} = snapshot
-      // The profile tabs mount with the content, so clip after React's commit.
+      // The bottom bar mounts with the content, so clip after React's commit.
       const top = parseFloat(layer.style.top)
       const bottom = top + parseFloat(layer.style.height)
       const header = document.querySelector('.mk-header')?.getBoundingClientRect()
-      const tabs = document.querySelector('.mc-tabs, .mk-bottom-nav')?.getBoundingClientRect()
+      const tabs = document.querySelector('.mk-bottom-nav')?.getBoundingClientRect()
       const insetTop = header?.height ? Math.max(0, header.bottom - top) : 0
       const insetBottom = tabs?.height ? Math.max(0, bottom - tabs.top) : 0
       if (insetTop + insetBottom >= bottom - top) return

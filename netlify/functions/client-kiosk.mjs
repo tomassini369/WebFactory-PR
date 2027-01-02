@@ -1,3 +1,4 @@
+import {lineUnitCents} from '../../shared/modifiers.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import {membershipAllowsCapability} from '../../shared/membership-plans.mjs';
 import {kioskOpticsResponse,preserveKioskDistortion,preservePresetDistortions} from '../lib/kiosk-optics-compat.mjs';
@@ -6,6 +7,11 @@ import {manageInPersonOrder} from '../lib/in-person-orders.mjs';
 import {withBookingLock} from '../lib/booking-lock.mjs';
 import {availabilityForDate,bookingAvailabilityForDate,eligibleBookingProfessionals} from '../lib/booking-engine.mjs';
 import {kioskBookingModes,lookupKioskBooking,assertKioskBooking,kioskBookingView,bookingBalance} from '../lib/kiosk-bookings.mjs';
+import {catalogPriceCents} from '../lib/catalog-price.mjs';
+import {couponsReady,findCoupon} from '../lib/coupons.mjs';
+import {bookingCharge} from '../../shared/booking-charge.mjs';
+import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
+import {assertPointsProof,pointsStep} from '../lib/points-proof.mjs';
 import crypto from 'node:crypto';
 import {kioskAppearance,validateKioskAppearance,kioskPresets,validateKioskPresets} from '../lib/kiosk-skins.mjs';
 import {kioskBackgroundAssets,assertRegisteredBackgrounds} from '../lib/kiosk-backgrounds.mjs';
@@ -20,7 +26,8 @@ import { performCheckout } from './create-client-checkout.mjs';
 const cookieName = '__Host-wf-kiosk';
 const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 const cookieValue = req => (req.headers.get('cookie') || '').split(';').map(x => x.trim()).find(x => x.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
-export function createKioskHandler({ authorize = requireSiteCapability, getStore = clientCommerceStore, getSite = getClientSite, isAvailable = site => siteEntitlement(site).public, clock = Date.now, randomBytes = crypto.randomBytes, checkout, availability = availabilityForDate } = {}) {
+const assertDiscountedMinimum=(cents,provider)=>{if(provider!=='in_person'&&cents<(provider==='ath_movil'?100:50))throw kioskFail('With this discount the total is too low for this payment method; pay at the counter. / Con este descuento el total es muy bajo para este método; paga en caja.')};
+export function createKioskHandler({ authorize = requireSiteCapability, getStore = clientCommerceStore, getSite = getClientSite, isAvailable = site => siteEntitlement(site).public, clock = Date.now, randomBytes = crypto.randomBytes, checkout, availability = availabilityForDate, pointsCode = pointsStep } = {}) {
   const executeCheckout = checkout || createCheckoutAttemptHandler({ performCheckout: async req => {
     const payload=await req.clone().json();
     let balanceBooking=null;
@@ -157,6 +164,15 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
         }
         return respond({ok:true,...await kioskView(store,state,site),booking:await kioskBookingView(store,state,site,now)},{headers});
       }
+      if(req.method==='POST'&&input.action==='points'){
+        if(input.step!=='ready')await mutateKiosk(store,kioskDeviceKey(id),current=>{const fresh=now-Number(current.pointsWindowAt||0)>=60000;if(!fresh&&Number(current.pointsCount||0)>=10)throw kioskFail('Wait a minute and try again. / Espera un minuto e intenta de nuevo.',429);return {...current,pointsWindowAt:fresh?now:current.pointsWindowAt,pointsCount:fresh?1:Number(current.pointsCount||0)+1};});
+        return respond({ok:true,...await pointsCode(input,{store,site,now})},{headers});
+      }
+      if(req.method==='POST'&&['coupons','coupon'].includes(input.action)){
+        if(input.action==='coupons')return respond({ok:true,available:await couponsReady(store,site,input.for==='booking'?'booking':'kiosk',now)},{headers});
+        await mutateKiosk(store,kioskDeviceKey(id),current=>{const fresh=now-Number(current.couponWindowAt||0)>=60000;if(!fresh&&Number(current.couponCount||0)>=10)throw kioskFail('Wait a minute before trying another coupon. / Espera un minuto antes de probar otro cupón.',429);return {...current,couponWindowAt:fresh?now:current.couponWindowAt,couponCount:fresh?1:Number(current.couponCount||0)+1};});
+        return respond({ok:true,coupon:await findCoupon(store,site,input.code,now,input.for==='booking'?'booking':'kiosk')},{headers});
+      }
       if(req.method==='POST'&&input.action==='cancel_checkout'){
         if(input.saleId!==state.saleId||!state.active?.response?.transactionId)throw kioskFail('Sale changed.',409);
         const transactionId=state.active.response.transactionId;
@@ -183,13 +199,27 @@ export function createKioskHandler({ authorize = requireSiteCapability, getStore
             const professionals=eligibleBookingProfessionals(site,service?.id,state.locationId);
             if(!service||(!teamMode&&!professionals.some(employee=>employeeId==='any'||employee.id===employeeId))||!kioskBookingProviders(site).includes(input.paymentProvider))throw kioskFail('Service, professional or payment unavailable.',409);
             payload={siteId:site.siteId,locationId:state.locationId,customer,lang:input.lang==='es'?'es':'en',paymentProvider:input.paymentProvider,booking:{serviceId:service.id,employeeId,start:String(input.booking?.start||''),locationId:state.locationId}};
+            if(input.couponCode){
+              const price=catalogPriceCents(service.price),{cents}=await quoteSaleDiscount(store,site,{couponCode:input.couponCode,couponCents:input.couponCents},{subtotal:price,customer,channel:'booking',now});
+              assertDiscountedMinimum(bookingCharge(site.paymentRules,price,cents).now,input.paymentProvider);
+              payload={...payload,couponCode:input.couponCode,couponCents:input.couponCents};
+            }
           }else if(input.action==='balance_checkout'){
             if(!modes.existingBookings||!state.bookingLookup||state.bookingLookup.expiresAt<=now)throw kioskFail('Find your booking again.',409);
             const key=commerceKey(site.siteId,'bookings',state.bookingLookup.id);
             if(!kioskBookingProviders(site,true).includes(input.paymentProvider))throw kioskFail('Online payment unavailable.',409);
             const record=await withBookingLock(store,`locks/commerce/${site.siteId}`,()=>mutateKiosk(store,key,async current=>{assertKioskBooking(current,site,state);if(current.balanceAttempt)throw kioskFail('A balance checkout is already pending; ask staff.',409);const balance=await bookingBalance(store,current);if(!balance.known||balance.due<=0)throw kioskFail('Balance requires review.',409);return {...current,balanceAttempt:{attempt,deviceId:id,saleId:state.saleId,createdAt:now}};}));
             payload={siteId:site.siteId,locationId:state.locationId,customer:record.customer,lang:input.lang==='es'?'es':'en',paymentProvider:input.paymentProvider,balanceReference:record.transactionId};
-          }else payload=kioskCheckoutPayload(site,state,input,configuration);
+          }else{
+            payload=kioskCheckoutPayload(site,state,input,configuration);
+            // Checked before the sale is frozen, so a refused discount never leaves this screen waiting for staff.
+            const subtotal=payload.items.reduce((sum,line)=>sum+lineUnitCents(site.catalog.find(item=>item.id===line.id),line)*line.quantity,0);
+            const {couponCode,couponCents,points,pointsCents}=input,asked={...(couponCode?{couponCode,couponCents}:{}),...(points?{points,pointsCents}:{})};
+            if(points)await assertPointsProof(store,site,payload.customer.email,input.pointsToken,{now});
+            const discount=(await quoteSaleDiscount(store,site,asked,{subtotal,customer:payload.customer,channel:'kiosk',now})).cents;
+            if(discount)assertDiscountedMinimum(subtotal-discount,payload.paymentProvider);
+            payload={...payload,...asked};
+          }
           const encoded=JSON.stringify(payload),fingerprint=kioskHash(encoded);
           state = await mutateKiosk(store, kioskDeviceKey(id), current => {
             if (!current || current.revoked || now >= current.expiresAt || current.saleId !== input.saleId) throw kioskFail('Device or sale changed.', 409);

@@ -1,5 +1,8 @@
 # Interactive training verification
 
+> Historical report. The guide was later rebuilt without Driver.js; see
+> `INTERACTIVE-TRAINING.md` for the current behavior.
+
 Validation date: 2026-10-16. Scope: the training addition on the existing unified
 workspace PR #116. Production publishing is excluded.
 

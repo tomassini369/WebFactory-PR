@@ -92,7 +92,8 @@ export async function verifyOrder(siteId,id,recovery){
   const db=clientCommerceStore();
   const [order,txn]=await Promise.all(['orders','transactions'].map(kind=>db.get(siteId+'/'+kind+'/'+id+'.json',{type:'json'})));
   const fail=()=>{throw oauthError('Order verification failed. Review before retrying.',409)};
-  for(const row of [order,txn]){
+  // A code nobody confirmed was never an order.
+  for(const row of !recovery&&!order&&txn?.payLinkHash&&!txn.stripeSessionId?[txn]:[order,txn]){
     if(row?.siteId!==siteId||row.transactionId!==id||row.kind!=='order')fail();
     if(recovery){
       if(row.source!=='pos'||row.status!=='completed'||row.paymentStatus!=='paid_in_person'||

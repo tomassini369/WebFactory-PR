@@ -1,0 +1,8 @@
+.wf-paged {
+  flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  align-content: start; grid-auto-rows: var(--row, auto); scroll-snap-type: y proximity;
+}
+.wf-paged::-webkit-scrollbar { display: none }
+.wf-paged > * { scroll-snap-align: start; min-height: 0 }
+.wf-pager { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; font-size: 14px; font-variant-numeric: tabular-nums }
+.wf-pager svg { width: 20px; height: 20px }

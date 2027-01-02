@@ -51,3 +51,10 @@ test('practice POS also requires a separate collection grant and never falls bac
  const view=create('employee',{capabilities:['overview','bookings','pos']});assert.equal((await call(view,'client-pos-sale-idempotent',input)).status,403);assert.equal(view.snapshot().receipts.length,0);
  const collect=create('employee',{capabilities:['overview','bookings','pos','collect']});assert.equal((await call(collect,'client-pos-sale-idempotent',input)).status,200);assert.equal(collect.snapshot().receipts.length,1);
 });
+test('a practice sale lands in the practice cash register',async()=>{
+ const runtime=create(),cash=body=>call(runtime,'client-cash-register',body),opened=await cash({action:'open',requestId:'practice-shift',amountCents:5000})
+ assert.equal(opened.status,200);await call(runtime,'client-pos-sale-idempotent',sale())
+ const {register}=(await call(runtime,'client-cash-register',null,'?detail=1')).data;assert(register.totals.cashCents>0);assert.equal(register.totals.expectedCents,5000+register.totals.cashCents)
+ const closed=await cash({action:'close',requestId:'practice-close',shiftId:'practice-shift',amountCents:5000,expectedCents:register.totals.expectedCents})
+ assert.equal(closed.data.register.last.differenceCents,-register.totals.cashCents);assert.equal((await call(runtime,'client-cash-register',null,'?history=1')).data.closings.length,1)
+})

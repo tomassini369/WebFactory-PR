@@ -1,4 +1,6 @@
+import './qa-report-error.mjs'
 import {chromium} from 'playwright';
+import {themeControl} from './qa-theme-control.mjs';
 import {spawn} from 'node:child_process';
 import {writeFile,unlink} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -8,7 +10,7 @@ let browser,server;
 try {
  server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5181','--strictPort'],{stdio:'ignore'});
  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
- browser=await chromium.launch();const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--single-process','--disable-dev-shm-usage']}:{});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await writeFile(fixture,`<!doctype html><html><body><div id="root"></div><script type="module">
  import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
  import ChatgptControlPage from '/src/ChatgptControlPage.tsx';import {ThemeProvider} from '/src/theme.tsx';
@@ -24,15 +26,18 @@ try {
   try{await page.getByRole('heading',{name:'Your connections',exact:true}).waitFor()}catch(error){console.error('ChatGPT fixture diagnostic',await page.locator('body').innerText(),errors);throw error}
   assert.equal(await page.getByRole('button',{name:'Apply change',exact:true}).count(),0);
   await page.getByText('Review and execute this proposal from ChatGPT according to your connection permissions. Return to the chat to continue.',{exact:true}).waitFor();
+  const trigger=page.locator('.wf-platform-header .wf-menu-trigger'),menu=page.locator('.wf-platform-header .wf-public-dropdown');
+  await trigger.click();
   for(let i=0;i<2;i++){
-   assert.equal(await page.locator('.wf-theme-toggle').count(),1);assert.equal(await page.locator('.wf-theme-toggle.floating').count(),0);
-   await page.locator('.wf-theme-toggle').click();
+   await themeControl(menu).waitFor({state:'attached'});assert.equal(await menu.locator('.wf-mode-pair input[role=switch]').count(),1);assert.equal(await page.locator('.wf-theme-toggle.floating').count(),0);
+   await themeControl(menu).click();
   }
-  status=503;await page.getByRole('button',{name:'ES',exact:true}).click();await page.getByRole('alert').waitFor();
+  await trigger.press('Escape');
+  status=503;await trigger.click();await menu.getByRole('switch',{name:'English language'}).press('Space');await trigger.press('Escape');await page.getByRole('alert').waitFor();
   assert.equal(await page.getByRole('heading',{name:'Tus conexiones',exact:true}).count(),0,'Failed refresh must hide stale connections');
   status=401;await page.getByRole('button',{name:'Volver a verificar',exact:true}).click();
   await page.getByText('Inicia sesión y completa la verificación de seguridad en tu portal; después regresa a esta página.',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'EN',exact:true}).click();
+  await trigger.click();await menu.getByRole('switch',{name:'Idioma inglés'}).press('Space');await trigger.press('Escape');
   await page.getByText('Sign in and complete security verification in your portal, then return to this page.',{exact:true}).waitFor();
   console.log('ChatGPT approval boundary, stale permissions, translations and single theme control:',width);
  }

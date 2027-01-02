@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {listCoupons,saveCoupon} from './coupons.mjs';
+import {customerPoints,earnPoints,pointsCustomerId,savePointsRules} from './points.mjs';
+import {pointsStep} from './points-proof.mjs';
 import {kioskFixture} from '../../scripts/fixtures/kiosk-fixture.mjs';
 import {kioskCheckoutPayload,kioskDeviceKey,kioskConfigKey,kioskSaleView} from './kiosk.mjs';
 const draft=(view,extra={})=>({action:'checkout',saleId:view.saleId,lang:'es',items:[{id:'product',quantity:1}],customer:{name:'Fixture Buyer',email:'buyer@example.invalid'},paymentProvider:'stripe',...extra});
@@ -80,3 +83,22 @@ test('only compatible split components reach the checkout',()=>{
  assert.equal(payload({paymentProvider:'manual_ath'},['manual_ath']).paymentMethod,'manual_ath');
  assert.equal(payload({paymentProvider:'in_person',paymentMethod:'cash_ath',cashCents:500,athCents:615},['in_person','manual_ath']).athCents,615);
 });
+
+test('a kiosk coupon is checked before the sale freezes, and a refused one leaves the screen free',async()=>{
+ const f=kioskFixture();const p=await f.paired(),ask=async input=>{const response=await f.handler(f.request(input,p.cookie));return {status:response.status,...await response.json()}};
+ assert.equal((await ask({action:'coupons'})).available,false);await saveCoupon(f.store,f.site,{code:'KIOSCO',kind:'percent',value:50,maxUses:2,places:['kiosk']},{create:true,now:f.now()});await saveCoupon(f.store,f.site,{code:'GRATIS',kind:'percent',value:100,maxUses:2,places:['kiosk']},{create:true,now:f.now()});
+ assert.deepEqual(await ask({action:'coupons'}),{status:200,ok:true,available:true});assert.equal((await ask({action:'coupon',code:'kiosco'})).coupon.value,50);
+ assert.equal((await ask(draft(p.view,{couponCode:'KIOSCO',couponCents:400}))).status,400);assert.equal((await ask(draft(p.view,{couponCode:'GRATIS',couponCents:1000}))).status,400,'too low for a card');assert.equal(f.calls(),0);
+ const sold=await ask(draft(p.view,{couponCode:'KIOSCO',couponCents:500}));assert.equal(sold.status,200);assert.deepEqual([sold.sale.total,sold.sale.discounts,sold.sale.couponCode],[558,500,'KIOSCO']);
+ assert.equal((await listCoupons(f.store,f.site,f.now())).find(row=>row.code==='KIOSCO').pending,1);
+});
+test('the kiosk uses points only after the emailed code, and clears the rest with the sale',async()=>{
+ const mail=[],f=kioskFixture(undefined,{pointsCode:(input,options)=>pointsStep(input,{...options,ready:()=>true,pause:0,deliver:async message=>{mail.push(message)}})}),p=await f.paired(),ask=async input=>{const response=await f.handler(f.request(input,p.cookie));return {status:response.status,...await response.json()}},email=draft(p.view).customer.email;
+ assert.equal((await ask({action:'points',step:'ready'})).available,false);await savePointsRules(f.store,f.site,{enabled:true,perDollar:1,rewardPoints:100,rewardCents:500,expiryMonths:0},f.now()-1000);
+ await earnPoints(f.site.siteId,{transactionId:'old',subtotal:10000,paidAt:new Date(f.now()).toISOString()},pointsCustomerId({email}),f.store);
+ assert.equal((await ask({action:'points',step:'ready'})).available,true);const wanted={points:100,pointsCents:500};
+ assert.equal((await ask(draft(p.view,wanted))).status,403,'an email typed on the screen proves nothing');assert.equal(f.calls(),0);
+ assert.equal((await ask({action:'points',step:'send',email})).sent,true);const seen=await ask({action:'points',step:'check',email,code:mail[0].text.match(/\b\d{6}\b/)[0]});assert.equal(seen.balance,100);
+ const sold=await ask(draft(p.view,{...wanted,pointsToken:seen.token}));assert.equal(sold.status,200,JSON.stringify(sold));assert.deepEqual([sold.sale.total,sold.sale.discounts,sold.sale.pointsUsed],[558,500,100]);assert.equal((await customerPoints(f.store,f.site,{email},f.now())).balance,0);
+});
+test('a kiosk cannot guess coupon codes without a pause',async()=>{const f=kioskFixture(),p=await f.paired();for(let i=0;i<10;i++)assert.equal((await f.handler(f.request({action:'coupon',code:'NOPE'+i},p.cookie))).status,400);assert.equal((await f.handler(f.request({action:'coupon',code:'NOPE'},p.cookie))).status,429);f.setNow(f.now()+60001);assert.equal((await f.handler(f.request({action:'coupon',code:'NOPE'},p.cookie))).status,400)});

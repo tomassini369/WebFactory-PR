@@ -28,6 +28,8 @@ export const portalIcons: Record<string, LucideIcon> = {
   billing: ReceiptText,
   clients: Building2,
   operations: ClipboardList,
+  moderation: ShieldCheck,
+  revenue: ChartColumn,
   resources: Server,
   messages: MessageCircle,
   reviews: Star,

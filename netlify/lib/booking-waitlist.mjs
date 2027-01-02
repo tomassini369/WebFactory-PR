@@ -2,8 +2,10 @@ import {teamBookingId} from '../../shared/team-booking.mjs';
 import crypto from 'node:crypto';
 import {clientCommerceStore,commerceKey} from './client-store.mjs';
 import {availabilityForDate} from './booking-engine.mjs';
+import {indexedBookingEntries} from './booking-date-index.mjs';
 import {sendBusinessEmail} from './business-email.mjs';
 import {escapeHtml} from './booking-calendar-export.mjs';
+const DAY=86400000;
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 export const tokenHash=token=>crypto.createHash('sha256').update(token).digest('hex');
 export const validWaitlistToken=token=>/^[A-Za-z0-9_-]{43}$/.test(token||'');
@@ -62,20 +64,66 @@ export async function cancelWaitlist(siteId,id,{store=clientCommerceStore()}={})
  if(!(await store.setJSON(key,next,{onlyIfMatch:saved.etag})).modified)throw fail('Request changed. Retry.',409);
  return next;
 }
+// Who a freed time could suit. Invitations and the owner's notice share it.
+const dayOf=(site,value)=>new Intl.DateTimeFormat('en-CA',{timeZone:site.settings?.timezone||'America/Puerto_Rico',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
+const wants=(row,{date,locationId,employeeId})=>row.from<=date&&row.until>=date&&row.locationId===(locationId||'')&&(!row.employeeId||row.employeeId===employeeId);
+// A professional who does not offer one person's service must not stop the rest.
+async function isFree(available,site,serviceId,employeeId,date,booking){
+ try{return (await available(site,serviceId,employeeId,date,booking.locationId||'')).some(slot=>slot.start===booking.start)}
+ catch(error){if(error?.status===404)return false;throw error}
+}
+/** Cancelled times that are still free, with the people waiting for them. Reads only. */
+export async function waitlistOpenings(site,{store=clientCommerceStore(),available=availabilityForDate,now=Date.now(),maximum=10}={}){
+ if(site.settings?.waitlistEnabled!==true)return {openings:[],more:false};
+ const people=[];
+ for await(const row of iterateWaitlistEntries(site,{store,now}))if(['waiting','invited'].includes(row.status)&&row.customer?.email&&Date.parse(row.expiresAt)>now)people.push(row);
+ if(!people.length)return {openings:[],more:false};
+ const last=people.reduce((latest,row)=>row.until>latest?row.until:latest,''),end=Math.min(Date.parse(last)+2*DAY,now+92*DAY),keys=new Set();
+ let indexed=true;
+ for(let from=now;from<end&&indexed;from+=40*DAY){
+  const entries=await indexedBookingEntries(store,site.siteId,null,from,Math.min(end,from+40*DAY),site.catalog||[]).catch(()=>null);
+  if(entries)for(const entry of entries){if(entry.kind==='bookings')keys.add(entry.key)}else indexed=false;
+ }
+ if(!indexed){keys.clear();const pages=store.list({prefix:site.siteId+'/bookings/',paginate:true});for await(const page of pages[Symbol.asyncIterator]?pages:[await pages])for(const blob of page.blobs||[])keys.add(blob.key)}
+ const started=Date.now(),teamMode=site.settings?.teamBookingEnabled===true,freed=new Map(),list=[...keys];
+ for(let offset=0;offset<list.length;offset+=40){
+  if(Date.now()-started>15000)throw fail('Openings timed out. Try again. / La búsqueda tardó demasiado. Intenta de nuevo.',503);
+  for(const row of await Promise.all(list.slice(offset,offset+40).map(key=>store.get(key,{type:'json'})))){
+   if(row?.siteId!==site.siteId||row.kind!=='booking'||row.status!=='cancelled'||!(Date.parse(row.start)>now)||!teamMode&&row.employeeId===teamBookingId)continue;
+   const employeeId=teamMode?teamBookingId:row.employeeId;freed.set([row.start,employeeId,row.locationId||''].join('|'),{...row,employeeId});
+  }
+ }
+ const openings=[],services=new Map((site.catalog||[]).map(item=>[item.id,item])),named=(rows,id)=>(rows||[]).find(item=>item.id===id)?.name||'';let more=false;
+ for(const booking of [...freed.values()].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))){
+  const date=dayOf(site,booking.start),matches=people.filter(row=>wants(row,{date,locationId:booking.locationId,employeeId:booking.employeeId}));
+  if(!matches.length)continue;
+  if(openings.length>=maximum||Date.now()-started>15000){more=true;break}
+  const free=new Map();for(const serviceId of new Set(matches.map(row=>row.serviceId)))free.set(serviceId,await isFree(available,site,serviceId,booking.employeeId,date,booking));
+  const waiting=[];
+  for(const row of matches.filter(row=>free.get(row.serviceId))){
+   const invitation=row.status==='invited'&&row.invitationHash?await store.get(commerceKey(site.siteId,'waitlist-invitations',row.invitationHash),{type:'json'}):null,service=services.get(row.serviceId);
+   waiting.push({id:row.id,name:row.customer.name,email:row.customer.email,createdAt:row.createdAt,service:{es:service?.nameEs||service?.name||'',en:service?.nameEn||service?.name||''},
+    // An invitation for another time is not news about this one.
+    notice:row.status==='waiting'?'waiting':invitation?.start!==booking.start?'other':row.deliveryStatus==='sent'?'sent':'unconfirmed'});
+  }
+  if(waiting.length)openings.push({bookingId:booking.transactionId,start:booking.start,employee:booking.employeeId===teamBookingId?'':named(site.employees,booking.employeeId),location:named(site.business?.locations,booking.locationId),
+   people:waiting.sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt))});
+ }
+ return {openings,more};
+}
 export async function offerWaitlist(site,booking,{store=clientCommerceStore(),available=availabilityForDate,send=sendBusinessEmail,now=Date.now(),baseUrl}={}){
  if(site.settings?.waitlistEnabled!==true||booking.status!=='cancelled'||Date.parse(booking.start)<=now)return {offered:0};
  const origin=baseUrl||globalThis.Netlify?.env?.get('DEPLOY_PRIME_URL')||globalThis.Netlify?.env?.get('URL');
  if(!origin||!/^https:\/\//.test(origin))return {offered:0};
- const date=new Intl.DateTimeFormat('en-CA',{timeZone:site.settings?.timezone||'America/Puerto_Rico',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(booking.start));
+ const date=dayOf(site,booking.start);
  const teamMode=site.settings?.teamBookingEnabled===true;
  const employeeId=teamMode?teamBookingId:booking.employeeId;
  if(!teamMode&&employeeId===teamBookingId)return {offered:0};
  const started=Date.now();let offered=0;
  for await(const row of iterateWaitlistEntries(site,{store,now})){
   if(offered>=3||Date.now()-started>20000)break;
-  if(row.status!=='waiting'||!row.customer?.email||Date.parse(row.expiresAt)<=now||row.from>date||row.until<date||row.locationId!==(booking.locationId||'')||row.employeeId&&row.employeeId!==employeeId)continue;
-  const slots=await available(site,row.serviceId,employeeId,date,row.locationId);
-  if(!slots.some(s=>s.start===booking.start))continue;
+  if(row.status!=='waiting'||!row.customer?.email||Date.parse(row.expiresAt)<=now||!wants(row,{date,locationId:booking.locationId,employeeId}))continue;
+  if(!await isFree(available,site,row.serviceId,employeeId,date,booking))continue;
   const key=commerceKey(site.siteId,'waitlist',row.id),current=await store.getWithMetadata(key,{type:'json'});
   if(current?.data?.status!=='waiting'||!current.etag)continue;
   const token=crypto.randomBytes(32).toString('base64url'),hash=tokenHash(token),expiresAt=new Date(Math.min(now+24*3600000,Date.parse(row.expiresAt),Date.parse(booking.start))).toISOString();

@@ -1,6 +1,8 @@
+import './qa-report-error.mjs'
 import {measureReadingPixels} from './qa-neutral-reading.mjs'
 import {commercialCapabilities,employeeSiteView} from '../netlify/lib/commercial-access.mjs'
 import {selectPortalSection,setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
+import {settledReads} from './qa-settled-reads.mjs'
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {preview} from 'vite';
@@ -39,7 +41,8 @@ async function setup(){
   if(name==='client-pos-attempt-status')data={ok:true,status:'completed',transactionId:'txn-fixture',receiptId:'receipt-fixture'};
   await route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
  });
- const goto=async path=>page.goto(root+path,{waitUntil:process.env.QA_ORIGIN?'domcontentloaded':'load'});
+ const settled=settledReads(page);
+ const goto=async path=>{await settled();return page.goto(root+path,{waitUntil:process.env.QA_ORIGIN?'domcontentloaded':'load'})};
  const nav=name=>selectPortalSection(page,name);
  const open=async()=>{await goto('/client-admin');await page.locator('.gd-client-dashboard').waitFor()};
  return {f,context,page,goto,nav,open,settings,fail:value=>failSettings=value,role:value=>{role=value;f.site.members[0].role=value},saleCalls:()=>saleCalls};
@@ -61,7 +64,7 @@ try{
   for(const row of await panel.locator('.pos-module-options>label').all())assert.equal(await row.evaluate(el=>getComputedStyle(el).display),'flex','module checkbox stays beside its label on mobile');
   await select.focus();assert.notEqual(await select.evaluate(el=>getComputedStyle(el).outlineStyle),'none');await page.keyboard.press('Tab');
   await select.selectOption('barber');await panel.getByRole('button',{name:es?'Guardar ajustes del POS':'Save POS settings',exact:true}).click();await panel.getByRole('status').filter({hasText:es?'confirmados':'confirmed'}).waitFor();assert.equal((await readPosOperations(qa.f.site.siteId,qa.f.store)).profile,'barber');
-  await qa.nav('POS');const pos=page.locator('.pos-workspace');await pos.waitFor();assert.match(await pos.locator('.pos-heading').innerText(),es?/Barbería/:/Barbershop/);assert.equal(await pos.locator('.pos-categories button').nth(1).innerText(),es?'Servicios':'Services');assert.equal(await pos.locator('.pos-catalog-heading h3').innerText(),es?'Servicios y productos':'Services and products');
+  await qa.nav('POS');const pos=page.locator('.pos-workspace');await pos.waitFor();assert.match(await pos.locator('.pos-heading').textContent(),es?/Barbería/:/Barbershop/);assert.equal(await pos.locator('.pos-categories button').nth(1).innerText(),es?'Servicios':'Services');assert.equal(await pos.locator('.pos-catalog-heading h3').innerText(),es?'Servicios y productos':'Services and products');
   await pos.getByRole('button',{name:es?/Añadir Producto QA/:/Add QA Product/}).click();assert.match(await pos.locator('.pos-grand-total').innerText(),/11.15/);assert.equal(qa.saleCalls(),0);
   await qa.nav(es?'Ajustes del negocio':'Business settings');await panel.getByRole('checkbox',{name:es?/POS del cajero/:/Cashier POS/}).uncheck();await panel.getByRole('checkbox',{name:es?/Pantalla del cliente/:/Customer display/}).uncheck();await panel.getByRole('button',{name:es?'Guardar ajustes del POS':'Save POS settings',exact:true}).click();await panel.getByRole('status').filter({hasText:es?'confirmados':'confirmed'}).waitFor();assert.equal(await page.locator('.gd-navigation').getByRole('button',{name:'POS',exact:true}).count(),0);
   await panel.getByRole('checkbox',{name:es?/POS del cajero/:/Cashier POS/}).check();await panel.getByRole('button',{name:es?'Guardar ajustes del POS':'Save POS settings',exact:true}).click();await panel.getByRole('status').filter({hasText:es?'confirmados':'confirmed'}).waitFor();await qa.nav('POS');await pos.waitFor();assert.equal(await pos.locator('.pos-customer-display').count(),0);

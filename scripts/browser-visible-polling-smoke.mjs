@@ -24,6 +24,34 @@ async function setVisibility(page,state){
 }
 async function tick(page,ms){await page.clock.runFor(ms);await flush()}
 try{
+  {
+    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+    await page.clock.install()
+    let reads=0
+    await page.route('**/.netlify/functions/**',route=>{
+      const req=route.request()
+      if(new URL(req.url()).pathname.endsWith('/public-buyer-receipt')){
+        assert.equal(req.method(),'POST')
+        reads++
+        return route.fulfill({json:{ok:true,status:reads===1?'pending':'ready',receipt:{paymentStatus:'paid'}}})
+      }
+      assert.equal(req.method(),'GET')
+      return route.fulfill({json:{ok:true,business:{name:'Fixture'},link:{amount:400,title:'Fixture'},paymentMethods:{stripe:true,ath_movil:false},locale:'en'}})
+    })
+    await page.goto(origin+'/pay/fixture/test?receipt='+'a'.repeat(32),{waitUntil:'domcontentloaded'})
+    await page.locator('.client-screen [role=status]').waitFor()
+    await flush()
+    assert.equal(reads,1)
+    await setVisibility(page,'hidden')
+    await tick(page,6200)
+    assert.equal(reads,1,'Pause receipt checks while hidden')
+    await setVisibility(page,'visible')
+    await page.getByRole('heading',{name:'Payment received',exact:true}).waitFor()
+    await tick(page,6000)
+    assert.equal(reads,2,'Resume once and stop on server confirmation')
+    console.log('PASS payment return pause, resume and server confirmation')
+    await page.close()
+  }
   for(const fixture of fixtures){
     const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
     await page.clock.install()
@@ -66,7 +94,7 @@ try{
   for(let i=0;i<3;i++)await tick(page,4000)
   assert.equal(requests,1,'Slow tracking response must not allow overlapping requests')
   await held[0].fulfill({json:fixtures[0].body})
-  await page.getByText(/Preparing|En preparación/).waitFor()
+  await page.getByText(/preparing your order|preparando tu pedido/).waitFor()
   await tick(page,5500)
   assert.equal(requests,2,'Tracking resumes after a slow response')
   console.log(JSON.stringify({slowTrackingRequestsStartedIn12s:requests-1,recovered:true}))

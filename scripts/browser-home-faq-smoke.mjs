@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {chromium,webkit,devices} from 'playwright';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -24,9 +25,10 @@ try {
      await page.getByRole('switch',{name:'Idioma inglés',exact:true}).waitFor();
     }
     assert.equal(await page.locator('html').getAttribute('lang'),lang);
-    const link=page.locator('.wf-public-dropdown').getByRole('link',{name:'FAQ',exact:true});
+    const link=page.locator('.wf-public-dropdown').getByRole('link',{name:lang==='es'?'Preguntas frecuentes':'FAQ',exact:true});
     await link.waitFor({state:'visible'});assert(await link.isVisible());assert.equal(await link.getAttribute('href'),'#faq');
-    if(mobile)assert((await link.boundingBox()).height>=44);
+    // The menu opens with a scale transition: measure the settled target.
+    if(mobile){let height=0;for(let i=0;i<60&&height<44;i++){if(i)await page.waitForTimeout(50);height=(await link.boundingBox()).height}assert(height>=44,'FAQ touch target is '+height+'px')}
     await link.focus();await page.keyboard.press('Enter');
     await page.waitForFunction(()=>location.hash==='#faq'&&document.querySelector('#faq').getBoundingClientRect().top>=document.querySelector('.wf-h-header').getBoundingClientRect().bottom&&document.querySelector('#faq').getBoundingClientRect().top<innerHeight);
     if(mobile)assert.equal(await menu.getAttribute('aria-expanded'),'false');

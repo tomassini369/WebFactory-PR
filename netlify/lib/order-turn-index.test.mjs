@@ -170,6 +170,8 @@ test('indexed kitchen reads the local day and preserves branch scope, late payme
   before = commerce.counts().reads;
   assert.deepEqual(await (await read()).json(), baseline);
   assert.equal(commerce.counts().reads - before, 3);
+  const previous = await handler(new Request('https://example.invalid/?siteId='+shop+'&view=kitchen&shift=previous'));
+  assert.deepEqual((await previous.json()).orders.map(order=>order.transactionId),['previous-local-day']);
   index.list = () => { throw new Error('index unavailable'); };
   assert.deepEqual(await (await read()).json(), baseline);
 });

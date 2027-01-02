@@ -1,3 +1,4 @@
+import { placedPoint, pointMapsUrl } from '../../shared/public-business-point.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
 import { renderReceiptBlock } from "./receipt-email-template.mjs";
 import { bookingKioskPin } from "./kiosk-bookings.mjs";
@@ -22,7 +23,7 @@ export function bookingDetails(site, record) {
     time:`${start.toLocaleTimeString(locale,{timeZone,hour:"numeric",minute:"2-digit"})} – ${end.toLocaleTimeString(locale,{timeZone,hour:"numeric",minute:"2-digit"})}`,
     employee:record.employeeId===teamBookingId ? site.business?.name || "" : (site.employees || []).find(item=>item.id === record.employeeId)?.name || "",
     address, phone:location?.phone || site.business?.phone || "", email:site.business?.email || "",
-    maps:safeWebUrl(location?.mapsUrl || site.business?.mapsUrl) || (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : ""),
+    maps:safeWebUrl(location?.mapsUrl) || pointMapsUrl(placedPoint(location?.point)) || safeWebUrl(site.business?.mapsUrl) || (location ? "" : pointMapsUrl(placedPoint(site.business?.point))) || (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : ""),
     website:`${publicBaseUrl()}/sites/${encodeURIComponent(site.slug || "")}`,
     reference:record.bookingCode || record.transactionId,
     price:new Intl.NumberFormat(locale,{style:"currency",currency:"USD"}).format(Number(record.amountTotal || 0)/100),
@@ -33,7 +34,7 @@ export function renderBookingEmail(site, record, {audience="customer",change="co
   const d = bookingDetails(site,record), es=d.es, e=escapeHtml;
   const title = change === "reminder" ? (es ? `Recordatorio de tu cita (${hours} h)` : `Appointment reminder (${hours} h)`) : change === "cancelled" ? (es ? "Tu cita fue cancelada" : "Your appointment is cancelled") : change === "rescheduled" ? (es ? "Tu cita fue reprogramada" : "Your appointment is rescheduled") : (es ? "Tu cita está confirmada" : "You're booked in");
   const heading = change === "reminder" ? title : audience === "business" ? `${es ? "Reservación" : "Booking"}: ${change === "cancelled" ? (es ? "cancelada" : "cancelled") : change === "rescheduled" ? (es ? "reprogramada" : "rescheduled") : (es ? "confirmada" : "confirmed")}` : title;
-  const fields = [[es?"Servicio":"Service",d.service],[es?"Fecha":"Date",d.date],[es?"Horario":"Time",`${d.time} (${d.timeZone})`],[es?"Profesional":"With",d.employee],[es?"Localidad":"Location",record.locationName],[es?"Importe":"Amount",d.price],[es?"Pago":"Payment",d.payment],[es?"Reservación":"Booking ID",d.reference]];
+  const fields = [[es?"Servicio":"Service",d.service],[es?"Fecha":"Date",d.date],[es?"Horario":"Time",`${d.time} (${d.timeZone})`],[es?"Profesional":"With",d.employee],[es?"Localidad":"Location",record.locationName],...(record.bookingDiscountCents>0?[[es?"Cupón":"Coupon",`${record.couponCode} (−$${(record.bookingDiscountCents/100).toFixed(2)})`]]:[]),[es?"Importe":"Amount",d.price],[es?"Pago":"Payment",d.payment],[es?"Reservación":"Booking ID",d.reference]];
   const kioskPin=bookingKioskPin(record);
   if(audience==="customer" && change==="confirmed" && kioskPin)fields.push([es?"PIN privado del kiosco":"Private kiosk PIN",kioskPin]);
   if (audience === "business") fields.unshift([es?"Cliente":"Customer",record.customer?.name],["Email",record.customer?.email],[es?"Teléfono":"Phone",record.customer?.phone]);

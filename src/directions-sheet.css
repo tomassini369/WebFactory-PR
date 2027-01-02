@@ -1,5 +1,7 @@
 .wf-directions-sheet{--wf-sheet-bg:#171b22;--wf-sheet-ink:#f4f7fc;--wf-sheet-muted:#c6ceda;--wf-sheet-line:#536073;--wf-sheet-card:#232a35;position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;max-height:85dvh;overflow:auto;overscroll-behavior:contain;background:var(--wf-sheet-bg);color:var(--wf-sheet-ink);border:1px solid var(--wf-sheet-line);border-radius:22px 22px 0 0;padding:10px 16px max(18px,env(safe-area-inset-bottom));box-sizing:border-box;box-shadow:0 -10px 36px #0005;font-family:inherit}
 html[data-wf-theme=light] .wf-directions-sheet{--wf-sheet-bg:#f6f9fe;--wf-sheet-ink:#102237;--wf-sheet-muted:#4d6076;--wf-sheet-line:#9aa9bc;--wf-sheet-card:#edf2fa}
+/* In the Marketplace it wears the day or night colors of the page it opens on. */
+html .mk-root .wf-directions-sheet{--wf-sheet-bg:var(--mk-surface);--wf-sheet-ink:var(--mk-text);--wf-sheet-muted:var(--mk-muted);--wf-sheet-line:var(--mk-line);--wf-sheet-card:var(--mk-raised)}
 .wf-directions-sheet::backdrop{background:#06152a80;overflow:hidden;overscroll-behavior:contain}
 .wf-sheet-handle{width:48px;height:5px;border-radius:10px;background:var(--wf-sheet-line);margin:0 auto 6px}
 .wf-sheet-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
@@ -55,3 +57,19 @@ html[data-wf-theme=light] .wf-directions-sheet{--wf-sheet-bg:#f6f9fe;--wf-sheet-
  .wf-location-dialog .wf-location-stage:has(.wf-location-map[data-status=error]) .wf-location-gps{position:static}
  .wf-location-dialog .wf-location-confirm-button{margin-top:5px}
 }
+.wf-place-pin{display:grid;gap:6px;min-width:0;grid-column:1/-1}
+.wf-place-pin .wf-location-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wf-place-pin small{overflow-wrap:anywhere}
+.mp-place{display:flex;align-items:flex-start;gap:8px}
+.mp-place svg{flex:none;margin-top:3px}
+/* Placing a business or an ad: the map takes the whole screen on every device. */
+.wf-location-full{position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;padding:max(12px,env(safe-area-inset-top,0px)) clamp(14px,3vw,32px) max(12px,env(safe-area-inset-bottom,0px))}
+.wf-location-full[open]{display:flex;flex-direction:column}
+.wf-location-full>*{flex:none}
+.wf-location-dialog.wf-location-full .wf-location-stage{flex:1 0 220px;margin:8px 0;display:flex;flex-direction:column}
+.wf-location-dialog.wf-location-full .wf-location-map{flex:1;height:auto;min-height:0}
+.wf-location-dialog.wf-location-full .wf-location-map[data-status=error]{flex:none;height:0}
+.wf-location-dialog.wf-location-full .wf-location-gps{position:absolute;right:8px;bottom:28px;z-index:2;box-shadow:0 2px 6px #0002}
+.wf-location-dialog.wf-location-full .wf-location-stage:has(.wf-location-map[data-status=error]){flex:none}
+.wf-location-dialog.wf-location-full .wf-location-stage:has(.wf-location-map[data-status=error]) .wf-location-gps{position:static}
+@media(min-width:768px){.wf-location-dialog.wf-location-full .wf-location-confirm-button{width:min(100%,360px);align-self:flex-end}}

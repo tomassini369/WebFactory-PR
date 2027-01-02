@@ -1,3 +1,5 @@
+import {businessAnalytics} from '../shared/business-analytics.mjs'
+import './qa-report-error.mjs'
 import {measureReadingPixels} from './qa-neutral-reading.mjs'
 import {renderBusinessQr} from '../netlify/lib/business-qr-image.mjs'
 import assert from 'node:assert/strict'
@@ -29,6 +31,7 @@ async function intercept(page){await page.route('**/.netlify/functions/**',async
  if(req.method()!=='GET'&&name!=='portal-session')throw Error('Unexpected operational mutation '+name)
  let data={ok:true,records:[],customers:[],receipts:[],movements:[],adjustments:[],analytics:{},offers:[],campaigns:[],claims:[],cases:[],reviews:[]}
  if(name==='portal-session')data={ok:true,user}
+ if(name==='client-analytics')data={ok:true,report:businessAnalytics([],{from:url.searchParams.get('from'),to:url.searchParams.get('to')})}
  if(name==='client-admin')data=url.searchParams.has('siteId')?{ok:true,site,membership:{role,capabilities:siteRoleCapabilities(role)},posOperations:{cashierEnabled:true,displayEnabled:true,profile:'auto',revision:0}}:{ok:true,sites:[{siteId:site.siteId,slug:site.slug,businessName:site.business.name,status:'published'}]}
  if(name==='client-v3-admin'&&url.searchParams.get('collection')==='customers')data={ok:true,records:[{customerId:'qa-customer',name:'Isolated customer QA',email:'fixture@example.invalid',totalSpent:5500,orderCount:1,bookingCount:0}]};
  if(name==='client-commerce-admin')data={ok:true,orders:[{transactionId:'qa-paid',kind:'order',amountTotal:5500,paymentStatus:'paid',status:'confirmed',createdAt:new Date().toISOString(),customer:{name:'Isolated fixture'}}],bookings:[]}
@@ -66,7 +69,7 @@ for(const width of (process.env.QA_WIDTHS||'320,375,390,430,768,1024,1440').spli
  await settings.getByRole('button',{name:/^4%/}).click();await settings.getByRole('button',{name:/0%/}).click();await enabled.check();assert.equal(await settings.getByLabel(lang==='es'?'IVU estatal %':'State rate %',{exact:true}).inputValue(),'4','Disabling tax must preserve a custom rate');await saveTaxSettings(page,settings,lang,{enabled:true,stateRate:4,municipalRate:0});
  await section('POS','POS');await page.locator('.pos-product').first().click();assert.match(await page.locator('.pos-totals').innerText(),/4[.,]00/);
  await section('Compartir página','Share website');await page.locator('.business-qr-image').waitFor();await page.waitForFunction(()=>document.querySelector('.business-qr-image')?.naturalWidth===900);await noOverflow(page);if(width===390)await page.locator('.business-qr').screenshot({path:output+'/business-qr-'+theme+'-'+lang+'.png'});
- await section('Ver clientes','View customers');await page.locator('.ca-v3-table article').waitFor();for(const card of await page.locator('.ca-v3-table article').all())assert(!/19, 2[0-9], [34][0-9]/.test(await card.evaluate(e=>getComputedStyle(e).backgroundColor)));await noOverflow(page);
+ await section('Ver clientes','View customers');await page.locator('.wf-rows article').waitFor();for(const card of await page.locator('.wf-rows article').all())assert(!/19, 2[0-9], [34][0-9]/.test(await card.evaluate(e=>getComputedStyle(e).backgroundColor)));await noOverflow(page);
  await section('Resultados','Business results');await page.locator('.ca-v3-metrics article').first().waitFor();for(const card of await page.locator('.ca-v3-metrics article').all())assert(!/19, 2[0-9], [34][0-9]/.test(await card.evaluate(e=>getComputedStyle(e).backgroundColor)));await noOverflow(page);
  await context.close();console.log('PASS Glassy regressions',width,theme,lang);
 }

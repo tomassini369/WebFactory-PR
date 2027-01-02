@@ -1,0 +1,9 @@
+/* Customers who have not returned. Colors come from the portal panel that holds them. */
+.wf-away ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.wf-away li { display: grid; gap: 4px; padding-block: 14px; border-block-start: 1px solid color-mix(in srgb, currentColor 22%, transparent); overflow-wrap: anywhere; }
+.wf-away li :is(h3, p) { margin: 0; }
+.wf-away li p { font-size: .875rem; line-height: 1.5; }
+.wf-away-total { display: grid; gap: 4px; }
+.wf-away-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-block-start: 4px; }
+.wf-away-actions a { display: flex; align-items: center; min-width: max(45px, calc(45px / var(--ui-scale, 1))); min-height: max(45px, calc(45px / var(--ui-scale, 1))); color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.wf-away-note { margin: 16px 0 0; font-size: .8125rem; line-height: 1.5; }

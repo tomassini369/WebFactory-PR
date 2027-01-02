@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {themeControl,selectPortalTheme,selectPortalLanguage} from './qa-theme-control.mjs'
 import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
@@ -14,10 +15,16 @@ try {
  await page.route('**/.netlify/functions/portal-login',()=>{throw new Error('Layout regression must never submit login credentials')});
  // Layout checks never submit credentials; the storage regression below mocks login entirely.
  for(const path of ['/client-admin/','/webfactory-admin/']){
-  for(const viewport of [{width:1366,height:600},{width:1280,height:720},{width:1366,height:900},{width:910,height:400},{width:390,height:844},{width:390,height:650},{width:844,height:390}]){
+  for(const viewport of [{width:1024,height:600},{width:320,height:568},{width:1366,height:600},{width:1280,height:720},{width:1366,height:900},{width:910,height:400},{width:390,height:844},{width:390,height:650},{width:844,height:390}]){
    await page.setViewportSize(viewport);await page.goto(origin+path);
    const email=page.locator('input[type="email"]'),password=page.locator('input[autocomplete="current-password"]');
    try{await email.waitFor({state:'visible'})}catch(error){console.error('Login fixture diagnostic',path,await page.locator('body').innerText(),errors);throw error}
+   const clearance=await page.evaluate(()=>{
+    const header=document.querySelector('.wf-portal-access-header .mk-header')
+    const card=document.querySelector('.wf-unified-access > :is(.ca-login,.wfa-login)')
+    return card.getBoundingClientRect().top-header.getBoundingClientRect().bottom
+   })
+   assert(clearance>=8,`Header must clear login card: ${path} ${viewport.width}x${viewport.height}, gap ${clearance}px`)
    for(const theme of ['light','dark']){
     await selectPortalTheme(page,theme);
     assert.equal(await page.locator('html').getAttribute('data-wf-theme'),theme);

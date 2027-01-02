@@ -1,4 +1,5 @@
 import { assertSameOrigin, errorResponse, requirePlatformAdmin } from "../lib/client-auth.mjs";
+import { recordPlatformAction } from "../lib/platform-staff.mjs";
 import { cleanText } from "../lib/platform-utils.mjs";
 import { getClientSite } from "../lib/client-store.mjs";
 import { purgeClientSite } from "../lib/client-lifecycle.mjs";
@@ -22,6 +23,7 @@ export default async (req) => {
     if (!site) throw Object.assign(new Error("Client website was not found."), { status: 404 });
 
     const result = await purgeClientSite(siteId, { cancelSubscription: true });
+    await recordPlatformAction(admin, "business.delete", site.business?.name || site.slug || siteId);
     return Response.json({
       ok: true,
       deleted: result.deleted,

@@ -1,4 +1,5 @@
-import { requirePlatformAdmin, errorResponse } from "../lib/client-auth.mjs";
+import {meter} from '../lib/factory-meter.mjs'
+import { requirePlatformStaff, errorResponse } from "../lib/client-auth.mjs";
 import {
   clientAssetStore,
   clientCommerceStore,
@@ -6,7 +7,8 @@ import {
   clientSiteStore,
 } from "../lib/client-store.mjs";
 import { platformStripeEventStore } from "../lib/platform-utils.mjs";
-import { subscriptionBillingReadiness } from "../lib/subscription-billing.mjs";
+import { PLATFORM_AREAS } from "../../shared/platform-areas.mjs";
+import { siteEntitlement, subscriptionBillingReadiness } from "../lib/subscription-billing.mjs";
 
 function env(name) {
   return globalThis.Netlify?.env?.get(name) || "";
@@ -97,6 +99,10 @@ function publicClient(site) {
     billingModel: servicePlan.billingModel || "subscription",
     billingStatus: servicePlan.billingStatus || "subscription_required",
     subscriptionStatus: servicePlan.subscriptionStatus || "not_started",
+    tier: servicePlan.tier || "",
+    trialEndsAt: servicePlan.trialEndsAt || "",
+    cancelAtPeriodEnd: Boolean(servicePlan.cancelAtPeriodEnd),
+    online: siteEntitlement(site).public,
     updatedAt: site.updatedAt || site.createdAt || "",
     templateMode: site.design?.mode || (site.design?.templateSlug ? "template_base" : "custom"),
     templateName: site.design?.templateName || (site.design?.templateSlug ? site.design.templateSlug : "Custom"),
@@ -126,19 +132,38 @@ function capacity(sites, blockers) {
   };
 }
 
-export function createAdminOverviewHandler(authorize=requirePlatformAdmin){return async (req) => {
+/** A team member receives only what their areas need: no operations, settings or usage of the platform. */
+export async function staffOverview(user, store = clientSiteStore) {
+  const areas = user.staffAreas, listed = areas.includes("support") || areas.includes("finance");
+  const sites = listed ? await records(store(), "sites/") : [];
+  const clients = sites.map(publicClient).sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+  // Support writes to the owner of a business; finance only needs its plan.
+  if (!areas.includes("support")) for (const client of clients) client.ownerEmail = "";
+  return {
+    ok: true,
+    generatedAt: new Date().toISOString(),
+    access: { owner: false, areas },
+    administrator: { id: user.id, email: user.email, name: user.name || "WebFactory" },
+    summary: listed ? { clients: sites.length, publishedSites: sites.filter((site) => ["active", "published", "live"].includes(site.status)).length } : {},
+    clients: clients.slice(0, 200),
+  };
+}
+
+export function createAdminOverviewHandler(authorize=requirePlatformStaff){return async (req) => {
   try {
     if (req.method !== "GET") {
       return Response.json({ ok: false, message: "Method not allowed." }, { status: 405 });
     }
     const user = await authorize();
-    const [sites, commerce, stripeEvents, clientEvents, clientAssets, netlifyUsage] = await Promise.all([
+    if (user.staffAreas) return Response.json(await staffOverview(user), { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
+    const [sites, commerce, stripeEvents, clientEvents, clientAssets, netlifyUsage, factory] = await Promise.all([
       records(clientSiteStore(), "sites/"),
       records(clientCommerceStore()),
       records(platformStripeEventStore(), "events/"),
       records(clientEventStore()),
       list(clientAssetStore()),
       netlifyResourceUsage(),
+      meter.summary(),
     ]);
 
     const pendingTransactions = commerce.filter((record) => ["pending", "payment_pending", "held"].includes(record.status));
@@ -180,6 +205,7 @@ export function createAdminOverviewHandler(authorize=requirePlatformAdmin){retur
     return Response.json({
       ok: true,
       generatedAt: new Date().toISOString(),
+      access: { owner: true, areas: [...PLATFORM_AREAS] },
       administrator: { id: user.id, email: user.email, name: user.name || "WebFactory Admin" },
       summary: {
         clients: sites.length,
@@ -195,6 +221,7 @@ export function createAdminOverviewHandler(authorize=requirePlatformAdmin){retur
       },
       capacity: capacity(sites, blockers),
       resources: {
+        factory,
         netlify: {
           plan: netlifyUsage.plan || env("WEBFACTORY_NETLIFY_PLAN") || "Free",
           monthlyCredits,

@@ -1,3 +1,9 @@
+import {withPageStyle} from '../../shared/page-styles.mjs';
+import {cleanHiddenSections,withPageCustom} from '../../shared/page-custom.mjs';
+import { placedPoint } from '../../shared/public-business-point.mjs';
+import {cleanModifiers} from '../../shared/modifiers.mjs';
+import {serviceFields} from '../../shared/service-mode.mjs'
+import {motionKeys} from '../lib/restaurant-motion.mjs'
 import {normalizeSocialLinks} from "../../shared/social-links.mjs";
 import {normalizeTemplateOverrides} from "../../shared/template-overrides.mjs";
 import {normalizeHoursWindow, BUSINESS_WEEK, daySchedule} from '../../shared/business-hours.mjs';
@@ -40,7 +46,9 @@ export function sanitizeBuilderRequest(payload) {
   if (!customerName) throw new Error("Customer name is required.");
   if (!validEmail(customerEmail)) throw new Error("A valid customer email is required.");
 
-  const sanitizedCatalog = catalog.map((item, index) => ({
+  const sanitizedCatalog = catalog.map((item, index) => {
+    const modifiers = cleanModifiers(item);
+    return {
     id: cleanText(item.id || `item-${index + 1}`, 120),
     type: item.type === "service" ? "service" : "product",
     name: cleanText(item.nameEn || item.name || item.nameEs, 220),
@@ -55,7 +63,8 @@ export function sanitizeBuilderRequest(payload) {
     imageAssetKey: assetRef(item.imageAssetKey, draftId),
     imageName: cleanText(item.imageName, 200),
     imageType: cleanText(item.imageType, 120),
-  }));
+    ...(modifiers ? { modifiers } : {}),
+  };});
 
   const sanitizedTeam = team.map((member, index) => ({
     id: cleanText(member.id || `employee-${index + 1}`, 120),
@@ -134,7 +143,9 @@ export function sanitizeBuilderRequest(payload) {
       phone: cleanText(client.phone || b.phone, 80),
     },
     business: {
+      ...serviceFields(b),
       policies: sanitizePolicies(b.policies),
+      ...(cleanHiddenSections(b.hiddenSections).length ? {hiddenSections:cleanHiddenSections(b.hiddenSections)} : {}),
       name: businessName,
       nameEn: cleanText(b.nameEn || b.name, 180),
       nameEs: cleanText(b.nameEs, 180),
@@ -148,10 +159,12 @@ export function sanitizeBuilderRequest(payload) {
       email: cleanText(b.email || customerEmail, 320),
       address: cleanText(b.address, 500),
       mapsUrl: cleanText(b.mapsUrl, 1500),
+      ...(placedPoint(b.point) ? { point: placedPoint(b.point) } : {}),
       ...(Array.isArray(b.socialLinks) ? {socialLinks:normalizeSocialLinks(b.socialLinks)} : {}),
       instagram: cleanText(b.instagram, 300),
       facebook: cleanText(b.facebook, 500),
       x: cleanText(b.x, 500),
+      motionAssetKeys: motionKeys(b.motionAssetKeys,draftId),
       heroAssetKey: assetRef(b.heroAssetKey, draftId),
       heroAssetName: cleanText(b.heroAssetName, 200),
       heroAssetType: cleanText(b.heroAssetType, 120),
@@ -164,7 +177,7 @@ export function sanitizeBuilderRequest(payload) {
       logoAssetName: cleanText(b.logoAssetName, 200),
       logoAssetType: cleanText(b.logoAssetType, 120),
     },
-    design: writeSiteComposition({
+    design: writeSiteComposition(withPageCustom(withPageStyle({
       mode: template ? "template_base" : "custom",
       templateSlug: template ? requestedTemplateSlug : "",
       templateCategory: template?.category || "",
@@ -177,7 +190,7 @@ export function sanitizeBuilderRequest(payload) {
       style: ["Modern","Luxury","Minimal","Bold"].includes(d.style) ? d.style : "Modern",
       primary: cleanText(d.primary, 30),
       secondary: cleanText(d.secondary, 30),
-    },d.composition),
+    },d.pageStyle),d.custom),d.composition),
     features: sanitizedFeatures,
     catalog: sanitizedCatalog,
     team: sanitizedTeam,

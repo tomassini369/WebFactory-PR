@@ -1,0 +1,9 @@
+/* The ZIP film starts behind the platform header. Its measured height keeps
+   the hero, sticky scenes, anchors and dropdown aligned in all viewports. */
+.wf-landing-header-shell{position:fixed;inset:0 0 auto;z-index:50;overflow:visible}
+.wf-landing-header-shell .wf-platform-header{position:relative;inset:auto}
+.wf-landing-header-shell .wf-public-dropdown [role=navigation] > button:disabled{opacity:.5;cursor:default}
+.wf-home-session-error{margin:0;padding:8px 16px;color:inherit}
+html[data-wf-landing] .wf-feedback-preferences{display:flex;align-items:center;gap:4px}
+html[data-wf-landing] .wf-feedback-preferences button{display:inline-grid;place-items:center;width:44px;min-height:44px;border-radius:8px}
+html[data-wf-landing] .wf-feedback-preferences button svg{width:18px;height:18px}

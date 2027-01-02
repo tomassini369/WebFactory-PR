@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import assert from 'node:assert/strict'
 import {selectPortalLanguage} from './qa-theme-control.mjs'
 import {createServer,preview} from 'vite'
@@ -70,10 +71,11 @@ try{
   await menuTrigger.click();assert.equal(await loginLanguage.isChecked(),false,'Logout must preserve the Spanish switch state')
   await page.keyboard.press('Escape')
   await header.getByRole('link',{name:'WebFactory PR Marketplace',exact:true}).click();await page.locator('.mk-root.mk-street-page').waitFor()
-  await page.locator('.mk-business-cta a[href="/crear"]').click();await page.locator('.wf-hero').waitFor()
-  const scrim=await page.locator('.wf-hero-scrim').evaluate(el=>getComputedStyle(el).backgroundImage)
-  assert(scrim.includes('0.94')&&scrim.includes('0.91'),'Mobile video must not compete with foreground text')
-  assert(await page.locator('.wf-hero-media video,.wf-hero-media img').count(),'Keep the original hero media')
+  await page.locator('.cv-valla a[href="/crear"]').click();await page.locator('html.ready[data-wf-landing]').waitFor()
+  assert.equal(await page.locator('.wf-h-header img:visible').count(),1,'Keep the original header logo')
+  assert(await page.locator('h1').isVisible(),'The supplied hero remains readable')
+  assert.equal(await page.locator('[data-chap]').count(),5,'All five supplied chapters are available')
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Hero must fit the mobile viewport')
   assert.deepEqual(errors,[]);console.log('PASS stable loading/login/MFA/logout, toolbar, keyboard and hero:',width,theme)
   await browser.close()
  }

@@ -5,6 +5,13 @@ export interface Tile {
   amount: number;
   total: number;
   caption: string;
+  /** Shown instead of the percentage. */
+  value?: number;
+  note?: string;
+  /** Rows to show on arrival. */
+  view?: string;
+  /** data-notice-id to bring into view on arrival. */
+  target?: string;
 }
 export interface Activity {
   id: string;
@@ -14,10 +21,12 @@ export interface Activity {
   date: string;
   noticeDate?: string;
   actionable?: boolean;
+  /** data-notice-id to bring into view on arrival. */
+  target?: string;
 }
 export interface WorkspaceProps {
   noticeScope: string;
-  messageUnread?: number;
+  onMenuSearch?:(detail:unknown)=>void;messageUnread?: number;
   persistentNotices?: Activity[];
   lang: "es" | "en";
   name: string;
@@ -39,7 +48,7 @@ export interface WorkspaceProps {
   mobileToggleClass: string;
   isExpanded: boolean;
   onExpandedChange: (open: boolean) => void;
-  onNavigate: (id: string, recordId?: string) => void | boolean;
+  onNavigate: (id: string, recordId?: string, view?: string) => void | boolean;
   loadNotifications: (signal: AbortSignal) => Promise<Activity[]>;
   onLogout: () => void;
   logoutLabel: string;

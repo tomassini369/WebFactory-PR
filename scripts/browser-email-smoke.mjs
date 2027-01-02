@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {chromium} from 'playwright';
 import {membershipTrialDays} from '../shared/membership-plans.mjs';
 import {execFileSync} from 'node:child_process';

@@ -2,16 +2,81 @@ import {posCapabilities} from '../../netlify/lib/pos-capabilities.mjs'
 import type {PracticeEvent, PracticeRuntime} from './practice-runtime.mjs'
 export type Language = 'es' | 'en'
 export type TrainingScope = {siteId:string;userId:string;role:string;capabilities:string[];design?:any;category?:string;operations?:any}
-export type TrainingStep = {id:string;title:[string,string];instruction:[string,string];target:string;event?:string;accept?:(event:PracticeEvent,runtime:PracticeRuntime)=>boolean;read?:boolean;surface?:string}
+export type TrainingStep = {id:string;title:[string,string];instruction:[string,string];target:string;event?:string;accept?:(event:PracticeEvent,runtime:PracticeRuntime)=>boolean;read?:boolean;surface?:string;
+ /** Section the learner walks to from the menu. */ route?:string;
+ /** Section where the step happens, when it is not the lesson's own. */ tab?:string}
 export type TrainingCourse = {id:string;title:[string,string];description:[string,string];tab:string;capability:string;admin?:boolean;accounting?:boolean;mode:'practice'|'guide';steps:TrainingStep[]}
 export const localize = (copy:readonly [string,string],lang:Language) => copy[lang==='es'?0:1]
 const read = (id:string,title:[string,string],instruction:[string,string],target:string):TrainingStep => ({id,title,instruction,target,read:true})
 const action = (id:string,title:[string,string],instruction:[string,string],target:string,event:string,accept?:TrainingStep['accept']):TrainingStep => ({id,title,instruction,target,event,accept})
-export const trainingCourses:TrainingCourse[] = [
+/** Name in the menu, words to search and category of each section. */
+const sections:Record<string,[[string,string],[string,string],[string,string]]>={
+ pos:[['POS','POS'],['POS','POS'],['Ventas','Sales']],
+ kitchen:[['Preparar órdenes','Prepare orders'],['Preparar','Prepare'],['Ventas','Sales']],
+ orders:[['Ver órdenes','View orders'],['Órdenes','Orders'],['Ventas','Sales']],
+ payments:[['Cobros y pagos','Payments'],['Cobros','Payments'],['Ventas','Sales']],
+ customers:[['Ver clientes','View customers'],['Clientes','Customers'],['Ventas','Sales']],
+ bookings:[['Ver citas','View appointments'],['Citas','Appointments'],['Agenda','Schedule']],
+ team:[['Empleados','Employees'],['Empleados','Employees'],['Equipo','Team']],
+ locations:[['Sucursales','Locations'],['Sucursales','Locations'],['Equipo','Team']],
+ website:[['Editar página','Edit website'],['Editar','Edit'],['Página y catálogo','Website and catalog']],
+ share:[['Compartir página','Share website'],['Compartir','Share'],['Página y catálogo','Website and catalog']],
+ catalog:[['Productos y servicios','Products and services'],['Productos','Products'],['Página y catálogo','Website and catalog']],
+ marketing:[['Promoción','Marketing'],['Promoción','Marketing'],['Página y catálogo','Website and catalog']],
+ analytics:[['Resultados','Business results'],['Resultados','Results'],['Inicio','Home']],
+ integrations:[['Conexiones','Connected apps'],['Conexiones','Connected'],['Configuración','Settings']],
+ settings:[['Ajustes del negocio','Business settings'],['Ajustes','Business settings'],['Configuración','Settings']],
+ billing:[['Plan y pagos WebFactory','WebFactory plan'],['Plan','Plan'],['Configuración','Settings']],
+ security:[['Seguridad','Security'],['Seguridad','Security'],['Mi cuenta','My account']],
+ appearance:[['Personalización','Personalization'],['Personalización','Personalization'],['Mi cuenta','My account']]
+}
+/** Every lesson begins by walking to its section the way a person would. */
+const walk=(to:string):TrainingStep[]=>{
+ const [name,words,group]=sections[to],step=(id:string,title:[string,string],instruction:[string,string],target:string,event:string,accept?:TrainingStep['accept']):TrainingStep=>({id,title,instruction,target,event,accept,route:to,tab:'overview'})
+ return [
+  step('menu',['Abre el menú','Open the menu'],['Aquí están todas las secciones de tu negocio. El botón está siempre arriba a la izquierda.','All the sections of your business are here. The button is always at the top left.'],'.gd-menu-toggle','menu.opened'),
+  step('find',['Busca la sección','Search for the section'],[`Escribe “${words[0]}” en el buscador. También puedes bajar por las categorías.`,`Type “${words[1]}” in the search box. You can also scroll through the categories.`],'.gd-navigation input[type=search]','menu.searched',e=>e.detail?.found?.includes(to)&&e.detail.term.length>=3),
+  step('section',['Entra a la sección','Open the section'],[`“${name[0]}” está en la categoría ${group[0]}. Tócala para abrirla.`,`“${name[1]}” is in the ${group[1]} category. Tap it to open it.`],`.gd-navigation [data-module=${to}]`,'navigation.changed',e=>e.detail?.tab===to)
+ ]
+}
+const salePart='.pos-views [data-view=sale]',saleLine='.pos-order-lines article button:nth-last-of-type(2)',panelSave=(name:string)=>`[data-training="${name}"] button`
+/** Controls to signal in order; without a path the step's target is signaled. */
+const paths:Record<string,string[]>={
+ 'pos.add':['.pos-product'],'pos.quantity':[salePart,saleLine],'pos.total':[salePart,'.pos-totals'],'pos.sale':[salePart,'[data-training="pos-pay"]'],'pos.history':['.pos-workspace-options','#pos-tools [data-module=payments]'],
+ 'pos-cart.add':['.pos-product'],'pos-cart.quantity':[salePart,saleLine],'pos-cart.scope':[salePart,'.pos-totals'],
+ 'catalog.details':['[data-training="catalog-item"]:last-child [data-training=item-name] input','[data-training="catalog-item"]:last-child [data-training=item-price] input'],'catalog.save':[panelSave('catalog-save')],
+ 'orders.complete':['.ca-transactions article nav .wf-row-main'],'bookings.filter':['.ca-booking-calendar-controls select:has(option[value="practice-employee"])'],'bookings.cancel':['.ca-transactions article nav [aria-haspopup=dialog]','dialog.wf-rs [data-action=cancel]'],
+ 'my-bookings.confirm':['[data-training="employee-agenda"] article button'],
+ 'inventory.adjust':['[data-training="inventory-adjustment"] input[type=number]','[data-training="inventory-adjustment"] .ca-save'],
+ 'kitchen.prepare':['[data-training="kitchen"] article button'],'kitchen.ready':['[data-training="kitchen"] article button'],
+ 'team.assign':['[data-training="team-member"]:last-child fieldset.wide input'],'team.save':[panelSave('team-save')],
+ 'locations.details':['[data-training="location-item"]:last-child label:nth-of-type(1) input','[data-training="location-item"]:last-child label:nth-of-type(3) input'],'locations.save':[panelSave('location-save')],
+ 'payments.link':['[data-training="payment-links"] label:nth-child(1) input','[data-training="payment-links"] label:nth-child(2) input','[data-training="payment-links"] .ca-save'],
+ 'accounting.expense':['.wf-accounting form label:nth-child(1) input','.wf-accounting form label:nth-child(2) input','.wf-accounting form .ca-save'],
+ 'settings.toggle':['.pos-module-options label:nth-of-type(2)','.pos-settings-actions .ca-save'],
+ 'kiosk.enable':['.kiosk-settings .ca-save'],'kiosk.create':['.kiosk-settings select[aria-label]:not(:disabled):has(option[value="practice-location"])','.kiosk-settings .ca-grid + .ca-save'],
+ 'kiosk.pair':['.kiosk-settings .ca-note button:last-child','.kiosk-connect .kiosk-primary'],
+ 'kiosk.order':['.kiosk-product button','.kiosk-mobile-cart','.kiosk-continue','.kiosk-cart form input[required]:not([type=email])','.kiosk-cart form input[type=email]','.kiosk-cart form .kiosk-primary'],
+ 'display.item':['.pos-product'],'display.create':['.pos-workspace-options','.pos-customer-display summary','.pos-customer-display[open] > button'],'display.pair':['.pos-customer-display [href="#practice-display"]','.display-connect button'],
+ 'builder.open':['.wf-personalization-areas button:last-child','[data-training=open-builder]'],'builder.name':['[data-training="builder-business"] input'],'builder.preview':['.wf-builder-view-switch button[aria-pressed=false]:last-child','.wf-device-switcher button[aria-pressed=false]']
+}
+/** What the demonstration writes, in the order of the path. */
+const samples:Record<string,(readonly [string,string])[]>={
+ 'pos.search':[['práctica','practice']],'catalog.details':[['Café helado','Iced coffee'],['5','5']],'website.edit':[['cafe-ejemplo','sample-cafe']],
+ 'inventory.adjust':[['2','2']],'team.name':[['Alex Ejemplo','Alex Sample']],'locations.details':[['Sucursal Norte','North branch'],['Calle Ejemplo 12','12 Sample St']],
+ 'payments.link':[['Reparación','Repair'],['45','45']],'accounting.expense':[['Materiales','Supplies'],['25','25']],
+ 'kiosk.order':[['',''],['',''],['',''],['Alex Ejemplo','Alex Sample'],['alex@example.invalid','alex@example.invalid']],'builder.name':[['Café Ejemplo','Sample Cafe']]
+}
+export const stepSample=(course:TrainingCourse,step:TrainingStep,index:number,lang:Language)=>{
+ if(step.route)return step.id==='find'&&index===1?localize(sections[step.route][1],lang):''
+ const sample=samples[course.id+'.'+step.id]?.[index];return sample?localize(sample,lang):''
+}
+export const stepPath=(course:TrainingCourse,step:TrainingStep)=>step.route&&step.id!=='menu'?['.gd-menu-toggle',step.target]:paths[course.id+'.'+step.id]||[step.target]
+const lessons:TrainingCourse[] = [
  {id:'overview',title:['Conocer el dashboard','Explore the dashboard'],description:['Encuentra tus herramientas y aprende a interpretar el resumen.','Find your tools and understand the overview.'],tab:'overview',capability:'overview',admin:true,mode:'guide',steps:[
-  read('metrics',['Lee el resumen','Read the overview'],['Estas cifras son ejemplos de Training. En tu negocio, revisa el período y el estado de pago antes de interpretar los ingresos.','These are Training examples. In your business, check the period and payment status before interpreting revenue.'],'.bcc-metrics'),
-  read('navigation',['Encuentra tus herramientas','Find your tools'],['Todos los módulos reúne ventas, citas, equipo y ajustes. Solo verás destinos autorizados para tu rol.','All modules groups sales, appointments, team and settings. You only see destinations authorized for your role.'],'.gd-menu-toggle'),
-
+  read('metrics',['Lee el resumen','Read the overview'],['Cada tarjeta cuenta lo que tienes hoy: citas, órdenes por revisar e inventario. Toca una para abrirla. Son datos de ejemplo.','Each card counts what you have today: appointments, orders to review and stock. Tap one to open it. This is sample data.'],'.pb__cards'),
+  ...walk('catalog'),
+  {...read('arrived',['Así llegas a cualquier sección','This is how you reach any section'],['Menú, buscador y sección: el camino es siempre el mismo. Solo verás las secciones autorizadas para tu rol.','Menu, search and section: the way is always the same. You only see sections authorized for your role.'],'.gd-client-work>header'),tab:'catalog'}
  ]},
  {id:'catalog',title:['Añadir un producto','Add a product'],description:['Crea, configura y guarda un artículo usando el editor del catálogo.','Create, configure and save an item using the catalog editor.'],tab:'catalog',capability:'catalog',admin:true,mode:'practice',steps:[
   action('add',['Añade un artículo','Add an item'],['Pulsa “+ Añadir” en Productos y servicios.','Choose “+ Add” in Products and services.'],'[data-training="catalog-add"]','draft.updated',(_,r)=>r.site.catalog.length>2),
@@ -19,13 +84,13 @@ export const trainingCourses:TrainingCourse[] = [
   action('save',['Guarda el catálogo de práctica','Save the practice catalog'],['Pulsa “Guardar cambios”. El artículo se guarda solamente en este ejercicio.','Choose “Save changes”. The item is saved only in this exercise.'],'[data-training="catalog-save"]','saved.catalog')
  ]},
  {id:'pos',title:['Completar una venta de práctica','Complete a practice sale'],description:['Busca, añade, cambia cantidades y consulta el recibo de ejemplo.','Search, add items, change quantities and view a sample receipt.'],tab:'pos',capability:'pos',mode:'practice',steps:[
-  action('search',['Busca un artículo','Search for an item'],['Escribe “práctica” en la búsqueda del POS.','Enter “practice” in the POS search.'],'.pos-search','ui.pos',e=>Boolean(e.detail?.search?.trim())),
+  action('search',['Busca un artículo','Search for an item'],['Escribe “práctica” en la búsqueda del POS.','Enter “practice” in the POS search.'],'.pos-search','ui.pos',e=>String(e.detail?.search||'').trim().length>=3),
   action('add',['Añade un producto','Add a product'],['Selecciona el producto de práctica para añadirlo a la venta.','Select the practice product to add it to the sale.'],'.pos-product-grid','ui.pos',e=>e.detail?.cart?.some((line:any)=>line.id==='practice-product'&&line.quantity>=1)),
   action('quantity',['Cambia la cantidad','Change the quantity'],['En Venta actual, pulsa “Sumar” hasta tener dos unidades del producto.','In Current sale, choose “Increase” until the product has two units.'],'.pos-order-lines','ui.pos',e=>e.detail?.cart?.some((line:any)=>line.id==='practice-product'&&line.quantity>=2)),
   read('total',['Comprueba el total','Check the total'],['Revisa subtotal, IVU, descuento y propina. Son importes de ejemplo; no se mueve inventario real.','Review subtotal, tax, discount and tip. These are sample amounts; real stock is unchanged.'],'.pos-totals'),
   action('sale',['Finaliza con efectivo de ejemplo','Finish with sample cash'],['Mantén Efectivo y pulsa “Completar cobro de práctica”. Confirma el ejercicio. No se recibe dinero ni se contacta a proveedores.','Keep Cash and choose “Complete practice payment”. Confirm the exercise. No money is received and no provider is contacted.'],'[data-training="pos-pay"]','pos.completed'),
   read('receipt',['Reconoce la confirmación de práctica','Recognize the practice confirmation'],['La referencia DEMO identifica el resultado del ejercicio. Ahora consultarás el recibo desde el historial.','The DEMO reference identifies the exercise result. You will now view the receipt through History.'],'.pos-workspace .ca-success'),
-  action('history',['Abre Recibos y pagos','Open Receipts and payments'],['Abre Historial y herramientas y selecciona Recibos y pagos.','Open History and tools and choose Receipts and payments.'],'.pos-workspace-options','navigation.changed',e=>e.detail?.tab==='payments'),
+  action('history',['Abre Recibos y pagos','Open Receipts and payments'],['Pulsa Herramientas y selecciona Recibos y pagos.','Choose Tools, then Receipts and payments.'],'.pos-workspace-options','navigation.changed',e=>e.detail?.tab==='payments'),
   read('receipt-details',['Revisa el recibo de ejemplo','Review the sample receipt'],['En Recibos, revisa artículos, cantidades, IVU y total. El recibo DEMO pertenece solo a esta práctica.','In Receipts, review items, quantities, tax and total. The DEMO receipt belongs only to this practice.'],'.ca-receipts-panel')
  ]},
  {id:'website',title:['Editar el enlace público','Edit the public link'],description:['Practica la edición y el guardado de la dirección de tu página.','Practice editing and saving your website address.'],tab:'website',capability:'website',admin:true,mode:'practice',steps:[
@@ -40,7 +105,7 @@ export const trainingCourses:TrainingCourse[] = [
  {id:'bookings',title:['Gestionar una reservación de ejemplo','Manage a sample booking'],description:['Filtra el calendario, revisa la cita y practica una cancelación.','Filter the calendar, review the appointment and practice cancellation.'],tab:'bookings',capability:'bookings',admin:true,mode:'practice',steps:[
   action('filter',['Filtra por profesional','Filter by professional'],['En el calendario, selecciona el empleado de práctica en el filtro Profesional.','In the calendar, select the practice employee in the Professional filter.'],'.ca-booking-calendar-controls','ui.bookingFilter',e=>e.detail==='practice-employee'),
   read('details',['Revisa la cita del día','Review the day’s appointment'],['Consulta fecha, profesional y cliente de ejemplo. La confirmación de una cita y la confirmación de pago son estados distintos.','Review the sample date, professional and customer. Appointment confirmation and payment confirmation are separate states.'],'.bp-days'),
-  action('cancel',['Cancela la cita de ejemplo','Cancel the sample appointment'],['En la lista de Reservaciones, pulsa Cancelar en la cita de ejemplo y confirma. No se envían correos ni se modifica tu agenda real.','In the Bookings list, choose Cancel on the sample appointment and confirm. No email is sent and your real schedule stays unchanged.'],'.ca-transactions article nav','booking.updated',e=>e.detail?.status==='cancelled')
+  action('cancel',['Cancela la cita de ejemplo','Cancel the sample appointment'],['En la lista de Reservaciones, pulsa Gestionar en la cita de ejemplo, luego Cancelar, y confirma. No se envían correos ni se modifica tu agenda real.','In the Bookings list, choose Manage on the sample appointment, then Cancel, and confirm. No email is sent and your real schedule stays unchanged.'],'.ca-transactions article nav','booking.updated',e=>e.detail?.status==='cancelled')
  ]},
  {id:'pos-cart',title:['Preparar una venta','Prepare a sale'],description:['Practica el catálogo y las cantidades sin registrar un cobro.','Practice the catalog and quantities without recording payment.'],tab:'pos',capability:'pos',mode:'practice',steps:[
   action('add',['Añade un producto de ejemplo','Add a sample product'],['Selecciona el producto de práctica en el catálogo.','Select the practice product in the catalog.'],'.pos-product-grid','ui.pos',e=>e.detail?.cart?.some((line:any)=>line.id==='practice-product')),
@@ -64,7 +129,7 @@ export const trainingCourses:TrainingCourse[] = [
  ]},
  {id:'team',title:['Añadir y asignar un empleado','Add and assign an employee'],description:['Practica nombre, servicios, sucursal y guardado del equipo.','Practice names, services, locations and saving the team.'],tab:'team',capability:'employees',admin:true,mode:'practice',steps:[
   action('add',['Añade una persona de ejemplo','Add a sample person'],['Pulsa “+ Añadir” en el panel Equipo.','Choose “+ Add” in the Team panel.'],'[data-training="team-add"]','draft.updated',(_,r)=>r.site.employees.length>1),
-  action('name',['Escribe el nombre de práctica','Enter a practice name'],['Cambia “New employee” por un nombre ficticio en la fila nueva.','Replace “New employee” with a fictional name in the new row.'],'[data-training="team-member"]:last-child label:first-child input','draft.updated',(_,r)=>r.site.employees.some((e:any)=>e.id!=='practice-employee'&&e.name?.trim()&&e.name!=='New employee')),
+  action('name',['Escribe el nombre de práctica','Enter a practice name'],['Escribe un nombre ficticio en la fila nueva.','Enter a fictional name in the new row.'],'[data-training="team-member"]:last-child label:first-child input','draft.updated',(_,r)=>r.site.employees.some((e:any)=>e.id!=='practice-employee'&&e.name?.trim()&&e.name!=='New employee')),
   action('assign',['Asigna un servicio','Assign a service'],['Marca el servicio de práctica para la persona nueva. También puedes asignarle la sucursal de ejemplo.','Select the practice service for the new person. You can also assign the sample location.'],'[data-training="team-member"]:last-child','draft.updated',(_,r)=>r.site.employees.some((e:any)=>e.id!=='practice-employee'&&e.serviceIds?.length)),
   action('save',['Guarda el equipo de práctica','Save the practice team'],['Pulsa “Guardar cambios” en Equipo. No se envían invitaciones ni se crean usuarios reales.','Choose “Save changes” in Team. No invitations are sent and no real users are created.'],'[data-training="team-save"]','saved.employees')
  ]},
@@ -89,16 +154,17 @@ export const trainingCourses:TrainingCourse[] = [
   action('enable',['Habilita el kiosco de práctica','Enable the practice kiosk'],['En POS · Kiosco de autoservicio, pulsa “Habilitar kiosco”.','In POS · Self-service kiosk, choose “Enable kiosk”.'],'.kiosk-settings','kiosk.configured'),
   action('create',['Prepara la pantalla de ejemplo','Prepare the sample screen'],['Escoge la sucursal de ejemplo y pulsa “Vincular pantalla del kiosco”.','Choose the sample location and select “Pair kiosk screen”.'],'.kiosk-settings','kiosk.created'),
   {...action('pair',['Abre y vincula el kiosco','Open and pair the kiosk'],['Pulsa “Practicar en el kiosco” y confirma “Vincular este kiosco”. El enlace de práctica no es un token de dispositivo real.','Choose “Practice in kiosk”, then confirm “Pair this kiosk”. The practice link is not a real device token.'],'.kiosk-connect','kiosk.paired'),surface:'kiosk'},
-  {...action('order',['Prepara y envía el pedido','Prepare and place the order'],['Añade un producto, escribe un nombre ficticio y un email @example.invalid; envía la orden para pagar presencialmente. No se confirma un pago.','Add a product, enter a fictional name and an @example.invalid email, then place the order for in-person payment. No payment is confirmed.'],'.kiosk-cart','kiosk.ordered'),surface:'kiosk'},
+  {...action('order',['Prepara y envía el pedido','Prepare and place the order'],['Añade un producto, abre tu orden y pulsa “Continuar al pago”; escribe un nombre ficticio y un email @example.invalid; envía la orden para pagar presencialmente. No se confirma un pago.','Add a product, open your order and choose “Continue to payment”; enter a fictional name and an @example.invalid email, then place the order for in-person payment. No payment is confirmed.'],'.kiosk-layout','kiosk.ordered'),surface:'kiosk'},
   {...read('result',['Comprueba el estado pendiente','Check the pending status'],['El resultado indica pago pendiente. En una venta real, el servidor y el proveedor verifican los pagos; volver del checkout no confirma el cobro.','The result shows payment due. In a real sale, the server and provider verify payment; returning from checkout does not confirm a charge.'],'.kiosk-result'),surface:'kiosk'}
  ]},
  {id:'display',title:['Practicar la pantalla del cliente','Practice customer display'],description:['Vincula una pantalla de ejemplo y revisa qué puede ver el cliente.','Pair a sample display and review what the customer can see.'],tab:'pos',capability:'pos',mode:'practice',steps:[
   action('item',['Prepara una venta de ejemplo','Prepare a sample sale'],['Añade el producto de práctica al POS.','Add the practice product to the POS.'],'.pos-product-grid','ui.pos',e=>e.detail?.cart?.length>0),
-  action('create',['Vincula una pantalla de ejemplo','Pair a sample display'],['Abre Pantalla del cliente debajo del total y pulsa “Vincular pantalla”.','Open Customer display below the total and choose “Pair screen”.'],'.pos-customer-display','display.created'),
+  action('create',['Vincula una pantalla de ejemplo','Pair a sample display'],['Pulsa Herramientas, abre Pantalla del cliente y pulsa “Vincular pantalla”.','Choose Tools, open Customer display and choose “Pair screen”.'],'.pos-customer-display','display.created'),
   {...action('pair',['Confirma la vinculación','Confirm pairing'],['Pulsa “Abrir pantalla” y confirma “Conectar esta pantalla”. Permanecerás en Training.','Choose “Open screen”, then confirm “Connect this screen”. You stay in Training.'],'.display-connect','display.paired'),surface:'display'},
   {...read('privacy',['Revisa lo que ve el cliente','Review what the customer sees'],['La pantalla muestra artículos y totales de ejemplo. No contiene permisos del cajero, salarios ni información administrativa.','The display shows sample items and totals. It contains no cashier permissions, wages or administrative information.'],'.display-sale'),surface:'display'}
  ]},
  {id:'builder',title:['Explorar el Builder','Explore the Builder'],description:['Practica la edición y las vistas del Builder sin publicar ni reemplazar borradores.','Practice editing and Builder views without publishing or replacing drafts.'],tab:'redesign',capability:'website',admin:true,mode:'practice',steps:[
+  {...action('open',['Abre el Builder','Open the Builder'],['En Personalización, entra a la pestaña Página web y pulsa “Abrir editor de página”.','In Personalization, open the Website tab and choose “Open website editor”.'],'.wf-personalization-areas','navigation.changed',e=>e.detail?.tab==='redesign'),tab:'appearance'},
   action('name',['Cambia el nombre de ejemplo','Change the sample name'],['En el Builder de práctica, abre Negocio y cambia Business name · English.','In the practice Builder, open Business and change Business name · English.'],'[data-training="builder-business"]','ui.builder',e=>Boolean(e.detail?.business?.nameEn?.trim()&&e.detail.business.nameEn!=='Practice business')),
   action('preview',['Prueba una vista de dispositivo','Try a device view'],['Selecciona Mobile, Tablet o Desktop en la vista previa. En iPhone, abre primero Vista previa.','Choose Mobile, Tablet or Desktop in the preview. On iPhone, open Preview first.'],'.wf-live-panel','ui.builder-device'),
   read('publish',['Revisa antes de publicar','Review before publishing'],['El Builder de práctica no envía solicitudes ni publica páginas. Fuera de Training, revisa el diseño, el contenido y el plan antes de confirmar una publicación.','The practice Builder sends no requests and publishes no pages. Outside Training, review design, content and plan before confirming publication.'],'.wf-live-panel')
@@ -113,6 +179,7 @@ export const trainingCourses:TrainingCourse[] = [
   ['billing','Entender el plan de WebFactory','Understand the WebFactory plan','billing','billing','[data-training="sensitive-panel"]','Revisa el plan, su vigencia y el próximo cobro antes de cambiar una suscripción. Training no crea, renueva ni cancela suscripciones.','Check the plan, term and next charge before changing a subscription. Training does not create, renew or cancel subscriptions.']
  ].map(([id,es,en,tab,capability,target,instructionEs,instructionEn]):TrainingCourse=>({id,title:[es,en],description:[instructionEs,instructionEn],tab,capability,mode:'guide',steps:[read('review',[es,en],[instructionEs,instructionEn],target)]}))
 ]
+export const trainingCourses:TrainingCourse[]=lessons.map(course=>course.tab==='overview'?course:{...course,steps:[...walk(course.id==='builder'?'appearance':course.tab),...course.steps]})
 export function availableCourses(scope:TrainingScope):TrainingCourse[]{
  return trainingCourses.filter(course=>(course.id!=='orders-employee'||scope.role==='employee')&&(course.id!=='pos-cart'||scope.role==='employee'&&!scope.capabilities.includes('collect'))&&(course.id!=='pos'||scope.role!=='employee'||scope.capabilities.includes('collect'))&&(course.id!=='my-bookings'||scope.role==='employee')&&(course.capability==='security'||scope.capabilities.includes(course.capability))&&(course.id!=='kitchen'||posCapabilities({business:{category:scope.category}},scope.operations).kitchen)&&(!course.admin||['owner','admin'].includes(scope.role))&&(!course.accounting||['owner','admin'].includes(scope.role))&&(!['pos','pos-cart','display'].includes(course.id)||scope.operations?.cashierEnabled!==false)&&(course.id!=='display'||scope.operations?.displayEnabled===true))
 }

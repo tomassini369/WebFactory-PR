@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {chatExpired} from './marketplace-chat-policy.mjs';
+import {filesPrefix,typingKey} from './marketplace-chat-thread.mjs';
 import {purgeReviewChat,REVIEW_CHAT_PREFIX} from './review-chat.mjs';
 
 const DIRECT='marketplace-chat/';
@@ -8,6 +9,24 @@ const HEX='0123456789abcdef';
 const siteIdPattern=/^[\w-]{1,120}$/;
 const batchLimit=32;
 const digestPattern=/^[a-f0-9]{64}$/;
+
+const filePattern=/^(?:business|consumer)-[a-f0-9-]{36}$/;
+async function purgeFiles(db,prefix,keep=()=>false){
+ let removed=0;
+ for await(const page of db.list({prefix,paginate:true}))for(const blob of page.blobs||[]){
+  if(!blob.key.startsWith(prefix)||!filePattern.test(blob.key.slice(prefix.length))||await keep(blob.key))continue;
+  await db.delete(blob.key);removed++;
+ }
+ return removed;
+}
+// Files whose message was never sent have no conversation to expire with.
+async function purgeStrayFiles(db,prefix,clock){
+ const match=/^marketplace-chat\/([\w-]{1,120})\/files\/([a-f0-9]{64})\/$/.exec(prefix);
+ if(!match)return false;
+ const row=await db.get(DIRECT+match[1]+'/threads/'+match[2]+'.json',{type:'json',consistency:'strong'});
+ if(row&&!row.purged)return false;
+ return await purgeFiles(db,prefix,async key=>!(Number((await db.getMetadata(key))?.metadata?.uploaded)<clock()-86400000))>0;
+}
 
 async function purgeDirect(db,key,clock){
  const match=/^marketplace-chat\/([\w-]{1,120})\/threads\/([a-f0-9]{64})\.json$/.exec(key);
@@ -33,6 +52,9 @@ async function purgeDirect(db,key,clock){
  }
  // Strong, idempotent deletes from the manifest handle temporarily stale lists.
  for(const s of segments)if(!removed.has(s.digest))await db.delete(prefix+s.digest+'.json');
+ // Photos and documents leave with the conversation they belong to.
+ await purgeFiles(db,filesPrefix(row.siteId,row.id));
+ for(const sender of ['business','consumer'])await db.delete(typingKey(row.siteId,row.id,sender));
  const result=await db.setJSON(key,{id:row.id,siteId:row.siteId,authorKey:row.authorKey,epoch:row.epoch,updatedAt:row.updatedAt,purged:true,...(row.retentionEvents?{retentionEvents:row.retentionEvents}:{})},{onlyIfMatch:locked.etag});
  return result.modified;
 }
@@ -59,7 +81,8 @@ async function purgeOldArchives(db,prefix){
 const groups=[
  {prefix:DIRECT,suffix:'/threads/',purge:purgeDirect},
  {prefix:REVIEW_CHAT_PREFIX,suffix:'/',purge:(db,key,clock)=>purgeReviewChat(db,key,clock())},
- {prefix:DIRECT,suffix:'/archive/',directories:true,purge:purgeOldArchives}
+ {prefix:DIRECT,suffix:'/archive/',directories:true,purge:purgeOldArchives},
+ {prefix:DIRECT,suffix:'/files/',directories:true,purge:purgeStrayFiles}
 ];
 
 // Netlify's public list API does not guarantee a sort order or expose a

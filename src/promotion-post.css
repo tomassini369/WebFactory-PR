@@ -39,7 +39,7 @@ media-controller[mediapaused] .mp-play,.mp-play:focus-visible,media-controller:h
 media-controller[mediapaused] .mp-mute{top:calc(50% - 76px);bottom:auto;right:50%;transform:translateX(50%)}
 .mp-reader:modal{position:fixed;inset:0;width:100%;height:100dvh;display:block;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;background:#080b10;color:white}
 body:has(.mp-reader:modal){overflow:hidden}
-.mp-reader:modal .mp-post{position:relative;display:flex;flex-direction:column;justify-content:flex-start;isolation:isolate;width:min(100%,56.25dvh);height:100dvh;margin:auto;border:0;border-radius:0;scroll-snap-align:start;background:#090d12;color:white}
+.mp-reader:modal .mp-post{position:relative;display:flex;flex-direction:column;justify-content:flex-start;isolation:isolate;width:min(100%,56.25dvh);height:100dvh;margin:auto;border:0;border-radius:0;scroll-snap-align:start;scroll-snap-stop:always;background:#090d12;color:white}
 .mp-reader:modal .mp-visual{flex:1;min-height:0;position:relative;order:1}
 .mp-reader:modal .mp-post>header{order:0;padding-top:max(58px,env(safe-area-inset-top))}
 .mp-reader:modal .mp-copy{order:2}

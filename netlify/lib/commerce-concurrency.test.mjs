@@ -95,6 +95,18 @@ test('a paid legacy transaction with unknown stock effects requires review inste
 test('stale business edits cannot overwrite a stock operation or erase its markers',async t=>{const f=fixture(t,5);await f.prepare();const original=await getClientSite('shop');await sale(saleRequest());const {saveClientSite,patchClientSite}=await import('./client-store.mjs');await assert.rejects(saveClientSite({...original,revision:Number(original.revision||0)+1,business:{name:'stale'}}),{status:409});await assert.rejects(patchClientSite('shop',{catalog:original.catalog},{expectedRevision:original.revision}),{status:409});const current=await getClientSite('shop');const copy={...current,revision:current.revision+1,business:{name:'new'}};delete copy.stockOperations;await saveClientSite(copy);const updated=await getClientSite('shop');assert.equal(updated.catalog[0].inventory,4);assert.equal(Object.keys(updated.stockOperations).length,1);});
 
 
+test('a coupon sale saves its discount before tax and spends one use; the last use cannot be sold twice',async t=>{
+  const f=fixture(t,5);await f.prepare();
+  const {saveCoupon,listCoupons}=await import('./coupons.mjs'),shop=await getClientSite('shop');
+  await saveCoupon(clientCommerceStore(),shop,{code:'MITAD',kind:'percent',value:50,maxUses:1},{create:true});
+  const request=(attempt,extra={})=>new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale-idempotent',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:attempt,items:[{id:'last-item',quantity:2}],paymentMethod:'cash',couponCode:'mitad',couponCents:100,...extra})});
+  assert.equal((await idempotentSale(request('attempt-coupon-0',{couponCents:150}))).status,400);assert.equal((await getClientSite('shop')).catalog[0].inventory,5);
+  const sold=await (await idempotentSale(request('attempt-coupon-1'))).json();
+  assert.deepEqual([sold.record.couponCode,sold.record.subtotal,sold.record.discounts],['MITAD',200,100]);assert.equal(sold.record.amountTotal,100+(shop.taxConfig?.pricesIncludeTax?0:sold.record.tax));
+  assert.equal((await idempotentSale(request('attempt-coupon-1'))).status,200);assert.equal((await idempotentSale(request('attempt-coupon-1',{couponCode:''}))).status,409);
+  assert.equal((await idempotentSale(request('attempt-coupon-2'))).status,400);assert.equal((await getClientSite('shop')).catalog[0].inventory,3);
+  const [row]=await listCoupons(clientCommerceStore(),shop);assert.deepEqual([row.used,row.pending,row.discountCents],[1,0,100]);
+});
 test('changed POS tips cannot reuse a completed attempt and invalid cents never change stock',async t=>{
   const f=fixture(t,5);await f.prepare();
   const request=tipCents=>new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale-idempotent',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:'attempt-money-12345',items:[{id:'last-item',quantity:1}],tipCents})});
@@ -160,6 +172,163 @@ test('Terminal API reserves before returning a secret and reconciliation reads o
  status='canceled';assert.equal((await (await verifyReservation(check())).json()).released,true);assert.equal((await sale(saleRequest())).status,200);
 });
 
+test('QR and Terminal charge the coupon total, hold one use on retries and give it back when cancelled',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};await f.prepare();globalThis.Netlify.env.get=name=>name==='STRIPE_SECRET_KEY'?'sk_test_fixture':'';
+ const {saveCoupon,listCoupons}=await import('./coupons.mjs');
+ const store=clientCommerceStore(),shop=await getClientSite('shop'),row=async()=>(await listCoupons(store,shop))[0];await saveCoupon(store,shop,{code:'MITAD',kind:'percent',value:50,maxUses:1},{create:true});
+ const charged=[];let last;t.mock.method(globalThis,'fetch',async()=>Response.json({id:'acct_shop',charges_enabled:true,capabilities:{card_payments:'active',transfers:'active'}}));
+ t.mock.method(Stripe.resources.PaymentIntents.prototype,'create',async params=>{charged.push(params.amount);return last={id:'pi_coupon',client_secret:'unit',amount:params.amount,currency:'usd',status:'requires_payment_method',metadata:params.metadata}});
+ t.mock.method(Stripe.resources.PaymentIntents.prototype,'retrieve',async()=>last);
+ t.mock.method(Object.getPrototypeOf(new Stripe('sk_test_fixture').checkout.sessions),'create',async params=>{charged.push(Number(params.line_items[0].price_data.unit_amount));return {id:'cs_coupon',url:'https://checkout.example.invalid/x',expires_at:Math.floor(Date.now()/1000)+1860}});
+ const request=(name,attempt)=>new Request('https://webfactorypr.com/.netlify/functions/'+name,{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:attempt,items:[{id:'last-item',quantity:4}],customer:{name:'Fixture',email:'fixture@example.invalid'},couponCode:'MITAD',couponCents:200})});
+ for(const [handler,name,prefix] of [[terminalSale,'client-terminal-payment-intent','txn_terminal_'],[posCheckout,'client-pos-checkout','txn_pos_']]) {
+  const first=await handler(request(name,'coupon-attempt-1'));assert.equal(first.status,200,await first.clone().text());assert.equal((await handler(request(name,'coupon-attempt-1'))).status,200);
+  const key=commerceKey('shop','transactions',prefix+'coupon-attempt-1'),record=await store.get(key,{type:'json'});
+  assert.deepEqual([record.couponCode,record.discounts,charged.length],['MITAD',200,1]);assert.equal(charged.pop(),record.amountTotal);assert.deepEqual([(await row()).used,(await row()).pending],[0,1]);
+  assert.equal((await handler(request(name,'coupon-attempt-2'))).status,400);assert.equal(charged.length,0);
+  await store.setJSON(key,{...record,paymentStatus:'cancelled',status:'cancelled'});assert.deepEqual([(await row()).pending,(await row()).state],[0,'ready']);
+ }
+});
+async function onlineCoupon(f,extra={}) {
+ f.site.servicePlan={billingModel:'complimentary'};f.site.catalog[0].price=10;await f.prepare();
+ const {saveCoupon,listCoupons}=await import('./coupons.mjs'),{performCheckout}=await import('../functions/create-client-checkout.mjs');
+ const store=clientCommerceStore(),shop=await getClientSite('shop');await saveCoupon(store,shop,{code:'MITAD',kind:'percent',value:50,maxUses:5,oncePerCustomer:true,places:['online'],...extra},{create:true});
+ return {store,row:async()=>(await listCoupons(store,shop))[0],
+  order:(body={},options)=>performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',items:[{id:'last-item',quantity:2}],customer:{name:'Fixture',email:'fixture@example.invalid'},couponCode:'mitad',couponCents:1000,...body})}),options)};
+}
+test('a pay-at-business online order saves its coupon before tax, and cancelling it gives the use back',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={productPayment:'in_person'};const {store,row,order}=await onlineCoupon(f);
+ assert.equal((await order({couponCents:900})).status,400);assert.equal((await order({},{kiosk:true})).status,400);assert.equal((await row()).pending,0);
+ const placed=await order();assert.equal(placed.status,200,await placed.clone().text());const id=(await placed.json()).transactionId,record=await store.get(commerceKey('shop','orders',id));
+ assert.deepEqual([record.subtotal,record.discounts,record.couponCode],[2000,1000,'MITAD']);assert.equal(record.amountTotal,1000+record.tax);assert.equal(record.tax,115);
+ assert.deepEqual([(await row()).used,(await row()).pending],[0,1]);const again=await order();assert.equal(again.status,400);assert.match((await again.json()).message,/sin completar/);
+ assert.equal((await commerceAdmin(orderAction(id,'cancel_in_person'))).status,200);assert.equal((await row()).pending,0);
+ const next=(await (await order()).json()).transactionId;assert.equal((await commerceAdmin(orderAction(next,'mark_paid'))).status,200);assert.deepEqual([(await row()).used,(await row()).discountCents],[1,1000]);
+ const receipt=[...f.rows.entries()].find(([key])=>key.includes('/v3/receipts/'))[1].data;assert.equal(receipt.total,1115);assert.equal(receipt.discounts,1000);
+ const failed=await order({customer:{name:'Other',email:'other@example.invalid'},items:[{id:'last-item',quantity:8}],couponCents:4000});assert.equal(failed.status,409);assert.equal((await row()).pending,0,'an order without stock spends nothing');
+});
+test('every paid channel earns points once, and the register charges a points sale before tax',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={productPayment:'in_person'};const {store,order}=await onlineCoupon(f);
+ const {savePointsRules,customerPoints}=await import('./points.mjs'),shop=await getClientSite('shop'),buyer={name:'Fixture',email:'fixture@example.invalid'},balance=async()=>(await customerPoints(store,shop,buyer)).balance;
+ await savePointsRules(store,shop,{enabled:true,perDollar:10,rewardPoints:100,rewardCents:300,expiryMonths:0},Date.now()-1000);
+ const online=(await (await order({couponCode:'',couponCents:undefined})).json()).transactionId;assert.equal(await balance(),0,'an unpaid order earns nothing');
+ for(let i=0;i<2;i++)assert.equal((await commerceAdmin(orderAction(online,'mark_paid'))).status,200);assert.equal(await balance(),200);
+ const register=(attempt,extra={})=>idempotentSale(new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale-idempotent',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:attempt,items:[{id:'last-item',quantity:1}],paymentMethod:'cash',customer:buyer,points:200,pointsCents:600,...extra})}));
+ assert.equal((await register('points-attempt-0',{discountCents:100})).status,400);assert.equal((await register('points-attempt-0b',{points:300,pointsCents:900})).status,400);
+ const sold=await (await register('points-attempt-1')).json();assert.deepEqual([sold.record.discounts,sold.record.pointsUsed,sold.record.amountTotal],[600,200,400+sold.record.tax]);assert.equal(sold.record.tax,46);
+ assert.equal((await register('points-attempt-1')).status,200);assert.equal(await balance(),40,'only the $4 paid earns');assert.equal((await register('points-attempt-2')).status,400);
+});
+test('a refund by hand is written once and reaches stock, points, receipt and register',async t=>{
+ const f=fixture(t,3);f.site.paymentRules={productPayment:'in_person'};f.site.catalog[0].price=10;await f.prepare();const store=clientCommerceStore(),shop=await getClientSite('shop'),buyer={name:'Fixture',email:'fixture@example.invalid'};
+ const {savePointsRules,customerPoints}=await import('./points.mjs'),{changeRegister}=await import('../../shared/cash-register.mjs'),{shiftTotals}=await import('../../shared/cash-register.mjs');
+ await savePointsRules(store,shop,{enabled:true,perDollar:10,rewardPoints:100,rewardCents:300,expiryMonths:0},Date.now()-1000);
+ const drawer='shop/cash-register/main.json';await store.setJSON(drawer,changeRegister(null,{action:'open',requestId:'shift-one',amountCents:5000},{now:Date.now()-1000,actor:{id:'u1',name:'Ana'}}).register);
+ const sold=await (await idempotentSale(new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale-idempotent',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',saleAttemptId:'refund-attempt-1',items:[{id:'last-item',quantity:1}],paymentMethod:'cash',customer:buyer})}))).json();
+ const id=sold.record.transactionId,total=sold.record.amountTotal,balance=async()=>(await customerPoints(store,shop,buyer)).balance,stock=async()=>(await getClientSite('shop')).catalog[0].inventory,shift=async()=>(await store.get(drawer,{type:'json'})).open;
+ assert.equal(await balance(),100);assert.equal(await stock(),2);
+ const refund=(requestId,amountCents,extra={})=>commerceAdmin(new Request('https://webfactorypr.com/.netlify/functions/client-commerce-admin',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',kind:'order',transactionId:id,action:'record_refund',method:'cash',amountCents,requestId,...extra})}));
+ for(const [key,amount,extra] of [['refund-bad-0',total+1],['refund-bad-1',0],['refund-bad-2',10.5],['refund-bad-3',100,{method:'card'}],['no',100]])assert.equal((await refund(key,amount,extra)).status,400);
+ const half=Math.round(total/2);
+ // The register fails after the refund was saved: the same request finishes it.
+ const proto=Object.getPrototypeOf(store),write=proto.setJSON;let broken=true;t.mock.method(proto,'setJSON',async function(key,value,options){if(key===drawer&&broken){broken=false;throw Error('Isolated register failure')}return write.call(this,key,value,options)});
+ assert.equal((await refund('refund-one',half)).status,500);assert.equal((await store.get('shop/orders/'+id+'.json',{type:'json'})).refundedAmount,half);
+ for(let i=0;i<2;i++){const reply=await (await refund('refund-one',half)).json();assert.equal(reply.record.refundedAmount,half);assert.equal(reply.record.status,'partially_refunded');assert.equal(reply.record.refundHistory[0].drawer,'written')}
+ assert.equal((await refund('refund-one',half+1)).status,409);assert.equal(await balance(),49);assert.equal(await stock(),2,'a partial refund leaves stock alone');
+ assert.deepEqual((await shift()).movements.map(row=>[row.kind,row.cents]),[['refund',half]]);assert.equal(shiftTotals(await shift(),[(await (await refund('refund-one',half)).json()).record],{until:Date.now()+1000}).expectedCents,5000+total-half);
+ const race=await Promise.all([refund('refund-two',total-half,{method:'ath'}),refund('refund-three',total-half,{method:'ath'})]);assert.equal(race.filter(row=>row.status===200).length,1);assert(race.every(row=>[200,400,409].includes(row.status)));
+ const record=await store.get('shop/orders/'+id+'.json',{type:'json'});assert.deepEqual([record.status,record.refundedAmount,record.manualRefunds],['refunded',total,{cash:half,ath:total-half}]);
+ assert.equal(await balance(),0);assert.equal(await stock(),3);assert.equal((await shift()).movements.length,1,'ATH never touches the drawer');assert.equal((await store.get('shop/v3/receipts/'+record.receiptId+'.json',{type:'json'})).paymentStatus,'refunded');
+ assert.equal((await refund('refund-four',1)).status,400);
+});
+test('a kiosk order uses its own coupon channel, in cash and split ATH, and never on a booking balance',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={productPayment:'in_person'};const {store,row,order}=await onlineCoupon(f,{places:['kiosk'],oncePerCustomer:false}),kiosk={kiosk:true,kioskQr:true};
+ assert.equal((await order()).status,400,'not in the online store');
+ const placed=await order({paymentProvider:'in_person',paymentMethod:'cash_ath',cashCents:500,athCents:615},kiosk);assert.equal(placed.status,200,await placed.clone().text());
+ const record=await store.get(commerceKey('shop','orders',(await placed.json()).transactionId));assert.deepEqual([record.channel,record.discounts,record.amountTotal,record.cashCents,record.athCents],['kiosk',1000,1115,500,615]);assert.equal((await row()).pending,1);
+ assert.equal((await order({paymentProvider:'in_person',paymentMethod:'cash_ath',cashCents:500,athCents:1615},kiosk)).status,400);assert.equal((await row()).pending,1,'a refused split gives its use back');
+});
+test('Stripe is asked for exactly the coupon total, and returning unpaid frees the use for the same customer only',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {store,row,order}=await onlineCoupon(f);
+ globalThis.Netlify.env.get=name=>name==='STRIPE_SECRET_KEY'?'sk_test_fixture':'';
+ t.mock.method(globalThis,'fetch',async()=>Response.json({id:'acct_shop',charges_enabled:true,capabilities:{card_payments:'active',transfers:'active'}}));
+ const sessions=new Map(),proto=Object.getPrototypeOf(new Stripe('sk_test_fixture').checkout.sessions);
+ t.mock.method(proto,'create',async params=>{const lines=Object.values(params.line_items),session={id:'cs_'+(sessions.size+1),url:'https://checkout.example.invalid/x',status:'open',payment_status:'unpaid',metadata:params.metadata,lines,expires_at:Math.floor(Date.now()/1000)+1860,amount_total:lines.reduce((sum,line)=>sum+Number(line.price_data.unit_amount)*Number(line.quantity),0)};sessions.set(session.id,session);return session});
+ t.mock.method(proto,'retrieve',async id=>sessions.get(id));t.mock.method(proto,'expire',async id=>Object.assign(sessions.get(id),{status:'expired'}));
+ const first=await order();assert.equal(first.status,200,await first.clone().text());const id=(await first.json()).transactionId,record=await store.get(commerceKey('shop','transactions',id));
+ assert.deepEqual([record.amountTotal,sessions.get('cs_1').amount_total,sessions.get('cs_1').lines.length],[1115,1115,2]);assert.match(sessions.get('cs_1').lines[0].price_data.product_data.description,/2 × Product/);
+ assert.equal((await order()).status,400);assert.equal((await order({customer:{name:'Other',email:'other@example.invalid'},previousTransactionId:id})).status,200);assert.equal(sessions.get('cs_1').status,'open','another customer cannot end this payment');
+ const back=await order({previousTransactionId:id});assert.equal(back.status,200,await back.clone().text());assert.equal(sessions.get('cs_1').status,'expired');assert.equal((await store.get(commerceKey('shop','transactions',id))).paymentStatus,'cancelled');assert.equal((await row()).pending,2);
+});
+test('online points need the proof, reach Stripe discounted, and come back when the customer returns unpaid',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {store,order}=await onlineCoupon(f),email='buyer@example.invalid',{earnPoints,customerPoints,pointsCustomerId,savePointsRules}=await import('./points.mjs'),{trustPointsAccount}=await import('./points-proof.mjs');
+ await savePointsRules(store,f.site,{enabled:true,perDollar:1,rewardPoints:100,rewardCents:500,expiryMonths:0},Date.now()-1000);await earnPoints('shop',{transactionId:'old',subtotal:20000,paidAt:new Date().toISOString()},pointsCustomerId({email}),store);
+ globalThis.Netlify.env.get=name=>name==='STRIPE_SECRET_KEY'?'sk_test_fixture':'';t.mock.method(globalThis,'fetch',async()=>Response.json({id:'acct_shop',charges_enabled:true,capabilities:{card_payments:'active',transfers:'active'}}));
+ const sessions=new Map(),proto=Object.getPrototypeOf(new Stripe('sk_test_fixture').checkout.sessions);
+ t.mock.method(proto,'create',async params=>{const lines=Object.values(params.line_items),session={id:'cs_'+(sessions.size+1),url:'https://checkout.example.invalid/x',status:'open',payment_status:'unpaid',metadata:params.metadata,lines,expires_at:Math.floor(Date.now()/1000)+1860,amount_total:lines.reduce((sum,line)=>sum+Number(line.price_data.unit_amount)*Number(line.quantity),0)};sessions.set(session.id,session);return session});
+ t.mock.method(proto,'retrieve',async id=>sessions.get(id));t.mock.method(proto,'expire',async id=>Object.assign(sessions.get(id),{status:'expired'}));
+ const token=await trustPointsAccount(store,f.site,email),use={couponCode:undefined,couponCents:undefined,customer:{name:'Buyer',email},points:200,pointsCents:1000},balance=async()=>(await customerPoints(store,f.site,{email})).balance;
+ assert.equal((await order(use)).status,403);assert.equal((await order({...use,pointsToken:token,customer:{name:'Other',email:'other@example.invalid'}})).status,403);assert.equal(await balance(),200);
+ const first=await order({...use,pointsToken:token});assert.equal(first.status,200,await first.clone().text());const id=(await first.json()).transactionId;
+ assert.equal(sessions.get('cs_1').amount_total,1115);assert.match(sessions.get('cs_1').lines[0].price_data.product_data.name,/points|puntos/);assert.equal(await balance(),0);
+ const back=await order({...use,pointsToken:token,previousTransactionId:id});assert.equal(back.status,200,await back.clone().text());assert.equal(sessions.get('cs_1').status,'expired');assert.equal(await balance(),0);assert.equal((await store.get(commerceKey('shop','transactions',id))).paymentStatus,'cancelled');
+});
+async function appointments(t,paymentRules,terms={}) {
+ const f=fixture(t),start='2099-10-05T13:00:00Z';
+ Object.assign(f.site,{status:'active',servicePlan:{billingModel:'complimentary'},features:{bookings:true},settings:{timezone:'America/Puerto_Rico',allowCustomerCancellation:true},paymentRules:{methods:{stripe:true},stripeConnectedAccountId:'acct_shop',bookingDepositPercent:25,...paymentRules},taxConfig:{},
+  catalog:[{id:'cut',name:'Cut',type:'service',active:true,requiresAppointment:true,duration:30,price:40}],employees:[{id:'alex',name:'Alex',active:true,serviceIds:['cut'],dailyLimit:10,schedule:{}}],hours:{Lunes:{enabled:true,open:'09:00',close:'17:00'}}});
+ await f.prepare();const {saveCoupon,listCoupons}=await import('./coupons.mjs'),{performCheckout}=await import('../functions/create-client-checkout.mjs'),store=clientCommerceStore(),shop=await getClientSite('shop');
+ await saveCoupon(store,shop,{code:'CITA10',kind:'percent',value:10,maxUses:5,oncePerCustomer:true,places:['booking'],...terms},{create:true});
+ globalThis.Netlify.env.get=name=>({STRIPE_SECRET_KEY:'sk_test_fixture',STRIPE_CONNECT_WEBHOOK_SECRET:'test-signing-secret'}[name]||'');
+ const sessions=[],proto=Object.getPrototypeOf(new Stripe('sk_test_fixture').checkout.sessions);
+ t.mock.method(globalThis,'fetch',async(url,options)=>{if(!String(url).endsWith('/checkout/sessions'))return Response.json({id:'acct_shop',charges_enabled:true,capabilities:{card_payments:'active',transfers:'active'}});
+  const body=new URLSearchParams(options.body),lines=[0,1].filter(i=>body.has(`line_items[${i}][quantity]`)).map(i=>({name:body.get(`line_items[${i}][price_data][product_data][name]`),description:body.get(`line_items[${i}][price_data][product_data][description]`),cents:Number(body.get(`line_items[${i}][price_data][unit_amount]`))}));
+  const session={id:'cs_'+(sessions.length+1),url:'https://checkout.example.invalid/x',status:'open',payment_status:'unpaid',lines,amount_total:lines.reduce((sum,line)=>sum+line.cents,0),metadata:{flow:'webfactory_client_commerce',site_id:'shop',transaction_id:body.get('client_reference_id')}};sessions.push(session);return Response.json(session)});
+ t.mock.method(proto,'retrieve',async id=>sessions.find(row=>row.id===id));t.mock.method(proto,'expire',async id=>Object.assign(sessions.find(row=>row.id===id),{status:'expired'}));
+ return {store,sessions,row:async()=>(await listCoupons(store,shop))[0],saved:id=>store.get(commerceKey('shop','transactions',id),{type:'json'}),holds:()=>[...f.rows.keys()].filter(key=>/\/shop\/holds\/hold_[^/]+$/.test(key)).length,
+  event:session=>{const created=Math.floor(Date.now()/1000),body=JSON.stringify({id:'evt_'+session.id,type:'checkout.session.expired',account:'acct_shop',created,data:{object:{...session,status:'expired'}}}),signature=crypto.createHmac('sha256','test-signing-secret').update(`${created}.${body}`).digest('hex');return webhook(new Request('https://webfactorypr.com/.netlify/functions/stripe-connect-webhook',{method:'POST',headers:{'stripe-signature':`t=${created},v1=${signature}`},body}))},
+  book:async(body={},options)=>{const response=await performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',booking:{serviceId:'cut',employeeId:'alex',start},customer:{name:'Fixture',email:'fixture@example.invalid'},couponCode:'cita10',couponCents:400,...body})}),options);return {...await response.json(),status:response.status}}};
+}
+test('a booking coupon lowers the full price, so both the deposit and the balance go down',async t=>{
+ const {bookingBalance}=await import('./kiosk-bookings.mjs'),f=await appointments(t,{bookingPayment:'deposit'}),made=await f.book();assert.equal(made.status,200,JSON.stringify(made));
+ const record=await f.saved(made.transactionId),tax=cents=>Math.round(cents*.115);
+ assert.deepEqual([record.subtotal,record.tax,record.amountTotal,record.bookingTotalCents,record.couponCode,record.bookingDiscountCents,record.discounts],[900,tax(900),900+tax(900),3600+tax(3600),'CITA10',400,undefined]);
+ assert.equal(f.sessions[0].amount_total,record.amountTotal);assert.match(f.sessions[0].lines[0].description,/CITA10 \(−\$4\.00\)/);
+ assert.deepEqual(await bookingBalance(f.store,{...record,paymentStatus:'paid'}),{known:true,total:3600+tax(3600),paid:900+tax(900),due:2700+tax(3600)-tax(900),taxDue:tax(3600)-tax(900)});assert.equal((await f.row()).pending,1);
+});
+test('a refused booking coupon never blocks the time, and an abandoned payment gives back the coupon and the time',async t=>{
+ const f=await appointments(t,{bookingPayment:'full'});
+ for(const body of [{couponCents:399},{couponCode:'NOPE'},{points:100,pointsCents:500,couponCode:undefined,couponCents:undefined}])assert.equal((await f.book(body)).status,400);assert.equal(f.holds(),0);assert.equal(f.sessions.length,0);
+ const first=await f.book();assert.equal(first.status,200,JSON.stringify(first));assert.equal((await f.saved(first.transactionId)).amountTotal,4014);assert.equal((await f.book()).status,400,'its payment is still open');
+ const back=await f.book({previousTransactionId:first.transactionId});assert.equal(back.status,200,JSON.stringify(back));assert.equal(f.sessions[0].status,'expired');assert.equal((await f.saved(first.transactionId)).paymentStatus,'cancelled');assert.equal((await f.row()).pending,1);assert.equal(f.holds(),1);
+ assert.equal((await f.event(f.sessions[1])).status,200);assert.equal((await f.saved(back.transactionId)).paymentStatus,'expired');assert.equal((await f.row()).pending,0);assert.equal(f.holds(),0);
+});
+test('cancelling an unpaid booking gives its coupon back; a paid one keeps it, and a deposit below the minimum is refused',async t=>{
+ const f=await appointments(t,{bookingPayment:'in_person'}),action=(transactionId,name)=>commerceAdmin(new Request('https://webfactorypr.com/.netlify/functions/client-commerce-admin',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',transactionId,kind:'booking',action:name})}));
+ const first=await f.book();assert.equal(first.status,200,JSON.stringify(first));assert.equal((await f.saved(first.transactionId)).amountTotal,4014);assert.equal((await f.row()).pending,1);
+ const other={couponCode:undefined,couponCents:undefined,customer:{name:'Other',email:'other@example.invalid'}};assert.equal(f.holds(),0);assert.equal((await f.book(other)).status,409,'the saved appointment keeps its time');
+ const cancelled=await action(first.transactionId,'cancel');assert.equal(cancelled.status,200,await cancelled.clone().text());assert.equal((await f.row()).pending,0);
+ const second=await f.book({});assert.equal(second.status,200,JSON.stringify(second));const paid=await action(second.transactionId,'mark_paid');assert.equal(paid.status,200,await paid.clone().text());assert.deepEqual([(await f.row()).used,(await f.row()).pending],[1,0]);assert.equal((await action(second.transactionId,'cancel')).status,200);assert.equal((await f.row()).used,1);
+});
+test('two customers never get the same time, and a cancelled one can be booked again at once',async t=>{
+ const f=await appointments(t,{bookingPayment:'in_person'}),plain=n=>({couponCode:undefined,couponCents:undefined,customer:{name:'C'+n,email:`c${n}@example.invalid`}}),race=await Promise.all([1,2,3].map(n=>f.book(plain(n))));
+ assert.equal(race.filter(row=>row.status===200).length,1,JSON.stringify(race));const {bookingVersion,changePrivateBooking}=await import('./booking-management.mjs'),id=race.find(row=>row.status===200).transactionId,record=await f.saved(id);
+ await changePrivateBooking(record.calendarToken,{action:'cancel',version:bookingVersion(await f.store.get(commerceKey('shop','bookings',id),{type:'json'})),acknowledged:'yes'});assert.equal((await f.saved(id)).paymentStatus,'cancelled');
+ const next=await f.book(plain(4));assert.equal(next.status,200,JSON.stringify(next));
+});
+test('a booking coupon stays out of orders and very low deposits',async t=>{
+ const f=await appointments(t,{bookingPayment:'deposit'},{value:97});assert.equal((await f.book({couponCents:3880})).status,400);assert.equal(f.holds(),0);assert.equal((await f.row()).used,0);
+});
+test('a coupon that leaves less than the payment minimum is refused before anything is held',async t=>{
+ const f=fixture(t,9);f.site.paymentRules={methods:{stripe:true},stripeConnectedAccountId:'acct_shop'};const {row,order}=await onlineCoupon(f,{value:100});
+ for(const paymentProvider of ['stripe','ath_movil']){const refused=await order({couponCents:2000,paymentProvider});assert.equal(refused.status,400);assert.match((await refused.json()).message,/mínimo/)}
+ assert.equal((await row()).pending,0);
+});
+test('ATH lines add up to the discounted total',async()=>{
+ const {renderAthCheckoutPage}=await import('./ath-checkout-page.mjs');
+ const page=record=>JSON.parse(renderAthCheckoutPage({site:{slug:'shop',business:{name:'Shop'}},session:{lang:'es'},token:'t',publicToken:'p',record:{items:[{id:'a',name:'Gel',quantity:2,unitAmount:1000}],subtotal:2000,tax:115,...record}}).match(/ATHM_Checkout = (.*);\n/)[1]);
+ const sale=page({amountTotal:1115,discounts:1000,couponCode:'MITAD'});assert.deepEqual([sale.total,sale.subtotal,sale.tax,sale.items.length,sale.items[0].price],[11.15,10,1.15,1,10]);
+ assert.deepEqual(page({amountTotal:2115}).items.map(item=>[item.quantity,item.price]),[[2,10]]);
+});
 test('interrupted POS recovery reconstructs one receipt and reconnects the original attempt without another sale',async t=>{
  const f=fixture(t,3);await f.prepare();const proto=Object.getPrototypeOf(clientCommerceStore()),write=proto.setJSON;let broken=true;
  t.mock.method(proto,'setJSON',async function(key,value,options){if(key.includes('/v3/receipts/')&&broken){broken=false;throw new Error('receipt failed')};return write.call(this,key,value,options)});
@@ -695,9 +864,10 @@ test('authorized kiosk cash confirmation audits the collector and settles the or
 });
 test('kiosk booking cash receipt recovery preserves confirmed payment and creates one receipt',async t=>{
  const f=fixture(t);await f.prepare();const store=clientCommerceStore(),id='booking-cash-qr',record={siteId:'shop',transactionId:id,kind:'booking',channel:'kiosk',status:'confirmed',paymentStatus:'due',bookingTotalCents:100,amountTotal:100,subtotal:100,tax:0,items:[{name:'Service',quantity:1,unitAmount:100}],customer:{name:'Fixture',email:'fixture@example.invalid'},createdAt:new Date().toISOString()};await store.setJSON(commerceKey('shop','bookings',id),record);
+ const {savePointsRules,customerPoints}=await import('./points.mjs'),shop=await getClientSite('shop');await savePointsRules(store,shop,{enabled:true,perDollar:10,rewardPoints:100,rewardCents:100,expiryMonths:0},Date.now()-1000);
  const proto=Object.getPrototypeOf(store),save=proto.setJSON;let failReceipt=true;t.mock.method(proto,'setJSON',async function(key,value,options){if(failReceipt&&key.includes('/v3/receipts/'))throw Error('Isolated receipt storage failure');return save.call(this,key,value,options)});
  const req=()=>new Request('https://webfactorypr.com/.netlify/functions/client-commerce-admin',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',kind:'booking',transactionId:id,action:'mark_paid',cash:true})});
- assert.equal((await commerceAdmin(req())).status,500);let row=await store.get(commerceKey('shop','bookings',id));assert.equal(row.paymentStatus,'paid_in_person');assert.equal(row.cashReceiptPending,true);const paidAt=row.paidAt;failReceipt=false;assert.equal((await commerceAdmin(req())).status,200);assert.equal((await commerceAdmin(req())).status,200);row=await store.get(commerceKey('shop','bookings',id));assert.equal(row.paidAt,paidAt);assert(row.receiptId);assert.equal(row.cashReceiptPending,false);assert.equal([...f.rows.keys()].filter(key=>key.includes('/v3/receipts/')).length,1);
+ assert.equal((await commerceAdmin(req())).status,500);let row=await store.get(commerceKey('shop','bookings',id));assert.equal(row.paymentStatus,'paid_in_person');assert.equal(row.cashReceiptPending,true);const paidAt=row.paidAt;failReceipt=false;assert.equal((await commerceAdmin(req())).status,200);assert.equal((await commerceAdmin(req())).status,200);row=await store.get(commerceKey('shop','bookings',id));assert.equal(row.paidAt,paidAt);assert(row.receiptId);assert.equal(row.cashReceiptPending,false);assert.equal((await customerPoints(store,shop,record.customer)).balance,10,'an appointment paid at the business earns once');assert.equal([...f.rows.keys()].filter(key=>key.includes('/v3/receipts/')).length,1);
 });
 
 
@@ -710,4 +880,34 @@ test('legacy null or invalid catalog prices cannot create a free POS sale or rec
   assert.equal([...f.rows.keys()].filter(key=>key.includes('/v3/receipts/')).length,0);
  }
  f.site.catalog[0].price=0;await f.prepare();assert.equal((await sale(saleRequest())).status,200,'An intentionally free item remains valid');
+});
+
+test('an order with extras charges them, lowers one stock, and prints them on the receipt',async t=>{
+ const f=fixture(t,4);f.site.paymentRules={productPayment:'in_person'};f.site.servicePlan={billingModel:'complimentary'};
+ f.site.catalog[0]={...f.site.catalog[0],price:10,modifiers:[{id:'add',nameEn:'Extras',nameEs:'Extras',min:0,max:0,options:[{id:'cheese',nameEn:'Cheese',nameEs:'Queso',price:1.5},{id:'plain',nameEn:'No onion',nameEs:'Sin cebolla',price:0}]}]};await f.prepare();
+ const {performCheckout}=await import('../functions/create-client-checkout.mjs'),store=clientCommerceStore(),items=[{id:'last-item',quantity:1},{id:'last-item',quantity:2,modifiers:['plain','cheese']}];
+ const order=(lines)=>performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',lang:'es',items:lines,customer:{name:'Fixture',email:'fixture@example.invalid'}})}));
+ assert.equal((await order([...items,{id:'last-item',quantity:2,modifiers:['plain']}])).status,409,'five units of four');assert.equal((await order([items[1],items[1]])).status,400);assert.equal((await order([{id:'last-item',quantity:1,modifiers:['other']}])).status,409);
+ const placed=await order(items);assert.equal(placed.status,200,await placed.clone().text());const record=await store.get(commerceKey('shop','orders',(await placed.json()).transactionId));
+ assert.deepEqual(record.items.map(item=>[item.name,item.quantity,item.unitAmount]),[['Product',1,1000],['Product (Queso, Sin cebolla)',2,1150]]);assert.equal(record.subtotal,3300);
+ assert.equal((await commerceAdmin(orderAction(record.transactionId,'mark_paid'))).status,200);assert.equal((await getClientSite('shop')).catalog[0].inventory,1);
+ assert.equal((await sale(saleRequest([{id:'last-item',quantity:1},{id:'last-item',quantity:1,modifiers:['cheese']}]))).status,409);
+ assert.equal((await sale(saleRequest([{id:'last-item',quantity:1,modifiers:['cheese']}]))).status,200);assert.equal((await getClientSite('shop')).catalog[0].inventory,0);
+ const receipts=[...f.rows.entries()].filter(([key])=>key.includes('/v3/receipts/')).map(([,row])=>row.data.items.map(item=>item.name));assert.deepEqual(receipts.flat().sort(),['Product','Product (Cheese)','Product (Queso, Sin cebolla)']);
+});
+
+test('an order for a table reaches the kitchen from the page and the counter, in any kind of business',async t=>{
+ const f=fixture(t,5);f.site.paymentRules={productPayment:'in_person'};f.site.servicePlan={billingModel:'complimentary'};f.site.settings={tables:{enabled:true,count:6},fulfillment:{pickup:true}};await f.prepare();
+ const {performCheckout}=await import('../functions/create-client-checkout.mjs'),store=clientCommerceStore();
+ const order=extra=>performCheckout(new Request('https://webfactorypr.com/.netlify/functions/create-client-checkout',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',lang:'es',items:[{id:'last-item',quantity:1}],customer:{name:'Fixture',email:'fixture@example.invalid'},...extra})}));
+ assert.equal((await order({tableNumber:7})).status,409);assert.equal((await order({})).status,409,'Without a table the usual method is required');
+ const placed=await order({tableNumber:4});assert.equal(placed.status,200,await placed.clone().text());const id=(await placed.json()).transactionId,read=()=>store.get(commerceKey('shop','orders',id));
+ let record=await read();assert.equal(record.tableNumber,4);assert.equal(record.fulfillment,undefined);assert.equal(record.queueNumber,undefined,'The kitchen waits for the payment');
+ assert.equal((await commerceAdmin(orderAction(id,'mark_paid'))).status,200);record=await read();assert.equal(record.kitchenStatus,'received');assert.match(record.queueNumber,/^Q\d+$/);assert.equal(record.tableNumber,4);
+ const counter=async extra=>sale(new Request('https://webfactorypr.com/.netlify/functions/client-pos-sale',{method:'POST',headers:{Origin:'https://webfactorypr.com','Content-Type':'application/json'},body:JSON.stringify({siteId:'shop',items:[{id:'last-item',quantity:1}],paymentMethod:'cash',...extra})}));
+ assert.equal((await counter({tableNumber:9})).status,409);assert.equal((await getClientSite('shop')).catalog[0].inventory,4,'A wrong table sells nothing');
+ assert.equal((await counter({tableNumber:2})).status,200);assert.equal((await counter({})).status,200);
+ const sold=[...f.rows.entries()].filter(([key])=>key.includes('/shop/orders/')).map(([,row])=>row.data).filter(row=>row.source!=='in_person_order');
+ assert.deepEqual(sold.map(row=>[row.tableNumber||0,row.kitchenStatus]).sort(),[[0,undefined],[2,'received']]);
+ const receipts=[...f.rows.entries()].filter(([key])=>key.includes('/v3/receipts/')).map(([,row])=>row.data.tableNumber||0).sort();assert.deepEqual(receipts,[0,2,4]);
 });

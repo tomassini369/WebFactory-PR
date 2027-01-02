@@ -1,8 +1,12 @@
+import {orderTable} from '../../shared/tables.mjs';
+import {hasRepeatedLine,pricedLine,unitsOf} from '../../shared/modifiers.mjs';
+import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
+import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
 import {manualSplit} from '../lib/manual-split.mjs';
 import {reviewVisitUrl} from '../lib/review-experiences.mjs';
 import {catalogPriceCents} from '../lib/catalog-price.mjs';
 import {assertPosLocation} from "../lib/commercial-access.mjs";
-import { requirePosAdjustments } from '../lib/pos-permissions.mjs';
+import { requirePosAdjustments, saleProfessional } from '../lib/pos-permissions.mjs';
 import { requireCashierPos } from '../lib/pos-operations.mjs';
 import { applyCustomerTransaction } from '../lib/customer-transactions.mjs';
 import { applyStockOperation,projectStockMovements } from '../lib/inventory-operations.mjs';
@@ -24,6 +28,8 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
     assertPosLocation(site,membership,payload);
     if (!['owner','admin'].includes(membership?.role) && membership?.permissions?.collect !== true) throw Object.assign(new Error('Collection permission required / Se requiere permiso de cobro.'),{status:403});
     requirePosAdjustments(membership,payload);
+    const employeeId=saleProfessional(site,membership,payload);
+    const tableNumber=orderTable(site,payload.tableNumber);
     await requireCashierPos(site.siteId, getStore());
     return await withBookingLock(clientCommerceStore(), `locks/commerce/${site.siteId}`, async () => {
     site = await getClientSite(site.siteId);
@@ -31,13 +37,12 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
     const requested = Array.isArray(payload.items) ? payload.items.slice(0, 50) : [];
     if (!requested.length) throw Object.assign(new Error("Add at least one item to the sale."), { status: 400 });
 
-  const ids = new Set();
+  if (hasRepeatedLine(requested)) throw Object.assign(new Error("Use unique catalog items and quantities between 1 and 20."), { status: 400 });
   for (const entry of requested) {
     const quantity = Number(entry.quantity ?? 1);
-    if (!entry.id || ids.has(entry.id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+    if (!entry.id || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       throw Object.assign(new Error("Use unique catalog items and quantities between 1 and 20."), { status: 400 });
     }
-    ids.add(entry.id);
   }
     const items = requested.map((entry) => {
       const item = (site.catalog || []).find((candidate) => candidate.id === entry.id && candidate.active !== false);
@@ -45,15 +50,15 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       const quantity = Math.max(1, Math.min(100, Math.floor(Number(entry.quantity || 1))));
       if (item.type === "product" && item.trackInventory && item.inventory !== null && item.inventory !== undefined) {
         const available = Number(item.inventory || 0);
-        if (!item.allowBackorder && quantity > available) {
+        if (!item.allowBackorder && unitsOf(requested, item.id) > available) {
           throw Object.assign(new Error(`${item.name || "Item"} does not have enough inventory.`), { status: 409 });
         }
       }
+      catalogPriceCents(item.price);
       return {
         id: item.id,
-        name: cleanText(item.nameEn || item.name || item.nameEs, 220),
+        ...pricedLine(item, entry),
         quantity,
-        unitAmount: catalogPriceCents(item.price),
         taxable: item.taxable !== false,
         taxRateOverride: item.taxRateOverride ?? null,
       };
@@ -64,7 +69,8 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
     }
     if (items.some(item => !Number.isSafeInteger(item.unitAmount))) throw Object.assign(new Error('Catalog price is invalid.'), {status:409});
     const subtotal = items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0);
-    const discount = Math.max(0, Math.min(subtotal, Math.round(Number(payload.discountCents || 0))));
+    const saleDiscount = await quoteSaleDiscount(clientCommerceStore(), site, payload, {subtotal, customer:payload.customer});
+    const discount = saleDiscount.cents;
     const tip = Math.max(0, Math.round(Number(payload.tipCents || 0)));
     const discountedBase = Math.max(0, subtotal - discount);
 
@@ -103,7 +109,7 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       inventoryProtocol:1,
       posAttemptId:cleanText(payload.saleAttemptId,120).replace(/[^a-zA-Z0-9_-]/g,''),
       posAttemptFingerprint:crypto.createHash('sha256').update(JSON.stringify({items:payload.items,customer:payload.customer,discountCents:payload.discountCents,tipCents:payload.tipCents,paymentMethod:payload.paymentMethod,
-        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {})})).digest('hex'),
+        ...(payload.paymentMethod === 'cash_ath' ? {cashCents:payload.cashCents, athCents:payload.athCents} : {}),...(payload.employeeId?{employeeId:payload.employeeId}:{}),...(payload.couponCode?{couponCode:payload.couponCode}:{}),...(payload.points?{points:payload.points}:{}),...(payload.tableNumber?{tableNumber:payload.tableNumber}:{})})).digest('hex'),
       siteId: site.siteId,
       locationId:cleanText(payload.locationId,120),
       kind: "order",
@@ -125,9 +131,15 @@ export function createPosSaleHandler({ authorize = requireSiteCapability, getSto
       completedAt: now,
       createdAt: now,
       updatedAt: now,
-      createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
+      ...saleDiscount.record,...(employeeId?{employeeId}:{}),...(tableNumber?{tableNumber}:{}),createdById:user.id,createdBy: cleanText(user.email || user.id, 320),
     };
 
+    if(tableNumber||site.kitchenRouting?.enabled===true){
+      const ticket=routeKitchenTicket(site,{...record,kitchenStatus:'received',queueNumber:'Q'+Date.parse(now)})
+      if(tableNumber||ticket.kitchenWork)Object.assign(record,ticket)
+    }
+
+    await saleDiscount.hold({subtotal,customer,transactionId});
     // Persist the transaction before the stock side effect so an interrupted
     // sale still has a reference for administrative recovery.
     await clientCommerceStore().setJSON(commerceKey(site.siteId,'pos-processing',transactionId),{transactionId});

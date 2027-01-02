@@ -1,12 +1,3 @@
-/*
- * From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/popular-owl-27
- * MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
- *
- * Barra de progreso:
- * From Uiverse.io by JaydipPrajapati1910 - https://uiverse.io/JaydipPrajapati1910/curly-monkey-15
- * MIT License, Copyright (c) JaydipPrajapati1910 (Jaydip Prajapati)
- *
- */
 import {useCallback,useEffect,useState,type ReactNode} from 'react'
 import WebFactoryLoader from './WebFactoryLoader'
 

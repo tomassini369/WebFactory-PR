@@ -1,0 +1,28 @@
+.wf-food-extras{flex:none;min-width:0;padding:0 14px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:14px}
+.wf-food-extras[open]{padding-bottom:14px}
+.wf-food-extras>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;cursor:pointer;list-style:none}
+.wf-food-extras>summary::-webkit-details-marker{display:none}
+.wf-food-extras>summary strong{font-size:15px;font-weight:600}
+.wf-food-extras>summary small{margin-left:auto;font-size:13px;text-align:right}
+.wf-food-extras>summary small[data-waiting]{font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.wf-food-extras>summary::after{content:"";flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.wf-food-extras[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.wf-food-extras>p{margin:0 0 4px;font-size:14px;line-height:1.5}
+.wf-food-extras>ul{list-style:none;margin:0 0 12px;padding:0}
+.wf-food-extras>ul>li{display:flex;align-items:center;gap:8px;min-height:60px;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.wf-food-extras>ul:has(button)>li:not(:has(button)){padding-right:52px}
+.wf-food-extras>ul>li>span{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.wf-food-extras>ul>li strong{font-size:15px;font-weight:600}
+.wf-food-extras>ul>li small{font-size:13px}
+.wf-food-extras>ul>li em{font-size:13px;font-style:normal}
+.wf-food-extras>ul>li>label{display:flex;align-items:center;gap:6px;flex:none;margin:0}
+.wf-food-extras>ul>li>label i{font-style:normal}
+.wf-food-extras>ul input{box-sizing:border-box;width:92px;min-height:44px;padding:8px 10px;font:inherit;font-size:16px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:10px}
+.wf-food-extras>ul input::placeholder{color:inherit;opacity:.75}
+.wf-food-extras>button,.wf-food-extras>ul button{min-height:44px;min-width:44px;padding:8px 14px;font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:10px;cursor:pointer}
+.wf-food-extras>ul button{padding:0;border:0;font-size:20px}
+.wf-food-extras>button{display:block;margin:0 0 12px}
+.wf-food-extras .wf-food-dish{display:grid;gap:6px;margin:4px 0 0;font-size:14px}
+.wf-food-extras .wf-food-dish select{width:100%;min-height:44px;font-size:16px}
+.wf-food-extras>.wf-modifier-editor{margin-top:12px}
+.wf-food-extras :is(button,input,select,summary):focus-visible{outline:2px solid currentColor;outline-offset:2px}

@@ -1,3 +1,4 @@
+import {LINE_NAME_LIMIT} from '../../shared/modifiers.mjs';
 import crypto from "node:crypto";
 import { cleanText } from "./platform-utils.mjs";
 
@@ -112,11 +113,22 @@ export function createPaymentLinkRecord({ siteId, slug, input = {}, createdBy = 
   };
 }
 
+/** The tax of a payment link. The page that shows the total and the checkout that charges it both use this. */
+export function paymentLinkTax(site, link, quantity = 1) {
+  const item = link.catalogItemId ? (site.catalog || []).find((entry) => entry.id === link.catalogItemId) : null;
+  return calculateTax({
+    amountCents: Math.max(1, Number(link.amount || 0)) * quantity,
+    taxable: item ? item.taxable !== false : site.taxConfig?.defaultTaxable !== false,
+    taxRateOverride: item?.taxRateOverride ?? null,
+    config: site.taxConfig || {},
+  });
+}
+
 export function createReceiptRecord({ siteId, transaction = {}, now = new Date().toISOString() }) {
   if (!siteId || !transaction.transactionId) throw new Error("Receipt requires siteId and transactionId.");
   const items = Array.isArray(transaction.items) ? transaction.items.slice(0, 100).map((item) => ({
     id: cleanText(item.id, 120),
-    name: cleanText(item.name, 220),
+    name: cleanText(item.name, LINE_NAME_LIMIT),
     quantity: Math.max(1, Number(item.quantity || 1)),
     unitAmount: moneyCents(item.unitAmount),
     amount: moneyCents(item.amount ?? Number(item.unitAmount || 0) * Number(item.quantity || 1)),
@@ -136,6 +148,7 @@ export function createReceiptRecord({ siteId, transaction = {}, now = new Date()
       email: cleanText(transaction.customer?.email, 320).toLowerCase(),
       phone: normalizedPhoneValue(transaction.customer?.phone),
     },
+    ...(Number.isSafeInteger(transaction.tableNumber) ? {tableNumber:transaction.tableNumber} : {}),
     items,
     subtotal,
     discounts,
@@ -144,7 +157,7 @@ export function createReceiptRecord({ siteId, transaction = {}, now = new Date()
     total,
     ...(transaction.paymentMethod === 'cash_ath' ? {cashCents:transaction.cashCents, athCents:transaction.athCents} : {}),
     ...(transaction.splitMethod ? {manualCents:transaction.manualCents,stripeCents:transaction.stripeCents,splitMethod:transaction.splitMethod} : {}),
-    paymentMethod: cleanText(transaction.paymentMethod || transaction.paymentStatus, 80),
+    paymentMethod: cleanText(transaction.paymentMethod || (transaction.stripePaymentIntentId ? 'card' : transaction.paymentStatus), 80),
     paymentStatus: cleanText(transaction.paymentStatus, 80),
     createdAt: transaction.paidAt || transaction.createdAt || now,
     updatedAt: now,

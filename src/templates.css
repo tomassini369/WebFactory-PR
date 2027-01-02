@@ -46,3 +46,4 @@ html[data-wf-platform-theme="true"][data-wf-theme="dark"] .templates-page .templ
 .templates-page .template-empty h3{font-size:1.1rem;margin:0 0 16px}
 .templates-page .template-empty button{min-height:48px;padding:10px 16px;font:inherit;border:1px solid var(--library-muted);border-radius:8px;background:var(--library-surface);color:var(--library-ink);cursor:pointer}
 @media(max-width:767px){.templates-page .template-style-filter{align-items:stretch;flex-direction:column;gap:8px}.templates-page .template-style-filter select{width:100%}.templates-page .template-groups h2{margin-top:0}}
+.template-card[data-restaurant="mesa-viva"] .template-card-art{background-color:#ffefda;background-size:contain;background-repeat:no-repeat;background-position:center}

@@ -1,6 +1,6 @@
 import {RestaurantMotion,useRestaurantMotion} from './RestaurantMotion'
 import { motion } from 'framer-motion'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import type { TemplateConfig, TemplateItem } from './templateData'
 import type { TemplateLanguage, TemplateUi } from './templateI18n'
 import './template-preview.css'
@@ -11,12 +11,28 @@ import './template-team.css'
 import './template-sonido-vivo.css'
 import {mountAtlas} from './vendor/atlas-runtime.mjs'
 import TemplateHighlights from './TemplateHighlights'
-import MenuBurger from './MenuBurger'
+import {PlatformHeaderFrame} from './PlatformHeader'
+import PublicHeaderMenu from './PublicHeaderMenu'
+import {ThemeScope} from './theme'
+import './storefront-header.css'
+import type {TradeBodyKind} from '../shared/page-styles.mjs'
 import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared/template-composition.mjs'
+
+const TradeBody=lazy(()=>import('./trade-styles/TradeBody'))
+const TradeVisit=lazy(()=>import('./trade-styles/TradeBody').then(body=>({default:body.TradeVisit})))
 
 export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
- storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
+ /** Given when the page has both modes: shows the light and dark control in its menu. */
+ appearance?:Appearance
+ /** A cover that replaces the standard one. Only design samples use it. */
+ cover?:ReactNode;
+ /** A trade that sets out its page its own way under the cover. */
+ trade?:TradeBodyKind;
+ /** Clean highlight cards: their actions appear when a card is opened. */
+ cleanHighlights?:boolean;
+ /** Opens one product with its sizes and extras. Without it, the whole catalog opens. */
+ viewItem?:(item:TemplateItem)=>void; startHref?:string; allowFullscreen?:boolean; storefront?:{siteId:string;slug:string}; featured?:string[]; musicAvailable?:boolean; aboutUrls?:string[]; onPageEdit?:PageEdit;
  config: TemplateConfig; ui: {[K in keyof TemplateUi]: TemplateUi[K] extends string ? string : TemplateUi[K]}; language: TemplateLanguage; setLanguage: (language: TemplateLanguage) => void;
  teamBooking?: boolean; startBooking: (item?: TemplateItem, employeeId?: string) => void; setCatalogOpen: (open: boolean) => void; setCartOpen: (open: boolean) => void;
  cart: Array<{quantity: number}>; contact?: ReactNode; map?: ReactNode; footer?: ReactNode; extraSections?: ReactNode; social?: ReactNode; music?: ReactNode;
@@ -24,36 +40,11 @@ type Props = {
  compositionManifest?: unknown;
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
+type Appearance={theme:'light'|'dark';setTheme:(theme:'light'|'dark')=>void}
+const HeaderAppearance=({appearance,children}:{appearance?:Appearance;children:ReactNode})=>appearance?<ThemeScope {...appearance}>{children}</ThemeScope>:<>{children}</>
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
- const layers=useRestaurantMotion()
- const [menuOpen,setMenuOpen] = useState(false)
- const [mobileMenu,setMobileMenu] = useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:820px)').matches)
- const menuTrigger=useRef<HTMLButtonElement>(null),menuNav=useRef<HTMLElement>(null)
- useEffect(()=>{
-   const media=window.matchMedia('(max-width:820px)')
-   const sync=()=>{setMobileMenu(media.matches);if(!media.matches)setMenuOpen(false)}
-   sync();media.addEventListener('change',sync)
-   return()=>media.removeEventListener('change',sync)
- },[])
- useEffect(()=>{
-   if(!mobileMenu||!menuOpen)return
-   const outside=(event:Event)=>{if(event.target instanceof Node&&!menuNav.current?.contains(event.target)&&!menuTrigger.current?.contains(event.target))setMenuOpen(false)}
-   const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){setMenuOpen(false);menuTrigger.current?.focus()}}
-   document.addEventListener('pointerdown',outside)
-   document.addEventListener('focusin',outside)
-   document.addEventListener('keydown',escape)
-   return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside);document.removeEventListener('keydown',escape)}
- },[mobileMenu,menuOpen])
- useLayoutEffect(()=>{
-   if(!mobileMenu||!menuOpen||!menuNav.current||!menuTrigger.current)return
-   const align=()=>{
-     const nav=menuNav.current,button=menuTrigger.current,anchor=nav?.offsetParent?.getBoundingClientRect()
-     if(nav&&button&&anchor)nav.style.transformOrigin=(button.getBoundingClientRect().right-anchor.left-nav.offsetLeft)+'px 0px'
-   }
-   align();window.addEventListener('resize',align)
-   return()=>window.removeEventListener('resize',align)
- },[mobileMenu,menuOpen])
+export default function TemplateLayout({appearance,cover,trade,cleanHighlights,viewItem,startHref,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+ const layers=useRestaurantMotion()??config.motionUrls??(config.slug==='mesa-viva'?{}:null)
  const es=language==='es'
  const editable=(field:string,label:string)=>onPageEdit?{
    role:'button',tabIndex:0,'aria-label':(es?'Editar ':'Edit ')+label,title:label,
@@ -67,40 +58,32 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
  // Invalid, stale and legacy manifests render the unchanged template base.
  let composition:ReturnType<typeof resolveTemplateComposition>=null
  try { composition=resolveTemplateComposition(compositionManifest,config.slug) } catch { /* keep native base */ }
+ // A composition approved for this page keeps the sections it was made for.
+ const body=composition?undefined:trade
  const resourceAttributes=(slot:TemplateCompositionSlot)=>{
    const resource=composition?.sections[slot]
    return resource?{'data-template-composition-style':resource.visualStyle,'data-template-composition-resource':resource.id,
      'data-template-composition-motion':resource.motionPreset}:{}
  }
  const sectionStyle = (key:string): CSSProperties | undefined => sectionOrder ? {order:sectionOrder.includes(key)?sectionOrder.indexOf(key)+2:99} : undefined
- return <>      <header className="template-header">
-        <a {...editable('logo','Logo')} className="template-brand" href="#template-top">{logoUrl ? <img className="cs-template-logo" src={logoUrl} alt={config.shortName}/> : config.shortName}</a>
-        <button type="button" className="template-menu-button wf-menu-trigger" ref={menuTrigger} aria-label={ui.menu} onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="template-main-nav">
-          <MenuBurger />
-        </button>
-        <nav id="template-main-nav" ref={menuNav} aria-label={ui.menu} aria-hidden={mobileMenu&&!menuOpen} inert={mobileMenu&&!menuOpen} className={(menuOpen ? 'open ' : '')+(mobileMenu?'wf-dropdown-motion':'')}>
-          {catalogEnabled && <a href="#services" onClick={() => setMenuOpen(false)}>{ui.services}</a>}
-          {config.employees.length > 0 && <a href="#team" onClick={() => setMenuOpen(false)}>{ui.team}</a>}
-          {!hideAbout&&<a href="#about" onClick={() => setMenuOpen(false)}>{ui.about}</a>}
-          <a href="#contact" onClick={() => setMenuOpen(false)}>{ui.contact}</a>
-        </nav>
-        <div className="template-header-actions">
-          <div className="template-languages" role="group" aria-label={ui.language}>
-            <button className={language === 'en' ? 'active' : ''} onClick={() => setLanguage('en')} aria-pressed={language === 'en'}>EN</button>
-            <button className={language === 'es' ? 'active' : ''} onClick={() => setLanguage('es')} aria-pressed={language === 'es'}>ES</button>
-          </div>
-          {config.cartEnabled && (
-            <button className="template-cart-button" onClick={() => setCartOpen(true)}>
-              {ui.cart} <b>{cart.reduce((sum, line) => sum + line.quantity, 0)}</b>
-            </button>
-          )}
-        </div>
-      </header>
+ return <>
+      <PlatformHeaderFrame className="template-header wf-storefront-header">
+        <a {...editable('logo','Logo')} className="template-brand wf-platform-brand" href="#template-top">{logoUrl ? <img className="cs-template-logo" src={logoUrl} alt={config.shortName}/> : config.shortName}</a>
+        {config.cartEnabled && <div className="wf-platform-header-actions template-header-actions">
+          <button className="template-cart-button" onClick={() => setCartOpen(true)}>{ui.cart} <b>{cart.reduce((sum, line) => sum + line.quantity, 0)}</b></button>
+        </div>}
+        <HeaderAppearance appearance={appearance}><PublicHeaderMenu lang={language} setLang={setLanguage} showTheme={Boolean(appearance)} allowFullscreen={allowFullscreen} menuLabel={ui.menu}>
+          {catalogEnabled && <a href="#services">{ui.services}</a>}
+          {config.employees.length > 0 && <a href="#team">{ui.team}</a>}
+          {!hideAbout&&<a href="#about">{ui.about}</a>}
+          <a href="#contact">{ui.contact}</a>
+        </PublicHeaderMenu></HeaderAppearance>
+      </PlatformHeaderFrame>
 
-      <main id="template-top" className={mainClass}>
-        <section className={layers?"template-hero wf-food-cover":"template-hero"}>
-          {layers?<RestaurantMotion layers={layers}/>: (config.heroImage)&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
-          {!layers&&<div className="template-hero-overlay" />}
+      <main id="template-top" className={cover?mainClass+' wf-new-cover':mainClass} data-restaurant={config.slug==='mesa-viva'&&!cleanHighlights?'mesa-viva':undefined}>
+        {cover||<section className={layers?"template-hero wf-food-cover":"template-hero"}>
+          {config.heroImage&&<img {...editable('hero',es?'Portada':'Cover')} src={config.heroImage} alt="" />}
+          {layers?<RestaurantMotion layers={layers}/>:<div className="template-hero-overlay" />}
           <div className="template-hero-content">
             {onPageEdit&&<button type="button" className="wf-edit-chip" onClick={()=>onPageEdit('hero')}>{es?'Editar portada':'Edit cover'}</button>}
             <p {...editable('category',es?'Categoría':'Category')}>{config.kicker}</p>
@@ -118,8 +101,11 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
             {social}
             {manage('social',es?'Editar redes':'Edit social links')}
           </aside>
-        </section>
+        </section>}
 
+        {body?<><Suspense fallback={<div style={{minHeight:'100vh'}}/>}><TradeBody kind={body} config={config} es={es} words={{services:config.cartEnabled?ui.commerceHeading:ui.servicesHeading,intro:ui.catalogIntro,team:ui.teamHeading,teamIntro:ui.teamIntro}} featured={featured} storefront={storefront} aboutUrls={aboutUrls} hideAbout={hideAbout} catalogEnabled={catalogEnabled} teamBooking={teamBooking}
+          team={onFront=><TeamCards onPageEdit={onPageEdit} key={config.slug} config={config} language={language} label={ui.viewAvailability} teamBooking={teamBooking} startBooking={startBooking} onFront={onFront}/>}
+          book={startBooking} view={item=>viewItem?viewItem(item):setCatalogOpen(true)} openCatalog={()=>setCatalogOpen(true)} editing={Boolean(onPageEdit)} editItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} editable={editable} manage={manage} order={sectionStyle}/></Suspense>{music}{musicAvailable&&manage('music',es?'Editar música':'Edit music')}</>:<>
         {catalogEnabled && <section className="template-section template-catalog" id="services" style={sectionStyle("catalog")}>
           <div className="template-section-heading">
             <div>
@@ -129,7 +115,11 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
             <p>{ui.catalogIntro}</p>
           </div>
           {manage('featured',(es?'Administrar destacados':'Manage highlights')+' · '+(Array.isArray(featured)?config.items.filter(item=>featured.includes(item.id)).length:Math.min(config.items.length,3))+'/10')}
-          <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language}/>
+          <TemplateHighlights key={storefront?.siteId} storefront={storefront} featured={featured} onEditItem={onPageEdit?id=>onPageEdit('catalog',id):undefined} items={config.items} language={language} clean={cleanHighlights} onChoose={cleanHighlights?item=>item.appointment&&config.bookingEnabled?startBooking(item):viewItem?viewItem(item):setCatalogOpen(true):undefined}/>
+          {config.slug==='mesa-viva'&&!cleanHighlights&&<div className="wf-menu-banner">
+            <img loading="lazy" src={aboutUrls?.[1]||config.gallery[1]||layers?.sushi||'/mesa-viva/banner.webp'} alt=""/>
+            <div><strong>{config.name}</strong><p>{config.hours}</p></div>
+          </div>}
           {music}
         </section>
 
@@ -175,8 +165,9 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
           ))}
         </section>}
 
+        </>}
         {extraSections}
-        <section className="template-contact" id="contact" style={sectionStyle("contact")}>
+        {body?<section className="template-contact tb-visit" id="contact" style={sectionStyle("contact")}><Suspense fallback={null}><TradeVisit kind={body} config={config} es={es} phoneHref={phoneHref} editable={editable}>{map}</TradeVisit></Suspense>{contact}</section>:<section className="template-contact" id="contact" style={sectionStyle("contact")}>
           <div>
             <small>{ui.visitContact}</small>
             <h2>{config.name}</h2>
@@ -194,18 +185,18 @@ export default function TemplateLayout({storefront,featured,musicAvailable,about
           </div>
 </>}
           {map}
-        </section>
+        </section>}
       </main>
 
       {footer || <footer className="template-footer">
         <div><strong>{config.shortName}</strong><span>{config.category} · {ui.templateBy}</span></div>
-        <nav><a href={`/builder?template=${config.slug}`}>{language==='es'?'Usar este Template':'Use this Template'} →</a><a href="/templates">{ui.moreTemplates}</a></nav>
+        <nav><a href={startHref||`/builder?template=${config.slug}`}>{language==='es'?'Usar este Template':'Use this Template'} →</a><a href="/templates">{ui.moreTemplates}</a></nav>
       </footer>}
 
 </>
 }
 
-function TeamCards({onPageEdit,config,language,label,teamBooking,startBooking}: Pick<Props,'onPageEdit'|'config'|'language'|'teamBooking'|'startBooking'> & {label:string}){
+function TeamCards({onPageEdit,config,language,label,teamBooking,startBooking,onFront}: Pick<Props,'onPageEdit'|'config'|'language'|'teamBooking'|'startBooking'> & {label:string;onFront?:(id:string)=>void}){
  const people=config.employees
  const count=people.length
  const [index,setIndex]=useState(config.slug==='sonido-vivo-artist'&&count===3?1:0)
@@ -222,6 +213,7 @@ function TeamCards({onPageEdit,config,language,label,teamBooking,startBooking}: 
   engine.current=runtime
   return ()=>{runtime.destroy();engine.current=null}
  },[count,membership])
+ useEffect(()=>{onFront?.(people[current]?.id||'')},[current,membership])
  const advance=(direction:number)=>engine.current?.advance(direction)
  return <div className="team-carousel" role="group" aria-label={es?'Integrantes del equipo':'Team members'} onKeyDown={event=>{
   if(count<2)return

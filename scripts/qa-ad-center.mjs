@@ -26,7 +26,7 @@ try{
    const name=new URL(r.request().url()).pathname.split('/').pop()
    const json=data=>r.fulfill({json:{ok:true,...data}})
    if(name==='portal-session')return json({user:{id:user,email:'qa@example.invalid',roles:[],mfa:{required:false}}})
-   if(!['GET','OPTIONS','HEAD'].includes(r.request().method())&&name!=='portal-session')writes.push(name)
+   if(!['GET','OPTIONS','HEAD'].includes(r.request().method())&&name!=='portal-session'&&!(name==='marketplace-credentials'&&r.request().postDataJSON()?.action==='status'))writes.push(name)
    if(name==='marketplace-profile')return json({profile:{name:'QA',municipality:'',favorites:[],following:[],needsAcceptance:false,restricted:false,revision:1}})
    if(name==='marketplace-ads'){
     if(user==='down')return json({campaigns:[],offer:null,linkedPromotionUnavailable:true})
@@ -37,9 +37,9 @@ try{
    }
    return json({entries:[],truncated:false,offers:[],conversations:[]})
   })
-  const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('dialog[open],.mc-tabs')].every(el=>el.scrollWidth<=el.clientWidth+1)))
+  const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('dialog[open],.mk-bottom-nav')].every(el=>el.scrollWidth<=el.clientWidth+1)))
   await page.goto(origin+'/cuenta#mi-perfil',{waitUntil:'domcontentloaded'})
-  await page.locator('.mc-tabs a[href="#publicidad"]').click()
+  await page.getByRole('link',{name:/^(Editar cuenta|Edit account)$/}).click();await page.locator('#perfil a[href="#publicidad"]').click()
   await page.locator('.mc-campaign-performance circle').first().waitFor()
   assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll(".mc-campaign-days>span")).every((day,i)=>{
    const a=day.getBoundingClientRect(),b=document.querySelectorAll(".mc-campaign-performance circle")[i].getBoundingClientRect()
@@ -66,8 +66,8 @@ try{
   const expired=page.locator('.mc-campaign-row').filter({hasText:'Faro Norte'})
   await expired.getByRole('button',{name:/Republish|Volver a publicar/}).click()
   const form=page.locator('.mc-campaign-center dialog:not(.mc-full)')
-  await form.locator('input[type=url]').waitFor()
-  assert.equal(await form.locator('input[type=url]').inputValue(),'https://example.com/test')
+  await form.locator('input[type=url][pattern]').waitFor()
+  assert.equal(await form.locator('input[type=url][pattern]').inputValue(),'https://example.com/test')
   await form.locator('.mc-campaign-close').click()
   await page.locator('.mc-campaign-create').click()
   const editor=form
@@ -131,7 +131,7 @@ try{
   await page.locator('.mc-campaign-metrics button').last().click()
   assert.deepEqual(await page.locator('.mc-campaign-metrics strong').allInnerTexts(),Array(5).fill('0'))
   await page.locator('.mc-campaign-line button[aria-expanded]').click()
-  assert.deepEqual(await page.locator('.mc-campaign-center>select option').evaluateAll(nodes=>nodes.map(n=>n.value)),['all','draft','published','expired'])
+  assert.deepEqual(await page.locator('.mc-campaign-center>select option').evaluateAll(nodes=>nodes.map(n=>n.value)),['all','paused','draft','published','expired'])
   await page.locator('.mc-campaign-center>select').selectOption('published')
   await page.locator('.mc-campaign-refresh').waitFor()
   await page.locator('.mc-campaign-create').click()

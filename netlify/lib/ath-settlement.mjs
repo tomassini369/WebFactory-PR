@@ -1,3 +1,5 @@
+import {goesToKitchen} from '../../shared/tables.mjs';
+import {routeKitchenTicket} from '../../shared/kitchen-stations.mjs'
 import {applyBookingBalance} from './kiosk-bookings.mjs';
 import { withBookingLock } from './booking-lock.mjs';
 import { applyCustomerTransaction } from './customer-transactions.mjs';
@@ -39,8 +41,9 @@ export async function settleAthPayment(session, payment, {recover=false}={}) {
       await projectStockMovements(site.siteId,applied.operation,store);
       record.inventoryAppliedAt=applied.operation.appliedAt;
       record.inventoryOperationId=applied.operation.id;
-      if (/restaurant|food|catering|bakery|cafe|comida|panader|cafeter|restaurante/i.test(site.business?.category || "")) {
+      if (goesToKitchen(/restaurant|food|catering|bakery|cafe|comida|panader|cafeter|restaurante/i.test(site.business?.category || ""), record)) {
         record.kitchenStatus = "received"; record.queueNumber = `Q${Date.parse(paidAt)}`;
+        record=routeKitchenTicket(site,record);
       }
     }
     const receipt = createReceiptRecord({ siteId: site.siteId, transaction: record });

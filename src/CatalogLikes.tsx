@@ -5,7 +5,7 @@ import {businessLink} from './consumer-navigation'
 import {marketplaceRequest,catalogItemUrl,type ConsumerProfile} from './marketplace-api'
 
 type RefItem={siteId:string;itemId:string}
-type Row=RefItem & {card:null|{name:string;nameEn:string;nameEs:string;business:string;businessEn:string;businessEs:string;slug:string;price:number|null;image:string;action:'book'|'buy'|'view'}}
+type Row=RefItem & {card:null|{name:string;nameEn:string;nameEs:string;business:string;businessEn:string;businessEs:string;slug:string;price:number|null;priceFrom?:boolean;image:string;action:'book'|'buy'|'view'}}
 
 export default function CatalogLikes({es,profile,busy,onProfile,remove}:{es:boolean;profile:ConsumerProfile;busy:boolean;onProfile:(p:ConsumerProfile)=>void;remove:(item:RefItem)=>void}){
  const [query,search]=useState('')
@@ -51,7 +51,7 @@ export default function CatalogLikes({es,profile,busy,onProfile,remove}:{es:bool
     return <article key={JSON.stringify([siteId,itemId])}>
      {card?<a href={businessLink(catalogItemUrl(card.slug,itemId))}>
       {card.image&&<img src={card.image} loading="lazy" alt=""/>}
-      <span><small>{brand}</small><strong>{title}</strong>{card.price!==null&&currency.format(card.price)} <u>{labels[card.action]}</u></span>
+      <span><small>{brand}</small><strong>{title}</strong>{card.price!==null&&(card.priceFrom?(es?'Desde ':'From '):'')+currency.format(card.price)} <u>{labels[card.action]}</u></span>
      </a>:<span>{title}</span>}
      <button type="button" className="mk-account-button" disabled={busy} aria-label={(es?'Quitar de Me gusta':'Unlike')+' · '+title} onClick={()=>remove({siteId,itemId})}><Heart aria-hidden="true" size={19} fill="currentColor"/></button>
     </article>

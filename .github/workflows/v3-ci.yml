@@ -13,14 +13,19 @@ jobs:
   verify-suite:
     # Use the same pinned browser environment as the Deploy Preview smoke.
     runs-on: ubuntu-24.04
-    # Experience runs the complete cross-browser dashboard, profile, Marketplace and Home matrices.
-    # Allow headroom for the observed 35-minute cancellation without reducing coverage.
+    # Experience runs the complete cross-browser workspace, Marketplace and Home matrices.
+    # Experience-portal runs the dashboard and profile matrices, split out after both together
+    # exceeded 50 minutes on slower runners. Coverage is unchanged.
+    # Core-access runs login, workforce, training and map pins, split out after core
+    # exceeded 35 minutes during training. Coverage is unchanged.
+    # Page-styles runs every style of a published page, split out of experience-templates,
+    # which grows with each trade. Coverage is unchanged.
     # Commerce runs the full POS, display, kiosk, and receipt matrices sequentially.
-    timeout-minutes: ${{ matrix.suite == 'experience' && 50 || matrix.suite == 'commerce' && 45 || 35 }}
+    timeout-minutes: ${{ (matrix.suite == 'core-access' || matrix.suite == 'experience' || matrix.suite == 'experience-portal' || matrix.suite == 'page-styles') && 50 || matrix.suite == 'commerce' && 45 || 35 }}
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, commerce, experience, experience-navigation, experience-templates]
+        suite: [core, core-access, commerce, experience, experience-portal, experience-navigation, experience-templates, page-styles]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,15 +42,312 @@ jobs:
       - name: Build
         run: npm run build
       - name: Install browser for accessibility smoke
-        run: npx playwright install --with-deps --only-shell chromium
+        run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps --only-shell chromium
       - name: Install WebKit for mobile FAQ QA
-        run: npx playwright install --with-deps webkit
+        run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps webkit
       - name: Check sidebar destinations, location drafts and redesign plan access
         if: matrix.suite == 'core'
         run: |
           phase="portal-menu"
           log="/tmp/$phase.log"
           if ! node scripts/browser-portal-menu-destinations-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check that portal home indicators open the rows they count
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-today"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-today-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check that business results open the records they add up
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-analytics"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-analytics-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check a full cash register shift
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-cash-register"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-cash-register-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check freed appointment times and people waiting
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-waitlist"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-waitlist-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check customers who have not returned
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-returning-customers"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-returning-customers-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check stock tracking, the restock list and receiving goods
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-restock"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-restock-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check income against expenses and its corrections
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-money-flow"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-money-flow-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check sales by professional and who attended at the register
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-team-sales"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-team-sales-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check coupons and their use at the register
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-coupons"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-coupons-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check product variants in the portal, store, POS and kiosk
+        if: matrix.suite == 'core'
+        run: |
+          phase="product-variants"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-product-variants-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check menu extras in the portal, store, POS and kiosk
+        if: matrix.suite == 'core'
+        run: |
+          phase="product-modifiers"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-product-modifiers-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check table numbers from settings to kitchen
+        if: matrix.suite == 'core'
+        run: |
+          phase="table-number"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-table-number-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check quotes from the portal to the payment
+        if: matrix.suite == 'core'
+        run: |
+          phase="quotes"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-quotes-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check coupons in the online store checkout
+        if: matrix.suite == 'core'
+        run: |
+          phase="storefront-coupon"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-storefront-coupon-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check coupons at the kiosk
+        if: matrix.suite == 'core'
+        run: |
+          phase="kiosk-coupon"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-kiosk-coupon-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check points with an emailed code
+        if: matrix.suite == 'core'
+        run: |
+          phase="points-code"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-points-code-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check paying a sale from the buyer phone
+        if: matrix.suite == 'core'
+        run: |
+          phase="pay-page"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-pay-page-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check paying from a link, following an order and pages that are gone
+        if: matrix.suite == 'core'
+        run: |
+          phase="client-links"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-client-links-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check coupons for appointments
+        if: matrix.suite == 'core'
+        run: |
+          phase="booking-coupon"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-booking-coupon-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check points with an emailed code
+        if: matrix.suite == 'core'
+        run: |
+          phase="points-code"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-points-code-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check customer points
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-points"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-points-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check refunds made by hand
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-refund"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-refund-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check the platform store directory filters
+        if: matrix.suite == 'core'
+        run: |
+          phase="admin-directory"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-admin-directory-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check the platform team and its permissions
+        if: matrix.suite == 'core'
+        run: |
+          phase="platform-team"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-platform-team-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check the business record lists
+        if: matrix.suite == 'core'
+        run: |
+          phase="portal-lists"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-portal-lists-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check the Marketplace feeds, full screen and Explore
+        if: matrix.suite == 'core'
+        run: |
+          phase="marketplace-feeds"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-marketplace-feeds-smoke.mjs > "$log" 2>&1; then
+            cat "$log"
+            node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
+            exit 1
+          fi
+          cat "$log"
+      - name: Check the feed of followed businesses
+        if: matrix.suite == 'core'
+        run: |
+          phase="following-feed"
+          log="/tmp/$phase.log"
+          if ! node scripts/browser-following-feed-smoke.mjs > "$log" 2>&1; then
             cat "$log"
             node scripts/report-kiosk-ci-error.mjs "$log" "$phase"
             exit 1
@@ -63,7 +365,7 @@ jobs:
           fi
           cat "$log"
       - name: Check login and MFA text contrast on Chromium and WebKit
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         run: |
           for engine in chromium webkit; do
             phase="auth-contrast-$engine"
@@ -85,7 +387,7 @@ jobs:
             QA_ENGINE="$engine" node scripts/browser-marketplace-return-smoke.mjs
           done
       - name: Save login contrast browser evidence
-        if: always() && matrix.suite == 'core'
+        if: always() && matrix.suite == 'core-access'
         uses: actions/upload-artifact@v4
         with:
           name: auth-contrast-browser-evidence
@@ -94,13 +396,13 @@ jobs:
             /tmp/auth-contrast-*.log
           if-no-files-found: ignore
       - name: Check Owner/Employee portal and safe workforce retirement
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         env:
           QA_BUILT: 1
           QA_PORT: 5222
         run: node scripts/browser-workforce-smoke.mjs
       - name: Check Owner/Employee portal on touch WebKit
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         env:
           QA_BUILT: 1
           QA_ENGINE: webkit
@@ -108,14 +410,21 @@ jobs:
           QA_WIDTHS: 320,375,390,430
         run: node scripts/browser-workforce-smoke.mjs
       - name: Save commercial access browser evidence
-        if: always() && matrix.suite == 'core'
+        if: always() && matrix.suite == 'core-access'
         uses: actions/upload-artifact@v4
         with:
           name: commercial-access-browser-evidence
           path: /tmp/webfactory-commercial-access/
           if-no-files-found: ignore
+      - name: Check that the portal keeps drawing with movement on
+        if: matrix.suite == 'core-access'
+        timeout-minutes: 12
+        run: |
+          QA_ENGINE=webkit node scripts/browser-portal-motion-smoke.mjs
+          QA_ENGINE=chromium QA_ROUNDS=3 node scripts/browser-portal-motion-smoke.mjs
+
       - name: Check interactive platform training, roles and safe practice
-        if: matrix.suite == 'core'
+        if: matrix.suite == 'core-access'
         run: |
           for engine in chromium webkit; do
             phase="training-$engine"
@@ -127,8 +436,14 @@ jobs:
             fi
             cat "$log"
           done
+      - name: Check location links and map pins for businesses and advertisers
+        if: matrix.suite == 'core-access'
+        run: |
+          for engine in chromium webkit; do
+            QA_ENGINE="$engine" QA_PORT=5391 node scripts/browser-location-pin-smoke.mjs
+          done
       - name: Save training browser evidence
-        if: always() && matrix.suite == 'core'
+        if: always() && matrix.suite == 'core-access'
         uses: actions/upload-artifact@v4
         with:
           name: training-browser-evidence
@@ -137,7 +452,7 @@ jobs:
             /tmp/training-*.log
           if-no-files-found: ignore
       - name: Check Glassy dashboard, wallpaper uploads and private appearance persistence
-        if: matrix.suite == 'experience'
+        if: matrix.suite == 'experience-portal'
         run: |
           check_experience() {
             log="/tmp/experience-$1.log"
@@ -158,7 +473,7 @@ jobs:
           check_experience dashboard-webkit env QA_ENGINE=webkit QA_WIDTHS=390,1440 node scripts/browser-glassy-dashboard-smoke.mjs
           QA_ENGINE=webkit QA_INTERACTION_ONLY=1 QA_INTERACTION_WIDTHS=390,1440 node scripts/browser-glassy-dashboard-smoke.mjs
       - name: Check personal portal profile, photo privacy and consolidated settings
-        if: matrix.suite == 'experience'
+        if: matrix.suite == 'experience-portal'
         run: |
           node scripts/browser-portal-profile-smoke.mjs
           QA_ENGINE=webkit QA_WIDTHS=390,1440 node scripts/browser-portal-profile-smoke.mjs
@@ -302,8 +617,32 @@ jobs:
           QA_PORT: 5225
           QA_WIDTHS: 320,375,390,430
         run: node scripts/browser-customer-display-smoke.mjs
+      - name: Check shared platform header across all public and access routes
+        if: matrix.suite == 'experience'
+        run: node scripts/browser-platform-header-smoke.mjs
+      - name: Shared sample storefront headers and return routes
+        if: matrix.suite == 'experience'
+        run: node scripts/browser-template-header-smoke.mjs
+      - name: Sample storefront headers and return routes on WebKit
+        if: matrix.suite == 'experience'
+        env:
+          QA_ENGINE: webkit
+          QA_WIDTHS: 390,1440
+        run: node scripts/browser-template-header-smoke.mjs
+      - name: Check shared platform header on WebKit
+        if: matrix.suite == 'experience'
+        env:
+          QA_ENGINE: webkit
+          HEADER_QA_WIDTHS: 390,1440
+        run: node scripts/browser-platform-header-smoke.mjs
       - name: Check homepage responsive controls, tour and demos
         if: matrix.suite == 'experience'
+        run: node scripts/browser-home-evolution-smoke.mjs
+      - name: Check homepage plan dialog and controls on WebKit
+        if: matrix.suite == 'experience'
+        env:
+          QA_ENGINE: webkit
+          LANDING_QA_WIDTHS: 320,390,1440
         run: node scripts/browser-home-evolution-smoke.mjs
       - name: Check all template renderers and saved storefront data
         if: matrix.suite == 'experience-templates'
@@ -319,6 +658,15 @@ jobs:
       - name: Check shared glass composition and motion
         if: matrix.suite == 'experience-templates'
         run: node scripts/browser-template-glass-smoke.mjs
+      - name: Check the page styles of artists and trades
+        if: matrix.suite == 'page-styles'
+        run: |
+          node scripts/browser-artist-genres-smoke.mjs
+          QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-artist-genres-smoke.mjs
+          node scripts/browser-trade-styles-smoke.mjs
+          QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-trade-styles-smoke.mjs
+          node scripts/browser-page-styles-live-smoke.mjs
+          QA_ENGINE=webkit QA_WIDTHS=390 node scripts/browser-page-styles-live-smoke.mjs
       - name: Check kiosk pairing, privacy, checkout and mobile layouts on Chromium
         if: matrix.suite == 'commerce'
         run: node scripts/browser-kiosk-smoke.mjs
@@ -417,7 +765,7 @@ jobs:
       - run: npm ci
       - run: WF_DESIGN_PREVIEW=1 npm run build
       # The keyboard suite explicitly includes WebKit in every matrix job.
-      - run: npx playwright install --with-deps ${{ matrix.engine }} webkit
+      - run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps ${{ matrix.engine }} webkit
       - name: Verify skin commerce, accessibility, bookings and receipts with isolated providers
         env:
           QA_ENGINE: ${{ matrix.engine }}
@@ -454,7 +802,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: WF_DESIGN_PREVIEW=1 npm run build
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps ${{ matrix.engine }}
       - name: Verify full appearance suite with isolated providers
         env:
           QA_ENGINE: ${{ matrix.engine }}
@@ -482,7 +830,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: python -m pip install playwright==1.62.0
-      - run: npx playwright install --with-deps chromium webkit
+      - run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps chromium webkit
       - name: Build actual production variant
         env:
           CONTEXT: production
@@ -505,6 +853,22 @@ jobs:
           done
           python scripts/browser-builder-redesign.py --base http://127.0.0.1:5444 --widths 390 1440 --faults --out /tmp/builder-audit-regressions
           for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-conversation-smoke.mjs; done
+          for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-template-start-smoke.mjs; done
+          for engine in chromium webkit; do QA_ENGINE="$engine" QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-extras-smoke.mjs; done
+          # Every page style through Factory AI, and a sample of them in Safari's engine.
+          QA_PART=1/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs & styles_pid=$!
+          QA_PART=2/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
+          wait "$styles_pid"
+          QA_ENGINE=webkit QA_PART=1/10 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
+          # The same styles with the owner's own colours, letters, corners, words and cover.
+          QA_CUSTOM=1 QA_PART=1/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs & custom_pid=$!
+          QA_CUSTOM=1 QA_PART=2/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
+          wait "$custom_pid"
+          QA_ENGINE=webkit QA_CUSTOM=1 QA_PART=1/10 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
+          QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-custom-smoke.mjs
+          QA_ENGINE=webkit QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-custom-smoke.mjs
+          QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-theme-smoke.mjs
+          QA_ENGINE=webkit QA_WIDTHS=390 QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-theme-smoke.mjs
       - name: Keep preview-only notices in review deployments
         env:
           CONTEXT: deploy-preview
@@ -536,7 +900,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: python -m pip install playwright==1.62.0
-      - run: npx playwright install --with-deps chromium webkit
+      - run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps chromium webkit
       - name: Build production architecture regressions
         env:
           CONTEXT: production
@@ -577,7 +941,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Install selected browser
-        run: npx playwright install --with-deps ${{ matrix.engine }}
+        run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps ${{ matrix.engine }}
       - name: Check appointment creation, arrival, balance and privacy
         env:
           QA_ENGINE: ${{ matrix.engine }}
@@ -657,7 +1021,7 @@ jobs:
         run: npm ci
       - name: Install preview verification browsers
         timeout-minutes: 14
-        run: npx playwright install --with-deps chromium webkit
+        run: bash scripts/ci-pick-apt-mirror.sh && npx playwright install --with-deps chromium webkit
       - name: Build deployed-preview verification bundle
         run: |
           CONTEXT=deploy-preview npm run build > /tmp/unified-preview-build.log 2>&1 || {

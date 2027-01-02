@@ -50,7 +50,7 @@ export async function verifyNeutralGlass({browser,origin,intercept,appearance,si
   if(width===1440&&background==='room'&&alpha===.2){
    await page.locator('.gd-topnav').getByRole('button',{name:'POS',exact:true}).click();await page.locator('.pos-workspace').waitFor();
    for(const panel of ['.pos-heading','.pos-catalog','.pos-order'])for(const row of await measureReadingPixels(page,panel)){assert(row.ratio>=4.5,`${theme} ${panel}: ${JSON.stringify(row)}`);measured++}
-   await page.locator('.gd-topnav').getByRole('button',{name:/^(Overview|Resumen)$/,exact:true}).click();await page.locator('.gd-calendar').waitFor();
+   await page.locator('#pos-screen .pos-exit').click();await page.locator('.gd-calendar').waitFor();
   }
   if(width===390&&background==='room'&&alpha===.2){
    await page.locator('.gd-dock').getByRole('button',{name:/^(Personalization|Personalización)$/,exact:true}).click();
@@ -58,7 +58,7 @@ export async function verifyNeutralGlass({browser,origin,intercept,appearance,si
    assert.equal((await(await appearance(new Request(endpoint))).json()).prefs.alpha,.2,'Rendering must not silently rewrite old preferences');
    await control.press('End');await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.gd-root')).getPropertyValue('--wf-reading-alpha'))===.96);await control.press('Home');
    const blur=page.getByRole('slider',{name:/^(Glass blur|Desenfoque del cristal)$/,exact:true});await blur.press('Home');await page.waitForFunction(()=>[...document.querySelectorAll('.wf-licensed-liquid-glass')].length>0&&[...document.querySelectorAll('.wf-licensed-liquid-glass')].every(el=>el.dataset.fluidBlur==='0'));await blur.press('End');await page.waitForFunction(()=>[...document.querySelectorAll('.wf-licensed-liquid-glass')].every(el=>el.dataset.fluidBlur==='40'));
-   await page.locator('.gd-topnav').getByRole('button',{name:/^(Overview|Resumen)$/,exact:true}).click();await page.locator('.gd-calendar').waitFor();
+   await page.locator('#pos-screen .pos-exit').click();await page.locator('.gd-calendar').waitFor();
   }
   if(width===1440&&theme==='dark'&&background==='white'&&alpha===.2){
    const old=await page.addStyleTag({content:'html[data-wf-theme] body #root .gd-root[data-glass-style=liquid] .gd-content .gd-calendar>.wf-neutral-reading-layer{background:transparent!important}'});

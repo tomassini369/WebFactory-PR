@@ -25,6 +25,15 @@ const nativeRows = [
   ["volt-pro-electric","Electrician","Volt Pro Electric","Modern",false,true,false,true],
   ["precision-auto-body","Auto Body","Precision Auto Body","Modern",false,true,false,true],
   ["bella-vita-salon","Cosmetology","Bella Vita Salon","Modern",false,true,false,true],
+  ["mesa-viva","Restaurant","Mesa Viva","Bold",true,true,true,true],
+  ["sazon-en-ruedas","Food Truck","Sazón en Ruedas","Bold",true,true,true,true],
+  ["tinta-norte","Tattoo","Tinta Norte","Bold",true,true,true,true],
+  ["fuerza-local","Gym","Fuerza Local","Bold",true,true,true,true],
+  ["patitas-club","Pet Care","Patitas Club","Modern",true,true,true,true],
+  ["luz-propia","Photography","Luz Propia","Modern",true,true,true,true],
+  ["dia-grande","Weddings & Events","Día Grande","Modern",true,true,true,true],
+  ["masa-y-miga","Bakery","Masa y Miga","Modern",true,true,true,true],
+  ["aula-clara","Tutoring","Aula Clara","Modern",true,true,true,true],
 ];
 
 export const TEMPLATE_LIBRARY_REVISION = "native-v1";

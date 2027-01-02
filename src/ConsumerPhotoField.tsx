@@ -1,4 +1,3 @@
-import LiquidFileInput from './LiquidFileInput'
 import {Camera} from 'lucide-react'
 import {useEffect,useState} from 'react'
 
@@ -30,8 +29,8 @@ export default function ConsumerPhotoField({name='',lang,saved,draft,disabled,on
  },[draft])
  const preview=draft===undefined?saved:draft?url:''
  return <fieldset className="cs-photo-field" disabled={disabled}><legend className="mk-sr-only">{es?'Foto de perfil':'Profile photo'}</legend>
-  <label className="cc-photo"><span className="cc-avatar">{preview?<img className="cs-photo-preview" src={preview} alt={es?'Vista previa de la foto':'Profile photo preview'}/>:name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'–'}<Camera size={18}/></span>
-  <span>{es?'Cambiar foto':'Change photo'}<small>{es?'JPG, PNG o WebP · Máx. 4 MB':'JPG, PNG or WebP · 4 MB max'}</small></span><LiquidFileInput lang={lang} compact aria-label={es?'Cambiar foto':'Change photo'} accept="image/jpeg,image/png,image/webp" onChange={event=>{
+  <label className="cc-photo"><span className="cc-avatar">{preview?<img className="cs-photo-preview" src={preview} alt={es?'Vista previa de la foto':'Profile photo preview'}/>:name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'–'}</span>
+  <span><b><Camera size={18} aria-hidden="true"/>{es?'Cambiar foto':'Change photo'}</b><small>{es?'JPG, PNG o WebP · Máx. 4 MB':'JPG, PNG or WebP · 4 MB max'}<br/>{es?'La ven los negocios con los que chateas.':'Businesses you chat with can see it.'}</small></span><input type="file" aria-label={es?'Cambiar foto':'Change photo'} accept="image/jpeg,image/png,image/webp" onChange={event=>{
    const file=event.currentTarget.files?.[0]
    event.currentTarget.value=''
    if(!file)return

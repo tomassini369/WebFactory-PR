@@ -1,4 +1,9 @@
+import './qa-report-error.mjs'
+import {setTemplateLanguage} from './qa-template-header.mjs'
+import {themeControl} from './qa-theme-control.mjs'
 import {factoryLanguage,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
+import {pageStylesFor} from '../shared/page-styles.mjs'
+import {finishChoices} from './qa-food-extras.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
@@ -22,11 +27,16 @@ try{
    await page.goto(origin+'/templates');await page.locator('.template-card').first().waitFor()
    for(const theme of ['light','dark']){
     const current=await page.locator('html').getAttribute('data-wf-theme')
-    if(current!==theme)await page.getByRole('button',{name:`Switch to ${theme} mode`,exact:true}).click()
+    const trigger=page.locator('.wf-platform-header .wf-menu-trigger'),menu=page.locator('.wf-platform-header .wf-public-dropdown')
+    if(current!==theme){await trigger.click();await themeControl(menu).click();await page.waitForFunction(t=>document.documentElement.dataset.wfTheme===t,theme);await trigger.press('Escape')}
     for(const lang of ['en','es']){
-    await page.locator('.header .langs button').filter({hasText:lang.toUpperCase()}).click()
+    await trigger.click()
+    const switcher=menu.getByRole('switch',{name:/English language|Idioma inglés/})
+    if(await switcher.isChecked()!==(lang==='en'))await switcher.press('Space')
+    await page.waitForFunction(l=>document.documentElement.lang===l,lang)
+    await trigger.press('Escape')
     await noOverflow(page,`library ${width}/${lang}`)
-    for(const box of await geometry(page,'.header .langs button,.template-group-list button,.templates-page .template-card-actions a'))assert.ok(box.width>=43.5&&box.height>=43.5,`library target ${width}: ${JSON.stringify(box)}`)
+    for(const box of await geometry(page,'.wf-platform-header .wf-menu-trigger,.template-group-list button,.templates-page .template-card-actions a'))assert.ok(box.width>=43.5&&box.height>=43.5,`library target ${width}: ${JSON.stringify(box)}`)
     if(width<768)assert.equal(await page.locator('.template-card-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),1)
     await page.locator('.template-group-list button').last().click()
     assert.equal(await page.locator('.template-group-list [aria-pressed="true"]').count(),1)
@@ -60,15 +70,15 @@ try{
   }finally{await browser.close()}
  }
  for(const baseConfig of representatives)for(const width of [320,390,1280]){
-  const config=localizeTemplate(baseConfig,'en')
+  const config=localizeTemplate(baseConfig,'en'),start='/builder?template='+config.slug+(pageStylesFor(config.slug).length?'&estilo=clasico':'')
   const browser=await launch()
   try{
    const page=await browser.newPage({viewport:{width,height:900}})
-   await page.goto(origin+'/templates/'+config.slug);await page.locator('.template-hero h1').waitFor()
-   await page.locator('.template-languages button').filter({hasText:'EN'}).click()
+   await page.goto(origin+'/templates/'+config.slug+'?estilo=clasico');await page.locator('.template-hero h1').waitFor()
+   await setTemplateLanguage(page,'en')
    await noOverflow(page,`demo ${config.slug}/${width}`)
-   for(const box of await geometry(page,'.template-languages button,.template-menu-button,.template-cart-button'))assert.ok(box.width>=43.5&&box.height>=43.5,`demo target ${config.slug}/${width}: ${JSON.stringify(box)}`)
-   if(width<768){await page.locator('.template-menu-button').click();assert.equal(await page.locator('.template-menu-button').getAttribute('aria-expanded'),'true');await page.locator('#template-main-nav a').first().click();assert.equal(await page.locator('.template-menu-button').getAttribute('aria-expanded'),'false')}
+   for(const box of await geometry(page,'.wf-storefront-header .wf-menu-trigger,.template-cart-button'))assert.ok(box.width>=43.5&&box.height>=43.5,`demo target ${config.slug}/${width}: ${JSON.stringify(box)}`)
+   {await page.locator('.wf-storefront-header .wf-menu-trigger').click();assert.equal(await page.locator('.wf-storefront-header .wf-menu-trigger').getAttribute('aria-expanded'),'true');await page.locator('.wf-storefront-header .wf-public-dropdown a').first().click();assert.equal(await page.locator('.wf-storefront-header .wf-menu-trigger').getAttribute('aria-expanded'),'false')}
    assert.equal(await page.locator('.template-highlights article').count(),Math.min(3,config.items.length))
    if(process.env.QA_SCREENSHOTS&&width===390)await page.screenshot({path:`/tmp/template-hero-${templateVisualStyle(config.category)}.png`})
    if(config.items.length){
@@ -78,6 +88,7 @@ try{
     if(config.cartEnabled&&buyable){
      const card=page.locator('.template-catalog-modal .template-catalog-card').filter({has:page.getByRole('heading',{name:buyable.name,exact:true})})
      await card.locator('.template-solid').click()
+     await finishChoices(page)
      await page.locator('.wf-universal-checkout').waitFor()
      assert.ok((await page.locator('.wf-universal-checkout').textContent()).includes(buyable.name))
      assert.equal(await page.locator('.wf-universal-checkout .wf-checkout-section').count(),2)
@@ -99,8 +110,8 @@ try{
     assert.deepEqual(body.current.catalog,[],'Template URL must not seed sample inventory')
     return {reply:'Template fixture configured.',business:{...fixtureBusiness(config.shortName,config.category),descriptionEn:config.description,descriptionEs:config.description,address:'123 Main St, Arecibo',mapsUrl:'https://www.google.com/maps?q=Arecibo'},features:{products:true,services:true,cart:config.cartEnabled,bookings:config.bookingEnabled,maps:true},catalog:config.items.map(item=>({type:item.type==='product'?'product':'service',nameEn:item.name,nameEs:item.name,descriptionEn:item.description,descriptionEs:item.description,price:item.price,requiresAppointment:Boolean(item.appointment),duration:item.duration||30}))}
    })
-   assert.equal(await page.locator('.wf-template-notice a').last().getAttribute('href'),'/builder?template='+config.slug)
-   await page.goto(origin+'/builder?template='+config.slug);await page.locator('.factory-workspace').waitFor()
+   assert.equal(await page.locator('.wf-template-notice a').last().getAttribute('href'),start)
+   await page.goto(origin+start);await page.locator('.factory-workspace').waitFor()
    await factoryLanguage(page,'en')
    await factoryTurn(page,'Configure the supplied template fixture','Template fixture configured.')
    await factoryView(page,'preview');await page.frameLocator('iframe').locator('.template-hero').waitFor()

@@ -1,7 +1,7 @@
 import {orderedRows} from '../shared/page-carousels.mjs'
 
 export type Selection={featured?:string[]|null;team?:string[]|null}
-type Row={id:string;name:string;nameEs?:string;nameEn?:string;type?:string;role?:string}
+type Row={id:string;name:string;nameEs?:string;nameEn?:string;type?:string;role?:string;variant?:import('../shared/variants.mjs').Variant}
 type Props={team?:boolean;rows:Row[];total:number;es:boolean;hidden?:boolean;selected?:string[]|null;
   change:(ids:string[]|null)=>void;edit?:(id?:string)=>void;show?:()=>void}
 
@@ -17,7 +17,7 @@ export default function PageCarousel({team,rows,total,es,hidden,selected,change,
     change(next)
   }
   const title=team?t('Equipo','Team'):t('Destacados','Highlights')
-  const name=(row:Row)=>(es?row.nameEs:row.nameEn)||row.name||row.nameEn||row.nameEs
+  const name=(entry:Row)=>{const row=entry.variant||entry;return (es?row.nameEs:row.nameEn)||row.name||row.nameEn||row.nameEs}
   const button=(label:string,action:()=>void,disabled=false,aria?:string)=>
     <button type="button" className="btn secondary" aria-label={aria} disabled={disabled} onClick={action}>{label}</button>
   return <details data-page-group={team?'members':'featured'} className="wf-page-carousel">

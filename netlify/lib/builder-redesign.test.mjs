@@ -133,3 +133,42 @@ test('portal theme history captures actual appearance overrides for explicit res
  assert.deepEqual(restored.design.templateOverrides,['primary']);assert.equal(restored.design.composition,undefined);
  assert.deepEqual(restored.catalog,site.catalog);assert.deepEqual(restored.employees,site.employees);
 });
+
+test('animated restaurant cover validates ownership, publishes URLs and supports removal',async t=>{
+ const f=fixture(t);await f.prepare()
+ const data=draft(f.a),burger='sites/'+f.a.siteId+'/burger.webp'
+ data.business.motionAssetKeys={burger}
+ const patch=await normalizeBuilderUpdate(f.a,data,{}, {role:'owner'},async()=>({metadata:{contentType:'image/webp'}}))
+ const site={...f.a,...patch}
+ assert.deepEqual(site.business.motionAssetKeys,{burger})
+ assert.equal(publicClientSite(site).business.motionUrls.burger,'/.netlify/functions/client-asset?siteId='+encodeURIComponent(f.a.siteId)+'&key='+encodeURIComponent(burger))
+ for(const keys of [{burger:'sites/other/burger.png'},{other:burger},{pizza:'drafts/foreign/x.png'},{plate:'https://example.com/a'}]){
+  data.business.motionAssetKeys=keys
+  await assert.rejects(normalizeBuilderUpdate(f.a,data,{}, {role:'owner'},async()=>({metadata:{contentType:'image/webp'}})))
+ }
+ data.business.motionAssetKeys=null
+ assert.equal((await normalizeBuilderUpdate(site,data,{}, {role:'owner'})).business.motionAssetKeys,null)
+})
+test('temporary cover images must come from the submitting draft',async()=>{
+ const {motionKeys}=await import('./restaurant-motion.mjs')
+ const key='drafts/own/burger.png'
+ assert.deepEqual(motionKeys({burger:key},'own'),{burger:key})
+ for(const k of ['drafts/other/a','drafts/own/../other/a','blob:abc','drafts/own/%2f','drafts/own/']){
+  assert.throws(()=>motionKeys({pizza:k},'own'))
+ }
+})
+test('renaming a product in the Builder also renames its hidden size and keeps its price and stock',async t=>{
+ const f=fixture(t),row=(id,value,price,inventory,active)=>({id,type:'product',name:'Shirt · '+value,nameEn:'Shirt · '+value,price,inventory,trackInventory:true,active,variant:{of:'shirt',name:'Shirt',nameEn:'Shirt',nameEs:'',options:[{name:'Talla',value}]}});
+ f.a.catalog=[row('shirt','S',12,8,true),row('large','L',15,3,false)];
+ const value=draft(f.a);value.catalog=[structuredClone(f.a.catalog[0])];value.catalog[0].variant.nameEn=value.catalog[0].variant.name='Tee';
+ const {catalog}=await normalizeBuilderUpdate(f.a,value,{},{role:'owner'});
+ assert.deepEqual(catalog.map(item=>[item.id,item.nameEn,item.price,item.inventory,item.active]),[['shirt','Tee · S',12,8,true],['large','Tee · L',15,3,false]]);
+});
+test('Builder saves the extras of a dish, refuses an unconfirmed price and can clear them',async t=>{
+ const f=fixture(t);await f.prepare();const group=row=>[{id:'grp_a',nameEn:'Add extras',nameEs:'Añadir extras',min:0,max:0,options:[{id:'opt_a',nameEn:'Cheese',nameEs:'Queso',...row}]}];
+ const value=draft(f.a);value.catalog[0].modifiers=group({price:0,unpriced:true});assert.equal((await handler(request(f.a,value))).status,400);assert.equal(f.writes(),0);
+ value.catalog[0].modifiers=group({price:1.5});const saved=await handler(request(f.a,value));assert.equal(saved.status,200,await saved.clone().text());const {site}=await saved.json();
+ assert.equal(site.catalog[0].modifiers[0].options[0].price,1.5);assert.equal(site.catalog[0].inventory,8);
+ const same=await normalizeBuilderUpdate(site,{...draft(f.a),catalog:[{...site.catalog[0],modifiers:undefined}]},{},{});assert.equal(same.catalog[0].modifiers.length,1,'a draft that does not mention them keeps them');
+ const clear=await normalizeBuilderUpdate(site,{...draft(f.a),catalog:[{...site.catalog[0],modifiers:[]}]},{},{});assert.equal(clear.catalog[0].modifiers,undefined);
+});

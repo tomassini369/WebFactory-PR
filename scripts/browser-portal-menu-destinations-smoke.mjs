@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {selectPortalSection,setPortalLanguage,savePortalSection} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
@@ -18,7 +19,7 @@ try {
   await page.route('**/.netlify/functions/**',async route=>{
    const request=route.request(),url=new URL(request.url()),name=url.pathname.split('/').at(-1)
    let payload={ok:true}
-   if(name==='portal-session')payload={ok:true,user:{id:'menu-fixture-user',email:'menu@example.invalid',mfa:{required:false}}}
+   if(name==='portal-session')payload={ok:true,user:{id:'menu-fixture-user',email:'menu@example.invalid',mfa:{required:false,enrolled:false}}}
    else if(name==='client-admin') {
     if(request.method()==='PATCH') {
      const body=request.postDataJSON();assert.equal(body.siteId,site.siteId);assert.equal(body.section,'business');assert.equal(body.value.name,site.business.name);assert.equal(body.value.phone,site.business.phone)
@@ -37,6 +38,13 @@ try {
   const select=name=>selectPortalSection(page,name)
   await select(lang==='es'?'Sucursales':'Locations')
   const work=page.locator('.gd-client-work')
+  const notice=work.locator('.ca-help-card[role=status]')
+  await notice.waitFor()
+  assert(await notice.evaluate(card=>{
+   const copy=card.querySelector('strong').parentElement
+   const action=copy.querySelector('button')
+   return copy.clientWidth>=card.clientWidth*0.7 && action.offsetWidth>action.offsetHeight && action.offsetHeight>=44
+  }),'The pending 2FA notice uses the full row and keeps its action readable')
   await work.getByRole('button',{name:lang==='es'?'+ Añadir sucursal':'+ Add location',exact:true}).click()
   await work.getByLabel(lang==='es'?'Nombre':'Name',{exact:true}).fill('Branch fixture')
   await work.getByLabel(lang==='es'?'Dirección':'Address',{exact:true}).fill('Test address')
@@ -49,10 +57,25 @@ try {
   assert.equal(saved.revision,revisionBefore+1)
   assert.equal(saved.business.locations[0].name,'Branch fixture')
   assert.equal(writes,1)
-  await select(lang==='es'?'Personalización':'Personalization')
-  assert.equal(await nav.getByRole('button',{name:lang==='es'?'Personalización':'Personalization',exact:true,includeHidden:true}).getAttribute('aria-current'),'page')
-  await work.locator('.wf-personalization-areas button').filter({hasText:lang==='es'?'Página web':'Website'}).click()
-  await work.getByRole('button',{name:lang==='es'?'Abrir editor de página':'Open website editor',exact:true}).click()
+  const openWebsiteEditor=async()=>{
+   const section=lang==='es'?'Personalización':'Personalization'
+   await select(section)
+   await nav.waitFor({state:'hidden'})
+   const active=nav.getByRole('button',{name:section,exact:true,includeHidden:true})
+   assert.equal(await active.getAttribute('aria-current'),'page')
+   const areas=work.getByRole('navigation',{name:lang==='es'?'Elegir área de personalización':'Choose customization area'})
+   await areas.getByRole('button',{name:lang==='es'?/^Página web/:/^Website/}).click()
+   const launch=work.getByRole('button',{name:lang==='es'?'Abrir editor de página':'Open website editor',exact:true})
+   await launch.evaluate(button=>button.scrollIntoView({block:'start',behavior:'instant'}))
+   await launch.click()
+   const heading=page.locator('.g-pagehead').getByText(lang==='es'?'Rediseñar página':'Redesign website',{exact:true})
+   await heading.waitFor()
+   assert(await heading.evaluate(el=>el.getBoundingClientRect().top>=0 && el.getBoundingClientRect().bottom<=innerHeight),'The editor opens with the heading in view')
+   const selected=nav.locator('[aria-current="page"]')
+   assert.equal(await selected.count(),1)
+   assert.equal((await selected.innerText()).trim(),lang==='es'?'Editar página':'Edit website')
+  }
+  await openWebsiteEditor()
   const builder=work.getByRole('link',{name:lang==='es'?'Abrir Builder para rediseñar ↗':'Open Builder to redesign ↗',exact:true})
   assert.equal(await builder.getAttribute('href'),'/builder?edit=menu-fixture')
   await builder.click();await page.waitForURL('**/builder?edit=menu-fixture')
@@ -62,9 +85,10 @@ try {
   assert.equal(await page.locator('.wf-template-preview-frame').count(),1,'Redesign keeps the shared storefront preview')
   assert.equal(writes,1,'Opening the Builder cannot publish or change business settings')
   site={...site,servicePlan:{...site.servicePlan,subscriptionStatus:'inactive'}}
-  await page.goto('http://127.0.0.1:5240/client-admin');await page.locator('.gd-client-dashboard').waitFor();await setPortalLanguage(page,lang);await select(lang==='es'?'Personalización':'Personalization')
-  await work.locator('.wf-personalization-areas button').filter({hasText:lang==='es'?'Página web':'Website'}).click()
-  await work.getByRole('button',{name:lang==='es'?'Abrir editor de página':'Open website editor',exact:true}).click()
+  await page.goto('http://127.0.0.1:5240/client-admin')
+  await page.locator('.gd-client-dashboard').waitFor()
+  await setPortalLanguage(page,lang)
+  await openWebsiteEditor()
   await work.getByText(lang==='es'?'Activa tu suscripción para rediseñar la página.':'Activate your subscription to redesign the website.',{exact:true}).waitFor()
   assert.equal(await work.locator('a[href^="/builder?edit="]').count(),0,'Inactive accounts retain the existing redesign plan gate')
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))

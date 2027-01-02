@@ -17,7 +17,7 @@ function page(pathname,hour,minute=0,values=new Map()){
     at:(day,h,m=0)=>{time=new Date(2026,11,day,h,m)}}
 }
 test('local first paint and live changes across both boundaries',()=>{
-  for(const path of ['/','/cuenta/','/negocios/demo']){
+  for(const path of ['/','/cuenta/','/negocios/demo','/pagar','/pay/demo/token','/track/token']){
     const p=page(path,5,59)
     assert.equal(p.initial,'dark')
     for(const [h,m,expected] of [[6,0,'light'],[18,59,'light'],[19,0,'dark'],[23,59,'dark']]){

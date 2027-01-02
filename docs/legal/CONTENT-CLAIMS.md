@@ -27,7 +27,7 @@ This is a technical intake/review procedure, not a statement of DMCA safe-harbor
 - Admin review is available in platform Resources; owners have a tenant-scoped case console under business Settings. Both reuse authenticated APIs; owner details exclude claimant contacts and staff-only deliberations. Review/counter submissions include expectedRevision and stale requests fail409; ETag protection is mandatory. Public intake has a separate five/minute/IP budget, while authenticated case operations use60/minute/IP. Automatic delivery remains unimplemented; no tokens should be copied into external tools.
 - Identity/address verification and legal merits remain human review. The form is not a representation that a registered agent already exists.
 - No scheduled automated takedown, restoration or account termination occurs. This prevents abusive notices from immediately removing legitimate material, but requires a staffed monitored process before public launch.
-- Current records follow deploy-scoped preview storage; case records do not automatically migrate across preview deployments. Do not accept real legal claims on an ephemeral preview as the official live channel.
+- Current records follow preview storage, which belongs to one pull request and never moves to production. Do not accept real legal claims on a preview as the official live channel.
 
 Tests: `node --test netlify/lib/content-claims.test.mjs` verifies validation, no unauthenticated read, tenant isolation, summary redaction, declarations, safe origin and audit/counter behavior using isolated fixtures. No real claim, email or takedown was created.
 

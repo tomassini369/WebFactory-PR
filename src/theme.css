@@ -54,13 +54,6 @@ html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-checkout-placehold
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] :is(.ca-login,.ca-panel,.wfa-login,.wfa-provision,.wf-builder-app) :is(input,textarea)::placeholder{color:#A9B7C9;opacity:1}
 
 /* Public payment links are platform surfaces, including their language controls and inputs. */
-html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-pay-page{background:var(--wf-theme-dark-bg);color:var(--wf-theme-dark-text)}
-html[data-wf-platform-theme="true"][data-wf-theme="dark"] :is(.wf-pay-card,.wf-pay-amount){background:var(--wf-theme-dark-surface);color:var(--wf-theme-dark-text);border-color:var(--wf-theme-dark-line)}
-html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-pay-card :is(h1,label){color:var(--wf-theme-dark-text)}
-html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-pay-card>p{color:#B8C5D7}
-html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-pay-card input{background:#111B2D;color:#F7FAFF;border-color:#2B3C58}
-html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-pay-card .portal-language button{background:#111B2D;color:#B8C5D7;border-color:#385071}
-html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-pay-card .portal-language button.active{background:#F7FAFF;color:#0B1529;border-color:#F7FAFF}
 
 .ca-v3-table article.ca-integration-stripe{display:block}
 .ca-stripe-connection{width:100%;min-width:0}
@@ -75,8 +68,6 @@ html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-pay-card .portal-l
 .ca-ath-configuration .ca-ath-show input{width:20px;min-height:20px;margin:0}
 .ca-ath-configuration a{color:#2260c4}
 html[data-wf-theme="dark"] .ca-ath-configuration a{color:#8ab8ff}
-.wf-pay-card select{width:100%;padding:14px;border:1px solid #b5c6df;border-radius:12px;background:#fff;color:#0b1529;font:inherit}
-html[data-wf-theme="dark"] .wf-pay-card select{background:#121c2e;color:#f7faff;border-color:#334762}
 .ca-dashboard .ca-sidebar .ca-business-id{background:#121C2E;color:#F7FAFF}
 .ca-dashboard .ca-sidebar .ca-business-id strong{color:#F7FAFF}
 .ca-dashboard .ca-sidebar .ca-business-id span{color:#B8C5D7}
@@ -239,6 +230,7 @@ html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-template-grid arti
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-color-preferences,
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-color-preferences button,
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-style-grid>button,
+html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-page-looks button,
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-field input,
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-field select,
 html[data-wf-platform-theme="true"][data-wf-theme="dark"] .wf-field textarea,

@@ -1,12 +1,13 @@
 import {admin} from '@netlify/identity';
-import {assertSameOrigin,requirePlatformAdmin,isPlatformAdmin} from '../lib/client-auth.mjs';
+import {assertSameOrigin,requirePlatformStaff,isPlatformAdmin} from '../lib/client-auth.mjs';
+import {recordPlatformAction,staffMember} from '../lib/platform-staff.mjs';
 import {getClientSite,normalizeEmail} from '../lib/client-store.mjs';
 import {authHeaders,authJson,readAuthPayload} from '../lib/auth-gateway.mjs';
 import {mfaStore,assertRecentSecondFactor} from '../lib/mfa-security.mjs';
 import {resetClientAuthenticator,validateResetRequest} from '../lib/admin-authenticator-reset.mjs';
 import {emailConfigured,sendEmail} from '../lib/email.mjs';
 const fail=(message,status)=>Object.assign(Error(message),{status});
-export function createAdminResetHandler({authorize=requirePlatformAdmin,getSite=getClientSite,listUsers=options=>admin.listUsers(options),securityStore=mfaStore,recent=assertRecentSecondFactor,configured=emailConfigured,notify=sendEmail}={}){return async(req,context)=>{
+export function createAdminResetHandler({authorize=()=>requirePlatformStaff('support'),isStaff=staffMember,getSite=getClientSite,listUsers=options=>admin.listUsers(options),securityStore=mfaStore,recent=assertRecentSecondFactor,configured=emailConfigured,notify=sendEmail}={}){return async(req,context)=>{
  if(req.method!=='POST')return new Response(null,{status:405,headers:{...authHeaders,Allow:'POST'}});
  try{
   assertSameOrigin(req);if(new URL(req.url).protocol!=='https:')throw fail('Secure origin required.',403);const actor=await authorize();const store=securityStore();await recent(actor,context,store);
@@ -23,7 +24,11 @@ export function createAdminResetHandler({authorize=requirePlatformAdmin,getSite=
    target=users.find(user=>normalizeEmail(user.email)===email);if(target||users.length<100)break;
   }
   if(!target||isPlatformAdmin(target))throw fail('Client identity unavailable or protected.',404);
-  return authJson(await resetClientAuthenticator({actor,target,siteId:site.siteId,context,store,payload,notify}));
+  // Support helps clients. Only the owner may touch a teammate's second factor.
+  if(!isPlatformAdmin(actor)&&await isStaff(target))throw fail('Client identity unavailable or protected.',404);
+  const result=await resetClientAuthenticator({actor,target,siteId:site.siteId,context,store,payload,notify});
+  await recordPlatformAction(actor,'account.reset_authenticator',`${site.business?.name||site.slug||site.siteId} · ${email}`);
+  return authJson(result);
  }catch(error){const status=[400,401,403,404,409,413,415,429,503].includes(error.status)?error.status:503;return authJson({ok:false,message:status===503?'Security service unavailable. Check audit before retrying.':error.message||'Request rejected.'},status)}
 };}
 export default createAdminResetHandler();

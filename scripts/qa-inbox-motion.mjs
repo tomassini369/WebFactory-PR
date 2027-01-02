@@ -20,7 +20,7 @@ try {
    const h=React.createElement
    function Test(){
      const [pinned,set]=useState([])
-     return h('section',{id:'mensajes',className:'wf-private-chat wf-inbox'},
+     return h('section',{id:'mensajes',className:'wf-private-chat wf-inbox',style:{height:'100vh'}},
        h(HoldClear,{es:true,clear:held=>document.title=held?'held':'tap'}),
        h(Inbox,{threads,pinned,es:true,loaded:true,recipients:[],open:()=>document.title='opened',
          togglePin:id=>set(p=>p.includes(id)?p.filter(k=>k!==id):[...p,id])}))

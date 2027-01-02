@@ -87,7 +87,7 @@ def run(args):
        try:
         for query in ['checkout=success','checkout=cancelled']:
          visit('/pay/synthetic/public-token?'+query)
-         expect(page.get_by_role('heading',name='Estado del pago sin verificar' if es else 'Payment status unverified',exact=True)).to_be_visible()
+         expect(page.get_by_role('heading',name='No pudimos confirmar tu pago' if es else 'We could not confirm your payment',exact=True)).to_be_visible()
          assert page.get_by_role('heading',name='Pago recibido' if es else 'Payment received',exact=True).count()==0
          assert 'No charge was completed' not in page.inner_text('body');fits()
         for status in ['paid','pending','refunded']:
@@ -101,7 +101,7 @@ def run(args):
         assert len(state['checkouts'])==1;expect(page.locator('input[type=email]')).to_be_disabled()
         page.locator('form button').click();expect(page.locator('form button')).to_be_enabled();assert len(state['checkouts'])==2;assert state['checkouts'][0]==state['checkouts'][1];assert re.fullmatch('[a-f0-9]{64}',state['checkouts'][0]['key'])
         state['redesign_error']=True;visit('/builder?edit=tenant-a');expect(page.get_by_role('alert').filter(has_text='Synthetic business outage')).to_be_visible();state['redesign_error']=False;page.get_by_role('button',name='Reintentar' if es else 'Retry',exact=True).focus();page.keyboard.press('Enter');expect(page.locator('.wf-builder-app')).to_be_visible();fits()
-        state['directory_error']=True;visit('/cuenta');expect(page.get_by_role('button',name='Reintentar directorio' if es else 'Retry directory')).to_be_visible();expect(page.get_by_role('link',name='Editar perfil' if es else 'Edit profile',exact=True)).to_be_visible();state['directory_error']=False;page.get_by_role('button',name='Reintentar directorio' if es else 'Retry directory').click();expect(page.get_by_role('button',name='Reintentar directorio' if es else 'Retry directory')).to_have_count(0);page.get_by_role('link',name='Editar perfil' if es else 'Edit profile',exact=True).click();expect(page.locator('#perfil')).to_be_visible();fits()
+        state['directory_error']=True;visit('/cuenta');expect(page.get_by_role('button',name='Reintentar directorio' if es else 'Retry directory')).to_be_visible();expect(page.get_by_role('link',name='Editar cuenta' if es else 'Edit account',exact=True).first).to_be_visible();state['directory_error']=False;page.get_by_role('button',name='Reintentar directorio' if es else 'Retry directory').click();expect(page.get_by_role('button',name='Reintentar directorio' if es else 'Retry directory')).to_have_count(0);page.get_by_role('link',name='Editar cuenta' if es else 'Edit account',exact=True).first.click();expect(page.locator('#perfil')).to_be_visible();fits()
         state['hold_a']=True
         # The intentionally held request prevents networkidle; wait for the mounted workspace instead.
         page.goto(args.base+'/client-admin',wait_until='domcontentloaded');page.locator('.gd-client-dashboard').wait_for();page.wait_for_function('document.querySelector(".ca-site-switcher select")!==null')

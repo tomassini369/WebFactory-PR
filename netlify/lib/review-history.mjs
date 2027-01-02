@@ -1,6 +1,7 @@
 // Existing transactions predate the per-customer index. Resume from a durable
 // cursor and only write lookup pointers, leaving commerce records untouched.
 import {indexReviewExperience} from './review-experiences.mjs';
+import {indexCustomerActivity} from './customer-activity-index.mjs';
 async function keysAfter(store,prefix,after,limit){
   const keys=[];
   for await(const page of store.list({prefix,paginate:true})){
@@ -8,8 +9,10 @@ async function keysAfter(store,prefix,after,limit){
   }
   return keys.sort().slice(0,limit);
 }
-export async function indexReviewHistory(sites,commerce,events,{limit=40,clock=Date.now}={}){
-  const key='maintenance/review-history-v1.json';
+export const indexReviewHistory=(sites,commerce,events,options)=>indexHistory('review-history-v1',indexReviewExperience,sites,commerce,events,options);
+export const indexActivityHistory=(sites,commerce,events,options)=>indexHistory('customer-activity-v1',indexCustomerActivity,sites,commerce,events,options);
+async function indexHistory(name,index,sites,commerce,events,{limit=40,clock=Date.now}={}){
+  const key='maintenance/'+name+'.json';
   const saved=await events.getWithMetadata(key,{type:'json'});
   const state={site:'',kind:'order',after:'',...saved?.data};
   if(state.done)return;
@@ -20,7 +23,7 @@ export async function indexReviewHistory(sites,commerce,events,{limit=40,clock=D
     const keys=siteId?await keysAfter(commerce,siteId+'/'+state.kind+'s/',state.after,limit):[];
     for(const k of keys){
       const record=await commerce.get(k,{type:'json'});
-      await indexReviewExperience(commerce,k,record);
+      await index(commerce,k,record);
       state.after=k;
       if(clock()-start>6000)break;
     }

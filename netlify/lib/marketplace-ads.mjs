@@ -1,4 +1,4 @@
-import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
+import {placePoint,pointMapsUrl,safeMapsUrl} from '../../shared/public-business-point.mjs';
 import {publicClientSite} from './client-store.mjs';
 import crypto from 'node:crypto';
 import {clientCommerceStore,getClientSiteBySlug} from './client-store.mjs';
@@ -37,15 +37,15 @@ export function discardablePlacement(row){
 }
 export function publicAdLocations(row){
  if(row.kind!=='external'||!row.publicLocation||typeof row.publicLocation!=='object')return [];
- const address=typeof row.publicLocation.address==='string'?row.publicLocation.address.trim().slice(0,350):'',point=publicBusinessPoint(row.publicLocation.mapsUrl);
- if(!address&&!point)return [];
- return [{name:row.brand,address,mapsUrl:point?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point.lat+','+point.lng):'',municipalities:row.municipality?[row.municipality]:[],...(point?{point}:{})}];
+ const address=typeof row.publicLocation.address==='string'?row.publicLocation.address.trim().slice(0,350):'',point=placePoint(row.publicLocation),mapsUrl=safeMapsUrl(row.publicLocation.mapsUrl);
+ if(!address&&!point&&!mapsUrl)return [];
+ return [{name:row.brand,address,mapsUrl:pointMapsUrl(point)||mapsUrl,municipalities:row.municipality?[row.municipality]:[],...(point?{point}:{})}];
 }
 export async function publicAds(store=clientCommerceStore(),getSite=getClientSiteBySlug,now=Date.now(),all=false){
- const rows=await adRows(store),ads=[];for(const row of rows){if(!activePlacement(row,now))continue;if(row.kind==="external"){ads.push({locations:publicAdLocations(row),advertiserKey:crypto.createHash("sha256").update(String(row.siteId||row.brand||row.id)).digest("hex"),media:mediaView(row),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,title:row.title,body:row.body,brand:row.brand,category:row.category,municipalities:row.municipality?[row.municipality]:[],sponsored:true,endsAt:row.endsAt});continue}const site=await getSite(row.slug);if(!discoverableSite(site)||site.siteId!==row.siteId)continue;const business=directoryEntry(site);
+ const rows=await adRows(store),ads=[];for(const row of rows){if(!activePlacement(row,now))continue;if(row.kind==="external"){ads.push({locations:publicAdLocations(row),advertiserKey:crypto.createHash("sha256").update(String(row.siteId||row.brand||row.id)).digest("hex"),media:mediaView(row),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,title:row.title,body:row.body,brand:row.brand,category:row.category,municipalities:row.municipality?[row.municipality]:[],sponsored:true,startsAt:row.paidAt,endsAt:row.endsAt});continue}const site=await getSite(row.slug);if(!discoverableSite(site)||site.siteId!==row.siteId)continue;const business=directoryEntry(site);
  const linkedItem=row.destination?.startsWith('/sites/')?new URLSearchParams(row.destination.split('?')[1]).get('item'):null;
  const item=linkedItem&&publicClientSite(site).catalog.find(i=>i.id===linkedItem);
- ads.push({...(item?{catalogItem:{id:item.id,type:item.type,price:item.price}}:{}),keywords:item?[item.name,item.nameEs,item.nameEn].join(' '):'',media:mediaView(row),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,title:row.title,body:row.body,sponsored:true,endsAt:row.endsAt,business})}if(all||!ads.length)return ads;const offset=Math.floor(now/60000)%ads.length;return [...ads.slice(offset),...ads.slice(0,offset)].slice(0,3)
+ ads.push({...(item?{catalogItem:{id:item.id,type:item.type,price:item.price}}:{}),keywords:item?[item.name,item.nameEs,item.nameEn].join(' '):'',media:mediaView(row),destination:row.destination||null,cta:row.cta,promotion:row.promotion||null,id:row.id,title:row.title,body:row.body,sponsored:true,startsAt:row.paidAt,endsAt:row.endsAt,business})}if(all||!ads.length)return ads;const offset=Math.floor(now/60000)%ads.length;return [...ads.slice(offset),...ads.slice(0,offset)].slice(0,3)
 }
 export async function adCheckout({store,row,stripe,origin,clock=Date.now}){
  // Persist exact request parameters before Stripe. Recovery reuses the same key/parameters.

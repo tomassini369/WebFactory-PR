@@ -5,18 +5,18 @@ import WebFactoryIntro from './loader/WebFactoryIntro'
 import {PortalDestination} from './PortalChatgptAuthorization'
 import MarketplaceSkeleton from './MarketplaceSkeleton'
 import MarketplaceHeader from './MarketplaceHeader'
+import PlatformHeader from './PlatformHeader'
+import ReturnToPage from './ReturnToPage'
+import {LogIn} from 'lucide-react'
 import RouteErrorBoundary from './RouteErrorBoundary'
 import ConsumerAccessLoading from './ConsumerAccessLoading'
 import PortalLoadingCard from './PortalLoadingCard'
 import {usePortalLanguage} from './portal-language'
 import {updatePublicPageMetadata} from './public-page-metadata'
 import './public-route-loading.css'
-import PortalReturnHome from './PortalReturnHome'
-import MarketplaceReturn from './MarketplaceReturn'
-import PublicHeaderMenu from './PublicHeaderMenu'
 import {usePortalNavigation} from './portal-navigation'
 import { Suspense, lazy, useEffect, type ReactNode } from 'react'
-import { AdaptiveLogo, ThemeToggle } from './theme'
+const PayPage = lazy(() => import('./PayPage'))
 const HomePage = lazy(() => import('./HomePage'))
 const MarketplacePage = lazy(() => import('./MarketplacePage'))
 const ConsumerPage = lazy(() => import('./ConsumerPage'))
@@ -38,6 +38,7 @@ let displayPairing=''
 if(/^\/customer-display\/?$/.test(window.location.pathname)){displayPairing=new URLSearchParams(window.location.hash.slice(1)).get('pair')||'';if(window.location.hash)window.history.replaceState(window.history.state,'',window.location.pathname)}
 const ClientStorefront = lazy(() => import('./ClientStorefront'))
 const WebFactoryAdminPage = lazy(() => import('./WebFactoryAdminPage'))
+const NotFoundPage = lazy(() => import('./NotFoundPage'))
 const PasswordRecoveryPage = lazy(() => import('./PasswordRecoveryPage'))
 const LegalPage = lazy(() => import('./LegalPage'))
 const PaymentLinkPage = lazy(() => import('./PaymentLinkPage'))
@@ -67,7 +68,7 @@ function App(){
     if(!/^\/(?:sites|templates)\/[^/]+\/?$/.test(pathname))document.documentElement.lang=lang
   },[lang,pathname])
   useEffect(()=>{
-    if(/^\/templates\/?$/.test(pathname))document.title='WebFactory PR | Plataforma de comercio y reservas'
+    if(/^\/templates\/?$/.test(pathname))document.title=lang==='es'?'WebFactory PR | Plantillas profesionales':'WebFactory PR | Professional templates'
     updatePublicPageMetadata(pathname,lang)
   },[lang,pathname])
 
@@ -87,8 +88,9 @@ function App(){
   const refundRoute = /^\/refund-policy\/?$/.test(pathname)
 
   if (/^\/kiosk-receipt\/?$/.test(pathname)) return <RouteView><KioskMobileReceipt lang={lang} setLang={setLang}/></RouteView>
-  if (/^\/kiosk\/?$/.test(pathname)) return <RouteView><Kiosk lang={lang} setLang={setLang} pairing={kioskPairing}/></RouteView>
-  if (/^\/customer-display\/?$/.test(pathname)) return <RouteView><CustomerDisplay lang={lang} setLang={setLang} pairing={displayPairing}/></RouteView>
+  if (/^\/pagar\/?$/.test(pathname)) return <RouteView><PayPage lang={lang} setLang={setLang}/></RouteView>
+  if (/^\/kiosk\/?$/.test(pathname)) return <RouteView><Kiosk allowFullscreen lang={lang} setLang={setLang} pairing={kioskPairing}/></RouteView>
+  if (/^\/customer-display\/?$/.test(pathname)) return <RouteView><CustomerDisplay allowFullscreen lang={lang} setLang={setLang} pairing={displayPairing}/></RouteView>
   if (GlissePreview && /^\/glisse-preview\/?$/.test(pathname)) return <RouteView><GlissePreview/></RouteView>
   if (ShadcnPreview && /^\/shadcn-preview\/?$/.test(pathname)) return <RouteView><ShadcnPreview/></RouteView>
   if (TemplateParityReview && /^\/template-parity-preview\/?$/.test(pathname)) return <RouteView><TemplateParityReview/></RouteView>
@@ -107,14 +109,20 @@ function App(){
   if (clientAdminRoute) return <RouteView portal><MfaGate><ClientAdminPage /></MfaGate></RouteView>
   if (clientSiteMatch) return <RouteView><ClientStorefront slug={decodeURIComponent(clientSiteMatch[1])} /></RouteView>
   if (paymentLinkMatch) return <RouteView><PaymentLinkPage slug={decodeURIComponent(paymentLinkMatch[1])} token={decodeURIComponent(paymentLinkMatch[2])} /></RouteView>
-  if (trackingMatch) return <RouteView><OrderTrackingPage token={decodeURIComponent(trackingMatch[1])} /></RouteView>
+  if (trackingMatch) return <RouteView><OrderTrackingPage token={decodeURIComponent(trackingMatch[1])} lang={lang} setLang={setLang} /></RouteView>
   if (templateMatch) return <RouteView><TemplatePreview slug={templateMatch[1]} /></RouteView>
-  if (templatesRoute) return <><header className="header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a><div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><PortalReturnHome lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div></header><RouteView><TemplatesPage lang={lang}/></RouteView></>
-  if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}><header className="header wf-creation-header"><a href="/" className="logo"><AdaptiveLogo alt="WebFactory PR"/></a>{builderEditSiteId?<div className="header-actions"><a className="btn secondary desktop-cta" href="/client-admin">Log In</a><MarketplaceReturn lang={lang}/><div className="langs"><button className={lang==='en'?'active':''} onClick={()=>setLang('en')}>EN</button><button className={lang==='es'?'active':''} onClick={()=>setLang('es')}>ES</button><ThemeToggle/></div></div>:<div className="header-actions"><PublicHeaderMenu lang={lang} setLang={setLang} preferencesInMenu><a href="/" aria-label={lang==='es'?'Volver al Marketplace':'Return to Marketplace'}>Marketplace</a><a href="/client-admin">{lang==='es'?'Iniciar sesión':'Log In'}</a></PublicHeaderMenu></div>}</header><main className="standalone-builder">{builderEditSiteId?<section className="section white builder"><div className="shell"><RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView></div></section>:<RouteView><WebFactoryBuilder lang={lang}/></RouteView>}</main></div>
+  if (templatesRoute) return <><PlatformHeader lang={lang} setLang={setLang} brandHref="/crear"><ReturnToPage lang={lang} href="/crear"/><a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</a></PlatformHeader><RouteView><TemplatesPage lang={lang}/></RouteView></>
+  if (builderRoute) return <div className={builderEditSiteId?undefined:"factory-creation-route"}>
+    <PlatformHeader lang={lang} setLang={setLang} className="wf-creation-header" brandHref="/crear">
+      <ReturnToPage lang={lang} href={builderEditSiteId?'/client-admin':new URLSearchParams(window.location.search).has('template')?'/templates':'/crear'}/>
+      {!builderEditSiteId&&<a href="/client-admin"><LogIn size={18} aria-hidden="true"/>{lang==='es'?'Iniciar sesión':'Log In'}</a>}
+    </PlatformHeader>
+    <main className="standalone-builder">{builderEditSiteId?<section className="section white builder"><div className="shell"><RouteView><SiteRedesignBuilder lang={lang} siteId={builderEditSiteId}/></RouteView></div></section>:<RouteView><WebFactoryBuilder lang={lang}/></RouteView>}</main>
+  </div>
 
   if(/^\/crear\/?$/.test(pathname))return <RouteView><HomePage lang={lang} setLang={setLang}/></RouteView>
 
-  if(pathname!=='/')return <main className="cs-state"><h1>404 · {lang==='es'?'Página no encontrada':'Page not found'}</h1><p>{lang==='es'?'El enlace no existe o cambió.':'This link does not exist or has changed.'}</p><a className="btn" href="/">{lang==='es'?'Volver a WebFactory PR':'Return to WebFactory PR'}</a></main>
+  if(pathname!=='/')return <RouteView><NotFoundPage/></RouteView>
   return <WebFactoryIntro lang={lang}>{onReady=>(
     <RouteView marketplace><MarketplacePage lang={lang} setLang={setLang} onReady={onReady}/></RouteView>
   )}</WebFactoryIntro>

@@ -90,7 +90,7 @@ Never commit credentials or secret values.
 ## Security rules
 
 - Server-authoritative prices, taxes and entitlement.
-- Signed Stripe webhooks are authoritative for payment state.
+- Signed Stripe webhooks are authoritative for payment state. While a buyer or cashier waits, the server also asks Stripe directly and settles the sale with the same checks, so a late or missing webhook does not leave it pending.
 - Tenant authorization is validated server-side.
 - Connected-account ownership is checked on privileged payment operations.
 - Google OAuth tokens are encrypted at rest.

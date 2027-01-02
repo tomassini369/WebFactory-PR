@@ -10,3 +10,4 @@ export function publicContact(raw){
  return result;
 }
 export default req=>{if(req.method!=='GET')return new Response(null,{status:405,headers:{...headers,Allow:'GET'}});const contact=publicContact(globalThis.Netlify?.env?.get('WF_DMCA_PUBLIC_CONTACT_JSON'));return Response.json(contact?{ok:true,contact}:{ok:false},{status:contact?200:503,headers})};
+export const config={rateLimit:{windowLimit:30,windowSize:60,aggregateBy:['ip']}};

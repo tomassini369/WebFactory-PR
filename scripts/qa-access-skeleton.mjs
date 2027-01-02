@@ -25,7 +25,7 @@ try{
    window.flashes=[]
    function frame(){
     if(location.hash==='#mi-perfil'){
-     for(const el of document.querySelectorAll('.mk-auth-card,.mk-account-aside,.mk-login,.mk-phone-account,.wf-login-form')){
+     for(const el of document.querySelectorAll('.mk-auth-card,.mac-pending,.mk-login,.mk-phone-account,.wf-login-form')){
       if(el.getBoundingClientRect().width&&getComputedStyle(el).visibility==='visible'&&!el.href?.endsWith('#mi-perfil'))window.flashes.push(el.className)
      }
     }
@@ -48,14 +48,16 @@ try{
   })
   try{
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'})
-   const link=page.locator('.mk-header a[href="/cuenta#mi-perfil"]:visible').first()
+   // The bottom bar on a phone, the menu on a computer.
+   if(width>767)await page.locator('.wf-public-menu > button').click()
+   const link=page.locator('a[href="/cuenta#mi-perfil"]:visible').first()
    await link.waitFor()
    checking=true
    await link.click()
    const skeleton=page.locator('.wf-profile-skeleton')
    await skeleton.waitFor()
    const check=async()=>{
-    assert.equal(await page.locator('.mk-auth-card,.mk-account-aside').count(),0)
+    assert.equal(await page.locator('.mk-auth-card,.mac-pending').count(),0)
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)
     const animation=await skeleton.locator('.wf-cover-placeholder').evaluate(e=>getComputedStyle(e).animationName)
     assert.equal(animation,reduced?'none':'wf-access-pulse')

@@ -1,4 +1,10 @@
+import {orderTable} from '../../shared/tables.mjs';
+import {hasRepeatedLine,pricedLine,unitsOf} from '../../shared/modifiers.mjs';
 import {resolveStorefrontFulfillment} from '../../shared/storefront-fulfillment.mjs';
+import {bookingCharge} from '../../shared/booking-charge.mjs';
+import {quoteSaleDiscount} from '../lib/sale-discount.mjs';
+import {assertPointsProof} from '../lib/points-proof.mjs';
+import {endUnfinishedCheckout} from '../lib/unfinished-checkout.mjs';
 import {manualSplit, qrSplit} from '../lib/manual-split.mjs';
 import {audienceDay,linkedVisit} from '../lib/marketplace-audience.mjs';
 import {teamBookingId} from '../../shared/team-booking.mjs';
@@ -11,6 +17,7 @@ import { createCheckoutAttemptHandler } from '../lib/checkout-attempt.mjs';
 import { issueBuyerReceiptAccess } from '../lib/buyer-receipt-access.mjs';
 import { availableInventory } from '../lib/inventory-availability.mjs';
 import { createInPersonOrder } from '../lib/in-person-orders.mjs';
+import { buyerWritesLater, openPayLink } from '../lib/pay-link.mjs';
 import { createReservedStripeCheckout, stripeClient, checkoutParameters } from '../lib/reserved-stripe-checkout.mjs';
 import { syncBookingCalendar } from "../lib/booking-calendar.mjs";
 import { sendBookingConfirmationEmails } from "../lib/client-notifications.mjs";
@@ -41,35 +48,37 @@ function localizedText(item, lang, field) {
 
 function canonicalCart(site, requested, lang) {
   if (!Array.isArray(requested) || requested.length === 0 || requested.length > 20) throw Object.assign(new Error("Choose between 1 and 20 catalog items."), { status: 400 });
-  const ids = new Set();
+  if (hasRepeatedLine(requested)) throw Object.assign(new Error("Use unique catalog items and quantities between 1 and 20."), { status: 400 });
   for (const entry of requested) {
     const quantity = Number(entry.quantity ?? 1);
-    if (!entry.id || ids.has(entry.id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+    if (!entry.id || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       throw Object.assign(new Error("Use unique catalog items and quantities between 1 and 20."), { status: 400 });
     }
-    ids.add(entry.id);
   }
   return requested.map((entry) => {
     const item = (site.catalog || []).find((candidate) => candidate.id === entry.id && candidate.active !== false && !candidate.requiresAppointment);
     if (!item) throw Object.assign(new Error("A selected catalog item is unavailable."), { status: 409 });
     const quantity = Math.max(1, Math.min(20, Math.floor(Number(entry.quantity || 1))));
-    if (item.type==='product'&&item.trackInventory&&item.inventory!=null&&!item.allowBackorder&&quantity>Number(availableInventory(site,item))) {
+    if (item.type==='product'&&item.trackInventory&&item.inventory!=null&&!item.allowBackorder&&unitsOf(requested,item.id)>Number(availableInventory(site,item))) {
       throw Object.assign(new Error(`${localizedText(item, lang, "name")} does not have enough inventory.`), { status: 409 });
     }
-    return { id: item.id, name: localizedText(item, lang, "name"), description: localizedText(item, lang, "description"), quantity, unitAmount: catalogPriceCents(item.price) };
+    catalogPriceCents(item.price);
+    return { id: item.id, ...pricedLine(item, entry, lang), description: localizedText(item, lang, "description"), quantity };
   });
 }
 
 function appendLine(params, index, item) {
   params.set(`line_items[${index}][price_data][currency]`, "usd");
-  params.set(`line_items[${index}][price_data][product_data][name]`, item.name.slice(0, 250));
-  if (item.description) params.set(`line_items[${index}][price_data][product_data][description]`, item.description.slice(0, 450));
+  params.set(`line_items[${index}][price_data][product_data][name]`, (item.baseName || item.name).slice(0, 250));
+  const description = item.modifiers?.length ? item.modifiers.map((option) => option.name).join(", ") : item.description;
+  if (description) params.set(`line_items[${index}][price_data][product_data][description]`, description.slice(0, 450));
   params.set(`line_items[${index}][price_data][unit_amount]`, String(item.unitAmount));
   params.set(`line_items[${index}][quantity]`, String(item.quantity));
 }
 
 export async function performCheckout(req, { kiosk = false, kioskQr = false, balanceBooking = null, balanceAttempt = "", series = null } = {}) {
   if (req.method !== "POST") return Response.json({ ok: false, message: "Method not allowed." }, { status: 405 });
+  let giveBack;
   try {
     assertSameOrigin(req);
     const payload = await req.json();
@@ -85,7 +94,8 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       phone: cleanText(payload.customer?.phone, 80),
       reviewOptIn: payload.customer?.reviewOptIn === true,
     };
-    if (!customer.name || !validEmail(customer.email)) throw Object.assign(new Error("Customer name and a valid email are required."), { status: 400 });
+    const later = kiosk && kioskQr && !payload.booking && !balanceBooking && payload.paymentProvider === 'stripe' && buyerWritesLater(customer);
+    if (!later && (!customer.name || !validEmail(customer.email))) throw Object.assign(new Error("Customer name and a valid email are required."), { status: 400 });
 
     const lang = payload.lang === "es" ? "es" : "en";
     const transactionId = series?.transactionId || `txn_${crypto.randomUUID()}`;
@@ -100,10 +110,23 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       throw Object.assign(new Error("Choose an available location."), { status: 400 });
     }
     const selectedLocation = locations.find((location) => location.id === locationId);
-    let hold = null;
+    let hold = null, saleDiscount = null, discountSale;
     let fulfillment;
+    const tableNumber = payload.booking || balanceBooking ? undefined : orderTable(site, payload.tableNumber);
     let items;
     let kind;
+    const pointsAsked = payload.points !== undefined && payload.points !== 0, couponAsked = payload.couponCode !== undefined && payload.couponCode !== '';
+    const checkDiscount = async (subtotal, channel) => {
+      if (!couponAsked && !pointsAsked) return;
+      // The kiosk proved the email before freezing its sale; anyone else proves it here.
+      if (pointsAsked && !kiosk) await assertPointsProof(clientCommerceStore(), site, customer.email, payload.pointsToken);
+      if (!kiosk) await endUnfinishedCheckout(site, { previousTransactionId: payload.previousTransactionId, couponCode: payload.couponCode, points: pointsAsked, email: customer.email }, req.url);
+      discountSale = { subtotal, customer, transactionId, channel };
+      saleDiscount = await quoteSaleDiscount(clientCommerceStore(), site, { ...(couponAsked ? { couponCode: payload.couponCode, couponCents: payload.couponCents } : {}), ...(pointsAsked ? { points: payload.points, pointsCents: payload.pointsCents } : {}) }, discountSale);
+    };
+    const belowMinimum = cents => cents < (payload.paymentProvider === 'ath_movil' ? 100 : 50);
+    const tooLow = () => Object.assign(new Error('With this discount the total is below the minimum for this payment method. / Con este descuento el total queda por debajo del mínimo de este método de pago.'), { status: 400 });
+    if ((couponAsked || pointsAsked) && (balanceBooking || series || payload.booking && (basic || pointsAsked))) throw Object.assign(new Error('This discount does not work here. / Este descuento no funciona aquí.'), { status: 400 });
     let balanceTaxCents=0;
     if (balanceBooking) {
       if (!kiosk || balanceBooking.siteId !== site.siteId || balanceBooking.locationId !== locationId || balanceBooking.status !== "confirmed") throw Object.assign(new Error("Booking unavailable."),{status:409});
@@ -119,23 +142,29 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       const service = (site.catalog || []).find((item) => item.id === payload.booking.serviceId && item.type === "service" && item.requiresAppointment && item.active !== false);
       if (!service) throw Object.assign(new Error("The selected service is unavailable."), { status: 409 });
       const fullAmount = basic ? 0 : catalogPriceCents(service.price);
+      // Checked before taking the time slot, so a refused coupon never blocks it.
+      await checkDiscount(fullAmount, 'booking');
+      const unitAmount = bookingCharge(site.paymentRules, fullAmount, saleDiscount?.cents).now;
+      if (saleDiscount && site.paymentRules?.bookingPayment !== 'in_person' && belowMinimum(unitAmount)) throw tooLow();
       hold = await reserveBookingSlot(site, { ...payload.booking, locationId });
+      if (saleDiscount) giveBack = () => clientCommerceStore().delete(commerceKey(site.siteId, 'holds', hold.holdId));
       const bookingName = hold.employeeId===teamBookingId ? site.business?.name || (lang==="es"?"Equipo":"Team") : site.employees.find(member => member.id === hold.employeeId)?.name || "";
-      const unitAmount = site.paymentRules?.bookingPayment === "deposit"
-        ? Math.round(fullAmount * Number(site.paymentRules?.bookingDepositPercent || 25) / 100)
-        : fullAmount;
       const serviceName = localizedText(service, lang, "name");
-      items = [{ id: service.id, name: site.paymentRules?.bookingPayment === "deposit" ? `${lang === "es" ? "Depósito" : "Deposit"} — ${serviceName}` : serviceName, description: `${bookingName} · ${new Date(hold.start).toLocaleString(lang === "es" ? "es-PR" : "en-US", { timeZone: site.settings?.timezone || "America/Puerto_Rico" })}`, quantity: 1, unitAmount }];
+      items = [{ id: service.id, name: site.paymentRules?.bookingPayment === "deposit" ? `${lang === "es" ? "Depósito" : "Deposit"} — ${serviceName}` : serviceName, description: `${bookingName} · ${new Date(hold.start).toLocaleString(lang === "es" ? "es-PR" : "en-US", { timeZone: site.settings?.timezone || "America/Puerto_Rico" })}${saleDiscount ? ` · ${lang === "es" ? "Cupón" : "Coupon"} ${saleDiscount.record.couponCode} (−$${(saleDiscount.cents / 100).toFixed(2)})` : ""}`, quantity: 1, unitAmount }];
     } else {
       kind = "order";
       items = canonicalCart(site, payload.items, lang);
     }
 
-    if(kind==='order')fulfillment=resolveStorefrontFulfillment(site,{kind,kiosk,requested:payload.fulfillment,locationId,productsOnly:items.every(item=>site.catalog?.find(row=>row.id===item.id)?.type==='product')});
+    // An order for a table is carried there: no pickup, shipping or delivery.
+    if(kind==='order'&&!tableNumber)fulfillment=resolveStorefrontFulfillment(site,{kind,kiosk,requested:payload.fulfillment,locationId,productsOnly:items.every(item=>site.catalog?.find(row=>row.id===item.id)?.type==='product')});
     const inPerson = balanceBooking ? false : kind === "booking"
       ? site.paymentRules?.bookingPayment === "in_person"
       : kiosk ? payload.paymentProvider === 'in_person' : site.paymentRules?.productPayment === "in_person";
     const subtotal = items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0);
+    if (kind === 'order' && !balanceBooking) await checkDiscount(subtotal, kiosk ? 'kiosk' : 'online');
+    // A booking line already carries its discounted price; an order keeps its lines and shows the discount apart.
+    const orderDiscount = kind === 'order' ? saleDiscount : null, discountedBase = subtotal - (orderDiscount?.cents || 0);
     let taxCents = 0;
     if (balanceBooking) {
       taxCents=balanceTaxCents;
@@ -143,7 +172,7 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       for (const item of items) {
         const catalogItem = (site.catalog || []).find((entry) => entry.id === item.id);
         const line = calculateTax({
-          amountCents: item.unitAmount * item.quantity,
+          amountCents: orderDiscount ? Math.round(discountedBase * (item.unitAmount * item.quantity / subtotal)) : item.unitAmount * item.quantity,
           taxable: catalogItem ? catalogItem.taxable !== false : site.taxConfig?.defaultTaxable !== false,
           taxRateOverride: catalogItem?.taxRateOverride ?? null,
           config: site.taxConfig || {},
@@ -164,14 +193,14 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     let bookingTotalCents,bookingTaxCents;
     if(kind==="booking"){
       const service=site.catalog.find(x=>x.id===hold.serviceId);
-      const full=catalogPriceCents(service.price);
+      const full=bookingCharge({},catalogPriceCents(service.price),saleDiscount?.cents).total;
       const bookingInvoice=calculateTax({amountCents:full,taxable:service.taxable!==false,taxRateOverride:service.taxRateOverride??null,config:site.taxConfig||{}});
       bookingTotalCents=bookingInvoice.totalCents;bookingTaxCents=bookingInvoice.taxCents;
     }
     const originVisit=!kiosk&&await linkedVisit(clientCommerceStore(),site.siteId,payload.marketplaceVisit).catch(()=>null);
     let record = {
       ...(originVisit?{marketplaceOrigin:{source:originVisit.source,promotion:originVisit.promotion}}:{}),
-      ...(fulfillment?{fulfillment}:{}),
+      ...(fulfillment?{fulfillment}:{}),...(tableNumber?{tableNumber}:{}),
       transactionId, siteId: site.siteId, kind, customer, items, locationId, locationName: selectedLocation?.name || "", holdId: hold?.holdId || "",
       ...(series?{seriesId:series.id,seriesOccurrence:series.occurrence}:{}),
       serviceId: balanceBooking?.serviceId || hold?.serviceId || "", employeeId: balanceBooking?.employeeId || hold?.employeeId || "", start: hold?.start || "", end: hold?.end || "",
@@ -179,12 +208,13 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       ...(kind==="booking"?{bookingTotalCents:basic?0:bookingTotalCents,bookingTaxCents:basic?0:bookingTaxCents}:{}),
       ...(balanceBooking?{source:"booking_balance",bookingTransactionId:balanceBooking.transactionId,bookingBalanceAttempt:balanceAttempt}:{}),
       channel: kiosk ? "kiosk" : "storefront", pricesIncludeTax: balanceBooking?Boolean(balanceBooking.pricesIncludeTax):Boolean(site.taxConfig?.pricesIncludeTax),
-      subtotal, tax: taxCents, amountTotal: subtotal + ((balanceBooking?balanceBooking.pricesIncludeTax:site.taxConfig?.pricesIncludeTax) ? 0 : taxCents), currency: "usd",
+      subtotal, ...(orderDiscount ? { discounts: orderDiscount.cents, ...orderDiscount.record } : saleDiscount ? { bookingDiscountCents: saleDiscount.cents, ...saleDiscount.record } : {}), tax: taxCents, amountTotal: discountedBase + ((balanceBooking?balanceBooking.pricesIncludeTax:site.taxConfig?.pricesIncludeTax) ? 0 : taxCents), currency: "usd",
       ...(kind === "booking" ? { language:lang, bookingCode:crypto.randomBytes(4).toString("hex").toUpperCase(), customerCalendarInviteRequested: site.settings?.sendGoogleCalendarInvites === true, confirmationEmailRequested: true, calendarToken: crypto.randomBytes(32).toString("base64url") } : {}),
       paymentStatus: basic ? "not_required" : inPerson ? "due" : "pending", status: inPerson ? (kind==='booking'&&!series&&site.settings?.bookingApproval==='manual'?'pending_approval':'confirmed') : "payment_pending",
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
 
+    if (saleDiscount && !inPerson && belowMinimum(record.amountTotal)) throw tooLow();
     if(originVisit){
       await clientCommerceStore().setJSON(site.siteId+'/marketplace-audience/'+audienceDay(Date.now())+'/checkout-'+transactionId,{kind:'checkout',transactionId},{onlyIfNew:true}).catch(()=>{});
     }
@@ -209,6 +239,14 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       record.trackingHash = trackingHash;
       await clientCommerceStore().setJSON(`tracking/${trackingHash}.json`, { siteId: site.siteId, transactionId });
     }
+    if (saleDiscount) {
+      const freeSlot = giveBack;
+      await saleDiscount.hold(discountSale);
+      giveBack = async () => {
+        await saleDiscount.drop(transactionId);
+        if (freeSlot && !await clientCommerceStore().get(commerceKey(site.siteId, 'transactions', transactionId), { type: 'json' }) && !await clientCommerceStore().get(commerceKey(site.siteId, 'bookings', transactionId), { type: 'json' })) await freeSlot();
+      };
+    }
     if (inPerson) {
       if(kind==='order'){
         if(kiosk)record.paymentMethod=payload.paymentMethod==='manual_ath'?'manual_ath':'cash';
@@ -219,6 +257,8 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
         return Response.json({ok:true,paymentRequired:false,transactionId,status:record.status,...(trackingToken?{trackingUrl:`${publicBaseUrl()}/track/${trackingToken}`}:{})},{headers:{'Cache-Control':'no-store'}});
       }
       await clientCommerceStore().setJSON(commerceKey(site.siteId,'bookings',transactionId),record);
+      // From here the saved appointment keeps the time, so cancelling it frees the time at once.
+      await clientCommerceStore().delete(commerceKey(site.siteId,'holds',hold.holdId)).catch(()=>{});
       if(record.status==='pending_approval'){
         await clientCommerceStore().setJSON(commerceKey(site.siteId,'transactions',transactionId),record);
         return Response.json({ok:true,paymentRequired:false,transactionId,status:record.status,manageUrl:bookingManageUrl(record)},{headers:{'Cache-Control':'no-store'}});
@@ -230,8 +270,8 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       return Response.json({ ok: true, calendarUrl:record.customerCalendarInviteRequested ? "" : bookingCalendarUrl(record), calendarInvitationStatus:record.customerCalendarInviteRequested ? (record.customerCalendarInviteStatus === "sent" ? "sent" : "pending") : "none", manageUrl:bookingManageUrl(record), paymentRequired: false, transactionId, status: record.status, calendarSyncStatus: record.calendarSyncStatus, ...(trackingToken ? { trackingUrl: `${publicBaseUrl()}/track/${trackingToken}` } : {}) });
     }
 
-    const receiptAccess = await issueBuyerReceiptAccess(site.siteId, transactionId);
-    record.buyerReceiptHash = receiptAccess.hash;
+    const receiptAccess = later ? { token: '' } : await issueBuyerReceiptAccess(site.siteId, transactionId);
+    if (receiptAccess.hash) record.buyerReceiptHash = receiptAccess.hash;
     const receiptReturn = `receipt=${encodeURIComponent(receiptAccess.token)}`;
     const returns = clientCheckoutReturn({ slug: site.slug, kiosk, kioskQr, requestUrl: req.url, receiptReturn, trackingToken });
     if(payload.paymentProvider === "ath_movil") {
@@ -262,13 +302,15 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
       Object.assign(record, qrSplit(payload,record.amountTotal));
       appendLine(params,0,{name:'WebFactory · QR',quantity:1,unitAmount:record.stripeCents});
     } else {
-      items.forEach((item, index) => appendLine(params, index, item));
-    if (taxCents > 0 && !record.pricesIncludeTax) appendLine(params, items.length, { name: "Puerto Rico IVU", description: "", unitAmount: taxCents, quantity: 1 });
+      // Stripe takes no negative lines: a discounted order goes as one line that names everything in it.
+      if (orderDiscount) appendLine(params, 0, { name: `${record.couponCode ? `${lang === 'es' ? 'Orden con cupón' : 'Order with coupon'} ${record.couponCode}` : lang === 'es' ? 'Orden con puntos' : 'Order with points'} (−$${(saleDiscount.cents / 100).toFixed(2)})`, description: items.map(item => `${item.quantity} × ${item.name}`).join(', '), unitAmount: discountedBase, quantity: 1 });
+      else items.forEach((item, index) => appendLine(params, index, item));
+    if (taxCents > 0 && !record.pricesIncludeTax) appendLine(params, orderDiscount ? 1 : items.length, { name: "Puerto Rico IVU", description: "", unitAmount: taxCents, quantity: 1 });
     }
 
     if(kind==='order'&&!balanceBooking){
       record.stripeAccountId=accountId;
-      const checkout=await createReservedStripeCheckout(site,record,params,{requestUrl:req.url});
+      const checkout=later?await openPayLink(site,record,params,{requestUrl:req.url}):await createReservedStripeCheckout(site,record,params,{requestUrl:req.url});
       return Response.json({ok:true,paymentRequired:true,checkoutUrl:checkout.checkoutUrl,transactionId},{headers:{'Cache-Control':'no-store'}});
     }
     if(balanceBooking){
@@ -301,6 +343,8 @@ export async function performCheckout(req, { kiosk = false, kioskQr = false, bal
     await clientCommerceStore().setJSON(commerceKey(site.siteId, "transactions", transactionId), record);
     return Response.json({ ok: true, paymentRequired: true, checkoutUrl: session.url, transactionId }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    // An hour without a sale also gives it back, so this never hides the real error.
+    await giveBack?.().catch(() => {});
     return errorResponse(error);
   }
 }

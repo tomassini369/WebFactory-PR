@@ -1,9 +1,10 @@
-import {useCallback,useLayoutEffect,useRef,useState} from 'react'
+import {useCallback,useId,useLayoutEffect,useRef,useState,type PointerEvent,type MouseEvent} from 'react'
 import {motion,useReducedMotion} from 'framer-motion'
 import {membershipIds,membershipPlans,membershipTrialDays,type MembershipId,type MembershipInterval} from '../shared/membership-plans.mjs'
 import './membership-plans.css'
 
 function TeamLogoIcon() {
+  const id=useId()
   return (
     <svg
       width="38"
@@ -15,19 +16,19 @@ function TeamLogoIcon() {
       aria-label="Team Plan Logo"
     >
       <defs>
-        <linearGradient id="logo-left-grad" x1="6" y1="5" x2="22" y2="25" gradientUnits="userSpaceOnUse">
+        <linearGradient id={`logo-left-grad-${id}`} x1="6" y1="5" x2="22" y2="25" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#688aff" />
           <stop offset="50%" stopColor="#4368f5" />
           <stop offset="100%" stopColor="#2c51e0" />
         </linearGradient>
 
-        <linearGradient id="logo-right-grad" x1="18" y1="5" x2="34" y2="25" gradientUnits="userSpaceOnUse">
+        <linearGradient id={`logo-right-grad-${id}`} x1="18" y1="5" x2="34" y2="25" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#4a6ef5" />
           <stop offset="60%" stopColor="#2f51de" />
           <stop offset="100%" stopColor="#1e3cb8" />
         </linearGradient>
 
-        <linearGradient id="fold-shadow" x1="17" y1="8" x2="23" y2="20" gradientUnits="userSpaceOnUse">
+        <linearGradient id={`fold-shadow-${id}`} x1="17" y1="8" x2="23" y2="20" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#10257e" stopOpacity="0.4" />
           <stop offset="100%" stopColor="#10257e" stopOpacity="0" />
         </linearGradient>
@@ -40,7 +41,7 @@ function TeamLogoIcon() {
         height="15"
         rx="4"
         transform="rotate(45 15 16)"
-        fill="url(#logo-left-grad)"
+        fill={`url(#logo-left-grad-${id})`}
       />
 
       <rect
@@ -50,12 +51,12 @@ function TeamLogoIcon() {
         height="15"
         rx="4"
         transform="rotate(45 27 16)"
-        fill="url(#logo-right-grad)"
+        fill={`url(#logo-right-grad-${id})`}
       />
 
       <path
         d="M21 10L27 16L21 22"
-        stroke="url(#fold-shadow)"
+        stroke={`url(#fold-shadow-${id})`}
         strokeWidth="1.8"
         strokeLinecap="round"
       />
@@ -100,7 +101,7 @@ const descriptions = {
 type Language='en'|'es';
 type Selection={tier:MembershipId;interval:MembershipInterval};
 
-export default function MembershipPlans({lang,onSelect,onIntervalChange,disabled=false,disclosed=true}:{lang:Language;onSelect?:(selection:Selection)=>void;onIntervalChange?:()=>void;disabled?:boolean;disclosed?:boolean}){
+export default function MembershipPlans({lang,onSelect,onIntervalChange,disabled=false,disclosed=true,singleSlideOnMobile=false}:{lang:Language;onSelect?:(selection:Selection)=>void;onIntervalChange?:()=>void;disabled?:boolean;disclosed?:boolean;singleSlideOnMobile?:boolean}){
  const es=lang==='es'
  const reduced=useReducedMotion()
  const rail=useRef<HTMLDivElement>(null)
@@ -109,13 +110,19 @@ export default function MembershipPlans({lang,onSelect,onIntervalChange,disabled
  const activeIndex=useRef(1)
  const [hovered,setHovered]=useState<MembershipId|null>(null)
  const [expanded,setExpanded]=useState<MembershipId|null>(null)
+ const swipeStart=useRef<{id:number;x:number;y:number}|null>(null)
+ const ignoreSwipeClick=useRef(false)
+ const singleSlide=useCallback(()=>singleSlideOnMobile&&window.matchMedia('(max-width: 960px)').matches,[singleSlideOnMobile])
  const center=useCallback((index:number,smooth=false)=>{
   const container=rail.current
   const card=container?.children[index] as HTMLElement|undefined
-  if(!container||!card||container.scrollWidth<=container.clientWidth)return
-  container.scrollTo({left:card.offsetLeft-(container.clientWidth-card.offsetWidth)/2,behavior:smooth&&!reduced?'smooth':'instant'})
- },[reduced])
+  if(!container||!card||singleSlide()||container.scrollWidth<=container.clientWidth)return
+  container.scrollTo({left:card.offsetLeft-(container.clientWidth-card.offsetWidth)/2,top:0,behavior:smooth&&!reduced?'smooth':'instant'})
+ },[reduced,singleSlide])
  useLayoutEffect(()=>{if(disclosed)center(activeIndex.current)},[disclosed,center])
+ useLayoutEffect(()=>{
+  if(disclosed&&singleSlide())rail.current?.scrollTo({left:0,top:0,behavior:'instant'})
+ },[active,disclosed,singleSlide])
  const changeInterval=(next:MembershipInterval)=>{
   if(next===interval)return
   setInterval(next)
@@ -126,26 +133,45 @@ export default function MembershipPlans({lang,onSelect,onIntervalChange,disabled
   activeIndex.current=index
   setActive(index);center(index,true)
  }
+ // The compact landing dialog uses discrete slides: WebKit must not combine
+ // a vertically scrolling card with horizontal scroll-snap and changing height.
+ const startSwipe=(event:PointerEvent<HTMLDivElement>)=>{
+  ignoreSwipeClick.current=false
+  swipeStart.current=singleSlide()&&event.isPrimary&&event.pointerType!=='mouse'?{id:event.pointerId,x:event.clientX,y:event.clientY}:null
+ }
+ const endSwipe=(event:PointerEvent<HTMLDivElement>)=>{
+  const start=swipeStart.current
+  swipeStart.current=null
+  if(!start||start.id!==event.pointerId||!singleSlide())return
+  const dx=event.clientX-start.x,dy=event.clientY-start.y
+  if(Math.abs(dx)<45||Math.abs(dx)<=Math.abs(dy)*1.4)return
+  ignoreSwipeClick.current=true
+  navigate(activeIndex.current+(dx<0?1:-1))
+ }
+ const suppressSwipeClick=(event:MouseEvent<HTMLDivElement>)=>{
+  if(ignoreSwipeClick.current&&event.detail!==0){event.preventDefault();event.stopPropagation()}
+  ignoreSwipeClick.current=false
+ }
  const track=()=>{
   const container=rail.current
-  if(!container||container.scrollWidth<=container.clientWidth)return
+  if(!container||singleSlide()||container.scrollWidth<=container.clientWidth)return
   const midpoint=container.scrollLeft+container.clientWidth/2
   const distances=Array.from(container.children,node=>Math.abs((node as HTMLElement).offsetLeft+(node as HTMLElement).offsetWidth/2-midpoint))
   activeIndex.current=distances.indexOf(Math.min(...distances))
   setActive(activeIndex.current)
  }
- return <div className="wf-memberships">
+ return <div className="wf-memberships" data-single-slide={singleSlideOnMobile||undefined}>
   {!onSelect&&<header><h2>{es?'Planes desde $30 al mes':'Plans from $30 per month'}</h2><p>{es?`${membershipTrialDays} días de Premium gratis. Al terminar, elige tu plan mensual o anual.`:`${membershipTrialDays} days of Premium free. Choose your monthly or annual plan when the trial ends.`}</p></header>}
   <div className="membership-interval" role="group" aria-label={es?'Periodo de facturación':'Billing interval'}>
    <button type="button" aria-pressed={interval==='monthly'} onClick={()=>changeInterval('monthly')}>{es?'Mensual':'Monthly'}</button>
    <button type="button" aria-pressed={interval==='annual'} onClick={()=>changeInterval('annual')}>{es?'Anual':'Annual'} <small>{es?'Ahorra 2 meses':'Save 2 months'}</small></button>
   </div>
-  <div className="pricing-wrapper" ref={rail} onScroll={track} role="region" aria-label={es?'Comparar planes':'Compare plans'}>
-   {membershipIds.map(tier=>{
+  <div className="pricing-wrapper" ref={rail} onScroll={track} onPointerDown={startSwipe} onPointerUp={endSwipe} onPointerCancel={()=>{swipeStart.current=null}} onClickCapture={suppressSwipeClick} role="region" aria-label={es?'Comparar planes':'Compare plans'}>
+   {membershipIds.map((tier,index)=>{
     const plan=membershipPlans[tier], name=es?plan.name:plan.nameEn
     const [description,...features]=descriptions[lang][tier]
-    const raised=!reduced&&hovered===tier
-    return <article className="card-slot" key={tier} onMouseEnter={()=>setHovered(tier)} onMouseLeave={()=>setHovered(null)}>
+    const raised=!reduced&&hovered===tier&&!singleSlide()
+    return <article className="card-slot" key={tier} data-active={active===index} onPointerEnter={event=>{if(event.pointerType==='mouse'&&window.matchMedia('(hover: hover) and (pointer: fine)').matches)setHovered(tier)}} onPointerLeave={()=>setHovered(null)}>
      <motion.div className="pricing-card-wrapper" initial={false} animate={{y:raised?-20:0,paddingTop:raised?34:2.5,paddingLeft:raised?4.5:2.5,paddingRight:raised?4.5:2.5,paddingBottom:raised?4.5:2.5}} transition={{type:'spring',stiffness:380,damping:28}}>
       <div className="card-top-banner" aria-hidden="true"><span className="top-banner-text">{name}</span></div>
       <div className="pricing-card">

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
-import { assertSameOrigin, errorResponse, requirePlatformAdmin } from "../lib/client-auth.mjs";
+import { assertSameOrigin, errorResponse, requirePlatformStaff } from "../lib/client-auth.mjs";
 import { clientSiteStore, emailHash, normalizeEmail } from "../lib/client-store.mjs";
+import { recordPlatformAction } from "../lib/platform-staff.mjs";
 import { validEmail } from "../lib/platform-utils.mjs";
 import { dispatchInvitation } from "../lib/invitation-dispatch.mjs";
 import { renderInvitationEmail } from "../lib/platform-email-template.mjs";
@@ -11,7 +12,7 @@ export default async (req) => {
   try {
     if (req.method !== "POST") return Response.json({ ok: false, message: "Method not allowed." }, { status: 405 });
     assertSameOrigin(req);
-    const administrator = await requirePlatformAdmin();
+    const administrator = await requirePlatformStaff("support");
     const payload = await req.json();
     const email = normalizeEmail(payload.email);
     if (!validEmail(email)) throw Object.assign(new Error("A valid invitee email is required."), { status: 400 });
@@ -39,6 +40,7 @@ export default async (req) => {
       ...renderInvitationEmail({kind:"trial",builderUrl,language:payload.language === "es" || payload.lang === "es" ? "es" : "en"}),
     });
 
+    await recordPlatformAction(administrator, "business.invite", email);
     return Response.json({ ok: true, status: "pending", email, smtp, verified:true, invitationSent: true, expiresAt }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return errorResponse(error);

@@ -1,5 +1,7 @@
+import {catalogProducts,priceRange as rangeOf,productKey,variantLabel} from '../../shared/variants.mjs';
+import {serviceModeOf,withoutStorefront} from '../../shared/service-mode.mjs'
 import {BUSINESS_WEEK,daySchedule,isBusinessTime} from '../../shared/business-hours.mjs';
-import {publicBusinessPoint} from '../../shared/public-business-point.mjs';
+import {placePoint} from '../../shared/public-business-point.mjs';
 import {audienceDay} from './marketplace-audience.mjs';
 import {normalizeConsumerPhone} from './consumer-contact.mjs';
 import {consumerConsent,CONSUMER_POLICY_VERSION} from './consumer-policy.mjs';
@@ -17,7 +19,7 @@ export function discoverableSite(site){
 }
 function categoryFor(site){
  const value=fold(site.business?.category);
- for(const [id,pattern] of [['barberias',/barber/],['belleza',/beauty|salon|belleza|cosmet/],['comida',/restaurant|food|comida|cafe|cater|bartend/],['tiendas',/retail|shop|store|tienda/],['bienestar',/health|wellness|salud|bienestar|fitness/],['talleres',/auto|carwash|mecan|taller/],['mascotas',/pet|mascot/]])if(pattern.test(value))return id;
+ for(const [id,pattern] of [['barberias',/barber/],['belleza',/beauty|salon|belleza|cosmet|tattoo|tatuaj/],['comida',/restaurant|food|bakery|panader|reposter|comida|cafe|cater|bartend/],['tiendas',/retail|shop|store|tienda/],['bienestar',/health|wellness|salud|bienestar|fitness|gym|gimnas/],['talleres',/auto|carwash|mecan|taller/],['mascotas',/pet|mascot/]])if(pattern.test(value))return id;
  return 'servicios';
 }
 function addressTowns(address){
@@ -34,12 +36,14 @@ function directoryHours(general,branch){
   return [[en,open<close?{enabled:true,open,close}:{enabled:false}]];
  }));
 }
+const varies=rows=>{const {min,max}=rangeOf(rows);return min!==max};
 export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  if(!discoverableSite(site))return null;
  const pub=publicClientSite(site),b=pub.business;
  const searchable=pub.catalog.filter(item=>pub.features[item.type==="product"?"products":"services"]!==false);
- const sourceLocations=b.locations.length?b.locations:(b.mapsUrl||b.address)?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl}]:[];
- const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=publicBusinessPoint(mapsUrl);return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,hours:directoryHours(pub.hours,l.hours),...(point?{point}:{})}});
+ const serviceMode=serviceModeOf(site.business)
+ const sourceLocations=withoutStorefront(serviceMode)?[]:b.locations.length?b.locations:(b.mapsUrl||b.address||b.point)?[{name:b.name,address:b.address,mapsUrl:b.mapsUrl,point:b.point}]:[];
+ const locations=sourceLocations.map(l=>{const mapsUrl=safeMap(l.mapsUrl),point=placePoint({point:l.point,mapsUrl});return {id:l.id,municipalities:addressTowns(l.address),name:text(l.name),address:text(l.address,350),mapsUrl,hours:directoryHours(pub.hours,l.hours),...(point?{point}:{})}});
  const mainTowns=addressTowns(b.address);
  const towns=municipalities.filter(town=>locations.some(l=>l.municipalities.includes(town))||mainTowns.includes(town));
  const category=categoryFor(site);
@@ -47,8 +51,9 @@ export function directoryEntry(site,query="",catalogCategory="",priceRange={}){
  const serviceMunicipalities=municipalities.filter(town=>Array.isArray(site.business?.serviceMunicipalities)&&site.business.serviceMunicipalities.includes(town));
  const prices=normalizeMarketplaceFilters(priceRange);
  const matchesQuery=item=>matchesDiscovery({q:query,municipio:'',categoria:''},{category,municipalities:towns,serviceMunicipalities,text:[businessText,item.name,item.nameEs,item.nameEn].join(' ')});
- const items=hasPriceRange(prices)?searchable.filter(item=>matchesCatalog(prices,site.slug,item)&&matchesQuery(item)):catalogCategory===category?searchable:query?searchable.filter(matchesQuery):searchable.slice(0,12);
- return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category,categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,serviceMunicipalities,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(i=>({id:i.id,name:text(i.name),nameEn:text(i.nameEn),nameEs:text(i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?i.price:null,type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
+ const matching=hasPriceRange(prices)?searchable.filter(item=>matchesCatalog(prices,site.slug,item)&&matchesQuery(item)):catalogCategory===category?searchable:query?searchable.filter(matchesQuery):searchable;
+ const products=catalogProducts(matching),items=matching===searchable&&catalogCategory!==category?products.slice(0,12):products;
+ return {slug:site.slug,name:text(b.name),nameEn:text(b.nameEn),nameEs:text(b.nameEs),category,categoryLabel:text(b.category),description:text(b.description,400),descriptionEn:text(b.descriptionEn,400),descriptionEs:text(b.descriptionEs,400),municipalities:towns,serviceMode,internationalService:serviceMode==='online'&&site.business.internationalService===true,serviceMunicipalities,locations,heroUrl:b.heroUrl,logoUrl:b.logoUrl,galleryUrls:b.galleryUrls.slice(0,12),services:items.map(({item:i,rows,hasVariants})=>({id:i.id,name:text(hasVariants?i.variant.name:i.name),nameEn:text(hasVariants?i.variant.nameEn:i.nameEn),nameEs:text(hasVariants?i.variant.nameEs:i.nameEs),price:Number.isFinite(i.price)&&i.price>=0?rangeOf(rows).min:null,...(varies(rows)?{priceFrom:true}:{}),...(hasVariants?{options:text(rows.map(row=>variantLabel(row,'es')+' '+variantLabel(row,'en')).join(' '),600)}:{}),type:i.type,imageUrl:i.imageUrl,requiresAppointment:i.requiresAppointment}))};
 }
 function safeMap(value){try{const url=new URL(value);return url.protocol==='https:'&&['maps.google.com','www.google.com','google.com','maps.app.goo.gl','goo.gl'].includes(url.hostname)?url.href:''}catch{return ''}}
 // A bounded directory read uses only the same canonical sites as public storefronts.
@@ -72,11 +77,13 @@ export async function readDirectory(store,{maxSites=250,budgetMs=6000,clock=Date
 function likedCard(site,itemId){
  if(!discoverableSite(site))return null;
  const {business,features,catalog}=publicClientSite(site);
- const item=catalog.find(row=>row.id===itemId);
+ // The heart belongs to the product; it stays when the size that represented it is hidden.
+ const stored=site.catalog.find(row=>row.id===itemId),key=stored?productKey(stored):itemId;
+ const rows=catalog.filter(row=>productKey(row)===key),item=rows.find(row=>row.id===itemId)||rows[0],shown=item?.variant||item;
  if(!item||features[item.type==='product'?'products':'services']===false)return null;
  return {slug:site.slug,business:business.name,businessEs:business.nameEs,businessEn:business.nameEn,
-  name:item.name,nameEn:item.nameEn,nameEs:item.nameEs,image:item.imageUrl,price:Number.isFinite(item.price)?item.price:null,
-  action:item.inventory===0?'view':item.requiresAppointment?(features.bookings!==false?'book':'view'):features.cart===false?'view':'buy'};
+  name:shown.name,nameEn:shown.nameEn,nameEs:shown.nameEs,image:item.imageUrl,price:Number.isFinite(item.price)?rangeOf(rows).min:null,...(varies(rows)?{priceFrom:true}:{}),
+  action:rows.every(row=>row.inventory===0)?'view':item.requiresAppointment?(features.bookings!==false?'book':'view'):features.cart===false?'view':'buy'};
 }
 
 // Resolve current public details by stable site ID, even after a slug change.

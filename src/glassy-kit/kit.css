@@ -61,7 +61,7 @@
   --motion: 1;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.55, 0, 0.75, 0.2);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-dolly: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-in: calc(780ms * var(--motion));
   --dur-out: calc(500ms * var(--motion));
@@ -348,8 +348,7 @@ img {
 @keyframes g-item-in {
   from {
     opacity: 0;
-    transform: scale(1.08);
-    filter: blur(6px);
+    transform: translateY(5px);
   }
 }
 
@@ -737,7 +736,7 @@ img {
   font-weight: 600;
   line-height: 1;
   box-shadow: 0 0 0 2px rgba(20, 20, 22, 0.25);
-  animation: g-badge-pop 0.5s var(--ease-spring);
+  animation: g-badge-pop calc(220ms * var(--motion)) var(--ease-out);
 }
 
 .g-ibtn__dot {
@@ -1008,6 +1007,7 @@ button.g-pill.is-active:hover {
 
 /* ---------- Bar ---------- */
 .g-progress {
+  display: block;
   width: 100%;
   height: var(--h, 8px);
   overflow: hidden;
@@ -1017,19 +1017,21 @@ button.g-pill.is-active:hover {
 
 .g-progress__fill {
   display: block;
-  width: calc(var(--v) * 1%);
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(calc(var(--v) / 100));
   height: 100%;
   border-radius: inherit;
   background: var(--c);
   box-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent);
-  transition: width 0.8s var(--ease-out);
-  animation: g-grow calc(1300ms * var(--motion)) var(--ease-out) calc(var(--item-base, 0ms) + 120ms)
+  transition: transform calc(320ms * var(--motion)) var(--ease-out);
+  animation: g-grow calc(560ms * var(--motion)) var(--ease-out) calc(var(--item-base, 0ms) + 120ms * var(--motion))
     backwards;
 }
 
 @keyframes g-grow {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
 }
 
@@ -1057,7 +1059,7 @@ button.g-pill.is-active:hover {
   stroke-linecap: round;
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 55%, transparent));
   transition: stroke-dashoffset 0.9s var(--ease-out);
-  animation: g-ring-in calc(1400ms * var(--motion)) var(--ease-out) calc(var(--item-base, 0ms) + 120ms)
+  animation: g-ring-in calc(1400ms * var(--motion)) var(--ease-out) calc(var(--item-base, 0ms) + 120ms * var(--motion))
     backwards;
 }
 
@@ -1086,12 +1088,12 @@ button.g-pill.is-active:hover {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1;
-  animation: g-draw calc(1500ms * var(--motion)) var(--ease-out) calc(var(--item-base, 0ms) + 150ms)
+  animation: g-draw calc(1500ms * var(--motion)) var(--ease-out) calc(var(--item-base, 0ms) + 150ms * var(--motion))
     backwards;
 }
 
 .g-spark__area {
-  animation: g-fade-in calc(1200ms * var(--motion)) ease calc(var(--item-base, 0ms) + 500ms) backwards;
+  animation: g-fade-in calc(1200ms * var(--motion)) ease calc(var(--item-base, 0ms) + 500ms * var(--motion)) backwards;
 }
 
 @keyframes g-draw {
@@ -1176,25 +1178,48 @@ button.g-pill.is-active:hover {
 }
 
 /* ---------- Tiles (profile card) ---------- */
+.g-month__week {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: inherit;
+}
+
+.g-month--tiles { gap: 4px; }
+.g-month--tiles .g-month__wd {
+  color: var(--text);
+  font-size: max(12px, calc(11px / var(--ui-scale)));
+}
+
 .g-month--tiles .g-month__cell {
-  align-items: flex-end;
-  aspect-ratio: 1 / 1.12;
-  padding: 5px 7px;
-  font-size: 11px;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hit);
+  font-size: max(14px, calc(13px / var(--ui-scale)));
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.g-month--tiles .g-month__cell.is-blue {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  font-weight: 600;
 }
 
 .g-month--tiles .g-month__cell.is-selected {
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: rgba(255, 112, 112, 0.9);
-  color: #fff;
-  font-size: 22px;
-  font-weight: 500;
-  box-shadow: 0 12px 26px -12px rgba(255, 100, 100, 0.9);
+  background: var(--solid);
+  color: var(--text-ink);
+  font-weight: 600;
 }
 
-.g-month--tiles .g-month__cell.is-today::after,
+.g-month--tiles .g-month__cell.is-today {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+:host([data-theme="light"]) .g-month--tiles .g-month__cell.is-selected {
+  background: var(--text);
+  color: #fff;
+}
+
 .g-month--board .g-month__cell.is-today::after {
   content: '';
   position: absolute;
@@ -1206,7 +1231,24 @@ button.g-pill.is-active:hover {
   background: #fff;
 }
 
-/* ---------- Compact (popover) ---------- */
+.g-month--tiles .g-month__cell.is-blue::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.g-month--tiles .g-month__cell:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
 .g-month--compact {
   gap: 4px;
 }
@@ -1354,7 +1396,8 @@ button.g-pill.is-active:hover {
 .g-app {
   /* Side spacing: dock + top-bar buttons sit at --gutter, content leaves room for the dock */
   --gutter: 104px;
-  --dock-w: 70px;
+  --hit: max(44px, calc(44px / var(--ui-scale)));
+  --dock-w: calc(max(48px, var(--hit)) + 22px);
   --gutter-end: calc(var(--gutter) + 40px);
   position: relative;
   min-height: var(--vh);
@@ -1388,11 +1431,12 @@ button.g-pill.is-active:hover {
   transition: background 0.4s ease;
 }
 
+/* No blur here: animating it over the whole photo, under the frosted glass,
+   makes Safari stop drawing the portal. */
 @keyframes g-bg-in {
   from {
     opacity: 0;
     transform: scale(1.12);
-    filter: blur(28px) saturate(0.7);
   }
 }
 
@@ -1973,10 +2017,6 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
 }
 
 @media (max-width: 900px) {
-  .g-main {
-    padding: 0 16px 120px;
-  }
-
   .g-topbar {
     grid-template-columns: auto 1fr auto;
     padding: 14px 16px;
@@ -1985,27 +2025,6 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   .g-nav {
     justify-content: center;
     gap: 6px;
-  }
-
-  .g-dock-wrap {
-    top: auto;
-    bottom: 14px;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-
-  .g-dock {
-    padding: 9px 12px;
-  }
-
-  .g-dock ul {
-    flex-direction: row;
-    gap: 8px;
-  }
-
-  .g-dock__item {
-    width: 42px;
-    height: 42px;
   }
 
   .g-pagehead h1 {
@@ -2044,13 +2063,55 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
     --size: 44px !important;
   }
 
-  .g-dock__item {
-    width: 38px;
-    height: 38px;
+}
+
+/* Seven destinations fit at 320px. Short landscape windows need a bottom
+   bar too, so the side rail cannot collide with the sticky header. */
+@media (max-width: 900px), (max-height: 560px) {
+  .g-dock-wrap {
+    top: auto;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .g-main {
+    padding: 0 16px calc(104px / var(--ui-scale) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .g-dock {
+    padding: 8px clamp(6px, 10vw - 26px, 12px);
   }
 
   .g-dock ul {
-    gap: 4px;
+    flex-direction: row;
+    gap: clamp(0px, 12.5vw - 40px, 8px);
+  }
+
+  .g-dock__item {
+    width: var(--hit);
+    height: var(--hit);
+  }
+
+  .g-dock__item[data-tip]::after {
+    top: auto;
+    bottom: calc(100% + 12px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(42vw, 15rem);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .g-dock li:nth-child(-n+2) .g-dock__item::after {
+    left: 0;
+    transform: none;
+  }
+
+  .g-dock li:nth-last-child(-n+2) .g-dock__item::after {
+    left: auto;
+    right: 0;
+    transform: none;
   }
 }
 
@@ -2099,6 +2160,7 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
 
 .pc__contacts {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: -4px;
 }
@@ -2174,166 +2236,96 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   gap: 22px;
 }
 
-.pb__group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.pb .g-panel__head {
+  flex-wrap: wrap;
 }
 
 .pb__group-pill {
-  min-width: 230px;
-  justify-content: flex-start;
-  padding-left: 22px;
+  max-width: 100%;
+  min-height: var(--hit);
+  height: auto;
+  padding-block: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+.pb .g-panel__actions .g-ibtn {
+  --size: var(--hit);
+}
+
+@media (max-width: 360px) {
+  .pb .g-panel__head { gap: 6px; }
+  .pb__group-pill { padding-inline: 10px; font-size: 14px; gap: 5px; }
+}
+
+/* Leave room for the sticky header and quick navigation during keyboard focus. */
+.pb button {
+  scroll-margin-block: min(25svh, 136px) min(22svh, calc(90px + env(safe-area-inset-bottom, 0px)));
 }
 
 .pb__cards {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(220px, calc((100% - 28px) / 3));
-  gap: 14px;
-  overflow-x: auto;
-  margin: -8px;
-  padding: 8px 8px 10px;
-  scroll-snap-type: x mandatory;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
 }
 
-.pb__cards > .g-empty {
-  grid-column: 1 / -1;
-  width: 100%;
-}
-
-/* ---------- Project card ---------- */
 .pcard {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px 16px 14px;
-  scroll-snap-align: start;
-  transition: transform 0.4s var(--ease-spring);
-}
-
-.pcard:hover {
-  transform: translateY(-3px);
-}
-
-.pcard__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pcard__date {
-  padding: 6px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.pcard__more {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-.pcard__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.pcard__title > button:first-child {
   min-width: 0;
-  text-align: left;
+  gap: 9px;
+  padding: 16px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.25s var(--ease-out);
 }
 
-.pcard__title h3 {
-  overflow: hidden;
-  font-size: 16.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+:host([data-theme="dark"]) .pcard {
+  --fill: color-mix(in srgb, var(--tint) 20%, #17171b);
+  color: #fff;
 }
 
-.pcard__fav {
-  flex: none;
-  color: var(--pink);
+.pcard:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
 }
 
-.pcard__info {
-  display: grid;
-  place-items: center;
-  margin-left: auto;
-  color: rgba(255, 255, 255, 0.8);
-  transition: transform 0.3s var(--ease-spring);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pcard:hover { transform: translateY(-2px); }
 }
 
-.pcard__info:hover {
-  transform: scale(1.15);
-}
-
+.pcard__title,
 .pcard__stage {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.pcard__stage-name {
-  flex: 1;
-  overflow: hidden;
-  font-size: 13.5px;
-  color: rgba(255, 255, 255, 0.86);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.pcard__pct,
-.pcard__tag,
-.pcard__left {
-  display: inline-grid;
-  place-items: center;
-  height: 24px;
-  border-radius: var(--r-full);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  font-size: 10.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.pcard__pct {
-  min-width: 34px;
-  padding: 0 6px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.pcard__tag {
-  padding: 0 10px;
-}
-
-.pcard__foot {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 2px;
 }
 
-.pcard__left {
-  padding: 0 10px;
-  background: rgba(255, 255, 255, 0.12);
+.pcard__title {
+  font-size: max(1rem, calc(15px / var(--ui-scale)));
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pcard__title svg { flex: none; }
+.pcard__value { font-size: max(1.75rem, calc(28px / var(--ui-scale))); line-height: 1; font-weight: 600; }
+
+.pcard__stage {
+  margin-top: auto;
+  font-size: max(.875rem, calc(13px / var(--ui-scale)));
+  flex-wrap: wrap;
+}
+
+.pcard__count {
+  font-size: max(.8125rem, calc(12px / var(--ui-scale)));
+  font-weight: 500;
 }
 
 .pcard .g-progress {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.pcard__add {
-  border-color: rgba(255, 255, 255, 0.4);
+  background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 /* ==========================================================================
@@ -2346,193 +2338,87 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   gap: 10px;
 }
 
-.di__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px 10px 10px;
-  border-radius: 18px;
-  border: 1px solid var(--stroke);
-  background: var(--surface);
-  transition:
-    background-color 0.3s ease,
-    border-color 0.3s ease;
-}
-
-.di__row:hover {
-  background: var(--surface-2);
-}
-
-.di__row.is-selected {
-  border-color: var(--stroke-2);
-  background: var(--surface-2);
-}
-
-.di__main {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  text-align: left;
-}
-
-.di__radio {
-  position: relative;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--stroke-2);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.di__radio::after {
-  content: '';
-  position: absolute;
-  inset: 13px;
-  border-radius: 50%;
-  background: #fff;
-  opacity: 0.35;
-  transform: scale(0.7);
-  transition:
-    opacity 0.3s ease,
-    transform 0.45s var(--ease-spring);
-}
-
-.di__row.is-selected .di__radio::after {
-  opacity: 1;
-  transform: scale(1);
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
-}
-
-.di__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.di__text span {
-  font-size: 12.5px;
-  color: var(--text-2);
-}
-
-.di__text strong {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* ==========================================================================
-   Calendar card
-   ========================================================================== */
-
-.cc {
-  gap: 16px;
-}
-
-.cc__nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.cc__month {
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.cc__month > span {
-  display: inline-block;
-}
-
-.cc__agenda {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0 6px 6px;
-}
-
-.cc__agenda .ov-row {
-  justify-content: space-between;
-  margin-top: 6px;
-}
-
-/* ==========================================================================
-   Inbox card
-   ========================================================================== */
-
-.ib__list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ib__msg {
-  position: relative;
-  border-radius: 20px;
-  border: 1px solid var(--stroke);
-  background: var(--surface);
-  transition:
-    background-color 0.35s ease,
-    border-color 0.35s ease,
-    box-shadow 0.35s ease,
-    transform 0.4s var(--ease-spring);
-}
-
-.ib__msg:hover {
-  background: var(--surface-2);
-  transform: translateY(-2px);
-}
-
-.ib__msg.is-active {
-  border-color: rgba(255, 255, 255, 0.06);
-  background: var(--ink);
-  box-shadow: 0 18px 34px -18px rgba(0, 0, 0, 0.8);
-}
-
+.di__main,
 .ib__body {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
-  padding: 16px 44px 16px 16px;
-  text-align: left;
+  min-height: var(--hit);
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  text-align: start;
+  transition: background-color .2s ease;
 }
 
+.di__main:hover, .ib__body:hover { background: var(--surface-2); }
+.di__main { gap: 8px; }
+.di__main svg, .ib__body .g-avatar { flex: none; }
+
+.di__text,
 .ib__text {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.ib__text strong {
-  font-size: 14px;
+.di__text strong, .ib__text strong {
+  font-size: max(14px, calc(13px / var(--ui-scale)));
   font-weight: 600;
 }
 
-.ib__text span {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: 12.5px;
+.di__text span, .ib__text span, .ib__text time, .ib__date, .cc__selection {
+  font-size: max(13px, calc(12px / var(--ui-scale)));
   color: var(--text-2);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
-.ib__msg.is-active .ib__text span {
-  color: rgba(255, 255, 255, 0.82);
+.ib__list { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.ib__text time { font-variant-numeric: tabular-nums; }
+
+:is(.cc, .ib) .g-ibtn { --size: var(--hit); }
+:is(.cc, .ib, .di) .g-panel__head { flex-wrap: wrap; gap: 6px; }
+:is(.cc, .ib, .di) .g-panel__title h2 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
 }
 
-.ib__pin {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+:is(.cc, .ib, .di) button {
+  scroll-margin-block: min(25svh, 136px) min(22svh, calc(90px + env(safe-area-inset-bottom, 0px)));
+}
+
+.cc { gap: 14px; }
+.cc__nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.cc__month {
+  font-size: max(16px, calc(15px / var(--ui-scale)));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.cc__selection:not(:empty) {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cc__selection:empty { display: none; }
+
+@media (max-width: 430px) {
+  .cc, .di, .ib { padding: 14px; }
+  .g-month--tiles { gap: 3px; }
 }
 
 @media (max-width: 1380px) {
@@ -2569,19 +2455,7 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   }
 
   .pc__id h2 {
-    font-size: 22px;
-  }
-
-  .pb__group-pill {
-    min-width: 0;
-  }
-
-  .pb .g-panel__head {
-    flex-wrap: wrap;
-  }
-
-  .pb__cards {
-    grid-auto-columns: minmax(230px, 82%);
+    font-size: clamp(17px, 5vw, 22px);
   }
 }
 
@@ -2628,25 +2502,35 @@ slot[name="priority"]::slotted(.wf-workspace-priority) {
   .pv-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'profile'
       'projects'
-      'info'
+      'inbox'
       'calendar'
-      'inbox';
+      'profile'
+      'info';
   }
 }
 
 :host {display:block; position:relative; width:100%; min-width:0; isolation:isolate; }
 .g-app {padding-top:env(safe-area-inset-top);}
-@media(max-width:900px){.g-dock-wrap{bottom:calc(14px + env(safe-area-inset-bottom));}}
-dialog {color:var(--text);background:var(--glass-deep);border:1px solid var(--stroke-2);border-radius:var(--r-lg);padding:22px;width:min(440px,94vw);max-height:80dvh;overflow:auto;}
+
+:host([data-theme="light"]) dialog { --dialog-bg: #f7f8fa; }
+dialog {color:var(--text);background:var(--dialog-bg,#202024);overscroll-behavior:contain;max-height:80vh;border:1px solid var(--stroke-2);border-radius:var(--r-lg);padding:22px;width:min(440px,94vw);max-height:80dvh;overflow:auto;}
 dialog::backdrop {background:#151319a8;}
 dialog .g-pop-head,dialog .ov-row{margin-block:12px;}
 dialog input[type=search]{width:100%;padding:10px;border:1px solid var(--stroke-2);background:var(--surface);border-radius:12px;}
 dialog .g-pill {margin:3px;}
 
+/* The portal slider and the operating system can independently disable motion. */
+.g-app[data-motion="none"],
+.g-app[data-motion="none"] *,
+.g-app[data-motion="none"] *::before,
+.g-app[data-motion="none"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
 @media(prefers-reduced-motion:reduce){
- .g-app,.g-app *,.g-app *::before,.g-app *::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;scroll-behavior:auto!important;}
+ .g-app,.g-app *,.g-app *::before,.g-app *::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important;}
 }
 
 @media (max-width: 560px) {
@@ -2664,22 +2548,14 @@ dialog .g-pill {margin:3px;}
   }
   .pc__slot-row { flex-wrap: wrap; }
   .g-pagehead__actions { max-width: 100%; }
-  dialog.gd-navigation section .ov-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
-    gap: 6px;
-  }
-  dialog.gd-navigation section .g-pill {
-    margin: 0;
-    height: auto;
-    min-height: 44px;
-    padding-block: 8px;
-    white-space: normal;
-    text-align: start;
-    justify-content: flex-start;
-  }
+
 }
 
+/* Messages take the whole screen. The dock stays under the list like the tabs of a
+   phone app; inside a conversation the text field owns the bottom. */
+:host([data-wf-chat]) :is(.g-topbar, .g-pagehead) { display: none; }
+@media (min-width: 901px) and (min-height: 561px) { :host([data-wf-chat]) .g-dock-wrap { position: fixed; left: 12px; } }
+@media (max-width: 900px), (max-height: 560px) { :host([data-wf-chat="thread"]) .g-dock-wrap { display: none; } }
 /* Slotted expanded panels live in the top layer; hide the shell chrome behind them. */
 :host([data-wf-panel-ancestor]) :is(.g-topbar, .g-dock-wrap) {
   opacity: 0;
@@ -2688,6 +2564,9 @@ dialog .g-pill {margin:3px;}
 }
 
 /* Preserve physical hit sizes when the desktop workspace is zoomed. */
+.g-dock__item,
+.g-pagehead :is(.g-pill, .g-ibtn),
+.pc :is(.g-pill, .g-ibtn),
 dialog.gd-navigation :is(.g-pill, .g-ibtn) {
   min-block-size: max(44px, calc(44px / var(--ui-scale, 1)));
   min-inline-size: max(44px, calc(44px / var(--ui-scale, 1)));
@@ -2701,20 +2580,20 @@ dialog.gd-navigation :is(.g-pill, .g-ibtn) {
 }
 .g-notifications time { color:var(--text-2); }
 
-dialog > .g-pop-head {
+dialog .g-pop-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   margin: -14px -14px 8px 0;
 }
-dialog > .g-pop-head h2 { overflow-wrap: anywhere; }
-dialog > .g-pop-head .g-ibtn {
+dialog .g-pop-head h2 { overflow-wrap: anywhere; }
+dialog .g-pop-head .g-ibtn {
   --size: max(44px, calc(44px / var(--ui-scale, 1)));
   border: 0;
   background: transparent;
 }
-dialog > .g-pop-head .g-ibtn svg {
+dialog .g-pop-head .g-ibtn svg {
   box-sizing: content-box;
   width: 14px;
   height: 14px;
@@ -2758,8 +2637,7 @@ dialog > .g-pop-head .g-ibtn svg {
 }
 :host([data-theme="light"]) .g-glass--clear { --fill: var(--glass-fill); }
 :host([data-theme="light"]) .g-glass--tint { --fill: color-mix(in srgb, var(--tint) 25%, #fff); }
-:host([data-theme="light"]) :is(.pcard__info,.pcard__stage-name) { color: var(--text-2); }
-:host([data-theme="light"]) :is(.g-glass--ink,.ib__msg.is-active) {
+:host([data-theme="light"]) .g-glass--ink {
   --text: #fff;
   --text-2: #eef0f4;
   --text-3: #e4e8ef;
@@ -2780,4 +2658,65 @@ dialog > .g-pop-head .g-ibtn svg {
 }
 .g-topbar .g-ibtn.wf-menu-trigger:is(:hover,:active) {
   background:transparent;box-shadow:none;transform:none;
+}
+
+dialog.gd-navigation { padding-top: 0; scroll-padding-top: 12px; }
+.gd-menu-header {
+  background: var(--dialog-bg, #202024);
+  padding-block: 22px 10px;
+  z-index: 2;
+}
+/* On phones the search field scrolls with the modules, so it cannot cover a row. */
+@media (min-width: 768px) and (min-height: 530px) {
+  .gd-menu-header { position: sticky; top: 0; }
+  dialog.gd-navigation { scroll-padding-top: 148px; }
+}
+/* Keep the native dialog's controls stationary while it opens. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog.gd-navigation.wf-dropdown-dialog[open]:not([data-wf-menu-motion=off]) {
+    animation: g-fade-in 100ms ease-out;
+  }
+}
+dialog.gd-navigation input[type=search] {
+  font-size: max(16px, 1rem);
+  /* One extra pixel absorbs fractional zoom rounding in WebKit. */
+  min-height: max(45px, calc(45px / var(--ui-scale, 1)));
+}
+:host([data-theme="light"]) .gd-menu-toggle .wf-menu-burger {
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 80%));
+}
+dialog.gd-navigation section .ov-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+dialog.gd-navigation section .g-pill {
+  margin: 0;
+  height: auto;
+  padding: 9px 12px;
+  white-space: normal;
+  flex: 1 1 150px;
+  min-inline-size: min-content;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  word-break: normal;
+  text-align: start;
+  justify-content: flex-start;
+}
+dialog.gd-navigation [aria-current=page] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+dialog :is(button, input, a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Touch browsers can retain :hover after a tap. Keep keyboard hints. */
+.g-dock__item[data-tip]::after {
+  width: max-content;
+  box-sizing: border-box;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+@media (hover: none), (pointer: coarse) {
+  .g-dock__item[data-tip]:not(:focus-visible)::after { content: none; }
 }

@@ -18,7 +18,7 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Permissions-Policy = "camera=(), microphone=(self), geolocation=()"
     Content-Security-Policy = "default-src 'self'; script-src 'self' https://*.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.pexels.com; connect-src 'self' https://*.stripe.com https://tiles.openfreemap.org; frame-src 'self' https://*.stripe.com https://www.google.com; font-src 'self' data:; media-src 'self' blob:; base-uri 'self'; form-action 'self' https://*.stripe.com; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests"
 
 [[headers]]
@@ -84,7 +84,7 @@
 [[headers]]
   for = "/"
   [headers.values]
-    Permissions-Policy = "camera=(), microphone=(), geolocation=(self)"
+    Permissions-Policy = "camera=(self), microphone=(self), geolocation=(self)"
     Cache-Control = "no-cache, no-store, must-revalidate"
     Pragma = "no-cache"
     Expires = "0"
@@ -108,10 +108,21 @@
     Cache-Control = "no-store"
     X-Robots-Tag = "noindex, nofollow, noarchive"
 
+# The owner may mark the business with the GPS of this device.
+[[headers]]
+  for = "/client-admin*"
+  [headers.values]
+    Permissions-Policy = "camera=(), microphone=(self), geolocation=(self)"
+
+[[headers]]
+  for = "/builder*"
+  [headers.values]
+    Permissions-Policy = "camera=(), microphone=(self), geolocation=(self)"
+
 [[headers]]
   for = "/cuenta*"
   [headers.values]
-    Permissions-Policy = "camera=(), microphone=(), geolocation=(self)"
+    Permissions-Policy = "camera=(self), microphone=(self), geolocation=(self)"
     Cache-Control = "no-store"
     X-Robots-Tag = "noindex, nofollow, noarchive"
     Referrer-Policy = "no-referrer"
@@ -297,6 +308,23 @@
   to = "/.netlify/functions/tenant-sitemap"
   status = 200
   force = true
+
+[[headers]]
+  for = "/pagar*"
+  [headers.values]
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[redirects]]
+  from = "/pagar"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/pagar/"
+  to = "/index.html"
+  status = 200
 
 [[headers]]
   for = "/kiosk-receipt*"

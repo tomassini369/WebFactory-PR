@@ -1,6 +1,12 @@
+import {normalizePageStyle,withPageStyle} from '../../shared/page-styles.mjs';
+import {cleanPageCustom} from '../../shared/page-custom.mjs';
+import {tableCount} from '../../shared/tables.mjs';
+import { placedPoint } from '../../shared/public-business-point.mjs';
+import {withoutStorefront} from '../../shared/service-mode.mjs'
 import {storefrontFulfillmentSettings} from '../../shared/storefront-fulfillment.mjs';
 import {publicCarousels,eligibleMembers} from '../../shared/page-carousels.mjs';
 import {withReviewExperiences} from './review-experiences.mjs';
+import {withCustomerActivity} from './customer-activity-index.mjs';
 import {withV3RecordIndex} from './v3-record-index.mjs';
 import {teamPhotoUrl} from "../../shared/team-photo.mjs";
 import {isBasicMembership} from "../../shared/membership-plans.mjs";
@@ -12,7 +18,8 @@ import { availableInventory, reservedQuantity } from './inventory-availability.m
 import crypto from "node:crypto";
 import {currentIndexedSites,repairMemberIndex,changedMembershipEmails} from "./member-index.mjs";
 import { claimPublicSiteSlug, renamePublicSiteSlug } from "./client-site-slug.mjs";
-import { getDeployStore, getStore } from "@netlify/blobs";
+import { getStore } from "@netlify/blobs";
+import { previewStore } from "./preview-store.mjs";
 import { cleanText } from "./platform-utils.mjs";
 import {normalizeTemplateOverrides} from '../../shared/template-overrides.mjs';
 import {readSiteComposition,publicSiteComposition,prepareCompositionForSave} from './native-composition-persistence.mjs';
@@ -22,22 +29,22 @@ function isProduction() {
 }
 
 function scopedStore(name) {
-  return isProduction()
-    ? getStore(name, { consistency: "strong" })
-    : getDeployStore(name, { consistency: "strong" });
+  if (isProduction()) return getStore(name, { consistency: "strong" });
+  // Branch deploys and local runs keep a store per deploy.
+  return previewStore(name, globalThis.Netlify?.context?.deploy?.context === "deploy-preview" ? undefined : "");
 }
 
 export const clientSiteStore = () => scopedStore("webfactory-client-sites");
 export const clientAssetStore = () => scopedStore("webfactory-client-assets");
 export const clientOrderTurnIndexStore = () => scopedStore("webfactory-order-turn-index");
-export const clientCommerceStore = () => withReviewExperiences(indexedCommerceStore(withOrderTurnIndex(withV3RecordIndex(scopedStore("webfactory-client-commerce")), clientOrderTurnIndexStore)));
+export const clientCommerceStore = () => withCustomerActivity(withReviewExperiences(indexedCommerceStore(withOrderTurnIndex(withV3RecordIndex(scopedStore("webfactory-client-commerce")), clientOrderTurnIndexStore))));
 export const clientEventStore = () => scopedStore("webfactory-client-events");
 export const clientBackupStore = () => scopedStore("webfactory-client-backups");
 export const clientOAuthStore = () => scopedStore("webfactory-client-oauth");
 
 export function normalizeSiteDesign(design = {}) {
   const templateSlug = cleanText(design.templateSlug, 80);
-  return readSiteComposition({
+  return readSiteComposition(withPageStyle({
     ...design,
     mode: design.mode || (templateSlug ? "template_base" : "custom"),
     templateSlug,
@@ -47,7 +54,7 @@ export function normalizeSiteDesign(design = {}) {
       ? cleanText(design.templateRoute, 500) || `/templates/${templateSlug}`
       : "",
     preserveTemplateStructure: Boolean(design.preserveTemplateStructure ?? templateSlug),
-  });
+  }));
 }
 
 export function normalizeEmail(value) {
@@ -90,7 +97,7 @@ function themeSnapshot(design){
   if(!['Modern','Luxury','Minimal','Bold'].includes(style)||![primary,secondary].every(v=>/^#[a-f0-9]{6}$/i.test(v))||
      (templateSlug&&!/^[a-z0-9-]{1,80}$/.test(templateSlug)))return null;
   const {composition}=readSiteComposition(design);
-  return {templateSlug,templateName,templateCategory,style,primary,secondary,templateOverrides:normalizeTemplateOverrides(design.templateOverrides),...(composition?{composition}:{})};
+  return {templateSlug,templateName,templateCategory,style,primary,secondary,templateOverrides:normalizeTemplateOverrides(design.templateOverrides),...(normalizePageStyle(design.pageStyle,templateSlug)?{pageStyle:design.pageStyle}:{}),...(cleanPageCustom(design.custom)?{custom:cleanPageCustom(design.custom)}:{}),...(composition?{composition}:{})};
 }
 
 export async function saveClientSite(site) {
@@ -162,6 +169,7 @@ export function publicTeamMembers(site) {
 export function publicClientSite(site) {
   if (!site) return null;
   const basic=isBasicMembership(site);
+  const hideLocation=withoutStorefront(site.business?.serviceMode)
   return {
     siteId: site.siteId,
     slug: site.slug,
@@ -179,9 +187,10 @@ export function publicClientSite(site) {
       phone: site.business?.phone || "",
       whatsapp: site.business?.whatsapp || "",
       email: site.business?.email || "",
-      address: site.business?.address || "",
-      mapsUrl: site.business?.mapsUrl || "",
-      locations: (site.business?.locations || []).filter((location) => location.active !== false).map((location) => ({ id: location.id, name: location.name, address: location.address, phone: location.phone, mapsUrl: location.mapsUrl, hours: location.hours || {} })),
+      address: hideLocation?"":site.business?.address || "",
+      mapsUrl: hideLocation?"":site.business?.mapsUrl || "",
+      ...(!hideLocation && placedPoint(site.business?.point) ? { point: placedPoint(site.business.point) } : {}),
+      locations: (site.business?.locations || []).filter((location) => location.active !== false).map((location) => ({ id: location.id, name: location.name, address: hideLocation?"":location.address, phone: location.phone, mapsUrl: hideLocation?"":location.mapsUrl, ...(!hideLocation && placedPoint(location.point) ? { point: placedPoint(location.point) } : {}), hours: location.hours || {} })),
       ...(Array.isArray(site.business?.socialLinks) ? {socialLinks:normalizeSocialLinks(site.business.socialLinks)} : {}),
       instagram: site.business?.instagram || "",
       facebook: site.business?.facebook || "",
@@ -189,6 +198,8 @@ export function publicClientSite(site) {
       logoUrl: site.business?.logoAssetKey
         ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(site.business.logoAssetKey)}`
         : "",
+      ...(site.business?.motionAssetKeys?{motionUrls:Object.fromEntries(Object.entries(site.business.motionAssetKeys).map(([slot,key])=>
+        [slot,'/.netlify/functions/client-asset?siteId='+encodeURIComponent(site.siteId)+'&key='+encodeURIComponent(key)]))}:{}),
       heroUrl: site.business?.heroAssetKey
         ? `/.netlify/functions/client-asset?siteId=${encodeURIComponent(site.siteId)}&key=${encodeURIComponent(site.business.heroAssetKey)}`
         : "",
@@ -206,6 +217,8 @@ export function publicClientSite(site) {
     features: { ...site.features, ...(basic?{cart:false}:{}), calendar: Boolean(site.features?.calendar && site.googleCalendar?.connected) },
     catalog: (site.catalog || []).filter((item) => item.active !== false).map((item) => ({
       id: item.id,
+      ...(item.variant ? { variant: item.variant } : {}),
+      ...(item.modifiers ? { modifiers: item.modifiers } : {}),
       type: item.type,
       name: item.name,
       nameEn: item.nameEn || item.name || "",
@@ -233,7 +246,7 @@ export function publicClientSite(site) {
       locationIds: member.locationIds || [],
     })),
     hours: site.hours || {},
-    settings: {...(Object.values(storefrontFulfillmentSettings(site)).some(Boolean)?{fulfillment:storefrontFulfillmentSettings(site)}:{}),timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
+    settings: {...(Object.values(storefrontFulfillmentSettings(site)).some(Boolean)?{fulfillment:storefrontFulfillmentSettings(site)}:{}),...(tableCount(site)?{tables:{enabled:true,count:tableCount(site)}}:{}),locale: site.settings?.locale==='es'?'es':'en',timezone: site.settings?.timezone, teamBookingEnabled: site.settings?.teamBookingEnabled === true, waitlistEnabled: !basic && site.settings?.waitlistEnabled === true},
     paymentRules: {
       bookingWithoutPayment: basic,
       methods: basic ? {} : site.paymentRules?.methods || {},

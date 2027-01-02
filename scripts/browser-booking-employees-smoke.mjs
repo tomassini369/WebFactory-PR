@@ -1,3 +1,4 @@
+import {setTemplateLanguage} from './qa-template-header.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
@@ -12,9 +13,9 @@ try{
  for(const base of templateConfigs)for(const lang of ['es','en']){
   const config=localizeTemplate(base,lang)
   await page.setViewportSize({width:lang==='es'?390:1280,height:844})
-  await page.goto('http://127.0.0.1:5193/templates/'+base.slug)
+  await page.goto('http://127.0.0.1:5193/templates/'+base.slug+'?estilo=clasico')
   await page.locator('.template-hero h1').waitFor()
-  await page.locator('.template-languages button').filter({hasText:lang.toUpperCase()}).click()
+  await setTemplateLanguage(page,lang)
   if(!config.bookingEnabled){assert.equal(await page.locator('.template-hero-actions .template-solid').count(),0);continue}
   await page.locator('.template-hero-actions .template-solid').click()
   const modal=page.locator('.template-booking-modal')

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { clientSiteStore,siteKey } from './client-store.mjs';
-import { reservationId, inventoryFingerprint, reservedQuantity } from './inventory-availability.mjs';
+import { reservationId, inventoryLines, inventoryFingerprint, reservedQuantity } from './inventory-availability.mjs';
 import { archivedInventoryMarker,findStockReservation } from './inventory-archive.mjs';
 const fail=(message,status=409,code)=>Object.assign(new Error(message),{status,code});
 export const stockOperationId=(kind,reference)=>crypto.createHash('sha256').update(`${kind}:${reference}`).digest('hex');
@@ -9,7 +9,7 @@ export const stockOperationId=(kind,reference)=>crypto.createHash('sha256').upda
 // still owns commerce locks; this module never pretends to transact other blobs.
 export async function applyStockOperation(siteId,{kind,referenceId,items,direction=-1,reason=kind,reservationRequired=false},store=clientSiteStore(),now=Date.now()){
   if(!['sale','refund','adjustment'].includes(kind)||typeof referenceId!=='string'||!referenceId||referenceId.length>180||!Array.isArray(items)||!items.length||items.length>100||![-1,1].includes(direction))throw fail('Invalid inventory operation.',400);
-  const seen=new Set(),lines=items.map(row=>{if(typeof row.id!=='string'||!row.id||seen.has(row.id)||!Number.isSafeInteger(Number(row.quantity))||Number(row.quantity)<1||Number(row.quantity)>1000000)throw fail('Use unique products and valid whole inventory quantities.',400);seen.add(row.id);return {id:row.id,quantity:Number(row.quantity)};}).sort((a,b)=>a.id.localeCompare(b.id));
+  const lines=inventoryLines(items);
   const id=stockOperationId(kind,referenceId),fingerprint=crypto.createHash('sha256').update(JSON.stringify({kind,referenceId,lines,direction})).digest('hex');
   const source=await store.getWithMetadata(siteKey(siteId),{type:'json'});
   if(!source?.data||source.data.siteId!==siteId)throw fail('Business inventory not found.',404);

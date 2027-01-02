@@ -27,6 +27,15 @@ test('only explicitly submitted external commercial locations are projected',()=
  assert.equal(publicAdLocations({...campaign,publicLocation:{address:'Public business',mapsUrl:'https://www.google.com/maps/@18.45,-66.1,15z'}})[0].point,undefined);
 });
 
+test('a pin, a link or both place an ad, and the pin wins',()=>{
+ const at=publicLocation=>publicAdLocations({kind:'external',brand:'QA',publicLocation})[0],pin={lat:18.47,lng:-66.72};
+ assert.deepEqual(at({address:'',mapsUrl:'',point:pin}).point,pin);
+ assert.deepEqual(at({address:'',mapsUrl:'https://maps.google.com/?q=18.2,-65.4',point:pin}).point,pin);
+ const short=at({address:'',mapsUrl:'https://maps.app.goo.gl/abc'});
+ assert.equal(short.mapsUrl,'https://maps.app.goo.gl/abc');assert.equal(short.point,undefined);
+ assert.equal(at({address:'',mapsUrl:'https://evil.invalid/maps',point:{lat:40,lng:-74}}),undefined);
+});
+
 test('co-located listings remain individually selectable and retain their exact coordinates',async()=>{
  const {groupPublicPins}=await import('../../shared/navigation-destinations.mjs');
  const points=[{key:'business',lat:18.45,lng:-66.1},{key:'sponsored',lat:18.45,lng:-66.1},{key:'other',lat:18.2,lng:-66.1},{key:'invalid',lat:40,lng:-74}];

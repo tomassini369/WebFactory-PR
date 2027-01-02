@@ -1,3 +1,4 @@
+import {setPortalLanguage,setPortalTheme} from './qa-workspace-navigation.mjs'
 import {factoryLanguage,factoryTheme,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -45,8 +46,8 @@ try {
     for(const path of ['client-admin','webfactory-admin']) {
       await page.goto(`${origin}/${path}`)
       await page.locator(path==='client-admin'?'.bcc':'.wfa-sales').waitFor()
-      await page.locator('.portal-language button').filter({hasText:new RegExp('^'+lang.toUpperCase()+'$')}).click()
-      if(await page.locator('html').getAttribute('data-wf-theme')!==theme)await page.locator('.wf-theme-toggle').click()
+      await setPortalLanguage(page,lang)
+      await setPortalTheme(page,theme)
       const chart=page.locator('.wf-data-chart')
       await chart.locator('button').last().click()
       assert.equal(await chart.locator('button[aria-pressed=true]').count(),1)
@@ -91,7 +92,7 @@ try {
     await page.unroute('**/api/builder-ai')
     const reply='Isolated restaurant preview ready.'
     await installFactoryFixture(page,()=>({language:lang,reply,business:fixtureBusiness('Phase 3 restaurant','Restaurant')}))
-    await page.goto(origin+'/builder?template=brisa-cocina')
+    await page.goto(origin+'/builder?template=brisa-cocina&estilo=clasico')
     await page.locator('.factory-workspace').waitFor()
     await factoryLanguage(page,lang)
     await factoryTheme(page,theme)

@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import assert from 'node:assert/strict';
 import {preview} from 'vite';
 import {chromium,webkit} from 'playwright';

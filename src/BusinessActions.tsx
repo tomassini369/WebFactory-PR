@@ -69,6 +69,7 @@ export function useBusinessActions(userId:string|null|undefined,es:boolean){
   }
  }
  return {
+  onProfile:(next:ConsumerProfile)=>{if(userId)setSnapshot({owner:userId,profile:next})},
   controls:{profile:ready?profile:undefined,busy:saving||userId===undefined||Boolean(userId&&!current),
    onFollow:ready?change('follow'):undefined,onSave:ready?change('favorite'):undefined},
   notice:failed?(es?'No se pudo guardar el cambio. Inténtalo de nuevo.':'Could not save this change. Try again.'):''

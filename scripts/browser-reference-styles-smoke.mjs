@@ -1,3 +1,4 @@
+import './qa-report-error.mjs'
 import {selectPortalSection,setPortalLanguage} from './qa-workspace-navigation.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -28,6 +29,8 @@ try{
     return route.fulfill({json:{ok:true,profile:{name:'',phone:'',language:input.language||null,theme:input.theme||null},hasPhoto:false,revision:0,version:'receipt-style-fixture'}})
    }
    let payload={ok:true,records:[]}
+   // Opening the cart asks whether the business gives points. It saves nothing.
+   if(name==='storefront-points'){assert.equal(request.postDataJSON().step,'ready');return route.fulfill({json:{ok:true,ready:false}})}
    if(request.method()!=='GET'&&name!=='portal-session'){
     assert.equal(name,'client-v3-admin');const body=request.postDataJSON()
     assert.deepEqual(body,{siteId:site.siteId,action:'resend_receipt',receiptId:receipt.receiptId});writes.push(body)
@@ -89,7 +92,7 @@ try{
   await paper.waitFor({state:'detached'})
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
 
-  await page.goto(origin+'/templates/brisa-cocina')
+  await page.goto(origin+'/templates/luna-market?estilo=clasico')
   await page.locator('.template-hero-actions .template-glass').click()
   const card=page.locator('.template-catalog-card').filter({has:page.locator('.template-solid')}).first()
   await card.locator('img').evaluate(img=>img.decode())

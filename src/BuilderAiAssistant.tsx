@@ -1,3 +1,6 @@
+import {applyProposedExtras,type ProposedExtras} from '../shared/proposed-extras.mjs'
+import {applyCustomize,keepWordsOnly,type Customize} from '../shared/page-custom.mjs'
+import {proposedPageStyle} from '../shared/page-styles.mjs'
 import {useWorkspaceFetch} from './training/workspace-services'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { BuilderState } from './WebFactoryBuilder'
@@ -7,10 +10,10 @@ import {validateTemplateComposition} from '../shared/template-composition.mjs'
 
 type Language='es'|'en'
 type ItemType='product'|'service'
-export type Proposal={
+export type Proposal=ProposedExtras&{customize?:Customize;
   summaryEn:string
   summaryEs:string
-  business:{slug?:string;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
+  business:import('../shared/service-mode.mjs').ServiceFields & {slug?:string;nameEn:string;nameEs:string;descriptionEn:string;descriptionEs:string;category:string;contactName?:string;phone?:string;whatsapp?:string;email?:string;address?:string;mapsUrl?:string;instagram?:string;facebook?:string;x?:string}
   design:Partial<BuilderState['design']>
   approvedTemplateRecipe?:string
   features:Record<string,boolean>
@@ -41,7 +44,7 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
       const sameBase=template.slug===state.design.templateSlug
       // This is a native visual snapshot. Do not reset catalog, features,
       // payment preferences, staff, hours, content or business fields.
-      return {...state,design:{...state.design,templateSlug:template.slug,style:d.style,composition,
+      return {...state,design:{...state.design,templateSlug:template.slug,style:d.style,composition,pageStyle:sameBase?state.design.pageStyle:'',
         ...(sameBase?{}:{primary:template.dark,secondary:template.accent}),
         templateOverrides:[...new Set([...(sameBase?state.design.templateOverrides||[]:[]),'style' as const])]}}
     }
@@ -57,7 +60,13 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
       serviceIds:[...new Set([...(member.serviceIds||[]).filter(id=>state.catalog.some(item=>item.id===id)),...member.serviceIndexes.map((index)=>generatedCatalog[index]?.id).filter(Boolean)])],
     }))
     const template=templateConfigs.find((entry)=>entry.slug===proposal.design.templateSlug)
-    const current=state
+    const style=proposedPageStyle(state.design,proposal.design),moved=style!==(state.design.pageStyle||'')||(proposal.design.templateSlug??state.design.templateSlug)!==state.design.templateSlug
+    // Another style arrives with its own colours and letters; what the owner asks for in this message goes on top.
+    const current=moved?{...state,design:keepWordsOnly(state.design)}:state
+    // A page style already has its palette: the page colour changes only through "customize".
+    if(style){const {primary:_primary,...design}=proposal.design;proposal={...proposal,design}}
+    // A store that also offers a service, or a barber who sells a product: what was just added is never left hidden.
+    const shown={...(generatedCatalog.some(item=>item.type==='product')?{products:true}:{}),...(generatedCatalog.some(item=>item.type==='service')?{services:true}:{})}
     const oldTemplate=templateConfigs.find(entry=>entry.slug===current.design.templateSlug)
     const templateFeatureDefaults=template&&template.slug!==current.design.templateSlug&&!current.catalog.length&&!current.team.length&&(!oldTemplate||usesTemplateCapabilities(current.features,templateCapabilities(oldTemplate)))?templateCapabilities(template):{}
     {
@@ -67,12 +76,15 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
       if(paymentPatch.bookingPayment==='in_person'&&!methods.inPerson)delete paymentPatch.bookingPayment
       const name=proposal.business.nameEn||proposal.business.nameEs||current.business.name||''
       const contact=Object.fromEntries(['contactName','phone','whatsapp','email','address','mapsUrl','instagram','facebook','x'].filter(key=>!(key==='email'&&lockedEmail)&&Boolean((proposal.business as any)[key])).map(key=>[key,(proposal.business as any)[key]]))
-      return ({
+      const next:BuilderState=({
 
       ...current,
       business:{
         ...current.business,
         ...contact,
+        ...(conversation&&proposal.business.serviceMode&&(!['mobile','online'].includes(current.business.serviceMode||'')||['mobile','online'].includes(proposal.business.serviceMode))?{
+          serviceMode:proposal.business.serviceMode,serviceMunicipalities:proposal.business.serviceMunicipalities,internationalService:proposal.business.internationalService
+        }:{}),
         ...(conversation?Object.fromEntries((proposal.clearBusinessFields||[]).filter(key=>["phone","whatsapp","address","mapsUrl","instagram","facebook","x"].includes(key)).map(key=>[key,""])):{}),
         name,
         slug:proposal.business.slug||current.business.slug||name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64),
@@ -89,14 +101,18 @@ export function applyFactoryProposal(state:BuilderState,proposal:Proposal,locked
         ...(template&&template.slug!==current.design.templateSlug?{primary:template.dark,secondary:template.accent,style:({modern:"Modern",luxury:"Luxury",minimal:"Minimal",bold:"Bold"} as const)[templateVisualStyle(template.category)],templateOverrides:[]}:{}),
         ...(proposal.design.templateSlug!==undefined&&proposal.design.templateSlug!==current.design.templateSlug&&current.design.composition?{composition:null}:{}),
         ...proposal.design,
+        pageStyle:style,
         ...(conversation?{templateOverrides:[...new Set([...(template&&template.slug!==current.design.templateSlug?[]:current.design.templateOverrides||[]),...(['primary','secondary','style'] as const).filter(key=>proposal.design[key]!==undefined)])]}:{}) ,
       },
-      features:{...current.features,...(conversation?templateFeatureDefaults:{}),...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},
+      features:{...current.features,...(conversation?templateFeatureDefaults:{}),...shown,...proposal.features,stripe:methods.stripe,ath:methods.ath,inPersonPayments:methods.inPerson},
       hours:{...current.hours,...proposal.hours},
       payments:{...current.payments,...paymentPatch,ath:{...current.payments.ath,...paymentPatch.ath},inPerson:{...current.payments.inPerson,...paymentPatch.inPerson}},
-      catalog:[...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))].filter(item=>!proposal.removeCatalog?.includes(item.id)).slice(0,100),
+      catalog:applyProposedExtras([...current.catalog.map((item:any)=>({...item,...generatedCatalog.find(row=>row.id===item.id)})),...generatedCatalog.filter(row=>!current.catalog.some((item:any)=>item.id===row.id))].filter(item=>!proposal.removeCatalog?.includes(item.id)).slice(0,100),proposal,index=>generatedCatalog[index]?.id,kind=>kind+'_'+crypto.randomUUID().replace(/-/g,'').slice(0,12)),
       team:[...current.team.map((member:any)=>{const proposed=generatedTeam.find(row=>row.id===member.id);return proposed?{...member,...proposed,serviceIds:conversation&&proposal.team.find(row=>row.id===member.id)?.replaceServiceAssignments?proposed.serviceIds:[...new Set([...(member.serviceIds||[]),...proposed.serviceIds])]}:member}),...generatedTeam.filter(row=>!current.team.some((member:any)=>member.id===row.id))].filter(member=>!proposal.removeTeam?.includes(member.id)).map(member=>({...member,serviceIds:member.serviceIds.filter((id:string)=>!proposal.removeCatalog?.includes(id))})).slice(0,100),
-    })}
+    })
+      const {design,hidden}=applyCustomize(next.design,next.business.hiddenSections,proposal.customize)
+      return {...next,design,...(proposal.customize?{business:{...next.business,hiddenSections:hidden}}:{})}
+    }
 
 }
 
@@ -116,6 +132,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
+          language:lang,
           prompt:prompt.trim(),
           current:{
             business:{
@@ -131,7 +148,7 @@ export default function BuilderAiAssistant({state,setState,lang,preserveExisting
             catalog:state.catalog.map((item:any)=>({
               type:item.type,name:item.name,nameEn:item.nameEn,nameEs:item.nameEs,
               description:item.description,descriptionEn:item.descriptionEn,descriptionEs:item.descriptionEs,
-              price:item.price,requiresAppointment:item.requiresAppointment,duration:item.duration,
+              price:item.price,requiresAppointment:item.requiresAppointment,duration:item.duration,modifiers:item.modifiers,
             })),
             team:state.team.map((member:any)=>({
               name:member.name,role:member.role,roleEn:member.roleEn,roleEs:member.roleEs,schedule:member.schedule,

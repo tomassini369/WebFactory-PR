@@ -1,11 +1,7 @@
 /* Consumer surfaces inherit the same satin finishes as business actions. */
-.mk-root .mc-shell:not([data-view="mi-perfil"],[data-view="publicidad"]) {background:transparent}
 .mk-root .mc-shell:not([data-view="publicidad"]) .cs-pane {padding:12px 0 24px;overflow:visible;background:transparent}
-.mc-shell .mc-tabs {gap:0;justify-content:space-evenly;height:62px;border:1px solid var(--mk-line);background:var(--action-row)}
-.mc-shell .mc-tabs a {min-width:44px}
-.mc-shell .mc-tabs .mc-tab-icon {height:21px;width:21px}
 .mk-root .cs-pane :is(h2,.cc-back) {font-size:clamp(1.18rem,5.5vw,1.45rem);line-height:1.3;letter-spacing:-.025em}
-.mk-root .cc-title,.mk-root .cc-back,.cs-pane .wf-reviews h2,.mk-root .cc-row,.mk-root .cc-empty a,.cc-mail {display:flex;align-items:center;gap:10px}
+.mk-root .cc-title,.mk-root .cc-back,.cs-pane .wf-reviews h2,.mk-root .cc-row,.mk-root .cc-empty a {display:flex;align-items:center;gap:10px}
 .mk-root .cc-title {justify-content:space-between;margin-bottom:12px}
 .mk-root .cc-title button,.mk-root .cc-avatar,.mk-root .cc-empty>.mk-icon-disc {display:grid;place-items:center;border-radius:50%;border:1px solid var(--action-edge);background:var(--action-disc);color:var(--action-text)}
 .mk-root .cc-title button {width:44px;height:44px;padding:0}
@@ -15,8 +11,6 @@
  background:linear-gradient(145deg,color-mix(in srgb,var(--action-text) 6%,var(--mk-canvas)),var(--mk-canvas));
  color:var(--action-text);border:1px solid var(--mk-line);border-radius:18px;overflow-wrap:anywhere
 }
-.mk-root #perfil>.mk-auth-form {display:grid;margin:0 auto 14px;max-width:none;gap:14px;padding:clamp(12px,4vw,20px)}
-.mk-root #perfil>.mk-auth-form>label {display:grid;gap:6px;font-size:.94rem;font-weight:600}
 .mk-root #perfil>.mk-auth-form>label :is(input,select),.mk-root .cc-panel .mk-auth-form :is(input,select) {
  border:1px solid var(--mk-control);border-radius:11px;padding:9px 12px;width:100%;min-width:0;min-height:46px;
  background:var(--mk-surface);color:var(--mk-text);font-weight:400;line-height:1.35;font-family:inherit;font-size:max(16px,1rem)
@@ -28,14 +22,11 @@
 .mk-root #perfil .cc-photo:focus-within {outline:2px solid var(--mk-focus);outline-offset:3px}
 .mk-root .cc-avatar {position:relative;width:70px;height:70px;flex:none;font-size:1.55rem}
 #perfil .cc-avatar img {width:100%;height:100%;object-fit:cover;margin:0;border-radius:inherit}
-.cc-avatar svg {position:absolute;bottom:0;right:-3px;width:28px;height:28px;padding:5px;border:1px solid var(--action-edge);border-radius:50%;background:var(--mk-surface)}
 .mk-root #perfil>.mk-auth-form>button,.mc-messages #mensajes .cc-empty button,.mk-root .cc-panel .mk-auth-form>button {
  display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:10px;min-height:46px;border-radius:99px;
  border:0;background:var(--action-face);color:var(--action-ink);font-size:1rem;font-weight:700;text-align:center
 }
 .mk-root button.cc-row {width:100%;padding:15px;text-align:start;font-size:1rem;font-weight:600}
-.mk-root #perfil:has(.cc-row) .cc-row {border-radius:16px 16px 0 0}
-.mk-root #perfil:has(.cc-row)+.cc-row {border-top:0;border-radius:0 0 16px 16px}
 .cc-row>span {flex:1;min-width:0}
 .cc-row>svg {width:21px}
 .cc-row small {display:block;color:var(--action-detail);font-weight:400;margin-top:3px}
@@ -75,16 +66,8 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 @media (min-width:850px) and (pointer:fine){.cc-search[data-expanded=true] kbd {display:inline}}
 .mk-root .wf-review-filters {align-items:center}
 .mk-root .wf-review-filters .cc-search {margin:0}
-.mk-root .cc-mail {justify-content:space-between}
-.mk-root .cc-mail .cc-search {margin:0}
 .mc-messages #mensajes .cc-empty {padding-bottom:16px}
 .mc-messages #mensajes .cc-empty button {margin-top:12px}
-.mc-messages #mensajes .wf-chat-retention {order:2;font-size:.83rem}
-.mc-messages #mensajes:has(.wf-thread-head) .wf-chat-retention {order:0}
-.mc-messages #mensajes .wf-inbox-filters {flex-wrap:wrap}
-.mc-messages #mensajes .wf-inbox-filters button {padding:6px 10px}
-.mc-messages #mensajes .wf-chat-avatar,.mc-messages #mensajes .wf-message-icon {background:var(--action-disc);color:var(--action-text)}
-.mc-messages #mensajes .wf-chat-bubble:not([data-own=true]),.mc-messages #mensajes textarea {background:var(--action-row);color:var(--action-text)}
 .mk-root .cs-discovery .mk-discovery-form {display:grid;gap:9px;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);margin:12px 0}
 .cs-discovery .mk-search {display:contents}
 .cs-discovery .mk-search .mk-query-field {grid-area:1/1/2/3;display:flex;align-items:center;border-radius:99px;background:var(--action-row);border:1px solid var(--action-edge);padding:0 54px 0 15px;min-height:52px}
@@ -99,9 +82,9 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 .mc-shell[data-view=inicio] .cs-pane:has(>.mp-stream>p:only-of-type) > h2:has(+.mp-stream>p:only-of-type) {display:none}
 @media(prefers-reduced-motion:no-preference){
  .mk-root .cc-search {transition:width 280ms var(--action-ease)}
- .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.mc-tabs a,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon) {transition:scale 180ms cubic-bezier(.2,.9,.45,1.12)}
- .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.mc-tabs a,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon):active {scale:.96;transition-duration:90ms}
- .mk-root .cc-panel[open],.mk-root .cc-view,.mc-messages .wf-thread-head,.mk-root .cc-empty {animation:cc-in 210ms var(--action-ease)}
+ .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon) {transition:scale 180ms cubic-bezier(.2,.9,.45,1.12)}
+ .mk-root :is(.cc-row,.cc-title button,.cc-tabs button,.cc-empty a,.cc-empty button,#perfil button,.mk-profile-signout,.cc-search button,.wf-message-icon):active {scale:.96;transition-duration:90ms}
+ .mk-root .cc-panel[open],.mk-root .cc-view,.mk-root .cc-empty {animation:cc-in 210ms var(--action-ease)}
 }
 @keyframes cc-in {from{opacity:0;translate:8px 0}}
 .mk-root .cc-panel .wf-account-secret>div input[id] {padding-right:52px}
@@ -114,34 +97,22 @@ html[data-wf-theme=light] .mk-root .cc-panel .mk-profile-privacy button:first-of
 .mk-root .cs-pane .cs-heading a {color:inherit;font-size:.92rem;display:flex;align-items:center;gap:4px;min-height:44px}
 .mk-root .cs-pane .cs-discovery-options:empty,.mk-root .cs-pane>.mp-stream:has(>p:only-of-type) .cs-tiles:empty {display:none}
 .mk-root .cs-pane>.mp-stream>p[role=status] {color:var(--action-detail);font-size:.94rem}
-.mk-root.mc-messages #mensajes.wf-inbox .wf-chat-bubble[data-own=true] {background:var(--action-face);color:var(--action-ink)}
-.mk-root.mc-messages #mensajes.wf-inbox .wf-chat-bubble[data-own=true] :is(p,strong,small,summary,button) {color:var(--action-ink)}
-.mk-root.mc-messages #mensajes .wf-chat-bubble[data-own=true] .wf-chat-actions button {border:1px solid currentColor;max-width:96%;overflow-wrap:anywhere}
-.mk-root.mc-messages #mensajes .wf-chat-bubble[data-own=true] .wf-chat-edit textarea {color:var(--action-text);background:var(--action-row)}
-.mk-root.mc-messages #mensajes .wf-thread-head {grid-template-columns:44px 40px minmax(0,1fr);gap:10px}
-.mk-root.mc-messages #mensajes .wf-thread-head strong {grid-column:auto;text-align:start;justify-self:start}
-.mk-root.mc-messages #mensajes .wf-thread-head :is(a,button) {background:var(--action-disc);color:var(--action-text)}
-.mk-root.mc-messages #mensajes .cc-mail+.wf-inbox-actions {margin-top:-4px}
-.mk-root.mc-messages #mensajes .wf-inbox-actions button {background:var(--action-row);color:var(--action-text);border-radius:24px}
-.mk-root.mc-messages #mensajes>form>button {display:grid;place-items:center;background:var(--action-face);color:var(--action-ink)}
-.mk-root.mc-messages #mensajes>form>label {font-size:0;gap:0}
-.mk-root.mc-messages #mensajes>form>label textarea {font-size:16px}
-.mk-root.mc-messages #mensajes .cc-thread-menu {padding:0;margin:0;border:0}
-.mk-root.mc-messages .cc-thread-menu>summary {display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;font-size:.89rem;color:var(--action-detail);list-style:none}
-.mk-root.mc-messages .cc-thread-menu>summary::-webkit-details-marker{display:none}
-.mk-root.mc-messages .cc-thread-menu[open] svg {rotate:180deg}
-.mk-root.mc-messages #mensajes .wf-chat-retention {margin:0}
 .mk-root .cc-search[data-expanded=false] input {opacity:0;pointer-events:none}
-.mk-root .cc-mail .cc-search {margin-left:auto}
 .mk-root .wf-review-filters .cc-search {justify-self:end}
-.mk-root .cc-mail {min-height:46px}
-.mk-root .cc-mail .wf-message-icon {flex-shrink:0}
-.mk-root.mc-messages #mensajes .wf-chat-bubble[data-own=true] .wf-chat-actions {color:inherit}
 .mk-root .cc-panel .mk-security form,.mk-root .cc-panel .mk-security {max-width:none}
 .mk-root .cc-panel .mk-security button.mk-security-row {min-height:48px;height:auto}
 .mk-root .cc-panel :is(.mk-security-row,.mk-profile-row) {white-space:normal}
-.mk-root .mc-tabs {box-sizing:border-box}
 .mk-root .cs-pane .cc-empty svg {flex:none}
 
 
 .mk-root #perfil .cc-photo:has(.wf-liquid-upload-wrap){flex-wrap:wrap}.mk-root #perfil .cc-photo .wf-liquid-upload-wrap{flex:0 0 100%}
+.mk-root .mk-following-link{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;margin-bottom:12px;padding:0 16px;border-radius:12px;background:#0a3cc0;color:#fff;font-weight:700}
+.mk-root .mk-following-link:focus-visible{outline:3px solid var(--mk-focus);outline-offset:3px}
+
+.mk-root .mk-close-account a.mk-security-row {display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--mk-line);padding:10px 0;color:inherit;font-weight:600;text-decoration:none}
+.mk-root .cc-panel .mk-close-account button.mk-security-row.mk-danger {color:#ff9797}
+html[data-wf-theme=light] .mk-root .cc-panel .mk-close-account button.mk-security-row.mk-danger {color:#a42026}
+.mk-root .mk-close-account form button.mk-danger {background:#b3262d;color:#fff}
+.mk-root .mk-close-account a.mk-security-row svg {margin:0}
+.mk-root .cc-panel .mk-close-account {margin-top:0}
+.mk-root .cc-panel .mk-close-account form p {margin:0}
