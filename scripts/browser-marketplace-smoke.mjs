@@ -592,8 +592,10 @@ try{
  page.on('requestfailed',settled)
  // Every function answers 200 here, so a session read only fails when leaving the page cancels it. WebKit also
  // reports that as a page error, in these exact words; one report per cancelled read is expected, nothing else.
- let cancelledReads=0;page.on('requestfailed',request=>{if(/\/portal-session(?:\?|$)/.test(request.url()))cancelledReads++})
- const unexpectedErrors=()=>{let left=engine==='webkit'?cancelledReads:0;return errors.filter(message=>!(message===`/${new URL(origin).host}/.netlify/functions/portal-session due to access control checks.`&&left-->0))}
+ // A discarded document may never emit requestfailed, so reads still open when a new document loads count too.
+ const cancelledReads=new Set();page.on('requestfailed',request=>{if(/\/portal-session(?:\?|$)/.test(request.url()))cancelledReads.add(request)})
+ page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())pendingSessions.forEach(read=>cancelledReads.add(read))})
+ const unexpectedErrors=()=>{let left=engine==='webkit'?cancelledReads.size:0;return errors.filter(message=>!(message===`/${new URL(origin).host}/.netlify/functions/portal-session due to access control checks.`&&left-->0))}
  const waitForSessions=async()=>{
   // getUser holds this lock across both refresh POST and session GET.
   // A snapshot of pending requests can be empty between the two.
@@ -615,7 +617,7 @@ try{
  // Skip-link fragments intentionally use native navigation in the existing router.
  await page.evaluate(()=>history.replaceState(history.state,'','/'))
  await page.setViewportSize({width:390,height:400});await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown a').last().scrollIntoViewIfNeeded();assert(Math.abs((await page.locator('.mk-header').boundingBox()).y)<1);assert(await page.locator('.wf-public-menu > button').evaluate(e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e}),'The close control remains reachable with a scrolling mobile menu');await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});
- await page.locator('.cv-valla a[href="/crear"]').click();await page.locator('.wf-h-header').waitFor();assert.equal(new URL(page.url()).pathname.replace(/\/$/,''),'/crear');assert(documents>baseline,'Commercial film enters its isolated document');const landingDocuments=documents
+ await waitForSessions();await page.locator('.cv-valla a[href="/crear"]').click();await page.locator('.wf-h-header').waitFor();assert.equal(new URL(page.url()).pathname.replace(/\/$/,''),'/crear');assert(documents>baseline,'Commercial film enters its isolated document');const landingDocuments=documents
  await page.locator('html.ready[data-wf-landing]').waitFor()
  assert.equal(await themeControl(page).count(),0);await page.locator('.wf-public-menu > button').click();await themeControl(page).first().waitFor();assert.equal(await themeControl(page).count(),1);await page.keyboard.press('Escape')
  assert.equal(await page.locator('[data-chap]').count(),5)
@@ -631,7 +633,7 @@ try{
  await page.keyboard.press('Escape');await page.locator('#planes[open]').waitFor({state:'hidden'})
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/crear')
  await page.locator('.wf-public-menu > button').click();await page.locator('.wf-public-dropdown [data-tour="1"]').click();await page.locator('#tour[open]').waitFor();assert.equal(await page.locator('#t1').getAttribute('aria-selected'),'true');await page.keyboard.press('Escape');await page.locator('#tour[open]').waitFor({state:'hidden'})
- await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();assert(documents>landingDocuments,'Leaving the film creates a fresh portal document');const portalDocuments=documents;await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root.mk-street-page').waitFor();assert.equal(documents,portalDocuments,'Portal to Marketplace keeps same-document routing')
+ await waitForSessions();await page.locator('.wf-public-login').click();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions();assert(documents>landingDocuments,'Leaving the film creates a fresh portal document');const portalDocuments=documents;await page.locator('.wf-portal-access-header .wf-menu-trigger').click();await page.locator('.wf-portal-access-header .wf-public-dropdown a[href="/"]').click();await page.locator('.mk-root.mk-street-page').waitFor();assert.equal(documents,portalDocuments,'Portal to Marketplace keeps same-document routing')
  assert.equal(await page.locator('html').getAttribute('lang'),'es');assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://webfactorypr.com/')
  await page.goBack();await page.locator('.wf-login-form:not([inert]) input[type="email"]:visible').waitFor();await waitForSessions()
  // /crear reads the session after its header mounts. Leaving mid-read makes Safari report the cancelled fetch.
