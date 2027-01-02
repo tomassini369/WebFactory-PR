@@ -6,6 +6,7 @@ import CareObject,{isCare} from './CareObject'
 import ShineObject,{isShine} from './ShineObject'
 import HandsObject,{isHands} from './HandsObject'
 import FrontObject,{isFront} from './FrontObject'
+import FeastObject,{isFeast} from './FeastObject'
 import PipeScene from './PipeScene'
 
 type Props={kind:TradeStyleId;config:TemplateConfig;es:boolean;on:boolean;toggle:()=>void;choose:(item:TemplateItem)=>void;price:(item:TemplateItem)=>string}
@@ -52,6 +53,7 @@ export default function CoverObject({kind,config,es,on,toggle,choose,price}:Prop
    <i className="ts-ring"/>{plates.map((plate,i)=><span key={plate.id} data-at={(i-dish%plates.length+plates.length)%plates.length}><img src={plate.image} alt=""/></span>)}{name&&<b>{name}</b>}
   </button>
  }
+ if(isFeast(kind))return <FeastObject kind={kind} photo={photo} es={es} on={on} toggle={toggle}/>
  if(isFront(kind))return <FrontObject kind={kind} photo={photo} es={es} on={on} toggle={toggle}/>
  if(isHands(kind))return <HandsObject kind={kind} photo={photo} es={es} on={on} toggle={toggle}/>
  if(isShine(kind))return <ShineObject kind={kind} photo={photo} es={es} on={on} toggle={toggle}/>

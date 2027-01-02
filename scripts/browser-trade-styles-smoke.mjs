@@ -17,7 +17,7 @@ const open=async(width,address,options={})=>{
  page.on('pageerror',error=>errors.push(error.message))
  await page.goto(base+address);return {page,errors,close:()=>context.close()}
 }
-const food=['brisa-cocina','mesa-viva'],shops=['luna-market']
+const food=['brisa-cocina','mesa-viva'],shops=['luna-market'],studios=['atelier-nueve']
 const check=async(style,slug,width)=>{
  const where=style.id+' on '+slug+' '+width,{page,errors,close}=await open(width,slug+'?estilo='+style.id)
  const readable=async(root,what)=>assert.deepEqual(await page.evaluate(weakText,root),[],where+' '+what+' is easy to read')
@@ -42,16 +42,17 @@ const check=async(style,slug,width)=>{
  }
  const first=page.locator('.ts-picks button,.ts-board button').first()
  await first.click()
- const shop=shops.includes(slug),opened=food.includes(slug)||shop?'.template-detail-modal':'.template-booking-modal'
+ const shop=shops.includes(slug),sells=shop||studios.includes(slug),opened=food.includes(slug)||sells?'.template-detail-modal':'.template-booking-modal'
  const sheet=page.locator(opened);await sheet.waitFor()
  await readable(opened,'first choice')
- if(shop){
-  // A shop sells: the product goes to the cart, and nothing offers a booking.
+ if(sells){
+  // A shop sells: the product goes to the cart.
   await sheet.locator('.template-detail-actions button').first().click();await page.locator('.cs-cart-line').first().waitFor()
   await page.waitForTimeout(600);await readable('.cs-checkout-overlay','cart');await page.keyboard.press('Escape');await page.locator('.cs-checkout-overlay').waitFor({state:'detached'})
-  assert.equal(await page.locator('.ag-actions [data-do=book]').count(),0,where+' has no booking button')
- }else{
- await sheet.locator('.template-modal-close').click();await sheet.waitFor({state:'detached'})
+ }else{await sheet.locator('.template-modal-close').click();await sheet.waitFor({state:'detached'})}
+ // A shop offers no booking; a studio sells its pieces and also books its workshops.
+ if(shop)assert.equal(await page.locator('.ag-actions [data-do=book]').count(),0,where+' has no booking button')
+ else{
  await page.locator('.ag-actions [data-do=book]').click()
  const booking=page.locator('.template-booking-modal');await booking.waitFor()
  if(await booking.locator('.template-choice-grid button').count())await booking.locator('.template-choice-grid button').first().click()

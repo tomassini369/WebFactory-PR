@@ -237,8 +237,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'atelier-4',type:'class',name:'Taller creativo privado',price:120,description:'Sesión creativa para grupo pequeño trabajando con materiales artísticos alrededor de una mesa.',image:pexels(6925189),appointment:true,duration:120,deposit:40,employees:['Lucía','Marcos']}
     ],
     employees: [
-      {id:'lucia',name:'Lucía Ferrer',photoUrl:'/images/team-demo/w7.webp',role:'Founder & Maker',initials:'LF',services:['Taller de fabricación de velas','Taller creativo privado']},
-      {id:'marcos',name:'Marcos Gil',photoUrl:'/images/team-demo/m5.webp',role:'Workshop Host',initials:'MG',services:['Taller creativo privado']}
+      {id:'lucia',name:'Lucía Ferrer',photoUrl:'/images/team-demo/w7.webp',role:'Fundadora y artesana',initials:'LF',services:['Taller de fabricación de velas','Taller creativo privado']},
+      {id:'marcos',name:'Marcos Gil',photoUrl:'/images/team-demo/m5.webp',role:'Guía de talleres',initials:'MG',services:['Taller creativo privado']}
     ],
     bookingLabel: 'Book a workshop', cartEnabled: true, bookingEnabled: true, groupBooking: true,
     aboutTitle: 'One site, two revenue streams.',
@@ -365,7 +365,7 @@ export const templateConfigs: TemplateConfig[] = [
     kicker: 'MOBILE BAR · EVENTS · EXPERIENCES', headline: 'A polished bar experience, wherever you celebrate.',
     description: 'Bartending móvil para bodas, cumpleaños y eventos corporativos con paquetes, add-ons y depósitos.',
     heroImage: pexels(1283219), gallery: [pexels(6174011), pexels(2531186), pexels(1189257)],
-    location: 'Puerto Rico', phone: '(787) 555-0206', hours: 'Events · By reservation',
+    location: 'Puerto Rico', phone: '(787) 555-0206', hours: 'Eventos · Por reservación',
     accent: '#D4A373', accent2: '#F0D1B2', dark: '#1B1715', cream: '#FFF9F3',
     features: ['Event booking', 'Packages', 'Deposits', 'Inquiry form'],
     items: [
@@ -375,8 +375,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'bar-4',type:'service',name:'Event consultation',price:0,displayPrice:'Free consultation',description:'Consulta para estimar invitados, tiempo y necesidades del evento.',image:pexels(30133464),appointment:true,duration:30,employees:['Sara'],purchasable:false}
     ],
     employees: [
-      {id:'bar-nico',name:'Nico Rivera',photoUrl:'/images/team-demo/m3.webp',role:'Lead Bartender',initials:'NR',services:['Bartender Solo','Mobile Bar Experience','Wedding Bar Service']},
-      {id:'bar-sara',name:'Sara León',photoUrl:'/images/team-demo/w3.webp',role:'Event Coordinator',initials:'SL',services:['Mobile Bar Experience','Wedding Bar Service','Event consultation']}
+      {id:'bar-nico',name:'Nico Rivera',photoUrl:'/images/team-demo/m3.webp',role:'Bartender principal',initials:'NR',services:['Bartender Solo','Mobile Bar Experience','Wedding Bar Service']},
+      {id:'bar-sara',name:'Sara León',photoUrl:'/images/team-demo/w3.webp',role:'Coordinadora de eventos',initials:'SL',services:['Mobile Bar Experience','Wedding Bar Service','Event consultation']}
     ],
     bookingLabel: 'Consultar evento', cartEnabled: false, bookingEnabled: true,
     aboutTitle: 'Paquetes de evento listos para cotizar y reservar.',
@@ -398,8 +398,8 @@ export const templateConfigs: TemplateConfig[] = [
       {id:'cat-4',type:'service',name:'Degustación / consulta',price:75,description:'Sesión para revisar menú, cantidades y necesidades del evento.',image:pexels(262978),appointment:true,duration:60,employees:['Ana']}
     ],
     employees: [
-      {id:'cat-ana',name:'Ana Morales',photoUrl:'/images/team-demo/w4.webp',role:'Executive Chef',initials:'AM',services:['Paquete íntimo · hasta 20 personas','Paquete celebración · hasta 50 personas','Paquete evento grande · hasta 100 personas','Degustación / consulta']},
-      {id:'cat-luis',name:'Luis Pérez',photoUrl:'/images/team-demo/m4.webp',role:'Event Operations',initials:'LP',services:['Paquete celebración · hasta 50 personas','Paquete evento grande · hasta 100 personas']}
+      {id:'cat-ana',name:'Ana Morales',photoUrl:'/images/team-demo/w4.webp',role:'Chef ejecutiva',initials:'AM',services:['Paquete íntimo · hasta 20 personas','Paquete celebración · hasta 50 personas','Paquete evento grande · hasta 100 personas','Degustación / consulta']},
+      {id:'cat-luis',name:'Luis Pérez',photoUrl:'/images/team-demo/m4.webp',role:'Operaciones de eventos',initials:'LP',services:['Paquete celebración · hasta 50 personas','Paquete evento grande · hasta 100 personas']}
     ],
     bookingLabel: 'Consultar fecha', cartEnabled: false, bookingEnabled: true, groupBooking: true,
     aboutTitle: 'Menús, capacidad y fechas en una sola experiencia.',

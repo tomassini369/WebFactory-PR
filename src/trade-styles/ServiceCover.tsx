@@ -11,6 +11,7 @@ import './build.css'
 import './shine.css'
 import './hands.css'
 import './front.css'
+import './feast.css'
 
 const dollars=(value:number,es:boolean)=>new Intl.NumberFormat(es?'es-US':'en-US',{style:'currency',currency:'USD',minimumFractionDigits:value%1?2:0}).format(value)
 
@@ -30,7 +31,7 @@ export default function ServiceCover({look,config,es,social,book,catalog,locatio
  const choose=(item:TemplateItem)=>edit?edit('catalog',item.id):item.appointment&&config.bookingEnabled?book(item):view?view(item):catalog?.()
  const food=look==='fonda'||look==='costa'||look==='autor'||look==='perla'||look==='fresco'
  // A shop sells from its catalogue and an agency shows homes: the cover says so.
- const shop=!food&&config.cartEnabled&&!config.bookingEnabled,homes=config.items.some(item=>item.type==='listing')
+ const sells=!food&&config.cartEnabled,shop=sells&&!config.bookingEnabled,homes=config.items.some(item=>item.type==='listing')
  const order=food&&config.cartEnabled&&Boolean(catalog)
  const picks=look==='fonda'?[]:config.items.filter(item=>item.price||!item.appointment||!food).slice(0,3)
  return <section ref={cover} className={'ag-cover ts-cover ts-'+look} data-on={on||undefined} data-away={away||undefined} style={{'--len':Math.max(4,...lines.map(line=>line.length))} as CSSProperties}>
@@ -47,11 +48,11 @@ export default function ServiceCover({look,config,es,social,book,catalog,locatio
      {order&&<button type="button" data-do="browse" className="ag-main" onClick={catalog}>{table?t('Pedir a la ','Order to ')+table:t('Ordenar','Order')}</button>}
      {config.bookingEnabled&&!(table&&order)&&<button type="button" data-do="book" className={order?'ag-more':'ag-main'} onClick={()=>book()}>{config.bookingLabel}</button>}
      {look==='urgencia'&&phoneHref&&<a className="ag-more" href={phoneHref}><Phone size={20} aria-hidden="true"/>{t('Llamar','Call')}</a>}
-     {catalog&&!order&&<button type="button" data-do="browse" className={shop?'ag-main':'ag-more'} onClick={catalog}>{food?t('Ver el menú','See the menu'):shop?t('Ver la tienda','Shop now'):homes?t('Ver propiedades','See homes'):t('Ver servicios','See services')}</button>}
+     {catalog&&!order&&<button type="button" data-do="browse" className={shop?'ag-main':'ag-more'} onClick={catalog}>{food?t('Ver el menú','See the menu'):sells?t('Ver la tienda','Shop now'):homes?t('Ver propiedades','See homes'):t('Ver servicios','See services')}</button>}
     </div>
    </div>
   </div>
-  {picks.length>0&&<div className="ts-picks" role="group" aria-label={shop?t('Productos destacados','Featured products'):homes?t('Propiedades destacadas','Featured homes'):t('Servicios más pedidos','Popular services')} data-count={picks.length}>
+  {picks.length>0&&<div className="ts-picks" role="group" aria-label={sells?t('Productos destacados','Featured products'):homes?t('Propiedades destacadas','Featured homes'):t('Servicios más pedidos','Popular services')} data-count={picks.length}>
    {picks.map(item=><button type="button" key={item.id} onClick={()=>choose(item)}><span><strong>{item.name}</strong><small>{price(item)}</small></span><i aria-hidden="true"><ArrowRight size={20}/></i></button>)}
   </div>}
   <div className="ag-facts">

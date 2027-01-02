@@ -8,6 +8,7 @@ const building=['solid-build-construction'],roofing=['sealpro-roofing'],electric
 const cleaning=['fresh-home-cleaning'],yards=['verde-vivo-landscaping'],carwash=['aqua-shine-carwash'];
 const garage=['motorlab-garage'],bodyshop=['precision-auto-body'],family=['manos-de-confianza-care'];
 const shops=['luna-market'],advice=['summit-advisory'],realty=['isla-living'];
+const makers=['atelier-nueve'],bars=['pour-house-bartending'],catering=['mesa-boricua-catering'];
 const style=(id,templates,es,en,photo,primary,accent,cream)=>Object.freeze({id,templates,es,en,cover:`/template-images/${photo}.jpg`,colors:Object.freeze({primary,accent,cream})});
 export const pageStyles=Object.freeze([
   style('electronica',music,'Electrónica','Electronic',27676345,'#050806','#3dff8b','#0d1410'),
@@ -110,8 +111,23 @@ export const pageStyles=Object.freeze([
   style('maleta',realty,'Casas de playa','Beach homes',3897529,'#09546f','#ffd66b','#09546f'),
   style('porton',realty,'Residencias de lujo','Luxury residences',20798291,'#23291f','#d2b679','#30382b'),
   style('torre',realty,'Apartamentos modernos','Modern apartments',13173863,'#141414','#0f3df0','#f6f4ef'),
+  style('mecha',makers,'Velas','Candles',5760879,'#3b1412','#8f1f2f','#ffdccd'),
+  style('torno',makers,'Cerámica','Pottery',4627307,'#214840','#ffb061','#214840'),
+  style('brocha',makers,'Taller de pintura','Painting studio',29922793,'#5634cb','#ffe14d','#5634cb'),
+  style('marco',makers,'Galería de lujo','Luxury gallery',41295573,'#2b2117','#6b4a12','#f9f4e9'),
+  style('riso',makers,'Estudio moderno','Modern studio',5641903,'#12123b','#1d2f9e','#ffd0e6'),
+  style('coctelera',bars,'Coctelería','Cocktails',14161989,'#032326','#7d1040','#bdeef0'),
+  style('barra',bars,'Barra rodante','Rolling bar',15530629,'#2b1400','#0b5563','#ffe0ad'),
+  style('coco',bars,'Barra tropical','Tropical bar',19034793,'#09553a','#ffd447','#09553a'),
+  style('salon',bars,'Barra de lujo','Luxury bar',30133464,'#1d1420','#d9b466','#2c2030'),
+  style('hielo',bars,'Barra moderna','Modern bar',8845008,'#06283d','#c41f5c','#eff8ff'),
+  style('caldero',catering,'Comida criolla','Home cooking',29450678,'#2b0a02','#14483a','#ffc4a6'),
+  style('plato',catering,'Picadera y fiestas','Party food',20807884,'#3a1a4a','#b01e6c','#fdf3b4'),
+  style('brasa',catering,'Asado a la leña','Wood-fired',37924340,'#3a1a10','#ff9a3d','#4c2517'),
+  style('campana',catering,'Cenas de lujo','Luxury dinners',38431749,'#10343a','#e0c48a','#1a444b'),
+  style('puestos',catering,'Catering moderno','Modern catering',5638471,'#0d1b4c','#b81d4f','#e6ecff'),
 ]);
-const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave'});
+const firstStyle=Object.freeze({'sonido-vivo-artist':'urbano','pulse-dj-services':'electronica','northline-barber':'poste','brisa-cocina':'costa','mesa-viva':'fonda','agua-clara-plumbing':'agua','aura-beauty':'rocio','bella-vita-salon':'blower','balance-wellness':'loto','solid-build-construction':'bloque','sealpro-roofing':'aguacero','volt-pro-electric':'bombilla','fresh-home-cleaning':'espuma','verde-vivo-landscaping':'cesped','aqua-shine-carwash':'rodillos','motorlab-garage':'tuerca','precision-auto-body':'golpe','manos-de-confianza-care':'cubos','luna-market':'percha','summit-advisory':'grafica','isla-living':'llave','atelier-nueve':'mecha','pour-house-bartending':'coctelera','mesa-boricua-catering':'caldero'});
 /** Styles of artists and DJs: their cover is a music player. */
 export const isMusicStyle=id=>pageStyles.some(entry=>entry.id===id&&entry.templates===pageStyles[0].templates);
 export const pageStylesFor=templateSlug=>pageStyles.filter(entry=>entry.templates.includes(templateSlug));

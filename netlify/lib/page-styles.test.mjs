@@ -14,6 +14,7 @@ import {build} from '../../src/trade-styles/build.ts'
 import {shine} from '../../src/trade-styles/shine.ts'
 import {hands} from '../../src/trade-styles/hands.ts'
 import {front} from '../../src/trade-styles/front.ts'
+import {feast} from '../../src/trade-styles/feast.ts'
 import {nameLines} from '../../src/artist-genres/name-lines.ts'
 
 const artist='sonido-vivo-artist'
@@ -27,7 +28,7 @@ test('each style belongs to real templates and keeps its colours readable',()=>{
  for(const slug of new Set(pageStyles.flatMap(style=>style.templates)))assert.ok(normalizePageStyle(defaultPageStyle(slug),slug))
 })
 test('the samples of each group name every service of their template in both languages',()=>{
- const services={'aura-beauty':4,'bella-vita-salon':6,'balance-wellness':4,'solid-build-construction':4,'sealpro-roofing':4,'volt-pro-electric':4,'fresh-home-cleaning':4,'verde-vivo-landscaping':4,'aqua-shine-carwash':4,'motorlab-garage':4,'precision-auto-body':4,'manos-de-confianza-care':4,'luna-market':4,'summit-advisory':4,'isla-living':4},samples={...care,...build,...shine,...hands,...front}
+ const services={'aura-beauty':4,'bella-vita-salon':6,'balance-wellness':4,'solid-build-construction':4,'sealpro-roofing':4,'volt-pro-electric':4,'fresh-home-cleaning':4,'verde-vivo-landscaping':4,'aqua-shine-carwash':4,'motorlab-garage':4,'precision-auto-body':4,'manos-de-confianza-care':4,'luna-market':4,'summit-advisory':4,'isla-living':4,'atelier-nueve':4,'pour-house-bartending':4,'mesa-boricua-catering':4},samples={...care,...build,...shine,...hands,...front,...feast}
  for(const [slug,count] of Object.entries(services)){
   const styles=pageStylesFor(slug);assert.equal(styles.length,5)
   for(const {id} of styles)for(const list of [samples[id].items,samples[id].es.names,samples[id].es.texts,samples[id].en.names,samples[id].en.texts])assert.equal(list.filter(Boolean).length,count,id)
@@ -36,7 +37,7 @@ test('the samples of each group name every service of their template in both lan
 test('a style never reaches a template it was not made for',()=>{
  assert.equal(normalizePageStyle('rock','northline-barber'),'');assert.equal(normalizePageStyle('rock',''),'');assert.equal(normalizePageStyle({},artist),'')
  assert.deepEqual(withPageStyle({templateSlug:'northline-barber',pageStyle:'rock'}),{templateSlug:'northline-barber'})
- assert.deepEqual(pageStylesFor('atelier-nueve'),[]);assert.deepEqual(pageStylesFor('northline-barber').map(style=>style.id),['poste','maquina','navaja','platino','linea'])
+ assert.deepEqual(pageStylesFor('plantilla-nueva'),[]);assert.deepEqual(pageStylesFor('northline-barber').map(style=>style.id),['poste','maquina','navaja','platino','linea'])
  assert.equal(isMusicStyle('rock'),true);assert.equal(isMusicStyle('fonda'),false);assert.equal(isMusicStyle(''),false)
 })
 test('saved pages keep their look; only the owner changes it',()=>{
@@ -66,7 +67,7 @@ test('a draft takes the style from the conversation and loses it with another te
  const empty={templateSlug:''},rock=proposedPageStyle(empty,{templateSlug:artist,pageStyle:'rock'})
  assert.equal(rock,'rock');const draft={templateSlug:artist,pageStyle:rock}
  assert.equal(proposedPageStyle(draft,{secondary:'#00ff00'}),'rock');assert.equal(proposedPageStyle(draft,{pageStyle:''}),'')
- assert.equal(proposedPageStyle(draft,{templateSlug:'atelier-nueve'}),'');assert.equal(proposedPageStyle(draft,{templateSlug:'mesa-viva'}),'fonda');assert.equal(proposedPageStyle(empty,{templateSlug:artist}),defaultPageStyle(artist))
+ assert.equal(proposedPageStyle(draft,{templateSlug:'plantilla-nueva'}),'');assert.equal(proposedPageStyle(draft,{templateSlug:'mesa-viva'}),'fonda');assert.equal(proposedPageStyle(empty,{templateSlug:artist}),defaultPageStyle(artist))
  assert.equal(proposedPageStyle({templateSlug:artist},{templateSlug:artist}),'','a classic draft stays classic')
 })
 test('any business name splits into lines that fit the cover',()=>{
