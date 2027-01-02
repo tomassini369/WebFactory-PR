@@ -75,6 +75,18 @@ const check=async(style,slug,width)=>{
   // A shop sells: the product goes to the cart.
   await sheet.locator('.template-detail-actions button').first().click();await page.locator('.cs-cart-line').first().waitFor()
   await page.waitForTimeout(600);await readable('.cs-checkout-overlay','cart');await page.keyboard.press('Escape');await page.locator('.cs-checkout-overlay').waitFor({state:'detached'})
+ }else if(food.includes(slug)){
+  // A dish is ordered the way the guest wants it: what is required first, then something left out and something added.
+  const add=sheet.locator('.template-detail-actions .template-solid'),amount=async node=>Number((await node.innerText()).replace(/[^\d.]/g,'')),price=sheet.locator('.template-detail-copy>strong'),before=await amount(price),picked=[];let more=0
+  for(const group of await sheet.locator('.wf-modifier-group').all()){
+   const toggle=group.locator('[data-modifier-toggle]'),needed=await group.locator('[data-needed]').count()>0;if(needed)assert.ok(await add.isDisabled(),where+' waits for what is required')
+   await toggle.click();const option=group.locator('[role=radio],[role=checkbox]').last();assert.ok((await option.boundingBox()).height>=44)
+   picked.push(await option.locator('span').innerText());if(await option.locator('b').count())more+=await amount(option.locator('b'));await option.click();await readable(opened,'extras');if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click()
+  }
+  assert.ok(picked.length,where+' offers changes to the dish');assert.equal(await amount(price),before+more,where+' adds what the extras cost')
+  await add.click();const line=page.locator('.cs-cart-line').first();await line.waitFor();await page.waitForTimeout(600)
+  const text=await line.innerText();for(const name of picked)assert.ok(text.includes(name),where+' keeps "'+name+'" in the order: '+text)
+  assert.equal(await amount(line.locator('b')),before+more);await readable('.cs-checkout-overlay','order');await page.keyboard.press('Escape');await page.locator('.cs-checkout-overlay').waitFor({state:'detached'})
  }else{await sheet.locator('.template-modal-close').click();await sheet.waitFor({state:'detached'})}
  // A shop offers no booking; a studio sells its pieces and also books its workshops.
  if(shop)assert.equal(await page.locator('.ag-actions [data-do=book]').count(),0,where+' has no booking button')

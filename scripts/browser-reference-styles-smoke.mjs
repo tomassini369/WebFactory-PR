@@ -92,7 +92,7 @@ try{
   await paper.waitFor({state:'detached'})
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
 
-  await page.goto(origin+'/templates/brisa-cocina?estilo=clasico')
+  await page.goto(origin+'/templates/luna-market?estilo=clasico')
   await page.locator('.template-hero-actions .template-glass').click()
   const card=page.locator('.template-catalog-card').filter({has:page.locator('.template-solid')}).first()
   await card.locator('img').evaluate(img=>img.decode())

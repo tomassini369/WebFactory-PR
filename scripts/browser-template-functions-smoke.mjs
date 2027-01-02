@@ -1,6 +1,7 @@
 import './qa-report-error.mjs'
 import {setTemplateLanguage} from './qa-template-header.mjs'
 import {installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
+import {finishChoices} from './qa-food-extras.mjs'
 import assert from 'node:assert/strict'
 import {createServer,preview} from 'vite'
 import {chromium} from 'playwright'
@@ -107,6 +108,7 @@ try{
     // Capture the user's actual position at activation, not before that adjustment.
     await add.evaluate(button=>button.addEventListener('click',()=>{window.__catalogReturnPosition=button.closest('.template-catalog-modal').scrollTop},{once:true}))
     await add.click()
+    await finishChoices(page)
     const catalogPosition=await page.evaluate(()=>window.__catalogReturnPosition)
     await page.locator('.wf-universal-checkout').getByRole('button',{name:/^(?:Close checkout|Cerrar checkout)$/}).click()
     await page.locator('.template-catalog-modal').waitFor({state:'visible'})

@@ -15,6 +15,9 @@ import {tradeConfig,trades} from './trade-styles/trades'
 import GenrePicker from './artist-genres/GenrePicker'
 import {genreConfig,genreMusic,genres} from './artist-genres/genres'
 import {defaultPageStyle,isFoodStyle,isMusicStyle,normalizePageStyle,pageStylesFor,tradeBody} from '../shared/page-styles.mjs'
+import {hasModifiers,lineKey,lineUnitCents,missingGroup,modifierName,modifierText,modifiersValid,withModifiers} from '../shared/modifiers.mjs'
+import {ModifierPicker} from './ModifierPicker'
+import {withFoodExtras} from './food-extras'
 import {tableName} from '../shared/tables.mjs'
 import {TemplateMusic,TemplateSocialLinks,type SocialLink} from './TemplateMedia'
 import {siteCanPublishMusic} from '../shared/site-music.mjs'
@@ -32,7 +35,9 @@ const demoSocialLinks: SocialLink[] = [
   {id:'youtube',url:'https://www.youtube.com/'},
 ]
 
-type CartLine = { item: TemplateItem; quantity: number }
+type CartLine = { item: TemplateItem; quantity: number; modifiers?: string[] }
+const keyOf = (line: CartLine) => lineKey({ id: line.item.id, modifiers: line.modifiers })
+const unitOf = (line: CartLine) => lineUnitCents(line.item, line) / 100
 
 const money = (value: number, language: TemplateLanguage) =>
   new Intl.NumberFormat(language === 'es' ? 'es-US' : 'en-US', { style: 'currency', currency: 'USD' }).format(value)
@@ -62,8 +67,9 @@ function TemplateSite({ slug }: { slug: string }) {
   })
   const config = useMemo(() => {
     const localized = baseConfig ? localizeTemplate(baseConfig, language) : undefined
-    if (!localized || !genre) return localized
-    return isMusicStyle(genre) ? genreConfig(localized, genre, language === 'es') : tradeConfig(localized, genre, language === 'es')
+    if (!localized) return localized
+    if (!genre) return withFoodExtras(localized, '')
+    return isMusicStyle(genre) ? genreConfig(localized, genre, language === 'es') : withFoodExtras(tradeConfig(localized, genre, language === 'es'), genre)
   }, [baseConfig, language, genre])
   // ?mesa=5 shows what a guest sees after scanning the QR of a table.
   const [seat, setSeat] = useState(() => Number(new URLSearchParams(location.search).get('mesa')))
@@ -72,6 +78,8 @@ function TemplateSite({ slug }: { slug: string }) {
   const words = genre && (isMusicStyle(genre) ? genres[genre] : trades[genre])[language]
   const ui = words ? {...templateUi[language], servicesHeading:words.packages, commerceHeading:words.packages, catalogIntro:words.packagesText, teamHeading:words.team, teamIntro:words.teamText} as unknown as TemplateUi : templateUi[language]
   const [selectedItem, setSelectedItem] = useState<TemplateItem | null>(null)
+  const [extras, setExtras] = useState<string[]>([])
+  useEffect(() => setExtras([]), [selectedItem?.id, genre])
   const [bookingItem, setBookingItem] = useState<TemplateItem | null>(null)
   const [cart, setCart] = useState<CartLine[]>([])
   const [removed, setRemoved] = useState<CartLine | null>(null)
@@ -95,7 +103,7 @@ function TemplateSite({ slug }: { slug: string }) {
   const [cartPaymentMethod,setCartPaymentMethod]=useState<'stripe'|'ath'>('stripe')
 
   const subtotal = useMemo(
-    () => cart.reduce((sum, line) => sum + line.item.price * line.quantity, 0),
+    () => cart.reduce((sum, line) => sum + unitOf(line) * line.quantity, 0),
     [cart],
   )
 
@@ -137,30 +145,31 @@ function TemplateSite({ slug }: { slug: string }) {
     tracks:[{id:'bright-melodic-edm',title:'Bright Melodic EDM',audioUrl:demoAudioUrl,coverUrl:config.heroImage}],
   } : null
 
-  const addToCart = (item: TemplateItem, source?: HTMLElement) => {
+  const addToCart = (item: TemplateItem, source?: HTMLElement, modifiers: string[] = []) => {
     if (!config.cartEnabled || item.appointment || item.purchasable===false) return
     flyToCart(source)
+    const added: CartLine = { item, quantity: 1, ...(modifiers.length ? { modifiers } : {}) }, key = keyOf(added)
     setCart((current) => {
-      const existing = current.find((line) => line.item.id === item.id)
+      const existing = current.find((line) => keyOf(line) === key)
       if (existing) {
         return current.map((line) =>
-          line.item.id === item.id ? { ...line, quantity: line.quantity + 1 } : line,
+          line === existing ? { ...line, quantity: line.quantity + 1 } : line,
         )
       }
-      return [...current, { item, quantity: 1 }]
+      return [...current, added]
     })
     setSelectedItem(null)
     setCartOpen(true)
     setCheckoutComplete(false)
   }
 
-  const removeFromCart = (id: string) => {
-    setRemoved(cart.find(line=>line.item.id===id)||null)
-    setCart((current) => current.filter((line) => line.item.id !== id))
+  const removeFromCart = (key: string) => {
+    setRemoved(cart.find(line=>keyOf(line)===key)||null)
+    setCart((current) => current.filter((line) => keyOf(line) !== key))
   }
   const undoRemove = () => {
     if(!removed)return
-    setCart(current=>current.some(line=>line.item.id===removed.item.id)?current.map(line=>line.item.id===removed.item.id?{...line,quantity:line.quantity+removed.quantity}:line):[...current,removed])
+    setCart(current=>current.some(line=>keyOf(line)===keyOf(removed))?current.map(line=>keyOf(line)===keyOf(removed)?{...line,quantity:line.quantity+removed.quantity}:line):[...current,removed])
     setRemoved(null)
   }
 
@@ -249,7 +258,8 @@ function TemplateSite({ slug }: { slug: string }) {
                   item={item}
                   accent={config.accent}
                   onView={() => setSelectedItem(item)}
-                  onAdd={source => addToCart(item, source)}
+                  choose={hasModifiers(item)}
+                  onAdd={source => hasModifiers(item) ? setSelectedItem(item) : addToCart(item, source)}
                   onBook={() => { setCatalogOpen(false); startBooking(item) }}
                   language={language}
                   ui={ui}
@@ -268,8 +278,9 @@ function TemplateSite({ slug }: { slug: string }) {
             <div className="template-detail-copy">
               <small>{({ product: ui.product, service: ui.serviceType, listing: ui.listing, class: ui.classType }[selectedItem.type]).toUpperCase()} · {ui.detail}</small>
               <h2>{selectedItem.name}</h2>
-              <strong>{selectedItem.displayPrice ?? money(selectedItem.price, language)}</strong>
+              <strong aria-live="polite">{selectedItem.displayPrice ?? money(lineUnitCents(selectedItem, {modifiers:extras})/100, language)}</strong>
               <p>{selectedItem.description}</p>
+              {config.cartEnabled && hasModifiers(selectedItem) && <ModifierPicker item={selectedItem} lang={language} picked={extras} onPick={setExtras} price={cents => money(cents/100, language)}/>}
               {selectedItem.duration && <span>{ui.duration} · {selectedItem.duration} min</span>}
               {selectedItem.deposit ? <span>{ui.deposit} · {money(selectedItem.deposit, language)}</span> : null}
               {selectedItem.groupCapacity ? <span>{ui.groupCapacity} · {selectedItem.groupCapacity}</span> : null}
@@ -278,7 +289,7 @@ function TemplateSite({ slug }: { slug: string }) {
                 {selectedItem.appointment && config.bookingEnabled ? (
                   <button className="template-solid" onClick={() => startBooking(selectedItem)}>{ui.reserve}</button>
                 ) : !selectedItem.appointment && selectedItem.purchasable !== false && config.cartEnabled ? (
-                  <button className="template-solid" onClick={event => addToCart(selectedItem, event.currentTarget)}>{ui.addToCart}</button>
+                  <button className="template-solid" disabled={!modifiersValid(selectedItem, extras)} onClick={event => addToCart(selectedItem, event.currentTarget, extras)}>{missingGroup(selectedItem, extras) ? (language==='es'?'Elige: ':'Choose: ')+modifierName(missingGroup(selectedItem, extras)!, language) : ui.addToCart}</button>
                 ) : null}
                 <button className="template-outline" onClick={() => setSelectedItem(null)}>{ui.close}</button>
               </div>
@@ -291,13 +302,13 @@ function TemplateSite({ slug }: { slug: string }) {
         <div className="cs-modal cs-checkout-overlay">
           <CheckoutFrame brand={{name:config.name}} lang={language} booking={false} busy={false} dark={templateButtonInk(cream)==='#fff'} onClose={()=>setCartOpen(false)}>
             <p className="wf-checkout-note">{ui.templateNotice}</p>
-            <form onSubmit={event=>{event.preventDefault();if(!cart.length)return;setCheckoutComplete(true);setCartOpen(false);setBuyerReceipt(demoReceipt(config.name,cart.map(({item,quantity})=>({name:item.name,quantity,unitAmount:Math.round(item.price*100),amount:Math.round(item.price*100)*quantity})),cartPaymentMethod));setCart([]);setRemoved(null)}}>
+            <form onSubmit={event=>{event.preventDefault();if(!cart.length)return;setCheckoutComplete(true);setCartOpen(false);setBuyerReceipt(demoReceipt(config.name,cart.map(line=>({name:withModifiers(line.item.name,modifierText(line.item,line.modifiers,language)),quantity:line.quantity,unitAmount:lineUnitCents(line.item,line),amount:lineUnitCents(line.item,line)*line.quantity})),cartPaymentMethod));setCart([]);setRemoved(null)}}>
               <CheckoutSection title={ui.selections} icon={ShoppingCart}>
                 <div className="cs-cart-lines" aria-live="polite">
-                  {cart.length===0?<p role="status">{ui.emptyCart} · {ui.emptyCartHint}</p>:cart.map(({item,quantity})=><div className="cs-cart-line" key={item.id}>
-                    <div className="wf-checkout-item"><img src={item.image} alt="" loading="lazy"/><span>{item.name}<small>{ui.qty} {quantity}</small></span></div>
-                    <b>{money(item.price*quantity,language)}</b><button type="button" className="cs-cart-remove" aria-label={ui.remove+' '+item.name} onClick={()=>removeFromCart(item.id)}>{ui.remove}</button>
-                  </div>)}
+                  {cart.length===0?<p role="status">{ui.emptyCart} · {ui.emptyCartHint}</p>:cart.map(line=>{const {item,quantity}=line,chosen=modifierText(item,line.modifiers,language);return <div className="cs-cart-line" key={keyOf(line)}>
+                    <div className="wf-checkout-item"><img src={item.image} alt="" loading="lazy"/><span>{item.name}{chosen&&<small>{chosen}</small>}<small>{ui.qty} {quantity}</small></span></div>
+                    <b>{money(unitOf(line)*quantity,language)}</b><button type="button" className="cs-cart-remove" aria-label={ui.remove+' '+withModifiers(item.name,chosen)} onClick={()=>removeFromCart(keyOf(line))}>{ui.remove}</button>
+                  </div>})}
                   {removed&&<div className="cs-cart-notice" role="status"><span>{language==='es'?'Producto eliminado':'Item removed'}</span><button type="button" onClick={undoRemove}>{language==='es'?'Deshacer':'Undo'}</button></div>}
                   <div className="wf-checkout-summary"><span>{ui.subtotal}</span><b>{money(subtotal,language)}</b></div>
                   <div className="wf-checkout-summary"><span>{ui.taxes}</span><span>{ui.calculatedCheckout}</span></div>

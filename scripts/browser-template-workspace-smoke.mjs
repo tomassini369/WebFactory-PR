@@ -3,6 +3,7 @@ import {setTemplateLanguage} from './qa-template-header.mjs'
 import {themeControl} from './qa-theme-control.mjs'
 import {factoryLanguage,installFactoryFixture,factoryTurn,factoryView,fixtureBusiness} from './qa-factory-conversation.mjs'
 import {pageStylesFor} from '../shared/page-styles.mjs'
+import {finishChoices} from './qa-food-extras.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
@@ -87,6 +88,7 @@ try{
     if(config.cartEnabled&&buyable){
      const card=page.locator('.template-catalog-modal .template-catalog-card').filter({has:page.getByRole('heading',{name:buyable.name,exact:true})})
      await card.locator('.template-solid').click()
+     await finishChoices(page)
      await page.locator('.wf-universal-checkout').waitFor()
      assert.ok((await page.locator('.wf-universal-checkout').textContent()).includes(buyable.name))
      assert.equal(await page.locator('.wf-universal-checkout .wf-checkout-section').count(),2)

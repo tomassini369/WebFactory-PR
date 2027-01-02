@@ -24,6 +24,7 @@ export type TemplateItem = {
   badge?: string
   groupCapacity?: number
   purchasable?: boolean
+  modifiers?: import('../shared/modifiers.mjs').ModifierGroup[]
 }
 
 export type TemplateEmployee = {
