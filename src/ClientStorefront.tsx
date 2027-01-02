@@ -36,6 +36,8 @@ import {localizeTemplate} from './templateI18n'
 import CatalogCard from './TemplateCatalogCard'
 import {teamBookingId} from '../shared/team-booking.mjs'
 import TemplateLayout from './TemplateLayout'
+import type {PageText} from '../shared/page-custom.mjs'
+import './page-custom.css'
 import {pageStyle,tradeBody} from '../shared/page-styles.mjs'
 import TemplateMap from './TemplateMap'
 import { templateUi } from './templateI18n'
@@ -379,28 +381,33 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const galleryImages=hidden.includes('gallery')?[]:pageGallery<string>(site.business.galleryUrls||[],template?.gallery||[],site.business.galleryLayout,site.design?.templateSlug)
   const hours=formatHours(site.hours,lang)
   const initials=(name:string)=>name.split(/\s+/).slice(0,2).map((part:string)=>part[0]||'').join('').toUpperCase()
-  const {styles,visualStyle,primary,accent,accent2,cream,look}=templateAppearance(template,site.design)
+  const {styles,visualStyle,primary,accent,accent2,cream,look,custom,attributes}=templateAppearance(template,site.design)
+  const word=(key:PageText)=>custom.texts?.[key]?.[lang]
 
   const selectedVariants=selectedItem?.variant?products.find(group=>group.key===productKey(selectedItem))?.rows:undefined,shownItem=(selectedVariants&&variantChoice)||selectedItem
   const linkEditor=(field:string)=>previewSite&&onPageEdit?{'data-page-edit':field,onClick:(event:React.MouseEvent)=>{event.preventDefault();onPageEdit(field)}}:undefined
   const layoutConfig: TemplateConfig = {
     slug: template?.slug || 'custom', category: businessCategory || '', name: businessName, shortName: businessName,
-    kicker: site.business.kicker || businessCategory || '', headline: site.business.headline || businessName,
+    kicker: site.business.kicker || businessCategory || '', headline: word('headline') || site.business.headline || businessName, browseLabel: word('browse'), reserveLabel: word('book'), plainCover: custom.cover==='photo',
     motionUrls:site.business.motionUrls,
     description: businessDescription || '', heroImage, gallery: galleryImages, location: site.business.address || '', phone: site.features.calls ? site.business.phone || '' : '', hours,
     accent, accent2, dark:primary, cream,
     features: [], items: products.map(({item,rows,hasVariants})=>({...(hasVariants&&priceRange(rows).min!==priceRange(rows).max?{displayPrice:(lang==='es'?'Desde ':'From ')+money(priceRange(rows).min)}:{}),id:item.id,type:item.type,name:hasVariants?productName(item,lang):itemName(item),description:itemDescription(item),price:priceRange(rows).min,image:item.imageUrl,appointment:item.requiresAppointment,employeeIds:site.employees.filter(employee=>employee.serviceIds.includes(item.id)).map(employee=>employee.id)})),
     employees: hidden.includes("team")?[]:orderedRows(site.employees.filter(employee=>employee.active!==false&&employee.name.trim()),site.business.carousels?.team,100).map(employee=>({photoUrl:employee.photoUrl,id:employee.id,name:employee.name,role:employeeRole(employee),initials:initials(employee.name),services:employee.serviceIds.map(id=>site.catalog.find(item=>item.id===id)).filter((item):item is Item=>Boolean(item)).map(itemName)})),
-    bookingLabel: templateCopy?.bookingLabel||t.book, bookingEnabled: Boolean(site.features.bookings && visibleCatalog.some(item=>item.requiresAppointment)), cartEnabled: site.features.cart!==false,
-    aboutTitle: site.business.aboutTitle || businessName, aboutText: site.business.aboutText || businessDescription || '', trust: [],
+    bookingLabel: word('book')||templateCopy?.bookingLabel||t.book, bookingEnabled: Boolean(site.features.bookings && visibleCatalog.some(item=>item.requiresAppointment)), cartEnabled: site.features.cart!==false,
+    aboutTitle: word('about') || site.business.aboutTitle || businessName, aboutText: site.business.aboutText || businessDescription || '', trust: [],
   }
   const layoutUi = {...templateUi[lang], catalogIntro:businessDescription, teamIntro:lang==='es'?'Conoce a nuestro equipo y sus servicios.':'Meet our team and explore their services.', aboutTemplate: t.about, livePreview: lang==='es'?'RESERVACIONES Y COMPRAS':'BOOKINGS AND SHOPPING', templateMode: businessName, bookingPreview:lang==='es'?'Reserva tu próxima visita':'Book your next visit', commercePreview: t.catalog, interactHint:businessDescription, availabilityReady:lang==='es'?'Consulta los horarios disponibles':'Explore available times', commerceReady:t.catalog}
+  const services=word('services'),crew=word('team')
+  if(services)Object.assign(layoutUi,{commerceHeading:services,servicesHeading:services})
+  if(crew)Object.assign(layoutUi,{teamHeading:crew})
+  if(custom.texts?.browse)Object.assign(layoutUi,{exploreCatalog:word('browse'),viewServices:word('browse')})
   const coverMap=site.features.maps?site.business.mapsUrl||pointMapsUrl(placePoint(site.business))||undefined:undefined,coverPhone=site.features.calls&&site.business.phone?`tel:${site.business.phone}`:undefined
   const startLayoutBooking=(item?:TemplateItem,employeeId?:string)=>{const service=item?visibleCatalog.find(entry=>entry.id===item.id):visibleCatalog.find(entry=>entry.requiresAppointment);if(service)beginBooking(service,employeeId)}
 
   const viewLayoutItem=(item:TemplateItem)=>{const entry=visibleCatalog.find(row=>row.id===item.id);if(entry)openItem(entry);else setCatalog(true)}
 
-  return <div data-wf-editing={previewSite && onPageEdit ? true : undefined} className={`template-site client-template template-${site.design?.templateSlug||'custom'} visual-${visualStyle}${look?` ag ag-${look}`:''}`} style={styles}>
+  return <div {...attributes} data-wf-editing={previewSite && onPageEdit ? true : undefined} className={`template-site client-template template-${site.design?.templateSlug||'custom'} visual-${visualStyle}${look?` ag ag-${look}`:''}`} style={styles}>
     {!catalog&&!selectedItem&&!booking&&!checkoutOpen&&returnLink}
     {(receiptStatus||returnedFromCheckout)&&<div className="cs-tracking-banner" role="status">{receiptStatus||(lang==='es'?'Volviste de Stripe. Si sales antes de completar el pago, la orden puede seguir pendiente hasta que venza el enlace.':'You returned from Stripe. If you leave before completing payment, the order may stay pending until the link expires.')}</div>}
     {table>0&&!trackingUrl&&<div className="cs-tracking-banner cs-table-banner" role="status"><Utensils size={18} aria-hidden="true"/><span>{tableName(table,lang)} · {lang==='es'?'Pide aquí y te lo llevamos.':'Order here and we bring it to you.'}</span></div>}

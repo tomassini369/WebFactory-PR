@@ -1,0 +1,60 @@
+/* What an owner changes on top of a style. Values arrive as variables (template-appearance.ts); this file only gives them a place. */
+@font-face{font-family:'PF clean';font-weight:800;font-display:swap;src:url(./trade-styles/fonts/figtree.woff2) format('woff2')}
+@font-face{font-family:'PF geometric';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/outfit.woff2) format('woff2')}
+@font-face{font-family:'PF wide';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/krona-one.woff2) format('woff2')}
+@font-face{font-family:'PF condensed';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/anton.woff2) format('woff2')}
+@font-face{font-family:'PF heavy';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/bowlby-one.woff2) format('woff2')}
+@font-face{font-family:'PF block';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/bungee.woff2) format('woff2')}
+@font-face{font-family:'PF round';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/fredoka.woff2) format('woff2')}
+@font-face{font-family:'PF bubbly';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/dynapuff.woff2) format('woff2')}
+@font-face{font-family:'PF soft';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/comfortaa.woff2) format('woff2')}
+@font-face{font-family:'PF tech';font-weight:800;font-display:swap;src:url(./trade-styles/fonts/orbitron.woff2) format('woff2')}
+@font-face{font-family:'PF classic';font-weight:500;font-display:swap;src:url(./trade-styles/fonts/cinzel.woff2) format('woff2')}
+@font-face{font-family:'PF elegant';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/bellefair.woff2) format('woff2')}
+@font-face{font-family:'PF editorial';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/dm-serif-display.woff2) format('woff2')}
+@font-face{font-family:'PF fashion';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/tenor-sans.woff2) format('woff2')}
+@font-face{font-family:'PF oldstyle';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/im-fell-double-pica.woff2) format('woff2')}
+@font-face{font-family:'PF slab';font-weight:700;font-display:swap;src:url(./trade-styles/fonts/zilla-slab.woff2) format('woff2')}
+@font-face{font-family:'PF western';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/rye.woff2) format('woff2')}
+@font-face{font-family:'PF deco';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/limelight.woff2) format('woff2')}
+@font-face{font-family:'PF retro';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/shrikhand.woff2) format('woff2')}
+@font-face{font-family:'PF diner';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/lobster.woff2) format('woff2')}
+@font-face{font-family:'PF script';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/great-vibes.woff2) format('woff2')}
+@font-face{font-family:'PF handwritten';font-weight:400;font-display:swap;src:url(./trade-styles/fonts/caveat-brush.woff2) format('woff2')}
+@font-face{font-family:'PF marker';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/permanent-marker.woff2) format('woff2')}
+@font-face{font-family:'PF gothic';font-weight:400;font-display:swap;src:url(./artist-genres/fonts/pirata-one.woff2) format('woff2')}
+
+.template-site[data-font][data-font][data-font][data-font] :is(h1,h2),.template-site.ag.ag.ag.ag.ag[data-font] :is(h1,h2){font-family:var(--font),system-ui,sans-serif;font-weight:var(--weight);letter-spacing:var(--track);text-transform:none;font-style:normal;font-stretch:normal}
+/* Without a page style, corners and letters still follow the owner. */
+.template-site:not(.ag)[data-corners] :is(.template-solid,.template-outline,.template-glass){border-radius:var(--r)}
+.template-site:not(.ag)[data-corners] :is(.template-spatial-card,.template-gallery figure,.template-gallery img,.template-story-images img){border-radius:var(--card-r)}
+/* Cards and bands some styles paint with a fixed colour follow the owner's second colour. */
+.template-site.ag.ag.ag.ag[data-colors]:is(.ag-lumen,.ag-linea,.ag-sellado,.ag-tinte,.ag-carril,.ag-brocha,.ag-marco,.ag-sello,.ag-album,.ag-instante,.ag-maquina,.ag-orquesta,.ag-covers,.ag-urbano,.ag-tropical) .hl-clean .glass-card-inner,
+.template-site.ag.ag.ag.ag[data-colors]:is(.ag-linea,.ag-carril,.ag-marco,.ag-sello,.ag-album,.ag-instante,.ag-maquina,.ag-urbano) .team-card,
+.template-site.ag.ag.ag.ag[data-colors]:is(.ag-pop,.ag-covers,.ag-urbano,.ag-rock,.ag-tropical) .template-story{background:var(--second);color:var(--on-second);--ink:var(--on-second);--soft:var(--on-second)}
+.template-site.ag.ag.ag.ag[data-colors]:is(.ag-linea,.ag-carril,.ag-marco,.ag-sello,.ag-album,.ag-instante,.ag-maquina,.ag-urbano) .team-card :is(h3,small),
+.template-site.ag.ag.ag.ag[data-colors].ag-urbano .hl-clean .meta-text,
+.template-site.ag.ag.ag.ag[data-colors].ag-pop :is(.hl-clean .meta-text,.template-story :is(h2,p)){color:var(--on-second)}
+/* The original design with the owner's colours: every word takes the ink of the ground it sits on. */
+.template-site[data-colors=classic][data-colors]{color:var(--template-cream-ink)}
+.template-site[data-colors=classic] .template-section-heading p{color:color-mix(in srgb,var(--template-cream-ink) 82%,var(--template-cream))}
+.template-site[data-colors=classic] .template-section-heading small{color:var(--words-light)}
+.template-site[data-colors=classic] .template-contact{color:var(--template-dark)}
+.template-site[data-colors=classic] .template-contact>div:first-child>small{color:var(--words-white)}
+/* The artist page is dark below the cover, so its panels come from the deep colour. */
+.template-site.template-sonido-vivo-artist[data-colors=classic]{--sonido-ink:#fff;--sonido-muted:#fff;--sonido-panel:color-mix(in srgb,var(--template-dark) 88%,#000);--sonido-line:color-mix(in srgb,var(--template-dark) 70%,#fff)}
+.template-site.template-sonido-vivo-artist[data-colors=classic] :is(.template-catalog,.template-team-section,.template-story,.template-gallery,.template-contact,.template-footer){background:var(--template-dark);color:#fff}
+.template-site.template-sonido-vivo-artist[data-colors=classic] .template-section-heading p{color:#fff}
+.template-site.template-sonido-vivo-artist[data-colors=classic] :is(.template-section-heading,.template-contact>div:first-child,.template-story-copy) small{color:var(--words-dark)}
+.template-site[data-colors=classic]:not(.template-sonido-vivo-artist) .team-card{background:#fff;color:var(--template-dark)}
+.template-site[data-colors=classic] .team-card-copy :is(small,h3,strong){color:inherit}
+.template-site[data-colors=classic] .template-footer :is(a,span,button){color:var(--words-dark)}
+.template-site[data-colors=classic] .template-footer nav a:first-child{color:var(--template-button-ink)}
+/* The owner's photo in place of the object of the style. */
+.pc-photo{cursor:default}
+.ag.ag.ag .pc-photo img{display:block;width:100%;height:auto;max-height:min(64svh,620px);aspect-ratio:1;object-fit:cover;border-radius:min(var(--card-r),40px)}
+@media(min-width:761px){
+ /* The whole cover is mirrored and each piece turned back, so photos and words read as always. */
+ .template-site[data-side=swap] :is(.ag-stage,.ag-stage>*){scale:-1 1}
+}
+.template-site[data-motion=off] :is(*,*::before,*::after){animation:none!important;transition:none!important}

@@ -62,6 +62,12 @@ export type TemplateConfig = {
   bookingEnabled: boolean
   groupBooking?: boolean
   aboutTitle: string
+  /** The owner's own words for the button that opens the catalogue. */
+  browseLabel?: string
+  /** And for the reserve button, where the page style has its own wording. */
+  reserveLabel?: string
+  /** The photo of the cover instead of the object of the page style. */
+  plainCover?: boolean
   aboutText: string
   trust: string[]
 }

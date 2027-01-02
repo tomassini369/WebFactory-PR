@@ -1,4 +1,5 @@
 import {withPageStyle} from '../../shared/page-styles.mjs';
+import {cleanHiddenSections,withPageCustom} from '../../shared/page-custom.mjs';
 import { placedPoint } from '../../shared/public-business-point.mjs';
 import {cleanModifiers} from '../../shared/modifiers.mjs';
 import {serviceFields} from '../../shared/service-mode.mjs'
@@ -144,6 +145,7 @@ export function sanitizeBuilderRequest(payload) {
     business: {
       ...serviceFields(b),
       policies: sanitizePolicies(b.policies),
+      ...(cleanHiddenSections(b.hiddenSections).length ? {hiddenSections:cleanHiddenSections(b.hiddenSections)} : {}),
       name: businessName,
       nameEn: cleanText(b.nameEn || b.name, 180),
       nameEs: cleanText(b.nameEs, 180),
@@ -175,7 +177,7 @@ export function sanitizeBuilderRequest(payload) {
       logoAssetName: cleanText(b.logoAssetName, 200),
       logoAssetType: cleanText(b.logoAssetType, 120),
     },
-    design: writeSiteComposition(withPageStyle({
+    design: writeSiteComposition(withPageCustom(withPageStyle({
       mode: template ? "template_base" : "custom",
       templateSlug: template ? requestedTemplateSlug : "",
       templateCategory: template?.category || "",
@@ -188,7 +190,7 @@ export function sanitizeBuilderRequest(payload) {
       style: ["Modern","Luxury","Minimal","Bold"].includes(d.style) ? d.style : "Modern",
       primary: cleanText(d.primary, 30),
       secondary: cleanText(d.secondary, 30),
-    },d.pageStyle),d.composition),
+    },d.pageStyle),d.custom),d.composition),
     features: sanitizedFeatures,
     catalog: sanitizedCatalog,
     team: sanitizedTeam,

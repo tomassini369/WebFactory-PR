@@ -111,7 +111,7 @@
 .ag-cover{position:relative;isolation:isolate;overflow:clip;background:var(--bg);color:var(--ink);--pad:max(20px,calc((100vw - 1320px)/2))}
 .ag-stage{position:relative;display:grid;min-height:min(760px,calc(100svh - 190px));padding:clamp(28px,5vw,72px) var(--pad)}
 .ag-copy{position:relative;z-index:3;min-width:0}
-.ag.ag.ag .ag-copy h1{margin:0;font-size:min(var(--size),calc((min(100vw,1360px) - 40px)*var(--col)/var(--len,8)/var(--wide)));line-height:var(--lead);color:inherit;max-width:none;text-wrap:normal}
+.ag.ag.ag .ag-copy h1{margin:0;font-size:min(calc(var(--size)*var(--title-size,1)),calc((min(100vw,1360px) - 40px)*var(--col)/var(--len,8)/var(--wide)*var(--title-fit,1)));line-height:var(--lead);color:inherit;max-width:none;text-wrap:normal}
 .ag-copy h1 span{display:inline-block;white-space:pre}
 .ag.ag.ag .ag-copy>p{margin:clamp(14px,2vw,26px) 0 0;font-size:clamp(1.15rem,2vw,1.65rem);line-height:1.35;font-weight:500;max-width:24em;color:inherit;letter-spacing:0;text-transform:none}
 .ag-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:clamp(18px,2.4vw,32px)}

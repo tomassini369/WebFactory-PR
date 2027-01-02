@@ -860,6 +860,13 @@ jobs:
           QA_PART=2/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
           wait "$styles_pid"
           QA_ENGINE=webkit QA_PART=1/10 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
+          # The same styles with the owner's own colours, letters, corners, words and cover.
+          QA_CUSTOM=1 QA_PART=1/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs & custom_pid=$!
+          QA_CUSTOM=1 QA_PART=2/2 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
+          wait "$custom_pid"
+          QA_ENGINE=webkit QA_CUSTOM=1 QA_PART=1/10 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
+          QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-custom-smoke.mjs
+          QA_ENGINE=webkit QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-custom-smoke.mjs
       - name: Keep preview-only notices in review deployments
         env:
           CONTEXT: deploy-preview

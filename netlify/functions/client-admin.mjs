@@ -1,4 +1,5 @@
 import {withPageStyle} from '../../shared/page-styles.mjs';
+import {cleanHiddenSections,withPageCustom} from '../../shared/page-custom.mjs';
 import {normalizeTables} from '../../shared/tables.mjs';
 import {cleanModifiers} from '../../shared/modifiers.mjs';
 import {ROW_LIMIT,checkCatalogSize,cleanVariant,withVariantName} from '../../shared/variants.mjs';
@@ -244,7 +245,7 @@ export function normalizeClientSection(site, section, incoming, user, membership
       if(Object.hasOwn(incoming||{},'composition') &&
         (!(membership?.role==='owner'||(membership?.role==='admin'&&membership.platform===true))||
         !membershipAllowsCapability(site,'website')))throw Object.assign(Error('Active owner website access required.'),{status:403});
-      value=updateSiteComposition(withPageStyle(value,Object.hasOwn(incoming||{},'pageStyle')?incoming.pageStyle:site.design?.pageStyle),incoming,site.design);
+      value=updateSiteComposition(withPageCustom(withPageStyle(value,Object.hasOwn(incoming||{},'pageStyle')?incoming.pageStyle:site.design?.pageStyle),Object.hasOwn(incoming||{},'custom')?incoming.custom:site.design?.custom),incoming,site.design);
     }
     if (section === "features") {
       const allowedFeatures = ["products", "services", "bookings", "cart", "maps", "calls", "whatsapp", "social", "form", "calendar"];
@@ -326,10 +327,11 @@ export async function normalizeBuilderUpdate(site, input, user, membership, asse
   // Branches, portal identities and administrative settings are not Builder fields.
   patch.business.locations=site.business?.locations||[];
   if(Object.hasOwn(input.business,'motionAssetKeys'))patch.business.motionAssetKeys=motionKeys(input.business.motionAssetKeys);
+  if(Object.hasOwn(input.business,'hiddenSections'))patch.business.hiddenSections=cleanHiddenSections(input.business.hiddenSections);
   patch.business.heroAssetKey=cleanText(input.business.heroAssetKey,700);
   if(!Array.isArray(input.business.galleryAssets)||input.business.galleryAssets.length>100)fail('The gallery limit is 100 images.');
   patch.business.galleryAssetKeys=input.business.galleryAssets.map(asset=>{if(!asset||typeof asset.assetKey!=='string'||!asset.assetKey)fail('Invalid gallery image.');return cleanText(asset.assetKey,700);});
-  patch.design=normalizeClientSection(site,'design',input.design,user,membership);
+  patch.design=normalizeClientSection(site,'design',{...input.design,custom:input.design.custom},user,membership);
   if(!['split','centered','editorial','showcase'].includes(input.design.customLayout))fail('Invalid custom layout.');
   const sections=['catalog','team','about','gallery','contact'];
   if(!Array.isArray(input.design.sectionOrder)||input.design.sectionOrder.length>5||new Set(input.design.sectionOrder).size!==input.design.sectionOrder.length||input.design.sectionOrder.some(key=>!sections.includes(key)))fail('Invalid section order.');

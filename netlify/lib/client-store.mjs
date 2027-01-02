@@ -1,4 +1,5 @@
 import {normalizePageStyle,withPageStyle} from '../../shared/page-styles.mjs';
+import {cleanPageCustom} from '../../shared/page-custom.mjs';
 import {tableCount} from '../../shared/tables.mjs';
 import { placedPoint } from '../../shared/public-business-point.mjs';
 import {withoutStorefront} from '../../shared/service-mode.mjs'
@@ -96,7 +97,7 @@ function themeSnapshot(design){
   if(!['Modern','Luxury','Minimal','Bold'].includes(style)||![primary,secondary].every(v=>/^#[a-f0-9]{6}$/i.test(v))||
      (templateSlug&&!/^[a-z0-9-]{1,80}$/.test(templateSlug)))return null;
   const {composition}=readSiteComposition(design);
-  return {templateSlug,templateName,templateCategory,style,primary,secondary,templateOverrides:normalizeTemplateOverrides(design.templateOverrides),...(normalizePageStyle(design.pageStyle,templateSlug)?{pageStyle:design.pageStyle}:{}),...(composition?{composition}:{})};
+  return {templateSlug,templateName,templateCategory,style,primary,secondary,templateOverrides:normalizeTemplateOverrides(design.templateOverrides),...(normalizePageStyle(design.pageStyle,templateSlug)?{pageStyle:design.pageStyle}:{}),...(cleanPageCustom(design.custom)?{custom:cleanPageCustom(design.custom)}:{}),...(composition?{composition}:{})};
 }
 
 export async function saveClientSite(site) {

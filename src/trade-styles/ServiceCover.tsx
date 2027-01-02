@@ -44,16 +44,16 @@ export default function ServiceCover({look,config,es,social,book,catalog,locatio
    {look==='costa'&&<div className="ts-sea" aria-hidden="true">{[0,1,2].map(i=><svg key={i} viewBox="0 0 2400 160" preserveAspectRatio="none"><path d="M0 60Q150 0 300 60T600 60T900 60T1200 60T1500 60T1800 60T2100 60T2400 60V160H0Z"/></svg>)}</div>}
    {look==='agua'&&<div className="ts-water" aria-hidden="true"><svg viewBox="0 0 2400 80" preserveAspectRatio="none"><path d="M0 40Q100 8 200 40T400 40T600 40T800 40T1000 40T1200 40T1400 40T1600 40T1800 40T2000 40T2200 40T2400 40V80H0Z"/></svg><i/></div>}
    {(look==='fonda'||look==='agua'||look==='urgencia'||look==='hogar')&&<img className="ag-photo" src={config.heroImage} alt="" {...field('hero')}/>}
-   <CoverObject kind={look} config={config} es={es} on={on} toggle={edit?()=>edit('hero'):()=>setOn(!on)} choose={choose} price={price}/>
+   {config.plainCover?<div className="ag-object pc-photo" {...field('hero')}><img src={config.heroImage} alt=""/></div>:<CoverObject kind={look} config={config} es={es} on={on} toggle={edit?()=>edit('hero'):()=>setOn(!on)} choose={choose} price={price}/>}
    <div className="ag-copy">
     {edit&&<button type="button" className="wf-edit-chip" onClick={()=>edit('hero')}>{t('Editar portada','Edit cover')}</button>}
     <h1 {...field(es?'nameEs':'nameEn')}>{lines.map((line,i)=><span key={i}>{line} </span>)}</h1>
     {config.headline!==config.name&&<p>{config.headline}</p>}
     <div className="ag-actions">
-     {order&&<button type="button" data-do="browse" className="ag-main" onClick={catalog}>{table?t('Pedir a la ','Order to ')+table:t('Ordenar','Order')}</button>}
+     {order&&<button type="button" data-do="browse" className="ag-main" onClick={catalog}>{table?t('Pedir a la ','Order to ')+table:config.browseLabel||t('Ordenar','Order')}</button>}
      {config.bookingEnabled&&!(table&&order)&&<button type="button" data-do="book" className={order?'ag-more':'ag-main'} onClick={()=>book()}>{config.bookingLabel}</button>}
      {look==='urgencia'&&phoneHref&&<a className="ag-more" href={phoneHref}><Phone size={20} aria-hidden="true"/>{t('Llamar','Call')}</a>}
-     {catalog&&!order&&<button type="button" data-do="browse" className={shop?'ag-main':'ag-more'} onClick={catalog}>{food?t('Ver el menú','See the menu'):sells?t('Ver la tienda','Shop now'):homes?t('Ver propiedades','See homes'):t('Ver servicios','See services')}</button>}
+     {catalog&&!order&&<button type="button" data-do="browse" className={shop?'ag-main':'ag-more'} onClick={catalog}>{config.browseLabel?config.browseLabel:food?t('Ver el menú','See the menu'):sells?t('Ver la tienda','Shop now'):homes?t('Ver propiedades','See homes'):t('Ver servicios','See services')}</button>}
     </div>
    </div>
   </div>

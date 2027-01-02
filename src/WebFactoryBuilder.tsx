@@ -19,6 +19,7 @@ import {usePractice} from './training/practice-context'
 import {useWorkspaceFetch} from './training/workspace-services'
 import {templateCapabilities,usesTemplateCapabilities} from './templateCapabilities'
 import './business-policies.css'
+import {keepWordsOnly,pageFonts,withPageCustom,type PageCustom} from '../shared/page-custom.mjs'
 import {defaultPageStyle,normalizePageStyle,pageStyle,pageStylesFor,type PageStyleId} from '../shared/page-styles.mjs'
 import type {StorefrontSite} from './ClientStorefront'
 import StorefrontPreview from './StorefrontPreview'
@@ -137,6 +138,7 @@ export type BuilderState = {
     heroAssetType?: string
     gallery?: string[]
     galleryAssets?: Array<{assetKey:string;fileName:string;contentType:string}>
+    hiddenSections?: string[]
     logo?: string
     logoAssetKey?: string
     logoAssetName?: string
@@ -149,6 +151,7 @@ export type BuilderState = {
     sectionOrder: string[]
     templateOverrides?: Array<'style'|'primary'|'secondary'>
     pageStyle?: PageStyleId|''
+    custom?: PageCustom
     style: BuilderStyle
     primary: string
     secondary: string
@@ -624,7 +627,7 @@ function startFromTemplate(current:BuilderState,slug:string,look:string=defaultP
  return {
   ...current,...templateDefaults(current,template),
   ...(changed&&current.business.motionUrls?{business:{...templateDefaults(current,template).business,motionUrls:undefined,motionAssetKeys:undefined}}:{}),
-  design:{...current.design,templateSlug:slug,pageStyle:normalizePageStyle(look,slug),...(changed&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
+  design:{...keepWordsOnly(current.design),templateSlug:slug,pageStyle:normalizePageStyle(look,slug),...(changed&&current.design.composition?{composition:null}:{}),templateOverrides:[],primary:template.dark,secondary:template.accent,style:({modern:'Modern',luxury:'Luxury',minimal:'Minimal',bold:'Bold'} as const)[templateVisualStyle(template.category)]},
  }
 }
 
@@ -657,7 +660,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
       ...(template&&!editing?templateDefaults(current,template):{}),
       ...(editing&&slug!==current.design.templateSlug&&slug!=='mesa-viva'?{business:{...current.business,motionAssetKeys:null,motionUrls:null}}:{}),
       design:{
-        ...current.design,
+        ...keepWordsOnly(current.design),
         templateSlug:slug,
         // A page that already exists keeps its look until the owner picks another one.
         pageStyle:slug===current.design.templateSlug?current.design.pageStyle:defaultPageStyle(slug),
@@ -670,12 +673,15 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
 
   const pageLooks = pageStylesFor(state.design.templateSlug)
   const activeLook = pageStyle(state.design.pageStyle,state.design.templateSlug)
+  const mainColor = activeLook&&!state.design.templateOverrides?.includes('primary')?activeLook.colors.primary:state.design.primary
+  const setCustom = (key:'second'|'font'|'corners'|'title'|'cover'|'side'|'motion',value:string) =>
+    setState(current=>({...current,design:withPageCustom(current.design,{...current.design.custom,[key]:value||undefined})}))
 
   const restoreTemplateColors = () => {
     if (!selectedTemplate) return
     setState((current)=>({
       ...current,
-      design:{...current.design,primary:selectedTemplate.dark,secondary:activeLook?.colors.accent||selectedTemplate.accent,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')},
+      design:{...withPageCustom(current.design,{...current.design.custom,second:undefined}),primary:selectedTemplate.dark,secondary:activeLook?.colors.accent||selectedTemplate.accent,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')},
     }))
   }
 
@@ -736,7 +742,7 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
       {pageLooks.length>0&&<fieldset className="wf-page-looks"><legend>{lang==='es'?'Estilo de la página':'Page style'}</legend>
         {[...pageLooks,{id:'' as const,es:'Clásico',en:'Classic',cover:selectedTemplate!.heroImage,colors:{accent:selectedTemplate!.accent,primary:'',cream:''}}].map(look=>{
           const on=(state.design.pageStyle||'')===look.id
-          return <button type="button" key={look.id||'classic'} aria-pressed={on} onClick={()=>setState(current=>({...current,design:{...current.design,pageStyle:look.id,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')}}))}>
+          return <button type="button" key={look.id||'classic'} aria-pressed={on} onClick={()=>setState(current=>({...current,design:{...keepWordsOnly(current.design),pageStyle:look.id,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')}}))}>
             <img src={look.cover} alt="" loading="lazy" width={160} height={104}/><i style={{background:look.colors.accent}} aria-hidden="true"/><strong>{look[lang==='es'?'es':'en']}</strong></button>
         })}
       </fieldset>}
@@ -758,9 +764,20 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
         {selectedTemplate && <button type="button" onClick={restoreTemplateColors}>{lang==='es'?'Restaurar colores del Template':'Restore Template colors'}</button>}
       </div>
       <div className="wf-color-grid">
-        {!activeLook&&<label><span>{lang==='es'?'Color principal · editable':'Primary color · editable'}</span><div><input type="color" value={state.design.primary} onChange={(e)=>setDesign('primary',e.target.value)} /><input value={state.design.primary} onChange={(e)=>setDesign('primary',e.target.value)} /></div></label>}
+        {<label><span>{lang==='es'?'Color principal · editable':'Primary color · editable'}</span><div><input type="color" value={mainColor} onChange={(e)=>setDesign('primary',e.target.value)} /><input value={mainColor} onChange={(e)=>setDesign('primary',e.target.value)} /></div></label>}
         <label><span>{activeLook?(lang==='es'?'Color de los botones':'Button color'):lang==='es'?'Color secundario · editable':'Secondary color · editable'}</span><div><input type="color" value={activeLook&&!state.design.templateOverrides?.includes('secondary')?activeLook.colors.accent:state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /><input value={activeLook&&!state.design.templateOverrides?.includes('secondary')?activeLook.colors.accent:state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /></div></label>
       </div>
+      <details className="wf-page-custom"><summary>{lang==='es'?'Letra, esquinas y portada':'Letters, corners and cover'}</summary>
+        <div>
+          <label>{lang==='es'?'Segundo color':'Second color'}<span><input type="color" value={state.design.custom?.second||mainColor} onChange={event=>setCustom('second',event.target.value)}/>{state.design.custom?.second&&<button type="button" onClick={()=>setCustom('second','')}>{lang==='es'?'Usar el del estilo':'Use the style’s'}</button>}</span></label>
+          {([['font',lang==='es'?'Letra de los títulos':'Title letters',pageFonts.map(font=>[font.id,font.file.split('-').map(word=>word[0].toUpperCase()+word.slice(1)).join(' ')])],
+            ['corners',lang==='es'?'Esquinas':'Corners',[['square',lang==='es'?'Rectas':'Square'],['soft',lang==='es'?'Suaves':'Soft'],['round',lang==='es'?'Redondas':'Round']]],
+            ['title',lang==='es'?'Tamaño del nombre':'Name size',[['small',lang==='es'?'Pequeño':'Small'],['large',lang==='es'?'Grande':'Large']]],
+            ...(activeLook?[['cover',lang==='es'?'Portada':'Cover',[['photo',lang==='es'?'Solo la foto':'Photo only']]],['side',lang==='es'?'Lados de la portada':'Cover sides',[['swap',lang==='es'?'Invertidos':'Swapped']]]]:[]),
+            ['motion',lang==='es'?'Animaciones':'Animations',[['off',lang==='es'?'Sin animaciones':'No animations']]],
+          ] as Array<[Parameters<typeof setCustom>[0],string,string[][]]>).map(([key,label,options])=><label key={key}>{label}<select aria-label={label} value={state.design.custom?.[key]||''} onChange={event=>setCustom(key,event.target.value)}><option value="">{lang==='es'?'Como el estilo':'As the style'}</option>{options.map(([value,name])=><option key={value} value={value}>{name}</option>)}</select></label>)}
+        </div>
+      </details>
       {!activeLook&&<div className="wf-palette-row">
         {[
           ['#0B1529','#3C86F6'],
