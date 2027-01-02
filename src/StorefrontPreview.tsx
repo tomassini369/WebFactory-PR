@@ -16,7 +16,7 @@ export default function StorefrontPreview({previewSite,lang,device='desktop'}:{p
   useEffect(()=>{if(body)body.ownerDocument.documentElement.lang=lang},[body,lang])
   useEffect(()=>{
     if(!body)return
-    const sync=()=>body.ownerDocument.documentElement.setAttribute('data-wf-theme',document.documentElement.getAttribute('data-wf-theme')||'dark')
+    const sync=()=>body.querySelector('.template-site[data-mode]')||body.ownerDocument.documentElement.setAttribute('data-wf-theme',document.documentElement.getAttribute('data-wf-theme')||'dark')
     sync();const observer=new MutationObserver(sync);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-wf-theme']})
     return()=>observer.disconnect()
   },[body])

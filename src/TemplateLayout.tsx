@@ -13,6 +13,7 @@ import {mountAtlas} from './vendor/atlas-runtime.mjs'
 import TemplateHighlights from './TemplateHighlights'
 import {PlatformHeaderFrame} from './PlatformHeader'
 import PublicHeaderMenu from './PublicHeaderMenu'
+import {ThemeScope} from './theme'
 import './storefront-header.css'
 import type {TradeBodyKind} from '../shared/page-styles.mjs'
 import {resolveTemplateComposition,type TemplateCompositionSlot} from '../shared/template-composition.mjs'
@@ -22,6 +23,8 @@ const TradeVisit=lazy(()=>import('./trade-styles/TradeBody').then(body=>({defaul
 
 export type PageEdit=(field:string,itemId?:string)=>void
 type Props = {
+ /** Given when the page has both modes: shows the light and dark control in its menu. */
+ appearance?:Appearance
  /** A cover that replaces the standard one. Only design samples use it. */
  cover?:ReactNode;
  /** A trade that sets out its page its own way under the cover. */
@@ -37,8 +40,10 @@ type Props = {
  compositionManifest?: unknown;
  catalogEnabled?: boolean; mainClass?: string; hideAbout?:boolean; sectionOrder?: string[]; logoUrl?: string; locationHref?: string; phoneHref?: string;
 }
+type Appearance={theme:'light'|'dark';setTheme:(theme:'light'|'dark')=>void}
+const HeaderAppearance=({appearance,children}:{appearance?:Appearance;children:ReactNode})=>appearance?<ThemeScope {...appearance}>{children}</ThemeScope>:<>{children}</>
 /** The product layout. Demo, Builder and live storefront all render this component. */
-export default function TemplateLayout({cover,trade,cleanHighlights,viewItem,startHref,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
+export default function TemplateLayout({appearance,cover,trade,cleanHighlights,viewItem,startHref,allowFullscreen=false,storefront,featured,musicAvailable,aboutUrls,onPageEdit,config,ui,language,setLanguage,startBooking,teamBooking=false,setCatalogOpen,setCartOpen,cart,contact,map,footer,extraSections,social,music,catalogEnabled=true,mainClass='',hideAbout=false,sectionOrder,logoUrl,locationHref,phoneHref,compositionManifest}: Props) {
  const layers=useRestaurantMotion()??config.motionUrls??(config.slug==='mesa-viva'?{}:null)
  const es=language==='es'
  const editable=(field:string,label:string)=>onPageEdit?{
@@ -67,12 +72,12 @@ export default function TemplateLayout({cover,trade,cleanHighlights,viewItem,sta
         {config.cartEnabled && <div className="wf-platform-header-actions template-header-actions">
           <button className="template-cart-button" onClick={() => setCartOpen(true)}>{ui.cart} <b>{cart.reduce((sum, line) => sum + line.quantity, 0)}</b></button>
         </div>}
-        <PublicHeaderMenu lang={language} setLang={setLanguage} showTheme={false} allowFullscreen={allowFullscreen} menuLabel={ui.menu}>
+        <HeaderAppearance appearance={appearance}><PublicHeaderMenu lang={language} setLang={setLanguage} showTheme={Boolean(appearance)} allowFullscreen={allowFullscreen} menuLabel={ui.menu}>
           {catalogEnabled && <a href="#services">{ui.services}</a>}
           {config.employees.length > 0 && <a href="#team">{ui.team}</a>}
           {!hideAbout&&<a href="#about">{ui.about}</a>}
           <a href="#contact">{ui.contact}</a>
-        </PublicHeaderMenu>
+        </PublicHeaderMenu></HeaderAppearance>
       </PlatformHeaderFrame>
 
       <main id="template-top" className={cover?mainClass+' wf-new-cover':mainClass} data-restaurant={config.slug==='mesa-viva'&&!cleanHighlights?'mesa-viva':undefined}>

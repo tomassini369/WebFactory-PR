@@ -867,6 +867,8 @@ jobs:
           QA_ENGINE=webkit QA_CUSTOM=1 QA_PART=1/10 QA_BASE=http://127.0.0.1:5444 node scripts/browser-factory-styles-smoke.mjs
           QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-custom-smoke.mjs
           QA_ENGINE=webkit QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-custom-smoke.mjs
+          QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-theme-smoke.mjs
+          QA_ENGINE=webkit QA_WIDTHS=390 QA_BASE=http://127.0.0.1:5444 node scripts/browser-page-theme-smoke.mjs
       - name: Keep preview-only notices in review deployments
         env:
           CONTEXT: deploy-preview

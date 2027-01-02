@@ -20,11 +20,13 @@ async function check(width){
   return route.fulfill({json:{ok:true,user:null}})
  })
  await page.goto(base+'/builder?edit=fixture-custom');const steps=page.locator('.wf-builder-nav button');await steps.nth(1).click()
- const colors=page.locator('.wf-color-grid input[type=color]');await colors.first().waitFor();assert.equal(await colors.count(),2,'page and button colours')
- await colors.nth(0).fill('#fff0f5');await colors.nth(1).fill('#b0124f')
+ const colors=page.locator('.page-colors input[type=color]'),codes=page.locator('.page-colors input[type=text]');await colors.first().waitFor();assert.equal(await colors.count(),3,'main, second and accent')
+ await colors.nth(0).fill('#fff0f5');await codes.nth(1).fill('7A1F4B');await codes.nth(1).blur();await colors.nth(2).fill('#b0124f')
+ assert.equal(await codes.nth(1).inputValue(),'#7a1f4b','the code is normalized')
+ await codes.nth(2).fill('naranja');await codes.nth(2).blur();await page.locator('.page-color [role=alert]').waitFor();assert.equal(await colors.nth(2).inputValue(),'#b0124f','a colour that does not exist changes nothing')
+ await codes.nth(2).fill('#B0124F');await codes.nth(2).blur();assert.equal(await page.locator('.page-color [role=alert]').count(),0)
  assert.ok((await page.locator('.wf-template-grid article').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().height))).every(height=>height>100),'template cards are not flattened')
  const box=page.locator('.wf-page-custom');assert.equal(await box.evaluate(node=>node.open),false,'closed until it is needed');await box.locator('summary').click()
- await box.locator('input[type=color]').fill('#7a1f4b')
  for(const [label,value] of [['Letra de los títulos','script'],['Esquinas','round'],['Tamaño del nombre','small'],['Portada','photo'],['Lados de la portada','swap'],['Animaciones','off']])await box.getByLabel(label,{exact:true}).selectOption(value)
  const sizes=await box.locator('summary,select,button,input').evaluateAll(nodes=>nodes.map(node=>[node.tagName,node.getBoundingClientRect().height,parseFloat(getComputedStyle(node).fontSize)]))
  for(const [tag,height,font] of sizes){assert.ok(height>=43.5,tag+' '+height);if(tag==='SELECT')assert.ok(font>=16)}
@@ -36,8 +38,8 @@ async function check(width){
  assert.deepEqual([site.design.primary,site.design.secondary,site.design.pageStyle],['#fff0f5','#b0124f','navaja']);assert.deepEqual(site.business.hiddenSections,['music'],'what was hidden stays hidden')
  // Taking a choice back really removes it, also after it was published.
  await steps.nth(1).click();if(!await box.evaluate(node=>node.open))await box.locator('summary').click()
- await box.getByRole('button',{name:'Usar el del estilo'}).click();for(const label of ['Letra de los títulos','Esquinas','Tamaño del nombre','Portada','Lados de la portada','Animaciones'])await box.getByLabel(label,{exact:true}).selectOption('')
- await page.getByRole('button',{name:'Restaurar colores del Template'}).click();await save()
+ for(const label of ['Letra de los títulos','Esquinas','Tamaño del nombre','Portada','Lados de la portada','Animaciones'])await box.getByLabel(label,{exact:true}).selectOption('')
+ await page.getByRole('button',{name:'Restaurar colores'}).click();await save()
  assert.equal(site.design.custom,undefined);assert.deepEqual(site.design.templateOverrides,[])
  assert.deepEqual(errors,[]);await page.close()
 }

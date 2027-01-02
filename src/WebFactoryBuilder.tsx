@@ -28,6 +28,9 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { templateConfigs, templateGroups, templateGroupForCategory, templateVisualStyle } from './templateData'
 import BuilderAiAssistant from './BuilderAiAssistant'
 import FactoryConversation from './FactoryConversation'
+import PageColors from './PageColors'
+import {PreviewMode} from './page-mode'
+import type {PageMode} from '../shared/page-theme.mjs'
 import {FactoryDeviceControls} from './FactoryViewControls'
 import { feedback } from './feedback/feedback'
 import './builder.css'
@@ -214,6 +217,8 @@ export const initialState: BuilderState = {
     galleryAssets: [],
   },
   design: {
+    // New pages come in light and dark. Pages made before this have no mode and keep their look.
+    custom: {mode:'auto'},
     templateSlug: '',
     customLayout: 'split',
     sectionOrder: ['catalog','team','about','gallery','contact'],
@@ -673,17 +678,9 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
 
   const pageLooks = pageStylesFor(state.design.templateSlug)
   const activeLook = pageStyle(state.design.pageStyle,state.design.templateSlug)
-  const mainColor = activeLook&&!state.design.templateOverrides?.includes('primary')?activeLook.colors.primary:state.design.primary
-  const setCustom = (key:'second'|'font'|'corners'|'title'|'cover'|'side'|'motion',value:string) =>
+  const [colorSteps,setColorSteps] = useState<BuilderState['design'][]>([])
+  const setCustom = (key:'font'|'corners'|'title'|'cover'|'side'|'motion',value:string) =>
     setState(current=>({...current,design:withPageCustom(current.design,{...current.design.custom,[key]:value||undefined})}))
-
-  const restoreTemplateColors = () => {
-    if (!selectedTemplate) return
-    setState((current)=>({
-      ...current,
-      design:{...withPageCustom(current.design,{...current.design.custom,second:undefined}),primary:selectedTemplate.dark,secondary:activeLook?.colors.accent||selectedTemplate.accent,templateOverrides:current.design.templateOverrides?.filter(key=>key==='style')},
-    }))
-  }
 
   return (
     <div className="wf-step-content">
@@ -754,22 +751,10 @@ function DesignStep({state,setState,lang}:{state:BuilderState;setState:Dispatch<
           </button>
         ))}
       </div>}
-      <div className="wf-color-preferences">
-        <div>
-          <strong>{lang==='es'?'Preferencias de colores':'Color preferences'}</strong>
-          <span>{selectedTemplate
-            ? (lang==='es'?`Colores originales de ${selectedTemplate.category} cargados. Puedes alterarlos libremente.`:`Original ${selectedTemplate.category} colors loaded. You can change them freely.`)
-            : (lang==='es'?'Selecciona cualquier combinación para tu diseño personalizado.':'Choose any color combination for your custom design.')}</span>
-        </div>
-        {selectedTemplate && <button type="button" onClick={restoreTemplateColors}>{lang==='es'?'Restaurar colores del Template':'Restore Template colors'}</button>}
-      </div>
-      <div className="wf-color-grid">
-        {<label><span>{lang==='es'?'Color principal · editable':'Primary color · editable'}</span><div><input type="color" value={mainColor} onChange={(e)=>setDesign('primary',e.target.value)} /><input value={mainColor} onChange={(e)=>setDesign('primary',e.target.value)} /></div></label>}
-        <label><span>{activeLook?(lang==='es'?'Color de los botones':'Button color'):lang==='es'?'Color secundario · editable':'Secondary color · editable'}</span><div><input type="color" value={activeLook&&!state.design.templateOverrides?.includes('secondary')?activeLook.colors.accent:state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /><input value={activeLook&&!state.design.templateOverrides?.includes('secondary')?activeLook.colors.accent:state.design.secondary} onChange={(e)=>setDesign('secondary',e.target.value)} /></div></label>
-      </div>
+      <PageColors design={state.design} logo={state.business.logo} lang={lang} onUndo={colorSteps.length?()=>{const before=colorSteps[colorSteps.length-1];setColorSteps(steps=>steps.slice(0,-1));setState(current=>({...current,design:before}))}:undefined}
+        onChange={(design,first)=>{if(first)setColorSteps(steps=>[...steps.slice(-9),state.design]);setState(current=>({...current,design}))}}/>
       <details className="wf-page-custom"><summary>{lang==='es'?'Letra, esquinas y portada':'Letters, corners and cover'}</summary>
         <div>
-          <label>{lang==='es'?'Segundo color':'Second color'}<span><input type="color" value={state.design.custom?.second||mainColor} onChange={event=>setCustom('second',event.target.value)}/>{state.design.custom?.second&&<button type="button" onClick={()=>setCustom('second','')}>{lang==='es'?'Usar el del estilo':'Use the style’s'}</button>}</span></label>
           {([['font',lang==='es'?'Letra de los títulos':'Title letters',pageFonts.map(font=>[font.id,font.file.split('-').map(word=>word[0].toUpperCase()+word.slice(1)).join(' ')])],
             ['corners',lang==='es'?'Esquinas':'Corners',[['square',lang==='es'?'Rectas':'Square'],['soft',lang==='es'?'Suaves':'Soft'],['round',lang==='es'?'Redondas':'Round']]],
             ['title',lang==='es'?'Tamaño del nombre':'Name size',[['small',lang==='es'?'Pequeño':'Small'],['large',lang==='es'?'Grande':'Large']]],
@@ -1259,6 +1244,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   const [device,setDevice] = useState<Device>(() => ['desktop','tablet','mobile'].includes(practice?.ui['builder-device']?.device)?practice!.ui['builder-device'].device:window.matchMedia('(max-width: 767px)').matches ? 'mobile' : window.matchMedia('(max-width: 1023px)').matches ? 'tablet' : 'desktop')
   const [deviceSelection,setDeviceSelection]=useState(0)
   useEffect(()=>{if(deviceSelection>0)practice?.setUi('builder-device',{device})},[practice,device,deviceSelection])
+  const previewMode=useState<PageMode>()
   const [onboardingResume]=useState(()=>{if(editing||practice)return false;try{const pending=JSON.parse(localStorage.getItem('wf-business-onboarding')||'null');return Boolean(pending?.expiresAt>Date.now()&&pending.siteId)}catch{return false}})
   const [saved,setSaved] = useState(false)
   const draftError=false
@@ -1325,11 +1311,11 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   }
 
   const chosenTemplate=simplified&&templateConfigs.some(entry=>entry.slug===new URLSearchParams(location.search).get('template'))
-  if(simplified)return <FactoryConversation chosenTemplate={chosenTemplate?{change:startFromTemplate}:undefined} draftId={temporaryDraftId} state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
+  if(simplified)return <PreviewMode.Provider value={previewMode}><FactoryConversation chosenTemplate={chosenTemplate?{change:startFromTemplate}:undefined} draftId={temporaryDraftId} state={state} setState={setState} lang={lang} lockedEmail={Boolean(complimentaryInviteToken||trialInviteToken)} blocked={invitationPending||Boolean(complimentaryInviteError)} upload={(file,id)=>uploadOrderAsset(file,id,false,temporaryDraftId.current)}
     notice={<>{complimentaryInviteError&&<p role="alert">{complimentaryInviteError}</p>}{onboardingResume&&<a href="/client-admin?onboarding=1">{lang==='es'?'Continuar registro existente':'Continue existing registration'}</a>}{(complimentaryInviteToken||trialInviteToken)&&<p className="wf-invite-banner">{lang==='es'?'Invitación activa.':'Invitation active.'}</p>}</>}
     preview={<Preview state={chosenTemplate&&!state.business.name?{...state,business:{...state.business,name:lang==='es'?'Tu negocio':'Your business',nameEs:'Tu negocio',nameEn:'Your business'}}:state} device={device} lang={lang}/>}
     previewControls={<FactoryDeviceControls lang={lang} device={device} onDevice={setDevice}/>}
-    renderReview={({language,prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={language} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} onCatalogChange={catalog=>setState(current=>({...current,catalog}))} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/>
+    renderReview={({language,prepareAssets,onBack,onCreated,onFinalizing})=><FinalStep state={state} setStep={onBack} lang={language} complimentaryInviteToken={complimentaryInviteToken} trialInviteToken={trialInviteToken} invitationBlocked={invitationPending||Boolean(complimentaryInviteError)} onPoliciesChange={()=>{}} onCatalogChange={catalog=>setState(current=>({...current,catalog}))} temporary={{draftId:temporaryDraftId.current,prepareAssets,onCreated,onFinalizing}}/>}/></PreviewMode.Provider>
   const stepContents = [
     <BusinessStep key="business" state={state} setState={setState} lang={lang} lockedEmail={complimentaryInviteToken||trialInviteToken?state.business.email:undefined}/>,
     <DesignStep key="design" state={state} setState={setState} lang={lang}/>,
@@ -1359,7 +1345,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
   </div>):stepContents[step]
 
   return (
-    <EditingContext.Provider value={editing}><PendingUploadsContext.Provider value={uploadScope}><div className={"wf-builder-app wf-experience"+(simplified?" wf-simplified-builder":"")} data-mobile-view={mobileView}>
+    <PreviewMode.Provider value={previewMode}><EditingContext.Provider value={editing}><PendingUploadsContext.Provider value={uploadScope}><div className={"wf-builder-app wf-experience"+(simplified?" wf-simplified-builder":"")} data-mobile-view={mobileView}>
       <div className="wf-builder-topbar">
         <div>
           <span>WEBFACTORY BUILDER</span>
@@ -1417,7 +1403,7 @@ export default function WebFactoryBuilder({lang,editing}:{lang:Language;editing?
           </div>
         </section>
       </div>
-    </div></PendingUploadsContext.Provider></EditingContext.Provider>
+    </div></PendingUploadsContext.Provider></EditingContext.Provider></PreviewMode.Provider>
   )
 }
 

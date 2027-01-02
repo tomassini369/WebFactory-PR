@@ -8,6 +8,8 @@ import {usePortalLanguage} from './portal-language'
 import { useFlyToCart } from './useFlyToCart'
 import AnimatedOverlay from './AnimatedOverlay'
 import {templateAppearance} from './template-appearance'
+import {usePageMode,usePageRoot} from './page-mode'
+import './page-custom.css'
 import CatalogCard from './TemplateCatalogCard'
 import TemplateLayout from './TemplateLayout'
 import StyleCover from './trade-styles/StyleCover'
@@ -61,6 +63,7 @@ function TemplateSite({ slug }: { slug: string }) {
   const flyToCart = useFlyToCart()
   const baseConfig = templateBySlug(slug)
   const [language, setLanguage] = usePortalLanguage()
+  const [pageMode,setPageMode]=usePageMode(),pageRoot=usePageRoot()
   const [genre, setGenre] = useState(() => {
     const asked = new URLSearchParams(location.search).get('estilo')
     return asked === 'clasico' ? '' : normalizePageStyle(asked, slug) || defaultPageStyle(slug)
@@ -138,7 +141,7 @@ function TemplateSite({ slug }: { slug: string }) {
   }
 
 
-  const {styles,visualStyle,cream}=templateAppearance(baseConfig, {pageStyle:genre})
+  const {styles,visualStyle,cream,attributes,theme}=templateAppearance(baseConfig,{pageStyle:genre,custom:{mode:'auto'}},pageMode)
   const musicDemo=siteCanPublishMusic({design:{templateSlug:config.slug}}) ? {
     autoplay:false,
     welcomeId:'bright-melodic-edm',
@@ -234,13 +237,13 @@ function TemplateSite({ slug }: { slug: string }) {
   }
 
   return (
-    <div className={`template-site template-${config.slug} visual-${visualStyle}${genre ? ` ag ag-${genre}` : ''}`} style={styles}>
+    <div ref={pageRoot} {...attributes} className={`template-site template-${config.slug} visual-${visualStyle}${genre ? ` ag ag-${genre}` : ''}`} style={styles}>
       <TemplateNotice ui={ui} slug={slug} look={genre} language={language} />
       {buyerReceipt && <BuyerReceipt receipt={buyerReceipt} lang={language} colors={{primary:config.dark,secondary:config.accent}} onClose={()=>setBuyerReceipt(null)}/>}
 
       {pageStylesFor(slug).length>0&&<GenrePicker slug={slug} value={genre} es={language==='es'} change={setGenre} table={visit?seat:0} setTable={servesTables?setSeat:undefined}/>}
       {visit&&<div className="cs-tracking-banner cs-table-banner" role="status"><Utensils size={18} aria-hidden="true"/><span>{visit} · {language==='es'?'Pide aquí y te lo llevamos.':'Order here and we bring it to you.'}</span></div>}
-      <TemplateLayout trade={genre?tradeBody(genre):undefined} viewItem={setSelectedItem} startHref={startHref(slug,genre)} cleanHighlights={Boolean(genre)} aboutUrls={genre?[config.items[1].image,config.items[2].image]:undefined} cover={genre?<StyleCover key={genre} look={genre} config={config} es={language==='es'} music={isMusicStyle(genre)?genreMusic(genre):undefined} social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>} book={startBooking} view={setSelectedItem} phoneHref={genre==='urgencia'?'#contact':undefined} table={visit} catalog={()=>setCatalogOpen(true)}/>:undefined} allowFullscreen config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}
+      <TemplateLayout appearance={theme&&{theme:theme.mode,setTheme:setPageMode}} trade={genre?tradeBody(genre):undefined} viewItem={setSelectedItem} startHref={startHref(slug,genre)} cleanHighlights={Boolean(genre)} aboutUrls={genre?[config.items[1].image,config.items[2].image]:undefined} cover={genre?<StyleCover key={genre} look={genre} config={config} es={language==='es'} music={isMusicStyle(genre)?genreMusic(genre):undefined} social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>} book={startBooking} view={setSelectedItem} phoneHref={genre==='urgencia'?'#contact':undefined} table={visit} catalog={()=>setCatalogOpen(true)}/>:undefined} allowFullscreen config={config} ui={ui} language={language} setLanguage={setLanguage} startBooking={startBooking} setCatalogOpen={setCatalogOpen} setCartOpen={setCartOpen} cart={cart} map={<TemplateMap location={config.location} language={language} sample/>} contact={<></>}
         social={<TemplateSocialLinks links={demoSocialLinks} lang={language}/>}
         music={!genre&&musicDemo&&<TemplateMusic music={musicDemo} artist={language==='es'?'Fupi · Pista de demostración':'Fupi · Demo track'} lang={language} allowAutoplay={false}/>} />
 

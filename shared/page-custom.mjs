@@ -20,7 +20,7 @@ export const pageFont=id=>pageFonts.find(entry=>entry.id===id);
 export const describePageFonts=()=>pageFonts.map(entry=>`${entry.id} (${entry.en})`).join(', ');
 export const pageSections=Object.freeze(['about','team','gallery','social','music']);
 export const pageTexts=Object.freeze(['headline','book','browse','services','team','about']);
-const choices={corners:['square','soft','round'],title:['small','large'],cover:['photo'],side:['swap'],motion:['off']};
+const choices={mode:['auto','light','dark'],corners:['square','soft','round'],title:['small','large'],cover:['photo'],side:['swap'],motion:['off']};
 const hex=value=>typeof value==='string'&&/^#[a-f\d]{6}$/i.test(value.trim())?value.trim().toLowerCase():'';
 const words=(value,max)=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,max):'';
 const record=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
@@ -43,8 +43,8 @@ export const withPageCustom=(design,...given)=>{const {custom:old,...rest}=desig
 export const cleanHiddenSections=value=>Array.isArray(value)?pageSections.filter(key=>value.includes(key)):[];
 
 // ---- What Factory AI asks for ----
-const plain={corners:'style',title:'normal',cover:'object',side:'normal',motion:'on'};
-const resets=['colors','font','corners','title','cover','side','motion','texts','all'];
+const plain={mode:'style',corners:'style',title:'normal',cover:'object',side:'normal',motion:'on'};
+const resets=['colors','mode','font','corners','title','cover','side','motion','texts','all'];
 /** The model's "customize", without anything that is not on the list. */
 export function readCustomize(input){
   const value=record(input),out={};
@@ -64,17 +64,17 @@ export function applyCustomize(design,hidden,change){
   const reset=key=>change.reset?.includes(key)||change.reset?.includes('all'),custom={...design.custom};
   let marks=new Set(design.templateOverrides||[]),next={...design};
   if(reset('colors')){delete custom.second;marks.delete('primary');marks.delete('secondary')}
-  for(const key of ['font','corners','title','cover','side','motion','texts'])if(reset(key))delete custom[key];
+  for(const key of ['mode','font','corners','title','cover','side','motion','texts'])if(change.reset?.includes(key)||key!=='mode'&&reset(key))delete custom[key];
   if(change.main){next.primary=change.main;marks.add('primary')}
   if(change.button){next.secondary=change.button;marks.add('secondary')}
-  for(const key of ['second','font','corners','title','cover','side','motion'])if(change[key])custom[key]=change[key];
+  for(const key of ['second','mode','font','corners','title','cover','side','motion'])if(change[key])custom[key]=change[key];
   if(change.texts)custom.texts={...custom.texts,...change.texts};
   next=withPageCustom({...next,templateOverrides:[...marks]},custom);
   const shown=change.show||(reset('all')?pageSections:[]);
   return {design:next,hidden:cleanHiddenSections([...(hidden||[]).filter(key=>!shown.includes(key)),...(change.hide||[])])};
 }
-/** A new style or template brings its own look; the owner's words stay. */
-export const keepWordsOnly=design=>withPageCustom({...design,templateOverrides:[]},{texts:design?.custom?.texts});
+/** A new style or template brings its own look; the owner's words and the light or dark choice stay. */
+export const keepWordsOnly=design=>withPageCustom({...design,templateOverrides:[]},{texts:design?.custom?.texts,mode:design?.custom?.mode});
 
 // ---- Colours anyone can read ----
 const rgb=value=>[1,3,5].map(at=>parseInt(value.slice(at,at+2),16));

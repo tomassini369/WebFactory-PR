@@ -49,3 +49,4 @@
 .factory-template ul{list-style:none;margin:0;padding:0 0 8px;display:grid;gap:8px;font-size:14px}.factory-template li{display:flex;align-items:center;gap:10px}
 .factory-template li>span{width:20px;height:20px;flex:none;display:grid;place-items:center;border:1.5px solid var(--factory-border);border-radius:50%;font-size:12px}.factory-template li[data-ready=true]>span{background:var(--factory-accent);border-color:var(--factory-accent);color:var(--factory-canvas)}
 .factory-workspace .factory-template~.factory-messages .factory-wordmark{width:min(132px,50%)}
+.factory-workspace .factory-colors{padding-block:0}.factory-workspace .factory-colors[open]{max-height:min(56svh,520px);overflow-y:auto;overscroll-behavior:contain}

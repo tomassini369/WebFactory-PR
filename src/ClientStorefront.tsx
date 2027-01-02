@@ -24,6 +24,7 @@ import AnimatedOverlay from './AnimatedOverlay'
 import { useFlyToCart } from './useFlyToCart'
 import { BusinessPolicies, CustomerDataNotice } from './BusinessPolicies'
 import {templateAppearance} from './template-appearance'
+import {usePageMode,usePageRoot} from './page-mode'
 import {templateButtonInk} from './templateVisual'
 import {CheckoutFrame,CheckoutSection,CheckoutPaymentChoices} from './CheckoutPresentation'
 import {CalendarDays,ClipboardList,CreditCard,MapPin,ShoppingCart,UserRound,Utensils} from 'lucide-react'
@@ -81,7 +82,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const flyToCart = useFlyToCart()
   useMarketplaceAudience(previewSite?undefined:slug)
   const [site,setSite]=useState<StorefrontSite|null>(previewSite||null)
-  const [error,setError]=useState('')
+  const [error,setError]=useState(''),[pageMode,setPageMode]=usePageMode(Boolean(previewSite)),pageRoot=usePageRoot()
   const [lang,setLang]=useState<'es'|'en'>(previewLanguage),[missing,setMissing]=useState(false)
   const [catalog,setCatalog]=useState(false)
   const [selectedItem,setSelectedItem]=useState<Item|null>(null)
@@ -381,7 +382,7 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
   const galleryImages=hidden.includes('gallery')?[]:pageGallery<string>(site.business.galleryUrls||[],template?.gallery||[],site.business.galleryLayout,site.design?.templateSlug)
   const hours=formatHours(site.hours,lang)
   const initials=(name:string)=>name.split(/\s+/).slice(0,2).map((part:string)=>part[0]||'').join('').toUpperCase()
-  const {styles,visualStyle,primary,accent,accent2,cream,look,custom,attributes}=templateAppearance(template,site.design)
+  const {styles,visualStyle,primary,accent,accent2,cream,look,custom,attributes,theme}=templateAppearance(template,site.design,pageMode)
   const word=(key:PageText)=>custom.texts?.[key]?.[lang]
 
   const selectedVariants=selectedItem?.variant?products.find(group=>group.key===productKey(selectedItem))?.rows:undefined,shownItem=(selectedVariants&&variantChoice)||selectedItem
@@ -407,13 +408,13 @@ export default function ClientStorefront({slug,previewSite,previewLanguage='en',
 
   const viewLayoutItem=(item:TemplateItem)=>{const entry=visibleCatalog.find(row=>row.id===item.id);if(entry)openItem(entry);else setCatalog(true)}
 
-  return <div {...attributes} data-wf-editing={previewSite && onPageEdit ? true : undefined} className={`template-site client-template template-${site.design?.templateSlug||'custom'} visual-${visualStyle}${look?` ag ag-${look}`:''}`} style={styles}>
+  return <div ref={pageRoot} {...attributes} data-wf-editing={previewSite && onPageEdit ? true : undefined} className={`template-site client-template template-${site.design?.templateSlug||'custom'} visual-${visualStyle}${look?` ag ag-${look}`:''}`} style={styles}>
     {!catalog&&!selectedItem&&!booking&&!checkoutOpen&&returnLink}
     {(receiptStatus||returnedFromCheckout)&&<div className="cs-tracking-banner" role="status">{receiptStatus||(lang==='es'?'Volviste de Stripe. Si sales antes de completar el pago, la orden puede seguir pendiente hasta que venza el enlace.':'You returned from Stripe. If you leave before completing payment, the order may stay pending until the link expires.')}</div>}
     {table>0&&!trackingUrl&&<div className="cs-tracking-banner cs-table-banner" role="status"><Utensils size={18} aria-hidden="true"/><span>{tableName(table,lang)} · {lang==='es'?'Pide aquí y te lo llevamos.':'Order here and we bring it to you.'}</span></div>}
     {trackingUrl&&<div className="cs-tracking-banner"><span>{lang==='es'?'Sigue el progreso de tu orden.':'Follow the progress of your order.'}</span><a href={trackingUrl}>{lang==='es'?'Ver estado':'View status'} ↗</a><button onClick={copyTracking}>{lang==='es'?'Copiar':'Copy'}</button><span role="status">{copyStatus}</span></div>}
     {buyerReceipt&&<BuyerReceipt receipt={buyerReceipt} trackingUrl={buyerReceipt.demo?undefined:trackingUrl} lang={lang} colors={{primary,secondary:accent}} timeZone={receiptTimeZone||site.settings?.timezone} onClose={()=>setBuyerReceipt(null)}/>}
-    <Suspense fallback={null}><TemplateLayout trade={look?tradeBody(look):undefined} cleanHighlights={Boolean(look)} viewItem={viewLayoutItem} cover={look&&<StyleCover key={look+site.music?.welcomeId} look={look} config={layoutConfig} es={lang==='es'} artist={businessName} music={!hidden.includes('music')&&musicEligible&&site.music?.tracks.length?site.music:undefined} autoplay={!previewSite} social={!hidden.includes('social')&&<TemplateSocialLinks links={socialLinks} lang={lang}/>} book={item=>startLayoutBooking(item)} view={viewLayoutItem} table={tableName(table,lang)} catalog={site.features.products!==false||site.features.services!==false?()=>setCatalog(true):undefined} locationHref={coverMap} phoneHref={coverPhone} edit={previewSite?onPageEdit:undefined}/>} allowFullscreen={!previewSite} compositionManifest={previewSite&&Object.hasOwn(site.design||{},'composition')?site.design.composition:site.design?.publishedComposition} storefront={previewSite?undefined:{siteId:site.siteId,slug:site.slug}} featured={site.business.carousels?.featured} musicAvailable={musicEligible} aboutUrls={site.business.aboutUrls} onPageEdit={previewSite?onPageEdit:undefined} hideAbout={hidden.includes('about')} config={layoutConfig} ui={layoutUi} language={lang} setLanguage={setLang} startBooking={startLayoutBooking} teamBooking={teamBooking} setCatalogOpen={setCatalog} setCartOpen={open=>{setBooking(null);setCheckoutOpen(open)}} cart={cart} logoUrl={site.business.logoUrl} locationHref={coverMap} phoneHref={coverPhone} catalogEnabled={site.features.products!==false||site.features.services!==false}
+    <Suspense fallback={null}><TemplateLayout appearance={theme&&custom.mode==='auto'?{theme:theme.mode,setTheme:setPageMode}:undefined} trade={look?tradeBody(look):undefined} cleanHighlights={Boolean(look)} viewItem={viewLayoutItem} cover={look&&<StyleCover key={look+site.music?.welcomeId} look={look} config={layoutConfig} es={lang==='es'} artist={businessName} music={!hidden.includes('music')&&musicEligible&&site.music?.tracks.length?site.music:undefined} autoplay={!previewSite} social={!hidden.includes('social')&&<TemplateSocialLinks links={socialLinks} lang={lang}/>} book={item=>startLayoutBooking(item)} view={viewLayoutItem} table={tableName(table,lang)} catalog={site.features.products!==false||site.features.services!==false?()=>setCatalog(true):undefined} locationHref={coverMap} phoneHref={coverPhone} edit={previewSite?onPageEdit:undefined}/>} allowFullscreen={!previewSite} compositionManifest={previewSite&&Object.hasOwn(site.design||{},'composition')?site.design.composition:site.design?.publishedComposition} storefront={previewSite?undefined:{siteId:site.siteId,slug:site.slug}} featured={site.business.carousels?.featured} musicAvailable={musicEligible} aboutUrls={site.business.aboutUrls} onPageEdit={previewSite?onPageEdit:undefined} hideAbout={hidden.includes('about')} config={layoutConfig} ui={layoutUi} language={lang} setLanguage={setLang} startBooking={startLayoutBooking} teamBooking={teamBooking} setCatalogOpen={setCatalog} setCartOpen={open=>{setBooking(null);setCheckoutOpen(open)}} cart={cart} logoUrl={site.business.logoUrl} locationHref={coverMap} phoneHref={coverPhone} catalogEnabled={site.features.products!==false||site.features.services!==false}
       social={!hidden.includes('social')&&<TemplateSocialLinks links={socialLinks} lang={lang}/>}
       music={!look&&!hidden.includes('music')&&musicEligible&&site.music?.tracks.length?<TemplateMusic key={site.siteId+':'+site.music.welcomeId} music={site.music} artist={businessName} lang={lang} allowAutoplay={!previewSite}/>:undefined}
       map={site.features.maps && (site.business.address || site.business.mapsUrl || site.business.point) ? <TemplateMap location={site.business.address||''} mapsUrl={site.business.mapsUrl} point={site.business.point} language={lang}/> : undefined}

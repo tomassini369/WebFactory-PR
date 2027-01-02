@@ -108,6 +108,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   )
 }
 
+/** A business page has its own light or dark, apart from the platform around it. */
+export function ThemeScope({theme,setTheme,children}:{theme:Theme;setTheme:(theme:Theme)=>void;children:ReactNode}){
+  const value=useMemo(()=>({theme,setTheme,toggleTheme:()=>setTheme(theme==='dark'?'light':'dark'),isPlatformSurface:false}),[theme,setTheme])
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+}
+
 export function useWebFactoryTheme() {
   const context = useContext(ThemeContext)
   if (!context) throw new Error('useWebFactoryTheme must be used inside ThemeProvider')

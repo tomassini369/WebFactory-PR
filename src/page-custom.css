@@ -58,3 +58,51 @@
  .template-site[data-side=swap] :is(.ag-stage,.ag-stage>*){scale:-1 1}
 }
 .template-site[data-motion=off] :is(*,*::before,*::after){animation:none!important;transition:none!important}
+/* Light and dark. page-theme.mjs decides every value; nothing here is tied to one style. */
+.template-site[data-mode]{color-scheme:light}.template-site[data-mode=dark]{color-scheme:dark}
+.template-site[data-mode] ::selection{background:var(--page-selection);color:var(--page-text)}
+/* Two rings, one dark and one light, so the focus shows on the page, on a band and on a photo. */
+.template-site[data-mode][data-mode][data-mode] :is(a,button,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:3px solid var(--page-text);outline-offset:2px;box-shadow:0 0 0 2px var(--page-ground),0 0 0 7px var(--page-ground)}
+/* A soft accent keeps its colour and gets an outline that can be seen. */
+.template-site[data-edge][data-edge][data-edge] :is(.template-solid,.ag-main){box-shadow:inset 0 0 0 1.5px var(--page-accent-edge)}
+.template-site[data-mode=light][data-mode] .template-spatial-highlights{--carousel-ink:#17263b;--carousel-surface:rgba(255,255,255,.91)}
+.template-site[data-mode=dark][data-mode] .template-spatial-highlights{--carousel-ink:#f2f6fc;--carousel-surface:rgba(19,32,51,.94)}
+/* A breath of the accent behind the cover of the mode the style was not drawn in. */
+.template-site.ag[data-turned]{background-image:radial-gradient(min(900px,110vw) 620px at 78% 260px,var(--page-glow),transparent 72%);background-repeat:no-repeat}
+@media(prefers-contrast:more){
+ .template-site[data-mode]{--soft:var(--ink);--line:var(--page-control);--page-soft:var(--page-text);--page-border:var(--page-control)}
+ .template-site.ag[data-turned]{background-image:none}
+}
+/* The original design in its other mode: sections take the page tones, bands the second colour. */
+.template-site:not(.ag)[data-mode][data-turned]{color:var(--page-text);--template-polish-line:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-catalog,.template-team-section,.template-contact,.template-gallery,.template-booking-showcase,.cs-locations){background:var(--page-ground);color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-section-heading,.template-contact,.template-booking-showcase) :is(h2,p){color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned][data-mode] :is(.template-section-heading,.template-contact>div:first-child,.template-booking-showcase>div:first-child)>small{color:var(--page-link)}
+.template-site:not(.ag)[data-mode][data-turned][data-mode] .template-section-heading small{color:var(--page-link)}
+.template-site:not(.ag)[data-mode][data-turned] .template-contact>div:first-child>small{color:var(--page-link)}
+.template-site:not(.ag)[data-mode][data-turned] .wf-carousel-status{color:var(--page-soft)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-catalog-card,.template-catalog-preview article,.template-catalog-gateway,.template-team-grid article,.team-card,.template-contact-grid article,.template-showcase-card,.cs-location-grid article,.template-demo-contact :is(input,textarea),.cs-contact-form :is(input,textarea),.team-card-arrow,.template-carousel-controls button){background:var(--page-raised);color:var(--page-text);border-color:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] :is(input,textarea,select){border-color:var(--page-control)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-catalog-preview,.template-contact-grid,.template-map-consent,.cs-location-grid,.cs-contact-grid,.template-location-map) :is(h3,p,small,strong,a,span){color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .team-card :is(h3,small,strong,li){color:var(--page-text);border-color:var(--page-control)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.team-card-book,.cs-contact-links a){color:var(--page-link)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop :is(.template-catalog-modal,.template-detail-modal,.template-booking-modal,.template-cart-drawer){background:var(--page-raised);color:var(--page-text);border-color:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] .template-catalog-modal>header{background:var(--page-raised);border-color:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop :is(h2,h3,p,small,strong,b,span,label,legend,li,a,time,button):not(.template-solid,.template-solid *){color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop :is(.template-catalog-card,.wf-month-calendar,.template-booking-order,.template-booking-progress,.template-booking-date-controls){background:var(--page-ground);border-color:var(--page-border);color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop :is(select,input,textarea,.template-modal-close,.template-choice-grid button,.template-date-row button,.template-time-grid button,.wf-month-calendar button,.template-payment-options button){background:var(--page-ground);color:var(--page-text);border:1px solid var(--page-control)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop .template-booking-progress :is(span,span b){background:transparent;color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .template-modal-backdrop button:is(.selected,[aria-pressed=true],[aria-selected=true]){box-shadow:inset 0 0 0 2px var(--page-accent-edge);border-color:var(--page-accent-edge)}
+.template-site:not(.ag)[data-mode][data-turned] .cs-modal>section{background:var(--page-raised);color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .cs-modal>section :is(h2,h3,p,small,strong,b,span,label,legend,time,header>button){color:var(--page-text)}
+.template-site:not(.ag)[data-mode][data-turned] .cs-modal>section :is(select,input,textarea,fieldset button,.wf-month-calendar,.wf-month-calendar button,.cs-booking-date-heading>div){background:var(--page-ground);color:var(--page-text);border-color:var(--page-control)}
+.template-site.ag-rock[data-turned] .ag-player{background:var(--panel)}
+.template-site:not(.ag)[data-mode][data-turned]{--sonido-ink:var(--page-text);--sonido-muted:var(--page-soft);--sonido-panel:var(--page-raised);--sonido-line:var(--page-border)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-story.template-story,.template-footer){background:var(--template-dark);color:var(--template-dark-ink)}
+.template-site:not(.ag)[data-mode][data-turned] :is(.template-story .template-story-copy,.template-footer) :is(h2,p,small,span,b,strong){color:var(--template-dark-ink)}
+.template-site:not(.ag)[data-mode=dark][data-turned] .template-hero.wf-food-cover{background:linear-gradient(115deg,var(--page-ground),var(--page-surface))}
+.template-site:not(.ag)[data-mode=dark][data-turned] .wf-food-cover.template-hero .template-hero-content :is(p,h1,span){color:var(--page-text)}
+/* The accent fills areas; labels and links use its readable version, which is the same colour when it already reads well. */
+.template-site:not(.ag)[data-mode][data-mode][data-mode] :is(.template-section-heading small,.team-card-copy small,.template-contact>div:first-child>small,.template-booking-showcase>div:first-child>small,.team-card-book,.cs-contact-links a){color:var(--page-link)}
+.template-site.ag[data-mode][data-mode][data-mode][data-mode] .cs-template-contact>div>small{color:var(--page-soft)}
+.template-site:not(.ag)[data-mode][data-turned][data-turned] .cs-contact-links a{background:var(--page-raised);color:var(--page-link);border-color:var(--page-control)}

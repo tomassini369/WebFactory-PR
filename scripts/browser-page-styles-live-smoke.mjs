@@ -16,17 +16,19 @@ const full={siteId:'qa-artist',slug:'qa-artist',servicePlan:{billingModel:'compl
 const bare={...full,business:{name:'Nadie',category:'Music Artist',policies:{}},features:{services:true},catalog:[service(1,{requiresAppointment:false,imageUrl:''})],employees:[],hours:{},music:{autoplay:false,welcomeId:'',tracks:[]}}
 const open=async(site,width,search='')=>{
  const context=await browser.newContext({viewport:{width,height:width<600?844:900},serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.setDefaultTimeout(15000)
- page.on('pageerror',error=>errors.push(error.message));await context.addInitScript(()=>localStorage.setItem('webfactory-language','es'))
+ page.on('pageerror',error=>errors.push(error.message));await context.addInitScript(mode=>{localStorage.setItem('webfactory-language','es');if(mode)localStorage.setItem('webfactory-theme-v3-site',mode)},qaMode)
  await page.route('**/qa-track.mp3',route=>route.fulfill({status:404,body:''}))
  await page.route('**/.netlify/functions/**',route=>{const name=new URL(route.request().url()).pathname.split('/').at(-1)
   return route.fulfill({json:name==='public-client-site'?{ok:true,site}:name==='booking-availability'?{ok:true,slots:[{start,end:start}]}:name==='booking-month-availability'?{ok:true,available:{[day]:1}}:{ok:true}})})
  await page.goto(origin+'/sites/'+site.slug+search);return {page,errors,close:()=>context.close()}
 }
-const wear=(site,look,more={})=>({...site,design:{templateSlug:pageStyles.find(style=>style.id===look)?.templates[0]||'sonido-vivo-artist',style:'Modern',primary:'#171126',secondary:'#8d5cf6',...(look?{pageStyle:look}:{}),...more}})
+// QA_MODE=light|dark: every page as the visitor sees it after choosing that mode. QA_PART=1/2: half of the pages.
+const qaMode=process.env.QA_MODE||'',[part,parts]=(process.env.QA_PART||'1/1').split('/').map(Number)
+const wear=(site,look,more={})=>({...site,design:{...(qaMode?{custom:{mode:'auto'}}:{}),templateSlug:pageStyles.find(style=>style.id===look)?.templates[0]||'sonido-vivo-artist',style:'Modern',primary:'#171126',secondary:'#8d5cf6',...(look?{pageStyle:look}:{}),...more}})
 const fits=async(page,where)=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,where+' does not scroll sideways')
 const check=async(look,width)=>{
  const where=look+' '+width,{page,errors,close}=await open(wear(full,look),width)
- await page.locator('.ag-'+look+' .ag-cover h1').waitFor();await page.evaluate(()=>document.fonts.ready)
+ await page.locator('.ag-'+look+' .ag-cover h1').waitFor();if(qaMode)assert.equal(await page.locator('.template-site').getAttribute('data-mode'),qaMode,where+' opens in the chosen mode');await page.evaluate(()=>document.fonts.ready)
  const weak=[],readable=async(root,what)=>{for(const row of await page.evaluate(weakText,root))weak.push(what+': '+JSON.stringify(row))}
  assert.equal((await page.locator('.ag-cover h1').innerText()).replace(/\s+/g,' ').trim().toLowerCase(),'los hermanos de la costa')
  const names=await page.locator('.ag-copy h1 span').evaluateAll(nodes=>nodes.every(node=>{const box=node.getBoundingClientRect();return box.left>=-2&&box.right<=innerWidth+14}));assert.ok(names,where+' shows the whole name')
@@ -89,6 +91,7 @@ try{
   assert.equal(await site.locator('.ag-pop').evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(255, 174, 214)','the preview has the colours of the style')
   if(process.env.QA_SHOTS)await page.screenshot({path:process.env.QA_SHOTS+'/builder-look.png'});await context.close()
  })
+ if(parts>1)jobs.splice(0,jobs.length,...jobs.filter((_,at)=>at%parts===part-1))
  // A fresh browser every 30 pages: one WebKit process does not last through the whole list on the CI machine.
  while(jobs.length){
   const batch=jobs.splice(0,30)

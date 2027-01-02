@@ -22,7 +22,7 @@ export function existingBuilderState(site:any):BuilderState {
     ...defaults,
     music:publicSiteMusic(site),
     business:{...defaults.business,...site.business,motionUrls:site.business?.motionAssetKeys?Object.fromEntries(Object.entries(site.business.motionAssetKeys).map(([slot,key])=>[slot,url(String(key))])):undefined,slug:site.slug,logo:url(site.business?.logoAssetKey),hero:url(site.business?.heroAssetKey),gallery:(site.business?.galleryAssetKeys||[]).map(url),galleryAssets:(site.business?.galleryAssetKeys||[]).map((assetKey:string)=>({assetKey,fileName:'',contentType:''}))},
-    design:{...defaults.design,...site.design,style,primary,secondary:accent},features:{...featureDefaults,...site.features},
+    design:{...defaults.design,custom:undefined,...site.design,style,primary,secondary:accent},features:{...featureDefaults,...site.features},
     catalog:(site.catalog||[]).filter((item:any)=>item.active!==false).map((item:any)=>({...item,image:url(item.imageAssetKey)})),
     team:(site.employees||[]).filter((member:any)=>member.active!==false).map((member:any)=>({...member,photoUrl:teamPhotoUrl(site.siteId,member.photoAssetKey)})),
     hours:{...closedDays,...site.hours},

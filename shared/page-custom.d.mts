@@ -1,8 +1,8 @@
 export type PageText='headline'|'book'|'browse'|'services'|'team'|'about'
 export type PageSection='about'|'team'|'gallery'|'social'|'music'
 export type PageFont=Readonly<{id:string;en:string;file:string;weight:number;wide:number;track:string;lead:number}>
-export type PageCustom={second?:string;font?:string;corners?:'square'|'soft'|'round';title?:'small'|'large';cover?:'photo';side?:'swap';motion?:'off';texts?:Partial<Record<PageText,{en:string;es:string}>>}
-export type Customize={main?:string;second?:string;button?:string;font?:string;corners?:PageCustom['corners']|'style';title?:PageCustom['title']|'normal';cover?:'photo'|'object';side?:'swap'|'normal';motion?:'off'|'on';hide?:PageSection[];show?:PageSection[];texts?:PageCustom['texts'];reset?:string[]}
+export type PageCustom={mode?:'auto'|'light'|'dark';second?:string;font?:string;corners?:'square'|'soft'|'round';title?:'small'|'large';cover?:'photo';side?:'swap';motion?:'off';texts?:Partial<Record<PageText,{en:string;es:string}>>}
+export type Customize={main?:string;second?:string;button?:string;font?:string;corners?:PageCustom['corners']|'style';title?:PageCustom['title']|'normal';cover?:'photo'|'object';side?:'swap'|'normal';motion?:'off'|'on';mode?:'auto'|'light'|'dark'|'style';hide?:PageSection[];show?:PageSection[];texts?:PageCustom['texts'];reset?:string[]}
 export const pageFonts:readonly PageFont[]
 export function pageFont(id?:string):PageFont|undefined
 export function describePageFonts():string
